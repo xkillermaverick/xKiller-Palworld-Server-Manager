@@ -13,6 +13,7 @@ from ..core.events import Event
 from ..core.heldback import ScanChanged
 from ..core.logo import LogoChanged
 from ..core.transfers import TransfersChanged
+from ..core.whom import YOU, asked_by
 
 logApp = logging.getLogger(__name__)
 
@@ -30,7 +31,8 @@ class _Job(QRunnable):
         """Does the work and passes on the result, or the problem in words."""
         varResult, strProblem = None, ""
         try:
-            varResult = self.fncWork()
+            with asked_by(YOU):
+                varResult = self.fncWork()
         except (Busy, *PROBLEMS, RuntimeError) as excError:
             strProblem = str(excError) or type(excError).__name__
         except Exception as excError:
@@ -120,7 +122,8 @@ class Bridge(QObject):
     def attempt(self, fncWork: Callable[[], Any]) -> bool:
         """For quick calls that only start a job. Shows the reason when it cannot start."""
         try:
-            fncWork()
+            with asked_by(YOU):
+                fncWork()
         except (Busy, *PROBLEMS, RuntimeError) as excError:
             self.sigNotice.emit(str(excError), "bad")
             return False

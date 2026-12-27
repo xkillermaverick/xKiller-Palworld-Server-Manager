@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Any, Protocol
 if TYPE_CHECKING:
     from .engine import Engine
 
+from .whom import asked_by
+
 logApp = logging.getLogger(__name__)
 
 
@@ -229,7 +231,8 @@ class FeatureHost:
     def tick(self, dblNow: float) -> None:
         """Gives every running feature its turn."""
         for strFeatureId, objRuntime in list(self._dicRunning.items()):
-            self._guard(strFeatureId, objRuntime.tick, dblNow)
+            with asked_by(BY_ID[strFeatureId].strTitle):
+                self._guard(strFeatureId, objRuntime.tick, dblNow)
 
     def stop_all(self) -> None:
         """Stops every feature."""

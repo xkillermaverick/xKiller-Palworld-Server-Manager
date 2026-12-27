@@ -307,7 +307,7 @@ def pack_windows(pthShown: Path) -> None:
     strFile = f"{FILE}-{VERSION}-windows-{MACHINE}"
     zip_up(pthShown, OUT / f"{strFile}-portable.zip", "portable.txt")
     strTool = shutil.which("iscc") or os.path.expandvars(r"%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe")
-    dicWords = {"Version": VERSION, "Source": pthShown, "Out": OUT, "File": f"{strFile}-setup", "Machine": MACHINE}
+    dicWords = {"Version": VERSION, "Source": pthShown, "Out": OUT, "OutName": f"{strFile}-setup", "Machine": MACHINE}
     run(strTool, "/Qp", *(f"/D{strName}={varValue}" for strName, varValue in dicWords.items()), HERE / "packaging/setup.iss")
 
 
@@ -333,7 +333,13 @@ def pack_linux(pthShown: Path) -> None:
     )
     intSize = sum(pthFile.lstat().st_size for pthFile in pthTree.rglob("*") if pthFile.is_file()) // 1024
     strAbout = (HERE / "packaging/control").read_text(encoding="utf-8")
-    dicWords = {"@VERSION@": VERSION, "@SIZE@": str(intSize), "@MACHINE@": "arm64" if ARM else "amd64"}
+    dicWords = {
+        "@VERSION@": VERSION,
+        "@SIZE@": str(intSize),
+        "@MACHINE@": "arm64" if ARM else "amd64",
+        # The oldest system Qt was built for.
+        "@GLIBC@": "2.39" if ARM else "2.34",
+    }
     for strMark, strWord in dicWords.items():
         strAbout = strAbout.replace(strMark, strWord)
     (pthTree / "DEBIAN/control").write_text(strAbout, encoding="utf-8")

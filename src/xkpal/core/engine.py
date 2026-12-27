@@ -8,15 +8,16 @@ import re
 import socket
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
-from . import addons, backup, doctor, duties, mods, power, rcon, saves, text, ways
+from . import addons, backup, doctor, duties, mods, power, rcon, saves, text, ways, whom
 from .addons import PALDEFENDER, SAVE_TOOLS, Addon, Addons
 from .backup import Backup, BackupError
+from .catalog import SECRET_KEYS
 from .download import DownloadError
 from .events import Event, EventBus, History, Kind, Level
 from .features import FeatureHost
@@ -286,7 +287,10 @@ class Engine:
 
     def save_settings(self) -> None:
         """Saves the settings and lets every part know they changed."""
+        lstChanges = self.objStore.changes()
         self.objStore.save()
+        for strTitle, strDetail in lstChanges:
+            self.announce_event(Kind.SETTING, strTitle, strDetail)
         self.objWebsite.apply()
         self._blnFeaturesDirty = True
         self._objWake.set()
@@ -649,7 +653,7 @@ class Engine:
 
     def announce_event(self, strKind: str, strTitle: str, strDetail: str = "", strLevel: str = Level.INFO) -> None:
         """Records an event and sends it to everyone who listens."""
-        objEvent = Event(strKind, strTitle, strDetail, strLevel)
+        objEvent = Event(strKind, strTitle, strDetail, strLevel, strBy=whom.who())
         self.objHistory.add(objEvent)
         logApp.info("%s: %s %s", strKind, strTitle, strDetail)
         self.objBus.publish(objEvent)
@@ -670,7 +674,7 @@ class Engine:
             except Exception:
                 logApp.exception("Background work failed: %s", strName)
 
-        thrWorker = threading.Thread(target=run, name=strName, daemon=True)
+        thrWorker = threading.Thread(target=whom.carry(run), name=strName, daemon=True)
         thrWorker.start()
         return thrWorker
 
@@ -718,7 +722,7 @@ class Engine:
                 objTask.objFinished.set()
                 self._objWake.set()
 
-        threading.Thread(target=run, name="job", daemon=True).start()
+        threading.Thread(target=whom.carry(run), name="job", daemon=True).start()
         self._objWake.set()
         return objTask
 
@@ -999,6 +1003,7 @@ class Engine:
         if self._objTask is not None and self._enmTaskState is not None:
             raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
         fncReload: Callable[[], object] | None = None
+        self._note_values("PalDefender", dicChanges, self.objGuard.raw())
         if objProcess.running():
             fncReload = self._way_to_reload()
             if fncReload is None:
@@ -1091,6 +1096,7 @@ class Engine:
         _, objProcess, objWorld = self._need()
         if self._objTask is not None and self._enmTaskState is not None:
             raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
+        self._note_values("World setting", dicChanges, objWorld.raw(), SECRET_KEYS)
         if objProcess.running():
             objWorld.hold(dicChanges)
             self._objWake.set()
@@ -1099,6 +1105,18 @@ class Engine:
         self._objWake.set()
         return True
 
+    def _note_values(
+        self, strWhat: str, dicChanges: Mapping[str, object], dicBefore: Mapping[str, str], setSecret: Collection[str] = ()
+    ) -> None:
+        """Writes down which values change, and never what a password is or was."""
+        for strKey, varValue in dicChanges.items():
+            strOld, strNew = dicBefore.get(strKey, ""), str(varValue)
+            if strOld == strNew:
+                continue
+            blnHide = strKey in setSecret or "password" in strKey.lower() or "token" in strKey.lower()
+            strDetail = "The new value is not shown." if blnHide else f"{strOld or 'not set'} to {strNew or 'nothing'}"
+            self.announce_event(Kind.SETTING, f"{strWhat} {strKey}", strDetail[:300])
+
     def change_tuning(self, dicChanges: Mapping[str, object]) -> bool:
         """The server's speed, in Engine.ini. The answer means the same as for the world settings."""
         objProcess = self._need()[1]
@@ -1106,6 +1124,7 @@ class Engine:
             raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
         assert self.objTuning is not None
         blnRunning = objProcess.running()
+        self._note_values("Speed", dicChanges, {})
         (self.objTuning.hold if blnRunning else self.objTuning.write)(dicChanges)
         self._objWake.set()
         return not blnRunning
@@ -1441,6 +1460,8 @@ class Engine:
         dicValues = objWorld.raw(blnIncludeWaiting=False)
         if dicValues.get("RCONEnabled", "").strip().lower() != "true":
             raise RconError("Typed commands need RCON. Turn it on in World settings, then restart the server.")
+        # Only the first word: what follows can be a password.
+        self.announce_event(Kind.COMMAND, f"Command {strCommand.split(maxsplit=1)[0] if strCommand.split() else ''}")
         return rcon.run(
             int(float(dicValues.get("RCONPort", "25575"))),
             objWorld.connection().strPassword,

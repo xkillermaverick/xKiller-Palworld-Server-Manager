@@ -1,4 +1,4 @@
-; The installer for Windows. tools/build_app.py runs it with Inno Setup and fills in Version, Source, Out, File, Machine.
+; The installer for Windows. tools/build_app.py runs it with Inno Setup and fills in Version, Source, Out, OutName, Machine.
 ; It asks if the app is for you or for everybody on the computer. Only the second one needs an administrator.
 
 #define Name "xKiller Palworld Server Manager"
@@ -34,7 +34,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 #endif
 LicenseFile={#Source}\app\LICENSE
 OutputDir={#Out}
-OutputBaseFilename={#File}
+OutputBaseFilename={#OutName}
 SetupIconFile={#Source}\app\src\xkpal\assets\images\app.ico
 UninstallDisplayIcon={app}\{#Program}
 UninstallDisplayName={#Name}

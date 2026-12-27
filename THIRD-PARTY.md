@@ -19,6 +19,8 @@ Is your work here and something is wrong or missing? [Write to us](https://githu
 | [psutil](https://github.com/giampaolo/psutil) | BSD-3-Clause | Yes |
 | [discord.py](https://github.com/Rapptz/discord.py) | MIT | Yes |
 | [keyring](https://github.com/jaraco/keyring) | MIT | Yes |
+| [aiohttp](https://github.com/aio-libs/aiohttp) | Apache-2.0 and MIT | Yes |
+| [cryptography](https://github.com/pyca/cryptography) | Apache-2.0 or BSD-3-Clause | Yes |
 | [Inter](https://github.com/rsms/inter) typeface | [OFL-1.1](src/xkpal/assets/fonts/OFL.txt) | Yes |
 | [Lucide](https://github.com/lucide-icons/lucide) icons, some of them from Feather | [ISC and MIT](src/xkpal/assets/icons/LICENSE) | Yes |
 

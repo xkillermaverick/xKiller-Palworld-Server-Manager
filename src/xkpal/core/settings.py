@@ -501,6 +501,7 @@ class SettingsStore:
         self.blnFirstRun = False
         self.blnRecovered = False
         self.objValue = self._load()
+        self._dicSaved = to_dict(self.objValue)
 
     @property
     def _spare(self) -> Path:
@@ -534,4 +535,36 @@ class SettingsStore:
                 shutil.copy2(self.pthLocation, self._spare)
             except OSError:
                 logApp.warning("Could not keep the previous settings", exc_info=True)
-        write_json(self.pthLocation, to_dict(self.objValue))
+        self._dicSaved = to_dict(self.objValue)
+        write_json(self.pthLocation, self._dicSaved)
+
+    def changes(self) -> list[tuple[str, str]]:
+        """What is different from the last time it was saved, in words for the event log."""
+        return _differences("", self._dicSaved, to_dict(self.objValue))
+
+
+# Kept by the app for itself, so a change there was not made by anybody.
+_OWN = ("version", "remote.", "use.", "interface.read_at", "timed_bans")
+
+
+def _differences(strPath: str, varOld: Any, varNew: Any) -> list[tuple[str, str]]:
+    """Goes through two sets of saved values side by side."""
+    if strPath.startswith(_OWN) or varOld == varNew:
+        return []
+    if isinstance(varNew, dict) and isinstance(varOld, dict):
+        return [
+            tupItem
+            for strKey in {**varOld, **varNew}
+            for tupItem in _differences(f"{strPath}.{strKey}" if strPath else strKey, varOld.get(strKey), varNew.get(strKey))
+        ]
+    strTitle = "Setting " + strPath.replace(".", ", ").replace("_", " ")
+    return [(strTitle, f"{_in_words(varOld)} to {_in_words(varNew)}"[:300])]
+
+
+def _in_words(varValue: Any) -> str:
+    """One saved value the way people say it."""
+    if isinstance(varValue, bool) or varValue is None:
+        return "on" if varValue else "off"
+    if isinstance(varValue, list):
+        return ", ".join(str(varItem) for varItem in varValue) or "nothing"
+    return str(varValue) or "nothing"

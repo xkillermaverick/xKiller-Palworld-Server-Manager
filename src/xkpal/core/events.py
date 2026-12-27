@@ -47,7 +47,16 @@ class Kind(StrEnum):
     THREAT = "protection.threat"
     APP_UPDATE = "app.update_available"
     TASK_FAILED = "task.failed"
+    SETTING = "setting.changed"
+    COMMAND = "command.run"
+    CHAT = "chat.command"
+    PERSON = "people.changed"
+    SIGN_IN = "site.sign_in"
     NOTE = "note"
+
+
+# Written down for later, but nothing anybody has to be told about.
+QUIET = frozenset({Kind.SETTING, Kind.COMMAND, Kind.CHAT, Kind.PLAYER_JOINED, Kind.PLAYER_LEFT, Kind.PERSON, Kind.SIGN_IN})
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +68,8 @@ class Event:
     strDetail: str = ""
     strLevel: str = Level.INFO
     dblAt: float = field(default_factory=time.time)
+    # Who asked for it. Empty when the app or the server did it by itself.
+    strBy: str = ""
 
 
 Listener = Callable[[object], None]
@@ -96,7 +107,7 @@ class EventBus:
 class History:
     """Keeps the newest events in memory and on disk, and nothing more."""
 
-    def __init__(self, pthLocation: Path, intLimit: int = 1500) -> None:
+    def __init__(self, pthLocation: Path, intLimit: int = 4000) -> None:
         """Keeps the last events in a file, one on each line."""
         self._pthLocation = pthLocation
         self._intLimit = intLimit
