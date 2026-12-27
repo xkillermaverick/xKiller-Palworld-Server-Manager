@@ -167,21 +167,25 @@ def test_every_list_can_show_its_rows(bench: Bench, window, capfd: pytest.Captur
     """Opens every page with real rows in its lists and reads every cell, as text and for sorting."""
     bench.enable("player_log", "backups")
     bench.up()
-    bench.objEngine.back_up()
-    until(lambda: not bench.objEngine.busy)
-    intCells = 0
+    objTask = bench.objEngine.back_up()
+    until(objTask.objFinished.is_set)
+    assert not objTask.strProblem
+    wait(lambda: window.objLatest.tupPlayers)
+    setFilled = set()
     for objEntry in PAGES:
         if objEntry is None:
             continue
         window.open(objEntry.strId)
-        QTest.qWait(400)
+        if objEntry.strId in ("players", "backups"):
+            wait(lambda: any(tblList.objModel.rowCount() for tblList in window.page.findChildren(Table)))
+        QTest.qWait(50)
         for tblList in window.page.findChildren(Table):
             objModel = tblList.objModel
             for intRow in range(objModel.rowCount()):
+                setFilled.add(objEntry.strId)
                 for intColumn in range(objModel.columnCount()):
                     objCell = objModel.index(intRow, intColumn)
                     assert isinstance(objModel.data(objCell), str)
                     objModel.data(objCell, Qt.ItemDataRole.UserRole)
-                    intCells += 1
-    assert intCells > 10
+    assert {"players", "backups"} <= setFilled
     assert "Traceback" not in capfd.readouterr().err
