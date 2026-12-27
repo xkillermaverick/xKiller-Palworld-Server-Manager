@@ -136,6 +136,21 @@ class AppPaths:
         return self.pthRoot / "linked-players.json"
 
     @property
+    def crashes(self) -> Path:
+        """What the crash detective found out."""
+        return self.pthRoot / "crashes.json"
+
+    @property
+    def last_good(self) -> Path:
+        """What the server consisted of when it last ran well."""
+        return self.pthRoot / "last-good.json"
+
+    @property
+    def server_up(self) -> Path:
+        """Here as long as the server runs, and touched every minute. Shows after a restart that it was running."""
+        return self.pthRoot / "server-up.json"
+
+    @property
     def state(self) -> Path:
         """Small things to remember between two starts."""
         return self.pthRoot / "state.json"

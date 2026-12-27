@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 KINDS = (
     (Kind.CRASHED, "The server crashed"),
+    (Kind.CRASH_REASON, "Why the server crashed"),
     (Kind.GAVE_UP, "The server keeps crashing"),
     (Kind.BACKUP_FAILED, "A backup failed"),
     (Kind.SAVE_STALLED, "The world stopped saving"),

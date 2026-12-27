@@ -660,8 +660,17 @@ class Engine:
             )
             return
         self.announce_event(Kind.CRASHED, "Server crashed", strDetail, Level.ERROR)
+        self._look_into(intCode, self.objSnapshot.dblStartedAt or 0.0)
         if objRuntime is not None:
             objRuntime.server_crashed()
+
+    def _look_into(self, intCode: int | None, dblStarted: float) -> None:
+        """Lets the crash detective find out why, when it is on. Its mistakes stay its own."""
+        if (objDetective := self.objFeatures.get("crash_detective")) is not None:
+            try:
+                objDetective.server_crashed(intCode, dblStarted)
+            except Exception:
+                logApp.exception("The crash could not be looked into")
 
     def _undo_addons(self) -> bool:
         """Goes back to the add-ons from before, when the server does not run with the new ones. Says if it did."""
@@ -1397,6 +1406,7 @@ class Engine:
         objProcess.get_ready(objTask)
         objProcess.tupInnerPorts = self._inner_ports(objWorld)
         objTask.update("Starting", blnCanCancel=False)
+        dblAsked = time.time()
         objProcess.start(
             self.settings.objServer.objLaunch,
             blnMapData=self.objFeatures.is_on("world_map"),
@@ -1421,6 +1431,7 @@ class Engine:
                 raise LaunchError(
                     "PalDefender could not start and closed the server. The PalDefender page has two ways out."
                 )
+            self._look_into(intCode, dblAsked)
             raise LaunchError(f"The server closed right after starting (exit code {intCode}). Open Console to see why.")
         self._blnWasRunning = True
         self._blnExpectExit = False

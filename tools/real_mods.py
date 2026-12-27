@@ -1,9 +1,11 @@
 """Puts mods in a real Palworld server on Windows and reads in the loaders' own log whether they ran.
 
 It installs UE4SS and PalSchema, adds a script mod and a PalSchema mod made here and a few real ones from
-Thunderstore, turns one off, and takes everything out again. The server has to start every time.
+Thunderstore, turns one off, and takes everything out again. The server has to start every time, only a mod from
+the website may break it. Those are added one by one, so it shows which one does, and what the computer says about it.
 """
 
+import ctypes
 import sys
 import time
 import zipfile
@@ -45,8 +47,64 @@ def show_mods(strWhen: str) -> None:
         print(" ", objShown.strName, [(objMod.strName, objMod.strKind, objMod.blnEnabled) for objMod in objShown.tupMods])
 
 
+def show_windows() -> None:
+    """Prints the windows that are open, because a message nobody can click away stops a server."""
+    objUser = ctypes.windll.user32
+    typVisit = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+    def words(ptrWindow: int) -> str:
+        """The text of a window."""
+        strText = ctypes.create_unicode_buffer(2000)
+        objUser.GetWindowTextW(ctypes.c_void_p(ptrWindow), strText, 2000)
+        return strText.value
+
+    def visit(ptrWindow: int, _ptrMore: int) -> bool:
+        """Prints one window with what is inside it."""
+        if objUser.IsWindowVisible(ctypes.c_void_p(ptrWindow)) and words(ptrWindow):
+            print("  Window:", words(ptrWindow))
+            objUser.EnumChildWindows(ctypes.c_void_p(ptrWindow), typInside, None)
+        return True
+
+    def inside(ptrPart: int, _ptrMore: int) -> bool:
+        """Prints a part of a window."""
+        if words(ptrPart):
+            print("    ", words(ptrPart)[:300])
+        return True
+
+    typInside = typVisit(inside)
+    objUser.EnumWindows(typVisit(visit), None)
+
+
+def runs_with(strMod: str) -> bool:
+    """Starts the server and says if it answers with this mod in it."""
+    dblAsked = time.monotonic()
+    objEngine.start_server()
+    while not objBench.ready() and time.monotonic() - dblAsked < 240 and not objBench.lstProblems:
+        time.sleep(1)
+    blnRuns = objBench.ready()
+    print(f"With {strMod}: {'it runs' if blnRuns else 'it does NOT run'} after {time.monotonic() - dblAsked:.0f} s")
+    if blnRuns:
+        time.sleep(15)
+        print("--- UE4SS.log\n", log_text()[-3000:])
+        objBench.stop()
+        return True
+    prcServer = objEngine.objProcess.find()
+    if prcServer is not None:
+        print("  Processor:", prcServer.cpu_percent(3), "Memory:", prcServer.memory_info().rss // 1024**2, "MB")
+    show_windows()
+    print("--- UE4SS.log\n", log_text()[-6000:])
+    objBench.show_log()
+    objEngine.cancel()
+    if prcServer is not None:
+        objEngine.objProcess.kill()
+    objBench.until("the server to be ended", lambda: not objEngine.busy and not objEngine.objProcess.running(), 3)
+    time.sleep(5)
+    objBench.lstProblems.clear()
+    return False
+
+
 def add_from_website() -> list[Found]:
-    """Adds the most used mods from Thunderstore that say they work on a server."""
+    """Adds the most used mods from Thunderstore that say they work on a server, and keeps the ones that do."""
     objEngine.settings.objModStore.blnThunder = True
     objStore = ModStore(objEngine)
     _, lstFound = objStore.find("thunderstore", Wish("", strSort="downloads"))
@@ -56,7 +114,7 @@ def add_from_website() -> list[Found]:
         enmFit = objDetails.objFound.enmFit
         print("Found", objFound.strName, objFound.strVersion, enmFit)
         if (
-            len(lstAdded) < 3
+            len(lstAdded) < 2
             and enmFit in (Fit.SERVER, Fit.UNKNOWN)
             and objDetails.lstFiles
             and objDetails.lstFiles[0].strAddress
@@ -64,8 +122,15 @@ def add_from_website() -> list[Found]:
             objTask = objStore.fetch(objFound, objDetails.lstFiles[0])
             objBench.until(objFound.strName, objTask.objFinished.is_set, 5)
             print("  Added" if not objTask.strProblem else f"  Not added: {objTask.strProblem}")
-            if not objTask.strProblem:
+            if objTask.strProblem:
+                continue
+            show_mods(f"with {objFound.strName}")
+            if runs_with(objFound.strName):
                 lstAdded.append(objFound)
+                continue
+            for objShown in objEngine.shown_mods():
+                if objShown.objKept is not None and objShown.strName == objFound.strName:
+                    print("  Removed", objEngine.remove_mod(objShown.tupMods[0]))
     return lstAdded
 
 

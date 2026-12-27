@@ -10,7 +10,8 @@ from datetime import datetime
 from pathlib import Path
 
 from .. import __version__
-from . import catalog
+from . import catalog, text
+from .detective import Case
 from .engine import Engine
 
 _HIDE = (
@@ -22,6 +23,7 @@ _HIDE = (
     (re.compile(r"https?://\S*(?:webhook|token|key)\S*", re.IGNORECASE), "[address]"),
     (re.compile(r"(?i)(password\W{1,3})\S+"), r"\1[hidden]"),
     (re.compile(r"(?i)([a-z]:\\users\\)[^\\\s\"]+"), r"\1[name]"),
+    (re.compile(r"(/home/|/Users/)[^/\s\"]+"), r"\1[name]"),
 )
 _KEEP = (
     "features",
@@ -55,6 +57,29 @@ def _tail(pthLocation: Path | None, intSize: int = 512 * 1024) -> str:
         return ""
 
 
+def crash_words(objEngine: Engine, objCase: Case) -> str:
+    """One crash with everything that is known about it, to be pasted where people help each other."""
+    strBuild = objEngine.objLayout.installed_build() if objEngine.objLayout else ""
+    lstWords = [
+        objCase.strTitle,
+        objCase.strWhy,
+        "",
+        f"When: {datetime.fromtimestamp(objCase.dblAt):%Y-%m-%d %H:%M}",
+        f"Ran for: {text.duration(objCase.dblRan) if objCase.dblRan else 'not known'}",
+        f"Palworld build: {strBuild or 'not known'}, on {platform.platform()}",
+        *(f"{strWhere}: {strWords}" for strWhere, strWords in objCase.lstClues),
+        *(
+            ["Changed since it last ran well:", *(f"- {strChange}" for strChange in objCase.lstChanges)]
+            * bool(objCase.lstChanges)
+        ),
+        *(["", "Last lines:", *objCase.lstLog[-30:]] if objCase.lstLog else ()),
+    ]
+    strAll = "\n".join(lstWords)
+    if objEngine.objWorld is not None and (strSecret := objEngine.objWorld.connection().strPassword):
+        strAll = strAll.replace(strSecret, "[hidden]")
+    return clean(strAll)
+
+
 def save(objEngine: Engine, pthTarget: Path) -> Path:
     """Writes a report the user can share, without passwords, names or addresses."""
     from .settings import to_dict
@@ -85,6 +110,10 @@ def save(objEngine: Engine, pthTarget: Path) -> Path:
         "app.log": _tail(objEngine.objPaths.logs / "app.log"),
         "server.log": _tail(objEngine.objProcess.pthLogFile if objEngine.objProcess else None),
     }
+    if (objDetective := objEngine.objFeatures.get("crash_detective")) is not None:
+        dicParts["crashes.txt"] = "\n\n----\n\n".join(
+            crash_words(objEngine, objCase) for objCase in objDetective.cases()[:5]
+        )
     with zipfile.ZipFile(pthTarget, "w", zipfile.ZIP_DEFLATED) as filArchive:
         for strName, strText in dicParts.items():
             for strSecret in filter(None, lstSecrets):

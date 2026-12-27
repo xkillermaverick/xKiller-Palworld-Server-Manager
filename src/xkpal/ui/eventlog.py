@@ -20,7 +20,12 @@ if TYPE_CHECKING:
 GROUPS: tuple[tuple[str, frozenset[str] | None], ...] = (
     ("Everything", None),
     ("Problems", frozenset()),
-    ("Server", frozenset({Kind.STARTED, Kind.STOPPED, Kind.RESTARTING, Kind.CRASHED, Kind.GAVE_UP, Kind.MEMORY_HIGH})),
+    (
+        "Server",
+        frozenset(
+            {Kind.STARTED, Kind.STOPPED, Kind.RESTARTING, Kind.CRASHED, Kind.CRASH_REASON, Kind.GAVE_UP, Kind.MEMORY_HIGH}
+        ),
+    ),
     ("Updates", frozenset({Kind.UPDATED, Kind.UPDATE_AVAILABLE, Kind.APP_UPDATE})),
     ("Backups and worlds", frozenset({Kind.BACKUP_DONE, Kind.BACKUP_FAILED, Kind.RESTORED, Kind.SAVE_STALLED})),
     ("Players", frozenset({Kind.PLAYER_JOINED, Kind.PLAYER_LEFT, Kind.PLAYER_MODERATED})),

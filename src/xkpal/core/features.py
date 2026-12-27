@@ -84,6 +84,14 @@ FEATURES: tuple[Feature, ...] = (
         blnHere=True,
     ),
     Feature(
+        "crash_detective",
+        "Crash detective",
+        "Finds out why the server crashed, from what Palworld and this computer wrote down, and says what helps.",
+        "detective",
+        True,
+        blnHere=True,
+    ),
+    Feature(
         "backups", "Scheduled backups", "Copies your world on a timer and checks every copy.", "backups", True, blnHere=True
     ),
     Feature(

@@ -1,4 +1,4 @@
-"""What the server prints, commands typed to it, and the app's own event log."""
+"""What the server prints, commands typed to it, the app's own event log, and the crashes."""
 
 from __future__ import annotations
 
@@ -10,12 +10,14 @@ from PySide6.QtWidgets import QLineEdit, QPlainTextEdit
 
 from ...core.engine import Link
 from ...core.logs import LogTail
+from ..crashes import Crashes
 from ..eventlog import EventLog
 from ..widgets import Page, Pane, Panes, Section, Tabs, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
 
+TABS = ("Server", "Events", "Crashes")
 COMMANDS = ("Info", "ShowPlayers", "Broadcast ", "Save", "KickPlayer ", "BanPlayer ", "UnBanPlayer ", "Shutdown ")
 
 
@@ -28,10 +30,10 @@ class Console(Page):
         """Builds the page."""
         super().__init__("Console")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
-        self.wgtTabs = Tabs(["Server", "Events"])
+        self.wgtTabs = Tabs(list(TABS))
         self.add(self.wgtTabs)
         # Takes all the room the window has.
-        self.layBody.addWidget(Panes(self.wgtTabs, (self._server, self._events)), 1)
+        self.layBody.addWidget(Panes(self.wgtTabs, (self._server, self._events, self._crashes)), 1)
         self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
         self._objTail = LogTail()
         self._tmrWait = QTimer(self, interval=1000)
@@ -76,9 +78,14 @@ class Console(Page):
         self.pnlEvents = EventLog(self.frmWindow)
         wgtPane.layColumn.addWidget(self.pnlEvents)
 
+    def _crashes(self, wgtPane: Pane) -> None:
+        """Why the server crashed."""
+        self.pnlCrashes = Crashes(self.frmWindow)
+        wgtPane.layColumn.addWidget(self.pnlCrashes)
+
     def show_detail(self, strName: str) -> None:
         """Opens the tab with this name."""
-        self.wgtTabs.pick(1 if strName == "Events" else 0)
+        self.wgtTabs.pick(TABS.index(strName) if strName in TABS else 0)
 
     def shown(self) -> None:
         """The page is seen: reads the log every second."""
@@ -135,6 +142,8 @@ class Console(Page):
         """Lets commands be typed only when the server takes them, and shows new events."""
         if self.wgtTabs.current == 1:
             self.pnlEvents.show_events()
+        elif self.wgtTabs.current == 2:
+            self.pnlCrashes.show_cases()
         objWorld = self.objEngine.objWorld
         blnOn = objWorld is not None and objWorld.raw().get("RCONEnabled", "").strip().lower() == "true"
         blnReady = blnOn and self.frmWindow.objLatest.enmLink is Link.READY

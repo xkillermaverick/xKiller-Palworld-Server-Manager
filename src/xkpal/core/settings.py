@@ -282,6 +282,7 @@ class NotificationSettings:
     lstKinds: list[str] = field(
         default_factory=lambda: [
             "server.crashed",
+            "server.crash_reason",
             "server.gave_up",
             "backup.failed",
             "save.stalled",

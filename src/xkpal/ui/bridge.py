@@ -8,6 +8,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal, Slot
 
+from ..core.detective import CrashFound
 from ..core.engine import PROBLEMS, Busy, Engine, LogLine, SettingsChanged, Snapshot
 from ..core.events import Event
 from ..core.heldback import ScanChanged
@@ -54,6 +55,7 @@ class Bridge(QObject):
     sigScan = Signal()
     sigServers = Signal()
     sigMods = Signal()
+    sigCrash = Signal(str)
     sigLine = Signal(str)
     sigNotice = Signal(str, str)
     _sigFinished = Signal(object, object, str)
@@ -88,6 +90,8 @@ class Bridge(QObject):
             self.sigServers.emit()
         elif isinstance(varMessage, ArrivalChanged):
             self.sigMods.emit()
+        elif isinstance(varMessage, CrashFound):
+            self.sigCrash.emit(varMessage.strId)
         elif isinstance(varMessage, LogLine):
             self.sigLine.emit(varMessage.strText)
 

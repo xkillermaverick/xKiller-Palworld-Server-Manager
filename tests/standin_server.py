@@ -3,6 +3,7 @@
 ``standin.build`` copies this file into a server folder as ``Pal/__main__.py``. It answers like Pocketpair's
 documented REST API and RCON, saves a world, and writes its settings file again when it closes.
 Files the tests use to steer it: ``players.json`` says who is online, and while ``frozen`` exists nothing is answered.
+With ``crash.json`` it falls over like the real one, with the report and the code that are in there.
 Everything it was told to do is written to ``said.txt``. When it is started with PalDefender loaded, it also plays
 PalDefender: it completes its settings file, reads it again when asked, and refuses anyone without a key.
 """
@@ -252,6 +253,22 @@ class Guard(BaseHTTPRequestHandler):
         """Keeps the tests quiet."""
 
 
+def wait_for_crash() -> None:
+    """Falls over as soon as a test asks for it."""
+    pthOrder = ROOT / "crash.json"
+    while not pthOrder.exists():
+        time.sleep(0.1)
+    time.sleep(0.1)
+    dicOrder = json.loads(pthOrder.read_text())
+    pthOrder.unlink()
+    print(dicOrder.get("say", ""), flush=True)
+    if dicOrder.get("report"):
+        pthReport = SAVED / "Crashes" / f"UECC-{os.getpid()}" / "CrashContext.runtime-xml"
+        pthReport.parent.mkdir(parents=True)
+        pthReport.write_text(dicOrder["report"])
+    os._exit(dicOrder["code"])
+
+
 def main() -> None:
     """Makes the world and answers until it is told to stop."""
     (WORLD / "Players").mkdir(parents=True, exist_ok=True)
@@ -266,6 +283,7 @@ def main() -> None:
     print(f"Game version is {VERSION}", *sys.argv[1:], flush=True)
     if "PalDefender.so" in os.environ.get("LD_PRELOAD", ""):
         Guard.begin()
+    threading.Thread(target=wait_for_crash, daemon=True).start()
     signal.signal(signal.SIGINT, lambda *_: (save(), finish()))
     if value("RCONEnabled").lower() == "true":
         objRcon = socketserver.ThreadingTCPServer(("127.0.0.1", int(value("RCONPort"))), Rcon)

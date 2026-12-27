@@ -25,6 +25,7 @@ SHOWN = {
     Kind.STARTED,
     Kind.STOPPED,
     Kind.CRASHED,
+    Kind.CRASH_REASON,
     Kind.GAVE_UP,
     Kind.UPDATED,
     Kind.BACKUP_DONE,

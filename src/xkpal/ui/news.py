@@ -21,7 +21,8 @@ MOST = 40
 ROLES = {Level.GOOD: "good", Level.WARNING: "warn", Level.ERROR: "bad"}
 # The page that has more about each kind of event.
 PLACES = {
-    Kind.CRASHED: "console",
+    Kind.CRASHED: "console:Crashes",
+    Kind.CRASH_REASON: "console:Crashes",
     Kind.GAVE_UP: "console",
     Kind.UPDATED: "updates",
     Kind.UPDATE_AVAILABLE: "updates",

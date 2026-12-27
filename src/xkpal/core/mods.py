@@ -17,6 +17,14 @@ SECTION = "[PalModSettings]"
 _BASE_PAKS = ("pal-windows", "pal-linux", "pal-windowsserver", "pal-linuxserver", "global")
 
 
+# The small mods that UE4SS brings along. Nobody chose them, so they are told apart.
+OWN = "Part of UE4SS"
+_LOADERS_OWN = {
+    *("actordumpermod", "bpml_genericfunctions", "bpmodloadermod", "cheatmanagerenablermod", "consolecommandsmod"),
+    *("consoleenablermod", "keybinds", "linetracemod", "splitscreenmod", "jsbluaprofilermod"),
+}
+
+
 @dataclass(frozen=True, slots=True)
 class Mod:
     """One mod that was found, and where it is."""
@@ -145,6 +153,8 @@ def _lua(pthFolder: Path) -> list[Mod]:
             continue
         blnEnabled = (pthEntry / "enabled.txt").is_file() or dicSwitched.get(pthEntry.name.lower(), False)
         strKind = "Mod loader" if pthEntry.name == "PalSchema" else Home.SCRIPT
+        if pthEntry.name.lower() in _LOADERS_OWN:
+            strKind = OWN
         lstFound.append(Mod(pthEntry.name, strKind, pthEntry, blnEnabled))
     return lstFound
 
@@ -222,7 +232,7 @@ def switch(objLayout: ServerLayout, objMod: Mod, blnEnabled: bool) -> None:
     """Turns one mod on or off, in the way its kind wants it. Nothing is deleted."""
     if objMod.strPackage:
         set_enabled(objLayout, objMod.strPackage, blnEnabled)
-    elif objMod.strKind == Home.SCRIPT:
+    elif objMod.strKind in (Home.SCRIPT, OWN):
         _switch_script(objMod.pthLocation, blnEnabled)
     elif objMod.strKind == Home.SCHEMA:
         pthTarget = objMod.pthLocation.parent.with_name("mods" if blnEnabled else "mods-off") / objMod.strName
