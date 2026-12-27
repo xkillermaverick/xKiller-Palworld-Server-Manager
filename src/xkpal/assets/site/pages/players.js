@@ -51,7 +51,7 @@ export async function show(elmPage, objSite) {
     await read();
   }
 
-  const who = (dicOne) => make("div", { class: "who" }, face(dicOne.name), make("div", { class: "words", translate: "no" }, make("span", {}, dicOne.name), make("small", { class: "soft" }, dicOne.id)));
+  const who = (dicOne) => make("div", { class: "who" }, face(dicOne.name), make("div", { class: "words" }, make("span", { translate: "no" }, dicOne.name), make("small", { class: "soft", translate: "no" }, dicOne.id)));
   const controls = (dicOne, blnNow) => make("div", { class: "controls" }, blnNow && objSite.may("kick") ? button("Kick", () => kick(dicOne)) : null, objSite.may("ban") ? button("Ban", () => ban(dicOne)) : null);
 
   /** Fills the page with the list that is chosen. */
@@ -68,7 +68,7 @@ export async function show(elmPage, objSite) {
       const lstRows = lstBans.map((dicOne) => {
         const strName = dicKnown.past.find((dicPast) => dicPast.id === dicOne.id)?.name;
         const lift = async () => (await sure("Lift this ban?", `${strName || dicOne.id} can join again.`, "Lift the ban")) && act("unban", { id: dicOne.id });
-        return [make("div", { class: "words" }, make("span", {}, strName || dicOne.id), strName ? make("small", { class: "soft" }, dicOne.id) : null), dicOne.until ? when(dicOne.until) : "For good", make("div", { class: "controls" }, button("Lift", lift))];
+        return [make("div", { class: "words" }, make("span", { translate: "no" }, strName || dicOne.id), strName ? make("small", { class: "soft" }, dicOne.id) : null), dicOne.until ? when(dicOne.until) : "For good", make("div", { class: "controls" }, button("Lift", lift))];
       });
       elmBody.replaceChildren(card("", "", lstRows.length ? table(["Player", "Until", ""], lstRows) : empty("hand", "Nobody is banned"), make("div", { class: "foot" }, button("Ban by ID", () => ban(null)))));
     }

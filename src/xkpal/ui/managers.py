@@ -10,7 +10,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QMenu, QPlainTextEdit, QWidget
 
 from ..core import addresses, text
-from ..core.language import shown
+from ..core.language import Name, shown
 from ..core.linked.code import LinkCode
 from .forms import Fold
 from .people import role_name, role_picker
@@ -102,7 +102,7 @@ class LinkedManagers(Fold):
         layBoth = row(cboRole, btnMore)
         layBoth.setContentsMargins(0, 0, 0, 0)
         wgtBoth.setLayout(layBoth)
-        self.pnlList.add(Line(objOne.strName, self._note(objOne), wgtBoth))
+        self.pnlList.add(Line(Name(objOne.strName), self._note(objOne), wgtBoth))
 
     # Letting one in
 

@@ -55,7 +55,7 @@ export async function show(elmPage, objSite, dicPlugin) {
   const lstLeave = Object.entries(NEWS)
     .filter(([, strRight]) => may(strRight))
     .map(([strKind]) => objSite.news.on(strKind, (varWhat) => tell({ news: strKind, what: varWhat })));
-  elmPage.append(make("div", { class: "top" }, make("h1", {}, dicPlugin.name)), dicPlugin.rights.length ? elmFrame : card("", "", empty("lock", "This plug-in needs a right you do not have")));
+  elmPage.append(make("div", { class: "top" }, make("h1", { translate: "no" }, dicPlugin.name)), dicPlugin.rights.length ? elmFrame : card("", "", empty("lock", "This plug-in needs a right you do not have")));
   return () => {
     removeEventListener("message", hear);
     for (const fncLeave of lstLeave) fncLeave();

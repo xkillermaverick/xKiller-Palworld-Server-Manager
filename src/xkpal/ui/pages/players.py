@@ -8,7 +8,7 @@ from PySide6.QtGui import QGuiApplication
 
 from ...core import text
 from ...core.engine import Link
-from ...core.language import shown
+from ...core.language import Name, shown
 from ..forms import Choice, FeatureForm
 from ..widgets import Ask, Page, Pane, Panes, Picked, Table, Tabs, button, label
 
@@ -35,7 +35,7 @@ class Players(Page):
         """The players who are here now."""
         self.tblOnline = Table(
             [
-                ("Name", lambda objPlayer: objPlayer.strName, lambda objPlayer: objPlayer.strName.lower()),
+                ("Name", lambda objPlayer: Name(objPlayer.strName), lambda objPlayer: objPlayer.strName.lower()),
                 ("Level", lambda objPlayer: objPlayer.intLevel or "Joining", lambda objPlayer: objPlayer.intLevel),
                 ("Ping", lambda objPlayer: f"{objPlayer.dblPing:.0f} ms", lambda objPlayer: objPlayer.dblPing),
                 ("Buildings", lambda objPlayer: f"{objPlayer.intBuildings:,}", lambda objPlayer: objPlayer.intBuildings),
@@ -45,6 +45,7 @@ class Players(Page):
             strIcon="users",
             intHeight=440,
             strName="Players online",
+            fncFace=lambda objPlayer: (objPlayer.strName, objPlayer.strUserId),
         )
         wgtPane.layColumn.addWidget(self.tblOnline)
         lstActions = [
@@ -60,11 +61,15 @@ class Players(Page):
         pnlForm = FeatureForm(self.objBridge, "guests", lambda _blnOn: self.refresh())
         objGuests = self.objEngine.settings.objGuests
         self.tblGuests = Table(
-            [("Name", lambda tupGuest: tupGuest[1] or "No name", None), ("Player ID", lambda tupGuest: tupGuest[0], None)],
+            [
+                ("Name", lambda tupGuest: Name(tupGuest[1]) or "No name", None),
+                ("Player ID", lambda tupGuest: tupGuest[0], None),
+            ],
             "Nobody is invited yet, so everyone would be removed. Invite people from Playing now, or add an ID.",
             strIcon="users",
             intHeight=280,
             strName="Invited players",
+            fncFace=lambda tupGuest: (tupGuest[1] or "?", tupGuest[0]),
         )
         pnlForm.pnlInside.add(self.tblGuests)
         pnlForm.pnlInside.add(
@@ -107,7 +112,7 @@ class Players(Page):
         pnlForm = FeatureForm(self.objBridge, "player_log", lambda _blnOn: self.refresh())
         self.tblPast = Table(
             [
-                ("Name", lambda objVisitor: objVisitor.strName, lambda objVisitor: objVisitor.strName.lower()),
+                ("Name", lambda objVisitor: Name(objVisitor.strName), lambda objVisitor: objVisitor.strName.lower()),
                 (
                     "Last seen",
                     lambda objVisitor: text.when(objVisitor.dblLastSeen),
@@ -126,6 +131,7 @@ class Players(Page):
             strIcon="users",
             intHeight=420,
             strName="Player history",
+            fncFace=lambda objVisitor: (objVisitor.strName, objVisitor.strUserId),
         )
         pnlForm.pnlInside.add(self.tblPast)
         lstActions = [

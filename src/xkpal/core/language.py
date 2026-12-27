@@ -63,6 +63,8 @@ _WORD = re.compile(r"[A-Za-z']+")
 # What may stand in a gap with this name. Everything else may be any text.
 _FITS = {"duration": r"\d.*?", "when": r"[^.]*?"}
 # One text is made of several when they are joined by one of these.
+# Languages that put no space between a number and what it counts.
+_TOUCHING = ("ja", "ko", "zh-Hans", "zh-Hant")
 _JOINTS = re.compile(r"(\n+|(?<=[.:?])\s+| {2,}| · | → )")
 _COMMAS = re.compile(r"(, )")
 _ENDS = (".", ":", "?")
@@ -422,4 +424,16 @@ def current() -> str:
 
 def shown(strText: str) -> str:
     """A text the way it is shown in the window."""
-    return _objCurrent.shown(strText)
+    return strText if isinstance(strText, Name) else _objCurrent.shown(strText)
+
+
+class Name(str):
+    """A text that stays as it is in every language, such as the name of a player, a file or a mod."""
+
+    __slots__ = ()
+
+
+def unit(strUnit: str) -> str:
+    """The unit behind a number, with the gap that belongs there: 30 minutes, but 30分 and 30분."""
+    strShown = shown(strUnit)
+    return strShown if current() in _TOUCHING and not strShown.isascii() else f" {strShown}"

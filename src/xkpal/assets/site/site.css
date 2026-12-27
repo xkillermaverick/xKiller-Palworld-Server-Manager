@@ -16,7 +16,7 @@
   --red: #ff453a; --indigo: #5e5ce6; --teal: #40c8e0; --gray: #8e8e93;
   --round: 16px;
   /* The letters for languages Inter does not have. See "Languages" below. */
-  --others: system-ui; --high: 1.45; --high-title: 1.2; --close: -0.01em;
+  --others: system-ui; --size: 15px; --small: 13px; --high: 1.45; --high-title: 1.2; --close: -0.01em;
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -38,7 +38,7 @@
 :root:lang(zh-Hant) { --others: "PingFang TC", "Microsoft JhengHei UI", "Noto Sans CJK TC", "Noto Sans TC"; }
 :root:lang(th) { --others: "Thonburi", "Leelawadee UI", "Noto Sans Thai UI", "Noto Sans Thai"; }
 :root:lang(ja), :root:lang(ko), :root:lang(zh) { --high: 1.6; --high-title: 1.35; --close: 0; line-break: strict; }
-:root:lang(th) { --high: 1.65; --high-title: 1.45; --close: 0; }
+:root:lang(th) { --size: 16px; --small: 14px; --high: 1.65; --high-title: 1.45; --close: 0; }
 :root:lang(vi) { --high: 1.55; --high-title: 1.35; } /* Room for two marks above one letter. */
 :root:lang(ja) { word-break: auto-phrase; } /* Breaks a title between phrases, where the browser can. */
 :root:lang(ko) { word-break: keep-all; } /* Korean puts spaces between words and is only broken there. */
@@ -48,7 +48,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  background: var(--window); color: var(--text); font: 400 15px/var(--high) Inter, var(--others), -apple-system, system-ui, sans-serif;
+  background: var(--window); color: var(--text); font: 400 var(--size)/var(--high) Inter, var(--others), -apple-system, system-ui, sans-serif;
   height: 100dvh; display: flex; overflow: hidden; -webkit-tap-highlight-color: transparent;
   padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
@@ -57,7 +57,7 @@ h1 { font: 700 28px/var(--high-title) "Inter Display", Inter, var(--others), sys
 h2 { font-size: 17px; font-weight: 600; }
 h3 { font-size: 15px; font-weight: 600; }
 a { color: var(--ink); }
-small { font-size: 13px; }
+small { font-size: var(--small); }
 [hidden] { display: none !important; }
 .soft { color: var(--soft); }
 .wrong { color: var(--bad); min-height: calc(var(--high) * 1em); }
@@ -81,7 +81,7 @@ main:focus { outline: none; }
 .brand img { border-radius: 9px; object-fit: cover; }
 .brand strong { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pages { display: flex; flex-direction: column; gap: 2px; flex: 1; }
-.pages h3 { font-size: 13px; color: var(--soft); padding: 14px 8px 4px; }
+.pages h3 { font-size: var(--small); color: var(--soft); padding: 14px 8px 4px; }
 .side a, .pages a {
   display: flex; align-items: center; gap: 11px; min-height: 36px; padding: 5px 8px; border-radius: 10px;
   color: var(--text); font-weight: 500; text-decoration: none;
@@ -191,7 +191,7 @@ input.number { width: 120px; text-align: right; }
 
 .scroll { overflow-x: auto; margin: 0 -18px; padding: 0 18px; }
 table { width: 100%; border-collapse: collapse; }
-th { text-align: left; color: var(--soft); font-weight: 500; font-size: 13px; padding: 4px 12px 8px 0; white-space: nowrap; }
+th { text-align: left; color: var(--soft); font-weight: 500; font-size: var(--small); padding: 4px 12px 8px 0; white-space: nowrap; }
 td { font-variant-numeric: tabular-nums; padding: 8px 12px 8px 0; border-top: 1px solid var(--hair); vertical-align: middle; overflow-wrap: anywhere; }
 td:last-child, th:last-child { padding-right: 0; text-align: right; }
 td:last-child .controls { flex-wrap: nowrap; }
@@ -238,7 +238,7 @@ td:last-child .controls { flex-wrap: nowrap; }
 .setting { align-items: flex-start; }
 .setting .controls { flex-wrap: nowrap; }
 .setting .field:not(.number, select) { width: 280px; }
-.setting.changed .words > span::after { content: "Not saved yet"; color: var(--warn); font-size: 13px; margin-left: 10px; font-weight: 500; }
+.setting.changed .words > span::after { content: "Not saved yet"; color: var(--warn); font-size: var(--small); margin-left: 10px; font-weight: 500; }
 .saving {
   position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--edge);
   border-radius: var(--round); padding: 12px 16px; box-shadow: 0 -6px 24px rgb(0 0 0 / 0.25);

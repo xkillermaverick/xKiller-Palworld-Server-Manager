@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QWidget
 
 from ..core import text
 from ..core.heldback import Held
-from ..core.language import shown
+from ..core.language import Name, shown
 from ..core.layout import MAC, WINDOWS
 from ..core.scanners import Answer, ClamAv, Defender, clamav, virustotal
 from ..core.tasks import Task
@@ -215,7 +215,9 @@ class Scanners(Pane):
                 btnItem.setAccessibleDescription(objHeld.strName)
             strFrom = f" From {objHeld.strFrom}." if objHeld.strFrom else ""
             strWords = f"{answers(objHeld.lstSaid)}{strFrom} {text.when(objHeld.dblAt)}."
-            wgtLine = Line(objHeld.strName, strWords, self._beside(self._look_up(objHeld.strSha256), btnThrough, btnDelete))
+            wgtLine = Line(
+                Name(objHeld.strName), strWords, self._beside(self._look_up(objHeld.strSha256), btnThrough, btnDelete)
+            )
             self.pnlHeld.add(wgtLine)
 
     @staticmethod
@@ -259,7 +261,7 @@ class Scanners(Pane):
         for objLooked in reversed(lstLooked[-10:]):
             strEnd = " Held back." if objLooked.blnHeld else ""
             self.pnlLooked.add(
-                Line(objLooked.strName, f"{answers(objLooked.lstSaid)}{strEnd} {text.when(objLooked.dblAt)}.")
+                Line(Name(objLooked.strName), f"{answers(objLooked.lstSaid)}{strEnd} {text.when(objLooked.dblAt)}.")
             )
 
     # What people do here

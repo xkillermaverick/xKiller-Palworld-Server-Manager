@@ -8,7 +8,7 @@ from typing import Any
 from PySide6.QtCore import QTime
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLineEdit, QSpinBox, QVBoxLayout, QWidget
 
-from ..core.language import shown
+from ..core.language import shown, unit
 from ..core.settings import LIMITS
 from .bridge import Bridge
 from .widgets import Group, Line, Panel, Switch, button, label
@@ -110,7 +110,7 @@ class Form(Group):
 
             def name_unit(varNew: float) -> None:
                 """Writes the unit in the form that fits the number."""
-                numItem.setSuffix(f" {shown(strSingle if varNew == 1 else strUnit)}")
+                numItem.setSuffix(unit(strSingle if varNew == 1 else strUnit))
 
             name_unit(varValue)
             numItem.valueChanged.connect(name_unit)

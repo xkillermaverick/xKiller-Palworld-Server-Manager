@@ -32,6 +32,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPaintEvent,
     QPen,
+    QPixmap,
     QResizeEvent,
 )
 from PySide6.QtWidgets import (
@@ -61,7 +62,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.language import shown
-from . import theme
+from . import faces, theme
 from .flow import Flow
 
 Index = QModelIndex | QPersistentModelIndex
@@ -776,6 +777,8 @@ class SaveBar(QWidget):
 ICON = Qt.ItemDataRole.UserRole + 1
 SHADE = Qt.ItemDataRole.UserRole + 2
 NOTE = Qt.ItemDataRole.UserRole + 3
+# How wide the badge of a player is in a table.
+FACE = 24
 
 
 class NavDelegate(QStyledItemDelegate):
@@ -977,10 +980,15 @@ Column = tuple[str, Callable[[Any], Any], Callable[[Any], Any] | None]
 class Rows(QAbstractTableModel):
     """Shows any list of objects. Each column says how to read its text and how to sort it."""
 
-    def __init__(self, lstColumns: Sequence[Column], wgtParent: QWidget | None = None) -> None:
-        """Starts an empty list with these columns."""
+    def __init__(
+        self,
+        lstColumns: Sequence[Column],
+        wgtParent: QWidget | None = None,
+        fncPicture: Callable[[Any], QPixmap] | None = None,
+    ) -> None:
+        """Starts an empty list with these columns, and a picture before the first one when it has any."""
         super().__init__(wgtParent)
-        self._lstColumns = lstColumns
+        self._lstColumns, self._fncPicture = lstColumns, fncPicture
         self.lstItems: list[Any] = []
 
     def replace(self, lstItems: Sequence[Any]) -> None:
@@ -1010,7 +1018,10 @@ class Rows(QAbstractTableModel):
             return None
         _, fncText, fncOrder = self._lstColumns[objIndex.column()]
         if intRole == Qt.ItemDataRole.DisplayRole:
-            return shown(str(fncText(self.lstItems[objIndex.row()])))
+            varText = fncText(self.lstItems[objIndex.row()])
+            return shown(varText if isinstance(varText, str) else str(varText))
+        if intRole == Qt.ItemDataRole.DecorationRole and self._fncPicture and not objIndex.column():
+            return self._fncPicture(self.lstItems[objIndex.row()])
         if intRole == Qt.ItemDataRole.UserRole:
             return (fncOrder or fncText)(self.lstItems[objIndex.row()])
         return None
@@ -1038,12 +1049,20 @@ class Table(QWidget):
     sigPicked = Signal()
 
     def __init__(
-        self, lstColumns: Sequence[Column], strEmpty: str, *, strIcon: str, intHeight: int = 320, strName: str = ""
+        self,
+        lstColumns: Sequence[Column],
+        strEmpty: str,
+        *,
+        strIcon: str,
+        intHeight: int = 320,
+        strName: str = "",
+        fncFace: Callable[[Any], tuple[str, str]] | None = None,
     ) -> None:
         """Starts an empty table that can be sorted by clicking a column."""
         super().__init__()
         self._intMost = intHeight
-        self.objModel = Rows(lstColumns, self)
+        self._fncFace = fncFace
+        self.objModel = Rows(lstColumns, self, self._face if fncFace else None)
         self.objSorted = QSortFilterProxyModel(self)
         self.objSorted.setSourceModel(self.objModel)
         self.objSorted.setSortRole(Qt.ItemDataRole.UserRole)
@@ -1051,6 +1070,7 @@ class Table(QWidget):
         self.objSorted.setFilterKeyColumn(-1)
         self.tblView = QTableView()
         self.tblView.setModel(self.objSorted)
+        self.tblView.setIconSize(QSize(FACE, FACE))
         self.tblView.setAccessibleName(shown(strName))
         self.tblView.setSortingEnabled(True)
         self.tblView.horizontalHeader().setSortIndicatorClearable(True)
@@ -1076,6 +1096,10 @@ class Table(QWidget):
         self.tblView.hide()
         self._measure()
         self.tblView.selectionModel().selectionChanged.connect(lambda *_: self.sigPicked.emit())
+
+    def _face(self, varItem: Any) -> QPixmap:
+        """The badge of the player in a row. The table has been told how to find the name and the ID."""
+        return faces.picture(*self._fncFace(varItem), FACE, self.devicePixelRatioF())
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
         """Paints the card, unless the table is already inside one."""

@@ -12,7 +12,7 @@ export async function upload(elmPlace, lstFiles, fncWhere, fncDone) {
     const elmDone = make("div", {});
     const elmWords = make("p", { class: "soft number" }, "Waiting");
     const objStop = new AbortController();
-    const elmCard = card("", "", make("div", { class: "line" }, make("div", { class: "words" }, make("strong", {}, filOne.name), elmWords), button("Cancel", () => objStop.abort())), make("div", { class: "bar" }, elmDone));
+    const elmCard = card("", "", make("div", { class: "line" }, make("div", { class: "words" }, make("strong", { translate: "no" }, filOne.name), elmWords), button("Cancel", () => objStop.abort())), make("div", { class: "bar" }, elmDone));
     elmDone.style.transform = "scaleX(0)";
     elmPlace.append(elmCard);
     try {

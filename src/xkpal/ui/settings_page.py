@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QVBoxLayout, QW
 from ..core import catalog, text
 from ..core.catalog import Setting, Type
 from ..core.engine import PROBLEMS
-from ..core.language import shown
+from ..core.language import shown, unit
 from .forms import Choice, Decimal, Lines, Number
 from .widgets import Group, Line, Nav, Page, SaveBar, Search, Switch, button, clear, label, set_role
 
@@ -69,7 +69,7 @@ def make_control(objSetting: Setting, strRaw: str, fncChanged: Callable[[Any], N
                 numItem.setSingleStep(0.1)
                 numItem.setRange(min(dblLow, varValue), max(dblHigh, varValue))
             if objSetting.strUnit:
-                numItem.setSuffix(f" {shown(objSetting.strUnit)}")
+                numItem.setSuffix(unit(objSetting.strUnit))
             numItem.setKeyboardTracking(False)
             numItem.setValue(varValue)
             numItem.setFixedWidth(168)
@@ -116,6 +116,7 @@ def make_control(objSetting: Setting, strRaw: str, fncChanged: Callable[[Any], N
     if objSetting.enmType is not Type.SECRET:
         return txtField
     txtField.setEchoMode(QLineEdit.EchoMode.Password)
+    txtField.setCursorPosition(0)  # Otherwise a long password begins with half a dot.
     txtField.setMinimumWidth(0)
     txtField.setMaximumWidth(300)
     # The field and its button together are as wide as any other field.

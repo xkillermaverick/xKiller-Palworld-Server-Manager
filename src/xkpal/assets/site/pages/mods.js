@@ -17,7 +17,7 @@ export async function show(elmPage) {
   function row(dicOne) {
     const remove = async () => (await sure(`Remove ${dicOne.name}?`, "Its files are deleted from the server.", "Remove", true)) && change("/api/mods/remove", { id: dicOne.id });
     return [
-      make("div", { class: "words" }, make("span", {}, dicOne.name), make("small", { class: "soft" }, [dicOne.version, dicOne.author && `by ${dicOne.author}`].filter(Boolean).join(" "))),
+      make("div", { class: "words" }, make("span", { translate: "no" }, dicOne.name), make("small", { class: "soft" }, [dicOne.version, dicOne.author && `by ${dicOne.author}`].filter(Boolean).join(" "))),
       dicOne.kind,
       dicOne.ready ? "" : "Not made for servers",
       make("div", { class: "controls" }, dicOne.switch ? toggle(dicOne.on, dicOne.name, (blnOn) => change("/api/mods/switch", { id: dicOne.id, on: blnOn })) : null, dicOne.fixed ? null : picture("trash-2", `Remove ${dicOne.name}`, remove, "bad")),

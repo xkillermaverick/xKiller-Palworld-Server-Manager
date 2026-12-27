@@ -49,7 +49,7 @@ export async function show(elmPage, objSite) {
   const dicMe = objSite.me;
   if (dicMe.linked) {
     // Another manager opened the site for its user. It has a key instead of a password, so there is nothing to change.
-    elmPage.append(make("h1", {}, dicMe.name), card("Opened from another manager", "", line(dicMe.role, "What this manager may do here is decided in the app on the server's own computer.")));
+    elmPage.append(make("h1", { translate: "no" }, dicMe.name), card("Opened from another manager", "", line(dicMe.role, "What this manager may do here is decided in the app on the server's own computer.")));
     return;
   }
   const elmVisits = make("div", {});
@@ -92,7 +92,7 @@ export async function show(elmPage, objSite) {
   };
   const strHelp = dicMe.two_step ? `On. ${dicMe.spares} spare codes are left.` : "After the password, the site asks for a code from your phone. A stolen password alone is not enough then.";
   elmPage.append(
-    make("div", { class: "top" }, make("h1", {}, dicMe.name), make("span", { class: "soft" }, dicMe.role), button("Sign out", leave, "", "log-out")),
+    make("div", { class: "top" }, make("h1", { translate: "no" }, dicMe.name), make("span", { class: "soft" }, dicMe.role), button("Sign out", leave, "", "log-out")),
     dicMe.needs_two_step ? make("div", { class: "card who" }, icon("lock"), make("p", {}, "This site needs two-step sign-in. Turn it on to see the rest.")) : "",
     card(
       "Signing in",

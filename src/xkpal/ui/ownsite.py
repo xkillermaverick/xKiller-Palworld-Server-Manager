@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QCheckBox, QFileDialog, QGridLayout, QLineEdit, QM
 from ..core import text
 from ..core.access import BY_ID
 from ..core.events import Kind
-from ..core.language import shown
+from ..core.language import Name, shown
 from ..core.site.certificate import fingerprint
 from ..core.site.host import PAGES
 from ..core.site.people import SHORTEST, Member, SiteError, check_password
@@ -439,7 +439,7 @@ class Accounts(_Changing):
         wgtBoth = QWidget()
         wgtBoth.setLayout(row(cboRole, btnMore))
         wgtBoth.layout().setContentsMargins(0, 0, 0, 0)
-        self.add(Line(objOne.strName, strNote, wgtBoth))
+        self.add(Line(Name(objOne.strName), strNote, wgtBoth))
 
     def _first(self) -> None:
         """Makes the owner's account. The password is typed here, on this computer."""
@@ -634,7 +634,7 @@ class PluginList(_Changing):
             strRights = ", ".join(BY_ID[strRight].strTitle for strRight in objOne.lstRights) or "Nothing on the server"
             strBy = " ".join(filter(None, (objOne.strVersion, f"by {objOne.strAuthor}" if objOne.strAuthor else "")))
             strText = "\n".join(filter(None, (strBy, objOne.strHelp, f"It can: {strRights}")))
-            self.add(Line(objOne.strName, strText, button("Remove", lambda objOne=objOne: self._remove(objOne))))
+            self.add(Line(Name(objOne.strName), strText, button("Remove", lambda objOne=objOne: self._remove(objOne))))
         self.add_row(button("Add a plug-in", self._add), 1, blnJoined=False)
 
     def _add(self) -> None:

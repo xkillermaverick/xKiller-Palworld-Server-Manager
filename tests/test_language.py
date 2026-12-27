@@ -143,6 +143,15 @@ def test_dates_times_and_numbers() -> None:
     assert of("ja").shown("Dec 3") == "12月3日"
 
 
+def test_a_unit_stands_where_it_belongs(tmp_path: Path) -> None:
+    """Japanese, Chinese and Korean put no space before a unit, but do before one with Latin letters."""
+    for strCode, strShown in (("ja", "分"), ("ko", "분"), ("zh-Hans", "分钟"), ("de", " Minuten"), ("en", " minutes")):
+        language.use(strCode, tmp_path)
+        assert language.unit("minutes") == strShown
+    language.use("ja", tmp_path)
+    assert language.unit("fps") == " fps"
+
+
 def test_a_sentence_is_put_together() -> None:
     """Several sentences in a row, and lists, are translated piece by piece. What is not known stays as it was."""
     objGerman = of("de")

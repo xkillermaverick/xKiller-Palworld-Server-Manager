@@ -13,9 +13,9 @@ from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLineEdit, QVBoxLayout, 
 from ...core import addresses, text
 from ...core.engine import Link, State
 from ...core.events import Event, Kind, Level
-from ...core.language import shown
-from ...core.rest import Player
+from ...core.language import Name, shown
 from .. import theme
+from ..faces import Face
 from ..widgets import Banner, Card, Chart, Page, button, clear, label, row, set_role
 
 if TYPE_CHECKING:
@@ -39,7 +39,6 @@ SHOWN = {
 }
 SHADE = {Level.WARNING: "warn", Level.ERROR: "bad"}
 DOT = {Level.GOOD: "green", Level.WARNING: "orange", Level.ERROR: "red"}
-FACES = ("blue", "purple", "pink", "orange", "teal", "indigo", "green", "red")
 
 
 class Timeline(QWidget):
@@ -146,31 +145,6 @@ class Timeline(QWidget):
         intRoom = pntCanvas.fontMetrics().horizontalAdvance(strWords) + 6
         dblLeft = min(max(0.0, dblSpot - intRoom / 2), intWidth - intRoom)
         pntCanvas.drawText(QRectF(dblLeft, 4, intRoom, 22), Qt.AlignmentFlag.AlignCenter, strWords)
-
-
-class Face(QWidget):
-    """A round badge with the first letters of a player's name, always in the same color for the same player."""
-
-    def __init__(self, objPlayer: Player) -> None:
-        """Takes the first letters and a color that is always the same for this player."""
-        super().__init__()
-        lstParts = objPlayer.strName.split()
-        self._strLetters = (lstParts[0][:1] + lstParts[1][:1] if len(lstParts) > 1 else objPlayer.strName[:2]).upper()
-        self._strShade = FACES[sum(objPlayer.strUserId.encode()) % len(FACES)]
-        self.setFixedSize(32, 32)
-
-    def paintEvent(self, _evtQt: QPaintEvent) -> None:
-        """Paints the letters in a round shape."""
-        pntCanvas = QPainter(self)
-        pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
-        # The darker of the two system colors, so the white letters are easy to read.
-        clrBase = theme.QColor(theme.SYSTEM[self._strShade][0]).darker(135)
-        pntCanvas.setPen(Qt.PenStyle.NoPen)
-        pntCanvas.setBrush(clrBase)
-        pntCanvas.drawEllipse(QRectF(0, 0, 32, 32))
-        pntCanvas.setPen(theme.QColor("#FFFFFF"))
-        pntCanvas.setFont(theme.body_font(12, theme.QFont.Weight.Bold))
-        pntCanvas.drawText(QRectF(0, 0, 32, 32), Qt.AlignmentFlag.AlignCenter, self._strLetters)
 
 
 class Dashboard(Page):
@@ -357,8 +331,8 @@ class Dashboard(Page):
             self.layPlayers.addWidget(label(strWords, "soft"))
         for objPlayer in tupPlayers[:6]:
             layLine = row(
-                Face(objPlayer),
-                label(objPlayer.strName, "name"),
+                Face(objPlayer.strName, objPlayer.strUserId),
+                label(Name(objPlayer.strName), "name"),
                 label(f"Level {objPlayer.intLevel}", "soft", blnWrap=False),
                 intSpacing=10,
             )

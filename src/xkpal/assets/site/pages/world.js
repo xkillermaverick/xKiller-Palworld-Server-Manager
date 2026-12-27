@@ -3,7 +3,7 @@
 import { busy, button, card, choice, empty, make, picture, say, sure, toggle } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { count } from "/site/words.js";
-import { shown } from "/site/speech.js";
+import { shown, unit } from "/site/speech.js";
 
 const same = (varOne, varOther) => JSON.stringify(varOne) === JSON.stringify(varOther);
 
@@ -65,7 +65,7 @@ export async function show(elmPage, objSite) {
 
   /** One setting with its words, its control and a way back to the usual value. */
   function setting(dicOne) {
-    const strRange = dicOne.type === "int" || dicOne.type === "rate" ? [dicOne.least !== null && dicOne.most !== null ? `${dicOne.least}–${dicOne.most}` : "", dicOne.unit && dicOne.unit !== "x" ? shown(dicOne.unit) : ""].filter(Boolean).join(" ") : "";
+    const strRange = dicOne.type === "int" || dicOne.type === "rate" ? [dicOne.least !== null && dicOne.most !== null ? `${dicOne.least}–${dicOne.most}` : "", dicOne.unit && dicOne.unit !== "x" ? unit(dicOne.unit) : ""].join("").trim() : "";
     const elmLine = make("div", { class: "line setting", "data-find": `${dicOne.label} ${dicOne.help} ${dicOne.key}`.toLowerCase() });
     const [elmControl, fncShow] = control(dicOne, (varValue) => {
       changed(dicOne, elmLine, varValue);

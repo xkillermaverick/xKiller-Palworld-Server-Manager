@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QPushButton, QVBoxLayout
 
 from ..core import text
 from ..core.download import DownloadError
-from ..core.language import shown
+from ..core.language import Name, shown
 from ..core.modstore import placing
 from ..core.modstore.goods import PAGE, SORTS, Details, Found, ModFile, Wish
 from ..core.modstore.judge import Fit
@@ -209,7 +209,7 @@ class ModView(QWidget):
             for objNeed in lstNeeds:
                 btnOpen = button("Open its page", lambda strPage=objNeed.strPage: QDesktopServices.openUrl(QUrl(strPage)))
                 btnOpen.setAccessibleName(shown(f"Open the page of {objNeed.strName}"))
-                pnlNeeds.add(Line(objNeed.strName, objNeed.strNote, btnOpen if objNeed.strPage else None))
+                pnlNeeds.add(Line(Name(objNeed.strName), objNeed.strNote, btnOpen if objNeed.strPage else None))
             self.layMore.addWidget(pnlNeeds)
         strWords = self.objDetails.strText
         if strWords:

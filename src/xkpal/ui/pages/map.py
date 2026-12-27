@@ -13,7 +13,7 @@ from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen, QPixmap
 from PySide6.QtWidgets import QFileDialog, QWidget
 
 from ...core.engine import Link
-from ...core.language import shown
+from ...core.language import Name, shown
 from ...core.rest import Actor, map_position
 from .. import theme
 from ..forms import FeatureForm
@@ -204,7 +204,11 @@ class Map(Page):
         )
         self.tblBases = Table(
             [
-                ("Guild", lambda objActor: objActor.strGuild or "No guild", lambda objActor: objActor.strGuild.lower()),
+                (
+                    "Guild",
+                    lambda objActor: Name(objActor.strGuild) or "No guild",
+                    lambda objActor: objActor.strGuild.lower(),
+                ),
                 ("Map position", lambda objActor: "{}, {}".format(*map_position(objActor.dblX, objActor.dblY)), None),
             ],
             "No bases to show.",

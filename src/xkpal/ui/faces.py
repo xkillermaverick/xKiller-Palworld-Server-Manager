@@ -1,0 +1,58 @@
+"""Round badges with the first letters of a player's name, always in the same color for the same player."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QPainter, QPaintEvent, QPixmap
+from PySide6.QtWidgets import QWidget
+
+from . import theme
+
+SHADES = ("blue", "purple", "pink", "orange", "teal", "indigo", "green", "red")
+
+
+def letters(strName: str) -> str:
+    """The first letters of the first two words, or the first two letters of a single one."""
+    lstParts = strName.split()
+    return (lstParts[0][:1] + lstParts[1][:1] if len(lstParts) > 1 else strName.strip()[:2]).upper()
+
+
+def paint(pntCanvas: QPainter, recSpot: QRectF, strName: str, strUserId: str) -> None:
+    """Paints one badge."""
+    pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
+    # The darker of the two system colors, so the white letters are easy to read.
+    strShade = SHADES[sum(strUserId.encode()) % len(SHADES)]
+    pntCanvas.setPen(Qt.PenStyle.NoPen)
+    pntCanvas.setBrush(QColor(theme.SYSTEM[strShade][0]).darker(135))
+    pntCanvas.drawEllipse(recSpot)
+    pntCanvas.setPen(QColor("#FFFFFF"))
+    pntCanvas.setFont(theme.body_font(recSpot.height() * 0.38, QFont.Weight.Bold))
+    pntCanvas.drawText(recSpot, Qt.AlignmentFlag.AlignCenter, letters(strName))
+
+
+@lru_cache(maxsize=256)
+def picture(strName: str, strUserId: str, intSize: int, dblScale: float) -> QPixmap:
+    """The same badge as a picture, for a table. The last ones are kept, because a table asks for them all the time."""
+    pixFace = QPixmap(round(intSize * dblScale), round(intSize * dblScale))
+    pixFace.setDevicePixelRatio(dblScale)
+    pixFace.fill(Qt.GlobalColor.transparent)
+    pntCanvas = QPainter(pixFace)
+    paint(pntCanvas, QRectF(0, 0, intSize, intSize), strName, strUserId)
+    pntCanvas.end()
+    return pixFace
+
+
+class Face(QWidget):
+    """The badge beside a name."""
+
+    def __init__(self, strName: str, strUserId: str) -> None:
+        """Remembers whose badge it is."""
+        super().__init__()
+        self._strName, self._strUserId = strName, strUserId
+        self.setFixedSize(32, 32)
+
+    def paintEvent(self, _evtQt: QPaintEvent) -> None:
+        """Paints the badge."""
+        paint(QPainter(self), QRectF(self.rect()), self._strName, self._strUserId)

@@ -6,6 +6,7 @@ lighter, one accent for whatever is chosen, and system colors only where they me
 
 from __future__ import annotations
 
+import re
 import sys
 from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
@@ -256,7 +257,7 @@ QTableView::item:selected { background: %(accent)s; color: %(on_accent)s; border
 QHeaderView { background: transparent; border: none; }
 QHeaderView::section {
   background: transparent; color: %(soft)s; border: none; border-bottom: 1px solid %(hair)s;
-  font-size: 12px; font-weight: 600; padding: 9px 10px 7px 10px;
+  font-size: 12px; font-weight: 600; padding: 9px 10px 7px 13px;
 }
 
 QProgressBar { background: %(raised)s; border: none; border-radius: 3px; max-height: 6px; min-height: 6px; }
@@ -290,6 +291,11 @@ def _other_letters(strCode: str) -> tuple[str, ...]:
     return tuple(filter(None, lstFound))
 
 
+def small_letters() -> bool:
+    """Thai letters are drawn smaller than Latin ones of the same size, so small text gets one pixel more."""
+    return language.current() == "th"
+
+
 def families(strFirst: str) -> list[str]:
     """A font, and behind it the ones for every script it does not have. Players write their names in all of them."""
     return [strFirst, *_other_letters(language.current())]
@@ -314,7 +320,7 @@ def display_font(dblPixels: float, objWeight: QFont.Weight = QFont.Weight.Bold) 
 def body_font(dblPixels: float, objWeight: QFont.Weight = QFont.Weight.Normal) -> QFont:
     """Letters for text."""
     fntText = QFont(families(BODY))
-    fntText.setPixelSize(round(dblPixels))
+    fntText.setPixelSize(round(dblPixels) + (small_letters() and dblPixels <= 15))
     fntText.setWeight(objWeight)
     return fntText
 
@@ -455,4 +461,7 @@ def apply(objApp: QApplication, strChoice: str, strAccent: str = "blue", blnLarg
         "display": _named(families(DISPLAY)),
         "others": _named(_other_letters(language.current())) or "monospace",
     }
-    objApp.setStyleSheet(SHEET % (asdict(objCurrent) | dicImages | dicSizes | dicFonts))
+    strSheet = SHEET % (asdict(objCurrent) | dicImages | dicSizes | dicFonts)
+    if small_letters():
+        strSheet = re.sub(r"(?<=font-size: )1[2-5](?=px)", lambda mchSize: str(int(mchSize[0]) + 1), strSheet)
+    objApp.setStyleSheet(strSheet)

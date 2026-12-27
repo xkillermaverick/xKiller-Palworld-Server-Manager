@@ -11,7 +11,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QProgressBar, QVBoxLayout, QWidget
 
 from ...core import text
-from ...core.language import shown
+from ...core.language import Name, shown
 from ...core.layout import WINDOWS
 from ...core.transfers import Order, Record, Stage, Transfer, free_name
 from ..forms import Choice, Form
@@ -59,7 +59,7 @@ class Moving(QWidget):
         layAcross.addWidget(self._wgtTile)
         layWords = QVBoxLayout()
         layWords.setSpacing(5)
-        layWords.addWidget(label(objRecord.strName, "name"))
+        layWords.addWidget(label(Name(objRecord.strName), "name"))
         self._barDone = QProgressBar()
         self._barDone.setTextVisible(False)
         self._barDone.setRange(0, 1000)
@@ -203,7 +203,7 @@ class Transfers(Page):
                 pthFolder = Path(objRecord.strFile).parent
                 btnShow = button("Show in folder", lambda pthFolder=pthFolder: self._open_folder(pthFolder))
                 btnShow.setAccessibleDescription(objRecord.strName)
-            self.pnlPast.add(Line(objRecord.strName, f"{strWords} {text.when(objRecord.dblEnded)}.{strBy}", btnShow))
+            self.pnlPast.add(Line(Name(objRecord.strName), f"{strWords} {text.when(objRecord.dblEnded)}.{strBy}", btnShow))
 
     @staticmethod
     def _open_folder(pthFolder: Path) -> None:

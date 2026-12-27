@@ -213,3 +213,9 @@ function lasting(strText) {
   if (lstForms.length !== 4 || !lstFound.length || lstFound.map((mchOne) => mchOne[0]).join("") !== strText) return null;
   return lstFound.map((mchOne) => lstForms["dhms".indexOf(mchOne[2][0])].replace("{n}", mchOne[1])).join("@space" in dicTexts && !lstForms[1].includes(" ") ? "" : " ");
 }
+
+/** The unit behind a number, with the gap that belongs there: 30 minutes, but 30分 and 30분. */
+export function unit(strUnit) {
+  const strShown = shown(strUnit);
+  return /^(ja|ko|zh)/.test(strCode) && /[^\x00-\x7f]/.test(strShown) ? strShown : ` ${strShown}`;
+}

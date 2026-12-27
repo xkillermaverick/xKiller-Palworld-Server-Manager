@@ -10,7 +10,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QVBoxLayout, QWidget
 
 from ...core import addons, mods
-from ...core.language import shown
+from ...core.language import Name, shown
 from ...core.modstore.goods import ModFile
 from ...core.modstore.placing import schema_folder, script_folder
 from ...core.modstore.shown import Shown
@@ -123,7 +123,7 @@ class Mods(Page):
         pnlForm = FeatureForm(self.objBridge, "mods", lambda _blnOn: self.again())
         self.tblList = Table(
             [
-                ("Mod", lambda objShown: objShown.strName, lambda objShown: objShown.strName.lower()),
+                ("Mod", lambda objShown: Name(objShown.strName), lambda objShown: objShown.strName.lower()),
                 ("Kind", lambda objShown: objShown.strKind, lambda objShown: objShown.strKind),
                 ("Source", lambda objShown: objShown.strFrom, lambda objShown: objShown.strFrom),
                 ("Version", self._version, None),

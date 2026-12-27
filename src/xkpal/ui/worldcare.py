@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QFileDialog, QWidget
 
-from ..core.language import shown
+from ..core.language import Name, shown
 from ..core.worlds import check
 from ..core.worlds.links import Account, LinkedPlayer
 from ..core.worlds.people import Someone
@@ -297,7 +297,7 @@ class Linked(Tool):
         )
         layButtons.setContentsMargins(0, 0, 0, 0)
         wgtButtons.setLayout(layButtons)
-        return Line(objPlayer.strName, strText, wgtButtons)
+        return Line(Name(objPlayer.strName), strText, wgtButtons)
 
     def _do(self, fncWork: Callable[[], None]) -> None:
         """Changes something and shows it."""

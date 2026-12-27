@@ -106,7 +106,7 @@ export async function show(elmPage, objSite) {
         "div",
         {},
         make("p", { class: `pill ${strGood}` }, strUp),
-        make("h1", {}, dicNow.name || objSite.title),
+        make("h1", { translate: "no" }, dicNow.name || objSite.title),
         make("p", {}, lstAbout.filter(Boolean).join(", ")),
         lstButtons.length ? make("div", { class: "controls" }, ...lstButtons) : null,
       ),
@@ -188,7 +188,7 @@ export async function show(elmPage, objSite) {
     }),
     objSite.news.on("players", (lstNow) =>
       elmPlayers.replaceChildren(
-        ...(lstNow.length ? lstNow.slice(0, 8).map((dicOne) => make("div", { class: "line" }, make("div", { class: "who" }, face(dicOne.name), dicOne.name), make("span", { class: "soft" }, `Level ${dicOne.level}`))) : [empty("users", "Nobody is playing")]),
+        ...(lstNow.length ? lstNow.slice(0, 8).map((dicOne) => make("div", { class: "line" }, make("div", { class: "who", translate: "no" }, face(dicOne.name), dicOne.name), make("span", { class: "soft" }, `Level ${dicOne.level}`))) : [empty("users", "Nobody is playing")]),
         lstNow.length > 8 ? make("a", { href: "#players" }, `${lstNow.length - 8} more`) : "",
       ),
     ),
