@@ -165,7 +165,7 @@ class Players(Page):
                 )
             case 2:
                 dicEnds = self.objEngine.settings.dicTimedBans
-                lstKnown = [strLine.split(",")[0].strip() for strLine in self.objEngine.banned()]
+                lstKnown = self.objEngine.banned()
                 self.tblBans.fill(
                     [(strUserId, dicEnds.get(strUserId, 0.0)) for strUserId in dict.fromkeys([*lstKnown, *dicEnds])]
                 )

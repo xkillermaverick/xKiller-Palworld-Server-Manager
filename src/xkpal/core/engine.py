@@ -1523,14 +1523,14 @@ class Engine:
         self.announce_event(Kind.PLAYER_MODERATED, "Ban removed", strUserId)
 
     def banned(self) -> list[str]:
-        """The players in the server's own ban list."""
+        """The players in the server's own ban list. After the ID, the server writes its own number for the player."""
         if self.objLayout is None:
             return []
         try:
             lstLines = self.objLayout.ban_list.read_text(encoding="utf-8-sig", errors="replace").splitlines()
         except OSError:
             return []
-        return [strLine.strip() for strLine in lstLines if strLine.strip()]
+        return [strId for strLine in lstLines if (strId := strLine.partition(",")[0].strip())]
 
     def uptime_started(self) -> datetime | None:
         """The moment the server started."""

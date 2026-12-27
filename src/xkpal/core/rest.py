@@ -161,8 +161,9 @@ class RestClient:
         """The server's numbers."""
         dicRaw = self._json("metrics")
         return Metrics(
-            intFps=_number(dicRaw.get("serverfps")),
-            dblFrameTime=_number(dicRaw.get("serverframetime"), float),
+            # In its first seconds the server says -1000 and -1.
+            intFps=max(0, _number(dicRaw.get("serverfps"))),
+            dblFrameTime=max(0.0, _number(dicRaw.get("serverframetime"), float)),
             intPlayers=_number(dicRaw.get("currentplayernum")),
             intMaxPlayers=_number(dicRaw.get("maxplayernum")),
             intUptime=_number(dicRaw.get("uptime")),

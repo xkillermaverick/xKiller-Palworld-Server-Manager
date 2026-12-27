@@ -136,6 +136,13 @@ class Handler(BaseHTTPRequestHandler):
             self.lstPlayers[:] = [dicPlayer for dicPlayer in self.lstPlayers if dicPlayer["userId"] != dicBody["userid"]]
         elif strOrder in ("ban", "unban"):
             note(f"{strOrder} {dicBody['userid']}")
+            # The real server writes its own number for the player after the ID.
+            pthList = ROOT / "Pal" / "Saved" / "SaveGames" / "banlist.txt"
+            lstLines = pthList.read_text().splitlines() if pthList.exists() else []
+            lstLines = [strLine for strLine in lstLines if not strLine.startswith(f"{dicBody['userid']},")]
+            if strOrder == "ban":
+                lstLines.append(f"{dicBody['userid']},87333EC7000000000000000000000000")
+            pthList.write_text("".join(f"{strLine}\n" for strLine in lstLines))
         self.reply(None)
         if strOrder in ("shutdown", "stop"):
             threading.Timer(0.3, finish).start()
