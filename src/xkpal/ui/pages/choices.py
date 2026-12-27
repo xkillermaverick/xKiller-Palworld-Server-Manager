@@ -147,21 +147,19 @@ class Choices(Page):
         """Where the app can be opened from: the menu, the desktop and the taskbar."""
         objPaths = self.objEngine.objPaths
         pnlPlaces = Group("Where to open it from", "With the app's own logo and name.")
-        strTitle = f"In the {desktop.MENU}"
-        self.chkMenu = Switch(strTitle, desktop.in_menu(objPaths.strProfile))
+        self.chkMenu = Switch(desktop.IN_MENU, desktop.in_menu(objPaths.strProfile))
         self.chkMenu.toggled.connect(self._menu)
-        pnlPlaces.add(Line(strTitle, "", self.chkMenu))
+        pnlPlaces.add(Line(desktop.IN_MENU, "", self.chkMenu))
         pthDesktop = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DesktopLocation))
         chkDesktop = Switch("On the desktop", desktop.on_desktop(pthDesktop, objPaths.strProfile).exists())
         chkDesktop.toggled.connect(
             lambda blnOn: self.objBridge.attempt(lambda: desktop.set_on_desktop(blnOn, pthDesktop, objPaths))
         )
         pnlPlaces.add(Line("On the desktop", "", chkDesktop))
-        strTitle = f"On the {desktop.BAR}" if WINDOWS else f"In the {desktop.BAR}"
         self.btnPin = button("Pin it", self._pin)
-        self.btnPin.setAccessibleDescription(shown(strTitle))
+        self.btnPin.setAccessibleDescription(shown(desktop.ON_BAR))
         blnCan = desktop.can_pin()
-        pnlPlaces.add(Line(strTitle, desktop.HOW if blnCan else desktop.BY_HAND, self.btnPin if blnCan else None))
+        pnlPlaces.add(Line(desktop.ON_BAR, desktop.HOW if blnCan else desktop.BY_HAND, self.btnPin if blnCan else None))
         return pnlPlaces
 
     def _pin(self) -> None:
@@ -183,7 +181,7 @@ class Choices(Page):
                 return
             tmrLook.stop()
             self.btnPin.setEnabled(True)
-            strWords = f"It is pinned to the {desktop.BAR}." if blnYes else f"It was not pinned. {desktop.BY_HAND}"
+            strWords = desktop.PINNED if blnYes else f"It was not pinned. {desktop.BY_HAND}"
             self.frmWindow.say(strWords, "good" if blnYes else "")
 
         tmrLook.timeout.connect(look)

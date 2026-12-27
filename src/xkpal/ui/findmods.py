@@ -148,10 +148,10 @@ class ModView(QWidget):
         self.objPictures.want(objFound.strPicture, wgtPicture.show_picture)
         self.lblName.setText(objFound.strName)
         lstBy = [
-            f"By {objFound.strAuthor}" if objFound.strAuthor else "",
+            f"Made by {objFound.strAuthor}" if objFound.strAuthor else "",
             f"version {objFound.strVersion}" if objFound.strVersion else "",
         ]
-        lstBy += [text.since_day("updated", objFound.dblUpdated) if objFound.dblUpdated else ""]
+        lstBy += [text.updated(objFound.dblUpdated) if objFound.dblUpdated else ""]
         lstBy += [text.count(objFound.intLikes, "like"), text.count(objFound.intDownloads, "download")]
         self.lblBy.setText(shown(", ".join(filter(None, lstBy))))
         self.lblSummary.setText(objFound.strSummary)
@@ -284,7 +284,9 @@ class ModView(QWidget):
         strState = ""
         if self.objKept is not None:
             blnNow = any(objFile.strId == self.objKept.strFile for objFile in lstFiles)
-            strState = f"{f'Version {self.objKept.strVersion}' if self.objKept.strVersion else 'It'} is on your server."
+            strState = "It is on your server."
+            if self.objKept.strVersion:
+                strState = f"Version {self.objKept.strVersion} is on your server."
             if blnNow and (objBest is None or objBest.strId == self.objKept.strFile):
                 objBest = None
             elif objBest is not None:

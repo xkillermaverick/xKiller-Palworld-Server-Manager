@@ -86,6 +86,9 @@ class Pattern:
     strShown: str
     # Letters outside the gaps. The sentence that says most is tried first.
     intFixed: int
+    # Whether it is a sentence and not only a title, and whether it goes over several lines.
+    blnSentence: bool
+    blnLines: bool
 
 
 @dataclass(slots=True)
@@ -104,8 +107,6 @@ class Language:
         objLanguage = cls(strCode)
         dicPatterns: dict[str, list[Pattern]] = defaultdict(list)
         for strEnglish, strShown in dicTexts.items():
-            if not strShown:
-                continue
             if _GAP.search(strEnglish):
                 objPattern, strWord = _pattern(strEnglish, strShown)
                 dicPatterns[strWord].append(objPattern)
@@ -130,17 +131,19 @@ class Language:
 
     def _find(self, strText: str) -> str:
         """Looks for the whole text first, then for its sentences, then for what stands between commas."""
-        if (strWhole := self._one(strText)) is not None:
-            return strWhole
         lstParts = _JOINTS.split(strText)
+        # "Start {name}" would also fit two lines that begin with this word, so a title counts for one piece only.
+        if (strWhole := self._one(strText, blnPieces=len(lstParts) > 1)) is not None:
+            return strWhole
+        blnFound = False
         # Every second part is what stood between two texts.
         for intAt in range(0, len(lstParts), 2):
             strPart = lstParts[intAt]
             if strPart and (strNew := self._one(strPart) or self._listed(strPart)):
-                lstParts[intAt] = strNew
+                lstParts[intAt], blnFound = strNew, True
                 if intAt + 1 < len(lstParts) and lstParts[intAt + 1] == " ":
                     lstParts[intAt + 1] = self.dicTexts.get("@space", " ")
-        return "".join(lstParts)
+        return "".join(lstParts) if blnFound else self._one(strText) or strText
 
     def _listed(self, strText: str) -> str | None:
         """Several things with commas between them, when at least one of them is known."""
@@ -152,19 +155,22 @@ class Language:
             return None
         return "".join(strNew or strPart for strNew, strPart in zip(lstNew, lstParts, strict=True))
 
-    def _one(self, strText: str) -> str | None:
+    def _one(self, strText: str, *, blnPieces: bool = False) -> str | None:
         """One sentence, or None when it is not known. Its end and its first letter may differ from the known one."""
-        if (strFound := self._known(strText)) is not None:
+        if (strFound := self._known(strText, blnPieces=blnPieces)) is not None:
             return strFound
-        if strText.endswith(_ENDS) and (strFound := self._known(strText[:-1])) is not None:
+        if strText.endswith(_ENDS) and (strFound := self._known(strText[:-1], blnPieces=blnPieces)) is not None:
             return strFound + (self.dicTexts.get("@stop", ".") if strText.endswith(".") else strText[-1])
         if strText[:1].islower() and (strFound := self.dicTexts.get(strText[0].upper() + strText[1:])) is not None:
             # In German, the first word may be one that always has a capital.
             return strFound if self.strCode == "de" else strFound[0].lower() + strFound[1:]
         return None
 
-    def _known(self, strText: str) -> str | None:
-        """A sentence that stands in the file, with or without gaps, or a date, a time or a number."""
+    def _known(self, strText: str, *, blnPieces: bool = False) -> str | None:
+        """A sentence that stands in the file, with or without gaps, or a date, a time or a number.
+
+        A text of several pieces is only the whole of something that has several pieces itself.
+        """
         if (strFound := self.dicTexts.get(strText)) is not None:
             return strFound
         if (strText[-1:].isalnum() or strText.endswith("%")) and (
@@ -176,6 +182,12 @@ class Language:
         lstFitting = [
             objPattern for strWord in set(_WORD.findall(strText)) for objPattern in self.dicPatterns.get(strWord, ())
         ]
+        if blnPieces:
+            lstFitting = [
+                objPattern
+                for objPattern in lstFitting
+                if objPattern.blnSentence and (objPattern.blnLines or "\n" not in strText)
+            ]
         for objPattern in sorted(lstFitting, key=lambda objPattern: -objPattern.intFixed):
             if mchFound := objPattern.rgxEnglish.fullmatch(strText):
                 dicInside = {strName: self._inside(strValue) for strName, strValue in mchFound.groupdict().items()}
@@ -249,12 +261,21 @@ def _pattern(strEnglish: str, strShown: str) -> tuple[Pattern, str]:
             strRule += f"(?P={strPart})"
         else:
             setNames.add(strPart)
-            strRule += f"(?P<{strPart}>.*?)"
-    strFixed = " ".join(lstParts[::2])
+            # "{duration} left" is about time, and "{name} left" about a player: only a length begins with a number.
+            strRule += f"(?P<{strPart}>{r'\d' if strPart.startswith('duration') else ''}.*?)"
+    # A gap for a length fits less than any other gap, so that sentence is tried before its twin.
+    intFixed = len(" ".join(lstParts[::2])) + ("{duration}" in strEnglish)
     # A word that touches a gap may be longer in the finished sentence, so it is no good for finding it.
     strLoose = _GAP.sub("\0", strEnglish)
     lstWords = [mchWord[0] for mchWord in re.finditer(r"(?<![\0A-Za-z'])[A-Za-z']+(?![\0A-Za-z'])", strLoose)]
-    return Pattern(re.compile(strRule, re.DOTALL), strShown, len(strFixed)), max(lstWords, key=len, default="")
+    objPattern = Pattern(
+        re.compile(strRule, re.DOTALL),
+        strShown,
+        intFixed,
+        strEnglish.endswith(_ENDS) or bool(_JOINTS.search(strEnglish)),
+        "\n" in strEnglish,
+    )
+    return objPattern, max(lstWords, key=len, default="")
 
 
 def texts(strCode: str, pthOwn: Path | None = None) -> dict[str, str]:
@@ -275,7 +296,11 @@ def texts(strCode: str, pthOwn: Path | None = None) -> dict[str, str]:
             continue
         if isinstance(varRead, dict):
             dicTexts.update(
-                {strKey: strValue for strKey, strValue in varRead.items() if isinstance(strValue, str) and strValue}
+                {
+                    strKey: strValue
+                    for strKey, strValue in varRead.items()
+                    if isinstance(strValue, str) and (strValue or strKey.startswith("@"))
+                }
             )
     return dicTexts
 

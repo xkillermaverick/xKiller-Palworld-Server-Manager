@@ -22,6 +22,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 SOURCE = HERE / "src" / "xkpal"
 FOLDER = SOURCE / "assets" / "languages"
+# Texts that look like words but are names, or for a computer: no language needs them.
+IN_ENGLISH = HERE / "tools" / "texts-in-english.json"
+# A language that only holds what it says differently from another one.
+ON_TOP_OF = {"es-419": "es"}
 
 # What these are given is for the computer or for the log, not for people.
 _SILENT = {
@@ -292,6 +296,13 @@ def in_order() -> list[str]:
     return list(dict.fromkeys(strText for lstTexts in texts().values() for strText in lstTexts))
 
 
+def missing(strCode: str, lstOrder: list[str]) -> list[str]:
+    """The texts a language should have and does not. Names and what is for a computer do not count."""
+    dicTexts = read(ON_TOP_OF.get(strCode, strCode)) | read(strCode)
+    setKept = set(json.loads(IN_ENGLISH.read_text(encoding="utf-8")))
+    return [strText for strText in lstOrder if strText not in dicTexts and strText not in setKept]
+
+
 def wrong(dicTexts: dict[str, str]) -> list[str]:
     """Translations with a gap too many or too few. Such a gap would be shown as it is."""
     return [
@@ -328,26 +339,23 @@ def main() -> int:
     objParser.add_argument("--tidy", action="store_true", help="take out what the app does not use any more")
     objChosen = objParser.parse_args()
     if objChosen.add:
-        print(add(objChosen.add[0], Path(objChosen.add[1])), "added")
+        print(add(objChosen.add[0], Path(objChosen.add[1])), "texts added.")
         return 0
     lstOrder = in_order()
     if objChosen.missing:
-        dicHave = read(objChosen.missing)
+        setMissing = set(missing(objChosen.missing, lstOrder))
         for intNumber, strText in enumerate(lstOrder):
-            if strText not in dicHave:
+            if strText in setMissing:
                 print(intNumber, strText.replace("\n", "\\n"))
         return 0
     blnFine = True
     for pthFile in sorted(FOLDER.glob("*.json")):
-        dicTexts = read(pthFile.stem)
+        strCode, dicTexts = pthFile.stem, read(pthFile.stem)
         lstOld = [strKey for strKey in dicTexts if strKey not in set(lstOrder) and not strKey.startswith("@")]
         if objChosen.tidy:
-            write(pthFile.stem, {strKey: strShown for strKey, strShown in dicTexts.items() if strKey not in lstOld})
-        intHave = sum(strText in dicTexts for strText in lstOrder)
-        lstWrong = wrong(dicTexts)
-        print(
-            f"{pthFile.stem:8} {intHave / len(lstOrder):6.1%}  {intHave} of {len(lstOrder)}, {len(lstOld)} not used any more"
-        )
+            write(strCode, {strKey: strShown for strKey, strShown in dicTexts.items() if strKey not in lstOld})
+        intMissing, lstWrong = len(missing(strCode, lstOrder)), wrong(dicTexts)
+        print(f"{strCode:8} {intMissing} missing, {len(lstWrong)} with a wrong gap, {len(lstOld)} not used any more")
         for strProblem in lstWrong:
             print(f"  Wrong gap: {strProblem}")
         blnFine = blnFine and not lstWrong

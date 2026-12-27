@@ -16,7 +16,8 @@ from ..autostart import desktop_entry
 from ..paths import AppPaths
 from .common import DESKTOP_NAME, Later, icon_file, start_command, tail, title
 
-MENU, BAR = "app menu", "dock"
+IN_MENU, ON_BAR = "In the app menu", "In the dock"
+PINNED = "It is pinned to the dock."
 HOW = "Adds it to your favorites."
 BY_HAND = "Right-click the app's icon in the dock while it is open. Most desktops can keep it there."
 _FAVORITES = ("org.gnome.shell", "favorite-apps")

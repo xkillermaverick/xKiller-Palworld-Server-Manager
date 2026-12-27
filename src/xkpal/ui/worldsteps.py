@@ -383,10 +383,10 @@ class TargetStep(Group):
         self.empty()
         self._lstOptions, self.objTarget = [], None
         for objTarget in [objOne for objOne in targets() if objOne.enmPlace in setPlaces]:
-            strApp = "Steam" if objTarget.enmPlace is Place.STEAM else "Xbox app"
+            strTitle = "Palworld from Steam" if objTarget.enmPlace is Place.STEAM else "Palworld from the Xbox app"
             strFolder = objTarget.pthFolder.name if objTarget.pthFolder else ""
             strWho = f"Account {strFolder[:17]}. The world is in the game's own list the next time it starts."
-            self._offer(f"Palworld from the {strApp}" if strApp != "Steam" else "Palworld from Steam", strWho, objTarget)
+            self._offer(strTitle, strWho, objTarget)
         self._offer("A folder", "For a game on another computer. Copy the world there yourself afterwards.", None)
         if len(self._lstOptions) > 1:
             self._pick(self._lstOptions[0][1])

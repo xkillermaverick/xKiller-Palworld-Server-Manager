@@ -58,10 +58,10 @@ def day(dblTimestamp: float, *, dtmNow: datetime | None = None) -> str:
     return f"{dtmMoment.strftime('%b')} {dtmMoment.day}, {dtmMoment.year}"
 
 
-def since_day(strWord: str, dblTimestamp: float) -> str:
-    """Puts a day inside a sentence: 'updated today', or 'updated on Thursday, Dec 3'."""
+def updated(dblTimestamp: float) -> str:
+    """When something got its last update, for the middle of a sentence: 'updated on Thursday, Dec 3'."""
     strDay = day(dblTimestamp)
-    return f"{strWord} {strDay.lower()}" if strDay in ("Today", "Yesterday") else f"{strWord} on {strDay}"
+    return {"Today": "updated today", "Yesterday": "updated yesterday"}.get(strDay, f"updated on {strDay}")
 
 
 def when(dblTimestamp: float, *, dtmNow: datetime | None = None, blnInside: bool = False) -> str:

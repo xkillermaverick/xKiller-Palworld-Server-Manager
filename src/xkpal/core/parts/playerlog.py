@@ -108,10 +108,10 @@ class PlayerLog(BaseRuntime):
         self._blnChanged = True
         # Players already on when the app opens did not just join.
         if not self._blnFirstLook:
-            strNew = " for the first time" if objVisitor is None else ""
-            self.objEngine.announce_event(
-                Kind.PLAYER_JOINED, f"{objPlayer.strName} joined{strNew}", f"Level {objPlayer.intLevel}"
-            )
+            strWhat = f"{objPlayer.strName} joined"
+            if objVisitor is None:
+                strWhat = f"{objPlayer.strName} joined for the first time"
+            self.objEngine.announce_event(Kind.PLAYER_JOINED, strWhat, f"Level {objPlayer.intLevel}")
 
     def _left(self, strUserId: str, dblNow: float, *, blnAnnounce: bool = True) -> None:
         """Someone left. Their time is added to the total."""

@@ -18,7 +18,8 @@ from ..files import remove_tree
 from ..paths import AppPaths, finished_folder
 from .common import DESKTOP_NAME, Later, icon_file, start_command, tail, title
 
-MENU, BAR = "Applications folder", "Dock"
+IN_MENU, ON_BAR = "In the Applications folder", "In the Dock"
+PINNED = "It is pinned to the Dock."
 HOW = "The Dock closes for a moment and comes back with the app in it."
 BY_HAND = "Drag it from the Applications folder to the Dock."
 _DOCK = ("com.apple.dock", "persistent-apps")

@@ -43,7 +43,7 @@ def check_places(frmWindow: Window) -> list[str]:
     objOwn = AppPaths(objPaths.pthRoot, "Self test")
     desktop.set_in_menu(True, objOwn)
     if not desktop.in_menu("Self test"):
-        lstProblems.append(f"The app is not in the {desktop.MENU}")
+        lstProblems.append(f"The app is missing here: {desktop.IN_MENU}")
     desktop.set_on_desktop(True, objPaths.pthRoot, objOwn)
     pthEntry = desktop.on_desktop(objPaths.pthRoot, "Self test")
     if not pthEntry.exists():
@@ -58,7 +58,7 @@ def check_places(frmWindow: Window) -> list[str]:
     logging.getLogger(__name__).info("Kept awake: %s, full speed while hidden: %s", blnAwake, blnFast)
     if (WINDOWS or MAC) and not (blnAwake and blnFast):
         lstProblems.append("The system did not keep the computer awake or the app at full speed")
-    logging.getLogger(__name__).info("Pinning to the %s is possible: %s", desktop.BAR, desktop.can_pin())
+    logging.getLogger(__name__).info("Pinning is possible (%s): %s", desktop.ON_BAR, desktop.can_pin())
     return lstProblems
 
 

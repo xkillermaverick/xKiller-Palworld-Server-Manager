@@ -13,10 +13,11 @@ from .common import DESKTOP_NAME, Later, icon_file, start_command
 
 if WINDOWS:
     from .windows import (
-        BAR,
         BY_HAND,
         HOW,
-        MENU,
+        IN_MENU,
+        ON_BAR,
+        PINNED,
         can_pin,
         in_menu,
         introduce,
@@ -29,10 +30,11 @@ if WINDOWS:
     )
 elif MAC:
     from .mac import (
-        BAR,
         BY_HAND,
         HOW,
-        MENU,
+        IN_MENU,
+        ON_BAR,
+        PINNED,
         can_pin,
         in_menu,
         introduce,
@@ -45,10 +47,11 @@ elif MAC:
     )
 else:
     from .linux import (
-        BAR,
         BY_HAND,
         HOW,
-        MENU,
+        IN_MENU,
+        ON_BAR,
+        PINNED,
         can_pin,
         in_menu,
         introduce,
@@ -76,11 +79,12 @@ def set_on_desktop(blnWanted: bool, pthDesktop: Path, objPaths: AppPaths) -> Non
 
 
 __all__ = [
-    "BAR",
     "BY_HAND",
     "DESKTOP_NAME",
     "HOW",
-    "MENU",
+    "IN_MENU",
+    "ON_BAR",
+    "PINNED",
     "Later",
     "can_pin",
     "icon_file",

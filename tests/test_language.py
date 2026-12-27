@@ -1,0 +1,197 @@
+"""The languages: that every text has its translation, and that it is found again in the finished sentence."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from xkpal.core import language, text
+from xkpal.core.language import NAMES, Language
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "tools"))
+
+import texts as finder  # noqa: E402
+
+GAP = re.compile(r"\{([a-z][a-z0-9_]*)\}")
+LANGUAGES = [strCode for strCode in NAMES if strCode != language.ENGLISH]
+
+
+@pytest.fixture(scope="module")
+def order() -> list[str]:
+    """Every text of the app. Reading all the code takes a moment, so it is done once."""
+    return finder.in_order()
+
+
+@pytest.fixture(autouse=True)
+def english_afterwards():
+    """No test leaves another language behind for the next one."""
+    yield
+    language.use(language.ENGLISH)
+
+
+def of(strCode: str) -> Language:
+    """A language from the app's own files."""
+    return Language.of(strCode, language.texts(strCode))
+
+
+def filled(strEnglish: str, strShown: str) -> tuple[str, str]:
+    """A sentence and its translation with the same things in their gaps."""
+    dicInside = {
+        strName: f"{'7' if strName.startswith('duration') else ''}Xq{intAt}"
+        for intAt, strName in enumerate(dict.fromkeys(GAP.findall(strEnglish)))
+    }
+
+    def put(strText: str) -> str:
+        """Fills one of the two."""
+        return GAP.sub(lambda mchGap: dicInside[mchGap[1]], strText)
+
+    return put(strEnglish), put(strShown)
+
+
+@pytest.mark.parametrize("strCode", LANGUAGES)
+def test_every_text_has_its_translation(strCode: str, order: list[str]) -> None:
+    """Whoever adds a text to the app also gives it to the languages. tools/texts.py shows which ones are missing."""
+    assert finder.missing(strCode, order) == []
+
+
+@pytest.mark.parametrize("strCode", LANGUAGES)
+def test_a_file_is_in_order(strCode: str, order: list[str]) -> None:
+    """No gap that would stay empty, and nothing the app does not say any more."""
+    dicTexts = finder.read(strCode)
+    assert finder.wrong(dicTexts) == []
+    assert [strKey for strKey in dicTexts if not strKey.startswith("@") and strKey not in set(order)] == []
+    dicAll = language.texts(strCode)
+    assert dicAll["@lengths"].count("{n}") == 4
+    assert {"@space", "@stop", "@day", "@weekday", "@thousands", "@decimal"} <= set(dicAll)
+
+
+@pytest.mark.parametrize("strCode", LANGUAGES)
+def test_every_text_is_found_again(strCode: str) -> None:
+    """Two sentences that look the same with something in their gaps would take each other's translation."""
+    objLanguage = of(strCode)
+    for strEnglish, strShown in language.texts(strCode).items():
+        if not strEnglish.startswith("@"):
+            strAsked, strWanted = filled(strEnglish, strShown)
+            assert objLanguage.shown(strAsked) == strWanted, strEnglish
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Needs Node")
+@pytest.mark.parametrize("strCode", LANGUAGES)
+def test_the_site_says_the_same(strCode: str) -> None:
+    """The site has the same rules in its own code. Both have to give the same answers."""
+    objLanguage, dicTexts = of(strCode), language.texts(strCode)
+    lstAsked = [filled(strEnglish, strEnglish)[0] for strEnglish in dicTexts if not strEnglish.startswith("@")]
+    lstAsked += ["2 hours 5 minutes", "12 minutes left", "Maverick left", "Start server. Players", "Nobody ever wrote this."]
+    strSite = (HERE.parent / "src/xkpal/assets/site/speech.js").read_text(encoding="utf-8")
+    prcNode = subprocess.run(
+        ["node", str(HERE / "speech_check.mjs"), strCode],
+        input=json.dumps({"site": strSite, "texts": dicTexts, "questions": lstAsked}),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+        check=True,
+    )
+    lstSaid = json.loads(prcNode.stdout)
+    assert [
+        (strAsked, strSaid)
+        for strAsked, strSaid in zip(lstAsked, lstSaid, strict=True)
+        if strSaid != objLanguage.shown(strAsked)
+    ] == []
+
+
+def test_the_site_offers_the_same_languages() -> None:
+    """The list in the site's code is the list of the app."""
+    strSite = (HERE.parent / "src/xkpal/assets/site/speech.js").read_text(encoding="utf-8")
+    strList = strSite.partition("NAMES = {")[2].partition("};")[0]
+    assert dict(re.findall(r'^\s*"?([\w-]+)"?: "(.+)",$', strList, re.MULTILINE)) == NAMES
+
+
+def test_dates_times_and_numbers() -> None:
+    """They are written the way people of the language write them."""
+    objGerman = of("de")
+    assert objGerman.shown("3:05 PM") == "15:05"
+    assert objGerman.shown("12:30 AM") == "00:30"
+    assert objGerman.shown("Thursday, Dec 3") == "Donnerstag, 3. Dez."
+    assert objGerman.shown("today 3:05 PM") == "heute 15:05"
+    assert objGerman.shown(text.duration(7500)) == "2 Std. 5 Min."
+    assert objGerman.shown("1.5 GB") == "1,5 GB"
+    assert objGerman.shown("12,345") == "12.345"
+    assert of("es-419").shown("1.5 GB") == "1.5 GB"
+    assert of("ja").shown("Dec 3") == "12月3日"
+
+
+def test_a_sentence_is_put_together() -> None:
+    """Several sentences in a row, and lists, are translated piece by piece. What is not known stays as it was."""
+    objGerman = of("de")
+    strStart, strPlayers = objGerman.shown("Start server"), objGerman.shown("Players")
+    assert objGerman.shown("Start server\nPlayers") == f"{strStart}\n{strPlayers}"
+    assert objGerman.shown("Start server · Something new") == f"{strStart} · Something new"
+    assert objGerman.shown("Something new") == "Something new"
+    # Japanese has no space between sentences.
+    objJapanese = of("ja")
+    strFirst, strNext = objJapanese.shown("Nobody is banned."), objJapanese.shown("Try again.")
+    assert objJapanese.shown("Nobody is banned. Try again.") == strFirst + strNext
+    assert objGerman.shown("") == ""
+
+
+def test_a_name_stays_a_name() -> None:
+    """A player may be called Players, or have a name that is a word of the app."""
+    assert of("de").shown("Players left") == "Players ist gegangen"
+    assert "Maverick" in of("ja").shown("Maverick left")
+    assert of("de").shown("12 minutes left") == "noch 12 Min."
+
+
+@pytest.mark.parametrize(
+    ("strAsked", "strCode"),
+    [
+        *[("de_AT.UTF-8", "de"), ("de", "de"), ("en_US", "en"), ("nl_NL", "en"), ("C", "en"), ("", "en")],
+        *[("es_ES", "es"), ("es", "es"), ("es_MX", "es-419"), ("es-419", "es-419"), ("pt_PT", "pt-BR")],
+        *[("zh_CN", "zh-Hans"), ("zh_TW", "zh-Hant"), ("zh-Hant-HK", "zh-Hant"), ("zh", "zh-Hans"), ("fr_CA", "fr")],
+    ],
+)
+def test_the_language_of_the_computer(strAsked: str, strCode: str) -> None:
+    """The closest one is taken, and English when there is none."""
+    assert language.fitting(strAsked) == strCode
+
+
+def test_own_words_win(tmp_path: Path) -> None:
+    """Somebody who knows a better word writes it into a file of their own, which no update touches."""
+    pthOwn = language.own_file("de", tmp_path)
+    dicOwn = json.loads(pthOwn.read_text(encoding="utf-8"))
+    assert dicOwn["Players"] == of("de").shown("Players")
+    pthOwn.write_text(json.dumps({"Players": "Zocker"}), encoding="utf-8")
+    assert language.use("de", tmp_path) == "de"
+    assert language.shown("Players") == "Zocker"
+    assert language.shown("Start server") == of("de").shown("Start server")
+    # A second look does not write over it.
+    assert language.own_file("de", tmp_path).read_text(encoding="utf-8") == '{"Players": "Zocker"}'
+
+
+def test_a_broken_file_does_no_harm(tmp_path: Path) -> None:
+    """A mistake in somebody's own file costs only their own words."""
+    (tmp_path / "de.json").write_text("{ not finished", encoding="utf-8")
+    language.use("de", tmp_path)
+    assert language.shown("Players") == of("de").shown("Players")
+    (tmp_path / "de.json").write_text('{"Players": 5, "Save": ""}', encoding="utf-8")
+    language.use("de", tmp_path)
+    assert language.shown("Players") == of("de").shown("Players")
+    assert language.shown("Save") == of("de").shown("Save")
+
+
+def test_the_finder_reads_code(tmp_path: Path) -> None:
+    """Sentences with something in them get gaps with names, and commands are left out."""
+    objFinder = finder.Finder()
+    objFinder.visit(
+        finder.ast.parse(
+            'def a():\n    """Not this."""\n    say(f"Backed up {intCount} files")\n    run("--flag", "a/b.txt")\n'
+        )
+    )
+    assert objFinder.lstFound == ["Backed up {count} files"]

@@ -17,7 +17,8 @@ from ..com import Guid, call, guid, other_side, release
 from ..paths import AppPaths
 from .common import Later, icon_file, start_command, title
 
-MENU, BAR = "Start menu", "taskbar"
+IN_MENU, ON_BAR = "In the Start menu", "On the taskbar"
+PINNED = "It is pinned to the taskbar."
 HOW = "Windows asks if that is fine. Press Yes there."
 BY_HAND = "Right-click the app's icon on the taskbar while it is open, and choose Pin to taskbar."
 
