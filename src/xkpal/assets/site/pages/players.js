@@ -37,7 +37,7 @@ export async function show(elmPage, objSite) {
 
   /** Removes somebody from the game for now. */
   async function kick(dicOne) {
-    const dicSaid = await form(`Remove ${dicOne.name}?`, "They can join again right away.", [{ name: "reason", label: "Reason", maxlength: 200, placeholder: "Shown to the player" }], "Remove");
+    const dicSaid = await form(`Kick ${dicOne.name}?`, "They can join again right away.", [{ name: "reason", label: "Reason", maxlength: 200, placeholder: "Shown to the player" }], "Kick");
     if (dicSaid) await act("kick", { player: dicOne.id, reason: dicSaid.reason });
   }
 
@@ -52,7 +52,7 @@ export async function show(elmPage, objSite) {
   }
 
   const who = (dicOne) => make("div", { class: "who" }, face(dicOne.name), make("div", { class: "words", translate: "no" }, make("span", {}, dicOne.name), make("small", { class: "soft" }, dicOne.id)));
-  const controls = (dicOne, blnNow) => make("div", { class: "controls" }, blnNow && objSite.may("kick") ? button("Remove", () => kick(dicOne)) : null, objSite.may("ban") ? button("Ban", () => ban(dicOne)) : null);
+  const controls = (dicOne, blnNow) => make("div", { class: "controls" }, blnNow && objSite.may("kick") ? button("Kick", () => kick(dicOne)) : null, objSite.may("ban") ? button("Ban", () => ban(dicOne)) : null);
 
   /** Fills the page with the list that is chosen. */
   function fill() {

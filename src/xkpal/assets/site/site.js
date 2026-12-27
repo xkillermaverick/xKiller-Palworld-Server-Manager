@@ -3,6 +3,7 @@
 import { button, choice, field, icon, make, say, sure } from "/site/dom.js";
 import { News, get, post, whenSignedOut } from "/site/link.js";
 import { paint } from "/site/colors.js";
+import { mood, sky } from "/site/sky.js";
 import { NAMES, choose, chosen, learn, shown } from "/site/speech.js";
 
 // Every page of the site: its words, its picture and its file.
@@ -27,12 +28,12 @@ let fncLeave = null;
 
 /** A mark and a name, as it stands on every screen. */
 function brand() {
-  return make("div", { class: "brand" }, make("img", { src: dicHello.picture ? "/picture" : "/images/mark.png", alt: "", width: 36, height: 36 }), make("strong", { translate: "no" }, dicHello.title));
+  return make("div", { class: "brand" }, make("img", { src: "/images/mark.png", alt: "", width: 36, height: 36 }), make("strong", { translate: "no" }, dicHello.title));
 }
 
 /** The list of languages. The page is loaded again after a choice, so that every word of it changes. */
 function languages() {
-  const lstChoices = [["", "Same as this browser"], ...Object.entries(NAMES)];
+  const lstChoices = [["", "Same as this browser"], ...Object.entries(NAMES).map(([strOne, strName]) => [strOne, strName, strOne])];
   return choice(lstChoices, chosen(), "Language", (strCode) => {
     choose(strCode);
     location.reload();
@@ -40,6 +41,15 @@ function languages() {
 }
 
 /* Signing in */
+
+/** What stands behind the sign-in card: the owner's picture, or the landscape of the app at this time of day. */
+function view() {
+  if (dicHello.picture) return make("img", { class: "view", src: "/picture", alt: "" });
+  const strMood = mood({ state: dicHello.public && !dicHello.public.up ? "stopped" : "running" });
+  const elmSky = sky(strMood, dicHello.public?.players || 0, dicHello.landscape);
+  elmSky.setAttribute("class", "view");
+  return elmSky;
+}
 
 /** The screen for somebody who is not signed in. */
 function outside(...lstInside) {
@@ -51,7 +61,9 @@ function outside(...lstInside) {
   const lstPublic = dicHello.public
     ? [make("p", { class: `pill ${dicHello.public.up ? "good" : ""}` }, dicHello.public.up ? `Online, ${dicHello.public.players} of ${dicHello.public.most} playing` : "Offline")]
     : [];
-  document.body.replaceChildren(make("main", { class: "outside" }, make("div", { class: "card door" }, brand(), ...lstPublic, ...lstInside, make("div", { class: "tongue" }, icon("globe"), languages()))));
+  const elmView = view();
+  document.body.replaceChildren(make("main", { class: "outside" }, elmView, make("div", { class: "card door" }, brand(), ...lstPublic, ...lstInside, make("div", { class: "tongue" }, icon("globe"), languages()))));
+  elmView.parentElement.style.backgroundColor = elmView.dataset.top || "";
   document.title = dicHello.title;
   document.querySelector("input")?.focus();
 }

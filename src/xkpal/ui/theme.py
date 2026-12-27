@@ -9,18 +9,34 @@ from __future__ import annotations
 import sys
 from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QByteArray, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QLinearGradient, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
+from ..core import language
 from ..core.paths import asset
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 # Apple's own font may only be used on Apple's systems, where it is the system font.
 MAC = sys.platform == "darwin"
 BODY = ".AppleSystemUIFont" if MAC else "Inter"
 DISPLAY = ".AppleSystemUIFont" if MAC else "Inter Display"
+
+# The letters above cover Latin and Cyrillic only. For the other languages each system brings its own, and they have to
+# be named: left alone, Qt takes any font that has the character, which gives Japanese the Chinese forms and mixes light
+# with bold. First Windows, then the Mac, then Linux.
+SCRIPTS = {
+    "ja": ("Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP"),
+    "ko": ("Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR"),
+    "zh-Hans": ("Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC"),
+    "zh-Hant": ("Microsoft JhengHei UI", "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC"),
+    "th": ("Leelawadee UI", "Thonburi", "Noto Sans Thai UI", "Noto Sans Thai", "Noto Sans Thai Looped"),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,16 +152,16 @@ SIZES = {"pill": 18, "round": 15, "spin": 20, "tick": 16, "tick_row": 26, "menu"
 
 SHEET = """
 * { outline: none; }
-QWidget { color: %(text)s; font-family: "%(body)s"; font-size: 14px; }
+QWidget { color: %(text)s; font-family: %(body)s; font-size: 14px; }
 QDialogButtonBox { dialogbuttonbox-buttons-have-icons: 0; }
 QMainWindow, QDialog, QWidget#page, QWidget#content, QScrollArea, QStackedWidget { background: %(window)s; border: none; }
 QToolTip { background: %(raised)s; color: %(text)s; border: 1px solid %(line)s; padding: 5px 8px; font-size: 13px; }
 
 QLabel { background: transparent; }
-QLabel[role="title"] { font-family: "%(display)s"; font-size: 28px; font-weight: 700; }
-QLabel[role="section"] { font-family: "%(display)s"; font-size: 18px; font-weight: 700; }
+QLabel[role="title"] { font-family: %(display)s; font-size: 28px; font-weight: 700; }
+QLabel[role="section"] { font-family: %(display)s; font-size: 18px; font-weight: 700; }
 QLabel[role="fold"] { font-size: 15px; font-weight: 600; }
-QLabel[role="reading"] { font-family: "%(display)s"; font-size: 24px; font-weight: 600; }
+QLabel[role="reading"] { font-family: %(display)s; font-size: 24px; font-weight: 600; }
 QLabel[role="name"] { font-weight: 500; }
 QLabel[role="changed"] { font-weight: 600; color: %(ink)s; }
 QLabel[role="soft"] { color: %(soft)s; font-size: 13px; }
@@ -218,7 +234,7 @@ QComboBox QAbstractItemView {
 }
 QPlainTextEdit { background: %(panel)s; border-color: %(hair)s; border-radius: 12px; padding: 8px 10px; }
 QPlainTextEdit:focus { padding: 7px 9px; }
-QPlainTextEdit#log { font-family: "SF Mono", "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace; font-size: 13px; }
+QPlainTextEdit#log { font-family: "SF Mono", "Cascadia Mono", "Consolas", "DejaVu Sans Mono", %(others)s, monospace; font-size: 13px; }
 
 QCheckBox { spacing: 9px; min-height: %(tick_row)spx; }
 QCheckBox::indicator { width: %(tick)spx; height: %(tick)spx; border: 1px solid %(line)s; border-radius: 5px; background: %(field)s; }
@@ -265,18 +281,39 @@ def load_fonts() -> None:
         QFontDatabase.addApplicationFont(str(pthLocation))
 
 
+@lru_cache(maxsize=32)
+def _other_letters(strCode: str) -> tuple[str, ...]:
+    """The fonts of this computer for the scripts that Inter lacks, those of the language in use first."""
+    setHere = set(QFontDatabase.families())
+    lstCodes = sorted(SCRIPTS, key=lambda strOther: strOther != strCode)
+    lstFound = [next((strName for strName in SCRIPTS[strOther] if strName in setHere), "") for strOther in lstCodes]
+    return tuple(filter(None, lstFound))
+
+
+def families(strFirst: str) -> list[str]:
+    """A font, and behind it the ones for every script it does not have. Players write their names in all of them."""
+    return [strFirst, *_other_letters(language.current())]
+
+
+def _named(lstFamilies: Iterable[str]) -> str:
+    """Fonts the way a style sheet wants them."""
+    return ", ".join(f'"{strName}"' for strName in lstFamilies)
+
+
 def display_font(dblPixels: float, objWeight: QFont.Weight = QFont.Weight.Bold) -> QFont:
     """Letters for titles."""
-    fntText = QFont(DISPLAY)
+    fntText = QFont(families(DISPLAY))
     fntText.setPixelSize(round(dblPixels))
     fntText.setWeight(objWeight)
-    fntText.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 98.5)
+    # Large Latin letters look better a little closer together. Characters that fill a square must not touch.
+    if language.current() not in SCRIPTS:
+        fntText.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 98.5)
     return fntText
 
 
 def body_font(dblPixels: float, objWeight: QFont.Weight = QFont.Weight.Normal) -> QFont:
     """Letters for text."""
-    fntText = QFont(BODY)
+    fntText = QFont(families(BODY))
     fntText.setPixelSize(round(dblPixels))
     fntText.setWeight(objWeight)
     return fntText
@@ -413,4 +450,9 @@ def apply(objApp: QApplication, strChoice: str, strAccent: str = "blue", blnLarg
         objPalette.setColor(objRole, color(strName))
     objApp.setPalette(objPalette)
     dicSizes = {"pill": 28, "round": 20, "spin": 30, "tick": 24, "tick_row": 40, "menu": 11} if blnLarge else SIZES
-    objApp.setStyleSheet(SHEET % (asdict(objCurrent) | dicImages | dicSizes | {"body": BODY, "display": DISPLAY}))
+    dicFonts = {
+        "body": _named(families(BODY)),
+        "display": _named(families(DISPLAY)),
+        "others": _named(_other_letters(language.current())) or "monospace",
+    }
+    objApp.setStyleSheet(SHEET % (asdict(objCurrent) | dicImages | dicSizes | dicFonts))

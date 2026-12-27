@@ -26,12 +26,16 @@ export const NAMES = {
   "zh-Hant": "繁體中文",
 };
 const GAP = /\{([a-z][a-z0-9_]*)\}/g;
-const JOINTS = /(\n+|(?<=[.:?])\s+| {2,}| · )/;
+const JOINTS = /(\n+|(?<=[.:?])\s+| {2,}| · | → )/;
 const LONGEST = 900;
 // Some languages write these two signs in another way. The file of the language says how.
 const ENDS = { ".": "@stop", ":": "@colon" };
 // What may stand in a gap with this name. Everything else may be any text.
 const FITS = { duration: "\\d.*?", when: "[^.]*?" };
+
+// Korean words such as "is" have two forms: one after a consonant, one after a vowel. See _with_ending in core/language.py.
+const ENDING = /([\p{L}\p{N}]?[\p{L}\p{N}]|%)(["'”’」)\]]*)(을\(를\)|이\(가\)|은\(는\)|과\(와\)|와\(과\)|\(으\)로|\(이\)(?=[라나]))/gu;
+const FORMS = { "을(를)": ["을", "를"], "이(가)": ["이", "가"], "은(는)": ["은", "는"], "과(와)": ["과", "와"], "와(과)": ["과", "와"], "(으)로": ["으로", "로"], "(이)": ["이", ""] };
 
 let strCode = "en";
 let dicTexts = {};
@@ -79,6 +83,10 @@ function use(dicRead) {
   dicPatterns = {};
   for (const [strEnglish, strShown] of Object.entries(dicRead)) {
     if (!strEnglish.match(GAP)) continue;
+    const lstWords = strEnglish.replace(GAP, "\0").match(/(?<![\0A-Za-z'])[A-Za-z']+(?![\0A-Za-z'])/g) || [];
+    const strWord = lstWords.reduce((strBest, strOne) => (strOne.length > strBest.length ? strOne : strBest), "");
+    // "{sent} of {all}" would also fit a whole list with such words in its first part, so a list is no part of it.
+    const strAny = strWord.length > 2 ? ".*?" : "(?:(?!, ).)*?";
     const lstParts = strEnglish.split(GAP);
     const setNames = new Set();
     const strRule = lstParts
@@ -88,11 +96,9 @@ function use(dicRead) {
         setNames.add(strPart);
         // "{duration} left" is about time, and "{name} left" about a player: only a length begins with a number.
         // A moment has no full stop in it, so two sentences with a moment in each are never taken for one.
-        return `(?<${strPart}>${FITS[strPart.replace(/\d+$/, "")] ?? ".*?"})`;
+        return `(?<${strPart}>${FITS[strPart.replace(/\d+$/, "")] ?? strAny})`;
       })
       .join("");
-    const lstWords = strEnglish.replace(GAP, "\0").match(/(?<![\0A-Za-z'])[A-Za-z']+(?![\0A-Za-z'])/g) || [];
-    const strWord = lstWords.reduce((strBest, strOne) => (strOne.length > strBest.length ? strOne : strBest), "");
     // A gap for a length fits less than any other gap, so that sentence is tried before its twin.
     const intFixed = lstParts.filter((_strPart, intAt) => intAt % 2 === 0).join(" ").length + (strEnglish.includes("{duration}") ? 1 : 0);
     const dicKind = { blnSeveral: JOINTS.test(strEnglish), blnLines: strEnglish.includes("\n") };
@@ -105,9 +111,26 @@ export function shown(varText) {
   if (typeof varText !== "string" || !varText || strCode === "en") return varText;
   if (!objSeen.has(varText)) {
     if (objSeen.size > 4000) objSeen.clear();
-    objSeen.set(varText, find(varText));
+    const strFound = find(varText);
+    objSeen.set(varText, strCode === "ko" ? strFound.replace(ENDING, ending) : strFound);
   }
   return objSeen.get(varText);
+}
+
+/** Chooses the Korean form that fits the word before it, or leaves both when it is not clear how that is spoken. */
+function ending(strWhole, strBefore, strQuotes, strBoth) {
+  const strLast = strBefore.at(-1);
+  let blnConsonant;
+  let blnL;
+  if (strLast >= "가" && strLast <= "힣") {
+    const intSound = (strLast.charCodeAt(0) - 0xac00) % 28;
+    [blnConsonant, blnL] = [intSound > 0, intSound === 8];
+  } else if (/[A-Za-z0-9%]/.test(strLast)) {
+    blnL = /[178lL]$/.test(strBefore) || /^[A-Z]?R$/.test(strBefore);
+    blnConsonant = blnL || /([036mnMN]|ng|[aeiouc][bckpt])$/.test(strBefore);
+  } else return strWhole;
+  const [strAfter, strOther] = FORMS[strBoth];
+  return strBefore + strQuotes + (!blnConsonant || (blnL && strBoth === "(으)로") ? strOther : strAfter);
 }
 
 /** Looks for the whole text first, then for its sentences, then for what stands between commas. */
@@ -124,14 +147,23 @@ function find(strText) {
     blnFound = true;
     if (lstParts[intAt + 1] === " ") lstParts[intAt + 1] = dicTexts["@space"] ?? " ";
   }
-  return blnFound ? lstParts.join("") : (one(strText) ?? strText);
+  if (!blnFound) return one(strText) ?? strText;
+  // A name is not translated, but the colon or the full stop after it is still one of this language.
+  for (let intAt = 0; intAt < lstParts.length - 1; intAt += 2) {
+    const strPart = lstParts[intAt];
+    const strEnd = dicTexts[ENDS[strPart.slice(-1)]];
+    if (strEnd === undefined || lstParts[intAt + 1] !== " " || (!strPart.endsWith(":") && strPart.includes(" "))) continue;
+    lstParts[intAt] = strPart.slice(0, -1) + strEnd;
+    lstParts[intAt + 1] = dicTexts["@space"] ?? " ";
+  }
+  return lstParts.join("");
 }
 
 /** Several things with commas between them, when at least one of them is known. */
 function listed(strText) {
   const lstParts = strText.split(", ");
   const lstNew = lstParts.map((strPart) => one(strPart));
-  return lstParts.length > 1 && lstNew.some((varNew) => varNew !== null) ? lstNew.map((varNew, intAt) => varNew ?? lstParts[intAt]).join(", ") : null;
+  return lstParts.length > 1 && lstNew.some((varNew) => varNew !== null) ? lstNew.map((varNew, intAt) => varNew ?? lstParts[intAt]).join(dicTexts["@comma"] ?? ", ") : null;
 }
 
 /** One sentence, or null. Its end and its first letter may differ from the known one. */
@@ -179,5 +211,5 @@ function lasting(strText) {
   const lstForms = (dicTexts["@lengths"] || "").split("|");
   const lstFound = [...strText.matchAll(/(\d+) ?(days?|hours?|minutes?|seconds?|min|[dhms])(?: |$)/g)];
   if (lstForms.length !== 4 || !lstFound.length || lstFound.map((mchOne) => mchOne[0]).join("") !== strText) return null;
-  return lstFound.map((mchOne) => lstForms["dhms".indexOf(mchOne[2][0])].replace("{n}", mchOne[1])).join(" ");
+  return lstFound.map((mchOne) => lstForms["dhms".indexOf(mchOne[2][0])].replace("{n}", mchOne[1])).join("@space" in dicTexts && !lstForms[1].includes(" ") ? "" : " ");
 }

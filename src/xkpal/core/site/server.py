@@ -490,6 +490,7 @@ class Server:
             "title": self.objHost.title,
             "welcome": objOptions.strWelcome,
             "accent": objOptions.strAccent or self.objEngine.settings.objInterface.strAccent,
+            "landscape": self.objEngine.settings.objInterface.strLandscape,
             "picture": bool(objOptions.strPicture.strip()),
             "signed": await self._caller(objRequest) is not None,
             "empty": not self.objHost.objPeople.everyone(),

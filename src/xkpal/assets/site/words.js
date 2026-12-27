@@ -18,14 +18,14 @@ const agoTool = () => tool("ago", (strCode) => new Intl.RelativeTimeFormat(strCo
 export const number = (dblValue) => numberTool().format(dblValue);
 
 /** A day and a time. `dblAt` counts seconds. */
-export const when = (dblAt) => (dblAt ? whenTool().format(dblAt * 1000) : "Never");
+export const when = (dblAt) => (dblAt ? whenTool().format(dblAt * 1000) : "Not yet");
 
 /** Only the time. */
 export const hour = (dblAt) => hourTool().format(dblAt * 1000);
 
 /** How long ago something was, or when it will be. */
 export function ago(dblAt) {
-  if (!dblAt) return "Never";
+  if (!dblAt) return "Not yet";
   const dblFar = dblAt - Date.now() / 1000;
   const dblSize = Math.abs(dblFar);
   if (dblSize < 45) return dblFar > 0 ? "In a moment" : "Just now";

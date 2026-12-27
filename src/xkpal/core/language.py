@@ -63,7 +63,7 @@ _WORD = re.compile(r"[A-Za-z']+")
 # What may stand in a gap with this name. Everything else may be any text.
 _FITS = {"duration": r"\d.*?", "when": r"[^.]*?"}
 # One text is made of several when they are joined by one of these.
-_JOINTS = re.compile(r"(\n+|(?<=[.:?])\s+| {2,}| · )")
+_JOINTS = re.compile(r"(\n+|(?<=[.:?])\s+| {2,}| · | → )")
 _COMMAS = re.compile(r"(, )")
 _ENDS = (".", ":", "?")
 _DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -77,6 +77,19 @@ _NUMBER = re.compile(r"(?P<whole>\d{1,3}(?:,\d{3})+|\d+)(?:\.(?P<rest>\d+))?(?P<
 _UNITS = ("day", "hour", "minute", "second")
 _LENGTH = re.compile(rf"(\d+) ({'|'.join(_UNITS)})s?(?: (\d+) ({'|'.join(_UNITS)})s?)?")
 _SHORT_LENGTH = re.compile(r"(\d+)([dhms])(?: (\d+)([dhms]))?")
+# Korean words such as "is" have two forms, one after a consonant and one after a vowel. What stands in a gap is not known
+# beforehand, so the files have both, as in 을(를), and the right one is chosen once the sentence is finished.
+_ENDING = re.compile(r"(\w?\w|%)([\"'”’」)\]]*)(을\(를\)|이\(가\)|은\(는\)|과\(와\)|와\(과\)|\(으\)로|\(이\)(?=[라나]))")
+# After a consonant, and after a vowel.
+_FORMS = {
+    "을(를)": ("을", "를"),
+    "이(가)": ("이", "가"),
+    "은(는)": ("은", "는"),
+    "과(와)": ("과", "와"),
+    "와(과)": ("과", "와"),
+    "(으)로": ("으로", "로"),
+    "(이)": ("이", ""),
+}
 # A sentence may be longer, but a pattern is not looked for in a whole page of text.
 _LONGEST = 900
 _REMEMBERED = 6000
@@ -128,6 +141,8 @@ class Language:
         strKnown = self._dicSeen.get(strText)
         if strKnown is None:
             strKnown = self._find(strText)
+            if self.strCode == "ko":
+                strKnown = with_endings(strKnown)
             if len(self._dicSeen) >= _REMEMBERED:
                 self._dicSeen.clear()
             self._dicSeen[strText] = strKnown
@@ -147,7 +162,16 @@ class Language:
                 lstParts[intAt], blnFound = strNew, True
                 if intAt + 1 < len(lstParts) and lstParts[intAt + 1] == " ":
                     lstParts[intAt + 1] = self.dicTexts.get("@space", " ")
-        return "".join(lstParts) if blnFound else self._one(strText) or strText
+        if not blnFound:
+            return self._one(strText) or strText
+        # A name is not translated, but the colon or the full stop after it is still one of this language.
+        for intAt in range(0, len(lstParts) - 1, 2):
+            strPart = lstParts[intAt]
+            strEnd = self.dicTexts.get(ENDS.get(strPart[-1:], ""))
+            if strEnd is not None and lstParts[intAt + 1] == " " and (strPart.endswith(":") or " " not in strPart):
+                lstParts[intAt] = strPart[:-1] + strEnd
+                lstParts[intAt + 1] = self.dicTexts.get("@space", " ")
+        return "".join(lstParts)
 
     def _listed(self, strText: str) -> str | None:
         """Several things with commas between them, when at least one of them is known."""
@@ -157,7 +181,8 @@ class Language:
         lstNew = [self._one(strPart) if intAt % 2 == 0 else None for intAt, strPart in enumerate(lstParts)]
         if not any(lstNew):
             return None
-        return "".join(strNew or strPart for strNew, strPart in zip(lstNew, lstParts, strict=True))
+        strComma = self.dicTexts.get("@comma", ", ")
+        return strComma.join(strNew or strPart for strNew, strPart in zip(lstNew[::2], lstParts[::2], strict=True))
 
     def _one(self, strText: str, *, blnPieces: bool = False) -> str | None:
         """One sentence, or None when it is not known. Its end and its first letter may differ from the known one."""
@@ -224,7 +249,8 @@ class Language:
             if dicFound["hour"]:
                 intHour = int(dicFound["hour"]) % 12 + (12 if dicFound["half"] == "PM" else 0)
                 lstWords.append(f"{intHour:02}:{dicFound['minute'] or '00'}")
-            return (" " if dicFound.get("near") else ", ").join(lstWords)
+            # A language with a comma of its own puts none between a date and a time.
+            return (" " if dicFound.get("near") or "@comma" in self.dicTexts else ", ").join(lstWords)
         return None
 
     def _length(self, strText: str) -> str | None:
@@ -234,7 +260,9 @@ class Language:
         if mchFound is None or len(lstForms) != len(_UNITS):
             return None
         lstUnits = [strUnit[0] for strUnit in _UNITS]
-        return " ".join(
+        # Japanese writes such a length without any gap: 3時間21分.
+        strGap = "" if "@space" in self.dicTexts and " " not in lstForms[1] else " "
+        return strGap.join(
             lstForms[lstUnits.index(mchFound[intAt + 1][0])].replace("{n}", mchFound[intAt])
             for intAt in (1, 3)
             if mchFound[intAt]
@@ -251,6 +279,30 @@ class Language:
         return strWhole + strRest + strUnit.replace("bytes", self.dicTexts.get("bytes", "bytes"))
 
 
+def with_endings(strText: str) -> str:
+    """A Korean sentence in which every word that has two forms has the one that fits."""
+    return _ENDING.sub(_with_ending, strText) if "(" in strText else strText
+
+
+def _with_ending(mchFound: re.Match[str]) -> str:
+    """Chooses the Korean form that fits the word before it, or leaves both when it is not clear how that is spoken."""
+    strBefore, strQuotes, strBoth = mchFound.groups()
+    strLast = strBefore[-1]
+    if "가" <= strLast <= "힣":
+        intSound = (ord(strLast) - ord("가")) % 28
+        blnConsonant, blnL = intSound > 0, intSound == 8
+    elif (strLast.isascii() and strLast.isalnum()) or strLast == "%":
+        blnL = strLast in "178lL" or (strLast == "R" and strBefore.isupper())
+        # Letters that Korean writes as the end of a syllable: Steam and Slack, but not Discord or Linux.
+        blnShut = strLast in "bckpt" and strBefore[0] in "aeiouc" and len(strBefore) > 1
+        blnConsonant = blnL or strLast in "036mnMN" or blnShut or strBefore.endswith("ng")
+    else:
+        return mchFound[0]
+    strAfter, strOther = _FORMS[strBoth]
+    # After an L, "with" takes the form for a vowel.
+    return strBefore + strQuotes + (strOther if not blnConsonant or (blnL and strBoth == "(으)로") else strAfter)
+
+
 def _filled(strShown: str, dicInside: Mapping[str, str]) -> str:
     """Puts values into the gaps of a translation."""
     return _GAP.sub(lambda mchGap: dicInside.get(mchGap[1], mchGap[0]), strShown)
@@ -258,6 +310,12 @@ def _filled(strShown: str, dicInside: Mapping[str, str]) -> str:
 
 def _pattern(strEnglish: str, strShown: str) -> tuple[Pattern, str]:
     """How to recognize a sentence with gaps, and the longest word in it, under which it is kept."""
+    # A word that touches a gap may be longer in the finished sentence, so it is no good for finding it.
+    strLoose = _GAP.sub("\0", strEnglish)
+    lstWords = [mchWord[0] for mchWord in re.finditer(r"(?<![\0A-Za-z'])[A-Za-z']+(?![\0A-Za-z'])", strLoose)]
+    strWord = max(lstWords, key=len, default="")
+    # "{sent} of {all}" would also fit a whole list with such words in its first part, so a list is no part of it.
+    strAny = ".*?" if len(strWord) > 2 else "(?:(?!, ).)*?"
     lstParts = _GAP.split(strEnglish)
     strRule, setNames = "", set()
     for intAt, strPart in enumerate(lstParts):
@@ -269,12 +327,9 @@ def _pattern(strEnglish: str, strShown: str) -> tuple[Pattern, str]:
             setNames.add(strPart)
             # "{duration} left" is about time, and "{name} left" about a player: only a length begins with a number.
             # A moment has no full stop in it, so two sentences with a moment in each are never taken for one.
-            strRule += f"(?P<{strPart}>{_FITS.get(strPart.rstrip('0123456789'), '.*?')})"
+            strRule += f"(?P<{strPart}>{_FITS.get(strPart.rstrip('0123456789'), strAny)})"
     # A gap for a length fits less than any other gap, so that sentence is tried before its twin.
     intFixed = len(" ".join(lstParts[::2])) + ("{duration}" in strEnglish)
-    # A word that touches a gap may be longer in the finished sentence, so it is no good for finding it.
-    strLoose = _GAP.sub("\0", strEnglish)
-    lstWords = [mchWord[0] for mchWord in re.finditer(r"(?<![\0A-Za-z'])[A-Za-z']+(?![\0A-Za-z'])", strLoose)]
     objPattern = Pattern(
         re.compile(strRule, re.DOTALL),
         strShown,
@@ -282,7 +337,7 @@ def _pattern(strEnglish: str, strShown: str) -> tuple[Pattern, str]:
         bool(_JOINTS.search(strEnglish)),
         "\n" in strEnglish,
     )
-    return objPattern, max(lstWords, key=len, default="")
+    return objPattern, strWord
 
 
 def texts(strCode: str, pthOwn: Path | None = None) -> dict[str, str]:

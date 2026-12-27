@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
+from . import settingnames
 from .access import Role
 from .files import plain_name, read_json, write_json
 from .language import NAMES
@@ -801,7 +802,8 @@ def _differences(strPath: str, varOld: Any, varNew: Any) -> list[tuple[str, str]
             for strKey in {**varOld, **varNew}
             for tupItem in _differences(f"{strPath}.{strKey}" if strPath else strKey, varOld.get(strKey), varNew.get(strKey))
         ]
-    return [(_name_of(strPath), f"{_in_words(varOld)} to {_in_words(varNew)}"[:300])]
+    strOld, strNew = (settingnames.value_of(strPath, varOne) for varOne in (varOld, varNew))
+    return [(_name_of(strPath), f"{strOld} → {strNew}"[:300])]
 
 
 def _name_of(strPath: str) -> str:
@@ -811,13 +813,4 @@ def _name_of(strPath: str) -> str:
     strGroup, _, strId = strPath.partition(".")
     if strGroup == "features" and strId in BY_ID:
         return f"Feature: {BY_ID[strId].strTitle}"
-    return "Setting " + strPath.replace(".", ", ").replace("_", " ")
-
-
-def _in_words(varValue: Any) -> str:
-    """One saved value the way people say it."""
-    if isinstance(varValue, bool) or varValue is None:
-        return "on" if varValue else "off"
-    if isinstance(varValue, list):
-        return ", ".join(str(varItem) for varItem in varValue) or "nothing"
-    return str(varValue) or "nothing"
+    return settingnames.name_of(strPath)

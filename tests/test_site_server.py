@@ -122,7 +122,7 @@ def test_a_visitor_learns_next_to_nothing(opened: Open) -> None:
     objBrowser = opened.browser()
     intStatus, dicSaid = objBrowser.ask("GET", "/api/hello")
     assert intStatus == 200
-    assert set(dicSaid) == {"title", "welcome", "accent", "picture", "signed", "empty"}
+    assert set(dicSaid) == {"title", "welcome", "accent", "landscape", "picture", "signed", "empty"}
     assert not dicSaid["signed"]
     for objRoute in server.routes():
         intStatus, dicSaid = objBrowser.ask(objRoute.strWay, objRoute.strPath, {} if objRoute.strWay == "POST" else None)

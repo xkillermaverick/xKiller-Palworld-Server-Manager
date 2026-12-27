@@ -299,8 +299,7 @@ class TopBar(QWidget):
             strWords,
             strRole,
             sky.mood(objNow.enmState, objNow.blnAsleep),
-            # Each one alone, because "3 of 32 players, World day 41" also looks like one long "this of that".
-            ", ".join(map(shown, lstFacts)),
+            shown(", ".join(lstFacts)),
             objLive.intPlayers if objLive else 0,
         )
         if tupView != (self._strName, self._strWords, self._strRole, self._strMood, self._strFacts, self._intPlayers):
@@ -409,6 +408,7 @@ class Window(QMainWindow):
     def use_language(self) -> None:
         """Shows the window in the chosen language. A page with changes that are not saved yet stays as it is."""
         speak(self.objEngine.settings.objInterface, self.objEngine.objPaths)
+        self.use_theme()  # Another language may need other fonts.
         self._leave()
         self.forget_pages()
         for frmPage in self._dicPages.values():
@@ -469,6 +469,8 @@ class Window(QMainWindow):
 
     def open(self, strTarget: str) -> None:
         """Open a page. A search result also says which setting to show there, after a colon."""
+        if strTarget == "setup":
+            strTarget = "dashboard"  # The first steps are not a page of their own. They stand in for the dashboard.
         strPageId, _, strDetail = strTarget.partition(":")
         self.strCurrent = strPageId
         self.tblNav.blockSignals(True)

@@ -125,9 +125,9 @@ export function field(strLabel, dicLook = {}, strHelp = "") {
   return { elmInput, elmAll: make("label", { class: "named" }, make("span", {}, strLabel), elmInput, strHelp ? make("small", { class: "soft" }, strHelp) : null) };
 }
 
-/** A list to choose from. Each choice is [value, words]. */
+/** A list to choose from. Each choice is [value, words], and the language of its words when it is another one. */
 export function choice(lstChoices, strValue, strLabel, fncChanged = null) {
-  const elmList = make("select", { class: "field", "aria-label": strLabel }, ...lstChoices.map(([strOne, strWords]) => make("option", { value: strOne }, strWords)));
+  const elmList = make("select", { class: "field", "aria-label": strLabel }, ...lstChoices.map(([strOne, strWords, strIn]) => make("option", { value: strOne, ...(strIn && { lang: strIn }) }, strWords)));
   elmList.value = strValue;
   if (fncChanged) elmList.addEventListener("change", () => busy(elmList, () => fncChanged(elmList.value)));
   return elmList;

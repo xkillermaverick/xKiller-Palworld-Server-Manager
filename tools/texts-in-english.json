@@ -193,7 +193,6 @@
 "access denied",
 "Mounts",
 "Env",
-"Image",
 "/Applications/Wine Stable.app/Contents/Resources/wine/bin/wine",
 "/Applications/Wine Staging.app/Contents/Resources/wine/bin/wine",
 "Timestamp",
@@ -209,7 +208,6 @@
 "Vector",
 "Quat",
 "Rotator",
-"Color",
 "Box",
 "on run argv\ndisplay alert {dumps} message (item 1 of argv) as warning\nend run",
 "Fusion",
@@ -261,5 +259,6 @@
 "nav a[data-page]",
 "xMaxYMax slice",
 "{hours} h {minutes} min",
-"Feature: {title}"
+"Feature: {title}",
+"Webhook"
 ]

@@ -99,6 +99,7 @@ export function sky(strMood, intPlayers, strLandscape) {
   const [dblLightX, dblLightY] = dicLook.sun === undefined ? [900, 72] : [620, GROUND - dicLook.sun * HIGH * 0.85];
   // The right side with the landmark always stays in sight. On a phone the left side is cut off.
   const elmSky = draw("svg", { viewBox: `0 0 ${WIDE} ${HIGH}`, preserveAspectRatio: "xMaxYMax slice", "aria-hidden": "true" });
+  elmSky.dataset.top = dicLook.sky[0]; // For a page that goes on above the view.
   elmSky.append(
     draw(
       "defs",

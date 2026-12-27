@@ -70,6 +70,9 @@ ignore = [
 "tests/*" = ["S"]
 "launch.py" = ["UP", "TRY"]  # has to run on an old Python far enough to say so
 "tools/*" = ["S"]
+# These hold signs of other languages on purpose.
+"src/xkpal/core/language.py" = ["RUF001"]
+"tests/test_language.py" = ["RUF001", "S"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

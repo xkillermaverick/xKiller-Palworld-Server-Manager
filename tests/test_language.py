@@ -11,8 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from xkpal.core import language, text
+from xkpal.core import language, settingnames, text
 from xkpal.core.language import NAMES, Language
+from xkpal.core.settings import AppSettings, to_dict
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "tools"))
@@ -79,6 +80,8 @@ def test_every_text_is_found_again(strCode: str) -> None:
     for strEnglish, strShown in language.texts(strCode).items():
         if not strEnglish.startswith("@"):
             strAsked, strWanted = filled(strEnglish, strShown)
+            if strCode == "ko":
+                strWanted = language.with_endings(strWanted)
             assert objLanguage.shown(strAsked) == strWanted, strEnglish
 
 
@@ -89,6 +92,18 @@ def test_the_site_says_the_same(strCode: str) -> None:
     objLanguage, dicTexts = of(strCode), language.texts(strCode)
     lstAsked = [filled(strEnglish, strEnglish)[0] for strEnglish in dicTexts if not strEnglish.startswith("@")]
     lstAsked += ["2 hours 5 minutes", "12 minutes left", "Maverick left", "Start server. Players", "Nobody ever wrote this."]
+    lstAsked += [
+        "Players, Start server, Something new",
+        "6 of 32 players, World day 41, Palworld 1.0.0",
+        "Alerts: Discord. Off → On",
+        "Discord: Off",
+        "App settings: Language of this app",
+        "Maverick left. Something new: Players",
+    ]
+    # Words before a Korean ending: after a consonant, a vowel, a number, Latin letters and a closing quote.
+    lstAsked += [
+        f"{strName} joined" for strName in ("강철", "지우", "Steam", "Discord", "Linux", "Player 7", "AMP", "Zoë", "김")
+    ]
     strSite = (HERE.parent / "src/xkpal/assets/site/speech.js").read_text(encoding="utf-8")
     prcNode = subprocess.run(
         ["node", str(HERE / "speech_check.mjs"), strCode],
@@ -206,3 +221,68 @@ def test_the_finder_reads_the_site() -> None:
     )
     objFinder.read()
     assert objFinder.lstFound == ["", "{name}, {here}", "this browser", "{days} days ago", "At the end"]
+
+
+def test_korean_words_get_the_ending_that_fits() -> None:
+    """Both forms stand in the file. Only the one that fits what stands before it is shown."""
+    for strBoth, strOne in {
+        "강철이(가)": "강철이",
+        "서버은(는)": "서버는",
+        "서울(으)로": "서울로",
+        "7(으)로": "7로",
+        "6(으)로": "6으로",
+        "Steam을(를)": "Steam을",
+        "Discord을(를)": "Discord를",
+        "Linux과(와)": "Linux와",
+        "“지우”이(가)": "“지우”가",
+        "Bob(이)라는": "Bob이라는",
+        "ボブ이(가)": "ボブ이(가)",
+    }.items():
+        objKorean = language.Language("ko", {strBoth: strBoth})
+        assert objKorean.shown(strBoth) == strOne
+
+
+def test_lists_and_colons_have_the_signs_of_the_language() -> None:
+    """Japanese and Chinese have a comma and a colon of their own, also after a name that nobody translates."""
+    objJapanese, objGerman = of("ja"), of("de")
+    strPlayers, strStart = objJapanese.shown("Players"), objJapanese.shown("Start server")
+    assert objJapanese.shown("Players, Start server") == f"{strPlayers}、{strStart}"
+    assert objJapanese.shown("Discord: Players") == f"Discord：{strPlayers}"
+    assert objJapanese.shown("Dec 3, 3:05 PM") == "12月3日 15:05"
+    assert objJapanese.shown("3 hours 21 minutes") == "3時間21分"
+    assert objJapanese.shown("Alerts: Discord. Off → On") == "通知：Discord。オフ → オン"
+    assert of("ru").shown("6 of 32 players, World day 41") == "Игроков: 6 из 32, День мира 41"
+    assert objGerman.shown("Dec 3, 3:05 PM") == "3. Dez., 15:05"
+
+
+@pytest.mark.parametrize("strCode", ["ja", "zh-Hans", "zh-Hant"])
+def test_no_latin_signs_between_the_characters(strCode: str) -> None:
+    """A colon, comma or question mark after a character is the wide one, never the narrow one of English."""
+    rgxNarrow = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff][:,?](?!//)")
+    assert [strShown for strKey, strShown in language.texts(strCode).items() if rgxNarrow.search(strShown)] == []
+    if strCode == "ja":
+        # Japanese puts no space around a value or a word in Latin letters. Commands and names after a noun keep theirs.
+        rgxSpace = re.compile(r"\} [\u3040-\u30ff\u4e00-\u9fff]")
+        assert [strShown for strShown in language.texts(strCode).values() if rgxSpace.search(strShown)] == []
+
+
+def test_a_changed_setting_has_the_name_from_its_page() -> None:
+    """The event log never shows what a setting is called in the file, and every name belongs to a real setting."""
+    dicSaved = to_dict(AppSettings())
+
+    def has(strPath: str) -> bool:
+        varInside: object = dicSaved
+        for strStep in strPath.split("."):
+            if not isinstance(varInside, dict) or strStep not in varInside:
+                return False
+            varInside = varInside[strStep]
+        return True
+
+    assert [strPath for strPath in (*settingnames.NAMES, *settingnames.AREAS) if not has(strPath)] == []
+    assert settingnames.name_of("interface.language") == "App settings: Language of this app"
+    assert settingnames.name_of("notifications.ntfy.enabled") == "Alerts: ntfy"
+    assert settingnames.value_of("interface.language", "ja") == "日本語"
+    assert settingnames.value_of("site.reach", "home") == "This network"
+    assert settingnames.value_of("site.reach", "") == "Nothing"
+    assert of("de").shown("Off → On") == "Aus → Ein"
+    assert of("ja").shown("Alerts: ntfy") == "通知：ntfy"

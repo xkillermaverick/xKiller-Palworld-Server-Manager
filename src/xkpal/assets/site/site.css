@@ -15,6 +15,8 @@
   --blue: #0a84ff; --green: #30d158; --purple: #bf5af2; --orange: #ff9f0a;
   --red: #ff453a; --indigo: #5e5ce6; --teal: #40c8e0; --gray: #8e8e93;
   --round: 16px;
+  /* The letters for languages Inter does not have. See "Languages" below. */
+  --others: system-ui; --high: 1.45; --high-title: 1.2; --close: -0.01em;
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -26,24 +28,39 @@
   }
 }
 
+/* Languages. Inter has Latin and Cyrillic letters only. Each device brings its own font for the others, and it has to be
+ * named, or Japanese may get the Chinese forms of its characters. These scripts need more air between the lines, and
+ * letters that are pulled together only suit Latin. */
+
+:root:lang(ja) { --others: "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", "Noto Sans CJK JP", "Noto Sans JP"; }
+:root:lang(ko) { --others: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR"; }
+:root:lang(zh-Hans) { --others: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC"; }
+:root:lang(zh-Hant) { --others: "PingFang TC", "Microsoft JhengHei UI", "Noto Sans CJK TC", "Noto Sans TC"; }
+:root:lang(th) { --others: "Thonburi", "Leelawadee UI", "Noto Sans Thai UI", "Noto Sans Thai"; }
+:root:lang(ja), :root:lang(ko), :root:lang(zh) { --high: 1.6; --high-title: 1.35; --close: 0; line-break: strict; }
+:root:lang(th) { --high: 1.65; --high-title: 1.45; --close: 0; }
+:root:lang(vi) { --high: 1.55; --high-title: 1.35; } /* Room for two marks above one letter. */
+:root:lang(ja) { word-break: auto-phrase; } /* Breaks a title between phrases, where the browser can. */
+:root:lang(ko) { word-break: keep-all; } /* Korean puts spaces between words and is only broken there. */
+
 /* Basics */
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  background: var(--window); color: var(--text); font: 400 15px/1.45 Inter, -apple-system, system-ui, sans-serif;
+  background: var(--window); color: var(--text); font: 400 15px/var(--high) Inter, var(--others), -apple-system, system-ui, sans-serif;
   height: 100dvh; display: flex; overflow: hidden; -webkit-tap-highlight-color: transparent;
   padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
-h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
-h1 { font: 700 28px/1.15 "Inter Display", Inter, system-ui, sans-serif; letter-spacing: -0.01em; }
+h1, h2, h3 { line-height: var(--high-title); text-wrap: balance; }
+h1 { font: 700 28px/var(--high-title) "Inter Display", Inter, var(--others), system-ui, sans-serif; letter-spacing: var(--close); }
 h2 { font-size: 17px; font-weight: 600; }
 h3 { font-size: 15px; font-weight: 600; }
 a { color: var(--ink); }
 small { font-size: 13px; }
 [hidden] { display: none !important; }
 .soft { color: var(--soft); }
-.wrong { color: var(--bad); min-height: 1.45em; }
+.wrong { color: var(--bad); min-height: calc(var(--high) * 1em); }
 .number { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 main:focus { outline: none; }
@@ -191,8 +208,8 @@ td:last-child .controls { flex-wrap: nowrap; }
 .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px; }
 .stat { padding: 13px 0 0; overflow: hidden; display: flex; flex-direction: column; gap: 4px; }
 .stat header { display: flex; align-items: center; gap: 10px; padding: 0 14px; margin: 0; color: var(--soft); }
-.stat strong { font: 700 26px/1.2 "Inter Display", Inter, sans-serif; padding: 0 14px; font-variant-numeric: tabular-nums; }
-.stat strong small { font: 400 14px Inter, sans-serif; color: var(--soft); margin-left: 5px; }
+.stat strong { font: 700 26px/var(--high-title) "Inter Display", Inter, var(--others), sans-serif; padding: 0 14px; font-variant-numeric: tabular-nums; }
+.stat strong small { font: 400 14px Inter, var(--others), sans-serif; color: var(--soft); margin-left: 5px; }
 .stat svg { display: block; width: 100%; height: 62px; }
 .said-by { display: flex; gap: 8px; margin-top: 12px; }
 .face { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 600; flex: none; }
@@ -202,7 +219,7 @@ td:last-child .controls { flex-wrap: nowrap; }
 
 .log {
   height: min(62dvh, 640px); overflow: auto; background: #111113; color: #e4e4e8; border-radius: 12px; padding: 12px 14px; border: 1px solid var(--hair);
-  font: 13px/1.55 ui-monospace, "SF Mono", Consolas, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; overscroll-behavior: contain;
+  font: 13px/1.55 ui-monospace, "SF Mono", Consolas, Menlo, var(--others), monospace; white-space: pre-wrap; overflow-wrap: anywhere; overscroll-behavior: contain;
 }
 .log .bad { color: #ff9b93; }
 .log .typed { color: #8cc8ff; }
@@ -258,8 +275,11 @@ dialog[open], dialog form { display: flex; flex-direction: column; }
 
 /* Before signing in */
 
-.outside { display: grid; place-items: center; padding: 20px; }
-.door { width: min(400px, 100%); padding: 28px; display: flex; flex-direction: column; gap: 16px; }
+.outside { display: grid; place-items: center; padding: 20px; position: relative; isolation: isolate; }
+/* The landscape stands at the bottom and fades into the color of its sky above it. */
+.view { position: absolute; z-index: -1; inset: auto 0 0; width: 100%; height: 76%; object-fit: cover; mask-image: linear-gradient(transparent, black 26%); }
+img.view { height: 100%; mask-image: none; }
+.door { width: min(400px, 100%); padding: 28px; box-shadow: 0 18px 60px rgb(0 0 0 / 0.28); display: flex; flex-direction: column; gap: 16px; }
 .door .brand { padding: 0; }
 .door .tongue { display: flex; align-items: center; gap: 10px; color: var(--soft); }
 .door .tongue .field { flex: 1; }
@@ -308,7 +328,12 @@ dialog[open], dialog form { display: flex; flex-direction: column; }
   tr:has(.picture) td:first-child { grid-column: 1; }
   tr:has(.picture) td:last-child { grid-row: 1 / span 6; }
   td:last-child:has(.button:nth-child(3)) { grid-column: 1 / -1; grid-row: auto; padding-top: 8px; }
-  td:last-child:has(.button:nth-child(3)) .controls { justify-content: flex-start; }
+  td:last-child:has(.button:nth-child(3)) .controls { justify-content: stretch; flex-wrap: wrap; }
+  td:last-child .button:nth-last-child(n + 3), td:last-child .button:nth-last-child(n + 3) ~ .button { flex: 1 1 auto; padding-inline: 10px; }
+  /* In such a table every value stands at the right, with its name at the left, as in the settings of a phone. */
+  table:has(td:last-child .button:nth-child(3)) td:not(:first-child, :last-child, :empty) {
+    grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; color: var(--text);
+  }
   .hero > div { width: 100%; background: linear-gradient(rgb(6 18 40 / 0.5), rgb(6 18 40 / 0.05) 70%); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
