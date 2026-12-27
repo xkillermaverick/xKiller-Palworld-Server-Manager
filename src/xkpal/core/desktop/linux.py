@@ -20,6 +20,8 @@ MENU, BAR = "app menu", "dock"
 HOW = "Adds it to your favorites."
 BY_HAND = "Right-click the app's icon in the dock while it is open. Most desktops can keep it there."
 _FAVORITES = ("org.gnome.shell", "favorite-apps")
+# What the package for Debian and Ubuntu puts there for everybody. An entry of the user's own goes before it.
+_FOR_ALL = Path("/usr/share/applications") / f"{DESKTOP_NAME}.desktop"
 
 
 def menu_entry(strProfile: str) -> Path:
@@ -32,7 +34,7 @@ def in_menu(strProfile: str) -> bool:
     """Says if the app is shown in the app menu."""
     with contextlib.suppress(OSError):
         return "NoDisplay=true" not in menu_entry(strProfile).read_text(encoding="utf-8")
-    return False
+    return not strProfile and _FOR_ALL.is_file()
 
 
 def set_in_menu(blnWanted: bool, objPaths: AppPaths) -> None:
@@ -66,7 +68,7 @@ def _text(blnShown: bool, objPaths: AppPaths) -> str:
     """What stands in the entry."""
     lstRun = start_command(objPaths.strProfile)
     strText = desktop_entry(title(objPaths.strProfile), lstRun)
-    strText += f"TryExec={lstRun[0]}\nIcon={icon_file(objPaths)}\nCategories=Utility;Network;\nTerminal=false\n"
+    strText += f"TryExec={lstRun[0]}\nIcon={icon_file(objPaths)}\nCategories=Utility;\nTerminal=false\n"
     return strText + f"StartupWMClass={DESKTOP_NAME}\n" + ("" if blnShown else "NoDisplay=true\n")
 
 

@@ -89,7 +89,7 @@ def care(house: House, monkeypatch: pytest.MonkeyPatch) -> rightsfix.FileCare:
     objEngine = Engine(AppPaths(house.pthData))
     objEngine.settings.objServer.strFolder = str(house.objLayout.pthRoot)
     objEngine._bind_server()
-    monkeypatch.setattr(rightsfix.pieces, "home", lambda: house.pthProgram)
+    monkeypatch.setattr(rightsfix, "program_folder", lambda: house.pthProgram)
     return objEngine.objFiles
 
 

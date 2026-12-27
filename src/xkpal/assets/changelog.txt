@@ -29,6 +29,7 @@ New
 - More than one server, each in its own window.
 - Optional remote control from the xKiller Clan website: sign in with your browser, or type a pair code on another device. A product key activates the app without an account. Offline mode never contacts the website. Everything else works without any of it.
 - Dark and light themes, accent colors and sizes, and your own logo.
+- An installer and a portable version for Windows, Linux and Mac, with everything inside. The portable one keeps its settings beside itself, also on a USB stick.
 - Opens from the Start menu, the app menu or the Applications folder, from the desktop, and pinned to the taskbar or Dock.
 - Keeps the computer awake while it looks after a server, and is not slowed down while its window is hidden.
 - Larger controls when the app is used by touch.

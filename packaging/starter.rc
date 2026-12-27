@@ -1,0 +1,31 @@
+/* What Windows shows about the program: its icon and, under Properties, its name and version. */
+#include <winver.h>
+
+1 ICON "app.ico"
+1 24 "starter.manifest"
+
+1 VERSIONINFO
+FILEVERSION @NUMBERS@
+PRODUCTVERSION @NUMBERS@
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "xKiller Clan"
+            VALUE "FileDescription", "xKiller Palworld Server Manager"
+            VALUE "FileVersion", "@VERSION@"
+            VALUE "InternalName", "xKiller Palworld Server Manager"
+            VALUE "LegalCopyright", "xKillerMaverick. PolyForm Noncommercial 1.0.0"
+            VALUE "OriginalFilename", "xKiller Palworld Server Manager.exe"
+            VALUE "ProductName", "xKiller Palworld Server Manager"
+            VALUE "ProductVersion", "@VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

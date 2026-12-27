@@ -15,7 +15,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .. import APP_ID, APP_NAME, __version__
-from ..core import autostart, desktop, pieces, power, swap
+from ..core import autostart, desktop, pieces, power, unpack
 from ..core.engine import Engine
 from ..core.files import read_json
 from ..core.layout import LINUX
@@ -57,6 +57,15 @@ def _use_scale(objPaths: AppPaths) -> None:
     intScale = dicInterface.get("scale") if isinstance(dicInterface, dict) else None
     if isinstance(intScale, int) and intScale != 100 and 70 <= intScale <= 200:
         os.environ["QT_SCALE_FACTOR"] = f"{intScale / 100:.2f}"
+
+
+def _show_installer() -> None:
+    """Holds a name that the installer on Windows looks for. It then asks to close the app before it changes files."""
+    if sys.platform == "win32":
+        import ctypes
+
+        # The name goes away with the program, so nothing has to be closed.
+        ctypes.windll.kernel32.CreateMutexW(None, False, APP_ID)
 
 
 def show_logo(objApp: QApplication, objPaths: AppPaths) -> None:
@@ -105,6 +114,7 @@ def run(objOptions: argparse.Namespace) -> int:
         )
         return 1
 
+    _show_installer()
     set_up_logging(objPaths.logs, blnShow=bool(objOptions.self_test))
     _catch_errors()
     logApp.info("%s %s", APP_NAME, __version__)
@@ -144,7 +154,7 @@ def run(objOptions: argparse.Namespace) -> int:
 
         begin(frmWindow)
     else:
-        QTimer.singleShot(4000, lambda: objEngine.background(lambda: swap.tidy(objPaths.downloads), "tidy"))
+        QTimer.singleShot(4000, lambda: objEngine.background(lambda: unpack.tidy(objPaths.downloads), "tidy"))
         # After this long without trouble, the launcher may trust this version and its packages.
         QTimer.singleShot(PROVEN, pieces.prove)
         QTimer.singleShot(PROVEN, lambda: objEngine.background(lambda: autostart.refresh(objPaths.strProfile), "autostart"))

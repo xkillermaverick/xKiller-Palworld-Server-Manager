@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import sys
-from pathlib import Path
 
 
 def _options(lstArguments: list[str]) -> argparse.Namespace:
@@ -26,21 +25,12 @@ def main() -> int:
         from .core.signals import helper
 
         return helper(int(lstArguments[1]))
-    if lstArguments[:1] == ["--finish-update"] and len(lstArguments) >= 3:
-        from .core.swap import finish
-
-        return finish(Path(lstArguments[1]), int(lstArguments[2]), "".join(lstArguments[3:4]))
     objOptions = _options(lstArguments)
     if objOptions.version:
         from . import __version__
 
         print(__version__)
         return 0
-    if getattr(sys, "frozen", False) and sys.platform == "win32":
-        import ctypes
-
-        # Programs this app opens must find their own files first, not the ones packed with this app.
-        ctypes.windll.kernel32.SetDllDirectoryW(None)
     from .ui.app import run
 
     return run(objOptions)

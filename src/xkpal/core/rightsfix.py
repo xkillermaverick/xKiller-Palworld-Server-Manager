@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 import psutil
 
-from . import pieces, rights
+from . import rights
 from .files import read_json, share_new_files, write_json
 from .layout import LINUX
 from .paths import program_folder
@@ -67,7 +67,7 @@ class FileCare:
         return Places(
             objEngine.objPaths.pthRoot,
             objEngine.backup_folder,
-            pieces.home() or program_folder().parent.parent,
+            program_folder(),
             objEngine.steamcmd.pthFolder,
             objEngine.objLayout if objEngine.objLayout is not None and objEngine.objLayout.pthRoot.is_dir() else None,
             objEngine.settings.objServer.strGroup,

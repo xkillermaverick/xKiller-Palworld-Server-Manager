@@ -1,18 +1,16 @@
 /*
  * The small program people open: "xKiller Palworld Server Manager".
  *
- * It has one job. It finds the newest version of the app beside itself, loads the Python that came with it, and lets
- * that Python run the app. The app then runs inside this program, so the computer shows it under its own name and icon.
+ * It has one job. It loads the Python that lies beside it, and lets that Python run the app. The app then runs inside
+ * this program, so the computer shows it under its own name and icon.
  *
  * The folder looks like this. On a Mac all of it, except for this program, is in Contents/Resources of the app.
  *
  *     xKiller Palworld Server Manager(.exe)   this program
- *     current.txt                             the name of the folder in use
- *     app-2.0.0/python                        Python with its packages, as its makers built it
- *     app-2.0.0/src                           the app, as readable text
+ *     python                                  Python with its packages, as its makers built it
+ *     app/src                                 the app, as readable text
  *
- * An update adds a second app folder and changes current.txt. So nothing is replaced while it is in use, and when the
- * new version cannot be loaded, the one before is still there and is used instead.
+ * Nothing in this folder ever changes. app/src/start_app.py looks for a newer version among the user's own files.
  *
  * It needs nothing but the system: Python is loaded while it runs, through functions that stay the same for years
  * (PEP 741). tools/build_app.py builds it for every system.
@@ -20,7 +18,9 @@
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
+#ifndef UNICODE
 #define UNICODE
+#endif
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
 #include <shellapi.h>
@@ -42,10 +42,7 @@
 
 #define TITLE "xKiller Palworld Server Manager"
 #define LONGEST 4096   /* The longest path, in bytes. */
-#define MOST 16        /* How many app folders are looked at. */
-
-/* Lets the rest of a command line go to Python itself instead of to the app. The app uses this for its own jobs. */
-#define AS_PYTHON "--python"
+#define MOST 16        /* How many libraries are looked at. */
 
 typedef struct PyInitConfig PyInitConfig;
 
@@ -98,15 +95,6 @@ static int own_path(char *strPath)
     return intGood;
 }
 
-/* Says if a file or folder is there. */
-static int exists(const char *strPath)
-{
-    wchar_t *strWide = to_wide(strPath);
-    int intThere = strWide != NULL && GetFileAttributesW(strWide) != INVALID_FILE_ATTRIBUTES;
-    free(strWide);
-    return intThere;
-}
-
 /* The names in a folder that begin with some letters. Gives how many there are. */
 static int names_in(const char *strFolder, const char *strBegin, char strNames[MOST][256])
 {
@@ -130,15 +118,6 @@ static int names_in(const char *strFolder, const char *strBegin, char strNames[M
     } while (intCount < MOST && FindNextFileW(ptrSearch, &objItem));
     FindClose(ptrSearch);
     return intCount;
-}
-
-/* Opens a file for reading. */
-static FILE *open_file(const char *strPath)
-{
-    wchar_t *strWide = to_wide(strPath);
-    FILE *ptrFile = strWide != NULL ? _wfopen(strWide, L"rb") : NULL;
-    free(strWide);
-    return ptrFile;
 }
 
 /* Loads a library, which finds the files it needs in its own folder. */
@@ -184,12 +163,6 @@ static int own_path(char *strPath)
     return realpath(strFound, strPath) != NULL;
 }
 
-/* Says if a file or folder is there. */
-static int exists(const char *strPath)
-{
-    return access(strPath, F_OK) == 0;
-}
-
 /* The names in a folder that begin with some letters. Gives how many there are. */
 static int names_in(const char *strFolder, const char *strBegin, char strNames[MOST][256])
 {
@@ -204,12 +177,6 @@ static int names_in(const char *strFolder, const char *strBegin, char strNames[M
             strcpy(strNames[intCount++], ptrItem->d_name);
     closedir(ptrFolder);
     return intCount;
-}
-
-/* Opens a file for reading. */
-static FILE *open_file(const char *strPath)
-{
-    return fopen(strPath, "rb");
 }
 
 /* Loads a library, and lets the packages of Python use what is in it. */
@@ -243,40 +210,10 @@ static void tell(const char *strWords)
 #endif
 
 
-/* ---- Finding the app ---- */
+/* ---- Finding Python ---- */
 
-/* Only a plain name counts, never a path: current.txt must not lead out of this folder. */
-static int is_plain(const char *strName)
-{
-    const char *strAllowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_";
-    return strncmp(strName, "app-", 4) == 0 && strspn(strName, strAllowed) == strlen(strName);
-}
-
-/* The folders with a version of the app. The one in current.txt comes first. */
-static int find_apps(const char *strTop, char strApps[MOST][256])
-{
-    char strFile[LONGEST + 32], strCurrent[256] = "", strFound[MOST][256];
-    int intCount = 0, intFound, intItem;
-    FILE *ptrFile;
-
-    snprintf(strFile, sizeof strFile, "%s" SLASH "current.txt", strTop);
-    ptrFile = open_file(strFile);
-    if (ptrFile != NULL) {
-        if (fgets(strCurrent, sizeof strCurrent, ptrFile) != NULL)
-            strCurrent[strcspn(strCurrent, " \r\n")] = '\0';
-        fclose(ptrFile);
-    }
-    if (is_plain(strCurrent))
-        strcpy(strApps[intCount++], strCurrent);
-    intFound = names_in(strTop, "app-", strFound);
-    for (intItem = 0; intItem < intFound && intCount < MOST; intItem++)
-        if (is_plain(strFound[intItem]) && strcmp(strFound[intItem], strCurrent) != 0)
-            strcpy(strApps[intCount++], strFound[intItem]);
-    return intCount;
-}
-
-/* Loads the Python of one version. */
-static int load_python(const char *strApp, Python *objPython, char *strProgram)
+/* Loads the Python that lies beside this program. */
+static int load_python(const char *strTop, Python *objPython, char *strProgram)
 {
     char strFolder[LONGEST + 300], strLibrary[LONGEST + 600], strNames[MOST][256];
     void *ptrLibrary = NULL;
@@ -284,7 +221,7 @@ static int load_python(const char *strApp, Python *objPython, char *strProgram)
 
 #ifdef _WIN32
     /* python315.dll, and not python3.dll, which is only for packages. */
-    snprintf(strFolder, sizeof strFolder, "%s\\python", strApp);
+    snprintf(strFolder, sizeof strFolder, "%s\\python", strTop);
     snprintf(strProgram, LONGEST + 600, "%s\\pythonw.exe", strFolder);
     intFound = names_in(strFolder, "python3", strNames);
     for (intItem = 0; intItem < intFound && ptrLibrary == NULL; intItem++) {
@@ -292,8 +229,8 @@ static int load_python(const char *strApp, Python *objPython, char *strProgram)
         if (intLength < 12 || strcmp(strNames[intItem] + intLength - 4, ".dll") != 0)
             continue;
 #else
-    snprintf(strFolder, sizeof strFolder, "%s/python/lib", strApp);
-    snprintf(strProgram, LONGEST + 600, "%s/python/bin/python3", strApp);
+    snprintf(strFolder, sizeof strFolder, "%s/python/lib", strTop);
+    snprintf(strProgram, LONGEST + 600, "%s/python/bin/python3", strTop);
     intFound = names_in(strFolder, "libpython3.", strNames);
     for (intItem = 0; intItem < intFound && ptrLibrary == NULL; intItem++) {
         if (strncmp(strNames[intItem], "libpython3.so", 13) == 0)
@@ -346,15 +283,14 @@ static int run_python(const Python *objPython, const char *strProgram, int intWo
     return 1;
 }
 
-/* Finds the app beside this program and runs it. */
+/* Runs the app that lies beside this program. */
 static int run(int intWords, char **lstWords)
 {
-    static char strApps[MOST][256];
-    char strTop[LONGEST], strApp[LONGEST + 300], strProgram[LONGEST + 600];
-    char **lstAll = calloc((size_t)intWords + 4, sizeof(char *));
-    int intApps, intItem, intAll = 0;
+    char strTop[LONGEST + 16], strStart[LONGEST + 80], strProgram[LONGEST + 600];
+    char **lstAll = calloc((size_t)intWords + 2, sizeof(char *));
     Python objPython;
     char *ptrEnd;
+    int intItem;
 
     if (lstAll == NULL || !own_path(strTop) || (ptrEnd = strrchr(strTop, SLASH[0])) == NULL) {
         tell("This program could not find its own folder.");
@@ -367,23 +303,13 @@ static int run(int intWords, char **lstWords)
     if (ptrEnd != NULL && strcmp(ptrEnd, "/MacOS") == 0)
         strcpy(ptrEnd, "/Resources");
 #endif
-    lstAll[intAll++] = lstWords[0];
-    if (intWords > 1 && strcmp(lstWords[1], AS_PYTHON) == 0) {
-        intItem = 2;
-    } else {
-        lstAll[intAll++] = "-m";
-        lstAll[intAll++] = "xkpal.start";
-        intItem = 1;
-    }
-    for (; intItem < intWords; intItem++)
-        lstAll[intAll++] = lstWords[intItem];
-
-    intApps = find_apps(strTop, strApps);
-    for (intItem = 0; intItem < intApps; intItem++) {
-        snprintf(strApp, sizeof strApp, "%s" SLASH "%s", strTop, strApps[intItem]);
-        if (exists(strApp) && load_python(strApp, &objPython, strProgram))
-            return run_python(&objPython, strProgram, intAll, lstAll);
-    }
+    snprintf(strStart, sizeof strStart, "%s" SLASH "app" SLASH "src" SLASH "start_app.py", strTop);
+    lstAll[0] = lstWords[0];
+    lstAll[1] = strStart;
+    for (intItem = 1; intItem < intWords; intItem++)
+        lstAll[intItem + 1] = lstWords[intItem];
+    if (load_python(strTop, &objPython, strProgram))
+        return run_python(&objPython, strProgram, intWords + 1, lstAll);
     tell("The app's own files are missing beside this program. Unpack the whole download, or install the app again.");
     return 1;
 }

@@ -1,7 +1,8 @@
 """The parts this app is made of: Python itself, and the packages it uses. Finds newer ones and helps to use them.
 
-launch.py at the top of the project does the heavy work, because it can still run when a new part turns out to be
-broken. It keeps two sets of packages. This file asks it to fill the spare one, and tells it when the app runs well.
+A copy of the source leaves the heavy work to launch.py at the top of the project, because that can still run when a new
+part turns out to be broken. It keeps two sets of packages. This file asks it to fill the spare one, and tells it when the
+app runs well. The finished program does the same with bundle.py.
 """
 
 from __future__ import annotations
@@ -19,10 +20,11 @@ from dataclasses import dataclass, replace
 from importlib import metadata
 from pathlib import Path
 
+from . import bundle
 from .download import DownloadError, fetch_json
 from .files import write_atomic
 from .layout import MAC, WINDOWS
-from .paths import is_frozen
+from .paths import helper_command, is_finished, starter
 from .tasks import Task
 
 PROJECT = "xkiller-palworld-server-manager"
@@ -52,7 +54,7 @@ class Piece:
 def home() -> Path | None:
     """The project folder, when the app was started through launch.py. Otherwise somebody else looks after the parts."""
     pthSet = Path(sys.prefix)
-    if is_frozen() or pthSet.name not in SETS or pthSet.parent.name != ".venv":
+    if is_finished() or pthSet.name not in SETS or pthSet.parent.name != ".venv":
         return None
     pthHome = pthSet.parent.parent
     return pthHome if (pthHome / LAUNCHER).is_file() else None
@@ -68,15 +70,24 @@ def _python(blnWindow: bool = False) -> str:
 def start_command(*strArguments: str) -> list[str]:
     """The command that opens the app, whichever set of parts is in use at that time."""
     pthHome = home()
-    if is_frozen():
-        return [sys.executable, *strArguments]
+    if is_finished():
+        return [str(starter()), *strArguments]
     if pthHome is None:
-        return [sys.executable.replace("python.exe", "pythonw.exe"), "-m", "xkpal", *strArguments]
+        lstCommand = helper_command(*strArguments)
+        return [lstCommand[0].replace("python.exe", "pythonw.exe"), *lstCommand[1:]]
     return [_python(), str(pthHome / LAUNCHER), *strArguments]
+
+
+def can_prepare() -> bool:
+    """Says if the app can get newer packages by itself. A copy that was set up by hand is left to its owner."""
+    return is_finished() or home() is not None
 
 
 def prove() -> None:
     """Tells the launcher that the app runs well with these parts, so it can come back to them later."""
+    if is_finished():
+        bundle.prove()
+        return
     pthHome = home()
     if pthHome is None:
         return
@@ -90,6 +101,8 @@ def prove() -> None:
 
 def waiting() -> bool:
     """Says if newer parts are ready and will be used from the next start on."""
+    if is_finished():
+        return bundle.waiting()
     pthHome = home()
     if pthHome is None:
         return False
@@ -145,12 +158,14 @@ def installed() -> list[Piece]:
 
 def _ask_pip(*strArguments: str) -> dict[str, str]:
     """Asks Python's own installer what it would install, without installing it."""
+    pthAdded = bundle.parts_folder() if is_finished() else None
     lstCommand = [sys.executable, "-m", "pip", "--disable-pip-version-check", "install", "--dry-run", "--quiet"]
     try:
         objAnswer = subprocess.run(
             [*lstCommand, "--report", "-", *strArguments, *_asked_for()],
             stdin=subprocess.DEVNULL,
             capture_output=True,
+            env={**os.environ, "PYTHONPATH": str(pthAdded)} if pthAdded else None,
             timeout=180,
             check=False,
             creationflags=HIDDEN if WINDOWS else 0,
@@ -177,10 +192,11 @@ def look() -> list[Piece]:
 def refused(lstPieces: Sequence[Piece]) -> bool:
     """Says if exactly these versions were tried before and did not work."""
     pthHome = home()
-    if pthHome is None:
+    pthNotes = bundle.start.home() if is_finished() else pthHome / ".venv" if pthHome else None
+    if pthNotes is None:
         return False
     try:
-        lstLines = (pthHome / ".venv" / "refused.txt").read_text(encoding="utf-8").splitlines()
+        lstLines = (pthNotes / "refused.txt").read_text(encoding="utf-8").splitlines()
     except OSError:
         return False
     setBad = {(_plain(strLine.partition("==")[0]), strLine.partition("==")[2]) for strLine in lstLines}
@@ -189,6 +205,9 @@ def refused(lstPieces: Sequence[Piece]) -> bool:
 
 def prepare(objTask: Task) -> None:
     """Puts the newest packages in the spare set and tries them out. The app keeps running on the set it has."""
+    if is_finished():
+        bundle.prepare(objTask)
+        return
     pthHome = home()
     if pthHome is None:
         raise DownloadError("This copy of the app was set up by hand, so its packages are updated by hand too.")
@@ -268,9 +287,10 @@ def python_command(strVersion: str) -> list[str]:
 # Starting again
 
 
-def restart(strProfile: str = "", *, blnShow: bool = False) -> None:
+def restart(strProfile: str = "", *strMore: str, blnShow: bool = False) -> None:
     """Opens the app again as soon as this one has closed. Close the app right after."""
-    lstCommand = start_command("--after", str(os.getpid()), *(["--profile", strProfile] if strProfile else []))
+    lstProfile = ["--profile", strProfile] if strProfile else []
+    lstCommand = start_command("--after", str(os.getpid()), *lstProfile, *strMore)
     dicOptions: dict[str, object] = {}
     if WINDOWS:
         # Getting new parts takes a while, so then a window shows what is happening.
@@ -284,14 +304,23 @@ def restart(strProfile: str = "", *, blnShow: bool = False) -> None:
     subprocess.Popen(lstCommand, cwd=str(home() or Path.home()), **dicOptions)  # type: ignore[arg-type]
 
 
-def leave_update(pthNew: Path) -> None:
-    """Tells the launcher where a new version of the app is waiting."""
+def use_update(pthNew: Path, strProfile: str = "") -> None:
+    """Opens the app again with a new version that is ready. Close the app right after."""
+    if is_finished():
+        bundle.switch(pthNew)
+        restart(strProfile, "--updated")
+        return
     pthHome = home()
     assert pthHome is not None
+    # The launcher puts it in place when this copy has closed.
     write_atomic(pthHome / ".venv" / "update.txt", str(pthNew).encode())
+    # New packages may have to be fetched first, so this shows what is happening.
+    restart(strProfile, blnShow=True)
 
 
 def can_replace_app() -> bool:
-    """Says if the launcher may put a new version of the app in place. A copy made with git is left to git."""
+    """Says if the app can put a new version of itself in place. A copy made with git is left to git."""
+    if is_finished():
+        return True
     pthHome = home()
     return pthHome is not None and not (pthHome / ".git").exists() and os.access(pthHome, os.W_OK)

@@ -6,10 +6,9 @@ import contextlib
 import os
 import signal
 import subprocess
-import sys
 
 from .layout import WINDOWS
-from .paths import is_frozen
+from .paths import helper_command
 
 HELPER_FLAG = "--ask-to-close"
 
@@ -22,10 +21,9 @@ def ask_to_close(intPid: int) -> bool:
             return True
         return False
     # A process can only signal a console it is attached to, so a short-lived helper does it.
-    lstCommand = [sys.executable] if is_frozen() else [sys.executable, "-m", "xkpal"]
     try:
         objDone = subprocess.run(
-            [*lstCommand, HELPER_FLAG, str(intPid)],
+            helper_command(HELPER_FLAG, str(intPid)),
             timeout=20,
             creationflags=subprocess.DETACHED_PROCESS,
             stdin=subprocess.DEVNULL,

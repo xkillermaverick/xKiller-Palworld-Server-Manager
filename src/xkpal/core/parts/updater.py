@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import logging
 import re
-import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,14 +13,14 @@ from urllib.parse import quote
 
 from ... import HOMEPAGE, REPOSITORY, __version__
 from ...services import UPDATE_CHECK, UPDATE_FILES
-from .. import account, pieces, swap
+from .. import account, bundle, pieces
 from ..download import DownloadError, download, fetch_json
 from ..engine import Engine
 from ..events import Kind, Level
 from ..features import BaseRuntime
-from ..layout import WINDOWS
-from ..paths import is_frozen
+from ..paths import is_finished
 from ..tasks import Task
+from ..unpack import unpack
 
 logApp = logging.getLogger(__name__)
 
@@ -87,8 +86,11 @@ def from_website(varRaw: Any) -> Release:
 
 
 def _fits(strFile: str) -> bool:
-    """Says if a package is for this kind of copy: the finished Windows program, or the one that runs with Python."""
-    return strFile.lower().endswith(".zip") and ("windows" in strFile.lower()) == is_frozen()
+    """Says if a file is the package with the app itself. It is the same for every system and every kind of copy.
+
+    The others bring their own Python and name a system: they are for people who install the app for the first time.
+    """
+    return bool(re.fullmatch(r"xKiller-Palworld-Manager-\d+(\.\d+)*\.zip", strFile, re.ASCII))
 
 
 def from_github(varRaw: Any) -> Release | None:
@@ -117,8 +119,7 @@ def ask_website() -> Any:
 
 def latest_release(varAnswer: Any) -> Release | None:
     """Uses the website's answer, and asks GitHub if there is none."""
-    # The finished program exists for Windows only. The package that runs with Python is the same everywhere.
-    if (WINDOWS or not is_frozen()) and varAnswer is not None:
+    if varAnswer is not None:
         with contextlib.suppress(DownloadError):
             return from_website(varAnswer)
     return from_github(fetch_json(GITHUB, dicHeaders={"Accept": "application/vnd.github+json"}))
@@ -126,17 +127,12 @@ def latest_release(varAnswer: Any) -> Release | None:
 
 def can_self_install(objRelease: Release) -> bool:
     """Says if this update can be installed from inside the app."""
-    return bool(objRelease.strUrl) and (swap.can_swap() if is_frozen() else pieces.can_replace_app())
+    return bool(objRelease.strUrl) and pieces.can_replace_app()
 
 
 def hand_over(pthNew: Path, strProfile: str = "") -> None:
     """Lets the new version take over. Close the app right after."""
-    if is_frozen():
-        swap.hand_over(pthNew, strProfile)
-        return
-    pieces.leave_update(pthNew)
-    # New packages may have to be fetched first, so this shows what is happening.
-    pieces.restart(strProfile, blnShow=True)
+    pieces.use_update(pthNew, strProfile)
 
 
 def fetch(objRelease: Release, pthDownloads: Path, objTask: Task) -> Path:
@@ -154,8 +150,8 @@ def fetch(objRelease: Release, pthDownloads: Path, objTask: Task) -> Path:
             strName=f"This app, version {objRelease.strVersion}",
         )
         objTask.update("Unpacking")
-        tupNeeds = (Path(sys.executable).name, swap.PARTS) if is_frozen() else (pieces.LAUNCHER, "src")
-        return swap.unpack(pthPackage, pthDownloads / "update", tupNeeds)
+        pthNew = unpack(pthPackage, pthDownloads / "update", (pieces.LAUNCHER, "src"))
+        return bundle.take_in(pthNew, objTask) if is_finished() else pthNew
     finally:
         pthPackage.unlink(missing_ok=True)
 

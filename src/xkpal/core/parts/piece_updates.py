@@ -44,7 +44,7 @@ class PieceUpdates(BaseRuntime):
     def _daily(self) -> None:
         """Looks, and gets the new packages ready when the user chose that."""
         self.check()
-        blnWanted = self.objEngine.settings.objPieceUpdate.blnInstall and pieces.home() is not None
+        blnWanted = self.objEngine.settings.objPieceUpdate.blnInstall and pieces.can_prepare()
         if blnWanted and self.newer and not pieces.waiting() and not pieces.refused(self.newer):
             try:
                 self.get_ready()
@@ -64,13 +64,12 @@ class PieceUpdates(BaseRuntime):
                 self.dblCheckedAt = time.time()
 
     def _look_for_packages(self) -> None:
-        """Finds newer packages. A finished program has none of its own to update."""
-        if not pieces.is_frozen():
-            self.lstPieces = pieces.look()
+        """Finds newer packages."""
+        self.lstPieces = pieces.look()
 
     def _look_for_python(self) -> None:
-        """Finds a newer Python, and says so once."""
-        self.strPython = "" if pieces.is_frozen() else pieces.newest_python()
+        """Finds a newer Python, and says so once. The finished program brings its own, which comes with its download."""
+        self.strPython = "" if pieces.is_finished() else pieces.newest_python()
         # On Linux, Python comes with the system's own updates, so a message would only be noise.
         if self.strPython and self.strPython != self._strSaid and pieces.python_command(self.strPython):
             self._strSaid = self.strPython

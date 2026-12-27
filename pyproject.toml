@@ -33,7 +33,7 @@ xkiller-palworld = "xkpal.__main__:main"
 Homepage = "https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager"
 
 [dependency-groups]
-dev = ["pytest>=9", "ruff>=0.17", "pyinstaller>=6.22"]
+dev = ["pytest>=9", "ruff>=0.17"]
 
 [tool.hatch.version]
 path = "src/xkpal/__init__.py"

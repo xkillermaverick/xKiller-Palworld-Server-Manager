@@ -50,9 +50,15 @@ def menu_entry(strProfile: str) -> Path:
     return pthMenu / f"{title(strProfile)}.lnk"
 
 
+def _for_all(strProfile: str) -> Path:
+    """The shortcut that the installer makes when it installs the app for everybody on this computer."""
+    pthMenu = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "Microsoft" / "Windows" / "Start Menu" / "Programs"
+    return pthMenu / f"{title(strProfile)}.lnk"
+
+
 def in_menu(strProfile: str) -> bool:
     """Says if the app is in the Start menu."""
-    return menu_entry(strProfile).is_file()
+    return menu_entry(strProfile).is_file() or _for_all(strProfile).is_file()
 
 
 def put(pthEntry: Path, objPaths: AppPaths) -> None:
@@ -71,8 +77,10 @@ def set_in_menu(blnWanted: bool, objPaths: AppPaths) -> None:
     pthEntry = menu_entry(objPaths.strProfile)
     if blnWanted:
         put(pthEntry, objPaths)
-    else:
-        take(pthEntry)
+        return
+    take(pthEntry)
+    if _for_all(objPaths.strProfile).is_file():
+        raise OSError("The installer put it there for everybody on this computer. It goes when the app is uninstalled.")
 
 
 def introduce(objPaths: AppPaths) -> None:

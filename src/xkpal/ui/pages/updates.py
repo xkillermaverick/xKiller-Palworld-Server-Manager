@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QPlainTextEdit, QVBoxLa
 from ... import APP_NAME, __version__
 from ...core import addons, pieces, text
 from ...core.layout import LINUX
-from ...core.paths import is_frozen
+from ...core.paths import is_finished
 from ..forms import FeatureForm, Form
 from ..widgets import EDGE, Ask, Group, Page, Tile, button, label
 
@@ -93,13 +93,12 @@ class Updates(Page):
                 "blnInstall",
             )
         self._choices("app_updates")
-        if not is_frozen():
-            self._choices("piece_updates").switch(
-                "Get new packages by itself",
-                "They are used from the next time the app opens. If the app does not run with them, the old ones come back.",
-                self.objEngine.settings.objPieceUpdate,
-                "blnInstall",
-            )
+        self._choices("piece_updates").switch(
+            "Get new packages by itself",
+            "They are used from the next time the app opens. If the app does not run with them, the old ones come back.",
+            self.objEngine.settings.objPieceUpdate,
+            "blnInstall",
+        )
         self.finish()
 
     def _choices(self, strFeatureId: str) -> Form:
@@ -201,8 +200,8 @@ class Updates(Page):
 
         strHave = f"Version {platform.python_version()}."
         objUpdates = self.objEngine.objFeatures.get("piece_updates")
-        if is_frozen():
-            self.wgtPython.show_for(f"{strHave} It is part of this app, and comes with its updates.")
+        if is_finished():
+            self.wgtPython.show_for(f"{strHave} It is part of this app. A newer one comes with a newer full download.")
         elif objUpdates is not None and objUpdates.strPython:
             strNewest = objUpdates.strPython
             strWords = f"{strHave} Version {strNewest} is out."
@@ -223,9 +222,6 @@ class Updates(Page):
         intMore = len(lstPieces) - len(lstMain)
         strAll = ", ".join(lstMain) + (f", and {intMore} more that they need" if intMore else "")
         self.wgtPieces.setToolTip("\n".join(f"{objPiece.strName} {objPiece.strHave}" for objPiece in lstPieces))
-        if is_frozen():
-            self.wgtPieces.show_for(f"{strAll}. They come with this app's updates.")
-            return
         lstNewer = objUpdates.newer if objUpdates else []
         if objUpdates is not None and objUpdates.strBusy:
             self.wgtPieces.show_for(f"{objUpdates.strBusy}.")
@@ -236,7 +232,7 @@ class Updates(Page):
             strNew = ", ".join(f"{objPiece.strName} {objPiece.strNewest}" for objPiece in lstNewer)
             if pieces.refused(lstNewer):
                 self.wgtPieces.show_for(f"{strAll}. The app did not work with {strNew}, so it waits for the next version.")
-            elif pieces.home() is None:
+            elif not pieces.can_prepare():
                 strLine = "python -m pip install --upgrade --editable ."
                 self.wgtPieces.show_for(
                     f"{strAll}. New: {strNew}. You set this copy up by hand, so update it with: {strLine}",

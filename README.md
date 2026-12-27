@@ -4,7 +4,24 @@ A free app that installs, runs, backs up and looks after a Palworld dedicated se
 
 ![The dashboard, showing players, server speed, memory and the plan for the day](docs/dashboard.png)
 
-## Start it
+## Get it
+
+Take the file for your computer from [the newest release](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/releases/latest). Everything it needs is inside, also Python.
+
+| | Installed | Portable, for a folder or a USB stick |
+|---|---|---|
+| Windows 10 (1809 or newer) and 11 | `windows-x64-setup.exe` | `windows-x64-portable.zip` |
+| Windows 11 on ARM | `windows-arm64-setup.exe` | `windows-arm64-portable.zip` |
+| Debian, Ubuntu, Mint and relatives | `linux-x64.deb` or `linux-arm64.deb` | `linux-x64-portable.tar.gz` or `linux-arm64-portable.tar.gz` |
+| Other Linux systems with glibc 2.34 or newer | | the same `portable.tar.gz` |
+| macOS 14.4 or newer | `mac-arm64.dmg` (Apple processor) or `mac-intel.dmg` | `mac-arm64-portable.zip` or `mac-intel-portable.zip` |
+
+- **Installed:** Windows asks if the app is for you or for everybody on the computer. Settings and backups are kept in your own user folder, and stay when you uninstall it.
+- **Portable:** settings and backups are kept in the folder `data` beside the app. Unpack it anywhere and open it.
+- **The first time you open it:** the files are not signed with a paid certificate, so Windows may say that it does not know the app. Choose More info, then Run anyway. On a Mac, open System Settings, Privacy & Security, and choose Open Anyway. `SHA256SUMS.txt` on the release page lets you check that a file arrived as it was built.
+- **Updates:** the app updates itself and its parts from inside. A new version is tried out first, and the one you installed is always there to come back to.
+
+## Or run the source
 
 You need [Python](https://www.python.org/downloads/) 3.13 or newer. The newest version is best.
 

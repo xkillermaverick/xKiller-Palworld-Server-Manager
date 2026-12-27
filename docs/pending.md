@@ -18,12 +18,10 @@ The open jobs are in [todo.md](todo.md), in working order. Version 2.0.0 is on `
 
 ## Ideas that are not built
 
-- An EXE for Windows. An unsigned one can still show a SmartScreen warning.
 - An own editor for players and Pals. PalworldSaveTools does this today.
 - Passing chat between the game and Discord.
 - Other languages.
 - A check from outside that the game port is open.
-- Browsing Nexus Mods from the app.
 
 ## For the website
 

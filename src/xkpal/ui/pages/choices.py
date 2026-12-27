@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import subprocess
-import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -11,9 +10,9 @@ from PySide6.QtCore import QRectF, QStandardPaths, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPainter
 from PySide6.QtWidgets import QColorDialog, QFileDialog
 
-from ...core import autostart, desktop, report
+from ...core import autostart, desktop, pieces, report
 from ...core.layout import MAC, SYSTEM, WINDOWS
-from ...core.paths import AppPaths, clean_profile, is_frozen, profiles
+from ...core.paths import AppPaths, clean_profile, profiles
 from .. import sky, theme
 from ..forms import Form
 from ..looks import OWN, Gallery, Swatches, paint_scene, paint_theme
@@ -216,8 +215,7 @@ class Choices(Page):
 
     def _open(self, strName: str) -> None:
         """Opens another copy of the app for one of the servers."""
-        lstCommand = [sys.executable] if is_frozen() else [sys.executable, "-m", "xkpal"]
-        subprocess.Popen([*lstCommand, *(["--profile", strName] if strName else [])], close_fds=True)
+        subprocess.Popen(pieces.start_command(*(["--profile", strName] if strName else [])), close_fds=True)
 
     def _add(self) -> None:
         """Adds a server with its own settings and opens it."""

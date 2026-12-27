@@ -186,7 +186,7 @@ Events and schools
 - [ ] Include xKillerMaverick's own archived PalworldSaveUtilities.
 - [ ] Go through the list once more for good ideas that are still missing here.
 - [x] Check every license, and thank everyone whose work or ideas are used: [THIRD-PARTY.md](../THIRD-PARTY.md). Andrew1175's credit and his beer link stay.
-- [ ] Put the license of Python, Qt and every package inside the finished downloads.
+- [x] Put the license of Python, Qt and every package inside the finished downloads.
 
 ## 13. License
 
@@ -195,6 +195,9 @@ Events and schools
 
 ## 14. Release
 
+- [x] The finished program for Windows, Linux and Mac (Intel, AMD and ARM), as an installer and as a portable version that keeps its settings beside itself, so it can live on a USB stick. Nothing in it is packed or hidden, so antivirus programs have no reason to complain.
+- [x] The finished program updates itself and its packages, tries them out first, and goes back when they do not work.
+- [ ] A paid certificate for the Windows and Mac files, so that neither system asks when the app is opened for the first time. Needs xKillerMaverick.
 - [ ] Automatic checks green on Windows, Linux and macOS.
 - [ ] Write down the lowest supported systems. Windows 7 cannot run this version of the app.
 - [ ] Changelog, README and pending.md up to date.
@@ -203,5 +206,4 @@ Events and schools
 ## Not for this release
 
 - A version for 32-bit Windows without a window of its own, used in the browser to look after a server on another computer. The library for the window (Qt) and the Palworld server itself only exist for 64-bit.
-- An EXE for 64-bit Windows (Intel, AMD and ARM), built so that antivirus programs have no reason to complain. Both as an installer and as a portable version that keeps its settings beside itself, so it can live on a USB stick.
 - A new version in C#. This is meant to be the last one in Python.

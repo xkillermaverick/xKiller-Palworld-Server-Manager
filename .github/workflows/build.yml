@@ -1,0 +1,223 @@
+# Builds the finished program for every system, tries each one out the way people will use it, and keeps the files.
+# With a tag such as v2.0.0 they are also put on the release page, as a draft for a person to look at and publish.
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  NAME: xKiller Palworld Server Manager
+  FORCE_COLOR: ""
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Inno Setup, which makes the installer
+        shell: pwsh
+        run: |
+          $strFile = "$env:RUNNER_TEMP\inno.exe"
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe" -OutFile $strFile
+          if ((Get-FileHash $strFile).Hash -ne "8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0") { throw "Inno Setup is not what its makers published." }
+          Start-Process -Wait $strFile "/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /DIR=$env:RUNNER_TEMP\inno"
+          "$env:RUNNER_TEMP\inno" >> $env:GITHUB_PATH
+      - name: Build it
+        run: python tools/build_app.py
+      - name: Microsoft Defender looks at every file
+        shell: pwsh
+        run: |
+          $strTool = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $strTool -SignatureUpdate | Select-Object -Last 2
+          foreach ($strPlace in "$PWD\dist", "$PWD\build\$env:NAME") {
+            & $strTool -Scan -ScanType 3 -File $strPlace -DisableRemediation
+            if ($LASTEXITCODE -ne 0) { throw "Defender does not like $strPlace." }
+          }
+      - name: Install it, open it, uninstall it
+        shell: pwsh
+        run: |
+          $strSetup = (Get-Item dist\*-setup.exe).FullName
+          foreach ($strFor in "/CURRENTUSER", "/ALLUSERS") {
+            $objDone = Start-Process -Wait -PassThru $strSetup "/VERYSILENT /SUPPRESSMSGBOXES $strFor /LOG=$env:RUNNER_TEMP\setup.log"
+            if ($objDone.ExitCode) { Get-Content "$env:RUNNER_TEMP\setup.log" | Select-Object -Last 40; throw "The installer ended with $($objDone.ExitCode)." }
+            $strPlace = if ($strFor -eq "/ALLUSERS") { "$env:ProgramFiles\$env:NAME" } else { "$env:LOCALAPPDATA\Programs\$env:NAME" }
+            $strMenu = if ($strFor -eq "/ALLUSERS") { $env:ProgramData } else { $env:APPDATA }
+            if (-not (Test-Path "$strMenu\Microsoft\Windows\Start Menu\Programs\$env:NAME.lnk")) { throw "There is no entry in the Start menu." }
+            $objDone = Start-Process -Wait -PassThru "$strPlace\$env:NAME.exe" "--self-test `"$env:RUNNER_TEMP\installed test`""
+            if ($objDone.ExitCode) { throw "The installed program ended with $($objDone.ExitCode)." }
+            & "$strPlace\python\python.exe" tools\try_app.py
+            if ($LASTEXITCODE) { throw "The updates of the installed program do not work." }
+            Start-Process -Wait (Get-Item "$strPlace\unins*.exe").FullName "/VERYSILENT /SUPPRESSMSGBOXES"
+            for ($intTry = 0; $intTry -lt 40 -and (Test-Path $strPlace); $intTry++) { Start-Sleep -Milliseconds 500 }
+            if (Test-Path $strPlace) { Get-ChildItem -Recurse $strPlace | Select-Object -First 20; throw "Something stayed behind." }
+          }
+      - name: Open the portable copy from another folder
+        shell: pwsh
+        run: |
+          Expand-Archive dist\*-portable.zip "$env:RUNNER_TEMP\on a stick"
+          $strPlace = "$env:RUNNER_TEMP\on a stick\$env:NAME"
+          $objDone = Start-Process -Wait -PassThru "$strPlace\$env:NAME.exe" "--self-test `"$env:RUNNER_TEMP\portable test`""
+          if ($objDone.ExitCode) { throw "The portable copy ended with $($objDone.ExitCode)." }
+          & "$strPlace\python\python.exe" -c "import sys; sys.path.insert(0, r'$strPlace\app\src'); from xkpal.core.paths import default_data_folder; print(default_data_folder()); assert default_data_folder().parent.name == '$env:NAME'"
+          if ($LASTEXITCODE) { throw "The portable copy does not keep its files beside itself." }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.os }}
+          path: dist
+          compression-level: 0
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        # An older system on purpose: what is built here also runs on everything newer.
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Libraries the window needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-image0 libxcb-render-util0 libxcb-xkb1
+      - name: Build it
+        run: python tools/build_app.py
+      - name: Install the package, open it, take it away
+        run: |
+          sudo apt-get install -y ./dist/*.deb
+          xvfb-run -a xkiller-palworld --self-test "$RUNNER_TEMP/installed test"
+          "/opt/xkiller-palworld-manager/python/bin/python3" tools/try_app.py
+          sudo apt-get remove -y xkiller-palworld-manager
+          test ! -e /opt/xkiller-palworld-manager
+      - name: Open the portable copy from another folder
+        run: |
+          mkdir "$RUNNER_TEMP/on a stick"
+          tar xzf dist/*-portable.tar.gz -C "$RUNNER_TEMP/on a stick"
+          xvfb-run -a "$RUNNER_TEMP/on a stick/$NAME/$NAME" --self-test "$RUNNER_TEMP/portable test"
+          "$RUNNER_TEMP/on a stick/$NAME/python/bin/python3" tools/try_app.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.os }}
+          path: dist
+          compression-level: 0
+
+  elsewhere:
+    # The same Linux files on other people's systems.
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: "debian:12", get: "apt-get update && apt-get install -y ./dist/*.deb"}
+          - {image: "ubuntu:26.04", get: "apt-get update && apt-get install -y ./dist/*.deb"}
+          - {image: "fedora:latest", get: "dnf install -y tar gzip libglvnd-egl libglvnd-glx fontconfig glib2 libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-keysyms xcb-util-image xcb-util-renderutil dbus-libs krb5-libs libX11-xcb"}
+          - {image: "archlinux:latest", get: "pacman -Syu --noconfirm libglvnd fontconfig glib2 libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-keysyms dbus krb5 libx11"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ubuntu-22.04
+          path: dist
+      - name: Get what it needs
+        run: ${{ matrix.get }}
+      - name: Open it
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          tar xzf dist/*-portable.tar.gz
+          "./$NAME/$NAME" --self-test test
+          if command -v xkiller-palworld; then xkiller-palworld --self-test test2; fi
+
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Build it
+        run: python tools/build_app.py
+      - name: Open it from the disk image, and from the Applications folder
+        run: |
+          hdiutil attach dist/*.dmg -mountpoint "$RUNNER_TEMP/disk" -nobrowse
+          codesign --verify --deep --strict "$RUNNER_TEMP/disk/$NAME.app"
+          "$RUNNER_TEMP/disk/$NAME.app/Contents/MacOS/$NAME" --self-test "$RUNNER_TEMP/disk test"
+          ditto "$RUNNER_TEMP/disk/$NAME.app" "/Applications/$NAME.app"
+          "/Applications/$NAME.app/Contents/MacOS/$NAME" --self-test "$RUNNER_TEMP/installed test"
+          "/Applications/$NAME.app/Contents/Resources/python/bin/python3" tools/try_app.py
+          codesign --verify --deep --strict "/Applications/$NAME.app"
+      - name: Open the portable copy from another folder
+        run: |
+          mkdir "$RUNNER_TEMP/on a stick"
+          ditto -x -k dist/*-portable.zip "$RUNNER_TEMP/on a stick"
+          "$RUNNER_TEMP/on a stick/$NAME/$NAME.app/Contents/MacOS/$NAME" --self-test "$RUNNER_TEMP/portable test"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.os }}
+          path: dist
+          compression-level: 0
+
+  package:
+    # The app itself, which is also what every copy updates itself with.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Build it
+        run: |
+          python -m pip install --editable .
+          python tools/build_app.py --package
+          cat dist/palworld-manager.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: dist
+          compression-level: 0
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, elsewhere, mac, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Put the files on the release page, as a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          python3 -c "import json; print(json.load(open('palworld-manager.json'))['any']['notes'])" > ../notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$NAME ${GITHUB_REF_NAME#v}" --notes-file ../notes.md ./*

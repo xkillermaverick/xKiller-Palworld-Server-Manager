@@ -70,3 +70,42 @@ def test_favorites_of_linux(home, monkeypatch):
     assert linux.pin(objPaths)() is True
     linux.pin(objPaths)
     assert pthList.read_text() == f"['firefox.desktop', '{linux.DESKTOP_NAME}.desktop']"
+
+
+def test_the_entry_of_the_linux_package_counts_too(home, monkeypatch):
+    pthAll = home / "for-all.desktop"
+    monkeypatch.setattr(linux, "_FOR_ALL", pthAll)
+    assert not linux.in_menu("")
+    pthAll.write_text("[Desktop Entry]\n")
+    assert linux.in_menu("") and not linux.in_menu("Hard mode")
+    # The user's own entry has the same name, so the desktop uses that one, also to hide the app.
+    linux.set_in_menu(False, AppPaths(home / "data"))
+    assert not linux.in_menu("")
+
+
+def test_the_finished_mac_app_is_left_where_it_is(home, monkeypatch):
+    pthApp = home / "Applications" / "Manager.app"
+    (pthApp / "Contents" / "Resources").mkdir(parents=True)
+    monkeypatch.setattr(mac, "finished_folder", lambda: pthApp / "Contents" / "Resources")
+    monkeypatch.setattr(mac.Path, "home", lambda: home)
+    objPaths = AppPaths(home / "data")
+    assert mac.menu_entry("") == pthApp and mac.in_menu("")
+    mac.set_in_menu(True, objPaths)
+    with pytest.raises(OSError, match="out of the Applications folder"):
+        mac.set_in_menu(False, objPaths)
+    assert pthApp.is_dir()
+    # An extra server still gets a small app of its own.
+    assert mac.menu_entry("Hard mode") == home / "Applications" / mac.menu_entry("Hard mode").name
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs Windows")
+def test_the_shortcut_for_everybody_is_left_to_the_installer(home, monkeypatch):
+    from xkpal.core.desktop import windows
+
+    monkeypatch.setenv("PROGRAMDATA", str(home / "all"))
+    pthAll = windows._for_all("")
+    pthAll.parent.mkdir(parents=True)
+    pthAll.touch()
+    assert windows.in_menu("")
+    with pytest.raises(OSError, match="everybody"):
+        windows.set_in_menu(False, AppPaths(home / "data"))

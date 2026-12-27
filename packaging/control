@@ -1,0 +1,14 @@
+Package: xkiller-palworld-manager
+Version: @VERSION@
+Architecture: @MACHINE@
+Maintainer: xKillerMaverick <xkillermaverick@users.noreply.github.com>
+Installed-Size: @SIZE@
+Section: utils
+Priority: optional
+Homepage: https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager
+Depends: libc6 (>= 2.34), libegl1, libgl1, libfontconfig1, libfreetype6, libglib2.0-0t64 | libglib2.0-0, libgssapi-krb5-2, libdbus-1-3, libxkbcommon0, libxkbcommon-x11-0, libx11-xcb1, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render-util0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-xfixes0, libxcb-xkb1
+Recommends: libwayland-client0, libwayland-cursor0, libwayland-egl1
+Suggests: podman | docker.io, bubblewrap, wine, clamav
+Description: Runs and looks after a Palworld server
+ Installs, starts, updates and backs up a Palworld server, on this computer or on another one.
+ Settings are kept among the files of each user, and stay when this package is removed.

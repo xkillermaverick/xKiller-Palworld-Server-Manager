@@ -1,6 +1,7 @@
 """The Applications folder, the desktop and the Dock of macOS.
 
-macOS only knows apps that are a folder with a certain shape, so this makes a small one that opens the real app.
+macOS only knows apps that are a folder with a certain shape. The finished program is one already. For a copy of the
+source, and for each extra server, this makes a small one that opens the real app.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from pathlib import Path
 
 from ... import __version__
 from ..files import remove_tree
-from ..paths import AppPaths
+from ..paths import AppPaths, finished_folder
 from .common import DESKTOP_NAME, Later, icon_file, start_command, tail, title
 
 MENU, BAR = "Applications folder", "Dock"
@@ -24,13 +25,22 @@ _DOCK = ("com.apple.dock", "persistent-apps")
 _DEFAULTS, _KILLALL = "/usr/bin/defaults", "/usr/bin/killall"
 
 
+def _real(strProfile: str) -> Path | None:
+    """The finished program itself, which needs no small app to open it."""
+    pthTop = finished_folder()
+    return pthTop.parents[1] if pthTop is not None and not strProfile else None
+
+
 def menu_entry(strProfile: str) -> Path:
-    """The app in the Applications folder of this user."""
-    return Path.home() / "Applications" / f"{title(strProfile)}.app"
+    """The app in the Applications folder of this user, or wherever the finished program is."""
+    return _real(strProfile) or Path.home() / "Applications" / f"{title(strProfile)}.app"
 
 
 def in_menu(strProfile: str) -> bool:
     """Says if the app is in the Applications folder."""
+    pthReal = _real(strProfile)
+    if pthReal is not None:
+        return pthReal.parent in (Path("/Applications"), Path.home() / "Applications")
     return (menu_entry(strProfile) / "Contents" / "Info.plist").is_file()
 
 
@@ -62,6 +72,11 @@ def _files(objPaths: AppPaths) -> dict[str, bytes]:
 def set_in_menu(blnWanted: bool, objPaths: AppPaths) -> None:
     """Puts the app in the Applications folder, or takes it out."""
     pthEntry = menu_entry(objPaths.strProfile)
+    if _real(objPaths.strProfile) is not None:
+        # It is the program people downloaded. Only they move it or throw it away.
+        if blnWanted != in_menu(objPaths.strProfile):
+            raise OSError(f"In the Finder, drag the app {'to' if blnWanted else 'out of'} the Applications folder.")
+        return
     if not blnWanted:
         remove_tree(pthEntry)
         return
@@ -77,7 +92,8 @@ def set_in_menu(blnWanted: bool, objPaths: AppPaths) -> None:
 
 def put(pthEntry: Path, objPaths: AppPaths) -> None:
     """Puts something on the desktop that opens the app."""
-    set_in_menu(True, objPaths)
+    if _real(objPaths.strProfile) is None:
+        set_in_menu(True, objPaths)
     take(pthEntry)
     pthEntry.symlink_to(menu_entry(objPaths.strProfile), target_is_directory=True)
 
@@ -106,7 +122,8 @@ def can_pin() -> bool:
 
 def pin(objPaths: AppPaths) -> Later:
     """Adds the app to the Dock."""
-    set_in_menu(True, objPaths)
+    if _real(objPaths.strProfile) is None:
+        set_in_menu(True, objPaths)
     strPlace = str(menu_entry(objPaths.strProfile))
     objNow = subprocess.run([_DEFAULTS, "read", *_DOCK], capture_output=True, text=True, timeout=10, check=False)
     # The Dock writes the place as an address, where a space is %20.

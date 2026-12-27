@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 import sys
@@ -12,16 +13,47 @@ FOLDER_NAME = "xKiller Palworld Server Manager"
 PORTABLE_MARKER = "portable.txt"
 
 
-def is_frozen() -> bool:
-    """Says if the app runs as a finished program instead of from its source."""
-    return bool(getattr(sys, "frozen", False))
+@functools.cache
+def finished_folder() -> Path | None:
+    """The folder of the finished program, which brings its own Python. None when the app runs from its source."""
+    pthTop = Path(sys.base_prefix).parent
+    return pthTop if (pthTop / "app" / "src" / "start_app.py").is_file() else None
+
+
+def is_finished() -> bool:
+    """Says if this is the finished program and not a copy of the source."""
+    return finished_folder() is not None
+
+
+def starter() -> Path:
+    """The program that people open. Only the finished program has one."""
+    pthTop = finished_folder()
+    assert pthTop is not None
+    if sys.platform == "darwin":
+        return pthTop.parent / "MacOS" / FOLDER_NAME
+    return pthTop / (f"{FOLDER_NAME}.exe" if sys.platform == "win32" else FOLDER_NAME)
 
 
 def program_folder() -> Path:
-    """Folder that holds the exe, or the package when run from source."""
-    if is_frozen():
-        return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parent.parent
+    """The folder people see the program in, or the project folder when it runs from its source."""
+    pthTop = finished_folder()
+    if pthTop is None:
+        return Path(__file__).resolve().parents[3]
+    # On a Mac all of it is inside the app, so the folder around that counts.
+    return pthTop.parents[2] if sys.platform == "darwin" else pthTop
+
+
+def is_portable() -> bool:
+    """Says if the app keeps its own files beside the program."""
+    return is_finished() and (program_folder() / PORTABLE_MARKER).is_file() and os.access(program_folder(), os.W_OK)
+
+
+def helper_command(*strWords: str) -> list[str]:
+    """The command for a small job that a second copy of the app does without a window."""
+    pthTop = finished_folder()
+    if pthTop is None:
+        return [sys.executable, "-m", "xkpal", *strWords]
+    return [sys.executable, str(pthTop / "app" / "src" / "start_app.py"), "--fixed", *strWords]
 
 
 def asset(*strParts: str) -> Path:
@@ -34,7 +66,7 @@ def default_data_folder() -> Path:
     strOverride = os.environ.get("XKPAL_DATA")
     if strOverride:
         return Path(strOverride).expanduser().absolute()
-    if is_frozen() and (program_folder() / PORTABLE_MARKER).is_file():
+    if is_portable():
         return program_folder() / "data"
     if sys.platform == "win32":
         strBase = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")

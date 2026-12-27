@@ -33,8 +33,6 @@ def old_settings_files(pthProgramFolder: Path) -> list[Path]:
     pthDocuments = Path.home() / "Documents" / "Palworld Server Manager" / "settings.json"
     return [
         pthProgramFolder / "assets" / "Settings.json",
-        # A new version unpacked over version 1 finds the old file at the top of the project.
-        pthProgramFolder.parent.parent / "assets" / "Settings.json",
         Path.cwd() / "assets" / "Settings.json",
         pthDocuments,
     ]

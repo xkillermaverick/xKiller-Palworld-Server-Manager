@@ -22,7 +22,9 @@ Is your work here and something is wrong or missing? [Write to us](https://githu
 | [Inter](https://github.com/rsms/inter) typeface | [OFL-1.1](src/xkpal/assets/fonts/OFL.txt) | Yes |
 | [Lucide](https://github.com/lucide-icons/lucide) icons, some of them from Feather | [ISC and MIT](src/xkpal/assets/icons/LICENSE) | Yes |
 
-These bring smaller packages along, all under MIT, BSD, Apache-2.0 or PSF licenses. The license of each one is in its own folder next to it.
+These bring smaller packages along, all under MIT, BSD, Apache-2.0 or PSF licenses. The license of each one is in its own folder next to it. The downloads that need no Python of your own have all of them together, in the folder `licenses`.
+
+The Python in the downloads for Linux and Mac was built by [python-build-standalone](https://github.com/astral-sh/python-build-standalone) (MPL-2.0). The Windows installer is made with [Inno Setup](https://jrsoftware.org/isinfo.php) by Jordan Russell and Martijn Laan, under [its own free license](https://jrsoftware.org/files/is/license.txt).
 
 Qt is used unchanged and stays in separate files, so you can replace it with your own build. Its source is at [download.qt.io](https://download.qt.io/official_releases/QtForPython/).
 
