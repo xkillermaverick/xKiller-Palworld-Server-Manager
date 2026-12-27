@@ -4,6 +4,7 @@ name: Real mods
 # Pocketpair supports mods on the Windows server only.
 on:
   push:
+    branches: [main]
     paths: [tools/real_mods.py, .github/workflows/real-mods.yml]
   workflow_dispatch:
 

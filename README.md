@@ -18,7 +18,7 @@ Take the file for your computer from [the newest release](https://github.com/xki
 
 - **Installed:** Windows asks if the app is for you or for everybody on the computer. Settings and backups are kept in your own user folder, and stay when you uninstall it.
 - **Portable:** settings and backups are kept in the folder `data` beside the app. Unpack it anywhere and open it.
-- **Mac:** `.dmg`, or the portable version. The file for Intel processors also opens on a Mac with an M chip, through Rosetta. A file made for the M chips is added to the release page whenever GitHub has a free Mac to build it on.
+- **Mac:** `.dmg`, or the portable version. Choose arm64 for a Mac with an M chip and intel for one with an Intel processor.
 - **The first time you open it:** the files are not signed with a paid certificate, so Windows may say that it does not know the app. Choose More info, then Run anyway. On a Mac, open System Settings, Privacy & Security, and choose Open Anyway. `SHA256SUMS.txt` on the release page lets you check that a file arrived as it was built.
 - **Updates:** the app updates itself and its parts from inside. A new version is tried out first, and the one you installed is always there to come back to.
 

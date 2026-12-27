@@ -4,7 +4,7 @@
 
 The open jobs are in [todo.md](todo.md), in working order. Versions 2.0.0 to 2.5.0 were published on December 27, 2026 for Windows and Linux. What comes next: settings recommended for this computer (section 2), the version of Palworld (section 3), and the rest of linked managers and the business features (sections 5b and 5c).
 
-The release pages have a Mac file for Intel processors since 2.3.0. It also opens on a Mac with an M chip, through Rosetta. The file made for M chips is missing, because GitHub had no free Mac of that kind; when it does, run the job "mac (macos-latest)" of the workflow run "Build" of a tag again, and the file is added to the release page by itself (from 2.4.0 on).
+Macs: 2.3.0 has files for Intel processors only, 2.4.0 has them for M chips too, and older versions have none. GitHub has few Macs to lend, so the job "mac (macos-latest)" of the workflow "Build" can wait for a long time. The release page can be published without it. When a Mac is free, its files are added to the page by themselves.
 
 ## Needs the real thing
 

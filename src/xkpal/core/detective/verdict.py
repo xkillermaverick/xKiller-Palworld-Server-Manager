@@ -133,7 +133,7 @@ def _memory(objFacts: Facts) -> Answer | None:
         strWhy,
         [
             ["Restart it before that happens: turn on the memory limit.", "automation"],
-            ["See what this computer can handle and lower what costs the most.", "tuneup"],
+            ["See what this computer can handle and lower what costs the most.", "tuneup:This computer"],
             ["Close other programs on this computer, or add memory.", ""],
         ],
     )
@@ -206,7 +206,10 @@ def _stuck(objFacts: Facts) -> Answer | None:
         ]
     else:
         strWhy += " A damaged world or a computer with too much to do can cause that."
-        lstSteps = [["Check the world for damage.", "worldtools"], ["See what this computer can handle.", "tuneup"]]
+        lstSteps = [
+            ["Check the world for damage.", "worldtools"],
+            ["See what this computer can handle.", "tuneup:This computer"],
+        ]
     lstSteps.append(["If your world is very large, give it more time.", ""])
     return Answer("stuck", "The server started but never got ready", strWhy, lstSteps)
 
@@ -377,7 +380,7 @@ def _hang(objFacts: Facts) -> Answer | None:
         "hang",
         "The server got stuck",
         "It stopped reacting and had to be closed. Too much work at once is the usual reason.",
-        [["See what this computer can handle and lower what costs the most.", "tuneup"]],
+        [["See what this computer can handle and lower what costs the most.", "tuneup:This computer"]],
     )
 
 

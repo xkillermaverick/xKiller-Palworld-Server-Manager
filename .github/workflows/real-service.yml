@@ -3,6 +3,7 @@ name: Real service
 # Sets the service up on a real computer, with the real server from Steam. Runs when this test changes or when started by hand.
 on:
   push:
+    branches: [main]
     paths: [tools/real_service.py, .github/workflows/real-service.yml]
   workflow_dispatch:
 

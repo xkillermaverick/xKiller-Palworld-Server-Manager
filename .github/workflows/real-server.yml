@@ -3,6 +3,7 @@ name: Real Palworld server
 # Downloads the real server from Steam, so it runs only when this test changes or when started by hand.
 on:
   push:
+    branches: [main]
     paths: [tools/real_server.py, .github/workflows/real-server.yml]
   workflow_dispatch:
     inputs:

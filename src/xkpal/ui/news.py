@@ -31,7 +31,7 @@ PLACES = {
     Kind.BACKUP_FAILED: "backups",
     Kind.RESTORED: "backups",
     Kind.SAVE_STALLED: "backups",
-    Kind.MEMORY_HIGH: "tuneup",
+    Kind.MEMORY_HIGH: "tuneup:This computer",
     Kind.PLAYER_MODERATED: "players",
     Kind.PLAYER_RULE: "protection:Player rules",
     Kind.THREAT: "protection:Virus scanners",

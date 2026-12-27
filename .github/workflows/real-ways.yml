@@ -3,6 +3,7 @@ name: Real server in every way
 # Downloads the real server from Steam and runs it in a container, with Wine and in the sandbox.
 on:
   push:
+    branches: [main]
     paths: [tools/real_ways.py, tools/realbench.py, "src/xkpal/core/ways/**", .github/workflows/real-ways.yml]
   workflow_dispatch:
 

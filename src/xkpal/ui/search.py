@@ -59,6 +59,11 @@ ALSO = {
     "about": "license credits version coffee",
     "console": "log command rcon event events history record who did what csv export",
 }
+# Tabs that people look for by other words than those on them.
+PARTS = {
+    "tuneup:This computer": "recommended recommend suggest hardware requirements ram memory cpu players how many people ssd disk "
+    "size fit capacity strong weak",
+}
 MOST = 24
 
 
@@ -88,6 +93,10 @@ def find(
     for objPage in lstPages:
         if fits(f"{objPage.strTitle} {ALSO.get(objPage.strId, '')}"):
             add(objPage.strId, objPage.strTitle, objPage, "Page")
+    for strTarget, strWords in PARTS.items():
+        strPage, _, strTab = strTarget.partition(":")
+        if strPage in dicEntries and fits(f"{strTab} {strWords}"):
+            add(strTarget, strTab, dicEntries[strPage], dicEntries[strPage].strTitle)
     lstLists = [("world", "World setting", catalog.SETTINGS)] if blnWorld else []
     lstLists += [("paldefender", "PalDefender", guardlist.SETTINGS)] if blnGuard else []
     for blnNamed in (True, False):

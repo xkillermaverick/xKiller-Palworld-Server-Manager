@@ -35,6 +35,7 @@ from .modstore.archive import ENDINGS
 from .modstore.goods import ModFile
 from .modstore.keeper import Keeper, Kept, Origin
 from .modstore.shown import Shown, gather
+from .needs import NeedLog
 from .paths import AppPaths
 from .process import LaunchError, ServerProcess
 from .rcon import RconError
@@ -196,6 +197,7 @@ class Engine:
         # Set by a window. It asks the service, when there is one, to start and end the server.
         self.objDeputy: Deputy | None = None
         self.objSpeeds = SpeedLog(objPaths.pthRoot / "speeds.json")
+        self.objNeeds = NeedLog(objPaths.pthRoot / "needs.json")
         self._dblAnswered = 0.0
         self._tupSpeedSince: tuple[float, int] = (0.0, NORMAL)
         self._bind_server()
@@ -536,6 +538,7 @@ class Engine:
         if objMetrics is not None and self.objTuning is not None:
             if self._tupSpeedSince[0] != dblStarted:
                 self._tupSpeedSince = (dblStarted, self.objTuning.now().intTickRate or NORMAL)
+            self.objNeeds.note(dblStarted, objMetrics.intPlayers, objUsage.intMemory)
             if objMetrics.intPlayers:
                 self.objSpeeds.note(
                     dblStarted, self._tupSpeedSince[1], objMetrics.intFps, objUsage.dblCpuPercent, objMetrics.intPlayers
@@ -1611,6 +1614,7 @@ class Engine:
             if objWaiting is not None:
                 objWaiting.apply_waiting()
         self.objSpeeds.keep()
+        self.objNeeds.keep()
 
     def _count_down(self, objTask: Task, objClient: RestClient, intSeconds: int, strMessage: str) -> None:
         """Counts down in the game so that players can get to safety."""

@@ -1,4 +1,4 @@
-"""Finds and fixes what is wrong with the settings files, and sets how fast the server runs."""
+"""Repairs the settings files, fits them to this computer, and sets how fast the server runs. One tab for each."""
 
 from __future__ import annotations
 
@@ -9,10 +9,13 @@ from ...core import doctor, presets, text, tuning
 from ...core.layout import WINDOWS
 from ..checks import Verdict
 from ..forms import Choice, Form
-from ..widgets import Ask, Banner, Group, Line, Page, Panel, Switch, Table, button, row
+from ..thiscomputer import ThisComputer
+from ..widgets import Ask, Banner, Group, Line, Page, Pane, Panel, Panes, Switch, Table, Tabs, button, row
 
 if TYPE_CHECKING:
     from ..window import Window
+
+TABS = ("Settings check", "This computer", "Speed")
 
 
 def words_for(intRate: int) -> str:
@@ -27,14 +30,27 @@ class TuneUp(Page):
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the page."""
-        super().__init__("Tune-up", "Fix settings that do not work, and choose how fast the server runs.")
+        super().__init__("Tune-up")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.lstFindings: list[doctor.Finding] = []
         self._tupShown: tuple[object, ...] = ()
         self._tupSpeeds: tuple[object, ...] = ()
 
+        self.wgtTabs = Tabs(TABS)
+        self.add(self.wgtTabs)
         self.wgtBanner = Banner()
         self.add(self.wgtBanner)
+        self.layBody.addWidget(Panes(self.wgtTabs, (self._check, self._computer, self._speed)), 1)
+        self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
+        self._show_speed()
+
+    def show_detail(self, strName: str) -> None:
+        """Opens the tab with this name, or the one that has what was searched for."""
+        self.wgtTabs.pick(1 if strName in {TABS[1], "Recommended for this computer"} else 0 if strName == TABS[0] else 2)
+
+    def _check(self, wgtPane: Pane) -> None:
+        """What is wrong with the settings files."""
+        wgtPane.layColumn.setSpacing(26)
         self.pnlCheck = Group("Settings check")
         self.wgtVerdict = Verdict(
             self._fix_all,
@@ -45,12 +61,20 @@ class TuneUp(Page):
         self.pnlCheck.add(self.wgtVerdict)
         self.pnlWrong = Panel(blnPlain=True)
         self.pnlCheck.add(self.pnlWrong, blnJoined=True)
-        self.add(self.pnlCheck)
+        wgtPane.layColumn.addWidget(self.pnlCheck)
         self.pnlAdvice = Group("Suggestions", "These can be on purpose, so nothing here changes by itself.")
         self.pnlTips = Panel(blnPlain=True)
         self.pnlAdvice.add(self.pnlTips)
-        self.add(self.pnlAdvice)
+        wgtPane.layColumn.addWidget(self.pnlAdvice)
 
+    def _computer(self, wgtPane: Pane) -> None:
+        """What suits this computer."""
+        self.pnlComputer = ThisComputer(self.frmWindow)
+        wgtPane.layColumn.addWidget(self.pnlComputer)
+
+    def _speed(self, wgtPane: Pane) -> None:
+        """How fast the server runs, and what each speed did."""
+        wgtPane.layColumn.setSpacing(26)
         objLaunch = self.objEngine.settings.objServer.objLaunch
         pnlSpeed = Form(self.objBridge, "Server speed")
         self.cboRate = Choice()
@@ -108,7 +132,7 @@ class TuneUp(Page):
                 button("Fill it in", lambda: self._use(objSmoother)),
             )
         )
-        self.add(pnlSpeed)
+        wgtPane.layColumn.addWidget(pnlSpeed)
 
         self.pnlLog = Group(
             "What each speed did on this PC",
@@ -131,9 +155,7 @@ class TuneUp(Page):
         self.btnOver = button("Start over", self._forget)
         self.pnlLog.layOuter.addSpacing(6)
         self.pnlLog.layOuter.addLayout(row(self.btnOver, 1))
-        self.add(self.pnlLog)
-        self.finish()
-        self._show_speed()
+        wgtPane.layColumn.addWidget(self.pnlLog)
 
     def shown(self) -> None:
         """The page is seen: checks the settings."""
@@ -252,6 +274,8 @@ class TuneUp(Page):
             self._tupSpeeds = tupSeen
             self.tblList.fill(lstRows)
             self.btnOver.setVisible(bool(lstRows))
+        if self.wgtTabs.current == 1:
+            self.pnlComputer.show_news()
 
 
 create = TuneUp

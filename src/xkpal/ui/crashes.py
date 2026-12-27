@@ -143,7 +143,8 @@ class Crashes(Pane):
         """One thing to do, with the button that leads there."""
         from .pages import PAGES
 
-        strTitle = next((objEntry.strTitle for objEntry in PAGES if objEntry and objEntry.strId == strPage), "")
+        strPageId = strPage.partition(":")[0]
+        strTitle = next((objEntry.strTitle for objEntry in PAGES if objEntry and objEntry.strId == strPageId), "")
         if not strTitle:
             return Line(strStep, "")
         return Line(strStep, "", button(strTitle, lambda: self.frmWindow.open(strPage)))

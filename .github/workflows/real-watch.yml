@@ -3,6 +3,7 @@ name: Real watch
 # Downloads the real server, so it runs only when this test changes or when started by hand.
 on:
   push:
+    branches: [main]
     paths: [tools/real_watch.py, .github/workflows/real-watch.yml]
   workflow_dispatch:
 

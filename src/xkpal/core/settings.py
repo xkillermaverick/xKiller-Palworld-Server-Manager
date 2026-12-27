@@ -129,6 +129,16 @@ class MemorySettings:
 
 
 @dataclass(slots=True)
+class SizeSettings:
+    """What the server has to carry, for the settings that are recommended for this computer."""
+
+    intPeople: int = 8
+    blnPlaysHere: bool = False
+    # 0 counts the servers this app looks after.
+    intServers: int = 0
+
+
+@dataclass(slots=True)
 class SleepSettings:
     """When to stop an empty server."""
 
@@ -525,6 +535,7 @@ class AppSettings:
     objSaveWatch: SaveWatchSettings = field(default_factory=SaveWatchSettings)
     objMemory: MemorySettings = field(default_factory=MemorySettings)
     objSleep: SleepSettings = field(default_factory=SleepSettings)
+    objSize: SizeSettings = field(default_factory=SizeSettings)
     objMessages: MessageSettings = field(default_factory=MessageSettings)
     objGuests: GuestSettings = field(default_factory=GuestSettings)
     objServerUpdate: ServerUpdateSettings = field(default_factory=ServerUpdateSettings)
@@ -564,6 +575,8 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (BackupSettings, "intKeepDays"): (0, 3650),
     (SaveWatchSettings, "intMinutes"): (3, 1440),
     (MemorySettings, "dblLimitGb"): (1, 1024),
+    (SizeSettings, "intPeople"): (1, 32),
+    (SizeSettings, "intServers"): (0, 50),
     (MemorySettings, "intMinutes"): (1, 120),
     (MemorySettings, "intWarnMinutes"): (0, 60),
     (SleepSettings, "intMinutes"): (5, 1440),

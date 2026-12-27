@@ -324,7 +324,8 @@ def test_every_cause_is_recognized(strCause: str) -> None:
     assert "  " not in objCase.strWhy
     assert objCase.lstSteps
     setPages = {objEntry.strId for objEntry in PAGES if objEntry} | {""}
-    assert {strPage for _, strPage in objCase.lstSteps} <= setPages
+    # What comes after the colon is a tab of the page.
+    assert {strPage.partition(":")[0] for _, strPage in objCase.lstSteps} <= setPages
 
 
 def test_a_new_mod_is_suspected_but_not_accused() -> None:
