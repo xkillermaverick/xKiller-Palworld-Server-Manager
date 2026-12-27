@@ -265,6 +265,7 @@ class Fold(Panel):
     ) -> None:
         """Starts a group that opens when its switch is on."""
         super().__init__()
+        self.objBridge = objBridge
         self.chkPower = Switch(strTitle, blnOn)
         self.chkPower.setAccessibleDescription(strText)
         wgtHead = Line(strTitle, strText, self.chkPower)

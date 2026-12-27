@@ -20,6 +20,7 @@ from . import addons, backup, doctor, duties, mods, power, rcon, saves, text, wa
 from .addons import PALDEFENDER, SAVE_TOOLS, Addon, Addons
 from .backup import Backup, BackupError
 from .catalog import SECRET_KEYS
+from .door import Door
 from .download import DownloadError
 from .events import Event, EventBus, History, Kind, Level
 from .features import FeatureHost
@@ -103,12 +104,22 @@ class TaskView:
 
 
 @dataclass(frozen=True, slots=True)
+class Ended:
+    """The last job that ended, and what went wrong with it."""
+
+    intNumber: int = 0
+    strName: str = ""
+    strProblem: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class Snapshot:
     """Everything known about the server at one moment. A new one is made every few seconds."""
 
     enmState: State = State.NO_SERVER
     enmLink: Link = Link.OFF
     dblStartedAt: float | None = None
+    dblSilentSince: float = 0.0  # Since when a running server has not answered. 0 while it does.
     dblCpu: float = 0.0
     intMemory: int = 0
     objInfo: ServerInfo | None = None
@@ -152,6 +163,7 @@ class Engine:
         self.objFeatures = FeatureHost(self)
         self.objWebsite = Website(self)
         self.objUsage = Usage(self)
+        self.objDoor = Door(self)
         self.objSnapshot = Snapshot()
         self.lckSteamLock = threading.Lock()
         self.objAddons = Addons(objPaths.pthRoot / "addons.json", objPaths.tools)
@@ -164,6 +176,7 @@ class Engine:
         self._objClosing = threading.Event()
         self._lckGuard = threading.RLock()
         self._objTask: Task | None = None
+        self.objEnded = Ended()
         self._enmTaskState: State | None = None
         self._blnExpectExit = False
         self._blnReadyReported = False
@@ -174,6 +187,7 @@ class Engine:
         self._blnStartRequested = False
         self._intMisses = 0
         self.objSpeeds = SpeedLog(objPaths.pthRoot / "speeds.json")
+        self._dblAnswered = 0.0
         self._tupSpeedSince: tuple[float, int] = (0.0, NORMAL)
         self._bind_server()
         self.objFiles = FileCare(self)
@@ -355,6 +369,7 @@ class Engine:
         if self._thrWorker is not None:
             self._thrWorker.join(timeout=10)
         self.objFeatures.stop_all()
+        self.objDoor.close()
 
     def wake(self) -> None:
         """Makes the background loop look now instead of in a few seconds."""
@@ -385,6 +400,7 @@ class Engine:
                 self.objFeatures.tick(time.time())
                 self.objWebsite.tick(time.time())
                 self.objUsage.tick(time.time())
+                self.objDoor.tick(time.time())
             except Exception:
                 logApp.exception("The engine loop failed once and will continue")
             dblPause = self._dblPoll if self.objSnapshot.running or self._objTask else max(self._dblPoll, 5.0)
@@ -469,8 +485,10 @@ class Engine:
         self._apply_limits()
         self._keep_fast()
         enmLink, objInfo, objMetrics, tupPlayers = self._ask_server(dblStarted)
-        if enmLink is Link.READY and self.settings.dicTimedBans:
-            self._lift_bans()
+        if enmLink is Link.READY:
+            self._dblAnswered = time.time()
+            if self.settings.dicTimedBans:
+                self._lift_bans()
         if (
             enmLink is Link.READY
             and self.objGuard is not None
@@ -501,6 +519,7 @@ class Engine:
                 enmState=enmState,
                 enmLink=enmLink,
                 dblStartedAt=dblStarted,
+                dblSilentSince=0.0 if enmLink is Link.READY else max(dblStarted, self._dblAnswered),
                 dblCpu=objUsage.dblCpuPercent,
                 intMemory=objUsage.intMemory,
                 objInfo=objInfo,
@@ -740,6 +759,7 @@ class Engine:
                 self._job_failed(strName, f"Unexpected problem: {excError}")
             finally:
                 with self._lckGuard:
+                    self.objEnded = Ended(self.objEnded.intNumber + 1, strName, objTask.strProblem)
                     self._objTask = None
                     self._enmTaskState = None
                     self._blnExpectExit = False

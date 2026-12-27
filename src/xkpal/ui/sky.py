@@ -281,7 +281,8 @@ def _own(pntCanvas: QPainter, strPath: str, objLook: Mood, intWide: int, intHigh
     return True
 
 
-@lru_cache(maxsize=8)
+# Enough for the large picture and for the small ones of many servers.
+@lru_cache(maxsize=40)
 def picture(
     strName: str, intWide: int, intHigh: int, intPlayers: int, dblRatio: float, strLandscape: str = "hills", strOwn: str = ""
 ) -> QPixmap:

@@ -33,6 +33,7 @@ PLACES = {
     Kind.MEMORY_HIGH: "tuneup",
     Kind.PLAYER_MODERATED: "players",
     Kind.THREAT: "protection",
+    Kind.UNREACHABLE: "servers",
 }
 
 

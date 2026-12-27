@@ -1,3 +1,23 @@
+Version 2.2.0
+
+New
+- Servers: a page with every server this app knows, on this computer and on others, with their state, players, speed, memory and what is planned next.
+- Pick one, several or all of them and start, stop, restart, update, back them up or send a message. They take turns, so the next one waits until the last one is back.
+- Groups with names of your own.
+- Link two managers with a code that works once. The connection is direct and encrypted, off until both sides agree, and either side can end it. You choose what the other manager may do on your computer.
+- Shared bans: a ban on one server counts on all servers you choose.
+- Copy world settings from one server to others. You see the differences first, and names, ports and passwords stay as they are.
+- A message when a linked computer goes silent.
+- On the control site: when a server has not answered for three minutes, people with the right for it can end it without saving.
+
+Better
+- "More servers" moved from App settings to the page Servers.
+- Pages with a list of links no longer end in empty space.
+
+Fixed
+- On the control site a ban could not be lifted, because the server writes its own number behind each ID.
+- Security: somebody who was signed out, kept out or removed could keep reading news on a page that was already open while the server was busy. The page now closes within seconds.
+
 Version 2.1.0
 
 New

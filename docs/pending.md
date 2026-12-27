@@ -2,9 +2,9 @@
 
 ## Where the work stopped
 
-The open jobs are in [todo.md](todo.md), in working order. Versions 2.0.0 and 2.1.0 were published on December 27, 2026 for Windows and Linux. What comes next: several servers and linked managers, the mod browser, then the crash detective and the app's own protection.
+The open jobs are in [todo.md](todo.md), in working order. Versions 2.0.0, 2.1.0 and 2.2.0 were published on December 27, 2026 for Windows and Linux. What comes next: the rest of linked managers and the business features (sections 5b and 5c), the mod browser, then the crash detective and the app's own protection.
 
-The Mac files of 2.0.0 are missing on the release page. GitHub cancelled their build several times because it had no free Mac computer; both kinds of Mac had built and started it in the hours before the release (commits `2a4474f` and `a8699dc`). The build waits in the workflow run "Build" of the tag `v2.0.0`. When it is through, put its files on the release page, add them to `SHA256SUMS.txt`, and take the Mac paragraph out of the release notes.
+The Mac files are missing on the release pages. GitHub cancelled their builds several times because it had no free Mac computer; both kinds of Mac had built and started the app in the hours before 2.0.0 (commits `2a4474f` and `a8699dc`). When the Mac jobs of the workflow run "Build" of a tag are through, put their files on that release page, add them to `SHA256SUMS.txt`, and take the Mac paragraph out of its notes.
 
 ## Needs the real thing
 
@@ -13,6 +13,7 @@ The Mac files of 2.0.0 are missing on the release page. GitHub cancelled their b
 - The world tools have been tried on real worlds from Steam and from servers, but a moved world has not been opened in the real game yet, and the Xbox app's folders were built by hand for the tests.
 - UE4SS has not been installed on a real Windows server from this app yet. PalDefender has, on Windows and on Linux.
 - The control site has been used by automated browsers on this network only: not by a person, not on a real phone, and not from the internet through Cloudflare or a router.
+- Linked managers have only been tried between two copies of the app on one computer, not between two real ones and not over the internet.
 - The Discord bot, email and phone alerts have been tested with stand-ins, not with real accounts.
 
 ## Needs a word from the owner

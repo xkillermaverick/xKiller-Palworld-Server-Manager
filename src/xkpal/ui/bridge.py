@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal, Slot
 from ..core.engine import PROBLEMS, Busy, Engine, LogLine, SettingsChanged, Snapshot
 from ..core.events import Event
 from ..core.heldback import ScanChanged
+from ..core.linked import ServersChanged
 from ..core.logo import LogoChanged
 from ..core.transfers import TransfersChanged
 from ..core.whom import YOU, asked_by
@@ -50,6 +51,7 @@ class Bridge(QObject):
     sigLogo = Signal()
     sigTransfers = Signal()
     sigScan = Signal()
+    sigServers = Signal()
     sigLine = Signal(str)
     sigNotice = Signal(str, str)
     _sigFinished = Signal(object, object, str)
@@ -80,6 +82,8 @@ class Bridge(QObject):
             self.sigTransfers.emit()
         elif isinstance(varMessage, ScanChanged):
             self.sigScan.emit()
+        elif isinstance(varMessage, ServersChanged):
+            self.sigServers.emit()
         elif isinstance(varMessage, LogLine):
             self.sigLine.emit(varMessage.strText)
 

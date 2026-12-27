@@ -14,6 +14,7 @@ import logging
 import secrets
 import ssl
 import threading
+import time
 import uuid
 from collections import Counter
 from collections.abc import Awaitable, Callable
@@ -27,6 +28,7 @@ from ..access import NotAllowed
 from ..actions import TROUBLE
 from ..download import Arrival, HeldBack
 from ..events import Kind, Level
+from ..linked.code import read_key_line
 from ..paths import asset
 from ..tasks import Task
 from . import certificate, people
@@ -44,6 +46,8 @@ type Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 MOST_CONNECTIONS = 600
 MOST_EACH = 60  # Connections of one address. A browser uses about six for each tab.
 PATIENCE = 20.0  # Seconds until a connection has to have asked something.
+CHECK_EVERY = 5.0  # Seconds until an open page is asked again if its sign-in still counts.
+STILL_HERE = 20.0  # Seconds of silence after which an open page hears that it is still connected.
 BODY_LIMIT = 256 * 1024
 CHUNK = 1024 * 1024
 PASSED_ON = ("X-Forwarded-For", "Forwarded", "CF-Connecting-IP", "X-Real-IP")
@@ -148,6 +152,7 @@ class Server:
         self.dicConnections: Counter[str] = Counter()
         self.strProblem = ""
         self.pthCertificate: Path | None = None
+        self._strSeal = ""
         self.intPort = 0
         self._pthPages = asset("site")
         self._lstProxies = networks(objHost.options.lstProxies)
@@ -209,6 +214,7 @@ class Server:
             self.pthCertificate, pthKey = Path(objOptions.strCertificate), Path(objOptions.strCertificateKey)
         else:
             self.pthCertificate, pthKey = certificate.ours(self.objHost.pthKeep, self.objHost.names())
+        self._strSeal = certificate.fingerprint(self.pthCertificate).replace(":", "").lower()
         return certificate.context(self.pthCertificate, pthKey)
 
     async def _serve(self) -> None:
@@ -249,7 +255,8 @@ class Server:
             ssl_handshake_timeout=15.0 if objContext else None,
         )
         try:
-            return await fncOpen(host=["127.0.0.1", "::1"] if blnHere else None)
+            # Without a fixed number each address would get another one, so then there is only one of them.
+            return await fncOpen(host=(["127.0.0.1", "::1"] if intPort else "127.0.0.1") if blnHere else None)
         except OSError:
             return await fncOpen(host="127.0.0.1" if blnHere else "0.0.0.0")
 
@@ -273,6 +280,8 @@ class Server:
         objRouter.add_post("/api/invitation", self._invitation)
         objRouter.add_post("/api/accept", self._accept)
         objRouter.add_post("/api/prove", self._prove)
+        objRouter.add_get("/api/link/proof", self._link_proof)
+        objRouter.add_post("/api/link/accept", self._link_accept)
         objRouter.add_get("/api/live", self._live)
         objRouter.add_put("/api/files/upload", functools.partial(self._upload, blnMod=False))
         objRouter.add_put("/api/mods/upload", functools.partial(self._upload, blnMod=True))
@@ -381,6 +390,8 @@ class Server:
     async def _caller(self, objRequest: web.Request) -> Caller | None:
         """Who is signed in here."""
         objOptions = self.objHost.options
+        if strKey := objRequest.headers.get("Authorization", ""):
+            return await self._manager(objRequest, strKey)
         tupFound = await asyncio.to_thread(
             self.objHost.objPeople.visit,
             objRequest.cookies.get(self._cookie(objRequest), ""),
@@ -391,6 +402,21 @@ class Server:
             return None
         objMember, objVisit = tupFound
         return Caller(objMember, objVisit, self.objHost.person(objMember), objRequest[ADDRESS])
+
+    async def _manager(self, objRequest: web.Request, strKey: str) -> Caller | None:
+        """Another manager that shows its key. It shows it every time, so nothing has to be proved again."""
+        objHost, objAddress = self.objHost, objRequest[ADDRESS]
+        if not objHost.options.blnManagers:
+            return None
+        strId, strSecret = read_key_line(strKey)
+        objManager = await asyncio.to_thread(objHost.objManagers.recognize, strId, strSecret, str(objAddress))
+        if objManager is None:
+            await asyncio.to_thread(objHost.objShield.wrong, objAddress, "")
+            return None
+        objVisit = people.Visit(
+            objManager.strId, objManager.strId, "Another manager", str(objAddress), dblProved=time.time()
+        )
+        return Caller(objManager, objVisit, objHost.person(objManager), objAddress)
 
     async def _asked(self, objRequest: web.Request) -> dict[str, Any]:
         """What came along with a question."""
@@ -411,6 +437,7 @@ class Server:
         objOptions = self.objHost.options
         if (
             objOptions.strTwoStep == "needed"
+            and not objCaller.linked
             and not objCaller.objMember.two_step
             and not objRoute.strPath.startswith("/api/me")
         ):
@@ -555,6 +582,42 @@ class Server:
             return _said(403, "The password is not right.")
         return web.json_response({})
 
+    # Other managers
+
+    async def _link_proof(self, objRequest: web.Request) -> web.Response:
+        """Shows another manager that this is the computer its code came from. It says nothing else."""
+        dicAsked = await self._asked(objRequest)
+        strId, strNonce = str(dicAsked.get("id", ""))[:40], str(dicAsked.get("nonce", ""))[:100]
+        if not self.objHost.options.blnManagers:
+            return _said(
+                403, "This computer does not let other managers link to it. Turn that on under Remote control there."
+            )
+        if len(strNonce) < 16:
+            raise SiteError("That was not understood.")
+        return web.json_response({"proof": self.objHost.objManagers.proof(strId, strNonce, self._strSeal)})
+
+    async def _link_accept(self, objRequest: web.Request) -> web.Response:
+        """Links another manager that has a code from this computer."""
+        dicAsked, objAddress = await self._asked(objRequest), objRequest[ADDRESS]
+        if not self.objHost.options.blnManagers:
+            return _said(403, "This computer does not let other managers link to it.")
+        strId, strSecret, strName, strVersion = (
+            str(dicAsked.get(strOne, ""))[:100] for strOne in ("id", "secret", "name", "version")
+        )
+        try:
+            objManager, strKey = await asyncio.to_thread(
+                self.objHost.objManagers.accept, strId, strSecret, strName, str(objAddress), strVersion
+            )
+        except SiteError:
+            await asyncio.to_thread(self.objHost.objShield.wrong, objAddress, "")
+            raise
+        self.objEngine.announce_event(
+            Kind.PERSON,
+            f"{objManager.strName} is linked to this manager",
+            f"From {objAddress}. It may do: {self.objHost.role_name(objManager.strRole)}",
+        )
+        return web.json_response({"id": objManager.strId, "key": strKey, "title": self.objHost.title})
+
     # News
 
     async def _live(self, objRequest: web.Request) -> web.StreamResponse:
@@ -570,17 +633,24 @@ class Server:
         # Somebody who closes the page cuts the connection. That is how it ends, and nothing is wrong then.
         with contextlib.suppress(ConnectionResetError), self.objLive.listen(objCaller, blnLog=blnLog) as objEar:
             await objAnswer.prepare(objRequest)
+            dblChecked = dblSent = time.monotonic()
             while not (self._objEnd and self._objEnd.is_set()):
-                try:
-                    strKind, varWhat = await asyncio.wait_for(objEar.objLine.get(), 20)
-                except TimeoutError:
-                    # Shows that the connection still works, and is the moment to see if the sign-in does.
+                varNews = None
+                with contextlib.suppress(TimeoutError):
+                    varNews = await asyncio.wait_for(objEar.objLine.get(), CHECK_EVERY)
+                # Also while there is always something new: whoever was signed out or kept out hears nothing more.
+                if (dblNow := time.monotonic()) - dblChecked >= CHECK_EVERY:
                     if await self._caller(objRequest) is None:
                         break
-                    await objAnswer.write(b": still here\n\n")
+                    dblChecked = dblNow
+                if varNews:
+                    strData = json.dumps(varNews[1], ensure_ascii=False)
+                    await objAnswer.write(f"event: {varNews[0]}\ndata: {strData}\n\n".encode())
+                elif dblNow - dblSent >= STILL_HERE:
+                    await objAnswer.write(b": still here\n\n")  # Shows that the connection still works.
+                else:
                     continue
-                strData = json.dumps(varWhat, ensure_ascii=False)
-                await objAnswer.write(f"event: {strKind}\ndata: {strData}\n\n".encode())
+                dblSent = dblNow
         return objAnswer
 
     # Uploads

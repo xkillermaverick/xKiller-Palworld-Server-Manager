@@ -15,9 +15,11 @@ from typing import TYPE_CHECKING, Any
 from .. import access, addresses
 from ..access import Person
 from ..events import Kind, Level
+from ..settings import SiteSettings
 from ..tasks import Task
 from ..whom import asked_by
 from .folder import SafeFolder, check_root
+from .managers import Manager, Managers
 from .people import Member, People, SiteError, Visit
 from .plugins import Plugins
 from .shield import Address, Shield
@@ -56,17 +58,22 @@ class Caller:
         """Says if the password was typed a moment ago."""
         return time.time() - self.objVisit.dblProved < PROVED_FOR
 
+    @property
+    def linked(self) -> bool:
+        """Says if another manager asks, and not a browser that signed in here."""
+        return isinstance(self.objMember, Manager)
+
 
 class Host:
     """One control site: its accounts, its protection, its folder and its plug-ins."""
 
-    def __init__(self, objEngine: Engine) -> None:
+    def __init__(self, objEngine: Engine, strFolder: str = "site") -> None:
         """Opens the accounts and the list of blocks. Nothing can be reached yet."""
         self.objEngine = objEngine
-        pthRoot = objEngine.objPaths.pthRoot
-        self.pthKeep = pthRoot / "site"
+        self.pthKeep = objEngine.objPaths.pthRoot / strFolder
         self.pthArriving = self.pthKeep / "arriving"
         self.objPeople = People(self.pthKeep / "people.json")
+        self.objManagers = Managers(self.pthKeep / "managers.json")
         self.objShield = Shield(self.pthKeep / "blocks.json", self.options, self._blocked)
         self.objPlugins = Plugins(self.pthKeep / "plug-ins")
         self._lckFolder = threading.Lock()
@@ -74,7 +81,7 @@ class Host:
         self._strFolder = ""
 
     @property
-    def options(self):
+    def options(self) -> SiteSettings:
         """What the user chose for the site."""
         return self.objEngine.settings.objSite
 
@@ -91,9 +98,11 @@ class Host:
     # Who
 
     def person(self, objMember: Member) -> Person:
-        """What an account may do now. A change of its list counts at once."""
-        setRights = access.rights(objMember.strRole, self.objEngine.settings.objAccess.lstRoles)
-        return Person(f"{objMember.strName}, on the control site", setRights)
+        """What an account may do now. A change of its list counts at once, and so does keeping it out."""
+        strRole = "" if objMember.blnStopped else objMember.strRole
+        setRights = access.rights(strRole, self.objEngine.settings.objAccess.lstRoles)
+        strWhere = "another manager" if isinstance(objMember, Manager) else "on the control site"
+        return Person(f"{objMember.strName}, {strWhere}", setRights)
 
     def role_name(self, strRole: str) -> str:
         """The name of a permission list."""

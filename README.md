@@ -18,7 +18,7 @@ Take the file for your computer from [the newest release](https://github.com/xki
 
 - **Installed:** Windows asks if the app is for you or for everybody on the computer. Settings and backups are kept in your own user folder, and stay when you uninstall it.
 - **Portable:** settings and backups are kept in the folder `data` beside the app. Unpack it anywhere and open it.
-- **Mac:** the Mac files of 2.0.0 are still waiting to be built and will be added to the release page. Until then, use the way below without an installer.
+- **Mac:** the Mac files are still waiting to be built and will be added to the release page. Until then, use the way below without an installer.
 - **The first time you open it:** the files are not signed with a paid certificate, so Windows may say that it does not know the app. Choose More info, then Run anyway. On a Mac, open System Settings, Privacy & Security, and choose Open Anyway. `SHA256SUMS.txt` on the release page lets you check that a file arrived as it was built.
 - **Updates:** the app updates itself and its parts from inside. A new version is tried out first, and the one you installed is always there to come back to.
 
@@ -67,7 +67,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Messages:** a welcome, repeating messages, and theme days that switch presets.
 - **Alerts:** Discord, email, phone through ntfy, or any web address.
 - **Discord bot:** check and control the server from your own Discord.
-- **More than one server:** each opens in its own window.
+- **More than one server:** each has its own window, and the page Servers shows them all, also those on other computers. Start, stop, restart, update or back up several in one step, one after the other, and share their bans.
 
 Every part can be turned off. A part that is off uses no memory.
 
@@ -80,6 +80,10 @@ Every part can be turned off. A part that is off uses no memory.
 The app can open a control site on your own computer. You and the people you invite sign in with a browser, also on a phone, and see only what you allow each of them. It is off until you turn it on under **Remote control**, **Your own site**, and reaches your own network first. To reach it from outside, use Cloudflare Tunnel, Caddy or nginx, or open the port in your router. Pages that others made can be added as [plug-ins](docs/plug-ins.md).
 
 ![The first page of the control site, with the server, its numbers, who plays and what comes next](docs/control-site.png)
+
+### Several computers
+
+Two copies of this app can be linked, so that one of them looks after the servers of both. On the computer with the server, open its own site and turn on **Other managers** under People. It makes a code that works once. Paste it on the page **Servers** of the other computer. You choose what the other manager may do, and either side can end the link at any time. The connection is direct and encrypted, and nothing goes through a website.
 
 ### The xKiller Clan website
 

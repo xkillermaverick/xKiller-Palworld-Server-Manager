@@ -10,6 +10,8 @@ One page for anyone who wants to change this app by hand. Two house rules, check
 - `launch.py` gets the app ready and starts it. `Launcher.cmd`, `Launcher.sh` and `Launcher.command` only call it.
 - `src/xkpal/core` does the work and knows nothing about the window. Start with `engine.py`: it holds the server, the settings and every job.
 - `src/xkpal/core/parts` holds the optional features, one file each. A feature that is off is never loaded.
+- `src/xkpal/core/site` is the control site: who may come in, what it answers, and its protection. Its pages are in `src/xkpal/assets/site`.
+- `src/xkpal/core/linked` connects this manager to others: `line.py` keeps one connection open, `turns.py` does one job for several servers, `sharing.py` keeps their bans the same, `copying.py` copies settings. A linked manager asks the control site of the other one, with a key instead of a password.
 - `src/xkpal/ui` is the window. `ui/pages` has one file for each page, `ui/widgets.py` the shared controls, `ui/theme.py` the colors and sizes.
 - `src/xkpal/core/catalog.py` lists every world setting with its name, limits and explanation.
 - `src/xkpal/services.py` has the website's addresses.
@@ -43,6 +45,7 @@ The engine works in the background and publishes what happens (`Event` in `core/
 - `fil` open file
 - `fnc` function
 - `typ` type
+- `cor` work that has been asked for but not begun
 - `obj` object of one of our own or a library's classes
 - `enm` one choice out of a fixed list
 - `exc` error
@@ -68,6 +71,7 @@ In the window:
 - `cbo` drop-down list
 - `chk` check box or switch
 - `num` number box
+- `dor` line that leads to another page
 - `bar` progress bar or scroll bar
 - `tbl` table or list view
 - `mnu` menu

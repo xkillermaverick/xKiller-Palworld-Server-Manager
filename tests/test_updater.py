@@ -24,7 +24,7 @@ def package(bytMarker: bytes = b"new") -> bytes:
     return filData.getvalue()
 
 
-def answer(bytData: bytes, strVersion: str = "2.1.0", **dicChanges) -> dict:
+def answer(bytData: bytes, strVersion: str = "9.1.0", **dicChanges) -> dict:
     """What the website answers when it is asked for a new version."""
     return {
         "version": strVersion,
@@ -97,9 +97,9 @@ def test_website_is_asked_first(web):
     bytData = package()
     web[services.UPDATE_CHECK] = json.dumps(answer(bytData)).encode()
     objRelease = updater.latest_release(updater.ask_website())
-    assert objRelease.strVersion == "2.1.0"
+    assert objRelease.strVersion == "9.1.0"
     assert objRelease.strNotes == "What is new"
-    assert objRelease.strUrl == "https://xkillerclan.com/api/apps/file/xKiller-Palworld-Manager-2.1.0.zip"
+    assert objRelease.strUrl == "https://xkillerclan.com/api/apps/file/xKiller-Palworld-Manager-9.1.0.zip"
     assert web["asked"] == [services.UPDATE_CHECK]
 
 

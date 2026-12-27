@@ -149,6 +149,7 @@ QLabel[role="reading"] { font-family: "%(display)s"; font-size: 24px; font-weigh
 QLabel[role="name"] { font-weight: 500; }
 QLabel[role="changed"] { font-weight: 600; color: %(ink)s; }
 QLabel[role="soft"] { color: %(soft)s; font-size: 13px; }
+QLabel[role="busy"] { color: %(ink)s; }
 QLabel[role="good"] { color: %(good)s; }
 QLabel[role="warn"] { color: %(warn)s; }
 QLabel[role="bad"] { color: %(bad)s; }

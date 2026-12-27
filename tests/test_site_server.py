@@ -6,6 +6,7 @@ import contextlib
 import http.client
 import io
 import json
+import threading
 import time
 import zipfile
 from collections.abc import Iterator
@@ -423,6 +424,36 @@ def test_news(opened: Open) -> None:
     # A viewer sees neither addresses nor the log.
     assert "203.0.113.9" not in json.dumps(dicFirst)
     assert "log" not in setKinds
+
+
+def test_an_open_page_hears_nothing_after_its_sign_in_ended(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Also while there is always something new, so that the connection is never silent."""
+    monkeypatch.setattr(server, "CHECK_EVERY", 0.5)
+    objEngine, objPeople = opened.objEngine, opened.host.objPeople
+    objBrowser = opened.browser("viewer")
+    lstOpen = [objBrowser.whole("GET", "/api/live"), opened.browser("admin").whole("GET", "/api/live")]
+    objHalt = threading.Event()
+
+    def chatter() -> None:
+        """Says how the server is, over and over."""
+        while not objHalt.wait(0.05):
+            objEngine.objBus.publish(objEngine.objSnapshot)
+
+    thrChatter = threading.Thread(target=chatter)
+    thrChatter.start()
+    try:
+        assert all(objAnswer.readline() for objAnswer in lstOpen)
+        assert objBrowser.ask("POST", "/api/sign-out", {})[0] == 200
+        objAdmin = next(objOne for objOne in objPeople.everyone() if objOne.strName == "The admin")
+        objPeople.stop(objAdmin.strId, True)
+        assert not opened.host.person(objAdmin).may("view")
+        for objAnswer in lstOpen:
+            dblEnd = time.monotonic() + 10
+            while objAnswer.readline():
+                assert time.monotonic() < dblEnd, "The page still hears everything"
+    finally:
+        objHalt.set()
+        thrChatter.join()
 
 
 def test_what_the_first_page_offers(opened: Open) -> None:

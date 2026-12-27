@@ -18,6 +18,7 @@ from ..core.site.people import SHORTEST, Member, SiteError, check_password
 from ..core.site.shield import name, networks
 from . import theme
 from .forms import FeatureForm, Fold, Form, Lines
+from .managers import LinkedManagers
 from .people import role_name, role_picker
 from .widgets import EDGE, Ask, Group, Line, Pane, Panes, Tabs, button, label, row, set_role
 
@@ -65,6 +66,7 @@ class OwnSite(QWidget):
         self.wgtTabs = Tabs(TABS)
         layMain.addWidget(self.wgtTabs)
         self.pnlAccounts = Accounts(self)
+        self.pnlManagers = LinkedManagers(self)
         self.pnlPlugins = PluginList(self)
         self.pnlBlocked = Blocked(self)
         self.wgtPanes = Panes(
@@ -109,6 +111,7 @@ class OwnSite(QWidget):
         self._show_certificate()
         self._show_warnings()
         self.pnlAccounts.show_accounts()
+        self.pnlManagers.show_managers()
         self.pnlBlocked.show_blocks()
         self.pnlPlugins.show_plugins()
 
@@ -139,8 +142,9 @@ class OwnSite(QWidget):
     # The tabs
 
     def _people(self, wgtPane: Pane) -> None:
-        """Accounts, and how long somebody stays signed in."""
+        """Accounts, other managers, and how long somebody stays signed in."""
         wgtPane.layColumn.addWidget(self.pnlAccounts)
+        wgtPane.layColumn.addWidget(self.pnlManagers)
         pnlStay = Form(self.objBridge, "Signing in")
         pnlStay.choice(
             "Two-step sign-in",

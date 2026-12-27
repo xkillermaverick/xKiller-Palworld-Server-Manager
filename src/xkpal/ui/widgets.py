@@ -348,9 +348,9 @@ class Door(QAbstractButton):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         layWords = QVBoxLayout()
         layWords.setSpacing(1)
-        self.lblName, lblHelp = label(strTitle, "name"), label(strText, "soft")
+        self.lblName, self.lblHelp = label(strTitle, "name"), label(strText, "soft")
         layWords.addWidget(self.lblName)
-        layWords.addWidget(lblHelp)
+        layWords.addWidget(self.lblHelp)
         layOuter = QHBoxLayout(self)
         layOuter.setSpacing(14)
         layOuter.setContentsMargins(EDGE[0] - 2, EDGE[1] + 2, EDGE[2], EDGE[3] + 2)
@@ -361,9 +361,16 @@ class Door(QAbstractButton):
             wgtPart.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         objRule = self.sizePolicy()
         objRule.setHorizontalPolicy(QSizePolicy.Policy.Expanding)
+        # A button is never made lower than its hint, which is made for a very narrow one. Its page would be too long.
+        objRule.setVerticalPolicy(QSizePolicy.Policy.Preferred)
         objRule.setHeightForWidth(True)
         self.setSizePolicy(objRule)
         self.clicked.connect(lambda: fncOpen())
+
+    def tell(self, strText: str) -> None:
+        """Changes the explanation, for example to say how something is now."""
+        self.lblHelp.setText(strText)
+        self.setAccessibleDescription(strText)
 
     def sizeHint(self) -> QSize:
         """As large as what is in it."""

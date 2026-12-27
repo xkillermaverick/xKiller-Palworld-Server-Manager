@@ -112,7 +112,7 @@ def test_timed_ban_ends_by_itself(bench: Bench) -> None:
     assert "steam_9" in SettingsStore(bench.objEngine.objPaths.settings).objValue.dicTimedBans
     bench.objEngine.settings.dicTimedBans["steam_9"] = time.time() - 1
     until(lambda: "unban steam_9" in said(bench))
-    assert not bench.objEngine.settings.dicTimedBans
+    until(lambda: not bench.objEngine.settings.dicTimedBans)
     bench.objEngine.ban(Player("A", "steam_8", "", "", "", 0, 0, 0, 0, 0))
     assert "steam_8" not in bench.objEngine.settings.dicTimedBans
 

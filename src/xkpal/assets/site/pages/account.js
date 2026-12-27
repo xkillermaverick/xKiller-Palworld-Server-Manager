@@ -46,6 +46,11 @@ async function begin(objSite) {
 
 export async function show(elmPage, objSite) {
   const dicMe = objSite.me;
+  if (dicMe.linked) {
+    // Another manager opened the site for its user. It has a key instead of a password, so there is nothing to change.
+    elmPage.append(make("h1", {}, dicMe.name), card("Opened from another manager", "", line(dicMe.role, "What this manager may do here is decided in the app on the server's own computer.")));
+    return;
+  }
   const elmVisits = make("div", {});
 
   async function changePassword() {

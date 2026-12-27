@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
     """Who is signed in, and what they may do."""
     objMember = objCaller.objMember
-    blnMissing = objHost.options.strTwoStep == "needed" and not objMember.two_step
+    blnMissing = objHost.options.strTwoStep == "needed" and not objMember.two_step and not objCaller.linked
     lstPlugins = [
         {
             "id": objPlugin.strId,
@@ -29,6 +29,9 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
     ]
     return {
         "name": objMember.strName,
+        # Another manager has a key and no password, so there is nothing to change about its account.
+        "linked": objCaller.linked,
+        "server": objHost.title,
         "role": objHost.role_name(objMember.strRole),
         "rights": sorted(objCaller.objPerson.setRights),
         "pages": [] if blnMissing else objHost.pages(objCaller.objPerson),

@@ -262,7 +262,9 @@ class People:
     def remove(self, strId: str) -> None:
         """Removes an account and signs it out everywhere."""
         with self._lckGuard:
-            self._objKept.lstMembers.remove(self.find(strId))
+            objMember = self.find(strId)
+            self._objKept.lstMembers.remove(objMember)
+            objMember.strRole = ""  # A page that is still open loses every right at once.
             self._end(strId)
             self._save()
 

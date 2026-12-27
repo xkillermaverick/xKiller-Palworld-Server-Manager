@@ -24,6 +24,7 @@ HOMES = {
     "chat_commands": "bot",
     "remote": "remote",
     "site": "remote",
+    "servers": "servers",
     "app_updates": "updates",
     "server_updates": "updates",
     "addon_updates": "updates",
@@ -48,6 +49,7 @@ ALSO = {
     "distant": "permissions address remote computer rights quarantine amp cubecoders pelican pterodactyl panel",
     "remote": "sign in login account website product key license activate activation pair code offline mode control site browser phone "
     "web panel https certificate two-step invite accounts plug-ins upload files block bots firewall",
+    "servers": "more add another second multiple many link manager group fleet network customers rolling all at once shared bans copy",
     "transfers": "upload transfer queue speed limit bandwidth pause resume checksum sha256",
     "about": "license credits version coffee",
     "console": "log command rcon event events history record who did what csv export",

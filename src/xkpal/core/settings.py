@@ -277,6 +277,7 @@ class NotificationSettings:
             "save.stalled",
             "server.memory_high",
             "task.failed",
+            "servers.unreachable",
         ]
     )
     objDiscord: DiscordWebhookSettings = field(default_factory=DiscordWebhookSettings)
@@ -414,6 +415,8 @@ class SiteSettings:
     intFileMb: int = 512
     blnPrograms: bool = False
     intBinDays: int = 30
+    # Managers on other computers may link themselves, each with a permission list. They need no account.
+    blnManagers: bool = False
 
 
 @dataclass(slots=True)

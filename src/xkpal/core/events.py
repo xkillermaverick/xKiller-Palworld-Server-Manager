@@ -49,6 +49,7 @@ class Kind(StrEnum):
     PLAYER_LEFT = "player.left"
     PLAYER_MODERATED = "player.moderated"
     THREAT = "protection.threat"
+    UNREACHABLE = "servers.unreachable"
     APP_UPDATE = "app.update_available"
     TASK_FAILED = "task.failed"
     SETTING = "setting.changed"

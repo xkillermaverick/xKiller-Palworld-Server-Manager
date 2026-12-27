@@ -9,6 +9,7 @@ import time
 import urllib.request
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -19,6 +20,9 @@ from xkpal.core import download as fetching
 from xkpal.core import remote, vault
 from xkpal.core.engine import Engine
 from xkpal.core.events import Event
+from xkpal.core.linked import neighbours
+from xkpal.core.linked.code import LinkCode
+from xkpal.core.linked.line import Reach
 from xkpal.core.paths import AppPaths
 
 MAVERICK = {"name": "Maverick", "userId": "steam_1", "level": 22, "ping": 31.0, "ip": "203.0.113.9"} | {
@@ -95,7 +99,13 @@ class Bench:
 
     def ready(self) -> None:
         """Waits until the server answers and nothing is being done."""
-        until(lambda: self.objEngine.objSnapshot.enmLink == "ready" and not self.objEngine.busy)
+        until(
+            lambda: (
+                self.objEngine.objSnapshot.enmLink == "ready"
+                and self.objEngine.objSnapshot.enmState == "running"
+                and not self.objEngine.busy
+            )
+        )
 
     def titles(self) -> list[str]:
         """The titles of everything that happened."""
@@ -108,6 +118,58 @@ class Bench:
         self.objEngine.close()
 
 
+class Pair:
+    """Two managers as if they were on two computers: the first one looks after both servers."""
+
+    def __init__(self, objNear: Bench, objFar: Bench, pthFar: Path, pthNear: Path) -> None:
+        """Opens an encrypted site on the far one, and the page for several servers on the near one."""
+        self.objNear, self.objFar = objNear, objFar
+        objOptions = objFar.objEngine.settings.objSite
+        objOptions.intPort, objOptions.strReach, objOptions.blnManagers = free_port(), "here", True
+        objOptions.strTwoStep = "needed"  # Only counts for people.
+        self.pthFar, self.pthNear = pthFar, pthNear
+        objFar.enable("site")
+        until(lambda: self.host and self.site.objServer and self.site.objServer.open and self.site.objServer.intPort)
+        objNear.enable("servers")
+        until(lambda: objNear.objEngine.objFeatures.get("servers"))
+
+    @property
+    def site(self) -> Any:
+        """The control site of the far one."""
+        return self.objFar.objEngine.objFeatures.get("site")
+
+    @property
+    def host(self) -> Any:
+        """Its accounts and links."""
+        return self.site and self.site.objHost
+
+    @property
+    def part(self) -> Any:
+        """The feature of the near one."""
+        return self.objNear.objEngine.objFeatures.get("servers")
+
+    def code(self, strRole: str = "admin", *strMore: str) -> str:
+        """A link code of the far one. Addresses that lead nowhere may come first."""
+        strId, strSecret = self.host.objManagers.make_offer(strRole)
+        return str(LinkCode(strId, strSecret, (*strMore, f"https://127.0.0.1:{self.site.objServer.intPort}")))
+
+    def link(self, strRole: str = "admin") -> Any:
+        """Links them, and waits until the far server is seen."""
+        self.part.link(self.code(strRole, f"https://127.0.0.1:{free_port()}"))
+        until(lambda: self.far.enmReach is Reach.HERE and self.far.dicState)
+        return self.far
+
+    @property
+    def far(self) -> Any:
+        """The far server in the list."""
+        return next(objOne for objOne in self.part.everyone() if not objOne.blnHere)
+
+    @property
+    def near(self) -> Any:
+        """The near server in the list."""
+        return next(objOne for objOne in self.part.everyone() if objOne.blnThis)
+
+
 @pytest.fixture
 def bench(tmp_path: Path) -> Iterator[Bench]:
     """An engine with the stand-in server. Skipped on other systems, because the stand-in needs Linux."""
@@ -116,6 +178,26 @@ def bench(tmp_path: Path) -> Iterator[Bench]:
     objMade = Bench(tmp_path)
     yield objMade
     objMade.close()
+
+
+@pytest.fixture
+def pair(bench: Bench, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Pair]:
+    """Two managers."""
+    pthFar = tmp_path / "far"
+    pthFar.mkdir()
+
+    def paths(strProfile: str = "") -> AppPaths:
+        """The folders of the tests instead of the user's."""
+        return (
+            AppPaths(tmp_path / "data" / "servers" / strProfile, strProfile) if strProfile else AppPaths(tmp_path / "data")
+        )
+
+    monkeypatch.setattr(AppPaths, "default", staticmethod(paths))
+    monkeypatch.setattr(neighbours, "profiles", list)
+    (tmp_path / "data" / "app.lock").touch()
+    objFar = Bench(pthFar)
+    yield Pair(bench, objFar, pthFar, tmp_path)
+    objFar.close()
 
 
 @pytest.fixture

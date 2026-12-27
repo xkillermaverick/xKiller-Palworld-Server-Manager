@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from .... import __version__
 from ... import actions
 from ...engine import Engine, Snapshot
 from ...events import Event, Kind
@@ -28,6 +29,7 @@ def state_row(objEngine: Engine, objNow: Snapshot) -> dict[str, Any]:
         "running": objNow.running,
         "link": str(objNow.enmLink),
         "since": objNow.dblStartedAt,
+        "silent": objNow.dblSilentSince,
         "name": objInfo.strName if objInfo else "",
         "version": objInfo.strVersion if objInfo else "",
         "about": objInfo.strDescription if objInfo else "",
@@ -42,6 +44,8 @@ def state_row(objEngine: Engine, objNow: Snapshot) -> dict[str, Any]:
         "backup": objNow.dblBackupAt,
         "waiting": objNow.intSettingsWaiting,
         "newer": bool(getattr(objNews, "available", "")),
+        "ended": {"number": objEngine.objEnded.intNumber, "problem": objEngine.objEnded.strProblem},
+        "app": __version__,
         "job": {
             "name": objTask.strName,
             "detail": objTask.strDetail,

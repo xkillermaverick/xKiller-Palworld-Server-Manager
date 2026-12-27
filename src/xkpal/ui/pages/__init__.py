@@ -32,6 +32,7 @@ PAGES: tuple[Entry | None, ...] = (
     Entry("dashboard", "Dashboard", "gauge", "blue"),
     Entry("players", "Players", "users", "green"),
     Entry("map", "Map", "map", "teal"),
+    Entry("servers", "Servers", "layers", "purple"),
     None,
     Entry("world", "World settings", "globe", "indigo", True),
     Entry("tuneup", "Tune-up", "zap", "yellow", True),

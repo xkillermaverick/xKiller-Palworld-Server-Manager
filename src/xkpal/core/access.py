@@ -22,6 +22,7 @@ class Right:
 RIGHTS: tuple[Right, ...] = (
     Right("view", "See how the server is doing", "Server"),
     Right("power", "Start, stop and restart", "Server"),
+    Right("force", "End a server that does not answer", "Server"),
     Right("save", "Save and back up", "Server"),
     Right("update", "Update the server and add-ons", "Server"),
     Right("command", "Type server commands", "Server"),

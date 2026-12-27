@@ -6,6 +6,8 @@ import { mood, sky } from "/site/sky.js";
 import { ago, lasting, number, size } from "/site/words.js";
 import { face } from "/site/pages/players.js";
 
+const PATIENCE = 180; // Seconds without an answer after which a server counts as stuck.
+
 /** Asks for one thing and says how it went. */
 export async function act(strAction, dicWith = {}) {
   say((await post("/api/act", { action: strAction, with: dicWith })).said);
@@ -68,15 +70,26 @@ export async function show(elmPage, objSite) {
   let strDrawn = "";
   let strPlanned = "";
 
+  /** Says if the server runs but has not answered for minutes, so that nothing else can stop it. */
+  function stuck() {
+    return Boolean(dicNow.running && !dicNow.job && dicNow.silent && Date.now() / 1000 - dicNow.silent > PATIENCE);
+  }
+
+  /** Ends the server the hard way. */
+  async function end() {
+    if (await sure("End the server without saving?", "Everything since its last save is lost. A server that has just started may only need more time.", "End it", true)) await act("kill");
+  }
+
   /** The view with the name, and the buttons that fit what the server is doing. */
   function drawHero() {
     const blnUp = dicNow.state === "running";
     const strMood = mood(dicNow);
     const intPlayers = dicNow.players;
-    const strLook = [strMood, intPlayers, dicNow.words, dicNow.name, dicNow.day, dicNow.link, dicNow.restart, Boolean(dicNow.job), Math.floor(Date.now() / 60000)].join();
+    const strLook = [strMood, intPlayers, dicNow.words, dicNow.name, dicNow.day, dicNow.link, dicNow.restart, Boolean(dicNow.job), stuck(), Math.floor(Date.now() / 60000)].join();
     if (strLook === strDrawn) return; // Otherwise a button would be replaced while somebody presses it.
     strDrawn = strLook;
-    const strUp = blnUp && dicNow.since ? `Running for ${lasting(Date.now() / 1000 - dicNow.since)}` : dicNow.words;
+    const blnStuck = stuck();
+    const strUp = blnStuck ? "The server does not answer" : blnUp && dicNow.since ? `Running for ${lasting(Date.now() / 1000 - dicNow.since)}` : dicNow.words;
     const strGood = blnUp && dicNow.link === "ready" ? "good" : blnUp || dicNow.job ? "warning" : "";
     const lstAbout = blnUp ? [`${intPlayers} of ${dicNow.most || "?"} players`, dicNow.day ? `World day ${dicNow.day}` : "", dicNow.version ? `Palworld ${dicNow.version.replace(/^v/, "")}` : ""] : [dicNow.asleep ? "It starts by itself when somebody joins" : dicNow.state === "no_server" ? "Set the server up in the app, on the computer it runs on" : ""];
     const lstButtons = [];
@@ -84,7 +97,8 @@ export async function show(elmPage, objSite) {
       if (dicNow.state === "stopped" || dicNow.asleep) lstButtons.push(button("Start", () => act("start"), "", "play"));
       if (blnUp) lstButtons.push(button("Restart", () => warned(intPlayers, "restart", "Restart the server?", "Restart")), button("Stop", () => warned(intPlayers, "stop", "Stop the server?", "Stop", true)));
     }
-    if (objSite.may("save") && blnUp) lstButtons.push(button("Save the world", () => act("save")));
+    if (blnStuck && objSite.may("force")) lstButtons.push(button("End without saving", end));
+    if (objSite.may("save") && blnUp && !blnStuck) lstButtons.push(button("Save the world", () => act("save")));
     elmHero.replaceChildren(
       sky(strMood, intPlayers, objSite.me.landscape),
       make(

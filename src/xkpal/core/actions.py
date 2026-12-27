@@ -196,6 +196,11 @@ def _restart(objEngine: Engine, dicWith: dict[str, str | int]) -> Task:
     return objEngine.restart_server(_seconds(dicWith), strReason="Server restarting")
 
 
+def _kill(objEngine: Engine, _dicWith: dict[str, str | int]) -> str | Task:
+    """Ends a server that hangs. What was not saved is lost."""
+    return objEngine.stop_without_saving() if objEngine.objSnapshot.running else "The server is not running."
+
+
 def _cancel(objEngine: Engine, _dicWith: dict[str, str | int]) -> str:
     """Ends a countdown before it is over."""
     objTask = objEngine.objSnapshot.objTask
@@ -349,6 +354,7 @@ ACTIONS: tuple[Action, ...] = (
     Action("stop", "Save the world and stop the server", "power", _stop, (_MINUTES,), "Stopping the server."),
     Action("restart", "Save the world and restart the server", "power", _restart, (_MINUTES,), "Restarting the server."),
     Action("cancel", "Cancel a countdown", "power", _cancel),
+    Action("kill", "End the server without saving", "force", _kill, strBegun="Ending the server."),
     Action(
         "later",
         "Move the next planned restart",

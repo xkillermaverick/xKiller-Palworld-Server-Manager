@@ -1,0 +1,436 @@
+"""One line for each server, with a small view of it under its own sky, and the questions that go with several of them."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Collection, Mapping, Sequence
+from typing import TYPE_CHECKING, Any
+
+from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtGui import QPainter, QPainterPath, QPaintEvent, QResizeEvent
+from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLineEdit, QScrollArea, QVBoxLayout, QWidget
+
+from ..core import text
+from ..core.engine import State
+from ..core.linked.code import LinkError
+from ..core.linked.line import Reach
+from ..core.linked.turns import Job, Step, Turn
+from . import sky
+from .forms import Choice
+from .widgets import EDGE, Ask, Switch, button, label, row, set_role
+
+if TYPE_CHECKING:
+    from ..core.linked.copying import Difference
+    from ..core.parts.servers import Server, Servers
+    from .window import Window
+
+# Below these widths a line leaves out what matters least: first what comes next, then the memory, then the speed.
+ROOM = (("next", 780), ("memory", 680), ("speed", 610), ("players", 500))
+NARROWEST = 400  # The line without any reading.
+WARNINGS = (0, 1, 5, 10, 15, 30)
+STEP_WORDS = {
+    Step.WAITING: "Waiting for its turn.",
+    Step.WORKING: "Working on it.",
+    Step.DONE: "Done.",
+    Step.FAILED: "It went wrong.",
+    Step.LEFT_OUT: "Left alone.",
+}
+STEP_ROLES = {Step.DONE: "good", Step.FAILED: "bad", Step.WORKING: "busy"}
+
+
+def sky_of(objServer: Server) -> str:
+    """The sky that fits a server, the same as on its own dashboard."""
+    match objServer.enmReach:
+        case Reach.HERE:
+            strState = str(objServer.dicState.get("state", ""))
+            enmState = State(strState) if strState in State else State.AWAY
+            return sky.mood(enmState, bool(objServer.dicState.get("asleep")))
+        case Reach.CLOSED:
+            return "asleep"
+        case Reach.LOOKING:
+            return "dawn"
+        case _:
+            return "storm"
+
+
+def words_of(objServer: Server) -> tuple[str, str]:
+    """How a server is doing in one sentence, and how that sentence should look."""
+    if objServer.enmReach is Reach.LOOKING:
+        return "Looking for it.", "soft"
+    if objServer.enmReach is Reach.CLOSED:
+        return "Its window is closed, so nothing watches it.", "soft"
+    if objServer.enmReach is not Reach.HERE:
+        return objServer.strProblem or "It cannot be reached.", "warn" if objServer.enmReach is Reach.AWAY else "bad"
+    dicState = objServer.dicState
+    if dicJob := dicState.get("job"):
+        strPercent = f", {dicJob['percent']:.0f}%" if dicJob.get("percent") else ""
+        return f"{dicJob.get('name', 'Working')}{strPercent}.", "busy"
+    if dicState.get("asleep"):
+        return "Asleep until somebody joins.", "soft"
+    if dicState.get("running") and dicState.get("link") == "ready":
+        return "Running.", "good"
+    if dicState.get("running"):
+        return "Running, but it does not answer yet.", "warn"
+    return f"{dicState.get('words', 'Closed')}.", "soft"
+
+
+class View(QWidget):
+    """A small picture of the server's landscape. Its sky says how the server is doing, and so do the words beside it."""
+
+    def __init__(self, strLandscape: str, strOwn: str) -> None:
+        """Starts under the first light of the day."""
+        super().__init__()
+        self._strLandscape, self._strOwn = strLandscape, strOwn
+        self._strMood = "dawn"
+        self.setFixedSize(92, 56)
+
+    def show_mood(self, strMood: str) -> None:
+        """Changes the sky."""
+        if strMood != self._strMood:
+            self._strMood = strMood
+            self.update()
+
+    def paintEvent(self, _evtQt: QPaintEvent) -> None:
+        """Paints the picture with round corners."""
+        pntCanvas = QPainter(self)
+        pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
+        shpFrame = QPainterPath()
+        shpFrame.addRoundedRect(QRectF(self.rect()), 9, 9)
+        pntCanvas.setClipPath(shpFrame)
+        pixView = sky.picture(
+            self._strMood, self.width(), self.height(), 0, self.devicePixelRatioF(), self._strLandscape, self._strOwn
+        )
+        pntCanvas.drawPixmap(0, 0, pixView)
+
+
+class Reading(QWidget):
+    """A number with what it counts under it."""
+
+    def __init__(self, strName: str, intWide: int) -> None:
+        """Starts without a number."""
+        super().__init__()
+        self.setFixedWidth(intWide)
+        self.lblValue = label("", "name", blnWrap=False)
+        self.lblName = label(strName, "soft", blnWrap=False)
+        layColumn = QVBoxLayout(self)
+        layColumn.setContentsMargins(0, 0, 0, 0)
+        layColumn.setSpacing(1)
+        layColumn.addStretch(1)
+        layColumn.addWidget(self.lblValue)
+        layColumn.addWidget(self.lblName)
+        layColumn.addStretch(1)
+
+    def tell(self, strValue: str, strName: str = "") -> None:
+        """Shows a number. Without one its place stays empty, so the columns stay in line."""
+        self.lblValue.setText(strValue)
+        if strName:
+            self.lblName.setText(strName)
+        self.lblName.setVisible(bool(strValue))
+
+
+class ServerLine(QWidget):
+    """One server: its mark, its view, its name and how it is doing, a few numbers, and what can be done with it."""
+
+    def __init__(
+        self,
+        objServer: Server,
+        tupLook: tuple[str, str],
+        fncPicked: Callable[[str, bool], object],
+        fncOpen: Callable[[str], object],
+        fncMore: Callable[[str, QWidget], object],
+    ) -> None:
+        """Builds the line. ``show`` fills it, as often as something changes."""
+        super().__init__()
+        self.strId = objServer.strId
+        self.chkPicked = QCheckBox()
+        self.chkPicked.toggled.connect(lambda blnOn: fncPicked(self.strId, blnOn))
+        self.wgtView = View(*tupLook)
+        self.lblName = label("", "name")
+        self.lblState = label("", "soft")
+        self.lblWhere = label("", "soft")
+        layWords = QVBoxLayout()
+        layWords.setSpacing(1)
+        for lblOne in (self.lblName, self.lblState, self.lblWhere):
+            layWords.addWidget(lblOne)
+        self.dicReadings = {
+            "players": Reading("players", 66),
+            "speed": Reading("FPS", 48),
+            "memory": Reading("memory", 66),
+            "next": Reading("", 116),
+        }
+        self.btnOpen = button("Open", lambda: fncOpen(self.strId))
+        self.btnMore = button("More", lambda: fncMore(self.strId, self.btnMore))
+        layMain = QHBoxLayout(self)
+        layMain.setContentsMargins(EDGE[0], EDGE[1] + 1, EDGE[2], EDGE[3] + 1)
+        layMain.setSpacing(12)
+        layMain.addWidget(self.chkPicked)
+        layMain.addWidget(self.wgtView)
+        layMain.addLayout(layWords, 1)
+        for wgtReading in self.dicReadings.values():
+            layMain.addWidget(wgtReading)
+        layMain.addWidget(self.btnOpen)
+        layMain.addWidget(self.btnMore)
+        self.show_server(objServer, None)
+
+    def show_server(self, objServer: Server, objTurn: Turn | None) -> None:
+        """Shows the server as it is now, or how far it is in the round that is going on."""
+        dicState = objServer.dicState
+        self.lblName.setText(objServer.strTitle)
+        self.lblWhere.setText(objServer.strWhere)
+        self.wgtView.show_mood(sky_of(objServer))
+        if objTurn is not None:
+            strNote = f"{objTurn.strNote.rstrip('.')}." if objTurn.strNote else ""
+            strWords, strRole = strNote or STEP_WORDS[objTurn.enmStep], STEP_ROLES.get(objTurn.enmStep, "soft")
+        else:
+            strWords, strRole = words_of(objServer)
+        self.lblState.setText(strWords)
+        set_role(self.lblState, strRole)
+        blnAnswers = bool(dicState.get("running")) and dicState.get("link") == "ready"
+        self.dicReadings["players"].tell(f"{dicState['players']} of {dicState['most']}" if blnAnswers else "")
+        self.dicReadings["speed"].tell(str(dicState["frames"]) if blnAnswers else "")
+        self.dicReadings["memory"].tell(text.size(dicState["memory"]) if dicState.get("memory") else "")
+        lstNext = [
+            (dblAt, strWhat)
+            for strKey, strWhat in (("restart", "Next restart"), ("backup", "Next backup"))
+            if (dblAt := dicState.get(strKey))
+        ]
+        dblAt, strWhat = min(lstNext, default=(0.0, ""))
+        self.dicReadings["next"].tell(text.when(dblAt) if dblAt else "", strWhat)
+        for wgtControl, strWhy in ((self.chkPicked, "Pick"), (self.btnOpen, "Open"), (self.btnMore, "More about")):
+            wgtControl.setAccessibleName(f"{strWhy} {objServer.strTitle}")
+        # This window is open already. Its button keeps its place, so that everything stays in line.
+        self.btnOpen.setEnabled(not objServer.blnThis and (objServer.blnHere or objServer.enmReach is Reach.HERE))
+
+    def set_picked(self, blnOn: bool) -> None:
+        """Shows the mark without telling anybody."""
+        self.chkPicked.blockSignals(True)
+        self.chkPicked.setChecked(blnOn)
+        self.chkPicked.blockSignals(False)
+
+    def minimumSizeHint(self) -> QSize:
+        """Says that the line can be narrow, because it leaves out readings then."""
+        return QSize(NARROWEST, super().minimumSizeHint().height())
+
+    def resizeEvent(self, evtQt: QResizeEvent) -> None:
+        """Leaves out what does not fit."""
+        super().resizeEvent(evtQt)
+        for strName, intLeast in ROOM:
+            self.dicReadings[strName].setVisible(self.width() >= intLeast)
+
+
+# Questions
+
+
+def _field(objDialog: Ask, strTitle: str, wgtField: QWidget, strText: str = "") -> None:
+    """Adds a named field to a question."""
+    lblTitle = label(strTitle, "name")
+    lblTitle.setBuddy(wgtField)
+    wgtField.setAccessibleName(strTitle)
+    objDialog.layFields.addWidget(lblTitle)
+    objDialog.layFields.addWidget(wgtField)
+    if strText:
+        objDialog.layFields.addWidget(label(strText, "soft"))
+    objDialog.layFields.addSpacing(6)
+
+
+def ask_round(wgtParent: QWidget, objJob: Job, lstNames: Sequence[str]) -> tuple[dict[str, Any], int, bool] | None:
+    """Asks how several servers should do a job: what it needs, how many at once, and if a mistake ends the round."""
+    strMany = lstNames[0] if len(lstNames) == 1 else f"{len(lstNames)} servers"
+    if objJob.strId == "say":
+        strTitle, strAction = f"Write to the players of {strMany}", "Send"
+    else:
+        strTitle, strAction = f"{objJob.strTitle} {strMany}?", objJob.strTitle
+    strText = "" if len(lstNames) == 1 else f"{', '.join(lstNames[:-1])} and {lstNames[-1]}."
+    objDialog = Ask(wgtParent, strTitle, strText, strAction)
+    txtMessage = QLineEdit()
+    if objJob.strId == "say":
+        txtMessage.setMaxLength(300)
+        txtMessage.setPlaceholderText("The server restarts in ten minutes")
+        _field(objDialog, "Message", txtMessage)
+        txtMessage.textChanged.connect(lambda strNow: objDialog.btnGo.setEnabled(bool(strNow.strip())))
+        objDialog.btnGo.setEnabled(False)
+        txtMessage.setFocus()
+    cboWarn = Choice()
+    if objJob.blnWarns:
+        for intMinutes in WARNINGS:
+            cboWarn.addItem(f"{text.count(intMinutes, 'minute')} before" if intMinutes else "Do not warn them", intMinutes)
+        _field(objDialog, "Warn the players", cboWarn, "Only when somebody is playing.")
+    cboPace, chkStop = Choice(), Switch("Stop when one goes wrong", True)
+    if len(lstNames) > 1:
+        cboPace.addItem("One after the other", 1)
+        for intCount in (2, 3, 5):
+            if intCount < len(lstNames):
+                cboPace.addItem(f"{intCount} at a time", intCount)
+        cboPace.addItem("All at once", 0)
+        # A message is there in a moment, so nobody has to wait for the others.
+        cboPace.setCurrentIndex(cboPace.count() - 1 if objJob.strId in ("say", "save") else 0)
+        strWhy = "Players can stay on the others meanwhile." if objJob.strId in ("restart", "update", "stop") else ""
+        _field(objDialog, "Pace", cboPace, strWhy)
+        wgtStop = QWidget()
+        layStop = row(label("Stop when one goes wrong", "name"), chkStop)
+        layStop.setContentsMargins(0, 0, 0, 0)
+        wgtStop.setLayout(layStop)
+        objDialog.layFields.addWidget(wgtStop)
+    if objDialog.exec() != Ask.DialogCode.Accepted:
+        return None
+    dicWith: dict[str, Any] = {}
+    if objJob.strId == "say":
+        dicWith["message"] = txtMessage.text().strip()
+    if objJob.blnWarns:
+        dicWith["minutes"] = cboWarn.currentData()
+    return dicWith, int(cboPace.currentData() or 0) if len(lstNames) > 1 else 1, chkStop.isChecked()
+
+
+def ask_name(wgtParent: QWidget, objServer: Server, lstGroups: Sequence[str]) -> tuple[str, str] | None:
+    """Asks for another name and a group."""
+    objDialog = Ask(wgtParent, "Name and group", "Only for this page. In the game the name stays as it is.", "Save")
+    txtName = QLineEdit(objServer.strTitle)
+    txtName.setMaxLength(60)
+    _field(objDialog, "Name", txtName, "Leave it empty to use the name from the game.")
+    cboGroup, txtGroup = Choice(), QLineEdit()
+    cboGroup.addItem("None", "")
+    for strGroup in lstGroups:
+        cboGroup.addItem(strGroup, strGroup)
+    cboGroup.addItem("New group", None)
+    cboGroup.setCurrentIndex(max(0, cboGroup.findData(objServer.strGroup)))
+    txtGroup.setMaxLength(40)
+    txtGroup.setPlaceholderText("Name of the group")
+    txtGroup.setAccessibleName("Name of the group")
+    txtGroup.setVisible(cboGroup.currentData() is None)
+
+    def picked() -> None:
+        """A new group needs a name, the others have one."""
+        txtGroup.setVisible(cboGroup.currentData() is None)
+        if txtGroup.isVisible():
+            txtGroup.setFocus()
+
+    cboGroup.currentIndexChanged.connect(picked)
+    _field(objDialog, "Group", cboGroup)
+    objDialog.layFields.addWidget(txtGroup)
+    objDialog.layFields.addWidget(label("Servers of one group stand together and can be picked together.", "soft"))
+    txtName.setFocus()
+    if objDialog.exec() != Ask.DialogCode.Accepted:
+        return None
+    strName = txtName.text().strip()
+    strGroup = txtGroup.text().strip() if cboGroup.currentData() is None else str(cboGroup.currentData())
+    # What the game says already does not have to be remembered.
+    return "" if strName == str(objServer.dicState.get("name", "")) else strName, strGroup
+
+
+def ask_which(
+    wgtParent: QWidget,
+    strTitle: str,
+    strText: str,
+    strAction: str,
+    lstServers: Sequence[Server],
+    setNow: Collection[str] | None = None,
+) -> list[str] | None:
+    """Asks which servers something is for. With ``setNow`` it changes an earlier answer, so it may also be none."""
+    objDialog = Ask(wgtParent, strTitle, strText, strAction)
+    lstBoxes: list[tuple[QCheckBox, str]] = []
+
+    def look() -> None:
+        """Nothing can be done without a server."""
+        objDialog.btnGo.setEnabled(setNow is not None or any(chkOne.isChecked() for chkOne, _strId in lstBoxes))
+
+    for objServer in lstServers:
+        chkOne = QCheckBox(objServer.strTitle)
+        chkOne.setChecked(setNow is not None and objServer.strId in setNow)
+        chkOne.toggled.connect(lambda _blnOn: look())
+        lstBoxes.append((chkOne, objServer.strId))
+        objDialog.layFields.addWidget(chkOne)
+    if not lstServers:
+        objDialog.layFields.addWidget(label("None of the other servers can be reached now."))
+    look()
+    if objDialog.exec() != Ask.DialogCode.Accepted:
+        return None
+    return [strId for chkOne, strId in lstBoxes if chkOne.isChecked()]
+
+
+def _value(varValue: Any) -> str:
+    """A setting's value in a few words."""
+    if isinstance(varValue, bool):
+        return "On" if varValue else "Off"
+    if isinstance(varValue, float):
+        return f"{varValue:g}"
+    strWords = str(varValue)
+    return f"{strWords[:60]}…" if len(strWords) > 60 else strWords or "Empty"
+
+
+def ask_differences(wgtParent: QWidget, dicFound: Mapping[str, Sequence[Difference]]) -> bool:
+    """Shows for every server what it has now and what it would get, and asks if that is right."""
+    intCount = sum(len(lstFound) for lstFound in dicFound.values())
+    strTitle = "Change one setting?" if intCount == 1 else f"Change {intCount} settings?"
+    objDialog = Ask(wgtParent, strTitle, "A server that is running uses them after its next restart.", "Copy them")
+    wgtInside = QWidget()
+    layInside = QVBoxLayout(wgtInside)
+    layInside.setContentsMargins(0, 0, 10, 0)
+    layInside.setSpacing(6)
+    for strServer, lstFound in dicFound.items():
+        layInside.addWidget(label(strServer, "fold"))
+        for objOne in lstFound:
+            lblChange = label(f"{_value(objOne.varThere)} becomes {_value(objOne.varHere)}", "soft")
+            layLine = row(label(objOne.strLabel), lblChange, intSpacing=16)
+            layLine.setStretch(0, 1)
+            layLine.setStretch(1, 1)
+            layInside.addLayout(layLine)
+        layInside.addSpacing(8)
+    layInside.addStretch(1)
+    wgtScroll = QScrollArea()
+    wgtScroll.setWidgetResizable(True)
+    wgtScroll.setFrameShape(QFrame.Shape.NoFrame)
+    wgtScroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    wgtScroll.setWidget(wgtInside)
+    wgtScroll.setFixedHeight(min(340, max(80, 34 * intCount + 46 * len(dicFound))))
+    objDialog.layFields.addWidget(wgtScroll)
+    return objDialog.exec() == Ask.DialogCode.Accepted
+
+
+def ask_link(frmWindow: Window, objPart: Servers) -> None:
+    """Asks for the code another manager shows, and stays open until it worked."""
+    objDialog = Ask(
+        frmWindow,
+        "A server on another computer",
+        "This app has to run there too. Open Remote control there, then Your own site, and choose "
+        "Let another manager connect. Paste the code it shows here.",
+        "Link it",
+    )
+    txtCode = QLineEdit()
+    txtCode.setPlaceholderText("palworld-link.")
+    _field(objDialog, "Code", txtCode, "It works once, for ten minutes.")
+    txtCode.setFocus()
+    objDialog.btnGo.setEnabled(False)
+    txtCode.textChanged.connect(lambda strNow: objDialog.btnGo.setEnabled(bool(strNow.strip())))
+
+    def work() -> tuple[str, str]:
+        """Links it. A problem is given back in words, because it belongs into the question."""
+        try:
+            return objPart.link(strTyped), ""
+        except LinkError as excError:
+            return "", str(excError)
+
+    strTyped = ""
+
+    def go() -> None:
+        """Tries the code. Nothing else can be pressed meanwhile."""
+        nonlocal strTyped
+        strTyped = txtCode.text()
+        objDialog.lblProblem.hide()
+        objDialog.btnGo.setEnabled(False)
+        objDialog.btnGo.setText("Looking for it")
+        frmWindow.objBridge.run(work, ended)
+
+    def ended(tupSaid: tuple[str, str]) -> None:
+        """Closes the question, or shows what was wrong."""
+        strName, strProblem = tupSaid
+        if strProblem:
+            objDialog.lblProblem.setText(strProblem)
+            objDialog.lblProblem.show()
+            objDialog.btnGo.setText("Link it")
+            objDialog.btnGo.setEnabled(True)
+            return
+        objDialog.accept()
+        frmWindow.say(f"{strName} is linked.", "good")
+
+    objDialog.btnGo.clicked.disconnect()
+    objDialog.btnGo.clicked.connect(go)
+    objDialog.exec()

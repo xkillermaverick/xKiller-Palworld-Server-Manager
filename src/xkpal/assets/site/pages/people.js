@@ -45,6 +45,18 @@ export async function show(elmPage) {
     ];
   }
 
+  /** The managers on other computers that are linked to this one. There is nothing to show while that is off. */
+  function managers(lstAll) {
+    const end = async (dicOne) => (await sure(`End the link to ${dicOne.name}?`, "It cannot see or do anything here any more. A new link needs a code from the app.", "End the link", true)) && change("/api/managers/remove", { id: dicOne.id }, "The link was ended.");
+    const lstRows = lstAll.map((dicOne) => [
+      make("div", { class: "words" }, make("span", {}, dicOne.name + (dicOne.you ? " (you)" : "")), make("small", { class: "soft" }, dicOne.stopped ? "Kept out for now" : dicOne.address)),
+      dicOne.role_name,
+      ago(dicOne.seen),
+      make("div", { class: "controls" }, ...(dicOne.you || !dicOne.mine ? [] : [button(dicOne.stopped ? "Let in" : "Keep out", () => change("/api/managers/stop", { id: dicOne.id, stopped: !dicOne.stopped }, "Saved.")), button("End the link", () => end(dicOne))])),
+    ]);
+    return lstRows.length ? card("Other managers", "The same app on other computers. They see this server on their page Servers.", table(["Name", "May do", "Last here", ""], lstRows)) : "";
+  }
+
   async function read() {
     if (strTab === "blocks") {
       const lstBlocks = await get("/api/blocks");
@@ -52,10 +64,11 @@ export async function show(elmPage) {
       elmBody.replaceChildren(card("Addresses that are kept out", "Wrong passwords and programs that look for holes land here by themselves.", lstRows.length ? table(["Address", "Why", "Until", ""], lstRows) : empty("shield-check", "Nobody is kept out"), make("div", { class: "foot" }, button("Block an address", block))));
       return;
     }
-    const dicAll = await get("/api/people");
+    const [dicAll, lstManagers] = await Promise.all([get("/api/people"), get("/api/managers")]);
     const lstRoles = dicAll.roles.filter((dicRole) => dicRole.mine).map((dicRole) => [dicRole.id, dicRole.name]);
     elmBody.replaceChildren(
       card("", "", table(["Name", "May do", "Last here", ""], dicAll.people.map((dicOne) => row(dicOne, lstRoles))), make("div", { class: "foot" }, button("Invite somebody", () => invite(lstRoles), "primary"))),
+      managers(lstManagers),
       card("What each list allows", "Your own lists are made in the app, under Remote control.", ...dicAll.roles.map((dicRole) => line(dicRole.name, dicRole.rights.join(", ")))),
     );
   }

@@ -1,8 +1,7 @@
-"""How this app looks and behaves, and the servers it looks after."""
+"""How this app looks and behaves."""
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -10,13 +9,12 @@ from PySide6.QtCore import QRectF, QStandardPaths, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPainter
 from PySide6.QtWidgets import QColorDialog, QFileDialog
 
-from ...core import autostart, desktop, pieces, report
+from ...core import autostart, desktop, report
 from ...core.layout import MAC, SYSTEM, WINDOWS
-from ...core.paths import AppPaths, clean_profile, profiles
 from .. import sky, theme
 from ..forms import Form
 from ..looks import OWN, Gallery, Swatches, paint_scene, paint_theme
-from ..widgets import Ask, Card, Group, Line, Page, Switch, button, label
+from ..widgets import Card, Group, Line, Page, Switch, button
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -83,19 +81,6 @@ class Choices(Page):
         )
         self.add(pnlBehave)
         self.add(self._places())
-
-        pnlOthers = Group("More servers", "Each extra server opens in its own window, with its own settings.")
-        strHere = self.objEngine.objPaths.strProfile
-        lstNames = [strName for strName in ["", *profiles()] if strName != strHere]
-        for strName in lstNames:
-            layLine = pnlOthers.add_row(
-                label(strName or "The first server"),
-                button("Open", lambda strName=strName: self._open(strName)),
-                blnJoined=False,
-            )
-            layLine.setStretch(0, 1)
-        pnlOthers.add_row(button("Add a server", self._add), 1, blnJoined=False)
-        self.add(pnlOthers)
 
         pnlCare = Card("Help", "The report leaves out passwords, addresses and player IDs, so it is safe to share.")
         pnlCare.add_row(
@@ -212,23 +197,6 @@ class Choices(Page):
     def _menu(self, blnOn: bool) -> None:
         """Adds the app to the menu of the computer, or takes it out."""
         self.objBridge.attempt(lambda: desktop.set_in_menu(blnOn, self.objEngine.objPaths))
-
-    def _open(self, strName: str) -> None:
-        """Opens another copy of the app for one of the servers."""
-        subprocess.Popen(pieces.start_command(*(["--profile", strName] if strName else [])), close_fds=True)
-
-    def _add(self) -> None:
-        """Adds a server with its own settings and opens it."""
-        strName = Ask.words(self.frmWindow, "Add a server", "The name is only for you.", "Add", strHint="Hard mode")
-        if not strName:
-            return
-        strName = clean_profile(strName)
-        if not strName:
-            self.frmWindow.say("Use letters and numbers in the name.", "bad")
-            return
-        self.objBridge.attempt(lambda: AppPaths.default(strName).ensure())
-        self._open(strName)
-        self.frmWindow.forget_pages("choices")
 
     def _report(self) -> None:
         """Saves a problem report where the user wants it."""

@@ -163,6 +163,12 @@ FEATURES: tuple[Feature, ...] = (
         "site",
     ),
     Feature(
+        "servers",
+        "Several servers",
+        "Shows every server on one page, also those that other managers look after, and does one job for all of them.",
+        "servers",
+    ),
+    Feature(
         "app_updates",
         "App updates",
         "Looks for a new version when the app opens and once a day. It always asks first.",

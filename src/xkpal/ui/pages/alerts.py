@@ -32,6 +32,7 @@ KINDS = (
     (Kind.PLAYER_LEFT, "A player left"),
     (Kind.PLAYER_MODERATED, "A player was kicked or banned"),
     (Kind.THREAT, "A virus scanner warns about a file"),
+    (Kind.UNREACHABLE, "A linked server does not answer"),
 )
 
 

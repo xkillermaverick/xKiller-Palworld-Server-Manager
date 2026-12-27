@@ -55,17 +55,20 @@ Every job works on a copy and makes a backup first. All of it has been tried on 
 
 ## 5b. Many servers and linked managers
 
-Free for everybody, also for somebody with ten servers of their own. Today each server has its own window.
+Free for everybody, also for somebody with ten servers of their own. Each server still has its own window. Tried between two copies of the app on one computer, not yet between two real ones.
 
-- [ ] A Servers page with every server this app knows, on this computer and on others: state, players, speed, memory, version and what is planned next.
-- [ ] Pick one, several or all of them, then start, stop, restart, update, back up or send a message. Groups with names of your own.
-- [ ] Link two managers with a pair code. The connection is direct and encrypted, off until both sides agree, and either side can end it.
-- [ ] Permissions for each link: what the other manager may see and do here. Forcing a program to close, and folders, stay with the computer the server runs on.
-- [ ] Take turns: restarts and updates one after the other, or in groups, and the next one waits until the last one is back and healthy.
-- [ ] Shared bans and invited players, for the servers you choose.
-- [ ] Copy world settings, engine settings and mods from one server to others, showing the differences first. Names, ports and passwords stay as they are.
+- [x] A Servers page with every server this app knows, on this computer and on others: state, players, speed, memory and what is planned next.
+- [x] Pick one, several or all of them, then start, stop, restart, update, back up or send a message. Groups with names of your own.
+- [x] Link two managers with a code. The connection is direct and encrypted, off until both sides agree, and either side can end it.
+- [x] Permissions for each link: what the other manager may see and do here. Forcing a server to close is a right of its own, and folders stay with the computer the server runs on.
+- [x] Take turns: one after the other, or a few at a time, and the next one waits until the last one is back and answers.
+- [x] Shared bans, for the servers you choose.
+- [ ] Shared invited players, for the servers you choose.
+- [x] Copy world settings from one server to others, showing the differences first. Names, ports and passwords stay as they are.
+- [ ] Copy engine settings and mods the same way.
 - [ ] Keep backups on another linked computer, and move a world from one to another.
-- [ ] When a computer goes silent, the others say so. Starting its world somewhere else from the newest backup is a choice for the user, because two living copies of one world would drift apart.
+- [x] When a computer goes silent, the others say so.
+- [ ] Start the world of a silent computer somewhere else from the newest backup. A choice for the user, because two living copies of one world would drift apart.
 - [ ] One place for the alerts and the event log of all of them.
 - [ ] People with their own rights for each server, which hosting for others needs.
 
@@ -140,7 +143,7 @@ Events and schools
 - [x] Separate switches for looking, uploading and removing, a size limit, and programs and scripts refused unless the host allows them.
 - [x] Every part of the site has its own switch, starts off, and follows each person's permissions.
 - [x] Permission lists people make themselves: ready-made ones to start from (viewer, moderator, admin, owner), each right on or off, and own names for them. The same lists count for the site, the bots and chat commands.
-- [ ] App to app: this app on your own computer connects to this app on the server's computer, and then has full control, also of the program itself. Without the app over there, only what the game allows from outside is shown, and force-closing, files, installing and updating are hidden.
+- [x] App to app: this app on your own computer connects to this app on the server's computer, and then has full control, also of the program itself. Without the app over there, only what the game allows from outside is shown, and force-closing, files, installing and updating are hidden.
 - [x] The site's own name, picture, color, welcome words and landscape, which pages it has, and how strict it is.
 - [ ] More of your own: what the dashboard shows, and the wording of every message.
 - [x] Plug-ins that add pages to the site, with a guide and an example.
