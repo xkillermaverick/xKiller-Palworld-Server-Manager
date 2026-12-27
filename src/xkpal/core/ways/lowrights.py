@@ -9,6 +9,7 @@ It can still read what every program of this user can read. Someone who wants th
 from __future__ import annotations
 
 import ctypes
+import logging
 import os
 import subprocess
 from ctypes import POINTER, byref, sizeof
@@ -19,10 +20,14 @@ from ..layout import WINDOWS
 from ..process import Child, LaunchError
 from .base import WayError, ask, last_line
 
+logApp = logging.getLogger(__name__)
+
 _LOW, _ADMINS = "S-1-16-4096", "S-1-5-32-544"
 _TOKEN_RIGHTS = 0x0001 | 0x0002 | 0x0008 | 0x0080  # Give to a program, copy, read, and change its defaults.
 _DROP_PRIVILEGES = 0x1
-_INTEGRITY, _INTEGRITY_GROUP = 25, 0x20
+_USER, _DEFAULT_LIST, _INTEGRITY, _INTEGRITY_GROUP = 1, 6, 25, 0x20
+_LIST_AND_LABEL = 0x4 | 0x10
+_STATION_NAME, _SIGNED_IN = 2, "winsta0"
 _USE_HANDLES = 0x100
 _UNICODE_ENVIRONMENT = 0x400
 _STILL_ACTIVE, _WAIT_TIMEOUT, _FOREVER = 259, 258, 0xFFFFFFFF
@@ -32,6 +37,12 @@ class _SidAndAttributes(ctypes.Structure):
     """SID_AND_ATTRIBUTES: a group and what it counts for."""
 
     _fields_ = (("ptrSid", ctypes.c_void_p), ("intAttributes", ctypes.c_uint32))
+
+
+class _DefaultList(ctypes.Structure):
+    """TOKEN_DEFAULT_DACL: who may touch what the program makes, unless it says something else."""
+
+    _fields_ = (("ptrList", ctypes.c_void_p),)
 
 
 class _StartupInfo(ctypes.Structure):
@@ -87,7 +98,27 @@ def _libraries() -> tuple[Any, Any]:
         POINTER(ctypes.c_void_p),
     )
     objAdvapi32.SetTokenInformation.argtypes = (ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32)
+    objAdvapi32.GetTokenInformation.argtypes = (
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.c_uint32,
+        POINTER(ctypes.c_uint32),
+    )
     objAdvapi32.GetLengthSid.argtypes = (ctypes.c_void_p,)
+    objAdvapi32.ConvertSidToStringSidW.argtypes = (ctypes.c_void_p, POINTER(ctypes.c_void_p))
+    objAdvapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = (
+        ctypes.c_wchar_p,
+        ctypes.c_uint32,
+        POINTER(ctypes.c_void_p),
+        ctypes.c_void_p,
+    )
+    objAdvapi32.GetSecurityDescriptorDacl.argtypes = (
+        ctypes.c_void_p,
+        POINTER(ctypes.c_int),
+        POINTER(ctypes.c_void_p),
+        POINTER(ctypes.c_int),
+    )
     objAdvapi32.CreateProcessAsUserW.argtypes = (
         ctypes.c_void_p,
         ctypes.c_wchar_p,
@@ -169,6 +200,7 @@ class LowRights:
         objKernel32, objAdvapi32 = _libraries()
         ptrPass = _weak_pass(objKernel32, objAdvapi32)
         try:
+            _open_station(objKernel32, objAdvapi32, _user_of(objKernel32, objAdvapi32, ptrPass))
             return _start(objKernel32, objAdvapi32, ptrPass, lstCommand, pthFolder, {**os.environ, **dicExtra}, filOutput)
         finally:
             objKernel32.CloseHandle(ptrPass)
@@ -203,6 +235,7 @@ def _weak_pass(objKernel32: Any, objAdvapi32: Any) -> ctypes.c_void_p:
         objLevel = _SidAndAttributes(ptrLow, _INTEGRITY_GROUP)
         intSize = sizeof(objLevel) + objAdvapi32.GetLengthSid(ptrLow)
         _check(objAdvapi32.SetTokenInformation(ptrWeak, _INTEGRITY, byref(objLevel), intSize), "take the low level")
+        _own_things(objKernel32, objAdvapi32, ptrWeak)
         return ptrWeak
     except BaseException:
         if ptrWeak:
@@ -212,6 +245,85 @@ def _weak_pass(objKernel32: Any, objAdvapi32: Any) -> ctypes.c_void_p:
         objKernel32.CloseHandle(ptrMine)
         for ptrSid in (ptrAdmins, ptrLow):
             objKernel32.LocalFree(ptrSid)
+
+
+def _user_of(objKernel32: Any, objAdvapi32: Any, ptrPass: ctypes.c_void_p) -> str:
+    """The user a pass belongs to, in the form Windows writes in its rules."""
+    intSize = ctypes.c_uint32()
+    objAdvapi32.GetTokenInformation(ptrPass, _USER, None, 0, byref(intSize))
+    bytUser = ctypes.create_string_buffer(intSize.value)
+    _check(objAdvapi32.GetTokenInformation(ptrPass, _USER, bytUser, intSize, byref(intSize)), "find its own user")
+    ptrText = ctypes.c_void_p()
+    ptrSid = _SidAndAttributes.from_buffer(bytUser).ptrSid
+    _check(objAdvapi32.ConvertSidToStringSidW(ptrSid, byref(ptrText)), "read its own user")
+    try:
+        return ctypes.wstring_at(ptrText.value or 0)
+    finally:
+        objKernel32.LocalFree(ptrText)
+
+
+def _rules(objAdvapi32: Any, strRules: str) -> ctypes.c_void_p:
+    """Turns rules in Windows' short form into what its functions take. Free it with LocalFree."""
+    ptrRules = ctypes.c_void_p()
+    fncTurn = objAdvapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW
+    _check(fncTurn(strRules, 1, byref(ptrRules), None), "write the rules")
+    return ptrRules
+
+
+def _own_things(objKernel32: Any, objAdvapi32: Any, ptrPass: ctypes.c_void_p) -> None:
+    """Lets the program use what it makes itself.
+
+    An administrator's programs make things for the group of administrators. The weak pass is not in that group any
+    more, so without this the program would lock itself out, and Windows would end it before its first line.
+    """
+    ptrRules = _rules(objAdvapi32, f"D:(A;;GA;;;SY)(A;;GA;;;{_user_of(objKernel32, objAdvapi32, ptrPass)})")
+    try:
+        objList, intThere, intNormal = _DefaultList(), ctypes.c_int(), ctypes.c_int()
+        ptrList = ctypes.c_void_p()
+        _check(
+            objAdvapi32.GetSecurityDescriptorDacl(ptrRules, byref(intThere), byref(ptrList), byref(intNormal)),
+            "read the rules",
+        )
+        objList.ptrList = ptrList
+        _check(
+            objAdvapi32.SetTokenInformation(ptrPass, _DEFAULT_LIST, byref(objList), sizeof(objList)), "keep its own things"
+        )
+    finally:
+        objKernel32.LocalFree(ptrRules)
+
+
+def _open_station(objKernel32: Any, objAdvapi32: Any, strUser: str) -> None:
+    """Lets the program into the place where windows live, when nobody is signed in there.
+
+    Every program needs that place to start, even one without windows. For someone who sits at the computer it is open
+    to weak programs already. The one of a Windows service is not.
+    """
+    objUser32: Any = ctypes.WinDLL("user32", use_last_error=True)  # type: ignore[attr-defined]
+    objUser32.GetProcessWindowStation.restype = objUser32.GetThreadDesktop.restype = ctypes.c_void_p
+    objUser32.GetUserObjectInformationW.argtypes = (
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.c_uint32,
+        POINTER(ctypes.c_uint32),
+    )
+    objUser32.SetUserObjectSecurity.argtypes = (ctypes.c_void_p, POINTER(ctypes.c_uint32), ctypes.c_void_p)
+    ptrStation, ptrDesktop = (
+        objUser32.GetProcessWindowStation(),
+        objUser32.GetThreadDesktop(objKernel32.GetCurrentThreadId()),
+    )
+    strName, intSize = ctypes.create_unicode_buffer(256), ctypes.c_uint32()
+    objUser32.GetUserObjectInformationW(ptrStation, _STATION_NAME, strName, sizeof(strName), byref(intSize))
+    if strName.value.lower() == _SIGNED_IN:
+        return
+    ptrRules = _rules(objAdvapi32, f"D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;{strUser})S:(ML;;NW;;;LW)")
+    try:
+        for ptrPlace in (ptrStation, ptrDesktop):
+            if not objUser32.SetUserObjectSecurity(ptrPlace, byref(ctypes.c_uint32(_LIST_AND_LABEL)), ptrRules):
+                strWords = ctypes.FormatError(ctypes.get_last_error()).strip()  # type: ignore[attr-defined]
+                logApp.warning("The place for windows (%s) was not opened for the sandbox: %s", strName.value, strWords)
+    finally:
+        objKernel32.LocalFree(ptrRules)
 
 
 def _start(

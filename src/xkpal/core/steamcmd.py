@@ -92,10 +92,16 @@ class SteamCmd:
         _end_tree(prcSteam)
 
     def _run(
-        self, lstArguments: list[str], objTask: Task, fncLine: Line, dblIdleTimeout: float = 900
+        self,
+        lstArguments: list[str],
+        objTask: Task,
+        fncLine: Line,
+        dblIdleTimeout: float = 900,
+        *,
+        lstCommand: list[str] | None = None,
     ) -> tuple[int, list[str]]:
-        """Runs SteamCMD and passes on what it says. Ends it when it has been silent too long."""
-        lstCommand = self._command(lstArguments)
+        """Runs SteamCMD, or another command, and passes on what it says. Ends it when it has been silent too long."""
+        lstCommand = lstCommand or self._command(lstArguments)
         intFlags = subprocess.CREATE_NO_WINDOW if WINDOWS else 0
         try:
             prcSteam = subprocess.Popen(
@@ -152,9 +158,7 @@ class SteamCmd:
         """
         self.ensure(objTask)
         pthServer = objLayout.pthRoot
-        pthServer.mkdir(parents=True, exist_ok=True)
-        if not objLayout.installed and shutil.disk_usage(pthServer).free < MINIMUM_FREE:
-            raise SteamError(f"The server needs about 8 GB of free space, and {pthServer.anchor or pthServer} has less.")
+        check_space(objLayout)
         lstArguments = [] if objLayout.blnWindows == WINDOWS and CAN_HOST else other_system(objLayout.blnWindows)
         lstArguments += ["+force_install_dir", str(pthServer), "+login", "anonymous", "+app_update", str(SERVER_APP)]
         if blnValidate:
@@ -205,6 +209,14 @@ class SteamCmd:
             if strBuild := public_build("\n".join(lstLines)):
                 return strBuild
         return ""
+
+
+def check_space(objLayout: ServerLayout) -> None:
+    """Makes the server's folder, and stops when a new server would not fit on the disk."""
+    pthServer = objLayout.pthRoot
+    pthServer.mkdir(parents=True, exist_ok=True)
+    if not objLayout.installed and shutil.disk_usage(pthServer).free < MINIMUM_FREE:
+        raise SteamError(f"The server needs about 8 GB of free space, and {pthServer.anchor or pthServer} has less.")
 
 
 def other_system(blnWindows: bool) -> list[str]:

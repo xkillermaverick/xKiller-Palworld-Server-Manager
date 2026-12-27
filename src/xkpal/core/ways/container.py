@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 from collections.abc import Callable
@@ -20,17 +21,20 @@ from pathlib import Path, PurePosixPath
 import psutil
 
 from .. import packages
-from ..layout import LINUX, MAC, WINDOWS, ServerLayout
+from ..download import DownloadError, fetch_json
+from ..files import write_atomic
+from ..layout import LINUX, MAC, SERVER_APP, WINDOWS, ServerLayout
 from ..process import ServerProcess, Usage, build_arguments
 from ..programs import ProgramError, run_long
 from ..settings import LaunchSettings, WaySettings
-from ..steamcmd import SteamCmd, SteamError
+from ..steamcmd import SteamCmd, SteamError, check_space
 from ..tasks import Task
-from .base import WayError, ask, last_line, program
+from .base import WayError, arm, ask, last_line, program
 
 IMAGE = "docker.io/thijsvanloef/palworld-server-docker:latest"
 IMAGE_PAGE = "https://github.com/thijsvanloef/palworld-server-docker"
 INSIDE = "/palworld"
+BUILD_LIST = f"https://api.steamcmd.net/v1/info/{SERVER_APP}"
 TOOLS = ("docker", "podman")
 _PLACES = {
     "docker": (
@@ -390,6 +394,20 @@ class ContainerServer(ServerProcess):
         return [*lstCommand[:intAt], *lstMore, *lstCommand[intAt:]], {}
 
 
+# Slower and exact, instead of fast with crashes now and then. These are the ones people with ARM servers settled on.
+_TRANSLATOR = " ".join(
+    f"BOX64_DYNAREC_{strName}={intValue}"
+    for strName, intValue in {
+        "BIGBLOCK": 0,
+        "SAFEFLAGS": 2,
+        "STRONGMEM": 3,
+        "FASTROUND": 0,
+        "FASTNAN": 0,
+        "X87DOUBLE": 1,
+    }.items()
+)
+
+
 def _start_line(strGame: str) -> str:
     """The start inside the container. On ARM processors a translator runs the server, as in the image's own script."""
     strLibrary = f"{_STEAM_INSIDE}/linux64"
@@ -398,7 +416,7 @@ def _start_line(strGame: str) -> str:
         f'ln -sf {strLibrary}/steamclient.so "$HOME/.steam/sdk64/steamclient.so" 2>/dev/null; '
         f"export LD_LIBRARY_PATH={strLibrary}; "
         "if command -v box64 >/dev/null 2>&1; then "
-        f'export BOX64_LD_PRELOAD="$XK_LD_PRELOAD"; exec box64 {strGame} "$@"; fi; '
+        f'export {_TRANSLATOR} BOX64_LD_PRELOAD="$XK_LD_PRELOAD"; exec box64 {strGame} "$@"; fi; '
         f'if [ -n "$XK_LD_PRELOAD" ]; then export LD_PRELOAD="$XK_LD_PRELOAD"; fi; exec {strGame} "$@"'
     )
 
@@ -426,7 +444,11 @@ def fetch_image(objTool: Tool, strImage: str, objTask: Task) -> None:
 
 
 class SteamInside(SteamCmd):
-    """Valve's tool from the image, for computers it does not run on by itself: a Mac, or Linux on an ARM processor."""
+    """The download tool from the image, for computers Valve's own does not run on: a Mac, or an ARM processor.
+
+    On a normal processor that is SteamCMD. On ARM it is DepotDownloader, because SteamCMD stops halfway in the
+    translator there. The image's own scripts do the same.
+    """
 
     objServer: ContainerServer | None = None
 
@@ -440,35 +462,105 @@ class SteamInside(SteamCmd):
 
     def _command(self, lstArguments: list[str]) -> list[str]:
         """Starts the tool with the server's folder shared."""
-        objServer = self.objServer
-        if objServer is None or objServer.objTool is None:
-            raise SteamError("The newest version can be looked up after the server is installed.")
+        strRoot = str(self._server().objLayout.pthRoot)
         intUser, intGroup = (os.getuid(), os.getgid()) if not WINDOWS else (1000, 1000)
-        strRoot = str(objServer.objLayout.pthRoot)
-        lstMe = ["--userns=keep-id", "--user", "0:0"] if objServer.objTool.blnPodman and objServer.objTool.own_user else []
+        objTool = self._tool()
+        lstMe = ["--userns=keep-id", "--user", "0:0"] if objTool.blnPodman and objTool.own_user else []
+        return self._inside(
+            [f"--env=PUID={intUser or 1000}", f"--env=PGID={intGroup or 1000}", *lstMe],
+            [
+                "/bin/sh",
+                "-c",
+                f'export LD_LIBRARY_PATH={_STEAM_INSIDE}/linux64; exec {_STEAM_INSIDE}/steamcmd.sh "$@"',
+                "steamcmd",
+                *[INSIDE if strWord == strRoot else strWord for strWord in lstArguments],
+            ],
+        )
+
+    def _server(self) -> ContainerServer:
+        """The server this downloads for."""
+        if self.objServer is None:
+            raise SteamError("The newest version can be looked up after the server is installed.")
+        return self.objServer
+
+    def _tool(self) -> Tool:
+        """The program for containers."""
+        objTool = self._server().objTool
+        if objTool is None:
+            raise SteamError(self._server().problem())
+        return objTool
+
+    def _inside(self, lstOptions: list[str], lstWords: list[str]) -> list[str]:
+        """A command that runs something in the image and is gone afterwards."""
+        objServer, objTool = self._server(), self._tool()
         return [
-            objServer.objTool.strProgram,
+            objTool.strProgram,
             "run",
             "--rm",
-            *objServer.objTool.tidier(),
+            *objTool.tidier(),
             f"--name={objServer.strName}-steam",
-            f"--volume={strRoot}:{INSIDE}",
-            f"--env=PUID={intUser or 1000}",
-            f"--env=PGID={intGroup or 1000}",
-            *lstMe,
+            f"--volume={objServer.objLayout.pthRoot}:{INSIDE}",
+            *lstOptions,
             objServer.strImage,
-            "/bin/sh",
-            "-c",
-            f'export LD_LIBRARY_PATH={_STEAM_INSIDE}/linux64; exec {_STEAM_INSIDE}/steamcmd.sh "$@"',
-            "steamcmd",
-            *[INSIDE if strWord == strRoot else strWord for strWord in lstArguments],
+            *lstWords,
         ]
+
+    def install(
+        self, objLayout: ServerLayout, objTask: Task, fncLine: Callable[[str], None], *, blnValidate: bool = True
+    ) -> None:
+        """Installs or updates the server with the tool that works on this processor."""
+        if not arm():
+            super().install(objLayout, objTask, fncLine, blnValidate=blnValidate)
+            return
+        check_space(objLayout)
+        strBuild = self._newest_build()
+
+        def follow(strText: str) -> None:
+            """Turns lines like "12.34% /palworld/file" into a percentage."""
+            if mchFound := re.match(r"([\d.]+)%\s", strText):
+                objTask.update("Downloading the server", min(float(mchFound[1]), 100.0))
+            else:
+                fncLine(strText)
+
+        lstWords = ["-app", str(SERVER_APP), "-os", "linux", "-osarch", "64", "-dir", INSIDE, "-validate"]
+        objTask.update("Asking Steam for the files")
+        lstOptions = ["--env=HOME=/tmp", *self._tool().as_me(), "--entrypoint=DepotDownloader"]
+        intCode, lstLines = self._run(lstWords, objTask, follow, lstCommand=self._inside(lstOptions, lstWords))
+        if intCode or not objLayout.installed:
+            raise SteamError(f"The download did not finish: {lstLines[-1] if lstLines else f'exit code {intCode}'}")
+        shutil.rmtree(objLayout.pthRoot / ".DepotDownloader", ignore_errors=True)
+        _write_record(objLayout, strBuild)
+
+    def latest_build(self, objTask: Task) -> str:
+        """Asks Steam for the newest build number."""
+        return self._newest_build() if arm() else super().latest_build(objTask)
+
+    @staticmethod
+    def _newest_build() -> str:
+        """The newest build, from a website that passes on Steam's own answer. Nothing when it cannot be reached."""
+        try:
+            varAnswer = fetch_json(BUILD_LIST, dblTimeout=20)
+            strBuild = str(varAnswer["data"][str(SERVER_APP)]["depots"]["branches"]["public"]["buildid"])
+        except (DownloadError, LookupError, TypeError):
+            return ""
+        return strBuild if strBuild.isdecimal() else ""
 
     def _end(self, prcSteam: subprocess.Popen[bytes]) -> None:
         """Ends the container too, because it would go on without the tool that started it."""
         if self.objServer is not None and self.objServer.objTool is not None:
             self.objServer.objTool.ask("rm", "--force", f"{self.objServer.strName}-steam", dblLimit=60)
         super()._end(prcSteam)
+
+
+def _write_record(objLayout: ServerLayout, strBuild: str) -> None:
+    """Writes down which build is installed, where SteamCMD would. DepotDownloader does not do that."""
+    pthRecord = objLayout.pthRoot / "steamapps" / f"appmanifest_{SERVER_APP}.acf"
+    pthRecord.parent.mkdir(parents=True, exist_ok=True)
+    dicFacts = {"appid": SERVER_APP, "name": "Palworld Dedicated Server", "StateFlags": 4, "installdir": "PalServer"}
+    if strBuild:
+        dicFacts["buildid"] = strBuild
+    strFacts = "".join(f'\t"{strName}"\t\t"{varValue}"\n' for strName, varValue in dicFacts.items())
+    write_atomic(pthRecord, f'"AppState"\n{{\n{strFacts}}}\n'.encode())
 
 
 def tidy_name(strName: str) -> str:

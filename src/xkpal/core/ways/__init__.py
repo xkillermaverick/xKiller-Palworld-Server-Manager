@@ -6,14 +6,13 @@ whatever runs the server. Each way is a ``ServerProcess`` that changes only what
 
 from __future__ import annotations
 
-import platform
 from pathlib import Path
 
 from ..layout import CAN_HOST, LINUX, MAC, WINDOWS, ServerLayout
 from ..process import ServerProcess
 from ..settings import WaySettings
 from ..steamcmd import SteamCmd
-from .base import WayError
+from .base import WayError, arm
 from .choices import WAYS, Way
 from .keeper import Keeper, Phase
 from .kept import KeptServer, keeper
@@ -24,6 +23,7 @@ __all__ = [
     "Phase",
     "Way",
     "WayError",
+    "arm",
     "can_host",
     "guess",
     "keeper",
@@ -99,8 +99,3 @@ def guess(pthRoot: Path, objWay: WaySettings) -> str:
     if (WINDOWS or MAC) and ServerLayout(pthRoot, False).installed:
         return "container"
     return "direct" if ServerLayout(pthRoot).installed else ""
-
-
-def arm() -> bool:
-    """Says if this computer has an ARM processor, on which the server only runs through a translator."""
-    return platform.machine().lower() in ("arm64", "aarch64")

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import shlex
 import subprocess
 import time
@@ -26,6 +27,9 @@ from .signals import ask_to_close
 if TYPE_CHECKING:
     from .steamcmd import SteamCmd
     from .tasks import Task
+
+
+_DRIVE = re.compile(r"^([a-zA-Z]):[\\/]")
 
 
 class LaunchError(RuntimeError):
@@ -143,9 +147,9 @@ class ServerProcess:
         strRoot = os.path.normcase(str(_resolve(self.objLayout.pthRoot)))
         lstFound: list[psutil.Process] = []
         for prcServer in psutil.process_iter(["name"]):
-            if not (prcServer.info["name"] or "").lower().startswith("palserver-"):
-                continue
             with contextlib.suppress(psutil.Error, OSError, IndexError):
+                if not self._name_of(prcServer).lower().startswith("palserver-"):
+                    continue
                 if self._program_of(prcServer).startswith(strRoot + os.sep) and prcServer.status() != psutil.STATUS_ZOMBIE:
                     lstFound.append(prcServer)
         if lstFound:
@@ -188,14 +192,31 @@ class ServerProcess:
         """The command and the extra environment that really start the server."""
         return lstCommand, dicExtra
 
+    def _name_of(self, prcServer: psutil.Process) -> str:
+        """The name of the program a process runs. Quick, because every process is asked."""
+        if self.objLayout.blnWindows and not WINDOWS:
+            # In Wine the server names its process after its first thread, so only the command line still tells.
+            return prcServer.cmdline()[0].replace("\\", "/").rpartition("/")[2]
+        return prcServer.info["name"] or ""
+
     def _program_of(self, prcServer: psutil.Process) -> str:
         """Where the program of a process is, in the form that paths are compared in."""
+        if self.objLayout.blnWindows and not WINDOWS:
+            # Wine shows itself as the program, so the server is known by what it was started with.
+            strProgram = prcServer.cmdline()[0]
+            if mchDrive := _DRIVE.match(strProgram):
+                strProgram = str(self._drive(mchDrive[1].lower()) / strProgram[mchDrive.end() :].replace("\\", "/"))
+            return os.path.normcase(os.path.realpath(strProgram))
         try:
             strProgram = prcServer.exe()
         except psutil.AccessDenied:
             strProgram = ""
         # The program of another user cannot be looked up, but what it was started with can.
         return os.path.normcase(str(_resolve(Path(strProgram or prcServer.cmdline()[0]))))
+
+    def _drive(self, _strLetter: str) -> Path:
+        """Where a drive of Wine is on this computer. Drive Z is the whole disk in every Wine."""
+        return Path("/")
 
     # The same for every way
 

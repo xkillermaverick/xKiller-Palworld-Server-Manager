@@ -10,6 +10,7 @@ import time
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -20,6 +21,7 @@ from xkpal.core import ways
 from xkpal.core.layout import LINUX, WINDOWS, ServerLayout, carry_settings
 from xkpal.core.process import LaunchError
 from xkpal.core.settings import LaunchSettings, WaySettings
+from xkpal.core.tasks import Task
 from xkpal.core.ways import container, kept, panels, sandbox, services, wine
 from xkpal.core.ways.keeper import Phase
 
@@ -198,6 +200,37 @@ def test_a_container_of_somebody_else(bench: Bench) -> None:
         container.Tool(shutil.which(strTool) or strTool).ask("rm", "--force", strName, dblLimit=60)
 
 
+@objOnLinux
+def test_an_arm_processor_downloads_with_the_other_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """SteamCMD stops halfway in the translator, so DepotDownloader gets the files and the build is written down."""
+    pthRoot = tmp_path / "server"
+    objLayout = ServerLayout(pthRoot, False)
+    objServer = container.ContainerServer(objLayout, tmp_path / "logs", WaySettings(strWay="container"))
+    objServer.objTool = container.Tool("/usr/bin/podman")
+    monkeypatch.setattr(container, "arm", lambda: True)
+    monkeypatch.setattr(container, "check_space", lambda _objLayout: pthRoot.mkdir())
+    monkeypatch.setattr(container.Tool, "ask", lambda *_tupRest, **_dicRest: (0, ""))
+    dicAnswer = {"data": {"2394010": {"depots": {"branches": {"public": {"buildid": "123"}}}}}}
+    monkeypatch.setattr(container, "fetch_json", lambda *_tupRest, **_dicRest: dicAnswer)
+    objSteam, lstAsked, lstShares = container.SteamInside(tmp_path), [], []
+    pthProgram = objLayout.console_binary
+
+    def inside(lstOptions: list[str], lstWords: list[str]) -> list[str]:
+        """Does what the tool in the image would do."""
+        lstAsked.extend([*lstOptions, *lstWords])
+        strWork = f"mkdir -p {pthProgram.parent}; touch {pthProgram} {pthRoot}/PalServer.sh; echo ' 50.00% /palworld/a'"
+        return ["/bin/sh", "-c", strWork.replace("' 50", "'50")]
+
+    monkeypatch.setattr(objSteam, "_inside", inside)
+    objTask = Task("Install")
+    monkeypatch.setattr(objTask, "update", lambda _strText, dblShare=None: lstShares.append(dblShare))
+    objSteam.objServer = objServer
+    objSteam.install(objLayout, objTask, lambda _strText: None)
+    assert "--entrypoint=DepotDownloader" in lstAsked
+    assert 50.0 in lstShares
+    assert objLayout.installed_build() == objSteam.latest_build(objTask) == "123"
+
+
 # The sandbox
 
 
@@ -263,24 +296,22 @@ def test_few_rights_on_windows(tmp_path: Path) -> None:
 
 
 @objOnLinux
-def test_how_a_server_in_wine_is_recognized(tmp_path: Path) -> None:
-    """Wine writes paths in the way of Windows. The app still knows which folder a server belongs to."""
+def test_how_a_server_in_wine_is_recognized(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Wine writes paths in the way of Windows, and names the process after a thread. The app still finds its server."""
 
-    class Process:
-        """A process with only a command line."""
+    def process(strProgram: str) -> SimpleNamespace:
+        """A process that shows only what Wine lets it show."""
+        return SimpleNamespace(info={"name": "GameThread"}, cmdline=lambda: [strProgram, "Pal"], status=lambda: "running")
 
-        def __init__(self, strProgram: str) -> None:
-            """Remembers what it was started with."""
-            self.strProgram = strProgram
-
-        def cmdline(self) -> list[str]:
-            """The command line."""
-            return [self.strProgram, "Pal"]
-
-    objServer = wine.WineServer(ServerLayout(tmp_path, True), tmp_path / "logs", WaySettings(strWay="wine"), tmp_path)
-    strWanted = str(objServer.objLayout.console_binary.resolve())
+    objLayout, objWay = ServerLayout(tmp_path / "server", True), WaySettings(strWay="wine")
+    strWanted = str(objLayout.console_binary)
+    prcOther = process("Z:\\other\\PalServer-Win64-Shipping-Cmd.exe")
     for strProgram in (strWanted, "Z:" + strWanted.replace("/", "\\")):
-        assert objServer._program_of(Process(strProgram)) == strWanted
+        prcWine = process(strProgram)
+        monkeypatch.setattr("psutil.process_iter", lambda _lstWanted, prcWine=prcWine: [prcOther, prcWine])
+        monkeypatch.setattr("xkpal.core.process._memory", lambda _prcServer: 1)
+        objServer = wine.WineServer(objLayout, tmp_path / "logs", objWay, tmp_path)
+        assert objServer.find() is prcWine
 
 
 @objOnLinux

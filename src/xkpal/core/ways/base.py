@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -17,6 +18,11 @@ _COLORS = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]")
 
 class WayError(LaunchError):
     """The server cannot run this way, in words the user can read."""
+
+
+def arm() -> bool:
+    """Says if this computer has an ARM processor, on which the server only runs through a translator."""
+    return platform.machine().lower() in ("arm64", "aarch64")
 
 
 def program(strName: str, *tupPlaces: str) -> str:

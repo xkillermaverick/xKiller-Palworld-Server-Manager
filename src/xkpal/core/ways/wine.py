@@ -7,13 +7,10 @@ from __future__ import annotations
 
 import contextlib
 import os
-import re
 import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-
-import psutil
 
 from ..layout import MAC, WINDOWS, ServerLayout
 from ..process import ServerProcess
@@ -36,7 +33,6 @@ _STEAM_PLACES = (
     "~/.var/app/com.valvesoftware.Steam/data/Steam",
     "/usr/share/steam",
 )
-_DRIVE = re.compile(r"^([a-zA-Z]):[\\/]")
 # Mods for Windows come as a changed copy of one of these files, which Wine would otherwise not look at.
 _OVERRIDES = "mscoree,mshtml=d;dwmapi,d3d9,winmm,version,dsound=n,b"
 _READY = "ready.txt"
@@ -145,16 +141,9 @@ class WineServer(ServerProcess):
         """Puts Wine in front of the command."""
         return [self.strWine, *lstCommand], {**dicExtra, **self.environment()}
 
-    def _program_of(self, prcServer: psutil.Process) -> str:
-        """Wine shows itself as the program, so the server is known by what it was started with."""
-        strProgram = prcServer.cmdline()[0]
-        if mchDrive := _DRIVE.match(strProgram):
-            strRest = strProgram[mchDrive.end() :].replace("\\", "/")
-            # Drive Z is this computer's own disk in every Wine.
-            pthDrive = self.pthPrefix / "dosdevices" / f"{mchDrive[1].lower()}:"
-            pthRoot = Path("/") if mchDrive[1].lower() == "z" else pthDrive
-            strProgram = str(pthRoot / strRest)
-        return os.path.normcase(os.path.realpath(strProgram))
+    def _drive(self, strLetter: str) -> Path:
+        """Where this Wine keeps one of its drives."""
+        return super()._drive(strLetter) if strLetter == "z" else self.pthPrefix / "dosdevices" / f"{strLetter}:"
 
     def kill(self) -> None:
         """Ends the server and what Wine started for it."""
