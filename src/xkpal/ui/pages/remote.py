@@ -22,140 +22,151 @@ CAN = (
 NEVER = ("Your admin password", "Players' addresses", "Folder names on this computer", "The settings file")
 
 
-def listed(title: str, icon: str, shade: str, items: tuple[str, ...]) -> QVBoxLayout:
-    column = QVBoxLayout()
-    column.setSpacing(9)
-    column.addWidget(label(title, "name"))
-    for words in items:
-        line = row(Icon(icon, shade, 17), label(words), spacing=10)
-        line.setStretch(1, 1)
-        column.addLayout(line)
-    column.addStretch(1)
-    return column
+def listed(strTitle: str, strIcon: str, strShade: str, tupItems: tuple[str, ...]) -> QVBoxLayout:
+    """A short list with an icon before every line."""
+    layColumn = QVBoxLayout()
+    layColumn.setSpacing(9)
+    layColumn.addWidget(label(strTitle, "name"))
+    for strWords in tupItems:
+        layLine = row(Icon(strIcon, strShade, 17), label(strWords), intSpacing=10)
+        layLine.setStretch(1, 1)
+        layColumn.addLayout(layLine)
+    layColumn.addStretch(1)
+    return layColumn
 
 
 class Remote(Page):
-    def __init__(self, window: Window) -> None:
+    """The page for remote control from the website."""
+
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the page."""
         super().__init__(
             "Remote control",
             "Everything in this app is free and works without a key. A product key only lets your xKiller Clan account "
             "look after this server from the website.",
         )
-        self.window_, self.engine, self.bridge = window, window.engine, window.bridge
-        self.options = self.engine.settings.remote
+        self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
+        self.objOptions = self.objEngine.settings.objRemote
 
-        self.enter = Group(
+        self.pnlEnter = Group(
             "Connect with a product key", "Get a key from your account on the website. One key is for one computer."
         )
-        self.ended = label("", "warn")
-        self.enter.add(self.ended)
-        self.key = QLineEdit()
-        self.key.setPlaceholderText("Product key")
-        self.key.setAccessibleName("Product key")
-        self.key.setMaxLength(64)
-        self.key.textChanged.connect(lambda words: self.go.setEnabled(bool(words.strip())))
-        self.key.returnPressed.connect(self._activate)
-        self.go = button("Connect", self._activate, "primary")
-        self.go.setEnabled(False)
-        self.enter.add_row(self.key, self.go, joined=False)
-        self.add(self.enter)
+        self.lblEnded = label("", "warn")
+        self.pnlEnter.add(self.lblEnded)
+        self.txtKey = QLineEdit()
+        self.txtKey.setPlaceholderText("Product key")
+        self.txtKey.setAccessibleName("Product key")
+        self.txtKey.setMaxLength(64)
+        self.txtKey.textChanged.connect(lambda strWords: self.btnGo.setEnabled(bool(strWords.strip())))
+        self.txtKey.returnPressed.connect(self._activate)
+        self.btnGo = button("Connect", self._activate, "primary")
+        self.btnGo.setEnabled(False)
+        self.pnlEnter.add_row(self.txtKey, self.btnGo, blnJoined=False)
+        self.add(self.pnlEnter)
 
-        self.form = FeatureForm(self.bridge, "remote", lambda _on: self.refresh())
-        self.state = label("")
-        self.form.inside.add(self.state)
-        self.form.inside.number(
+        self.pnlForm = FeatureForm(self.objBridge, "remote", lambda _blnOn: self.refresh())
+        self.lblState = label("")
+        self.pnlForm.pnlInside.add(self.lblState)
+        self.pnlForm.pnlInside.number(
             "Warn players",
             "Used when the website stops, restarts or updates the server.",
-            self.options,
-            "warn_minutes",
+            self.objOptions,
+            "intWarnMinutes",
             "minutes before",
-            zero="No warning",
+            strZero="No warning",
         )
-        self.add(self.form)
+        self.add(self.pnlForm)
 
-        self.about = Section("What the website can see and do")
-        lists = Panel()
-        holder = QWidget()
-        across = QHBoxLayout(holder)
-        across.setSpacing(36)
-        across.addLayout(listed("It can", "check", "good", CAN), 3)
-        across.addLayout(listed("It never gets", "lock", "soft", NEVER), 2)
-        across.setContentsMargins(EDGE[0], EDGE[1] + 2, EDGE[2], EDGE[3] + 4)
-        lists.add(holder)
-        self.about.outer.addSpacing(6)
-        self.about.add(lists)
-        self.add(self.about)
-        self.leave = Card("Disconnect", "Takes the key off this computer, so it can be used on another one.")
-        self.leave.add_row(button("Disconnect", self._leave, "danger"), 1)
-        self.add(self.leave)
+        self.wgtAbout = Section("What the website can see and do")
+        pnlLists = Panel()
+        wgtHolder = QWidget()
+        layAcross = QHBoxLayout(wgtHolder)
+        layAcross.setSpacing(36)
+        layAcross.addLayout(listed("It can", "check", "good", CAN), 3)
+        layAcross.addLayout(listed("It never gets", "lock", "soft", NEVER), 2)
+        layAcross.setContentsMargins(EDGE[0], EDGE[1] + 2, EDGE[2], EDGE[3] + 4)
+        pnlLists.add(wgtHolder)
+        self.wgtAbout.layOuter.addSpacing(6)
+        self.wgtAbout.add(pnlLists)
+        self.add(self.wgtAbout)
+        self.pnlLeave = Card("Disconnect", "Takes the key off this computer, so it can be used on another one.")
+        self.pnlLeave.add_row(button("Disconnect", self._leave, "danger"), 1)
+        self.add(self.pnlLeave)
         self.finish()
 
     def refresh(self) -> None:
-        linked = bool(self.options.account)
-        self.enter.setVisible(not linked)
-        self.form.setVisible(linked)
-        self.leave.setVisible(linked)
-        self.ended.setText(self.options.ended)
-        self.ended.setVisible(bool(self.options.ended) and not linked)
-        on = bool(self.engine.settings.features.get("remote"))
-        if self.form.power.isChecked() != on:
-            self.form.power.blockSignals(True)
-            self.form.power.setChecked(on)
-            self.form.power.place = float(on)
-            self.form.power.blockSignals(False)
-            self.form.inside.setVisible(on)
-        runtime = self.engine.features.get("remote")
-        if runtime is not None and runtime.problem:
-            words, role = runtime.problem, "warn"
-        elif runtime is not None and runtime.connected:
-            words, role = f"Connected to the account {self.options.account}.", "good"
+        """Shows if this computer is connected, and to whose account."""
+        blnLinked = bool(self.objOptions.strAccount)
+        self.pnlEnter.setVisible(not blnLinked)
+        self.pnlForm.setVisible(blnLinked)
+        self.pnlLeave.setVisible(blnLinked)
+        self.lblEnded.setText(self.objOptions.strEnded)
+        self.lblEnded.setVisible(bool(self.objOptions.strEnded) and not blnLinked)
+        blnOn = bool(self.objEngine.settings.dicFeatures.get("remote"))
+        if self.pnlForm.chkPower.isChecked() != blnOn:
+            self.pnlForm.chkPower.blockSignals(True)
+            self.pnlForm.chkPower.setChecked(blnOn)
+            self.pnlForm.chkPower.dblPlace = float(blnOn)
+            self.pnlForm.chkPower.blockSignals(False)
+            self.pnlForm.pnlInside.setVisible(blnOn)
+        objRuntime = self.objEngine.objFeatures.get("remote")
+        if objRuntime is not None and objRuntime.strProblem:
+            strWords, strRole = objRuntime.strProblem, "warn"
+        elif objRuntime is not None and objRuntime.blnConnected:
+            strWords, strRole = f"Connected to the account {self.objOptions.strAccount}.", "good"
         else:
-            words, role = f"Connecting to the account {self.options.account}.", "soft"
-        self.state.setText(words)
-        set_role(self.state, role)
+            strWords, strRole = f"Connecting to the account {self.objOptions.strAccount}.", "soft"
+        self.lblState.setText(strWords)
+        set_role(self.lblState, strRole)
 
     def _activate(self) -> None:
+        """Sends the product key. It is wiped from the field at once and never kept."""
         from ...core.parts import remote
 
-        key = self.key.text().strip()
-        if not key:
+        strKey = self.txtKey.text().strip()
+        if not strKey:
             return
-        self.key.clear()
-        self.go.setEnabled(False)
-        self.bridge.run(lambda: remote.activate(self.engine, key), self._ask)
+        self.txtKey.clear()
+        self.btnGo.setEnabled(False)
+        self.objBridge.run(lambda: remote.activate(self.objEngine, strKey), self._ask)
 
-    def _ask(self, made) -> None:
+    def _ask(self, varMade) -> None:
+        """Asks if this account may control the server. Without a yes, nothing is sent."""
         from ...core.parts import remote
 
         if Ask.sure(
-            self.window_,
+            self.frmWindow,
             "Allow remote control?",
-            f"This key belongs to {made.account}. That person will be able to see this server and start, stop, restart, save, "
+            f"This key belongs to {varMade.strAccount}. That person will be able to see this server and start, stop, restart, save, "
             "update and back it up from the website, and send messages to its players. You can turn this off at any time.",
             "Allow",
         ):
-            self.bridge.run(lambda: remote.allow(self.engine, made), lambda _: self.refresh(), said="Remote control is on.")
+            self.objBridge.run(
+                lambda: remote.allow(self.objEngine, varMade), lambda _: self.refresh(), strSaid="Remote control is on."
+            )
         else:
-            self.bridge.run(lambda: remote.refuse(made), said="Nothing was sent, and remote control stays off.")
+            self.objBridge.run(lambda: remote.refuse(varMade), strSaid="Nothing was sent, and remote control stays off.")
 
     def _leave(self) -> None:
+        """Disconnects, after asking."""
         from ...core.parts import remote
 
         if not Ask.sure(
-            self.window_, "Disconnect from the website?", "You need a key to connect again.", "Disconnect", danger=True
+            self.frmWindow, "Disconnect from the website?", "You need a key to connect again.", "Disconnect", blnDanger=True
         ):
             return
 
-        def done(told: bool) -> None:
+        def done(blnTold: bool) -> None:
+            """Says if the website knows about it too."""
             self.refresh()
-            if told:
-                self.window_.say("Disconnected.", "good")
+            if blnTold:
+                self.frmWindow.say("Disconnected.", "good")
             else:
-                self.window_.say(
+                self.frmWindow.say(
                     "Disconnected here, but the website did not answer. Remove this computer on the website too.", "warn"
                 )
 
-        self.bridge.run(lambda: remote.disconnect(self.engine), done)
+        self.objBridge.run(lambda: remote.disconnect(self.objEngine), done)
 
 
 create = Remote

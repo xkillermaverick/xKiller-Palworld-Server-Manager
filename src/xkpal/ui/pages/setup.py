@@ -26,111 +26,130 @@ MAC_ONLY = (
 
 
 class Setup(Page):
-    def __init__(self, window: Window) -> None:
+    """The page for the very first start."""
+
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the page."""
         super().__init__("Set up your server", HOST if CAN_HOST else MAC_ONLY)
-        self.window_ = window
-        self.engine = window.engine
-        self.old = migrate.find_old_settings(program_folder())
-        self.banner = Banner()
-        self.add(self.banner)
-        if self.old is not None:
-            self.banner.show_for(
-                f"Settings from the old version of this app were found in {self.old[0]}.", ("Bring them over", self._import)
+        self.frmWindow = frmWindow
+        self.objEngine = frmWindow.objEngine
+        self.tupOld = migrate.find_old_settings(program_folder())
+        self.wgtBanner = Banner()
+        self.add(self.wgtBanner)
+        if self.tupOld is not None:
+            self.wgtBanner.show_for(
+                f"Settings from the old version of this app were found in {self.tupOld[0]}.",
+                ("Bring them over", self._import),
             )
 
         if CAN_HOST:
             self._add_local()
-        away = Section("Use a server on another computer", CONNECT_HELP)
-        away.add(Connect(window))
-        self.add(away)
+        wgtAway = Section("Use a server on another computer", CONNECT_HELP)
+        wgtAway.add(Connect(frmWindow))
+        self.add(wgtAway)
         self.finish()
 
     def _add_local(self) -> None:
-        extras = Card("Turn on while you are here", "Both can be changed later under Automation.")
-        self.extras: dict[str, QCheckBox] = {}
-        for feature_id in ("backups", "crash_restart"):
-            feature = BY_ID[feature_id]
-            box = QCheckBox(f"{feature.title}. {feature.help}")
-            box.setChecked(True)
-            self.extras[feature_id] = box
-            extras.add(box)
+        """The three ways to begin on this computer: found, chosen or new."""
+        pnlExtras = Card("Turn on while you are here", "Both can be changed later under Automation.")
+        self.dicExtras: dict[str, QCheckBox] = {}
+        for strFeatureId in ("backups", "crash_restart"):
+            objFeature = BY_ID[strFeatureId]
+            chkBox = QCheckBox(f"{objFeature.strTitle}. {objFeature.strHelp}")
+            chkBox.setChecked(True)
+            self.dicExtras[strFeatureId] = chkBox
+            pnlExtras.add(chkBox)
 
-        self.found = Group("Use a server on this computer")
-        self.places = self.found.add(label("Looking for servers.", "soft"))
-        self.add(self.found)
+        self.pnlFound = Group("Use a server on this computer")
+        self.wgtPlaces = self.pnlFound.add(label("Looking for servers.", "soft"))
+        self.add(self.pnlFound)
 
-        fresh = Card(
+        pnlFresh = Card(
             "Install a new server",
             "Needs about 5 GB. The app downloads Valve's SteamCMD and then the free Palworld server. No Steam account is needed.",
         )
-        fresh.add_row(button("Choose where to install", self._install, "primary"), 1)
-        self.add(fresh)
-        self.add(extras)
-        self.window_.bridge.run(find_installed_servers, self._show_found)
+        pnlFresh.add_row(button("Choose where to install", self._install, "primary"), 1)
+        self.add(pnlFresh)
+        self.add(pnlExtras)
+        self.frmWindow.objBridge.run(find_installed_servers, self._show_found)
 
-    def _show_found(self, folders: list[Path]) -> None:
-        self.places.setText("" if folders else "None was found in your Steam libraries.")
-        self.places.setVisible(not folders)
-        for folder in folders:
-            words = label(str(folder))
-            line = self.found.add_row(
-                words, button("Use this server", lambda folder=folder: self._use(folder), "primary"), joined=False
+    def _show_found(self, lstFolders: list[Path]) -> None:
+        """Shows the servers that were found in Steam."""
+        self.wgtPlaces.setText("" if lstFolders else "None was found in your Steam libraries.")
+        self.wgtPlaces.setVisible(not lstFolders)
+        for pthFolder in lstFolders:
+            lblWords = label(str(pthFolder))
+            layLine = self.pnlFound.add_row(
+                lblWords,
+                button("Use this server", lambda pthFolder=pthFolder: self._use(pthFolder), "primary"),
+                blnJoined=False,
             )
-            line.setStretch(0, 1)
-        self.found.add_row(button("Choose a folder", self._choose), 1, joined=False)
+            layLine.setStretch(0, 1)
+        self.pnlFound.add_row(button("Choose a folder", self._choose), 1, blnJoined=False)
 
     def _choose(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self.window_, f"Choose the folder with {PROGRAM} in it")
-        if folder:
-            self._use(Path(folder))
+        """Asks for the folder of a server."""
+        strFolder = QFileDialog.getExistingDirectory(self.frmWindow, f"Choose the folder with {PROGRAM} in it")
+        if strFolder:
+            self._use(Path(strFolder))
 
-    def _use(self, folder: Path) -> None:
-        for place in (folder, folder / "PalServer", folder / "steamapps" / "common" / "PalServer"):
-            if ServerLayout(place).installed:
+    def _use(self, pthFolder: Path) -> None:
+        """Uses a folder, and also understands the folder one or more levels up."""
+        for pthPlace in (pthFolder, pthFolder / "PalServer", pthFolder / "steamapps" / "common" / "PalServer"):
+            if ServerLayout(pthPlace).installed:
                 break
         else:
-            self.window_.say(f"There is no Palworld server in that folder. Choose the one with {PROGRAM} in it.", "bad")
+            self.frmWindow.say(f"There is no Palworld server in that folder. Choose the one with {PROGRAM} in it.", "bad")
             return
-        if self.window_.bridge.attempt(lambda: self.engine.use_server(place)):
+        if self.frmWindow.objBridge.attempt(lambda: self.objEngine.use_server(pthPlace)):
             self._finish()
 
     def _install(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self.window_, "Choose where to install the server")
-        if not folder:
+        """Asks for an empty folder and installs a new server in it."""
+        strFolder = QFileDialog.getExistingDirectory(self.frmWindow, "Choose where to install the server")
+        if not strFolder:
             return
-        target = Path(folder)
+        pthTarget = Path(strFolder)
         try:
-            if any(target.iterdir()):
-                target = target / "PalServer"
-        except OSError as error:
-            self.window_.say(f"That folder cannot be used: {error.strerror}", "bad")
+            if any(pthTarget.iterdir()):
+                pthTarget = pthTarget / "PalServer"
+        except OSError as excError:
+            self.frmWindow.say(f"That folder cannot be used: {excError.strerror}", "bad")
             return
         self._turn_on()
-        if self.window_.bridge.attempt(lambda: self.engine.install_server(target)):
-            self.window_.say(f"Installing in {target}. Progress is shown at the top.")
+        if self.frmWindow.objBridge.attempt(lambda: self.objEngine.install_server(pthTarget)):
+            self.frmWindow.say(f"Installing in {pthTarget}. Progress is shown at the top.")
 
     def _turn_on(self) -> None:
-        self.engine.settings.features.update({name: box.isChecked() for name, box in self.extras.items()})
-        self.engine.save_settings()
+        """Turns on the features that were checked."""
+        self.objEngine.settings.dicFeatures.update(
+            {strName: chkBox.isChecked() for strName, chkBox in self.dicExtras.items()}
+        )
+        self.objEngine.save_settings()
 
     def _finish(self) -> None:
+        """Opens the first page."""
         self._turn_on()
-        self.window_.reload()
+        self.frmWindow.reload()
 
     def _import(self) -> None:
-        assert self.old is not None
-        done = migrate.apply_old_settings(self.old[1], self.engine.settings, self.engine.secrets)
-        folder = self.engine.settings.server.folder
-        if folder and ServerLayout(Path(folder)).installed:
-            self.engine.use_server(Path(folder))
-        self.engine.save_settings()
-        self.banner.hide()
-        self.window_.say(f"Brought over: {', '.join(done)}." if done else "There was nothing in them to bring over.", "good")
-        self.window_.reload()
+        """Takes over the settings of version 1."""
+        assert self.tupOld is not None
+        lstDone = migrate.apply_old_settings(self.tupOld[1], self.objEngine.settings, self.objEngine.objSecrets)
+        strFolder = self.objEngine.settings.objServer.strFolder
+        if strFolder and ServerLayout(Path(strFolder)).installed:
+            self.objEngine.use_server(Path(strFolder))
+        self.objEngine.save_settings()
+        self.wgtBanner.hide()
+        self.frmWindow.say(
+            f"Brought over: {', '.join(lstDone)}." if lstDone else "There was nothing in them to bring over.", "good"
+        )
+        self.frmWindow.reload()
 
     def refresh(self) -> None:
-        if not self.window_.needs_setup and self.window_.latest.task is None:
-            self.window_.reload()
+        """Opens the first page once there is a server."""
+        if not self.frmWindow.needs_setup and self.frmWindow.objLatest.objTask is None:
+            self.frmWindow.reload()
 
 
 create = Setup

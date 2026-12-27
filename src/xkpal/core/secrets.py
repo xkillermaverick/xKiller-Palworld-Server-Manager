@@ -18,7 +18,7 @@ from pathlib import Path
 from . import vault
 from .files import read_json, write_json
 
-log = logging.getLogger(__name__)
+logApp = logging.getLogger(__name__)
 
 _ENTROPY = b"xKiller Palworld Server Manager"
 # Written in the file in place of a value that is in the password store. Never valid base64.
@@ -26,6 +26,8 @@ _ELSEWHERE = "@"
 
 
 class SecretError(RuntimeError):
+    """A password could not be encrypted or read."""
+
     pass
 
 
@@ -33,101 +35,115 @@ if sys.platform == "win32":
     from ctypes import wintypes
 
     class _Blob(ctypes.Structure):
+        """How Windows wants to be given bytes."""
+
         _fields_ = (("size", wintypes.DWORD), ("data", ctypes.POINTER(ctypes.c_char)))
 
-    _crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
-    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    _blob_pointer = ctypes.POINTER(_Blob)
-    for _name in ("CryptProtectData", "CryptUnprotectData"):
-        _function = getattr(_crypt32, _name)
-        _function.argtypes = (
-            _blob_pointer,
+    _objCrypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
+    _objKernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _typBlobPointer = ctypes.POINTER(_Blob)
+    for _strName in ("CryptProtectData", "CryptUnprotectData"):
+        _varFunction = getattr(_objCrypt32, _strName)
+        _varFunction.argtypes = (
+            _typBlobPointer,
             ctypes.c_void_p,
-            _blob_pointer,
+            _typBlobPointer,
             ctypes.c_void_p,
             ctypes.c_void_p,
             wintypes.DWORD,
-            _blob_pointer,
+            _typBlobPointer,
         )
-        _function.restype = wintypes.BOOL
-    _kernel32.LocalFree.argtypes = (ctypes.c_void_p,)
-    _kernel32.LocalFree.restype = ctypes.c_void_p
+        _varFunction.restype = wintypes.BOOL
+    _objKernel32.LocalFree.argtypes = (ctypes.c_void_p,)
+    _objKernel32.LocalFree.restype = ctypes.c_void_p
 
-    def _blob(data: bytes) -> tuple[_Blob, ctypes.Array[ctypes.c_char]]:
-        buffer = ctypes.create_string_buffer(data, len(data))
-        return _Blob(len(data), ctypes.cast(buffer, ctypes.POINTER(ctypes.c_char))), buffer
+    def _blob(bytData: bytes) -> tuple[_Blob, ctypes.Array[ctypes.c_char]]:
+        """Wraps bytes for Windows. The second value must be kept until Windows is done."""
+        objBuffer = ctypes.create_string_buffer(bytData, len(bytData))
+        return _Blob(len(bytData), ctypes.cast(objBuffer, ctypes.POINTER(ctypes.c_char))), objBuffer
 
-    def _transform(name: str, data: bytes) -> bytes:
-        source, keep_source = _blob(data)
-        entropy, keep_entropy = _blob(_ENTROPY)
-        output = _Blob()
-        no_prompt = 0x1
-        worked = getattr(_crypt32, name)(
-            ctypes.byref(source), None, ctypes.byref(entropy), None, None, no_prompt, ctypes.byref(output)
+    def _transform(strName: str, bytData: bytes) -> bytes:
+        """Lets Windows encrypt or decrypt for this user account only."""
+        objSource, objKeepSource = _blob(bytData)
+        objEntropy, objKeepEntropy = _blob(_ENTROPY)
+        objOutput = _Blob()
+        intNoPrompt = 0x1
+        varWorked = getattr(_objCrypt32, strName)(
+            ctypes.byref(objSource), None, ctypes.byref(objEntropy), None, None, intNoPrompt, ctypes.byref(objOutput)
         )
-        del keep_source, keep_entropy
-        if not worked:
+        del objKeepSource, objKeepEntropy
+        if not varWorked:
             raise SecretError(f"Windows could not process the secret (error {ctypes.get_last_error()}).")
         try:
-            return ctypes.string_at(output.data, output.size)
+            return ctypes.string_at(objOutput.data, objOutput.size)
         finally:
-            _kernel32.LocalFree(output.data)
+            _objKernel32.LocalFree(objOutput.data)
 
-    def _protect(data: bytes) -> bytes:
-        return _transform("CryptProtectData", data)
+    def _protect(bytData: bytes) -> bytes:
+        """Encrypts with the key of this Windows account."""
+        return _transform("CryptProtectData", bytData)
 
-    def _unprotect(data: bytes) -> bytes:
-        return _transform("CryptUnprotectData", data)
+    def _unprotect(bytData: bytes) -> bytes:
+        """Decrypts with the key of this Windows account."""
+        return _transform("CryptUnprotectData", bytData)
 
     ENCRYPTED = True
 else:
 
-    def _protect(data: bytes) -> bytes:
-        return data
+    def _protect(bytData: bytes) -> bytes:
+        """Without Windows there is no encryption here. The file is readable by this user only."""
+        return bytData
 
-    def _unprotect(data: bytes) -> bytes:
-        return data
+    def _unprotect(bytData: bytes) -> bytes:
+        """The other direction of the same."""
+        return bytData
 
     ENCRYPTED = False
 
 
 class SecretStore:
-    def __init__(self, path: Path) -> None:
-        self._path = path
-        self._lock = threading.Lock()
-        stored = read_json(path)
-        self._values: dict[str, str] = (
-            {str(key): str(value) for key, value in stored.items()} if isinstance(stored, dict) else {}
+    """Keeps the passwords, encrypted by the computer where that is possible."""
+
+    def __init__(self, pthLocation: Path) -> None:
+        """Reads the encrypted values. They are only decrypted when asked for."""
+        self._pthLocation = pthLocation
+        self._lckGuard = threading.Lock()
+        varStored = read_json(pthLocation)
+        self._dicValues: dict[str, str] = (
+            {str(strKey): str(varValue) for strKey, varValue in varStored.items()} if isinstance(varStored, dict) else {}
         )
 
-    def _place(self, name: str) -> str:
+    def _place(self, strName: str) -> str:
         """Extra servers have their own folder, so their secrets never mix."""
-        return f"{name} {hashlib.sha256(str(self._path).encode()).hexdigest()[:12]}"
+        return f"{strName} {hashlib.sha256(str(self._pthLocation).encode()).hexdigest()[:12]}"
 
-    def has(self, name: str) -> bool:
-        return name in self._values
+    def has(self, strName: str) -> bool:
+        """Says if there is a value, without reading it."""
+        return strName in self._dicValues
 
-    def get(self, name: str) -> str:
-        encoded = self._values.get(name)
-        if not encoded:
+    def get(self, strName: str) -> str:
+        """Reads one password, or nothing when this account cannot read it."""
+        strEncoded = self._dicValues.get(strName)
+        if not strEncoded:
             return ""
-        if encoded == _ELSEWHERE:
-            return vault.get(self._place(name))
+        if strEncoded == _ELSEWHERE:
+            return vault.get(self._place(strName))
         try:
-            return _unprotect(base64.b64decode(encoded)).decode("utf-8")
+            return _unprotect(base64.b64decode(strEncoded)).decode("utf-8")
         except (SecretError, ValueError):
-            log.warning("The saved value for %s cannot be read by this account", name)
+            logApp.warning("The saved value for %s cannot be read by this account", strName)
             return ""
 
-    def set(self, name: str, value: str) -> None:
-        with self._lock:
-            if self._values.get(name) == _ELSEWHERE and not value:
-                vault.forget(self._place(name))
-            if not value:
-                self._values.pop(name, None)
+    def set(self, strName: str, strValue: str) -> None:
+        """Keeps one password. An empty one is removed."""
+        with self._lckGuard:
+            if self._dicValues.get(strName) == _ELSEWHERE and not strValue:
+                vault.forget(self._place(strName))
+            if not strValue:
+                self._dicValues.pop(strName, None)
             elif not ENCRYPTED and vault.usable():
-                vault.put(self._place(name), value)
-                self._values[name] = _ELSEWHERE
+                vault.put(self._place(strName), strValue)
+                self._dicValues[strName] = _ELSEWHERE
             else:
-                self._values[name] = base64.b64encode(_protect(value.encode("utf-8"))).decode("ascii")
-            write_json(self._path, self._values, private=True)
+                self._dicValues[strName] = base64.b64encode(_protect(strValue.encode("utf-8"))).decode("ascii")
+            write_json(self._pthLocation, self._dicValues, blnPrivate=True)

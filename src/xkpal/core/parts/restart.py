@@ -10,72 +10,81 @@ from ..schedule import next_daily
 
 
 class ScheduledRestart(BaseRuntime):
-    def __init__(self, engine: Engine) -> None:
-        super().__init__(engine)
-        self.due_at: float | None = None
-        self._handled: float | None = None
-        self._holding = False
+    """Restarts the server at fixed times or after so many hours."""
 
-    def _next(self, now: float) -> float | None:
-        options = self.engine.settings.restart
-        started = self.engine.snapshot.started_at
-        if started is None:
+    def __init__(self, objEngine: Engine) -> None:
+        """Nothing is planned until the first look."""
+        super().__init__(objEngine)
+        self.dblDueAt: float | None = None
+        self._dblHandled: float | None = None
+        self._blnHolding = False
+
+    def _next(self, dblNow: float) -> float | None:
+        """The next planned restart."""
+        objOptions = self.objEngine.settings.objRestart
+        dblStarted = self.objEngine.objSnapshot.dblStartedAt
+        if dblStarted is None:
             return None
-        if options.mode == "interval":
-            step = options.every_hours * 3600
-            passed = int((now - started) // step) + 1
-            return started + passed * step
-        moment = next_daily(datetime.fromtimestamp(now), options.times, options.days)
-        return moment.timestamp() if moment else None
+        if objOptions.strMode == "interval":
+            dblStep = objOptions.dblEveryHours * 3600
+            intPassed = int((dblNow - dblStarted) // dblStep) + 1
+            return dblStarted + intPassed * dblStep
+        dtmMoment = next_daily(datetime.fromtimestamp(dblNow), objOptions.lstTimes, objOptions.lstDays)
+        return dtmMoment.timestamp() if dtmMoment else None
 
-    def _after(self, moment: float) -> float | None:
+    def _after(self, dblMoment: float) -> float | None:
         """The next one, shown while the current one is being carried out."""
-        options = self.engine.settings.restart
-        if options.mode == "interval":
-            return moment + options.every_hours * 3600
-        later = next_daily(datetime.fromtimestamp(moment) + timedelta(seconds=1), options.times, options.days)
-        return later.timestamp() if later else None
+        objOptions = self.objEngine.settings.objRestart
+        if objOptions.strMode == "interval":
+            return dblMoment + objOptions.dblEveryHours * 3600
+        dtmLater = next_daily(
+            datetime.fromtimestamp(dblMoment) + timedelta(seconds=1), objOptions.lstTimes, objOptions.lstDays
+        )
+        return dtmLater.timestamp() if dtmLater else None
 
-    def tick(self, now: float) -> None:
-        snapshot = self.engine.snapshot
-        if snapshot.started_at is None:
-            self.due_at = None
-            self._holding = False
+    def tick(self, dblNow: float) -> None:
+        """Restarts when it is time, or waits for an empty server if the user wants that."""
+        objSnapshot = self.objEngine.objSnapshot
+        if objSnapshot.dblStartedAt is None:
+            self.dblDueAt = None
+            self._blnHolding = False
             return
-        options = self.engine.settings.restart
-        online = snapshot.metrics.players if snapshot.metrics else 0
-        if self._holding:
-            self.due_at = now
-            if online == 0 and self._go(0):
-                self._holding = False
+        objOptions = self.objEngine.settings.objRestart
+        intOnline = objSnapshot.objMetrics.intPlayers if objSnapshot.objMetrics else 0
+        if self._blnHolding:
+            self.dblDueAt = dblNow
+            if intOnline == 0 and self._go(0):
+                self._blnHolding = False
             return
-        due = self._next(now)
-        if due is not None and due == self._handled:
-            self.due_at = self._after(due)
+        dblDue = self._next(dblNow)
+        if dblDue is not None and dblDue == self._dblHandled:
+            self.dblDueAt = self._after(dblDue)
             return
-        self.due_at = due
-        warn = options.warn_minutes * 60
-        if due is None or now < due - warn:
+        self.dblDueAt = dblDue
+        intWarn = objOptions.intWarnMinutes * 60
+        if dblDue is None or dblNow < dblDue - intWarn:
             return
-        if options.wait_until_empty and online:
-            self._handled = due
-            self._holding = True
-        elif self._go(round(max(0.0, due - now)) if online else 0, wait=online == 0 and now < due):
-            self._handled = due
+        if objOptions.blnWaitUntilEmpty and intOnline:
+            self._dblHandled = dblDue
+            self._blnHolding = True
+        elif self._go(round(max(0.0, dblDue - dblNow)) if intOnline else 0, blnWait=intOnline == 0 and dblNow < dblDue):
+            self._dblHandled = dblDue
 
-    def _go(self, seconds: int, *, wait: bool = False) -> bool:
+    def _go(self, intSeconds: int, *, blnWait: bool = False) -> bool:
         """With nobody online there is no one to warn, so wait for the exact time instead."""
-        if wait:
+        if blnWait:
             return False
         try:
-            self.engine.restart_server(seconds, reason="Scheduled restart")
+            self.objEngine.restart_server(intSeconds, strReason="Scheduled restart")
         except Busy:
             return False
         return True
 
     def reload(self) -> None:
-        self._holding = False
+        """Plans again with the new settings."""
+        self._blnHolding = False
 
 
-def create(engine: Engine) -> ScheduledRestart:
-    return ScheduledRestart(engine)
+def create(objEngine: Engine) -> ScheduledRestart:
+    """Makes this feature for the engine."""
+    return ScheduledRestart(objEngine)

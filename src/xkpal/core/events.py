@@ -8,16 +8,18 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
-from .files import write_atomic
+from .files import from_row, to_row, write_atomic
 
-log = logging.getLogger(__name__)
+logApp = logging.getLogger(__name__)
 
 
 class Level(StrEnum):
+    """How serious an event is."""
+
     INFO = "info"
     GOOD = "good"
     WARNING = "warning"
@@ -25,6 +27,8 @@ class Level(StrEnum):
 
 
 class Kind(StrEnum):
+    """What an event is about. Alerts are chosen by this."""
+
     STARTED = "server.started"
     STOPPED = "server.stopped"
     RESTARTING = "server.restarting"
@@ -47,11 +51,13 @@ class Kind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Event:
-    kind: str
-    title: str
-    detail: str = ""
-    level: str = Level.INFO
-    at: float = field(default_factory=time.time)
+    """Something that happened, for the history and the alerts."""
+
+    strKind: str
+    strTitle: str
+    strDetail: str = ""
+    strLevel: str = Level.INFO
+    dblAt: float = field(default_factory=time.time)
 
 
 Listener = Callable[[object], None]
@@ -61,72 +67,80 @@ class EventBus:
     """Calls every listener in the publishing thread. A bad listener is logged, not fatal."""
 
     def __init__(self) -> None:
-        self._listeners: tuple[Listener, ...] = ()
-        self._lock = threading.Lock()
+        """Passes messages from the engine to the window and the features."""
+        self._tupListeners: tuple[Listener, ...] = ()
+        self._lckGuard = threading.Lock()
 
-    def subscribe(self, listener: Listener) -> Callable[[], None]:
-        with self._lock:
-            self._listeners = (*self._listeners, listener)
+    def subscribe(self, fncListener: Listener) -> Callable[[], None]:
+        """Starts sending messages to a function. Call the answer to stop that."""
+        with self._lckGuard:
+            self._tupListeners = (*self._tupListeners, fncListener)
 
         def unsubscribe() -> None:
-            with self._lock:
-                self._listeners = tuple(item for item in self._listeners if item is not listener)
+            """Stops sending messages to this listener."""
+            with self._lckGuard:
+                self._tupListeners = tuple(fncItem for fncItem in self._tupListeners if fncItem is not fncListener)
 
         return unsubscribe
 
-    def publish(self, message: object) -> None:
-        for listener in self._listeners:
+    def publish(self, varMessage: object) -> None:
+        """Sends a message to every listener. One that fails does not stop the others."""
+        for fncListener in self._tupListeners:
             try:
-                listener(message)
+                fncListener(varMessage)
             except Exception:
-                log.exception("A listener failed while handling %r", message)
+                logApp.exception("A listener failed while handling %r", varMessage)
 
 
 class History:
     """Keeps the newest events in memory and on disk, and nothing more."""
 
-    def __init__(self, path: Path, limit: int = 1500) -> None:
-        self._path = path
-        self._limit = limit
-        self._lock = threading.Lock()
-        self._events: deque[Event] = deque(self._read(), maxlen=limit)
-        self._lines = len(self._events)
+    def __init__(self, pthLocation: Path, intLimit: int = 1500) -> None:
+        """Keeps the last events in a file, one on each line."""
+        self._pthLocation = pthLocation
+        self._intLimit = intLimit
+        self._lckGuard = threading.Lock()
+        self._lstEvents: deque[Event] = deque(self._read(), maxlen=intLimit)
+        self._intLines = len(self._lstEvents)
 
     def _read(self) -> list[Event]:
+        """Reads the events of earlier days and skips lines that are damaged."""
         try:
-            with self._path.open(encoding="utf-8") as stream:
-                lines = deque(stream, maxlen=self._limit)
+            with self._pthLocation.open(encoding="utf-8") as filStream:
+                lstLines = deque(filStream, maxlen=self._intLimit)
         except OSError:
             return []
-        events = []
-        for line in lines:
+        lstEvents = []
+        for strLine in lstLines:
             try:
-                events.append(Event(**json.loads(line)))
+                lstEvents.append(from_row(Event, json.loads(strLine)))
             except (ValueError, TypeError):
                 continue
-        return events
+        return lstEvents
 
-    def add(self, event: Event) -> None:
-        with self._lock:
-            self._events.append(event)
-            self._lines += 1
+    def add(self, objEvent: Event) -> None:
+        """Adds an event. The file is written again once it is twice as long as needed."""
+        with self._lckGuard:
+            self._lstEvents.append(objEvent)
+            self._intLines += 1
             try:
-                if self._lines > self._limit * 2:
-                    text = "".join(self._encode(item) for item in self._events)
-                    write_atomic(self._path, text.encode("utf-8"))
-                    self._lines = len(self._events)
+                if self._intLines > self._intLimit * 2:
+                    strText = "".join(self._encode(objItem) for objItem in self._lstEvents)
+                    write_atomic(self._pthLocation, strText.encode("utf-8"))
+                    self._intLines = len(self._lstEvents)
                 else:
-                    with self._path.open("a", encoding="utf-8") as stream:
-                        stream.write(self._encode(event))
+                    with self._pthLocation.open("a", encoding="utf-8") as filStream:
+                        filStream.write(self._encode(objEvent))
             except OSError:
-                log.warning("Could not write the event history", exc_info=True)
+                logApp.warning("Could not write the event history", exc_info=True)
 
     @staticmethod
-    def _encode(event: Event) -> str:
-        return json.dumps(asdict(event), ensure_ascii=False) + "\n"
+    def _encode(objEvent: Event) -> str:
+        """One event as one line of the file."""
+        return json.dumps(to_row(objEvent), ensure_ascii=False) + "\n"
 
-    def recent(self, limit: int | None = None, since: float = 0.0) -> list[Event]:
+    def recent(self, intLimit: int | None = None, dblSince: float = 0.0) -> list[Event]:
         """Newest last."""
-        with self._lock:
-            events = [event for event in self._events if event.at >= since]
-        return events if limit is None else events[-limit:]
+        with self._lckGuard:
+            lstEvents = [objEvent for objEvent in self._lstEvents if objEvent.dblAt >= dblSince]
+        return lstEvents if intLimit is None else lstEvents[-intLimit:]

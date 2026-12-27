@@ -24,151 +24,170 @@ if TYPE_CHECKING:
 
 
 class Choices(Page):
-    def __init__(self, window: Window) -> None:
-        super().__init__("App settings")
-        self.window_, self.engine, self.bridge = window, window.engine, window.bridge
-        options = self.engine.settings.interface
+    """The page with the look of the app and how it starts."""
 
-        look = Form(self.bridge, "Appearance")
-        themes = [
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the page."""
+        super().__init__("App settings")
+        self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
+        objOptions = self.objEngine.settings.objInterface
+
+        pnlLook = Form(self.objBridge, "Appearance")
+        fncThemes = [
             ("light", "Light", paint_theme),
             ("dark", "Dark", paint_theme),
             ("system", f"Same as {SYSTEM}", paint_theme),
         ]
-        look.add(Line("Theme", "", Gallery("Theme", themes, options.theme, self._theme), stacked=True))
-        self.colors = Swatches(options.accent, self._accent)
-        look.add(Line("Accent color", "Used for what is chosen and for the main button.", self.colors, stacked=True))
-        scenes = [(key, name, paint_scene) for key, (name, _, _) in sky.LANDSCAPES.items()]
-        self.scenes = Gallery(
-            "Landscape", [*scenes, ("own", "Your picture", self._paint_own)], options.landscape, self._scene
+        pnlLook.add(Line("Theme", "", Gallery("Theme", fncThemes, objOptions.strTheme, self._theme), blnStacked=True))
+        self.wgtColors = Swatches(objOptions.strAccent, self._accent)
+        pnlLook.add(
+            Line("Accent color", "Used for what is chosen and for the main button.", self.wgtColors, blnStacked=True)
         )
-        look.add(
+        fncScenes = [(strKey, strName, paint_scene) for strKey, (strName, _, _) in sky.LANDSCAPES.items()]
+        self.wgtScenes = Gallery(
+            "Landscape", [*fncScenes, ("own", "Your picture", self._paint_own)], objOptions.strLandscape, self._scene
+        )
+        pnlLook.add(
             Line(
                 "Landscape",
                 "The view behind the server's name. The sky always shows how the server is doing.",
-                self.scenes,
-                stacked=True,
+                self.wgtScenes,
+                blnStacked=True,
             )
         )
-        look.choice(
+        pnlLook.choice(
             "Touch controls",
             "Larger buttons and rows. Automatic follows what you use, also when you control this computer from a phone.",
-            options,
-            "touch",
+            objOptions,
+            "strTouch",
             [("auto", "Automatic"), ("on", "Always"), ("off", "Never")],
-            lambda _: self.window_.use_theme(),
+            lambda _: self.frmWindow.use_theme(),
         )
-        look.number("Size", "Makes everything smaller or larger the next time the app opens.", options, "scale", "%")
-        self.add(look)
+        pnlLook.number(
+            "Size", "Makes everything smaller or larger the next time the app opens.", objOptions, "intScale", "%"
+        )
+        self.add(pnlLook)
 
-        behave = Form(self.bridge, "Opening and closing")
-        startup = Switch("Open when I sign in to this computer", autostart.is_on(self.engine.paths.profile))
-        startup.toggled.connect(self._startup)
-        behave.add(Line("Open when I sign in to this computer", "", startup))
-        behave.switch(
-            "Start out of sight", "Opens as an icon next to the clock, without this window.", options, "start_minimized"
+        pnlBehave = Form(self.objBridge, "Opening and closing")
+        chkStartup = Switch("Open when I sign in to this computer", autostart.is_on(self.objEngine.objPaths.strProfile))
+        chkStartup.toggled.connect(self._startup)
+        pnlBehave.add(Line("Open when I sign in to this computer", "", chkStartup))
+        pnlBehave.switch(
+            "Start out of sight", "Opens as an icon next to the clock, without this window.", objOptions, "blnStartMinimized"
         )
-        behave.switch(
+        pnlBehave.switch(
             "Keep running when I close the window",
             "Backups and restarts only happen while the app is running.",
-            options,
-            "close_to_tray",
+            objOptions,
+            "blnCloseToTray",
         )
-        self.add(behave)
-        self.add(FeatureForm(self.bridge, "app_updates"))
+        self.add(pnlBehave)
+        self.add(FeatureForm(self.objBridge, "app_updates"))
 
-        others = Group("More servers", "Each extra server opens in its own window, with its own settings.")
-        here = self.engine.paths.profile
-        names = [name for name in ["", *profiles()] if name != here]
-        for name in names:
-            line = others.add_row(
-                label(name or "The first server"), button("Open", lambda name=name: self._open(name)), joined=False
+        pnlOthers = Group("More servers", "Each extra server opens in its own window, with its own settings.")
+        strHere = self.objEngine.objPaths.strProfile
+        lstNames = [strName for strName in ["", *profiles()] if strName != strHere]
+        for strName in lstNames:
+            layLine = pnlOthers.add_row(
+                label(strName or "The first server"),
+                button("Open", lambda strName=strName: self._open(strName)),
+                blnJoined=False,
             )
-            line.setStretch(0, 1)
-        others.add_row(button("Add a server", self._add), 1, joined=False)
-        self.add(others)
+            layLine.setStretch(0, 1)
+        pnlOthers.add_row(button("Add a server", self._add), 1, blnJoined=False)
+        self.add(pnlOthers)
 
-        care = Card("Help", "The report leaves out passwords, addresses and player IDs, so it is safe to share.")
-        care.add_row(
+        pnlCare = Card("Help", "The report leaves out passwords, addresses and player IDs, so it is safe to share.")
+        pnlCare.add_row(
             button("Save a problem report", self._report),
             button(
-                "Open the app's folder", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.engine.paths.root)))
+                "Open the app's folder",
+                lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.objEngine.objPaths.pthRoot))),
             ),
             1,
         )
-        self.add(care)
+        self.add(pnlCare)
         self.finish()
 
-    def _keep(self, name: str, value: str) -> None:
-        setattr(self.engine.settings.interface, name, value)
-        self.bridge.save_soon()
-        self.window_.use_theme()
+    def _keep(self, strName: str, strValue: str) -> None:
+        """Keeps one choice about the look and uses it at once."""
+        setattr(self.objEngine.settings.objInterface, strName, strValue)
+        self.objBridge.save_soon()
+        self.frmWindow.use_theme()
 
-    def _theme(self, value: str) -> None:
-        self._keep("theme", value)
+    def _theme(self, strValue: str) -> None:
+        """Uses another theme."""
+        self._keep("strTheme", strValue)
 
-    def _accent(self, value: str) -> None:
-        if value == OWN:
-            start = self.engine.settings.interface.accent
-            picked = QColorDialog.getColor(
-                QColor(start if start.startswith("#") else "#0071E3"), self.window_, "Accent color"
+    def _accent(self, strValue: str) -> None:
+        """Uses another accent color, or lets the user mix one."""
+        if strValue == OWN:
+            strStart = self.objEngine.settings.objInterface.strAccent
+            clrPicked = QColorDialog.getColor(
+                QColor(strStart if strStart.startswith("#") else "#0071E3"), self.frmWindow, "Accent color"
             )
-            if not picked.isValid():
-                self.colors.choose(start)
+            if not clrPicked.isValid():
+                self.wgtColors.choose(strStart)
                 return
-            value = picked.name()
-        self.colors.choose(value)
-        self._keep("accent", value)
+            strValue = clrPicked.name()
+        self.wgtColors.choose(strValue)
+        self._keep("strAccent", strValue)
 
-    def _scene(self, value: str) -> None:
-        options = self.engine.settings.interface
-        if value == "own":
-            path, _ = QFileDialog.getOpenFileName(
-                self.window_, "Choose a picture", "", "Pictures (*.png *.jpg *.jpeg *.webp)"
+    def _scene(self, strValue: str) -> None:
+        """Uses another landscape, or a picture of the user's own."""
+        objOptions = self.objEngine.settings.objInterface
+        if strValue == "own":
+            strPath, _ = QFileDialog.getOpenFileName(
+                self.frmWindow, "Choose a picture", "", "Pictures (*.png *.jpg *.jpeg *.webp)"
             )
-            if path:
-                options.picture = path
-            elif not options.picture:
-                self.scenes.choose(options.landscape)
+            if strPath:
+                objOptions.strPicture = strPath
+            elif not objOptions.strPicture:
+                self.wgtScenes.choose(objOptions.strLandscape)
                 return
-        self._keep("landscape", value)
+        self._keep("strLandscape", strValue)
 
-    def _paint_own(self, painter: QPainter, box: QRectF, _key: str) -> None:
-        path = self.engine.settings.interface.picture
-        if path:
-            size = int(box.width()), int(box.height())
-            painter.drawPixmap(box.topLeft(), sky.picture("day", *size, 0, 2.0, "own", path))
+    def _paint_own(self, pntCanvas: QPainter, recBox: QRectF, _strKey: str) -> None:
+        """Paints the user's own picture in the row of landscapes."""
+        strPath = self.objEngine.settings.objInterface.strPicture
+        if strPath:
+            tupSize = int(recBox.width()), int(recBox.height())
+            pntCanvas.drawPixmap(recBox.topLeft(), sky.picture("day", *tupSize, 0, 2.0, "own", strPath))
         else:
-            painter.fillRect(box, theme.color("raised"))
-            theme.draw_tile(painter, QRectF(box.center().x() - 15, box.center().y() - 15, 30, 30), "image", "blue")
+            pntCanvas.fillRect(recBox, theme.color("raised"))
+            theme.draw_tile(pntCanvas, QRectF(recBox.center().x() - 15, recBox.center().y() - 15, 30, 30), "image", "blue")
 
-    def _startup(self, on: bool) -> None:
-        if self.bridge.attempt(lambda: autostart.set_on(on, self.engine.paths.profile)):
-            self.engine.settings.interface.start_with_windows = on
-            self.bridge.save_soon()
+    def _startup(self, blnOn: bool) -> None:
+        """Starts the app at sign-in, or no longer."""
+        if self.objBridge.attempt(lambda: autostart.set_on(blnOn, self.objEngine.objPaths.strProfile)):
+            self.objEngine.settings.objInterface.blnStartWithWindows = blnOn
+            self.objBridge.save_soon()
 
-    def _open(self, name: str) -> None:
-        command = [sys.executable] if is_frozen() else [sys.executable, "-m", "xkpal"]
-        subprocess.Popen([*command, *(["--profile", name] if name else [])], close_fds=True)
+    def _open(self, strName: str) -> None:
+        """Opens another copy of the app for one of the servers."""
+        lstCommand = [sys.executable] if is_frozen() else [sys.executable, "-m", "xkpal"]
+        subprocess.Popen([*lstCommand, *(["--profile", strName] if strName else [])], close_fds=True)
 
     def _add(self) -> None:
-        name = Ask.words(self.window_, "Add a server", "The name is only for you.", "Add", hint="Hard mode")
-        if not name:
+        """Adds a server with its own settings and opens it."""
+        strName = Ask.words(self.frmWindow, "Add a server", "The name is only for you.", "Add", strHint="Hard mode")
+        if not strName:
             return
-        name = clean_profile(name)
-        if not name:
-            self.window_.say("Use letters and numbers in the name.", "bad")
+        strName = clean_profile(strName)
+        if not strName:
+            self.frmWindow.say("Use letters and numbers in the name.", "bad")
             return
-        self.bridge.attempt(lambda: AppPaths.default(name).ensure())
-        self._open(name)
-        self.window_.forget_pages("choices")
+        self.objBridge.attempt(lambda: AppPaths.default(strName).ensure())
+        self._open(strName)
+        self.frmWindow.forget_pages("choices")
 
     def _report(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(
-            self.window_, "Save a problem report", "Palworld manager report.zip", "Zip (*.zip)"
+        """Saves a problem report where the user wants it."""
+        strPath, _ = QFileDialog.getSaveFileName(
+            self.frmWindow, "Save a problem report", "Palworld manager report.zip", "Zip (*.zip)"
         )
-        if path:
-            self.bridge.run(lambda: report.save(self.engine, Path(path)), said="Report saved.")
+        if strPath:
+            self.objBridge.run(lambda: report.save(self.objEngine, Path(strPath)), strSaid="Report saved.")
 
 
 create = Choices

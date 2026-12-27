@@ -22,234 +22,277 @@ if TYPE_CHECKING:
     from ..window import Window
 
 # The part of the world a whole-map picture covers, in map numbers.
-LEFT, BOTTOM = (round(value) for value in map_position(-1099400, -724400))
-RIGHT, TOP = (round(value) for value in map_position(349400, 724400))
+LEFT, BOTTOM = (round(intValue) for intValue in map_position(-1099400, -724400))
+RIGHT, TOP = (round(intValue) for intValue in map_position(349400, 724400))
 
 
-def guild_color(guild_id: str) -> QColor:
+def guild_color(strGuildId: str) -> QColor:
     """The same guild always gets the same color."""
-    hue = zlib.crc32(guild_id.encode()) % 360 / 360
-    red, green, blue = colorsys.hls_to_rgb(hue, 0.66 if theme.current.dark else 0.36, 0.6)
-    return QColor.fromRgbF(red, green, blue)
+    dblHue = zlib.crc32(strGuildId.encode()) % 360 / 360
+    dblRed, dblGreen, dblBlue = colorsys.hls_to_rgb(dblHue, 0.66 if theme.objCurrent.dark else 0.36, 0.6)
+    return QColor.fromRgbF(dblRed, dblGreen, dblBlue)
 
 
 class Chart(QWidget):
-    picked = Signal(str)
+    """The map itself, which can be moved and enlarged."""
+
+    sigPicked = Signal(str)
 
     def __init__(self) -> None:
+        """Starts with the whole world in view."""
         super().__init__()
         self.setMinimumHeight(520)
         self.setMouseTracking(True)
         self.setAccessibleName("Map")
-        self.actors: list[Actor] = []
-        self.picture: QPixmap | None = None
-        self._zoom = 1.0
-        self._middle = QPointF((LEFT + RIGHT) / 2, (BOTTOM + TOP) / 2)
-        self._drag: QPointF | None = None
-        self._mouse: QPointF | None = None
+        self.lstActors: list[Actor] = []
+        self.pixPicture: QPixmap | None = None
+        self._dblZoom = 1.0
+        self._posMiddle = QPointF((LEFT + RIGHT) / 2, (BOTTOM + TOP) / 2)
+        self._posDrag: QPointF | None = None
+        self._posMouse: QPointF | None = None
 
     @property
     def _scale(self) -> float:
-        return min(self.width() / (RIGHT - LEFT), self.height() / (TOP - BOTTOM)) * self._zoom
+        """How many points on the screen one step on the map takes."""
+        return min(self.width() / (RIGHT - LEFT), self.height() / (TOP - BOTTOM)) * self._dblZoom
 
-    def _place(self, x: float, y: float) -> QPointF:
+    def _place(self, dblX: float, dblY: float) -> QPointF:
+        """From a place on the map to a place on the screen."""
         return QPointF(
-            self.width() / 2 + (x - self._middle.x()) * self._scale, self.height() / 2 - (y - self._middle.y()) * self._scale
+            self.width() / 2 + (dblX - self._posMiddle.x()) * self._scale,
+            self.height() / 2 - (dblY - self._posMiddle.y()) * self._scale,
         )
 
-    def _read(self, spot: QPointF) -> QPointF:
+    def _read(self, posSpot: QPointF) -> QPointF:
+        """From a place on the screen to a place on the map."""
         return QPointF(
-            self._middle.x() + (spot.x() - self.width() / 2) / self._scale,
-            self._middle.y() - (spot.y() - self.height() / 2) / self._scale,
+            self._posMiddle.x() + (posSpot.x() - self.width() / 2) / self._scale,
+            self._posMiddle.y() - (posSpot.y() - self.height() / 2) / self._scale,
         )
 
-    def center_on(self, actor: Actor) -> None:
-        self._middle = QPointF(*map_position(actor.x, actor.y))
-        self._zoom = max(self._zoom, 3.0)
+    def center_on(self, objActor: Actor) -> None:
+        """Moves the map to one player or base."""
+        self._posMiddle = QPointF(*map_position(objActor.dblX, objActor.dblY))
+        self._dblZoom = max(self._dblZoom, 3.0)
         self.update()
 
     def whole(self) -> None:
-        self._zoom, self._middle = 1.0, QPointF((LEFT + RIGHT) / 2, (BOTTOM + TOP) / 2)
+        """Shows the whole world."""
+        self._dblZoom, self._posMiddle = 1.0, QPointF((LEFT + RIGHT) / 2, (BOTTOM + TOP) / 2)
         self.update()
 
-    def wheelEvent(self, event) -> None:
-        before = self._read(event.position())
-        self._zoom = min(30.0, max(1.0, self._zoom * math.pow(1.0015, event.angleDelta().y())))
-        self._middle += before - self._read(event.position())
+    def wheelEvent(self, evtQt) -> None:
+        """Makes the map larger or smaller around the mouse."""
+        posBefore = self._read(evtQt.position())
+        self._dblZoom = min(30.0, max(1.0, self._dblZoom * math.pow(1.0015, evtQt.angleDelta().y())))
+        self._posMiddle += posBefore - self._read(evtQt.position())
         self.update()
-        event.accept()
+        evtQt.accept()
 
-    def mousePressEvent(self, event) -> None:
-        self._drag = event.position()
+    def mousePressEvent(self, evtQt) -> None:
+        """Starts moving the map."""
+        self._posDrag = evtQt.position()
         self.setCursor(Qt.CursorShape.ClosedHandCursor)
 
-    def mouseReleaseEvent(self, _event) -> None:
-        self._drag = None
+    def mouseReleaseEvent(self, _evtQt) -> None:
+        """Stops moving the map."""
+        self._posDrag = None
         self.unsetCursor()
 
-    def mouseMoveEvent(self, event) -> None:
-        self._mouse = event.position()
-        if self._drag is not None:
-            self._middle += self._read(self._drag) - self._read(event.position())
-            self._drag = event.position()
+    def mouseMoveEvent(self, evtQt) -> None:
+        """Moves the map along with the mouse, or shows what is under it."""
+        self._posMouse = evtQt.position()
+        if self._posDrag is not None:
+            self._posMiddle += self._read(self._posDrag) - self._read(evtQt.position())
+            self._posDrag = evtQt.position()
         self.update()
 
-    def leaveEvent(self, _event) -> None:
-        self._mouse = None
+    def leaveEvent(self, _evtQt) -> None:
+        """The mouse left the map."""
+        self._posMouse = None
         self.update()
 
-    def paintEvent(self, _event: QPaintEvent) -> None:
-        painter = QPainter(self)
-        painter.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
-        painter.fillRect(self.rect(), theme.color("side"))
-        if self.picture is not None:
-            painter.drawPixmap(
-                QRectF(self._place(LEFT, TOP), self._place(RIGHT, BOTTOM)), self.picture, QRectF(self.picture.rect())
+    def paintEvent(self, _evtQt: QPaintEvent) -> None:
+        """Paints the picture, the grid and everything on it."""
+        pntCanvas = QPainter(self)
+        pntCanvas.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+        pntCanvas.fillRect(self.rect(), theme.color("side"))
+        if self.pixPicture is not None:
+            pntCanvas.drawPixmap(
+                QRectF(self._place(LEFT, TOP), self._place(RIGHT, BOTTOM)), self.pixPicture, QRectF(self.pixPicture.rect())
             )
-        self._grid(painter)
-        near: tuple[float, Actor] | None = None
-        painter.setFont(theme.body_font(14, theme.QFont.Weight.Medium))
-        for actor in sorted(self.actors, key=lambda item: item.kind == "Player"):
-            spot = self._place(*map_position(actor.x, actor.y))
-            if actor.kind == "Player":
-                painter.setPen(QPen(theme.color("side"), 2))
-                painter.setBrush(theme.color("accent"))
-                painter.drawEllipse(spot, 6, 6)
-                self._words(painter, spot, actor.name)
+        self._grid(pntCanvas)
+        tupNear: tuple[float, Actor] | None = None
+        pntCanvas.setFont(theme.body_font(14, theme.QFont.Weight.Medium))
+        for objActor in sorted(self.lstActors, key=lambda objItem: objItem.strKind == "Player"):
+            posSpot = self._place(*map_position(objActor.dblX, objActor.dblY))
+            if objActor.strKind == "Player":
+                pntCanvas.setPen(QPen(theme.color("side"), 2))
+                pntCanvas.setBrush(theme.color("accent"))
+                pntCanvas.drawEllipse(posSpot, 6, 6)
+                self._words(pntCanvas, posSpot, objActor.strName)
             else:
-                painter.setPen(QPen(theme.color("side"), 1.5))
-                painter.setBrush(guild_color(actor.guild_id))
-                painter.drawRect(QRectF(spot.x() - 5, spot.y() - 5, 10, 10))
-            if self._mouse is not None:
-                away = math.dist((spot.x(), spot.y()), (self._mouse.x(), self._mouse.y()))
-                if away < 14 and (near is None or away <= near[0]):
-                    near = away, actor
-        if near is not None and near[1].kind != "Player":
-            self._words(painter, self._place(*map_position(near[1].x, near[1].y)), f"Base of {near[1].guild or 'no guild'}")
-        if self._mouse is not None:
-            at = self._read(self._mouse)
-            self._words(painter, QPointF(-2, self.height() - 14), f"{at.x():.0f}, {at.y():.0f}")
+                pntCanvas.setPen(QPen(theme.color("side"), 1.5))
+                pntCanvas.setBrush(guild_color(objActor.strGuildId))
+                pntCanvas.drawRect(QRectF(posSpot.x() - 5, posSpot.y() - 5, 10, 10))
+            if self._posMouse is not None:
+                dblAway = math.dist((posSpot.x(), posSpot.y()), (self._posMouse.x(), self._posMouse.y()))
+                if dblAway < 14 and (tupNear is None or dblAway <= tupNear[0]):
+                    tupNear = dblAway, objActor
+        if tupNear is not None and tupNear[1].strKind != "Player":
+            self._words(
+                pntCanvas,
+                self._place(*map_position(tupNear[1].dblX, tupNear[1].dblY)),
+                f"Base of {tupNear[1].strGuild or 'no guild'}",
+            )
+        if self._posMouse is not None:
+            posAt = self._read(self._posMouse)
+            self._words(pntCanvas, QPointF(-2, self.height() - 14), f"{posAt.x():.0f}, {posAt.y():.0f}")
 
-    def _words(self, painter: QPainter, spot: QPointF, words: str) -> None:
-        room = painter.fontMetrics().horizontalAdvance(words) + 12
-        left = spot.x() + 10 if spot.x() + 10 + room < self.width() else spot.x() - 10 - room
-        box = QRectF(left, spot.y() - 11, room, 22)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(theme.color("side", 215))
-        painter.drawRoundedRect(box, 3, 3)
-        painter.setPen(theme.color("text"))
-        painter.drawText(box, Qt.AlignmentFlag.AlignCenter, words)
+    def _words(self, pntCanvas: QPainter, posSpot: QPointF, strWords: str) -> None:
+        """Paints words beside a place, on the side where there is room."""
+        intRoom = pntCanvas.fontMetrics().horizontalAdvance(strWords) + 12
+        dblLeft = posSpot.x() + 10 if posSpot.x() + 10 + intRoom < self.width() else posSpot.x() - 10 - intRoom
+        recBox = QRectF(dblLeft, posSpot.y() - 11, intRoom, 22)
+        pntCanvas.setPen(Qt.PenStyle.NoPen)
+        pntCanvas.setBrush(theme.color("side", 215))
+        pntCanvas.drawRoundedRect(recBox, 3, 3)
+        pntCanvas.setPen(theme.color("text"))
+        pntCanvas.drawText(recBox, Qt.AlignmentFlag.AlignCenter, strWords)
 
-    def _grid(self, painter: QPainter) -> None:
-        step = next(size for size in (50, 100, 200, 500, 1000) if size * self._scale >= 56 or size == 1000)
-        first, last = self._read(QPointF(0, self.height())), self._read(QPointF(self.width(), 0))
-        painter.setFont(theme.body_font(12))
-        for number in range(math.ceil(first.x() / step) * step, int(last.x()) + 1, step):
-            spot = self._place(number, 0).x()
-            painter.setPen(QPen(theme.color("line" if number == 0 else "raised", 150), 1))
-            painter.drawLine(QPointF(spot, 0), QPointF(spot, self.height()))
-            painter.setPen(theme.color("soft"))
-            painter.drawText(QPointF(spot + 4, 14), str(number))
-        for number in range(math.ceil(first.y() / step) * step, int(last.y()) + 1, step):
-            spot = self._place(0, number).y()
-            painter.setPen(QPen(theme.color("line" if number == 0 else "raised", 150), 1))
-            painter.drawLine(QPointF(0, spot), QPointF(self.width(), spot))
-            if spot > 34:
-                painter.setPen(theme.color("soft"))
-                painter.drawText(QPointF(4, spot - 4), str(number))
+    def _grid(self, pntCanvas: QPainter) -> None:
+        """Paints lines and numbers, as many as can be read."""
+        intStep = next(intSize for intSize in (50, 100, 200, 500, 1000) if intSize * self._scale >= 56 or intSize == 1000)
+        posFirst, posLast = self._read(QPointF(0, self.height())), self._read(QPointF(self.width(), 0))
+        pntCanvas.setFont(theme.body_font(12))
+        for intNumber in range(math.ceil(posFirst.x() / intStep) * intStep, int(posLast.x()) + 1, intStep):
+            dblSpot = self._place(intNumber, 0).x()
+            pntCanvas.setPen(QPen(theme.color("line" if intNumber == 0 else "raised", 150), 1))
+            pntCanvas.drawLine(QPointF(dblSpot, 0), QPointF(dblSpot, self.height()))
+            pntCanvas.setPen(theme.color("soft"))
+            pntCanvas.drawText(QPointF(dblSpot + 4, 14), str(intNumber))
+        for intNumber in range(math.ceil(posFirst.y() / intStep) * intStep, int(posLast.y()) + 1, intStep):
+            dblSpot = self._place(0, intNumber).y()
+            pntCanvas.setPen(QPen(theme.color("line" if intNumber == 0 else "raised", 150), 1))
+            pntCanvas.drawLine(QPointF(0, dblSpot), QPointF(self.width(), dblSpot))
+            if dblSpot > 34:
+                pntCanvas.setPen(theme.color("soft"))
+                pntCanvas.drawText(QPointF(4, dblSpot - 4), str(intNumber))
 
 
 class Map(Page):
+    """The page with the map."""
+
     WIDTH = 1500
 
-    def __init__(self, window: Window) -> None:
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the page."""
         super().__init__("Map")
-        self.window_, self.engine, self.bridge = window, window.engine, window.bridge
-        form = FeatureForm(window.bridge, "world_map", lambda _on: self.refresh())
-        self.words = label("", "soft")
-        form.inside.add(self.words)
-        self.chart = Chart()
-        form.inside.add_row(self.chart, joined=False)
-        self.remove = button("Remove picture", lambda: self._use(""))
-        form.inside.add_row(
-            button("Show whole map", self.chart.whole), button("Use your own map picture", self._choose), self.remove, 1
+        self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
+        pnlForm = FeatureForm(frmWindow.objBridge, "world_map", lambda _blnOn: self.refresh())
+        self.lblWords = label("", "soft")
+        pnlForm.pnlInside.add(self.lblWords)
+        self.wgtChart = Chart()
+        pnlForm.pnlInside.add_row(self.wgtChart, blnJoined=False)
+        self.btnRemove = button("Remove picture", lambda: self._use(""))
+        pnlForm.pnlInside.add_row(
+            button("Show whole map", self.wgtChart.whole),
+            button("Use your own map picture", self._choose),
+            self.btnRemove,
+            1,
         )
-        self.bases = Table(
+        self.tblBases = Table(
             [
-                ("Guild", lambda a: a.guild or "No guild", lambda a: a.guild.lower()),
-                ("Map position", lambda a: "{}, {}".format(*map_position(a.x, a.y)), None),
+                ("Guild", lambda objActor: objActor.strGuild or "No guild", lambda objActor: objActor.strGuild.lower()),
+                ("Map position", lambda objActor: "{}, {}".format(*map_position(objActor.dblX, objActor.dblY)), None),
             ],
             "No bases to show.",
-            icon="map",
-            height=280,
-            name="Bases",
+            strIcon="map",
+            intHeight=280,
+            strName="Bases",
         )
-        self.bases.picked.connect(lambda: self.bases.current and self.chart.center_on(self.bases.current))
-        form.inside.add(label("Bases", "section"))
-        form.inside.add(self.bases, joined=True)
-        self.add(form)
+        self.tblBases.sigPicked.connect(lambda: self.tblBases.current and self.wgtChart.center_on(self.tblBases.current))
+        pnlForm.pnlInside.add(label("Bases", "section"))
+        pnlForm.pnlInside.add(self.tblBases, blnJoined=True)
+        self.add(pnlForm)
         self.finish()
-        self._timer = QTimer(self, interval=5000)
-        self._timer.timeout.connect(self._ask)
-        self._asking = False
-        self._use(self.engine.settings.interface.map_picture)
+        self._tmrWait = QTimer(self, interval=5000)
+        self._tmrWait.timeout.connect(self._ask)
+        self._blnAsking = False
+        self._use(self.objEngine.settings.objInterface.strMapPicture)
 
     def shown(self) -> None:
-        self._timer.start()
+        """The page is seen: asks the server every few seconds."""
+        self._tmrWait.start()
         self._ask()
 
     def hidden(self) -> None:
-        self._timer.stop()
+        """The page is hidden: stops asking."""
+        self._tmrWait.stop()
 
     def _choose(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self.window_, "Choose a picture of the whole map", "", "Pictures (*.png *.jpg *.jpeg *.webp)"
+        """Chooses a picture for behind the map."""
+        strPath, _ = QFileDialog.getOpenFileName(
+            self.frmWindow, "Choose a picture of the whole map", "", "Pictures (*.png *.jpg *.jpeg *.webp)"
         )
-        if path:
-            self._use(path)
+        if strPath:
+            self._use(strPath)
 
-    def _use(self, path: str) -> None:
-        picture = QPixmap(path) if path and Path(path).is_file() else QPixmap()
-        if path and picture.isNull():
-            self.window_.say("That picture could not be opened.", "bad")
-            path = ""
-        self.chart.picture = None if picture.isNull() else picture
-        self.remove.setVisible(self.chart.picture is not None)
-        if self.engine.settings.interface.map_picture != path:
-            self.engine.settings.interface.map_picture = path
-            self.bridge.save_soon()
-        self.chart.update()
+    def _use(self, strPath: str) -> None:
+        """Uses a picture, or none."""
+        pixPicture = QPixmap(strPath) if strPath and Path(strPath).is_file() else QPixmap()
+        if strPath and pixPicture.isNull():
+            self.frmWindow.say("That picture could not be opened.", "bad")
+            strPath = ""
+        self.wgtChart.pixPicture = None if pixPicture.isNull() else pixPicture
+        self.btnRemove.setVisible(self.wgtChart.pixPicture is not None)
+        if self.objEngine.settings.objInterface.strMapPicture != strPath:
+            self.objEngine.settings.objInterface.strMapPicture = strPath
+            self.objBridge.save_soon()
+        self.wgtChart.update()
 
     def _ask(self) -> None:
-        if self._asking or not self.engine.settings.features.get("world_map") or self.window_.latest.link is not Link.READY:
+        """Asks the server where everyone is."""
+        if (
+            self._blnAsking
+            or not self.objEngine.settings.dicFeatures.get("world_map")
+            or self.frmWindow.objLatest.enmLink is not Link.READY
+        ):
             return
-        self._asking = True
+        self._blnAsking = True
 
         def read() -> list[Actor] | None:
+            """The players and bases, or None when the server does not share them."""
             try:
-                return [actor for actor in self.engine.client().world_actors() if actor.kind in ("Player", "PalBox")]
+                return [
+                    objActor
+                    for objActor in self.objEngine.client().world_actors()
+                    if objActor.strKind in ("Player", "PalBox")
+                ]
             except Exception:
                 return None
 
-        self.bridge.run(read, self._show)
+        self.objBridge.run(read, self._show)
 
-    def _show(self, actors: list[Actor] | None) -> None:
-        self._asking = False
-        if actors is None:
-            self.words.setText("The running server is not sharing its map. It starts doing that at its next restart.")
-            self.words.show()
+    def _show(self, lstActors: list[Actor] | None) -> None:
+        """Shows what the server answered."""
+        self._blnAsking = False
+        if lstActors is None:
+            self.lblWords.setText("The running server is not sharing its map. It starts doing that at its next restart.")
+            self.lblWords.show()
             return
-        self.words.hide()
-        self.chart.actors = actors
-        self.chart.update()
-        self.bases.fill([actor for actor in actors if actor.kind == "PalBox"])
+        self.lblWords.hide()
+        self.wgtChart.lstActors = lstActors
+        self.wgtChart.update()
+        self.tblBases.fill([objActor for objActor in lstActors if objActor.strKind == "PalBox"])
 
     def refresh(self) -> None:
-        if self.window_.latest.link is not Link.READY:
-            self.words.setText("The map fills in while the server is running.")
-            self.words.show()
-            self.chart.actors = []
-            self.chart.update()
+        """Empties the map when the server is not running."""
+        if self.frmWindow.objLatest.enmLink is not Link.READY:
+            self.lblWords.setText("The map fills in while the server is running.")
+            self.lblWords.show()
+            self.wgtChart.lstActors = []
+            self.wgtChart.update()
 
 
 create = Map

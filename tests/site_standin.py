@@ -16,56 +16,67 @@ TOKEN = "token-" + "x" * 40
 
 
 class Site:
-    def __init__(self, folder: Path) -> None:
-        openssl = shutil.which("openssl")
-        assert openssl
-        certificate, private = folder / "site.pem", folder / "site.key"
-        names = ["-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"]
-        command = [openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", *names]
-        subprocess.run([*command, "-keyout", str(private), "-out", str(certificate)], check=True, capture_output=True)
-        self.received: list[tuple[str, dict]] = []
-        self.orders: list[dict] = []
-        self.status: dict[str, int] = {}
-        self.every = 5
-        self.answer: dict | None = None
-        site = self
+    """The website, with its answers under control of the test."""
+
+    def __init__(self, pthFolder: Path) -> None:
+        """Makes a certificate for localhost and starts to answer."""
+        strOpenssl = shutil.which("openssl")
+        assert strOpenssl
+        pthCertificate, pthPrivate = pthFolder / "site.pem", pthFolder / "site.key"
+        lstNames = ["-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"]
+        lstCommand = [strOpenssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", *lstNames]
+        subprocess.run(
+            [*lstCommand, "-keyout", str(pthPrivate), "-out", str(pthCertificate)], check=True, capture_output=True
+        )
+        self.lstReceived: list[tuple[str, dict]] = []
+        self.lstOrders: list[dict] = []
+        self.dicStatus: dict[str, int] = {}
+        self.intEvery = 5
+        self.dicAnswer: dict | None = None
+        objSite = self
 
         class Handler(BaseHTTPRequestHandler):
+            """Answers the app."""
+
             def do_POST(self) -> None:
-                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                name = self.path.rsplit("/", 1)[1]
-                site.received.append((name, body))
-                code = site.status.get(name, 200)
-                reply = {}
-                if code == 200 and name == "activate":
-                    reply = site.answer or {"token": TOKEN, "account": "xKiller", "every": site.every}
-                elif code == 200 and name == "report":
-                    if body["token"] != TOKEN:
-                        code = 401
-                    reply = {"every": site.every, "orders": site.orders}
-                data = json.dumps(reply).encode()
-                self.send_response(code)
-                if code == 302:
-                    self.send_header("Location", f"{site.base}/elsewhere")
-                self.send_header("Content-Length", str(len(data)))
+                """Remembers what was sent and answers as the test wants."""
+                varBody = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                strName = self.path.rsplit("/", 1)[1]
+                objSite.lstReceived.append((strName, varBody))
+                intCode = objSite.dicStatus.get(strName, 200)
+                dicReply = {}
+                if intCode == 200 and strName == "activate":
+                    dicReply = objSite.dicAnswer or {"token": TOKEN, "account": "xKiller", "every": objSite.intEvery}
+                elif intCode == 200 and strName == "report":
+                    if varBody["token"] != TOKEN:
+                        intCode = 401
+                    dicReply = {"every": objSite.intEvery, "orders": objSite.lstOrders}
+                bytData = json.dumps(dicReply).encode()
+                self.send_response(intCode)
+                if intCode == 302:
+                    self.send_header("Location", f"{objSite.strBase}/elsewhere")
+                self.send_header("Content-Length", str(len(bytData)))
                 self.end_headers()
-                self.wfile.write(data)
+                self.wfile.write(bytData)
 
             def log_message(self, *_: object) -> None:
+                """Keeps the tests quiet."""
                 pass
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.load_cert_chain(certificate, private)
-        self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
-        self.base = f"https://localhost:{self.server.server_port}/api"
-        trust = ssl.create_default_context(cafile=str(certificate))
-        self.trust = urllib.request.HTTPSHandler(context=trust)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.objServer = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        objContext = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        objContext.load_cert_chain(pthCertificate, pthPrivate)
+        self.objServer.socket = objContext.wrap_socket(self.objServer.socket, server_side=True)
+        self.strBase = f"https://localhost:{self.objServer.server_port}/api"
+        objTrust = ssl.create_default_context(cafile=str(pthCertificate))
+        self.objTrust = urllib.request.HTTPSHandler(context=objTrust)
+        threading.Thread(target=self.objServer.serve_forever, daemon=True).start()
 
-    def named(self, name: str) -> list[dict]:
-        return [body for asked, body in self.received if asked == name]
+    def named(self, strName: str) -> list[dict]:
+        """Everything that was sent to one address."""
+        return [dicBody for strAsked, dicBody in self.lstReceived if strAsked == strName]
 
     def close(self) -> None:
-        self.server.shutdown()
-        self.server.server_close()
+        """Stops answering."""
+        self.objServer.shutdown()
+        self.objServer.server_close()

@@ -34,420 +34,461 @@ _YES, _NO = {"1", "yes", "on"}, {"0", "no", "off"}
 
 @dataclass(frozen=True, slots=True)
 class Finding:
-    id: str
-    title: str
-    text: str
+    """One thing the check found, with everything needed to fix it."""
+
+    strId: str
+    strTitle: str
+    strText: str
     # A judgement call, so it is offered and never picked for the user.
-    advice: bool = False
-    changes: Mapping[str, str] = field(default_factory=dict)
-    drop: tuple[str, ...] = ()
-    speed: Mapping[str, object] = field(default_factory=dict)
-    start: Mapping[str, object] = field(default_factory=dict)
+    blnAdvice: bool = False
+    dicChanges: Mapping[str, str] = field(default_factory=dict)
+    tupDrop: tuple[str, ...] = ()
+    dicSpeed: Mapping[str, object] = field(default_factory=dict)
+    dicStart: Mapping[str, object] = field(default_factory=dict)
     # A world whose own settings win over the file.
-    world: Path | None = None
-    locked: tuple[Path, ...] = ()
+    pthWorld: Path | None = None
+    tupLocked: tuple[Path, ...] = ()
 
 
-def check(layout: ServerLayout, world: WorldConfig, engine: EngineConfig, launch: LaunchSettings) -> list[Finding]:
+def check(
+    objLayout: ServerLayout, objWorld: WorldConfig, objEngine: EngineConfig, objLaunch: LaunchSettings
+) -> list[Finding]:
     """What is wrong now, counting changes that already wait for the next start as made."""
-    defaults = world.defaults()
-    found = ini.Rescue(dict(world.waiting)) if world.whole else world.found()
-    values = {**found.values, **world.waiting}
-    result: list[Finding] = []
-    if found.damage:
-        result.append(
+    dicDefaults = objWorld.defaults()
+    objFound = ini.Rescue(dict(objWorld.dicWaiting)) if objWorld.blnWhole else objWorld.found()
+    dicValues = {**objFound.dicValues, **objWorld.dicWaiting}
+    lstResult: list[Finding] = []
+    if objFound.lstDamage:
+        lstResult.append(
             Finding(
                 "damage",
                 "The settings line is damaged",
-                f"The server cannot read it, so it would use its own values instead: {'; '.join(found.damage)}. "
-                f"{count(len(found.values), 'setting')} could still be read and will be kept.",
+                f"The server cannot read it, so it would use its own values instead: {'; '.join(objFound.lstDamage)}. "
+                f"{count(len(objFound.dicValues), 'setting')} could still be read and will be kept.",
             )
         )
-    result += _elsewhere(layout, values)
-    names, renamed = _names(values, defaults)
-    result += names
-    result += _repeated(found)
-    result += _unusable({**values, **renamed})
-    result += _missing(values, renamed, defaults)
-    result += _clashes(values, defaults, launch)
-    result += _locked(layout, engine)
-    active = saves.active_world(layout)
-    if saves.valid_id(active) and world.world_overrides(folder := layout.worlds / active):
-        result.append(
+    lstResult += _elsewhere(objLayout, dicValues)
+    lstNames, dicRenamed = _names(dicValues, dicDefaults)
+    lstResult += lstNames
+    lstResult += _repeated(objFound)
+    lstResult += _unusable({**dicValues, **dicRenamed})
+    lstResult += _missing(dicValues, dicRenamed, dicDefaults)
+    lstResult += _clashes(dicValues, dicDefaults, objLaunch)
+    lstResult += _locked(objLayout, objEngine)
+    strActive = saves.active_world(objLayout)
+    if saves.valid_id(strActive) and objWorld.world_overrides(pthFolder := objLayout.worlds / strActive):
+        lstResult.append(
             Finding(
                 "world",
                 "The world carries its own settings",
                 "It came from co-op with a WorldOption.sav file, which wins over World settings. "
                 "Fixing this sets the file aside. A running server is restarted.",
-                world=folder,
+                pthWorld=pthFolder,
             )
         )
-    result += _speed(engine, launch)
-    return result
+    lstResult += _speed(objEngine, objLaunch)
+    return lstResult
 
 
-def fix(findings: Sequence[Finding], world: WorldConfig, engine: EngineConfig, launch: LaunchSettings, *, now: bool) -> None:
-    for item in findings:
-        for path in item.locked:
+def fix(
+    lstFindings: Sequence[Finding],
+    objWorld: WorldConfig,
+    objEngine: EngineConfig,
+    objLaunch: LaunchSettings,
+    *,
+    blnNow: bool,
+) -> None:
+    """Fixes what was found. Nothing outside the given list is touched."""
+    for objItem in lstFindings:
+        for pthLocation in objItem.tupLocked:
             with contextlib.suppress(OSError):
-                path.chmod(path.stat().st_mode | stat.S_IWUSR)
-        for name, value in item.start.items():
-            setattr(launch, name, value)
-    if any(item.id == "damage" or item.changes or item.drop for item in findings):
-        values = {**({} if world.whole else world.found().values), **world.waiting}
-        for item in findings:
-            for key in item.drop:
-                values.pop(key, None)
-        for item in findings:
-            if item.id != "missing":
-                values |= item.changes
+                pthLocation.chmod(pthLocation.stat().st_mode | stat.S_IWUSR)
+        for strName, varValue in objItem.dicStart.items():
+            setattr(objLaunch, strName, varValue)
+    if any(objItem.strId == "damage" or objItem.dicChanges or objItem.tupDrop for objItem in lstFindings):
+        dicValues = {**({} if objWorld.blnWhole else objWorld.found().dicValues), **objWorld.dicWaiting}
+        for objItem in lstFindings:
+            for strKey in objItem.tupDrop:
+                dicValues.pop(strKey, None)
+        for objItem in lstFindings:
+            if objItem.strId != "missing":
+                dicValues |= objItem.dicChanges
         # Last, and only what nothing else brought in.
-        for item in findings:
-            if item.id == "missing":
-                values = {**item.changes, **values}
-        world.replace_all(values, now=now)
-    speed = {name: value for item in findings for name, value in item.speed.items()}
-    if speed:
-        (engine.write if now else engine.hold)(speed)
+        for objItem in lstFindings:
+            if objItem.strId == "missing":
+                dicValues = {**objItem.dicChanges, **dicValues}
+        objWorld.replace_all(dicValues, blnNow=blnNow)
+    dicSpeed = {strName: varValue for objItem in lstFindings for strName, varValue in objItem.dicSpeed.items()}
+    if dicSpeed:
+        (objEngine.write if blnNow else objEngine.hold)(dicSpeed)
 
 
-def filled(text: str, names: Mapping[str, str]) -> dict[str, str]:
+def filled(strText: str, dicNames: Mapping[str, str]) -> dict[str, str]:
     """Settings from any text someone copied: a whole file, one line, or a few lines. Only usable values."""
-    values = ini.understand(text, {*catalog.BY_KEY, *names}).values
-    _, renamed = _names(values, names)
-    values |= renamed
-    for item in _unusable(values):
-        values |= item.changes
-    result = {}
-    for key, raw in values.items():
-        setting = catalog.BY_KEY.get(key)
-        if setting is not None:
+    dicValues = ini.understand(strText, {*catalog.BY_KEY, *dicNames}).dicValues
+    _, dicRenamed = _names(dicValues, dicNames)
+    dicValues |= dicRenamed
+    for objItem in _unusable(dicValues):
+        dicValues |= objItem.dicChanges
+    dicResult = {}
+    for strKey, strRaw in dicValues.items():
+        objSetting = catalog.BY_KEY.get(strKey)
+        if objSetting is not None:
             with contextlib.suppress(catalog.SettingError):
-                result[key] = catalog.to_raw(setting, catalog.to_python(setting, raw))
-        elif key in names:
-            result[key] = raw
-    return result
+                dicResult[strKey] = catalog.to_raw(objSetting, catalog.to_python(objSetting, strRaw))
+        elif strKey in dicNames:
+            dicResult[strKey] = strRaw
+    return dicResult
 
 
-def _elsewhere(layout: ServerLayout, values: Mapping[str, str]) -> list[Finding]:
+def _elsewhere(objLayout: ServerLayout, dicValues: Mapping[str, str]) -> list[Finding]:
     """Settings typed into a file the server does not use."""
-    result = []
+    lstResult = []
     with contextlib.suppress(OSError):
-        text, _ = ini.read_text(layout.default_world_settings)
-        edited = ini.understand(text, catalog.BY_KEY).values
-        marks = ("ServerName", "ServerDescription", "ServerPassword", "AdminPassword")
-        if any(key in edited and not _plain(key, edited[key]) for key in marks):
-            changes = _brought(edited, values)
-            if changes:
-                result.append(
+        strText, _ = ini.read_text(objLayout.default_world_settings)
+        dicEdited = ini.understand(strText, catalog.BY_KEY).dicValues
+        tupMarks = ("ServerName", "ServerDescription", "ServerPassword", "AdminPassword")
+        if any(strKey in dicEdited and not _plain(strKey, dicEdited[strKey]) for strKey in tupMarks):
+            dicChanges = _brought(dicEdited, dicValues)
+            if dicChanges:
+                lstResult.append(
                     Finding(
                         "example",
                         "Settings were typed into the example file",
                         "DefaultPalWorldSettings.ini is only an example that the server never reads. "
-                        f"Fixing this copies {count(len(changes), 'setting')} to the real file.",
-                        changes=changes,
+                        f"Fixing this copies {count(len(dicChanges), 'setting')} to the real file.",
+                        dicChanges=dicChanges,
                     )
                 )
-    other = "Linux" if layout.windows else "Windows"
-    path = layout.saved / "Config" / f"{other}Server" / "PalWorldSettings.ini"
-    if not values:
+    strOther = "Linux" if objLayout.blnWindows else "Windows"
+    pthLocation = objLayout.saved / "Config" / f"{strOther}Server" / "PalWorldSettings.ini"
+    if not dicValues:
         with contextlib.suppress(OSError):
-            text, _ = ini.read_text(path)
-            changes = _brought(ini.understand(text, catalog.BY_KEY).values, values)
-            if changes:
-                result.append(
+            strText, _ = ini.read_text(pthLocation)
+            dicChanges = _brought(ini.understand(strText, catalog.BY_KEY).dicValues, dicValues)
+            if dicChanges:
+                lstResult.append(
                     Finding(
                         "system",
-                        f"Your settings are in the folder for {other}",
-                        f"This server reads a different folder, so {count(len(changes), 'setting')} "
+                        f"Your settings are in the folder for {strOther}",
+                        f"This server reads a different folder, so {count(len(dicChanges), 'setting')} "
                         "had no effect. Fixing this copies them over.",
-                        changes=changes,
+                        dicChanges=dicChanges,
                     )
                 )
-    return result
+    return lstResult
 
 
-def _plain(key: str, raw: str) -> bool:
-    setting = catalog.BY_KEY.get(key)
-    return setting is not None and catalog.same(setting, raw, setting.default)
+def _plain(strKey: str, strRaw: str) -> bool:
+    """Says if a value is just the game's own default."""
+    objSetting = catalog.BY_KEY.get(strKey)
+    return objSetting is not None and catalog.same(objSetting, strRaw, objSetting.strDefault)
 
 
-def _brought(source: Mapping[str, str], values: Mapping[str, str]) -> dict[str, str]:
+def _brought(dicSource: Mapping[str, str], dicValues: Mapping[str, str]) -> dict[str, str]:
     """What differs from the server's own values in one file and was never set in the other."""
     return {
-        key: raw
-        for key, raw in source.items()
-        if key in catalog.BY_KEY and not _plain(key, raw) and (key not in values or _plain(key, values[key]))
+        strKey: strRaw
+        for strKey, strRaw in dicSource.items()
+        if strKey in catalog.BY_KEY
+        and not _plain(strKey, strRaw)
+        and (strKey not in dicValues or _plain(strKey, dicValues[strKey]))
     }
 
 
-def _names(values: Mapping[str, str], defaults: Mapping[str, str]) -> tuple[list[Finding], dict[str, str]]:
-    known = {name.lower(): name for name in (*catalog.BY_KEY, *defaults)}
-    result: list[Finding] = []
-    renamed: dict[str, str] = {}
-    for key, raw in values.items():
-        if key in catalog.BY_KEY or key in defaults:
+def _names(dicValues: Mapping[str, str], dicDefaults: Mapping[str, str]) -> tuple[list[Finding], dict[str, str]]:
+    """Finds setting names that are misspelled, renamed or unknown."""
+    dicKnown = {strName.lower(): strName for strName in (*catalog.BY_KEY, *dicDefaults)}
+    lstResult: list[Finding] = []
+    dicRenamed: dict[str, str] = {}
+    for strKey, strRaw in dicValues.items():
+        if strKey in catalog.BY_KEY or strKey in dicDefaults:
             continue
-        right = known.get(key.lower())
-        if right is not None:
-            title, words = f"{key} should be written {right}", "Capital letters matter to some tools that read this file."
+        strRight = dicKnown.get(strKey.lower())
+        if strRight is not None:
+            strTitle, strWords = (
+                f"{strKey} should be written {strRight}",
+                "Capital letters matter to some tools that read this file.",
+            )
         else:
-            right = RENAMED.get(key.lower())
-            if right is None:
-                close = difflib.get_close_matches(key.lower(), known, 1, 0.86)
-                right = known[close[0]] if close else None
-            title = f"{key} is not a setting"
-            words = f"It looks like {right} was meant, so the server ignores it."
-        if right is None:
+            strRight = RENAMED.get(strKey.lower())
+            if strRight is None:
+                lstClose = difflib.get_close_matches(strKey.lower(), dicKnown, 1, 0.86)
+                strRight = dicKnown[lstClose[0]] if lstClose else None
+            strTitle = f"{strKey} is not a setting"
+            strWords = f"It looks like {strRight} was meant, so the server ignores it."
+        if strRight is None:
             # Without the example file of the installed version, it may just be newer than this app.
-            if defaults:
-                words = "The server does not have it, so it does nothing. Fixing this takes it out."
-                result.append(Finding(f"name:{key}", title, words, advice=True, drop=(key,)))
+            if dicDefaults:
+                strWords = "The server does not have it, so it does nothing. Fixing this takes it out."
+                lstResult.append(Finding(f"name:{strKey}", strTitle, strWords, blnAdvice=True, tupDrop=(strKey,)))
             continue
-        changes = {}
-        if right not in values or _plain(right, values[right]):
-            changes[right] = renamed[right] = raw
-        result.append(Finding(f"name:{key}", title, words, changes=changes, drop=(key,)))
-    return result, renamed
+        dicChanges = {}
+        if strRight not in dicValues or _plain(strRight, dicValues[strRight]):
+            dicChanges[strRight] = dicRenamed[strRight] = strRaw
+        lstResult.append(Finding(f"name:{strKey}", strTitle, strWords, dicChanges=dicChanges, tupDrop=(strKey,)))
+    return lstResult, dicRenamed
 
 
-def _repeated(found: ini.Rescue) -> list[Finding]:
-    result = []
-    for key, all_values in found.repeated.items():
-        if key in catalog.SECRET_KEYS or len(set(all_values)) == 1:
-            words = "The last one is kept."
+def _repeated(objFound: ini.Rescue) -> list[Finding]:
+    """Finds settings that are in the file more than once."""
+    lstResult = []
+    for strKey, lstAllValues in objFound.dicRepeated.items():
+        if strKey in catalog.SECRET_KEYS or len(set(lstAllValues)) == 1:
+            strWords = "The last one is kept."
         else:
-            words = f"The values are {', '.join(all_values)}. The last one is kept."
-        title = f"{key} is in the file {len(all_values)} times"
-        result.append(Finding(f"twice:{key}", title, words, changes={key: all_values[-1]}))
-    return result
+            strWords = f"The values are {', '.join(lstAllValues)}. The last one is kept."
+        strTitle = f"{strKey} is in the file {len(lstAllValues)} times"
+        lstResult.append(Finding(f"twice:{strKey}", strTitle, strWords, dicChanges={strKey: lstAllValues[-1]}))
+    return lstResult
 
 
-def _number(raw: str) -> float | None:
+def _number(strRaw: str) -> float | None:
     """The number someone meant by ``2x``, ``1,5`` or ``150%``."""
-    match = re.fullmatch(r"\s*([+-]?\d+(?:[.,]\d+)?|[+-]?[.,]\d+)\s*(%|[a-z]*)\s*", raw, re.IGNORECASE)
-    if match is None:
+    mchFound = re.fullmatch(r"\s*([+-]?\d+(?:[.,]\d+)?|[+-]?[.,]\d+)\s*(%|[a-z]*)\s*", strRaw, re.IGNORECASE)
+    if mchFound is None:
         return None
-    number = float(match[1].replace(",", "."))
-    return number / 100 if match[2] == "%" else number
+    dblNumber = float(mchFound[1].replace(",", "."))
+    return dblNumber / 100 if mchFound[2] == "%" else dblNumber
 
 
-def _unusable(values: Mapping[str, str]) -> list[Finding]:
-    result = []
-    for key, raw in values.items():
-        setting = catalog.BY_KEY.get(key)
-        if setting is None:
+def _unusable(dicValues: Mapping[str, str]) -> list[Finding]:
+    """Finds values the server cannot use."""
+    lstResult = []
+    for strKey, strRaw in dicValues.items():
+        objSetting = catalog.BY_KEY.get(strKey)
+        if objSetting is None:
             continue
-        problem = _value(setting, raw)
-        if problem is not None:
-            words, new, advice = problem
-            result.append(Finding(f"value:{key}", f"{setting.label}: {words}", _say(setting, new), advice, {key: new}))
-    return result
+        tupProblem = _value(objSetting, strRaw)
+        if tupProblem is not None:
+            strWords, strNew, blnAdvice = tupProblem
+            lstResult.append(
+                Finding(
+                    f"value:{strKey}",
+                    f"{objSetting.strLabel}: {strWords}",
+                    _say(objSetting, strNew),
+                    blnAdvice,
+                    {strKey: strNew},
+                )
+            )
+    return lstResult
 
 
-def _say(setting: Setting, raw: str) -> str:
-    if setting.type is Type.SECRET:
+def _say(objSetting: Setting, strRaw: str) -> str:
+    """Says in words what a fix will do, without ever showing a password."""
+    if objSetting.enmType is Type.SECRET:
         return "Fixing this keeps the password and writes it the way the server reads it."
-    value = catalog.to_python(setting, raw)
-    if isinstance(value, bool):
-        return f"Fixing this makes it {'on' if value else 'off'}."
-    if isinstance(value, list):
-        return f"Fixing this makes it {', '.join(value) or 'empty'}."
-    if isinstance(value, float):
-        return f"Fixing this makes it {value:g}."
-    return f"Fixing this makes it {dict(setting.choices).get(str(value), value) or 'empty'}."
+    varValue = catalog.to_python(objSetting, strRaw)
+    if isinstance(varValue, bool):
+        return f"Fixing this makes it {'on' if varValue else 'off'}."
+    if isinstance(varValue, list):
+        return f"Fixing this makes it {', '.join(varValue) or 'empty'}."
+    if isinstance(varValue, float):
+        return f"Fixing this makes it {varValue:g}."
+    return f"Fixing this makes it {dict(objSetting.tupChoices).get(str(varValue), varValue) or 'empty'}."
 
 
-def _value(setting: Setting, raw: str) -> tuple[str, str, bool] | None:
+def _value(objSetting: Setting, strRaw: str) -> tuple[str, str, bool] | None:
     """What is wrong with one value, what it should be, and whether that is only a guess."""
-    raw = raw.strip()
-    inside = ini.unquote(raw).strip()
-    quoted = raw.startswith('"')
-    match setting.type:
+    strRaw = strRaw.strip()
+    strInside = ini.unquote(strRaw).strip()
+    blnQuoted = strRaw.startswith('"')
+    match objSetting.enmType:
         case Type.INT | Type.RATE:
-            number = _number(inside)
-            if number is None:
-                return f"{raw[:40] or 'nothing'} is not a number", setting.default, False
-            low, high = setting.minimum, setting.maximum
-            if low is not None and number < low:
-                return f"{number:g} is below the lowest allowed, {low:g}", catalog.to_raw(setting, low), False
-            if high is not None and number > high:
-                return f"{number:g} is above the highest allowed, {high:g}", catalog.to_raw(setting, high), False
-            if quoted or not re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)", raw):
-                return "the number is not written the way the server reads it", catalog.to_raw(setting, number), False
+            dblNumber = _number(strInside)
+            if dblNumber is None:
+                return f"{strRaw[:40] or 'nothing'} is not a number", objSetting.strDefault, False
+            dblLow, dblHigh = objSetting.dblMinimum, objSetting.dblMaximum
+            if dblLow is not None and dblNumber < dblLow:
+                return f"{dblNumber:g} is below the lowest allowed, {dblLow:g}", catalog.to_raw(objSetting, dblLow), False
+            if dblHigh is not None and dblNumber > dblHigh:
+                return f"{dblNumber:g} is above the highest allowed, {dblHigh:g}", catalog.to_raw(objSetting, dblHigh), False
+            if blnQuoted or not re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)", strRaw):
+                return "the number is not written the way the server reads it", catalog.to_raw(objSetting, dblNumber), False
         case Type.BOOL:
-            word = inside.lower()
-            if word in ("true", "false") and not quoted:
+            strWord = strInside.lower()
+            if strWord in ("true", "false") and not blnQuoted:
                 return None
-            if word in _YES | _NO | {"true", "false"}:
-                return f"{raw} should be True or False", str(word in _YES or word == "true"), False
-            return f"{raw[:40] or 'nothing'} is neither True nor False", setting.default, False
+            if strWord in _YES | _NO | {"true", "false"}:
+                return f"{strRaw} should be True or False", str(strWord in _YES or strWord == "true"), False
+            return f"{strRaw[:40] or 'nothing'} is neither True nor False", objSetting.strDefault, False
         case Type.CHOICE:
-            names = {name.lower(): name for name, _ in setting.choices}
-            if inside.lower() in names:
-                return ("it should not be in quotation marks", names[inside.lower()], False) if quoted else None
-            close = difflib.get_close_matches(inside.lower(), names, 1, 0.75)
-            new = names[close[0]] if close else setting.default
-            return f"{inside[:40] or 'nothing'} is not one of the choices", new, bool(inside) and not close
+            dicNames = {strName.lower(): strName for strName, _ in objSetting.tupChoices}
+            if strInside.lower() in dicNames:
+                return ("it should not be in quotation marks", dicNames[strInside.lower()], False) if blnQuoted else None
+            lstClose = difflib.get_close_matches(strInside.lower(), dicNames, 1, 0.75)
+            strNew = dicNames[lstClose[0]] if lstClose else objSetting.strDefault
+            return f"{strInside[:40] or 'nothing'} is not one of the choices", strNew, bool(strInside) and not lstClose
         case Type.PLATFORMS | Type.LIST:
-            value = catalog.to_python(setting, raw)
-            assert isinstance(value, list)
-            if setting.type is Type.PLATFORMS and not value:
-                return "nobody is allowed to join", setting.default, False
-            if value and not raw.startswith("("):
-                return "the brackets are missing", catalog.to_raw(setting, value), False
+            varValue = catalog.to_python(objSetting, strRaw)
+            assert isinstance(varValue, list)
+            if objSetting.enmType is Type.PLATFORMS and not varValue:
+                return "nobody is allowed to join", objSetting.strDefault, False
+            if varValue and not strRaw.startswith("("):
+                return "the brackets are missing", catalog.to_raw(objSetting, varValue), False
         case _:
-            if len(raw) < 2 or not (quoted and raw.endswith('"')):
-                return "text has to be in quotation marks", ini.quote(inside.replace('"', "").replace("\n", " ")), False
+            if len(strRaw) < 2 or not (blnQuoted and strRaw.endswith('"')):
+                return "text has to be in quotation marks", ini.quote(strInside.replace('"', "").replace("\n", " ")), False
     return None
 
 
-def _missing(values: Mapping[str, str], renamed: Mapping[str, str], defaults: Mapping[str, str]) -> list[Finding]:
-    result = []
-    wanted = defaults or {setting.key: setting.default for setting in catalog.SETTINGS}
+def _missing(dicValues: Mapping[str, str], dicRenamed: Mapping[str, str], dicDefaults: Mapping[str, str]) -> list[Finding]:
+    """Finds settings that are not in the file, and platforms that are shut out."""
+    lstResult = []
+    dicWanted = dicDefaults or {objSetting.strKey: objSetting.strDefault for objSetting in catalog.SETTINGS}
     # An example file that lists only a few settings is not a list of all of them.
-    changes = {
-        key: catalog.BY_KEY[key].default if key in catalog.BY_KEY else raw
-        for key, raw in wanted.items()
-        if key not in values and key not in renamed
+    dicChanges = {
+        strKey: catalog.BY_KEY[strKey].strDefault if strKey in catalog.BY_KEY else strRaw
+        for strKey, strRaw in dicWanted.items()
+        if strKey not in dicValues and strKey not in dicRenamed
     }
-    if changes:
-        title = f"{count(len(changes), 'setting is', 'settings are')} missing from the file"
-        result.append(
+    if dicChanges:
+        strTitle = f"{count(len(dicChanges), 'setting is', 'settings are')} missing from the file"
+        lstResult.append(
             Finding(
                 "missing",
-                title if values else "The settings file is empty",
+                strTitle if dicValues else "The settings file is empty",
                 "The server uses its own values for them. Fixing this writes those values in, so nothing is left out.",
-                changes=changes,
+                dicChanges=dicChanges,
             )
         )
-    offered, allowed = (
-        catalog.to_python(catalog.BY_KEY["CrossplayPlatforms"], source.get("CrossplayPlatforms", ""))
-        for source in (defaults, values)
+    varOffered, varAllowed = (
+        catalog.to_python(catalog.BY_KEY["CrossplayPlatforms"], dicSource.get("CrossplayPlatforms", ""))
+        for dicSource in (dicDefaults, dicValues)
     )
-    assert isinstance(offered, list) and isinstance(allowed, list)
-    left_out = [name for name in offered if name not in allowed]
-    if allowed and left_out:
-        result.append(
+    assert isinstance(varOffered, list) and isinstance(varAllowed, list)
+    lstLeftOut = [strName for strName in varOffered if strName not in varAllowed]
+    if varAllowed and lstLeftOut:
+        lstResult.append(
             Finding(
                 "platforms",
-                f"Players on {' and '.join(left_out)} cannot join",
+                f"Players on {' and '.join(lstLeftOut)} cannot join",
                 "The installed version of the server allows them, but this file does not. Files from before an update "
                 "often leave out a new platform.",
-                advice=True,
-                changes={"CrossplayPlatforms": catalog.to_raw(catalog.BY_KEY["CrossplayPlatforms"], [*allowed, *left_out])},
+                blnAdvice=True,
+                dicChanges={
+                    "CrossplayPlatforms": catalog.to_raw(catalog.BY_KEY["CrossplayPlatforms"], [*varAllowed, *lstLeftOut])
+                },
             )
         )
-    return result
+    return lstResult
 
 
-def _clashes(values: Mapping[str, str], defaults: Mapping[str, str], launch: LaunchSettings) -> list[Finding]:
-    result = []
+def _clashes(dicValues: Mapping[str, str], dicDefaults: Mapping[str, str], objLaunch: LaunchSettings) -> list[Finding]:
+    """Finds settings that get in each other's way."""
+    lstResult = []
 
-    def on(key: str) -> bool:
-        return values.get(key, "").strip().lower() == "true"
+    def on(strKey: str) -> bool:
+        """Says if a setting is on in this file."""
+        return dicValues.get(strKey, "").strip().lower() == "true"
 
-    def port(key: str) -> int:
-        return int(catalog.to_python(catalog.BY_KEY[key], values.get(key, "")))  # type: ignore[arg-type]
+    def port(strKey: str) -> int:
+        """The port number of a setting in this file."""
+        return int(catalog.to_python(catalog.BY_KEY[strKey], dicValues.get(strKey, "")))  # type: ignore[arg-type]
 
     if on("RESTAPIEnabled") and on("RCONEnabled") and port("RESTAPIPort") == port("RCONPort"):
-        rcon = "25575" if port("RESTAPIPort") != 25575 else "25576"
-        result.append(
+        strRcon = "25575" if port("RESTAPIPort") != 25575 else "25576"
+        lstResult.append(
             Finding(
                 "ports",
                 f"The REST API and RCON both use port {port('RCONPort')}",
-                f"Only one of them can. Fixing this moves RCON to {rcon}.",
-                changes={"RCONPort": rcon},
+                f"Only one of them can. Fixing this moves RCON to {strRcon}.",
+                dicChanges={"RCONPort": strRcon},
             )
         )
-    if (level := values.get("Difficulty", "None")).lower() in ("casual", "normal", "hard"):
-        result.append(
+    if (strLevel := dicValues.get("Difficulty", "None")).lower() in ("casual", "normal", "hard"):
+        lstResult.append(
             Finding(
                 "difficulty",
-                f"Difficulty is set to {level}",
+                f"Difficulty is set to {strLevel}",
                 "Guides disagree on whether this replaces your own rates on a server. Custom is the safe choice.",
-                advice=True,
-                changes={"Difficulty": "None"},
+                blnAdvice=True,
+                dicChanges={"Difficulty": "None"},
             )
         )
-    return result
+    return lstResult
 
 
-def _locked(layout: ServerLayout, engine: EngineConfig) -> list[Finding]:
-    locked = []
-    for path in (layout.world_settings, engine.path):
+def _locked(objLayout: ServerLayout, objEngine: EngineConfig) -> list[Finding]:
+    """Finds settings files that are marked as read-only."""
+    lstLocked = []
+    for pthLocation in (objLayout.world_settings, objEngine.pthLocation):
         with contextlib.suppress(OSError):
-            if not path.stat().st_mode & stat.S_IWUSR:
-                locked.append(path)
-    if not locked:
+            if not pthLocation.stat().st_mode & stat.S_IWUSR:
+                lstLocked.append(pthLocation)
+    if not lstLocked:
         return []
     return [
         Finding(
             "locked",
-            f"{' and '.join(path.name for path in locked)} cannot be changed",
+            f"{' and '.join(pthLocation.name for pthLocation in lstLocked)} cannot be changed",
             "Marked as read-only, often to stop the server from writing over it. This app applies changes while the "
             "server is closed, so that is not needed.",
-            locked=tuple(locked),
+            tupLocked=tuple(lstLocked),
         )
     ]
 
 
-def _speed(engine: EngineConfig, launch: LaunchSettings) -> list[Finding]:
-    result = []
-    lost = tuning.misplaced(engine.text())
-    wanted = engine.wanted()
-    if lost and not engine.waiting:
-        rate = lost if tuning.LOWEST <= lost <= tuning.HIGHEST and not wanted.tick_rate else wanted.tick_rate
-        result.append(
+def _speed(objEngine: EngineConfig, objLaunch: LaunchSettings) -> list[Finding]:
+    """Finds a tick rate or a start option that makes the server slower."""
+    lstResult = []
+    intLost = tuning.misplaced(objEngine.text())
+    objWanted = objEngine.wanted()
+    if intLost and not objEngine.dicWaiting:
+        intRate = (
+            intLost if tuning.LOWEST <= intLost <= tuning.HIGHEST and not objWanted.intTickRate else objWanted.intTickRate
+        )
+        lstResult.append(
             Finding(
                 "place",
                 "The tick rate is in the wrong place",
-                f"Engine.ini has {lost} under a heading where the server never looks. Fixing this moves it.",
-                speed={"tick_rate": rate},
+                f"Engine.ini has {intLost} under a heading where the server never looks. Fixing this moves it.",
+                dicSpeed={"intTickRate": intRate},
             )
         )
-    if wanted.tick_rate > tuning.HIGHEST:
-        words = "The server cannot keep that up. Fixing this goes back to its own 60."
-        result.append(Finding("rate", f"The tick rate is {wanted.tick_rate}", words, speed={"tick_rate": 0}))
-    elif 0 < wanted.tick_rate < tuning.NORMAL:
-        result.append(
+    if objWanted.intTickRate > tuning.HIGHEST:
+        strWords = "The server cannot keep that up. Fixing this goes back to its own 60."
+        lstResult.append(Finding("rate", f"The tick rate is {objWanted.intTickRate}", strWords, dicSpeed={"intTickRate": 0}))
+    elif 0 < objWanted.intTickRate < tuning.NORMAL:
+        lstResult.append(
             Finding(
                 "rate",
-                f"The server is held to {wanted.tick_rate} ticks a second",
+                f"The server is held to {objWanted.intTickRate} ticks a second",
                 "Its own speed is 60. A lower one saves processor time but makes fights and movement less smooth.",
-                advice=True,
-                speed={"tick_rate": 0},
+                blnAdvice=True,
+                dicSpeed={"intTickRate": 0},
             )
         )
     with contextlib.suppress(Exception):
-        typed = split_arguments(launch.extra)
-        kept = [word for word in typed if word.lower() not in THREADING]
-        if launch.performance_flags or len(kept) != len(typed):
-            start: dict[str, object] = {"performance_flags": False}
-            if len(kept) != len(typed):
-                start["extra"] = _join(kept)
-            result.append(
+        lstTyped = split_arguments(objLaunch.strExtra)
+        lstKept = [strWord for strWord in lstTyped if strWord.lower() not in THREADING]
+        if objLaunch.blnPerformanceFlags or len(lstKept) != len(lstTyped):
+            dicStart: dict[str, object] = {"blnPerformanceFlags": False}
+            if len(lstKept) != len(lstTyped):
+                dicStart["strExtra"] = _join(lstKept)
+            lstResult.append(
                 Finding(
                     "threads",
                     "The multithreading options are on",
                     "They helped older versions. Since 1.0, Pocketpair says leaving them out may run better.",
-                    advice=True,
-                    start=start,
+                    blnAdvice=True,
+                    dicStart=dicStart,
                 )
             )
-        rest = [word for word in typed if not word.lower().startswith("-port=")]
-        if len(rest) != len(typed):
-            result.append(
+        lstRest = [strWord for strWord in lstTyped if not strWord.lower().startswith("-port=")]
+        if len(lstRest) != len(lstTyped):
+            lstResult.append(
                 Finding(
                     "port",
                     "The game port is set twice",
-                    f"Server setup says {launch.port}, and the extra start options have their own. "
+                    f"Server setup says {objLaunch.intPort}, and the extra start options have their own. "
                     "Fixing this keeps the one in Server setup.",
-                    start={"extra": _join(rest)},
+                    dicStart={"strExtra": _join(lstRest)},
                 )
             )
-    return result
+    return lstResult
 
 
-def _join(words: Sequence[str]) -> str:
-    return " ".join(f'"{word}"' if " " in word else word for word in words)
+def _join(lstWords: Sequence[str]) -> str:
+    """Joins words into one line again, with quotes where they are needed."""
+    return " ".join(f'"{strWord}"' if " " in strWord else strWord for strWord in lstWords)

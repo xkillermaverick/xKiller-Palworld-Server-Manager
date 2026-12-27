@@ -11,37 +11,42 @@ from .pages import PAGES
 from .window import Window
 
 
-def begin(window: Window) -> None:
+def begin(frmWindow: Window) -> None:
+    """Opens every page once and closes the app with a code that says if all went well."""
     import discord  # noqa: F401
 
     from ..core import vault
     from ..core.layout import MAC, WINDOWS
 
-    failed: list[str] = []
+    lstFailed: list[str] = []
 
     class Watch(logging.Handler):
-        def emit(self, record: logging.LogRecord) -> None:
-            if record.levelno >= logging.ERROR:
-                failed.append(record.getMessage())
+        """Collects everything that goes wrong meanwhile."""
+
+        def emit(self, objRecord: logging.LogRecord) -> None:
+            """Remembers one error."""
+            if objRecord.levelno >= logging.ERROR:
+                lstFailed.append(objRecord.getMessage())
 
     logging.getLogger().addHandler(Watch())
     # Every Windows PC and Mac has a password store. A Linux computer may have none.
     if WINDOWS or MAC or vault.usable():
         vault.put("self-test", "x" * 1200)
         if vault.get("self-test") != "x" * 1200:
-            failed.append(f"{vault.NAME} did not keep the test value")
+            lstFailed.append(f"{vault.NAME} did not keep the test value")
         vault.forget("self-test")
         if vault.get("self-test"):
-            failed.append(f"{vault.NAME} did not forget the test value")
-    names = [entry.id for entry in PAGES if entry is not None]
+            lstFailed.append(f"{vault.NAME} did not forget the test value")
+    lstNames = [objEntry.strId for objEntry in PAGES if objEntry is not None]
 
     def step() -> None:
-        if names:
-            window.open(names.pop(0))
+        """Opens the next page, or reports the result after the last one."""
+        if lstNames:
+            frmWindow.open(lstNames.pop(0))
             QTimer.singleShot(250, step)
         else:
-            for words in failed:
-                print(words, flush=True)
-            QApplication.exit(3 if failed else 0)
+            for strWords in lstFailed:
+                print(strWords, flush=True)
+            QApplication.exit(3 if lstFailed else 0)
 
     QTimer.singleShot(500, step)

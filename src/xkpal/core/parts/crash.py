@@ -16,88 +16,98 @@ SETTLED = 60
 
 
 class CrashRestart(BaseRuntime):
-    def __init__(self, engine: Engine) -> None:
-        super().__init__(engine)
-        self._attempts: deque[float] = deque(maxlen=100)
-        self._retry_at: float | None = None
-        self._watching = False
-        self._answered: float | None = None
-        self._answered_for: float | None = None
+    """Starts the server again after a crash, but not for ever."""
+
+    def __init__(self, objEngine: Engine) -> None:
+        """Starts without any failed attempts."""
+        super().__init__(objEngine)
+        self._lstAttempts: deque[float] = deque(maxlen=100)
+        self._dblRetryAt: float | None = None
+        self._blnWatching = False
+        self._dblAnswered: float | None = None
+        self._dblAnsweredFor: float | None = None
 
     def server_crashed(self) -> None:
+        """The engine calls this when the server is suddenly gone."""
         self._plan(time.time())
 
-    def _plan(self, now: float) -> None:
-        options = self.engine.settings.crash
-        while self._attempts and now - self._attempts[0] > options.window_minutes * 60:
-            self._attempts.popleft()
-        if len(self._attempts) >= options.max_restarts:
-            self._retry_at = None
-            self._watching = False
-            self.engine.announce_event(
+    def _plan(self, dblNow: float) -> None:
+        """Plans the next start, later after every failure, or gives up."""
+        objOptions = self.objEngine.settings.objCrash
+        while self._lstAttempts and dblNow - self._lstAttempts[0] > objOptions.intWindowMinutes * 60:
+            self._lstAttempts.popleft()
+        if len(self._lstAttempts) >= objOptions.intMaxRestarts:
+            self._dblRetryAt = None
+            self._blnWatching = False
+            self.objEngine.announce_event(
                 Kind.GAVE_UP,
                 "Server keeps crashing",
-                f"It failed {len(self._attempts)} times in {options.window_minutes} minutes, so it was left stopped. "
+                f"It failed {len(self._lstAttempts)} times in {objOptions.intWindowMinutes} minutes, so it was left stopped. "
                 "Open Console to see the last messages.",
                 Level.ERROR,
             )
             return
-        delay = DELAYS[min(len(self._attempts), len(DELAYS) - 1)]
-        self._retry_at = now + delay
-        self.engine.announce_event(Kind.NOTE, "Restart planned", f"Trying again in {text.duration(delay)}")
+        intDelay = DELAYS[min(len(self._lstAttempts), len(DELAYS) - 1)]
+        self._dblRetryAt = dblNow + intDelay
+        self.objEngine.announce_event(Kind.NOTE, "Restart planned", f"Trying again in {text.duration(intDelay)}")
 
-    def tick(self, now: float) -> None:
-        engine = self.engine
-        started = engine.snapshot.started_at
-        if started is not None:
-            self._retry_at = None
-            if self._watching and now - started > SETTLED:
-                self._watching = False
-            self._check_frozen(now, started)
+    def tick(self, dblNow: float) -> None:
+        """Starts the server when it is time and watches if it stays up."""
+        objEngine = self.objEngine
+        dblStarted = objEngine.objSnapshot.dblStartedAt
+        if dblStarted is not None:
+            self._dblRetryAt = None
+            if self._blnWatching and dblNow - dblStarted > SETTLED:
+                self._blnWatching = False
+            self._check_frozen(dblNow, dblStarted)
             return
-        if engine.busy:
+        if objEngine.busy:
             return
-        if self._retry_at is not None:
-            if now < self._retry_at:
+        if self._dblRetryAt is not None:
+            if dblNow < self._dblRetryAt:
                 return
-            self._retry_at = None
-            self._attempts.append(now)
-            self._watching = True
+            self._dblRetryAt = None
+            self._lstAttempts.append(dblNow)
+            self._blnWatching = True
             try:
-                engine.start_server()
+                objEngine.start_server()
             except Busy:
-                self._attempts.pop()
-                self._retry_at = now + 5
-        elif self._watching:
+                self._lstAttempts.pop()
+                self._dblRetryAt = dblNow + 5
+        elif self._blnWatching:
             # The start job itself failed, so there was no running server to notice crashing.
-            self._watching = False
-            self._plan(now)
+            self._blnWatching = False
+            self._plan(dblNow)
 
-    def _check_frozen(self, now: float, started: float) -> None:
+    def _check_frozen(self, dblNow: float, dblStarted: float) -> None:
         """A server that answered before and has now gone quiet is stuck, even though it still runs."""
-        engine = self.engine
-        minutes = engine.settings.crash.frozen_minutes
-        if engine.snapshot.link is Link.READY or self._answered_for != started or engine.busy:
-            if engine.snapshot.link is Link.READY or engine.busy:
-                self._answered = now
-                self._answered_for = started if engine.snapshot.link is Link.READY else self._answered_for
+        objEngine = self.objEngine
+        intMinutes = objEngine.settings.objCrash.intFrozenMinutes
+        if objEngine.objSnapshot.enmLink is Link.READY or self._dblAnsweredFor != dblStarted or objEngine.busy:
+            if objEngine.objSnapshot.enmLink is Link.READY or objEngine.busy:
+                self._dblAnswered = dblNow
+                self._dblAnsweredFor = dblStarted if objEngine.objSnapshot.enmLink is Link.READY else self._dblAnsweredFor
             return
-        if not minutes or engine.snapshot.link is not Link.WAITING or self._answered is None:
+        if not intMinutes or objEngine.objSnapshot.enmLink is not Link.WAITING or self._dblAnswered is None:
             return
-        if now - self._answered >= minutes * 60:
-            self._answered = None
-            title = "Server stopped answering"
-            engine.announce_event(
-                Kind.CRASHED, title, f"Nothing for {text.duration(minutes * 60)}, so it is being restarted.", Level.ERROR
+        if dblNow - self._dblAnswered >= intMinutes * 60:
+            self._dblAnswered = None
+            strTitle = "Server stopped answering"
+            objEngine.announce_event(
+                Kind.CRASHED,
+                strTitle,
+                f"Nothing for {text.duration(intMinutes * 60)}, so it is being restarted.",
+                Level.ERROR,
             )
             with contextlib.suppress(Busy):
-                engine.restart_server(0, reason=title)
+                objEngine.restart_server(0, strReason=strTitle)
 
     def cancel(self) -> None:
         """The user stopped the server on purpose."""
-        self._retry_at = None
-        self._watching = False
+        self._dblRetryAt = None
+        self._blnWatching = False
 
 
-def create(engine: Engine) -> CrashRestart:
-    return CrashRestart(engine)
+def create(objEngine: Engine) -> CrashRestart:
+    """Makes this feature for the engine."""
+    return CrashRestart(objEngine)

@@ -19,95 +19,109 @@ COMMANDS = ("Info", "ShowPlayers", "Broadcast ", "Save", "KickPlayer ", "BanPlay
 
 
 class Console(Page):
+    """The page that shows what the server says and takes commands."""
+
     WIDTH = 1300
 
-    def __init__(self, window: Window) -> None:
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the page."""
         super().__init__("Console")
-        self.window_, self.engine, self.bridge = window, window.engine, window.bridge
-        self.top.addWidget(button("Open log folder", self._open))
-        self.log = QPlainTextEdit()
-        self.log.setObjectName("log")
-        self.log.setReadOnly(True)
-        self.log.setMaximumBlockCount(3000)
-        self.log.setMinimumHeight(260)
-        self.log.setAccessibleName("Server log")
-        self.log.setPlaceholderText("What the server prints appears here while it runs.")
+        self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
+        self.layTop.addWidget(button("Open log folder", self._open))
+        self.txtLog = QPlainTextEdit()
+        self.txtLog.setObjectName("log")
+        self.txtLog.setReadOnly(True)
+        self.txtLog.setMaximumBlockCount(3000)
+        self.txtLog.setMinimumHeight(260)
+        self.txtLog.setAccessibleName("Server log")
+        self.txtLog.setPlaceholderText("What the server prints appears here while it runs.")
         # Takes all the room the window has.
-        self.body.addWidget(self.log, 1)
+        self.layBody.addWidget(self.txtLog, 1)
 
-        typed = Section("Commands")
-        self.line = QLineEdit()
-        self.line.setPlaceholderText("ShowPlayers")
-        self.line.setAccessibleName("Command")
-        self.line.setMaxLength(1000)
-        self.line.returnPressed.connect(self._send)
+        wgtTyped = Section("Commands")
+        self.txtLine = QLineEdit()
+        self.txtLine.setPlaceholderText("ShowPlayers")
+        self.txtLine.setAccessibleName("Command")
+        self.txtLine.setMaxLength(1000)
+        self.txtLine.returnPressed.connect(self._send)
         from PySide6.QtWidgets import QCompleter
 
-        helper = QCompleter([name.strip() for name in COMMANDS], self.line)
-        helper.setCaseSensitivity(helper.caseSensitivity().CaseInsensitive)
-        self.line.setCompleter(helper)
-        self.send = button("Run", self._send)
-        typed.add_row(self.line, self.send)
-        self.help = label("", "soft")
-        typed.add(self.help)
-        self.add(typed)
-        self._tail = LogTail()
-        self._timer = QTimer(self, interval=1000)
-        self._timer.timeout.connect(self._read)
-        self.bridge.line.connect(self._line)
+        objHelper = QCompleter([strName.strip() for strName in COMMANDS], self.txtLine)
+        objHelper.setCaseSensitivity(objHelper.caseSensitivity().CaseInsensitive)
+        self.txtLine.setCompleter(objHelper)
+        self.btnSend = button("Run", self._send)
+        wgtTyped.add_row(self.txtLine, self.btnSend)
+        self.lblHelp = label("", "soft")
+        wgtTyped.add(self.lblHelp)
+        self.add(wgtTyped)
+        self._objTail = LogTail()
+        self._tmrWait = QTimer(self, interval=1000)
+        self._tmrWait.timeout.connect(self._read)
+        self.objBridge.sigLine.connect(self._line)
 
     def shown(self) -> None:
-        self._timer.start()
+        """The page is seen: reads the log every second."""
+        self._tmrWait.start()
         self._read()
 
     def hidden(self) -> None:
-        self._timer.stop()
+        """The page is hidden: stops reading."""
+        self._tmrWait.stop()
 
     def _open(self) -> None:
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.engine.paths.logs)))
+        """Opens the folder with the logs."""
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.objEngine.objPaths.logs)))
 
-    def _line(self, text: str) -> None:
-        self._show([text])
+    def _line(self, strText: str) -> None:
+        """Shows one line."""
+        self._show([strText])
 
     def _read(self) -> None:
-        process = self.engine.process
-        fresh, lines = self._tail.read(process.log_file if process else None)
-        if fresh:
-            self.log.clear()
-        if lines:
-            self._show(lines)
+        """Shows what is new in the log."""
+        objProcess = self.objEngine.objProcess
+        blnFresh, lstLines = self._objTail.read(objProcess.pthLogFile if objProcess else None)
+        if blnFresh:
+            self.txtLog.clear()
+        if lstLines:
+            self._show(lstLines)
 
-    def _show(self, lines: list[str]) -> None:
-        bar = self.log.verticalScrollBar()
-        follow = bar.value() >= bar.maximum() - 4
-        self.log.appendPlainText("\n".join(lines))
-        if follow:
-            self.log.moveCursor(QTextCursor.MoveOperation.End)
-            bar.setValue(bar.maximum())
+    def _show(self, lstLines: list[str]) -> None:
+        """Adds lines and follows the end, unless the user scrolled back."""
+        barBar = self.txtLog.verticalScrollBar()
+        blnFollow = barBar.value() >= barBar.maximum() - 4
+        self.txtLog.appendPlainText("\n".join(lstLines))
+        if blnFollow:
+            self.txtLog.moveCursor(QTextCursor.MoveOperation.End)
+            barBar.setValue(barBar.maximum())
 
     def refresh(self) -> None:
-        world = self.engine.world
-        on = world is not None and world.raw().get("RCONEnabled", "").strip().lower() == "true"
-        ready = on and self.window_.latest.link is Link.READY
-        self.line.setEnabled(ready)
-        self.send.setEnabled(ready)
-        if not on:
-            self.help.setText("Typed commands need RCON. Turn it on under World settings, Network, then restart the server.")
-        elif not ready:
-            self.help.setText("Commands work while the server is running.")
+        """Lets commands be typed only when the server takes them."""
+        objWorld = self.objEngine.objWorld
+        blnOn = objWorld is not None and objWorld.raw().get("RCONEnabled", "").strip().lower() == "true"
+        blnReady = blnOn and self.frmWindow.objLatest.enmLink is Link.READY
+        self.txtLine.setEnabled(blnReady)
+        self.btnSend.setEnabled(blnReady)
+        if not blnOn:
+            self.lblHelp.setText(
+                "Typed commands need RCON. Turn it on under World settings, Network, then restart the server."
+            )
+        elif not blnReady:
+            self.lblHelp.setText("Commands work while the server is running.")
         else:
-            self.help.setText("PalDefender adds more commands. Its website lists them.")
+            self.lblHelp.setText("PalDefender adds more commands. Its website lists them.")
 
     def _send(self) -> None:
-        command = self.line.text().strip()
-        if not command:
+        """Sends the typed command."""
+        strCommand = self.txtLine.text().strip()
+        if not strCommand:
             return
-        self.line.clear()
+        self.txtLine.clear()
 
-        def answer(words: str) -> None:
-            self._show([f"> {command}", words.rstrip() or "Done."])
+        def answer(strWords: str) -> None:
+            """Shows the command with its answer."""
+            self._show([f"> {strCommand}", strWords.rstrip() or "Done."])
 
-        self.bridge.run(lambda: self.engine.run_command(command), answer)
+        self.objBridge.run(lambda: self.objEngine.run_command(strCommand), answer)
 
 
 create = Console

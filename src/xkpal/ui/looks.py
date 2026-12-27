@@ -17,160 +17,182 @@ OWN = "own"
 class Choice(QAbstractButton):
     """One of several, of which exactly one is chosen."""
 
-    def __init__(self, key: str, name: str) -> None:
+    def __init__(self, strKey: str, strName: str) -> None:
+        """One choice that is shown as a picture."""
         super().__init__()
-        self.key = key
-        self.setText(name)
-        self.setAccessibleName(name)
-        self.setToolTip(name)
+        self.strKey = strKey
+        self.setText(strName)
+        self.setAccessibleName(strName)
+        self.setToolTip(strName)
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
 
 class Choices(QWidget):
-    def __init__(self, name: str, items: Sequence[Choice], current: str, picked: Callable[[str], None], gap: int) -> None:
-        super().__init__()
-        self.setAccessibleName(name)
-        self._items = {item.key: item for item in items}
-        self._group = QButtonGroup(self)
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 2, 0, 2)
-        row.setSpacing(gap)
-        for item in items:
-            self._group.addButton(item)
-            item.clicked.connect(lambda _on=False, key=item.key: picked(key))
-            row.addWidget(item)
-        row.addStretch(1)
-        self.choose(current)
+    """A row of pictures of which one is chosen."""
 
-    def choose(self, key: str) -> None:
-        self._items.get(key, next(iter(self._items.values()))).setChecked(True)
+    def __init__(
+        self, strName: str, lstItems: Sequence[Choice], strCurrent: str, fncPicked: Callable[[str], None], intGap: int
+    ) -> None:
+        """Puts the choices in a row and marks the current one."""
+        super().__init__()
+        self.setAccessibleName(strName)
+        self._dicItems = {cboItem.strKey: cboItem for cboItem in lstItems}
+        self._wgtGroup = QButtonGroup(self)
+        layRow = QHBoxLayout(self)
+        layRow.setContentsMargins(0, 2, 0, 2)
+        layRow.setSpacing(intGap)
+        for cboItem in lstItems:
+            self._wgtGroup.addButton(cboItem)
+            cboItem.clicked.connect(lambda _blnOn=False, strKey=cboItem.strKey: fncPicked(strKey))
+            layRow.addWidget(cboItem)
+        layRow.addStretch(1)
+        self.choose(strCurrent)
+
+    def choose(self, strKey: str) -> None:
+        """Marks a choice without passing it on."""
+        self._dicItems.get(strKey, next(iter(self._dicItems.values()))).setChecked(True)
 
 
 class Thumb(Choice):
+    """A small picture with a name under it."""
+
     WIDE, HIGH = 124, 74
 
-    def __init__(self, key: str, name: str, paint: Paint) -> None:
-        super().__init__(key, name)
-        self._paint = paint
+    def __init__(self, strKey: str, strName: str, objPaint: Paint) -> None:
+        """Remembers how to paint the picture."""
+        super().__init__(strKey, strName)
+        self._fncPaint = objPaint
 
     def sizeHint(self) -> QSize:
+        """Room for the picture and the name."""
         return QSize(self.WIDE + 8, self.HIGH + 32)
 
-    def paintEvent(self, _event: QPaintEvent) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        box = QRectF(4, 4, self.WIDE, self.HIGH)
-        shape = QPainterPath()
-        shape.addRoundedRect(box, 9, 9)
-        painter.save()
-        painter.setClipPath(shape)
-        self._paint(painter, box, self.key)
-        painter.restore()
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(theme.color("line"), 1))
-        painter.drawRoundedRect(box, 9, 9)
-        chosen = self.isChecked()
-        if chosen or self.hasFocus():
-            painter.setPen(QPen(theme.color("ink" if chosen else "soft"), 3 if chosen else 2))
-            painter.drawRoundedRect(box.adjusted(-2.5, -2.5, 2.5, 2.5), 11.5, 11.5)
-        painter.setFont(theme.body_font(13, theme.QFont.Weight.DemiBold if chosen else theme.QFont.Weight.Normal))
-        painter.setPen(theme.color("text" if chosen else "soft"))
-        painter.drawText(QRectF(0, self.HIGH + 11, self.width(), 20), Qt.AlignmentFlag.AlignCenter, self.text())
+    def paintEvent(self, _evtQt: QPaintEvent) -> None:
+        """Paints the picture, the name and a ring around the chosen one."""
+        pntCanvas = QPainter(self)
+        pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
+        recBox = QRectF(4, 4, self.WIDE, self.HIGH)
+        shpOutline = QPainterPath()
+        shpOutline.addRoundedRect(recBox, 9, 9)
+        pntCanvas.save()
+        pntCanvas.setClipPath(shpOutline)
+        self._fncPaint(pntCanvas, recBox, self.strKey)
+        pntCanvas.restore()
+        pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
+        pntCanvas.setPen(QPen(theme.color("line"), 1))
+        pntCanvas.drawRoundedRect(recBox, 9, 9)
+        blnChosen = self.isChecked()
+        if blnChosen or self.hasFocus():
+            pntCanvas.setPen(QPen(theme.color("ink" if blnChosen else "soft"), 3 if blnChosen else 2))
+            pntCanvas.drawRoundedRect(recBox.adjusted(-2.5, -2.5, 2.5, 2.5), 11.5, 11.5)
+        pntCanvas.setFont(theme.body_font(13, theme.QFont.Weight.DemiBold if blnChosen else theme.QFont.Weight.Normal))
+        pntCanvas.setPen(theme.color("text" if blnChosen else "soft"))
+        pntCanvas.drawText(QRectF(0, self.HIGH + 11, self.width(), 20), Qt.AlignmentFlag.AlignCenter, self.text())
 
 
 class Gallery(Choices):
     """Small pictures of each choice."""
 
     def __init__(
-        self, name: str, options: Sequence[tuple[str, str, Paint]], current: str, picked: Callable[[str], None]
+        self, strName: str, lstOptions: Sequence[tuple[str, str, Paint]], strCurrent: str, fncPicked: Callable[[str], None]
     ) -> None:
-        super().__init__(name, [Thumb(*option) for option in options], current, picked, 8)
+        """Starts a row of pictures."""
+        super().__init__(strName, [Thumb(*tupOption) for tupOption in lstOptions], strCurrent, fncPicked, 8)
 
 
 class Swatch(Choice):
-    def __init__(self, key: str, name: str, shade: str) -> None:
-        super().__init__(key, name)
-        self.shade = shade
+    """One color as a round button."""
+
+    def __init__(self, strKey: str, strName: str, strShade: str) -> None:
+        """Remembers the color. No color means the user's own."""
+        super().__init__(strKey, strName)
+        self.strShade = strShade
 
     def sizeHint(self) -> QSize:
+        """Room for one round button."""
         return QSize(34, 34)
 
-    def paintEvent(self, _event: QPaintEvent) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        middle = QPointF(17, 17)
-        painter.setPen(QPen(theme.color("line"), 1))
-        if self.shade:
-            painter.setBrush(QColor(self.shade))
+    def paintEvent(self, _evtQt: QPaintEvent) -> None:
+        """Paints the color and a ring around the chosen one."""
+        pntCanvas = QPainter(self)
+        pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
+        posMiddle = QPointF(17, 17)
+        pntCanvas.setPen(QPen(theme.color("line"), 1))
+        if self.strShade:
+            pntCanvas.setBrush(QColor(self.strShade))
         else:
-            wheel = QConicalGradient(middle, 90)
-            for step in range(7):
-                wheel.setColorAt(step / 6, QColor.fromHsvF((step % 6) / 6, 0.72, 0.95))
-            painter.setBrush(wheel)
-        painter.drawEllipse(middle, 11, 11)
+            brsWheel = QConicalGradient(posMiddle, 90)
+            for intStep in range(7):
+                brsWheel.setColorAt(intStep / 6, QColor.fromHsvF((intStep % 6) / 6, 0.72, 0.95))
+            pntCanvas.setBrush(brsWheel)
+        pntCanvas.drawEllipse(posMiddle, 11, 11)
         if self.isChecked() or self.hasFocus():
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(theme.color("text" if self.isChecked() else "soft"), 2))
-            painter.drawEllipse(middle, 15, 15)
+            pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
+            pntCanvas.setPen(QPen(theme.color("text" if self.isChecked() else "soft"), 2))
+            pntCanvas.drawEllipse(posMiddle, 15, 15)
         if self.isChecked():
-            dark = QColor("#1D1D1F")
-            shade = QColor(self.shade or "#8944AB")
-            light = theme.contrast(QColor("#FFFFFF"), shade) >= theme.contrast(dark, shade)
-            painter.drawPixmap(
-                10, 10, theme.icon("check", "#FFFFFF" if light else dark.name(), 14, self.devicePixelRatioF())
+            clrDark = QColor("#1D1D1F")
+            clrShade = QColor(self.strShade or "#8944AB")
+            blnLight = theme.contrast(QColor("#FFFFFF"), clrShade) >= theme.contrast(clrDark, clrShade)
+            pntCanvas.drawPixmap(
+                10, 10, theme.icon("check", "#FFFFFF" if blnLight else clrDark.name(), 14, self.devicePixelRatioF())
             )
 
 
 class Swatches(Choices):
     """The accent colors, and a color wheel for any other."""
 
-    def __init__(self, current: str, picked: Callable[[str], None]) -> None:
-        items = [Swatch(key, name, shade) for key, (name, shade) in theme.ACCENTS.items()]
-        self._own = Swatch(OWN, "Your own color", "")
-        super().__init__("Accent color", [*items, self._own], "blue", picked, 4)
-        self.choose(current)
+    def __init__(self, strCurrent: str, fncPicked: Callable[[str], None]) -> None:
+        """Shows the ready colors and the user's own."""
+        lstItems = [Swatch(strKey, strName, strShade) for strKey, (strName, strShade) in theme.ACCENTS.items()]
+        self._cboOwn = Swatch(OWN, "Your own color", "")
+        super().__init__("Accent color", [*lstItems, self._cboOwn], "blue", fncPicked, 4)
+        self.choose(strCurrent)
 
-    def choose(self, key: str) -> None:
-        own = key.startswith("#")
-        self._own.shade = key if own else ""
-        super().choose(OWN if own else key)
-        self._own.update()
+    def choose(self, strKey: str) -> None:
+        """Marks a color, which can also be one the user made."""
+        blnOwn = strKey.startswith("#")
+        self._cboOwn.strShade = strKey if blnOwn else ""
+        super().choose(OWN if blnOwn else strKey)
+        self._cboOwn.update()
 
 
-def paint_scene(painter: QPainter, box: QRectF, key: str) -> None:
+def paint_scene(pntCanvas: QPainter, recBox: QRectF, strKey: str) -> None:
     """A landscape in the evening, drawn large and shown small."""
-    scene = sky.picture("evening", 420, 200, 4, 1.0, key)
-    part = QRectF(420 - 200 * box.width() / box.height(), 0, 200 * box.width() / box.height(), 200)
-    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    painter.drawPixmap(box, scene, part)
+    pixScene = sky.picture("evening", 420, 200, 4, 1.0, strKey)
+    recPart = QRectF(420 - 200 * recBox.width() / recBox.height(), 0, 200 * recBox.width() / recBox.height(), 200)
+    pntCanvas.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    pntCanvas.drawPixmap(recBox, pixScene, recPart)
 
 
-def paint_theme(painter: QPainter, box: QRectF, key: str) -> None:
+def paint_theme(pntCanvas: QPainter, recBox: QRectF, strKey: str) -> None:
     """The app itself in light, dark, or half and half."""
-    _window(painter, box, theme.DARK if key == "dark" else theme.LIGHT)
-    if key == "system":
-        half = QPainterPath()
-        half.addRect(QRectF(box.center().x(), box.top(), box.width() / 2, box.height()))
-        painter.setClipPath(half, Qt.ClipOperation.IntersectClip)
-        _window(painter, box, theme.DARK)
+    _window(pntCanvas, recBox, theme.DARK if strKey == "dark" else theme.LIGHT)
+    if strKey == "system":
+        shpHalf = QPainterPath()
+        shpHalf.addRect(QRectF(recBox.center().x(), recBox.top(), recBox.width() / 2, recBox.height()))
+        pntCanvas.setClipPath(shpHalf, Qt.ClipOperation.IntersectClip)
+        _window(pntCanvas, recBox, theme.DARK)
 
 
-def _window(painter: QPainter, box: QRectF, look: theme.Palette) -> None:
-    painter.fillRect(box, QColor(look.window))
-    painter.setPen(Qt.PenStyle.NoPen)
+def _window(pntCanvas: QPainter, recBox: QRectF, objLook: theme.Palette) -> None:
+    """Paints a tiny window in one of the looks."""
+    pntCanvas.fillRect(recBox, QColor(objLook.window))
+    pntCanvas.setPen(Qt.PenStyle.NoPen)
 
-    def block(x: float, y: float, wide: float, high: float, shade: str) -> None:
-        painter.setBrush(QColor(shade))
-        painter.drawRoundedRect(QRectF(box.left() + x, box.top() + y, wide, high), 3.5, 3.5)
+    def block(dblX: float, dblY: float, dblWide: float, dblHigh: float, strShade: str) -> None:
+        """Paints one rounded block of the tiny window."""
+        pntCanvas.setBrush(QColor(strShade))
+        pntCanvas.drawRoundedRect(QRectF(recBox.left() + dblX, recBox.top() + dblY, dblWide, dblHigh), 3.5, 3.5)
 
-    block(6, 6, 28, 62, look.side)
-    block(9, 11, 22, 7, theme.current.accent)
-    for y in (22, 31, 40):
-        block(9, y, 18, 4, look.raised)
+    block(6, 6, 28, 62, objLook.side)
+    block(9, 11, 22, 7, theme.objCurrent.accent)
+    for intY in (22, 31, 40):
+        block(9, intY, 18, 4, objLook.raised)
     block(39, 6, 79, 24, "#2A5DA8")
-    block(39, 34, 37, 34, look.panel)
-    block(81, 34, 37, 34, look.panel)
-    block(43, 40, 20, 4, look.faint)
-    block(85, 40, 20, 4, look.faint)
+    block(39, 34, 37, 34, objLook.panel)
+    block(81, 34, 37, 34, objLook.panel)
+    block(43, 40, 20, 4, objLook.faint)
+    block(85, 40, 20, 4, objLook.faint)

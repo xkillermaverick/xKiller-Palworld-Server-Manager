@@ -19,172 +19,189 @@ from .settings import LaunchSettings
 
 
 class LaunchError(RuntimeError):
+    """The server cannot be started or stopped, in words the user can read."""
+
     pass
 
 
 @dataclass(frozen=True, slots=True)
 class Usage:
-    cpu_percent: float
-    memory: int
+    """How much of the computer the server uses."""
+
+    dblCpuPercent: float
+    intMemory: int
 
 
-def split_arguments(text: str) -> list[str]:
+def split_arguments(strText: str) -> list[str]:
     """Split typed options, keeping quoted values together and backslashes intact."""
     try:
-        lexer = shlex.shlex(text, posix=True, punctuation_chars=False)
-        lexer.whitespace_split = True
-        lexer.escape = ""
-        lexer.commenters = ""
-        return list(lexer)
-    except ValueError as error:
-        raise LaunchError("The extra start options have a quotation mark that is never closed.") from error
+        objLexer = shlex.shlex(strText, posix=True, punctuation_chars=False)
+        objLexer.whitespace_split = True
+        objLexer.escape = ""
+        objLexer.commenters = ""
+        return list(objLexer)
+    except ValueError as excError:
+        raise LaunchError("The extra start options have a quotation mark that is never closed.") from excError
 
 
-def build_arguments(launch: LaunchSettings, *, map_data: bool = False) -> list[str]:
-    arguments = [f"-port={launch.port}"]
-    if launch.community:
-        arguments.append("-publiclobby")
-        if launch.public_ip.strip():
-            arguments.append(f"-publicip={launch.public_ip.strip()}")
-        if launch.public_port:
-            arguments.append(f"-publicport={launch.public_port}")
-    if launch.performance_flags:
-        arguments += ["-useperfthreads", "-NoAsyncLoadingThread", "-UseMultithreadForDS"]
-        if launch.worker_threads:
-            arguments.append(f"-NumberOfWorkerThreadsServer={launch.worker_threads}")
-    if launch.json_log:
-        arguments.append("-logformat=json")
-    if map_data:
-        arguments.append("-enable-gamedata-api")
-    return arguments + split_arguments(launch.extra)
+def build_arguments(objLaunch: LaunchSettings, *, blnMapData: bool = False) -> list[str]:
+    """Turns the start options into the words the server understands."""
+    lstArguments = [f"-port={objLaunch.intPort}"]
+    if objLaunch.blnCommunity:
+        lstArguments.append("-publiclobby")
+        if objLaunch.strPublicIp.strip():
+            lstArguments.append(f"-publicip={objLaunch.strPublicIp.strip()}")
+        if objLaunch.intPublicPort:
+            lstArguments.append(f"-publicport={objLaunch.intPublicPort}")
+    if objLaunch.blnPerformanceFlags:
+        lstArguments += ["-useperfthreads", "-NoAsyncLoadingThread", "-UseMultithreadForDS"]
+        if objLaunch.intWorkerThreads:
+            lstArguments.append(f"-NumberOfWorkerThreadsServer={objLaunch.intWorkerThreads}")
+    if objLaunch.blnJsonLog:
+        lstArguments.append("-logformat=json")
+    if blnMapData:
+        lstArguments.append("-enable-gamedata-api")
+    return lstArguments + split_arguments(objLaunch.strExtra)
 
 
 class ServerProcess:
     """Tracks one server folder. Servers from other folders are never touched."""
 
-    def __init__(self, layout: ServerLayout, log_folder: Path) -> None:
-        self.layout = layout
-        self._logs = log_folder
-        self._process: psutil.Process | None = None
-        self._child: subprocess.Popen[bytes] | None = None
-        self.log_file: Path | None = self._newest_log()
+    def __init__(self, objLayout: ServerLayout, pthLogFolder: Path) -> None:
+        """Looks after the server program in one folder."""
+        self.objLayout = objLayout
+        self._pthLogs = pthLogFolder
+        self._prcServer: psutil.Process | None = None
+        self._prcChild: subprocess.Popen[bytes] | None = None
+        self.pthLogFile: Path | None = self._newest_log()
 
     def _newest_log(self) -> Path | None:
-        logs = sorted(self._logs.glob("server-*.log"))
-        return logs[-1] if logs else None
+        """The log of the last start."""
+        lstLogs = sorted(self._pthLogs.glob("server-*.log"))
+        return lstLogs[-1] if lstLogs else None
 
     def find(self) -> psutil.Process | None:
         """The running server, or None. Cheap when it is already known."""
-        if self._process is not None:
+        if self._prcServer is not None:
             try:
-                if self._process.is_running() and self._process.status() != psutil.STATUS_ZOMBIE:
-                    return self._process
+                if self._prcServer.is_running() and self._prcServer.status() != psutil.STATUS_ZOMBIE:
+                    return self._prcServer
             except psutil.Error:
                 pass
-            self._process = None
-        root = os.path.normcase(str(_resolve(self.layout.root)))
-        found: list[psutil.Process] = []
-        for process in psutil.process_iter(["name"]):
-            name = (process.info["name"] or "").lower()
-            if not name.startswith("palserver-"):
+            self._prcServer = None
+        strRoot = os.path.normcase(str(_resolve(self.objLayout.pthRoot)))
+        lstFound: list[psutil.Process] = []
+        for prcServer in psutil.process_iter(["name"]):
+            strName = (prcServer.info["name"] or "").lower()
+            if not strName.startswith("palserver-"):
                 continue
             with contextlib.suppress(psutil.Error, OSError):
-                location = os.path.normcase(str(_resolve(Path(process.exe()))))
-                if location.startswith(root + os.sep) and process.status() != psutil.STATUS_ZOMBIE:
-                    found.append(process)
-        if found:
+                strLocation = os.path.normcase(str(_resolve(Path(prcServer.exe()))))
+                if strLocation.startswith(strRoot + os.sep) and prcServer.status() != psutil.STATUS_ZOMBIE:
+                    lstFound.append(prcServer)
+        if lstFound:
             # The console build can start the real server as a child, so prefer the largest.
-            self._process = max(found, key=_memory)
-        return self._process
+            self._prcServer = max(lstFound, key=_memory)
+        return self._prcServer
 
     def usage(self) -> Usage | None:
-        process = self.find()
-        if process is None:
+        """Measures the processor and memory use, or None when it does not run."""
+        prcServer = self.find()
+        if prcServer is None:
             return None
         try:
-            with process.oneshot():
-                cpu = process.cpu_percent(None) / (psutil.cpu_count() or 1)
-                return Usage(round(cpu, 1), process.memory_info().rss)
+            with prcServer.oneshot():
+                dblCpu = prcServer.cpu_percent(None) / (psutil.cpu_count() or 1)
+                return Usage(round(dblCpu, 1), prcServer.memory_info().rss)
         except psutil.Error:
             return None
 
     def started_at(self) -> float | None:
-        process = self.find()
+        """The moment the server program started."""
+        prcServer = self.find()
         try:
-            return process.create_time() if process else None
+            return prcServer.create_time() if prcServer else None
         except psutil.Error:
             return None
 
     def exit_code(self) -> int | None:
         """How the last server ended, when this app started it."""
-        return self._child.poll() if self._child else None
+        return self._prcChild.poll() if self._prcChild else None
 
-    def command(self, launch: LaunchSettings, *, map_data: bool = False) -> list[str]:
-        return [str(self.layout.console_binary), "Pal", *build_arguments(launch, map_data=map_data)]
+    def command(self, objLaunch: LaunchSettings, *, blnMapData: bool = False) -> list[str]:
+        """The full command that starts the server."""
+        return [str(self.objLayout.console_binary), "Pal", *build_arguments(objLaunch, blnMapData=blnMapData)]
 
-    def apply_limits(self, launch: LaunchSettings) -> None:
+    def apply_limits(self, objLaunch: LaunchSettings) -> None:
         """The game picks its own cores a little after starting, so this is repeated now and then."""
-        process = self.find()
-        if process is None:
+        prcServer = self.find()
+        if prcServer is None:
             return
         with contextlib.suppress(psutil.Error, OSError, ValueError, AttributeError):
             if WINDOWS:
-                level = {"above": psutil.ABOVE_NORMAL_PRIORITY_CLASS, "high": psutil.HIGH_PRIORITY_CLASS}.get(
-                    launch.priority, psutil.NORMAL_PRIORITY_CLASS
+                intLevel = {"above": psutil.ABOVE_NORMAL_PRIORITY_CLASS, "high": psutil.HIGH_PRIORITY_CLASS}.get(
+                    objLaunch.strPriority, psutil.NORMAL_PRIORITY_CLASS
                 )
-                if process.nice() != level:
-                    process.nice(level)
-            total = psutil.cpu_count() or 1
+                if prcServer.nice() != intLevel:
+                    prcServer.nice(intLevel)
+            intTotal = psutil.cpu_count() or 1
             # The last cores are used, because Windows does most of its own work on the first ones.
-            wanted = list(range(max(0, total - launch.cores), total)) if 0 < launch.cores < total else list(range(total))
-            if process.cpu_affinity() != wanted:
-                process.cpu_affinity(wanted)
+            lstWanted = (
+                list(range(max(0, intTotal - objLaunch.intCores), intTotal))
+                if 0 < objLaunch.intCores < intTotal
+                else list(range(intTotal))
+            )
+            if prcServer.cpu_affinity() != lstWanted:
+                prcServer.cpu_affinity(lstWanted)
 
-    def start(self, launch: LaunchSettings, *, map_data: bool = False) -> None:
-        if not self.layout.installed:
-            raise LaunchError(f"There is no Palworld server in {self.layout.root}.")
+    def start(self, objLaunch: LaunchSettings, *, blnMapData: bool = False) -> None:
+        """Starts the server program and writes what it says to a log."""
+        if not self.objLayout.installed:
+            raise LaunchError(f"There is no Palworld server in {self.objLayout.pthRoot}.")
         if self.find() is not None:
             raise LaunchError("The server is already running.")
-        command = self.command(launch, map_data=map_data)
-        options: dict[str, object] = {"cwd": self.layout.root, "stdin": subprocess.DEVNULL, "close_fds": True}
+        lstCommand = self.command(objLaunch, blnMapData=blnMapData)
+        dicOptions: dict[str, object] = {"cwd": self.objLayout.pthRoot, "stdin": subprocess.DEVNULL, "close_fds": True}
         if WINDOWS:
-            group = subprocess.CREATE_NEW_PROCESS_GROUP
-            window = subprocess.CREATE_NEW_CONSOLE if launch.show_console else subprocess.CREATE_NO_WINDOW
-            options["creationflags"] = group | window
+            intGroup = subprocess.CREATE_NEW_PROCESS_GROUP
+            intWindow = subprocess.CREATE_NEW_CONSOLE if objLaunch.blnShowConsole else subprocess.CREATE_NO_WINDOW
+            dicOptions["creationflags"] = intGroup | intWindow
         else:
-            options["start_new_session"] = True
+            dicOptions["start_new_session"] = True
         try:
-            if launch.show_console and WINDOWS:
-                self.log_file = None
-                options.pop("stdin")
-                self._child = subprocess.Popen(command, **options)  # type: ignore[call-overload]
+            if objLaunch.blnShowConsole and WINDOWS:
+                self.pthLogFile = None
+                dicOptions.pop("stdin")
+                self._prcChild = subprocess.Popen(lstCommand, **dicOptions)  # type: ignore[call-overload]
             else:
                 # Output goes to a file, not a pipe, so the server survives this app closing.
                 self._trim_logs()
-                self._logs.mkdir(parents=True, exist_ok=True)
-                self.log_file = self._logs / f"server-{datetime.now():%Y%m%d-%H%M%S}.log"
-                with self.log_file.open("ab") as output:
-                    self._child = subprocess.Popen(  # type: ignore[call-overload]
-                        command, stdout=output, stderr=subprocess.STDOUT, **options
+                self._pthLogs.mkdir(parents=True, exist_ok=True)
+                self.pthLogFile = self._pthLogs / f"server-{datetime.now():%Y%m%d-%H%M%S}.log"
+                with self.pthLogFile.open("ab") as filOutput:
+                    self._prcChild = subprocess.Popen(  # type: ignore[call-overload]
+                        lstCommand, stdout=filOutput, stderr=subprocess.STDOUT, **dicOptions
                     )
-        except OSError as error:
-            raise LaunchError(f"The server could not be started: {error.strerror or error}") from error
+        except OSError as excError:
+            raise LaunchError(f"The server could not be started: {excError.strerror or excError}") from excError
 
-    def run_beside(self, program: Path) -> None:
+    def run_beside(self, pthProgram: Path) -> None:
         """Open another program and wait until it is closed."""
         try:
-            subprocess.run([str(program)], cwd=program.parent, stdin=subprocess.DEVNULL, check=False)
-        except OSError as error:
-            raise LaunchError(f"{program.stem} could not be opened: {error.strerror or error}") from error
+            subprocess.run([str(pthProgram)], cwd=pthProgram.parent, stdin=subprocess.DEVNULL, check=False)
+        except OSError as excError:
+            raise LaunchError(f"{pthProgram.stem} could not be opened: {excError.strerror or excError}") from excError
 
-    def _trim_logs(self, keep: int = 10) -> None:
-        for old in sorted(self._logs.glob("server-*.log"))[: -(keep - 1)]:
+    def _trim_logs(self, intKeep: int = 10) -> None:
+        """Keeps only the last logs."""
+        for pthOld in sorted(self._pthLogs.glob("server-*.log"))[: -(intKeep - 1)]:
             with contextlib.suppress(OSError):
-                old.unlink()
+                pthOld.unlink()
 
-    def wait_gone(self, timeout: float) -> bool:
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
+    def wait_gone(self, dblTimeout: float) -> bool:
+        """Waits until the server is gone. Says False when it still runs."""
+        dblDeadline = time.monotonic() + dblTimeout
+        while time.monotonic() < dblDeadline:
             if self.find() is None:
                 self._reap()
                 return True
@@ -192,35 +209,38 @@ class ServerProcess:
         return self.find() is None
 
     def _reap(self) -> None:
-        if self._child is not None:
+        """Collects the ended program, so that it does not stay in the process list."""
+        if self._prcChild is not None:
             with contextlib.suppress(subprocess.TimeoutExpired):
-                self._child.wait(timeout=5)
+                self._prcChild.wait(timeout=5)
 
     def kill(self) -> None:
         """End the server and anything it started, at once."""
-        process = self.find()
-        if process is None:
+        prcServer = self.find()
+        if prcServer is None:
             return
-        family: Sequence[psutil.Process] = [process]
+        lstFamily: Sequence[psutil.Process] = [prcServer]
         with contextlib.suppress(psutil.Error):
-            family = [*process.children(recursive=True), process]
-        for member in family:
+            lstFamily = [*prcServer.children(recursive=True), prcServer]
+        for prcMember in lstFamily:
             with contextlib.suppress(psutil.Error):
-                member.kill()
-        psutil.wait_procs(list(family), timeout=15)
-        self._process = None
+                prcMember.kill()
+        psutil.wait_procs(list(lstFamily), timeout=15)
+        self._prcServer = None
         self._reap()
 
 
-def _resolve(path: Path) -> Path:
+def _resolve(pthLocation: Path) -> Path:
+    """The full path, or the path as it is when that cannot be worked out."""
     try:
-        return path.resolve()
+        return pthLocation.resolve()
     except OSError:
-        return path
+        return pthLocation
 
 
-def _memory(process: psutil.Process) -> int:
+def _memory(prcServer: psutil.Process) -> int:
+    """The memory a program uses."""
     try:
-        return int(process.memory_info().rss)
+        return int(prcServer.memory_info().rss)
     except psutil.Error:
         return 0

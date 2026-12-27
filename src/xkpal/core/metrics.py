@@ -10,28 +10,33 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class Sample:
-    at: float
-    cpu: float
-    memory: int
-    players: int
-    fps: int
+    """The server's numbers at one moment."""
+
+    dblAt: float
+    dblCpu: float
+    intMemory: int
+    intPlayers: int
+    intFps: int
 
 
 class MetricHistory:
     """One reading every ``step`` seconds for six hours by default."""
 
-    def __init__(self, step: float = 15.0, limit: int = 1440) -> None:
-        self._step = step
-        self._samples: deque[Sample] = deque(maxlen=limit)
-        self._lock = threading.Lock()
+    def __init__(self, dblStep: float = 15.0, intLimit: int = 1440) -> None:
+        """Keeps the last hours in memory for the graphs."""
+        self._dblStep = dblStep
+        self._lstSamples: deque[Sample] = deque(maxlen=intLimit)
+        self._lckGuard = threading.Lock()
 
-    def add(self, cpu: float, memory: int, players: int, fps: int, at: float | None = None) -> None:
-        at = time.time() if at is None else at
-        with self._lock:
-            if self._samples and at - self._samples[-1].at < self._step - 0.5:
+    def add(self, dblCpu: float, intMemory: int, intPlayers: int, intFps: int, dblAt: float | None = None) -> None:
+        """Adds a reading, at most one for every step."""
+        dblAt = time.time() if dblAt is None else dblAt
+        with self._lckGuard:
+            if self._lstSamples and dblAt - self._lstSamples[-1].dblAt < self._dblStep - 0.5:
                 return
-            self._samples.append(Sample(at, cpu, memory, players, fps))
+            self._lstSamples.append(Sample(dblAt, dblCpu, intMemory, intPlayers, intFps))
 
     def samples(self) -> list[Sample]:
-        with self._lock:
-            return list(self._samples)
+        """All readings, oldest first."""
+        with self._lckGuard:
+            return list(self._lstSamples)

@@ -10,73 +10,85 @@ from ..tasks import Cancelled, Task
 
 
 class ServerUpdates(BaseRuntime):
-    def __init__(self, engine: Engine) -> None:
-        super().__init__(engine)
-        self._next_check = 0.0
-        self._announced = ""
-        self._checking = False
-        self._task: Task | None = None
-        self.available = ""
-        self.checked_at: float | None = None
+    """Looks for a new version of the server, and installs it if the user wants that."""
+
+    def __init__(self, objEngine: Engine) -> None:
+        """Starts without knowing of a new version."""
+        super().__init__(objEngine)
+        self._dblNextCheck = 0.0
+        self._strAnnounced = ""
+        self._blnChecking = False
+        self._objTask: Task | None = None
+        self.strAvailable = ""
+        self.dblCheckedAt: float | None = None
 
     def start(self) -> None:
+        """Waits half a minute, so that starting the app stays quick."""
         import time
 
-        self._next_check = time.time() + 30
+        self._dblNextCheck = time.time() + 30
 
-    def tick(self, now: float) -> None:
-        engine = self.engine
-        if self.available and engine.settings.server_update.install and not engine.busy:
+    def tick(self, dblNow: float) -> None:
+        """Looks when it is time and installs what was found."""
+        objEngine = self.objEngine
+        if self.strAvailable and objEngine.settings.objServerUpdate.blnInstall and not objEngine.busy:
             self._install()
             return
-        if now < self._next_check or self._checking or engine.busy or engine.layout is None:
+        if dblNow < self._dblNextCheck or self._blnChecking or objEngine.busy or objEngine.objLayout is None:
             return
-        if not engine.layout.installed:
+        if not objEngine.objLayout.installed:
             return
-        self._next_check = now + engine.settings.server_update.check_hours * 3600
-        self._checking = True
-        engine.background(lambda: self._check(now), "server-update-check")
+        self._dblNextCheck = dblNow + objEngine.settings.objServerUpdate.dblCheckHours * 3600
+        self._blnChecking = True
+        objEngine.background(lambda: self._check(dblNow), "server-update-check")
 
     def check_now(self) -> None:
-        self._next_check = 0.0
-        self.engine.wake()
+        """Looks now instead of later."""
+        self._dblNextCheck = 0.0
+        self.objEngine.wake()
 
-    def _check(self, now: float) -> None:
-        engine = self.engine
-        self._task = Task("Checking for updates")
+    def _check(self, dblNow: float) -> None:
+        """Compares the installed version with the newest one."""
+        objEngine = self.objEngine
+        self._objTask = Task("Checking for updates")
         try:
-            assert engine.layout is not None
-            installed = engine.layout.installed_build()
-            if not engine.steam_lock.acquire(timeout=1):
+            assert objEngine.objLayout is not None
+            strInstalled = objEngine.objLayout.installed_build()
+            if not objEngine.lckSteamLock.acquire(timeout=1):
                 return
             try:
-                latest = engine.steamcmd.latest_build(self._task)
+                strLatest = objEngine.steamcmd.latest_build(self._objTask)
             finally:
-                engine.steam_lock.release()
-            self.checked_at = now
-            self.available = latest if latest and installed and latest != installed else ""
-            if self.available and self._announced != latest:
-                self._announced = latest
-                engine.announce_event(Kind.UPDATE_AVAILABLE, "Palworld update available", f"Build {latest}", Level.WARNING)
+                objEngine.lckSteamLock.release()
+            self.dblCheckedAt = dblNow
+            self.strAvailable = strLatest if strLatest and strInstalled and strLatest != strInstalled else ""
+            if self.strAvailable and self._strAnnounced != strLatest:
+                self._strAnnounced = strLatest
+                objEngine.announce_event(
+                    Kind.UPDATE_AVAILABLE, "Palworld update available", f"Build {strLatest}", Level.WARNING
+                )
         except (SteamError, Cancelled):
-            self._next_check = now + 900
+            self._dblNextCheck = dblNow + 900
         finally:
-            self._checking = False
-            self._task = None
+            self._blnChecking = False
+            self._objTask = None
 
     def _install(self) -> None:
-        online = self.engine.snapshot.metrics.players if self.engine.snapshot.metrics else 0
-        warn = self.engine.settings.server_update.warn_minutes * 60
+        """Installs the new version, with a warning when someone is playing."""
+        intOnline = self.objEngine.objSnapshot.objMetrics.intPlayers if self.objEngine.objSnapshot.objMetrics else 0
+        intWarn = self.objEngine.settings.objServerUpdate.intWarnMinutes * 60
         try:
-            self.engine.install_server(seconds=warn if online else 0)
+            self.objEngine.install_server(intSeconds=intWarn if intOnline else 0)
         except Busy:
             return
-        self.available = ""
+        self.strAvailable = ""
 
     def stop(self) -> None:
-        if self._task is not None:
-            self._task.cancel()
+        """Stops a check that is still running."""
+        if self._objTask is not None:
+            self._objTask.cancel()
 
 
-def create(engine: Engine) -> ServerUpdates:
-    return ServerUpdates(engine)
+def create(objEngine: Engine) -> ServerUpdates:
+    """Makes this feature for the engine."""
+    return ServerUpdates(objEngine)

@@ -39,31 +39,35 @@ ALSO = {
 MOST = 24
 
 
-def find(words: Sequence[str], pages: Sequence[Entry], *, world: bool) -> list[tuple[str, str, str, str, str]]:
+def find(lstWords: Sequence[str], lstPages: Sequence[Entry], *, blnWorld: bool) -> list[tuple[str, str, str, str, str]]:
     """Best matches first: names of pages, then features, then settings by name, then by explanation."""
-    entries = {page.id: page for page in pages}
+    dicEntries = {objPage.strId: objPage for objPage in lstPages}
 
-    def fits(text: str) -> bool:
-        return all(word in text.lower() for word in words)
+    def fits(strText: str) -> bool:
+        """Says if every typed word is in the text."""
+        return all(strWord in strText.lower() for strWord in lstWords)
 
-    found: dict[str, tuple[str, str, str, str, str]] = {}
+    dicFound: dict[str, tuple[str, str, str, str, str]] = {}
 
-    def add(target: str, title: str, page: Entry, note: str) -> None:
-        found.setdefault(target, (target, title, page.icon, page.shade, note))
+    def add(strTarget: str, strTitle: str, objPage: Entry, strNote: str) -> None:
+        """Adds a page once, however often it matches."""
+        dicFound.setdefault(strTarget, (strTarget, strTitle, objPage.strIcon, objPage.strShade, strNote))
 
-    for page in pages:
-        if fits(page.title):
-            add(page.id, page.title, page, "Page")
-    for feature in FEATURES:
-        page = entries.get(HOMES.get(feature.id, "automation"))
-        if page is not None and fits(f"{feature.title} {feature.help}"):
-            add(f"{page.id}:{feature.title}", feature.title, page, page.title)
-    for page in pages:
-        if fits(f"{page.title} {ALSO.get(page.id, '')}"):
-            add(page.id, page.title, page, "Page")
-    if world and "world" in entries:
-        for named in (True, False):
-            for setting in catalog.SETTINGS:
-                if fits(setting.label if named else f"{setting.label} {setting.help} {setting.key}"):
-                    add(f"world:{setting.label}", setting.label, entries["world"], "World setting")
-    return list(found.values())[:MOST]
+    for objPage in lstPages:
+        if fits(objPage.strTitle):
+            add(objPage.strId, objPage.strTitle, objPage, "Page")
+    for objFeature in FEATURES:
+        objPage = dicEntries.get(HOMES.get(objFeature.strId, "automation"))
+        if objPage is not None and fits(f"{objFeature.strTitle} {objFeature.strHelp}"):
+            add(f"{objPage.strId}:{objFeature.strTitle}", objFeature.strTitle, objPage, objPage.strTitle)
+    for objPage in lstPages:
+        if fits(f"{objPage.strTitle} {ALSO.get(objPage.strId, '')}"):
+            add(objPage.strId, objPage.strTitle, objPage, "Page")
+    if blnWorld and "world" in dicEntries:
+        for blnNamed in (True, False):
+            for objSetting in catalog.SETTINGS:
+                if fits(
+                    objSetting.strLabel if blnNamed else f"{objSetting.strLabel} {objSetting.strHelp} {objSetting.strKey}"
+                ):
+                    add(f"world:{objSetting.strLabel}", objSetting.strLabel, dicEntries["world"], "World setting")
+    return list(dicFound.values())[:MOST]

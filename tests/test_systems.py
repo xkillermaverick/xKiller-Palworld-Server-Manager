@@ -15,56 +15,56 @@ from xkpal.core.rest import RestError, WrongPassword
 def away(bench: Bench) -> Bench:
     """The stand-in server is running, and the app only knows its address."""
     bench.up()
-    connection = bench.engine.world.connection()
-    bench.engine.use_distant("127.0.0.1", connection.port, connection.password)
-    until(lambda: bench.engine.snapshot.link is Link.READY)
+    objConnection = bench.objEngine.objWorld.connection()
+    bench.objEngine.use_distant("127.0.0.1", objConnection.intPort, objConnection.strPassword)
+    until(lambda: bench.objEngine.objSnapshot.enmLink is Link.READY)
     yield bench
-    if bench.engine.distant:
-        bench.engine.leave_distant()
-    bench.engine.use_server(bench.root)
+    if bench.objEngine.distant:
+        bench.objEngine.leave_distant()
+    bench.objEngine.use_server(bench.pthRoot)
 
 
 def test_distant_server_is_watched_and_closed(away: Bench) -> None:
-    engine = away.engine
-    now = engine.snapshot
-    assert engine.distant and now.running and now.metrics and now.info
-    engine.stop_server()
-    until(lambda: engine.snapshot.state is State.AWAY and not engine.busy, 60)
+    objEngine = away.objEngine
+    objNow = objEngine.objSnapshot
+    assert objEngine.distant and objNow.running and objNow.objMetrics and objNow.objInfo
+    objEngine.stop_server()
+    until(lambda: objEngine.objSnapshot.enmState is State.AWAY and not objEngine.busy, 60)
     assert "The server stopped answering" not in away.titles()
 
 
 def test_distant_server_refuses_what_needs_its_files(away: Bench) -> None:
-    for count, work in enumerate((away.engine.start_server, away.engine.back_up), 1):
-        work()
-        until(lambda: not away.engine.busy)
-        refused = [event for event in away.events if "on another computer" in event.detail]
-        assert len(refused) == count
-    assert away.engine.snapshot.running
+    for intCount, fncWork in enumerate((away.objEngine.start_server, away.objEngine.back_up), 1):
+        fncWork()
+        until(lambda: not away.objEngine.busy)
+        lstRefused = [objEvent for objEvent in away.lstEvents if "on another computer" in objEvent.strDetail]
+        assert len(lstRefused) == intCount
+    assert away.objEngine.objSnapshot.running
 
 
 def test_distant_password_is_not_in_the_settings_file(away: Bench) -> None:
-    engine = away.engine
-    password = engine.secrets.get("server_password")
-    assert password
-    for file in engine.paths.root.rglob("*"):
-        if file.is_file():
-            assert password.encode() not in file.read_bytes(), file
-    engine.leave_distant()
-    assert not engine.secrets.get("server_password")
+    objEngine = away.objEngine
+    strPassword = objEngine.objSecrets.get("server_password")
+    assert strPassword
+    for pthFile in objEngine.objPaths.pthRoot.rglob("*"):
+        if pthFile.is_file():
+            assert strPassword.encode() not in pthFile.read_bytes(), pthFile
+    objEngine.leave_distant()
+    assert not objEngine.objSecrets.get("server_password")
 
 
 def test_nothing_is_kept_when_the_other_computer_does_not_answer(bench: Bench) -> None:
-    engine = bench.engine
+    objEngine = bench.objEngine
     bench.up()
-    connection = engine.world.connection()
+    objConnection = objEngine.objWorld.connection()
     with pytest.raises(WrongPassword):
-        engine.use_distant("127.0.0.1", connection.port, "wrong")
+        objEngine.use_distant("127.0.0.1", objConnection.intPort, "wrong")
     with pytest.raises(RestError):
-        engine.use_distant("127.0.0.1", 1, "wrong")
-    for address in ("http://example.com", "a/b", "a@b", ""):
+        objEngine.use_distant("127.0.0.1", 1, "wrong")
+    for strAddress in ("http://example.com", "a/b", "a@b", ""):
         with pytest.raises(ValueError):
-            engine.use_distant(address, 8212, "x")
-    assert not engine.distant and not engine.secrets.get("server_password")
+            objEngine.use_distant(strAddress, 8212, "x")
+    assert not objEngine.distant and not objEngine.objSecrets.get("server_password")
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows keeps this in the registry")
@@ -75,11 +75,11 @@ def test_opening_at_sign_in(tmp_path, monkeypatch, mac: bool) -> None:
     autostart.set_on(True)
     autostart.set_on(True, "Second")
     assert autostart.is_on() and autostart.is_on("Second")
-    files = [file for file in tmp_path.rglob("*") if file.is_file()]
-    assert len(files) == 2
+    lstFiles = [pthFile for pthFile in tmp_path.rglob("*") if pthFile.is_file()]
+    assert len(lstFiles) == 2
     if mac:
-        wanted = plistlib.loads(autostart._file("Second").read_bytes())
-        assert wanted["ProgramArguments"] == autostart.command("Second") and wanted["RunAtLoad"]
+        varWanted = plistlib.loads(autostart._file("Second").read_bytes())
+        assert varWanted["ProgramArguments"] == autostart.command("Second") and varWanted["RunAtLoad"]
     else:
         assert '"--profile" "Second"' in autostart._file("Second").read_text()
     autostart.set_on(False)

@@ -19,94 +19,109 @@ WINDOW = 12.0
 
 
 class Sleep(BaseRuntime):
-    def __init__(self, engine: Engine) -> None:
-        super().__init__(engine)
-        self.asleep = False
-        self._empty_since: float | None = None
-        self._going = False
-        self._socket: socket.socket | None = None
-        self._quiet = threading.Event()
+    """Stops an empty server and starts it again when someone wants to join."""
 
-    def tick(self, now: float) -> None:
-        engine = self.engine
-        snapshot = engine.snapshot
-        if snapshot.started_at is None:
-            self._empty_since = None
-            if self._going and not engine.busy:
-                self._going = False
+    def __init__(self, objEngine: Engine) -> None:
+        """Starts awake."""
+        super().__init__(objEngine)
+        self.blnAsleep = False
+        self._dblEmptySince: float | None = None
+        self._blnGoing = False
+        self._sckLink: socket.socket | None = None
+        self._objQuiet = threading.Event()
+
+    def tick(self, dblNow: float) -> None:
+        """Counts how long the server has been empty and stops it when it is time."""
+        objEngine = self.objEngine
+        objSnapshot = objEngine.objSnapshot
+        if objSnapshot.dblStartedAt is None:
+            self._dblEmptySince = None
+            if self._blnGoing and not objEngine.busy:
+                self._blnGoing = False
                 self._listen()
             return
         self.release()
-        if self._going and not engine.busy:
-            self._going = False
-        if snapshot.link is not Link.READY or snapshot.metrics is None or snapshot.metrics.players or engine.busy:
-            self._empty_since = None
+        if self._blnGoing and not objEngine.busy:
+            self._blnGoing = False
+        if (
+            objSnapshot.enmLink is not Link.READY
+            or objSnapshot.objMetrics is None
+            or objSnapshot.objMetrics.intPlayers
+            or objEngine.busy
+        ):
+            self._dblEmptySince = None
             return
-        if self._empty_since is None:
-            self._empty_since = now
-        minutes = engine.settings.sleep.minutes
-        if now - self._empty_since >= minutes * 60:
+        if self._dblEmptySince is None:
+            self._dblEmptySince = dblNow
+        intMinutes = objEngine.settings.objSleep.intMinutes
+        if dblNow - self._dblEmptySince >= intMinutes * 60:
             try:
-                engine.stop_server(0, reason=f"Nobody played for {text.duration(minutes * 60)}")
-                self._going = True
+                objEngine.stop_server(0, strReason=f"Nobody played for {text.duration(intMinutes * 60)}")
+                self._blnGoing = True
             except Busy:
                 return
 
     def _listen(self) -> None:
-        self.asleep = True
-        if not self.engine.settings.sleep.wake_on_join:
+        """Listens on the game's port while the server is stopped."""
+        self.blnAsleep = True
+        if not self.objEngine.settings.objSleep.blnWakeOnJoin:
             return
-        port = self.engine.settings.server.launch.port
-        listener = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        intPort = self.objEngine.settings.objServer.objLaunch.intPort
+        sckListener = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
-            listener.bind(("0.0.0.0", port))
+            sckListener.bind(("0.0.0.0", intPort))
         except OSError:
-            listener.close()
-            self.engine.report_problem("The server cannot wake by itself", f"Port {port} is in use by another program.")
+            sckListener.close()
+            self.objEngine.report_problem(
+                "The server cannot wake by itself", f"Port {intPort} is in use by another program."
+            )
             return
-        listener.settimeout(1.0)
-        self._socket = listener
-        self._quiet.clear()
-        threading.Thread(target=self._wait_for_players, args=(listener,), name="sleep-listener", daemon=True).start()
+        sckListener.settimeout(1.0)
+        self._sckLink = sckListener
+        self._objQuiet.clear()
+        threading.Thread(target=self._wait_for_players, args=(sckListener,), name="sleep-listener", daemon=True).start()
 
-    def _wait_for_players(self, listener: socket.socket) -> None:
-        knocks: dict[str, list[float]] = {}
-        with listener:
-            while not self._quiet.is_set():
+    def _wait_for_players(self, sckListener: socket.socket) -> None:
+        """Waits for several knocks from one address, so that a stray packet does not wake the server."""
+        dicKnocks: dict[str, list[float]] = {}
+        with sckListener:
+            while not self._objQuiet.is_set():
                 try:
-                    _, address = listener.recvfrom(2048)
+                    _, objAddress = sckListener.recvfrom(2048)
                 except TimeoutError:
                     continue
                 except OSError:
                     return
-                now = time.monotonic()
-                if len(knocks) > 256:
-                    knocks.clear()
-                recent = [at for at in knocks.get(address[0], []) if now - at < WINDOW]
-                recent.append(now)
-                knocks[address[0]] = recent
-                if len(recent) >= KNOCKS and recent[-1] - recent[0] > 0.5:
+                dblNow = time.monotonic()
+                if len(dicKnocks) > 256:
+                    dicKnocks.clear()
+                lstRecent = [dblAt for dblAt in dicKnocks.get(objAddress[0], []) if dblNow - dblAt < WINDOW]
+                lstRecent.append(dblNow)
+                dicKnocks[objAddress[0]] = lstRecent
+                if len(lstRecent) >= KNOCKS and lstRecent[-1] - lstRecent[0] > 0.5:
                     break
             else:
                 return
-        self._socket = None
-        self.asleep = False
+        self._sckLink = None
+        self.blnAsleep = False
         try:
-            self.engine.start_server()
+            self.objEngine.start_server()
         except Busy:
             return
 
     def release(self) -> None:
         """Give the port back so the server can use it."""
-        self.asleep = False
-        self._quiet.set()
-        listener, self._socket = self._socket, None
-        if listener is not None:
-            listener.close()
+        self.blnAsleep = False
+        self._objQuiet.set()
+        sckListener, self._sckLink = self._sckLink, None
+        if sckListener is not None:
+            sckListener.close()
 
     def stop(self) -> None:
+        """Stops listening and frees the port."""
         self.release()
 
 
-def create(engine: Engine) -> Sleep:
-    return Sleep(engine)
+def create(objEngine: Engine) -> Sleep:
+    """Makes this feature for the engine."""
+    return Sleep(objEngine)

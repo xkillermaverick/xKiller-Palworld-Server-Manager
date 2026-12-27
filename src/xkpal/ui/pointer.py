@@ -30,99 +30,109 @@ class Habit:
     QUIET = 0.8
 
     def __init__(self) -> None:
-        self.using = MOUSE
-        self._touched = -math.inf
-        self._at: tuple[float, float] | None = None
-        self._landed: tuple[float, float] | None = None
+        """Starts with the mouse, because every computer can be used with one."""
+        self.strUsing = MOUSE
+        self._dblTouched = -math.inf
+        self._tupAt: tuple[float, float] | None = None
+        self._tupLanded: tuple[float, float] | None = None
         self._forget_travel()
-        self._landings = 0
-        self._moves = 0
+        self._intLandings = 0
+        self._intMoves = 0
 
     def _forget_travel(self) -> None:
-        self._travel, self._steps = 0.0, 0
+        """Forgets how far the mouse has moved."""
+        self._dblTravel, self._intSteps = 0.0, 0
 
-    def touched(self, now: float) -> None:
-        self._touched = now
+    def touched(self, dblNow: float) -> None:
+        """A real touch: certain, so it counts at once."""
+        self._dblTouched = dblNow
         self._forget_travel()
-        self.using = TOUCH
+        self.strUsing = TOUCH
 
-    def moved(self, x: float, y: float, pressed: bool, now: float) -> None:
-        if now - self._touched < self.QUIET:
+    def moved(self, dblX: float, dblY: float, blnPressed: bool, dblNow: float) -> None:
+        """The pointer moved without a jump, which only a mouse does."""
+        if dblNow - self._dblTouched < self.QUIET:
             return
-        last, self._at = self._at, (x, y)
-        self._moves += 1
-        if last is None or pressed:
+        tupLast, self._tupAt = self._tupAt, (dblX, dblY)
+        self._intMoves += 1
+        if tupLast is None or blnPressed:
             return
-        step = math.dist(last, (x, y))
-        if step > self.LEAP:
+        dblStep = math.dist(tupLast, (dblX, dblY))
+        if dblStep > self.LEAP:
             self._forget_travel()
             return
-        self._travel += step
-        self._steps += 1
-        if self._travel >= self.TRAVEL and self._steps >= self.TRAVEL_MOVES:
-            self._landings = 0
-            self.using = MOUSE
+        self._dblTravel += dblStep
+        self._intSteps += 1
+        if self._dblTravel >= self.TRAVEL and self._intSteps >= self.TRAVEL_MOVES:
+            self._intLandings = 0
+            self.strUsing = MOUSE
 
-    def pressed(self, x: float, y: float, now: float) -> None:
-        if now - self._touched < self.QUIET:
+    def pressed(self, dblX: float, dblY: float, dblNow: float) -> None:
+        """A press far from the last one, without a move between them, is likely a finger."""
+        if dblNow - self._dblTouched < self.QUIET:
             return
-        last, self._landed = self._landed, (x, y)
-        if last is not None and self._moves > self.FEW_MOVES:
-            self._landings = 0
-        elif last is not None and math.dist(last, (x, y)) > self.LEAP:
-            self._landings += 1
-            if self._landings >= self.LANDINGS:
-                self.using = TOUCH
-        self._at = (x, y)
-        self._moves = 0
+        tupLast, self._tupLanded = self._tupLanded, (dblX, dblY)
+        if tupLast is not None and self._intMoves > self.FEW_MOVES:
+            self._intLandings = 0
+        elif tupLast is not None and math.dist(tupLast, (dblX, dblY)) > self.LEAP:
+            self._intLandings += 1
+            if self._intLandings >= self.LANDINGS:
+                self.strUsing = TOUCH
+        self._tupAt = (dblX, dblY)
+        self._intMoves = 0
         self._forget_travel()
 
-    def scrolled(self, now: float) -> None:
-        if now - self._touched >= self.QUIET:
-            self.using = MOUSE
+    def scrolled(self, dblNow: float) -> None:
+        """Only a mouse has a wheel."""
+        if dblNow - self._dblTouched >= self.QUIET:
+            self.strUsing = MOUSE
 
 
 class Watcher(QObject):
     """Listens to one window and says when you change between touch and mouse."""
 
-    def __init__(self, window: QWindow, changed: Callable[[bool], None]) -> None:
-        super().__init__(window)
-        self.habit = Habit()
-        self._told = self.habit.using
-        self._changed = changed
+    def __init__(self, objWindow: QWindow, fncChanged: Callable[[bool], None]) -> None:
+        """Watches one window and tells when the user changes to touch or back."""
+        super().__init__(objWindow)
+        self.objHabit = Habit()
+        self._strTold = self.objHabit.strUsing
+        self._fncChanged = fncChanged
         # Nothing changes size while it is being pressed, or the button under your finger would move away.
-        self._later = QTimer(self, singleShot=True, interval=60)
-        self._later.timeout.connect(self._tell)
-        window.installEventFilter(self)
+        self._tmrLater = QTimer(self, singleShot=True, interval=60)
+        self._tmrLater.timeout.connect(self._tell)
+        objWindow.installEventFilter(self)
 
-    def eventFilter(self, _window: QObject, event: QEvent) -> bool:
-        kind = event.type()
-        now = time.monotonic()
-        if kind in (QEvent.Type.TouchBegin, QEvent.Type.TouchEnd, QEvent.Type.TouchCancel):
-            if isinstance(event, QPointerEvent) and event.device().type() == QInputDevice.DeviceType.TouchScreen:
-                self.habit.touched(now)
-                self._settle(kind != QEvent.Type.TouchBegin)
-        elif isinstance(event, QMouseEvent):
-            if event.device().type() == QInputDevice.DeviceType.TouchScreen:
+    def eventFilter(self, _objWindow: QObject, evtQt: QEvent) -> bool:
+        """Looks at every touch and mouse event and lets all of them through."""
+        enmKind = evtQt.type()
+        dblNow = time.monotonic()
+        if enmKind in (QEvent.Type.TouchBegin, QEvent.Type.TouchEnd, QEvent.Type.TouchCancel):
+            if isinstance(evtQt, QPointerEvent) and evtQt.device().type() == QInputDevice.DeviceType.TouchScreen:
+                self.objHabit.touched(dblNow)
+                self._settle(enmKind != QEvent.Type.TouchBegin)
+        elif isinstance(evtQt, QMouseEvent):
+            if evtQt.device().type() == QInputDevice.DeviceType.TouchScreen:
                 return False
-            place, held = event.position(), event.buttons().value != 0
-            if kind == QEvent.Type.MouseMove:
-                self.habit.moved(place.x(), place.y(), held, now)
-            elif kind == QEvent.Type.MouseButtonPress:
-                self.habit.pressed(place.x(), place.y(), now)
-            self._settle(not held)
-        elif kind == QEvent.Type.Wheel:
-            self.habit.scrolled(now)
+            posPlace, blnHeld = evtQt.position(), evtQt.buttons().value != 0
+            if enmKind == QEvent.Type.MouseMove:
+                self.objHabit.moved(posPlace.x(), posPlace.y(), blnHeld, dblNow)
+            elif enmKind == QEvent.Type.MouseButtonPress:
+                self.objHabit.pressed(posPlace.x(), posPlace.y(), dblNow)
+            self._settle(not blnHeld)
+        elif enmKind == QEvent.Type.Wheel:
+            self.objHabit.scrolled(dblNow)
             self._settle(True)
         return False
 
-    def _settle(self, released: bool) -> None:
-        if not released:
-            self._later.stop()
-        elif self.habit.using != self._told and not self._later.isActive():
-            self._later.start()
+    def _settle(self, blnReleased: bool) -> None:
+        """Waits until the finger is off the screen, so that nothing moves under it."""
+        if not blnReleased:
+            self._tmrLater.stop()
+        elif self.objHabit.strUsing != self._strTold and not self._tmrLater.isActive():
+            self._tmrLater.start()
 
     def _tell(self) -> None:
-        if self.habit.using != self._told:
-            self._told = self.habit.using
-            self._changed(self._told == TOUCH)
+        """Passes on the change once."""
+        if self.objHabit.strUsing != self._strTold:
+            self._strTold = self.objHabit.strUsing
+            self._fncChanged(self._strTold == TOUCH)

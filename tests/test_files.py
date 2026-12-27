@@ -21,44 +21,47 @@ DAY = 86400
 
 @pytest.fixture
 def layout(tmp_path: Path) -> ServerLayout:
-    made = ServerLayout(tmp_path / "server")
-    made.binaries.mkdir(parents=True)
-    made.paks.mkdir(parents=True)
-    return made
+    """An empty server folder."""
+    objMade = ServerLayout(tmp_path / "server")
+    objMade.binaries.mkdir(parents=True)
+    objMade.paks.mkdir(parents=True)
+    return objMade
 
 
-def zipped(path: Path, files: dict[str, str]) -> Path:
-    with zipfile.ZipFile(path, "w") as archive:
-        for name, text in files.items():
-            archive.writestr(name, text)
-    return path
+def zipped(pthLocation: Path, dicFiles: dict[str, str]) -> Path:
+    """Makes a zip file."""
+    with zipfile.ZipFile(pthLocation, "w") as filArchive:
+        for strName, strText in dicFiles.items():
+            filArchive.writestr(strName, strText)
+    return pthLocation
 
 
-def make_backup(folder: Path, age: float, reason: str = "auto") -> str:
-    folder.mkdir(exist_ok=True)
-    made = time.time() - age
-    name = f"palworld-{time.strftime('%Y%m%d-%H%M%S', time.localtime(made))}-{reason}.zip"
-    zipped(folder / name, {"Level.sav": "x"})
-    os.utime(folder / name, (made, made))
-    return name
+def make_backup(pthFolder: Path, dblAge: float, strReason: str = "auto") -> str:
+    """Makes a backup of a certain age and returns its name."""
+    pthFolder.mkdir(exist_ok=True)
+    dblMade = time.time() - dblAge
+    strName = f"palworld-{time.strftime('%Y%m%d-%H%M%S', time.localtime(dblMade))}-{strReason}.zip"
+    zipped(pthFolder / strName, {"Level.sav": "x"})
+    os.utime(pthFolder / strName, (dblMade, dblMade))
+    return strName
 
 
 def test_old_backups_are_thinned_and_yours_stay(tmp_path: Path) -> None:
-    folder = tmp_path / "backups"
-    for hour in range(0, 24 * 10, 6):
-        make_backup(folder, hour * 3600 + 60)
-    for day in range(40, 100, 2):
-        make_backup(folder, day * DAY)
-    mine = make_backup(folder, 71 * DAY + 5, "manual")
-    if not backup.list_backups(folder):
+    pthFolder = tmp_path / "backups"
+    for intHour in range(0, 24 * 10, 6):
+        make_backup(pthFolder, intHour * 3600 + 60)
+    for intDay in range(40, 100, 2):
+        make_backup(pthFolder, intDay * DAY)
+    strMine = make_backup(pthFolder, 71 * DAY + 5, "manual")
+    if not backup.list_backups(pthFolder):
         pytest.fail("The test names do not match the app's backup names")
-    backup.tidy(folder, BackupSettings())
-    left = backup.list_backups(folder)
-    ages = [(time.time() - item.made_at) / DAY for item in left if item.reason == "auto"]
-    assert mine in [item.path.name for item in left]
-    assert sum(age < 2 for age in ages) == 8
-    assert 7 <= sum(2 <= age < 31 for age in ages) <= 10
-    assert 1 <= sum(age >= 31 for age in ages) <= 4
+    backup.tidy(pthFolder, BackupSettings())
+    lstLeft = backup.list_backups(pthFolder)
+    lstAges = [(time.time() - objItem.dblMadeAt) / DAY for objItem in lstLeft if objItem.strReason == "auto"]
+    assert strMine in [objItem.pthLocation.name for objItem in lstLeft]
+    assert sum(dblAge < 2 for dblAge in lstAges) == 8
+    assert 7 <= sum(2 <= dblAge < 31 for dblAge in lstAges) <= 10
+    assert 1 <= sum(dblAge >= 31 for dblAge in lstAges) <= 4
 
 
 @pytest.mark.parametrize("name", ["../evil.dll", "/etc/evil", "C:/evil.dll", "a/../../evil"])
@@ -69,15 +72,15 @@ def test_unsafe_zips_are_refused(tmp_path: Path, name: str) -> None:
 
 
 def test_adding_and_removing_mods(layout: ServerLayout, tmp_path: Path) -> None:
-    game = layout.paks / "Pal-Windows.pak"
-    game.write_text("game")
+    pthGame = layout.paks / "Pal-Windows.pak"
+    pthGame.write_text("game")
     mods.add_file(layout, zipped(tmp_path / "a.zip", {"Cool/Cool_P.pak": "x", "Cool/Cool_P.ucas": "x", "readme.txt": "hi"}))
     mods.add_file(layout, zipped(tmp_path / "b.zip", {"LogicMods/Thing.pak": "x"}))
-    info = json.dumps({"PackageName": "BigMod", "ModName": "Big mod"})
-    mods.add_file(layout, zipped(tmp_path / "c.zip", {"Info.json": info, "Paks/Big.pak": "x"}))
-    lua = zipped(tmp_path / "d.zip", {"Script/Scripts/main.lua": "print()"})
+    strInfo = json.dumps({"PackageName": "BigMod", "ModName": "Big mod"})
+    mods.add_file(layout, zipped(tmp_path / "c.zip", {"Info.json": strInfo, "Paks/Big.pak": "x"}))
+    pthLua = zipped(tmp_path / "d.zip", {"Script/Scripts/main.lua": "print()"})
     with pytest.raises(ValueError, match="UE4SS"):
-        mods.add_file(layout, lua)
+        mods.add_file(layout, pthLua)
     with pytest.raises(ValueError, match="already"):
         mods.add_file(layout, tmp_path / "a.zip")
     with pytest.raises(ValueError, match="No Palworld mod"):
@@ -85,36 +88,39 @@ def test_adding_and_removing_mods(layout: ServerLayout, tmp_path: Path) -> None:
     assert (layout.paks / "~mods" / "Cool_P.pak").exists()
     assert (layout.paks / "LogicMods" / "Thing.pak").exists()
     assert (layout.mods / "Workshop" / "BigMod" / "Paks" / "Big.pak").exists()
-    listed = mods.list_mods(layout)
-    assert game not in [mod.location for mod in listed]
-    for mod in listed:
-        mods.remove(layout, mod)
+    lstListed = mods.list_mods(layout)
+    assert pthGame not in [objMod.pthLocation for objMod in lstListed]
+    for objMod in lstListed:
+        mods.remove(layout, objMod)
     assert not mods.list_mods(layout)
-    assert game.exists()
+    assert pthGame.exists()
 
 
 def test_addons_install_update_and_leave_nothing(
     layout: ServerLayout, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    release = addons.AddonRelease("1.0", "https://example.invalid", 1, "0" * 64)
-    archive = zipped(tmp_path / "u.zip", {"ue4ss/UE4SS.dll": "new", "ue4ss/Mods/mods.txt": "default", "dwmapi.dll": "x"})
-    monkeypatch.setattr(addons, "latest", lambda _: release)
-    monkeypatch.setattr(addons, "download", lambda *_, **__: archive)
-    kept = addons.Addons(tmp_path / "addons.json", tmp_path / "tools")
-    task = Task("Testing", lambda _: None)
-    assert kept.version(addons.UE4SS, layout) == ""
-    kept.install(addons.UE4SS, layout, task)
-    assert kept.version(addons.UE4SS, layout) == "1.0"
-    choices = layout.binaries / "ue4ss" / "Mods" / "mods.txt"
-    choices.write_text("mine")
+    objRelease = addons.AddonRelease("1.0", "https://example.invalid", 1, "0" * 64)
+    pthArchive = zipped(tmp_path / "u.zip", {"ue4ss/UE4SS.dll": "new", "ue4ss/Mods/mods.txt": "default", "dwmapi.dll": "x"})
+    monkeypatch.setattr(addons, "latest", lambda _: objRelease)
+    monkeypatch.setattr(addons, "download", lambda *_, **__: pthArchive)
+    objKept = addons.Addons(tmp_path / "addons.json", tmp_path / "tools")
+    objTask = Task("Testing", lambda _: None)
+    assert objKept.version(addons.UE4SS, layout) == ""
+    objKept.install(addons.UE4SS, layout, objTask)
+    assert objKept.version(addons.UE4SS, layout) == "1.0"
+    pthChoices = layout.binaries / "ue4ss" / "Mods" / "mods.txt"
+    pthChoices.write_text("mine")
     (layout.binaries / "ue4ss" / "UE4SS.log").write_text("log")
     (layout.binaries / "Game.exe").write_text("game")
-    kept.install(addons.UE4SS, layout, task)
-    assert choices.read_text() == "mine"
-    kept.remove(addons.UE4SS, layout)
-    assert sorted(path.name for path in layout.binaries.rglob("*") if path.is_file()) == ["Game.exe", "UE4SS.log"]
+    objKept.install(addons.UE4SS, layout, objTask)
+    assert pthChoices.read_text() == "mine"
+    objKept.remove(addons.UE4SS, layout)
+    assert sorted(pthLocation.name for pthLocation in layout.binaries.rglob("*") if pthLocation.is_file()) == [
+        "Game.exe",
+        "UE4SS.log",
+    ]
     with pytest.raises(ValueError, match="not installed by this app"):
-        kept.remove(addons.UE4SS, layout)
+        objKept.remove(addons.UE4SS, layout)
 
 
 @pytest.mark.parametrize(
@@ -128,15 +134,15 @@ def test_addons_install_update_and_leave_nothing(
 def test_only_checked_downloads_from_the_right_place(
     addon: addons.Addon, name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    good = f"https://github.com/{addon.repository}/releases/download/v1/{name}"
+    strGood = f"https://github.com/{addon.strRepository}/releases/download/v1/{name}"
 
-    def answer(url: str, digest: str):
-        asset = {"name": name, "browser_download_url": url, "digest": digest, "size": 5}
-        return lambda *_, **__: {"tag_name": "v1.2", "assets": [asset]}
+    def answer(strUrl: str, strDigest: str):
+        dicAsset = {"name": name, "browser_download_url": strUrl, "digest": strDigest, "size": 5}
+        return lambda *_, **__: {"tag_name": "v1.2", "assets": [dicAsset]}
 
-    monkeypatch.setattr(addons, "fetch_json", answer(good, "sha256:" + "a" * 64))
-    assert addons.latest(addon).version == "1.2"
-    monkeypatch.setattr(addons, "fetch_json", answer(good, ""))
+    monkeypatch.setattr(addons, "fetch_json", answer(strGood, "sha256:" + "a" * 64))
+    assert addons.latest(addon).strVersion == "1.2"
+    monkeypatch.setattr(addons, "fetch_json", answer(strGood, ""))
     with pytest.raises(addons.DownloadError, match="checksum"):
         addons.latest(addon)
     monkeypatch.setattr(addons, "fetch_json", answer(f"https://example.com/{name}", "sha256:" + "a" * 64))
@@ -146,14 +152,18 @@ def test_only_checked_downloads_from_the_right_place(
 
 def test_catalog_values_survive_a_round_trip() -> None:
     assert len(catalog.BY_KEY) == len(catalog.SETTINGS)
-    groups = {name for name, _ in catalog.GROUPS}
-    for setting in catalog.SETTINGS:
-        assert setting.group in groups
-        assert catalog.same(setting, catalog.to_raw(setting, catalog.to_python(setting, setting.default)), setting.default)
+    setGroups = {strName for strName, _ in catalog.GROUPS}
+    for objSetting in catalog.SETTINGS:
+        assert objSetting.strGroup in setGroups
+        assert catalog.same(
+            objSetting,
+            catalog.to_raw(objSetting, catalog.to_python(objSetting, objSetting.strDefault)),
+            objSetting.strDefault,
+        )
 
 
 def test_settings_from_a_newer_server_are_shown() -> None:
-    raw = {
+    dicRaw = {
         "bNew": "True",
         "NewRate": "1.500000",
         "NewCount": "7",
@@ -162,28 +172,30 @@ def test_settings_from_a_newer_server_are_shown() -> None:
         "ExpRate": "1",
         "Odd": "(a)",
     }
-    found = {setting.key: setting for setting in catalog.unknown(raw)}
-    assert set(found) == {"bNew", "NewRate", "NewCount", "NewName", "NewChoice"}
-    for key, setting in found.items():
-        assert catalog.same(setting, catalog.to_raw(setting, catalog.to_python(setting, raw[key])), raw[key])
+    dicFound = {objSetting.strKey: objSetting for objSetting in catalog.unknown(dicRaw)}
+    assert set(dicFound) == {"bNew", "NewRate", "NewCount", "NewName", "NewChoice"}
+    for strKey, objSetting in dicFound.items():
+        assert catalog.same(
+            objSetting, catalog.to_raw(objSetting, catalog.to_python(objSetting, dicRaw[strKey])), dicRaw[strKey]
+        )
 
 
 @pytest.mark.parametrize("text", ['a "quoted" name', "comma, (bracket)", "日本語", "50% = half", ""])
 def test_awkward_text_survives_the_settings_file(text: str) -> None:
     try:
-        raw = ini.quote(text)
+        strRaw = ini.quote(text)
     except ini.IniError:
         return
-    assert ini.unquote(raw) == text
+    assert ini.unquote(strRaw) == text
 
 
 def test_damaged_choices_do_not_stop_the_app(tmp_path: Path) -> None:
-    file = tmp_path / "settings.json"
-    file.write_text('{"backup": {"every_minutes": "soon", "keep_count": -5}, "themes": [], "features": 3}')
-    value = SettingsStore(file).value
-    assert value.backup.every_minutes == 60
-    assert value.backup.keep_count >= 1
-    assert value.themes == {}
-    file.write_text("{broken")
-    assert SettingsStore(file).value.backup.every_minutes == 60
+    pthFile = tmp_path / "settings.json"
+    pthFile.write_text('{"backup": {"every_minutes": "soon", "keep_count": -5}, "themes": [], "features": 3}')
+    objValue = SettingsStore(pthFile).objValue
+    assert objValue.objBackup.intEveryMinutes == 60
+    assert objValue.objBackup.intKeepCount >= 1
+    assert objValue.dicThemes == {}
+    pthFile.write_text("{broken")
+    assert SettingsStore(pthFile).objValue.objBackup.intEveryMinutes == 60
     assert sys.version_info >= (3, 13)

@@ -18,56 +18,63 @@ if TYPE_CHECKING:
 
 
 class Tray(QSystemTrayIcon):
-    def __init__(self, window: Window) -> None:
-        super().__init__(QIcon(str(asset("images", "app.ico"))), window)
-        self.window = window
-        engine, attempt = window.engine, window.bridge.attempt
-        self.menu = QMenu()
-        self.menu.addAction("Open", window.bring_forward)
-        self.menu.addSeparator()
-        self.start = self.menu.addAction("Start server", lambda: attempt(engine.start_server))
-        self.restart = self.menu.addAction(
-            "Restart after a 1 minute warning", lambda: attempt(lambda: engine.restart_server(60))
+    """The icon beside the clock."""
+
+    def __init__(self, frmWindow: Window) -> None:
+        """Makes the icon and its menu."""
+        super().__init__(QIcon(str(asset("images", "app.ico"))), frmWindow)
+        self.frmWindow = frmWindow
+        objEngine, fncAttempt = frmWindow.objEngine, frmWindow.objBridge.attempt
+        self.mnuChoices = QMenu()
+        self.mnuChoices.addAction("Open", frmWindow.bring_forward)
+        self.mnuChoices.addSeparator()
+        self.actStart = self.mnuChoices.addAction("Start server", lambda: fncAttempt(objEngine.start_server))
+        self.actRestart = self.mnuChoices.addAction(
+            "Restart after a 1 minute warning", lambda: fncAttempt(lambda: objEngine.restart_server(60))
         )
-        self.stop = self.menu.addAction("Stop after a 1 minute warning", lambda: attempt(lambda: engine.stop_server(60)))
-        self.back_up = self.menu.addAction("Back up now", lambda: attempt(engine.back_up))
-        self.menu.addSeparator()
-        self.menu.addAction("Close the app", window.quit)
-        self.setContextMenu(self.menu)
+        self.actStop = self.mnuChoices.addAction(
+            "Stop after a 1 minute warning", lambda: fncAttempt(lambda: objEngine.stop_server(60))
+        )
+        self.actBackUp = self.mnuChoices.addAction("Back up now", lambda: fncAttempt(objEngine.back_up))
+        self.mnuChoices.addSeparator()
+        self.mnuChoices.addAction("Close the app", frmWindow.quit)
+        self.setContextMenu(self.mnuChoices)
         self.setToolTip(APP_NAME)
         self.activated.connect(self._clicked)
-        self.messageClicked.connect(window.bring_forward)
-        self.ready = QSystemTrayIcon.isSystemTrayAvailable()
-        if self.ready:
+        self.messageClicked.connect(frmWindow.bring_forward)
+        self.blnReady = QSystemTrayIcon.isSystemTrayAvailable()
+        if self.blnReady:
             self.show()
 
-    def _clicked(self, reason: QSystemTrayIcon.ActivationReason) -> None:
-        if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
-            self.window.bring_forward()
+    def _clicked(self, objReason: QSystemTrayIcon.ActivationReason) -> None:
+        """Shows the window after a click."""
+        if objReason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
+            self.frmWindow.bring_forward()
 
-    def show_snapshot(self, now: Snapshot) -> None:
-        idle = now.task is None
-        self.start.setVisible(now.state is State.STOPPED)
-        self.start.setEnabled(idle)
-        distant = self.window.engine.distant
-        self.stop.setVisible(now.running)
-        self.restart.setVisible(now.running and not distant)
-        self.back_up.setVisible(not distant)
-        for action in (self.restart, self.stop):
-            action.setEnabled(idle)
-        self.back_up.setEnabled(idle and now.state is not State.NO_SERVER)
-        words = (
+    def show_snapshot(self, objNow: Snapshot) -> None:
+        """Shows only the choices that make sense now."""
+        blnIdle = objNow.objTask is None
+        self.actStart.setVisible(objNow.enmState is State.STOPPED)
+        self.actStart.setEnabled(blnIdle)
+        blnDistant = self.frmWindow.objEngine.distant
+        self.actStop.setVisible(objNow.running)
+        self.actRestart.setVisible(objNow.running and not blnDistant)
+        self.actBackUp.setVisible(not blnDistant)
+        for actEntry in (self.actRestart, self.actStop):
+            actEntry.setEnabled(blnIdle)
+        self.actBackUp.setEnabled(blnIdle and objNow.enmState is not State.NO_SERVER)
+        strWords = (
             "Asleep"
-            if now.asleep
+            if objNow.blnAsleep
             else "Not answering"
-            if now.state is State.AWAY
-            else now.state.value.replace("_", " ").capitalize()
+            if objNow.enmState is State.AWAY
+            else objNow.enmState.value.replace("_", " ").capitalize()
         )
-        if now.running and now.metrics:
-            words += f", {text.count(now.metrics.players, 'player')}"
-        self.setToolTip(f"{self.window.server_name()[:60]}\n{words}")
+        if objNow.running and objNow.objMetrics:
+            strWords += f", {text.count(objNow.objMetrics.intPlayers, 'player')}"
+        self.setToolTip(f"{self.frmWindow.server_name()[:60]}\n{strWords}")
 
-    def tell(self, event: Event) -> None:
+    def tell(self, objEvent: Event) -> None:
         """Only problems are worth an interruption, and only when the window is out of sight."""
-        if event.level in (Level.ERROR, Level.WARNING) and self.ready and not self.window.isActiveWindow():
-            self.showMessage(event.title, event.detail or APP_NAME, QSystemTrayIcon.MessageIcon.Warning)
+        if objEvent.strLevel in (Level.ERROR, Level.WARNING) and self.blnReady and not self.frmWindow.isActiveWindow():
+            self.showMessage(objEvent.strTitle, objEvent.strDetail or APP_NAME, QSystemTrayIcon.MessageIcon.Warning)

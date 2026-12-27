@@ -5,72 +5,97 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import tempfile
 import time
+from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
 
-def write_atomic(path: Path, data: bytes, *, private: bool = False) -> None:
+def write_atomic(pthLocation: Path, bytData: bytes, *, blnPrivate: bool = False) -> None:
     """Write to a temporary neighbour, flush it to disk, then swap it in."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    temporary = Path(name)
+    pthLocation.parent.mkdir(parents=True, exist_ok=True)
+    intHandle, strName = tempfile.mkstemp(prefix=f".{pthLocation.name}.", suffix=".tmp", dir=pthLocation.parent)
+    pthTemporary = Path(strName)
     try:
-        with os.fdopen(handle, "wb") as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        if not private:
+        with os.fdopen(intHandle, "wb") as filStream:
+            filStream.write(bytData)
+            filStream.flush()
+            os.fsync(filStream.fileno())
+        if not blnPrivate:
             with contextlib.suppress(OSError):
-                temporary.chmod(0o644)
-        replace_with_retry(temporary, path)
+                pthTemporary.chmod(0o644)
+        replace_with_retry(pthTemporary, pthLocation)
     except BaseException:
         with contextlib.suppress(OSError):
-            temporary.unlink()
+            pthTemporary.unlink()
         raise
 
 
-def replace_with_retry(source: Path, target: Path, attempts: int = 6) -> None:
+def replace_with_retry(pthSource: Path, pthTarget: Path, intAttempts: int = 6) -> None:
     """Antivirus and indexers hold files open briefly on Windows, so try again."""
-    for attempt in range(attempts):
+    for intAttempt in range(intAttempts):
         try:
-            os.replace(source, target)
+            os.replace(pthSource, pthTarget)
             return
         except PermissionError:
-            if attempt == attempts - 1:
+            if intAttempt == intAttempts - 1:
                 raise
-            time.sleep(0.05 * 2**attempt)
+            time.sleep(0.05 * 2**intAttempt)
 
 
-def write_json(path: Path, value: Any, *, private: bool = False) -> None:
-    text = json.dumps(value, indent=2, ensure_ascii=False)
-    write_atomic(path, text.encode("utf-8"), private=private)
+def write_json(pthLocation: Path, varValue: Any, *, blnPrivate: bool = False) -> None:
+    """Writes a value as readable JSON, in one step."""
+    strText = json.dumps(varValue, indent=2, ensure_ascii=False)
+    write_atomic(pthLocation, strText.encode("utf-8"), blnPrivate=blnPrivate)
 
 
-def read_json(path: Path) -> Any | None:
+def read_json(pthLocation: Path) -> Any | None:
     """Return the parsed file, or None when it is missing or damaged."""
     try:
-        return json.loads(path.read_text(encoding="utf-8-sig"))
+        return json.loads(pthLocation.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
 
 
-def folder_size(folder: Path) -> int:
-    total = 0
-    stack = [folder]
-    while stack:
-        current = stack.pop()
+def plain_name(strName: str) -> str:
+    """The name a value has in a saved file: intWarnMinutes becomes warn_minutes.
+
+    Files stay readable this way, and a variable can get another prefix without losing what people saved.
+    """
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", re.sub(r"^[a-z]{3}(?=[A-Z])", "", strName)).lower()
+
+
+def to_row(objValue: Any) -> dict[str, Any]:
+    """Turns an object with simple values into a dictionary to save."""
+    return {plain_name(objItem.name): getattr(objValue, objItem.name) for objItem in fields(objValue)}
+
+
+def from_row[T](cls: type[T], dicRow: Any) -> T:
+    """Makes the object again. Raises TypeError when something it needs is missing."""
+    if not isinstance(dicRow, dict):
+        raise TypeError("expected a group of values")
+    dicNames = {plain_name(objItem.name): objItem.name for objItem in fields(cls)}  # type: ignore[arg-type]
+    return cls(**{dicNames[strKey]: varValue for strKey, varValue in dicRow.items() if strKey in dicNames})
+
+
+def folder_size(pthFolder: Path) -> int:
+    """The size of a folder with everything in it."""
+    intTotal = 0
+    lstStack = [pthFolder]
+    while lstStack:
+        pthCurrent = lstStack.pop()
         try:
-            with os.scandir(current) as entries:
-                for entry in entries:
+            with os.scandir(pthCurrent) as objEntries:
+                for objEntry in objEntries:
                     try:
-                        if entry.is_dir(follow_symlinks=False):
-                            stack.append(Path(entry.path))
+                        if objEntry.is_dir(follow_symlinks=False):
+                            lstStack.append(Path(objEntry.path))
                         else:
-                            total += entry.stat(follow_symlinks=False).st_size
+                            intTotal += objEntry.stat(follow_symlinks=False).st_size
                     except OSError:
                         continue
         except OSError:
             continue
-    return total
+    return intTotal

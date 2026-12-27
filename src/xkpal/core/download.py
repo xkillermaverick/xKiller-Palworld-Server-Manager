@@ -18,78 +18,89 @@ USER_AGENT = f"xKiller-Palworld-Server-Manager/{__version__}"
 
 
 class DownloadError(RuntimeError):
+    """A download that did not work, in words the user can read."""
+
     pass
 
 
 class _SecureRedirects(urllib.request.HTTPRedirectHandler):
     """A secure address may only lead to another secure address."""
 
-    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
-        if not newurl.lower().startswith("https://"):
+    def redirect_request(
+        self, objRequest: Any, filStream: Any, intCode: int, strMessage: str, objHeaders: Any, strNewurl: str
+    ) -> Any:
+        """Refuses to be sent from a secure address to an insecure one."""
+        if not strNewurl.lower().startswith("https://"):
             raise urllib.error.URLError("The address led to an insecure one.")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        return super().redirect_request(objRequest, filStream, intCode, strMessage, objHeaders, strNewurl)
 
 
-_opener = urllib.request.build_opener(_SecureRedirects)
+_objOpener = urllib.request.build_opener(_SecureRedirects)
 
 
-def _open(url: str, timeout: float = 30, headers: dict[str, str] | None = None) -> Any:
-    if not url.lower().startswith("https://"):
+def _open(strUrl: str, dblTimeout: float = 30, dicHeaders: dict[str, str] | None = None) -> Any:
+    """Opens a secure address and turns every failure into plain words."""
+    if not strUrl.lower().startswith("https://"):
         raise DownloadError("Downloads must use a secure https address.")
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
+    objRequest = urllib.request.Request(strUrl, headers={"User-Agent": USER_AGENT, **(dicHeaders or {})})
     try:
-        return _opener.open(request, timeout=timeout)
-    except urllib.error.HTTPError as error:
-        error.close()
-        raise DownloadError(f"{request.host} answered with error {error.code}.") from error
-    except (OSError, ValueError) as error:
-        raise DownloadError(f"Could not reach {request.host}. Check the internet connection.") from error
+        return _objOpener.open(objRequest, timeout=dblTimeout)
+    except urllib.error.HTTPError as excError:
+        excError.close()
+        raise DownloadError(f"{objRequest.host} answered with error {excError.code}.") from excError
+    except (OSError, ValueError) as excError:
+        raise DownloadError(f"Could not reach {objRequest.host}. Check the internet connection.") from excError
 
 
-def fetch_json(url: str, *, limit: int = 4 * 1024 * 1024, headers: dict[str, str] | None = None, timeout: float = 30) -> Any:
+def fetch_json(
+    strUrl: str, *, intLimit: int = 4 * 1024 * 1024, dicHeaders: dict[str, str] | None = None, dblTimeout: float = 30
+) -> Any:
+    """Reads a JSON answer, up to a size limit."""
     try:
-        with _open(url, timeout, headers) as response:
-            data = response.read(limit + 1)
-    except OSError as error:
-        raise DownloadError("The download was interrupted.") from error
-    if len(data) > limit:
+        with _open(strUrl, dblTimeout, dicHeaders) as objResponse:
+            bytData = objResponse.read(intLimit + 1)
+    except OSError as excError:
+        raise DownloadError("The download was interrupted.") from excError
+    if len(bytData) > intLimit:
         raise DownloadError("The answer was larger than expected.")
     try:
-        return json.loads(data)
-    except ValueError as error:
-        raise DownloadError("The answer could not be read.") from error
+        return json.loads(bytData)
+    except ValueError as excError:
+        raise DownloadError("The answer could not be read.") from excError
 
 
-def download(url: str, target: Path, task: Task, *, sha256: str = "", size: int = 0, limit: int = 1024**3) -> Path:
+def download(
+    strUrl: str, pthTarget: Path, objTask: Task, *, strSha256: str = "", intSize: int = 0, intLimit: int = 1024**3
+) -> Path:
     """Save to ``target`` only after the whole file arrived and its size and checksum matched."""
-    limit = size or limit
-    target.parent.mkdir(parents=True, exist_ok=True)
-    partial = target.with_name(target.name + ".part")
-    digest = hashlib.sha256()
-    received = 0
+    intLimit = intSize or intLimit
+    pthTarget.parent.mkdir(parents=True, exist_ok=True)
+    pthPartial = pthTarget.with_name(pthTarget.name + ".part")
+    objDigest = hashlib.sha256()
+    intReceived = 0
     try:
-        with _open(url) as response, partial.open("wb") as output:
-            expected = int(response.headers.get("Content-Length") or 0)
-            if expected > limit:
+        with _open(strUrl) as objResponse, pthPartial.open("wb") as filOutput:
+            intExpected = int(objResponse.headers.get("Content-Length") or 0)
+            if intExpected > intLimit:
                 raise DownloadError("The download is larger than expected.")
-            while chunk := response.read(256 * 1024):
-                task.check()
-                received += len(chunk)
-                if received > limit:
+            while bytChunk := objResponse.read(256 * 1024):
+                objTask.check()
+                intReceived += len(bytChunk)
+                if intReceived > intLimit:
                     raise DownloadError("The download is larger than expected.")
-                digest.update(chunk)
-                output.write(chunk)
-                task.update(percent=received * 100 / expected if expected else None)
-        if expected and received != expected:
+                objDigest.update(bytChunk)
+                filOutput.write(bytChunk)
+                objTask.update(dblPercent=intReceived * 100 / intExpected if intExpected else None)
+        if intExpected and intReceived != intExpected:
             raise DownloadError("The download stopped early. Try again.")
-        if size and received != size:
+        if intSize and intReceived != intSize:
             raise DownloadError("The download is not the size it should be, so it was deleted.")
-        if sha256 and digest.hexdigest().lower() != sha256.lower():
+        if strSha256 and objDigest.hexdigest().lower() != strSha256.lower():
             raise DownloadError("The download does not match its published checksum, so it was deleted.")
-        replace_with_retry(partial, target)
-        return target
-    except OSError as error:
-        raise DownloadError("The download was interrupted.") from error
+        replace_with_retry(pthPartial, pthTarget)
+        return pthTarget
+    except OSError as excError:
+        raise DownloadError("The download was interrupted.") from excError
     finally:
         with contextlib.suppress(OSError):
-            partial.unlink()
+            pthPartial.unlink()

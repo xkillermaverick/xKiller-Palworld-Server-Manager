@@ -11,48 +11,55 @@ RETRY = 600
 
 
 class ScheduledBackups(BaseRuntime):
-    def __init__(self, engine: Engine) -> None:
-        super().__init__(engine)
-        self.due_at: float | None = None
-        self._last_try = 0.0
+    """Backs up the world every so many minutes."""
+
+    def __init__(self, objEngine: Engine) -> None:
+        """Nothing is planned until the first look."""
+        super().__init__(objEngine)
+        self.dblDueAt: float | None = None
+        self._dblLastTry = 0.0
 
     def _last_backup(self) -> float:
-        backups = list_backups(self.engine.backup_folder)
-        return backups[0].made_at if backups else 0.0
+        """The moment of the newest backup, whoever asked for it."""
+        lstBackups = list_backups(self.objEngine.backup_folder)
+        return lstBackups[0].dblMadeAt if lstBackups else 0.0
 
-    def tick(self, now: float) -> None:
-        engine = self.engine
-        layout = engine.layout
-        running = engine.snapshot.started_at
-        if layout is None or (engine.settings.backup.only_when_running and running is None):
-            self.due_at = None
+    def tick(self, dblNow: float) -> None:
+        """Makes a backup when it is time."""
+        objEngine = self.objEngine
+        objLayout = objEngine.objLayout
+        dblRunning = objEngine.objSnapshot.dblStartedAt
+        if objLayout is None or (objEngine.settings.objBackup.blnOnlyWhenRunning and dblRunning is None):
+            self.dblDueAt = None
             return
-        if self.due_at is not None and now < self.due_at:
+        if self.dblDueAt is not None and dblNow < self.dblDueAt:
             return
-        every = engine.settings.backup.every_minutes * 60
-        last = self._last_backup()
-        due = max(last + every, self._last_try + RETRY, (running or 0) + 300)
-        self.due_at = due
-        if now < due or engine.busy:
+        intEvery = objEngine.settings.objBackup.intEveryMinutes * 60
+        dblLast = self._last_backup()
+        dblDue = max(dblLast + intEvery, self._dblLastTry + RETRY, (dblRunning or 0) + 300)
+        self.dblDueAt = dblDue
+        if dblNow < dblDue or objEngine.busy:
             return
-        world = layout.worlds / saves.active_world(layout) / "Level.sav"
+        pthWorld = objLayout.worlds / saves.active_world(objLayout) / "Level.sav"
         try:
-            changed = world.stat().st_mtime > last
+            blnChanged = pthWorld.stat().st_mtime > dblLast
         except OSError:
-            changed = False
-        self._last_try = now
-        if not changed:
-            self.due_at = now + RETRY
+            blnChanged = False
+        self._dblLastTry = dblNow
+        if not blnChanged:
+            self.dblDueAt = dblNow + RETRY
             return
         try:
-            engine.back_up("auto")
-            self.due_at = now + every
+            objEngine.back_up("auto")
+            self.dblDueAt = dblNow + intEvery
         except Busy:
-            self._last_try = 0.0
+            self._dblLastTry = 0.0
 
     def reload(self) -> None:
-        self.due_at = None
+        """Plans again with the new settings."""
+        self.dblDueAt = None
 
 
-def create(engine: Engine) -> ScheduledBackups:
-    return ScheduledBackups(engine)
+def create(objEngine: Engine) -> ScheduledBackups:
+    """Makes this feature for the engine."""
+    return ScheduledBackups(objEngine)

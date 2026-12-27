@@ -42,337 +42,388 @@ class Timeline(QWidget):
     """The last twelve hours and the next twelve, with now in the middle."""
 
     def __init__(self) -> None:
+        """Prepares an empty timeline."""
         super().__init__()
         self.setFixedHeight(84)
         self.setMouseTracking(True)
         self.setAccessibleName("Timeline of the last and next twelve hours")
-        self._past: list[Event] = []
-        self._plans: list[tuple[float, str]] = []
-        self._mouse: float | None = None
+        self._lstPast: list[Event] = []
+        self._lstPlans: list[tuple[float, str]] = []
+        self._dblMouse: float | None = None
 
-    def show_plan(self, past: list[Event], plans: list[tuple[float, str]]) -> None:
-        self._past, self._plans = past, plans
-        self.setAccessibleDescription(". ".join(f"{words} {text.when(at)}" for at, words in plans) or "Nothing is planned")
+    def show_plan(self, lstPast: list[Event], lstPlans: list[tuple[float, str]]) -> None:
+        """Shows what happened and what is planned."""
+        self._lstPast, self._lstPlans = lstPast, lstPlans
+        self.setAccessibleDescription(
+            ". ".join(f"{strWords} {text.when(dblAt)}" for dblAt, strWords in lstPlans) or "Nothing is planned"
+        )
         self.update()
 
-    def mouseMoveEvent(self, event) -> None:
-        self._mouse = event.position().x()
+    def mouseMoveEvent(self, evtQt) -> None:
+        """Shows the words for the mark under the mouse."""
+        self._dblMouse = evtQt.position().x()
         self.update()
 
-    def leaveEvent(self, _event) -> None:
-        self._mouse = None
+    def leaveEvent(self, _evtQt) -> None:
+        """The mouse left the timeline."""
+        self._dblMouse = None
         self.update()
 
-    def paintEvent(self, _event: QPaintEvent) -> None:
-        now = time.time()
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        width, middle = self.width(), 48.0
-        track = QRectF(0, middle - 12, width, 24)
+    def paintEvent(self, _evtQt: QPaintEvent) -> None:
+        """Paints the last and next twelve hours with a mark for everything."""
+        dblNow = time.time()
+        pntCanvas = QPainter(self)
+        pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
+        intWidth, dblMiddle = self.width(), 48.0
+        recTrack = QRectF(0, dblMiddle - 12, intWidth, 24)
 
-        def place(at: float) -> float:
-            return (at - now + HALF) / (2 * HALF) * width
+        def place(dblAt: float) -> float:
+            """Where a moment is on the line."""
+            return (dblAt - dblNow + HALF) / (2 * HALF) * intWidth
 
-        shape = QPainterPath()
-        shape.addRoundedRect(track, 12, 12)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.fillPath(shape, theme.color("field"))
-        painter.save()
-        painter.setClipPath(shape)
-        past = QLinearGradient(0, 0, width / 2, 0)
-        past.setColorAt(0, theme.color("blue", 50))
-        past.setColorAt(1, theme.color("blue", 130))
-        painter.fillRect(QRectF(0, track.top(), width / 2, 24), past)
-        painter.restore()
-        painter.setFont(theme.body_font(12, theme.QFont.Weight.Medium))
-        hour = datetime.fromtimestamp(now - HALF).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
-        while (at := hour.timestamp()) < now + HALF:
-            if hour.hour % 3 == 0:
-                spot = place(at)
-                painter.setPen(QPen(theme.color("text", 36), 1))
-                painter.drawLine(QPointF(spot, track.top() + 6), QPointF(spot, track.bottom() - 6))
-                if 24 < spot < width - 24:
-                    painter.setPen(theme.color("soft"))
-                    words = hour.strftime("%I %p").lstrip("0")
-                    painter.drawText(QRectF(spot - 30, middle + 17, 60, 18), Qt.AlignmentFlag.AlignHCenter, words)
-            hour += timedelta(hours=1)
+        shpOutline = QPainterPath()
+        shpOutline.addRoundedRect(recTrack, 12, 12)
+        pntCanvas.setPen(Qt.PenStyle.NoPen)
+        pntCanvas.fillPath(shpOutline, theme.color("field"))
+        pntCanvas.save()
+        pntCanvas.setClipPath(shpOutline)
+        brsPast = QLinearGradient(0, 0, intWidth / 2, 0)
+        brsPast.setColorAt(0, theme.color("blue", 50))
+        brsPast.setColorAt(1, theme.color("blue", 130))
+        pntCanvas.fillRect(QRectF(0, recTrack.top(), intWidth / 2, 24), brsPast)
+        pntCanvas.restore()
+        pntCanvas.setFont(theme.body_font(12, theme.QFont.Weight.Medium))
+        dtmHour = datetime.fromtimestamp(dblNow - HALF).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        while (dblAt := dtmHour.timestamp()) < dblNow + HALF:
+            if dtmHour.hour % 3 == 0:
+                dblSpot = place(dblAt)
+                pntCanvas.setPen(QPen(theme.color("text", 36), 1))
+                pntCanvas.drawLine(QPointF(dblSpot, recTrack.top() + 6), QPointF(dblSpot, recTrack.bottom() - 6))
+                if 24 < dblSpot < intWidth - 24:
+                    pntCanvas.setPen(theme.color("soft"))
+                    strWords = dtmHour.strftime("%I %p").lstrip("0")
+                    pntCanvas.drawText(QRectF(dblSpot - 30, dblMiddle + 17, 60, 18), Qt.AlignmentFlag.AlignHCenter, strWords)
+            dtmHour += timedelta(hours=1)
 
-        marks: list[tuple[float, str]] = []
-        card = theme.color("panel")
-        for event in self._past:
-            spot = place(event.at)
-            marks.append((spot, f"{event.title}, {text.clock(datetime.fromtimestamp(event.at))}"))
-            painter.setPen(QPen(card, 2))
-            painter.setBrush(theme.color(DOT.get(event.level, "blue")))
-            painter.drawEllipse(QPointF(spot, middle), 6, 6)
-        for at, words in self._plans:
-            spot = place(at)
-            if spot > width:
+        lstMarks: list[tuple[float, str]] = []
+        clrCard = theme.color("panel")
+        for objEvent in self._lstPast:
+            dblSpot = place(objEvent.dblAt)
+            lstMarks.append((dblSpot, f"{objEvent.strTitle}, {text.clock(datetime.fromtimestamp(objEvent.dblAt))}"))
+            pntCanvas.setPen(QPen(clrCard, 2))
+            pntCanvas.setBrush(theme.color(DOT.get(objEvent.strLevel, "blue")))
+            pntCanvas.drawEllipse(QPointF(dblSpot, dblMiddle), 6, 6)
+        for dblAt, strWords in self._lstPlans:
+            dblSpot = place(dblAt)
+            if dblSpot > intWidth:
                 continue
-            marks.append((spot, f"{words}, {text.clock(datetime.fromtimestamp(at))}"))
+            lstMarks.append((dblSpot, f"{strWords}, {text.clock(datetime.fromtimestamp(dblAt))}"))
             # A ring is something that has not happened yet.
-            painter.setPen(QPen(theme.color("ink"), 2.5))
-            painter.setBrush(card)
-            painter.drawEllipse(QPointF(spot, middle), 6, 6)
+            pntCanvas.setPen(QPen(theme.color("ink"), 2.5))
+            pntCanvas.setBrush(clrCard)
+            pntCanvas.drawEllipse(QPointF(dblSpot, dblMiddle), 6, 6)
 
-        painter.setPen(QPen(theme.color("text"), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.drawLine(QPointF(width / 2, middle - 17), QPointF(width / 2, middle + 17))
-        words, spot = "Now", width / 2
-        if self._mouse is not None and marks:
-            mouse = self._mouse
-            spot, words = min(marks, key=lambda mark: abs(mark[0] - mouse))
-        painter.setFont(theme.body_font(13, theme.QFont.Weight.DemiBold))
-        room = painter.fontMetrics().horizontalAdvance(words) + 6
-        left = min(max(0.0, spot - room / 2), width - room)
-        painter.drawText(QRectF(left, 4, room, 22), Qt.AlignmentFlag.AlignCenter, words)
+        pntCanvas.setPen(QPen(theme.color("text"), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        pntCanvas.drawLine(QPointF(intWidth / 2, dblMiddle - 17), QPointF(intWidth / 2, dblMiddle + 17))
+        strWords, dblSpot = "Now", intWidth / 2
+        if self._dblMouse is not None and lstMarks:
+            dblMouse = self._dblMouse
+            dblSpot, strWords = min(lstMarks, key=lambda tupMark: abs(tupMark[0] - dblMouse))
+        pntCanvas.setFont(theme.body_font(13, theme.QFont.Weight.DemiBold))
+        intRoom = pntCanvas.fontMetrics().horizontalAdvance(strWords) + 6
+        dblLeft = min(max(0.0, dblSpot - intRoom / 2), intWidth - intRoom)
+        pntCanvas.drawText(QRectF(dblLeft, 4, intRoom, 22), Qt.AlignmentFlag.AlignCenter, strWords)
 
 
 class Face(QWidget):
     """A round badge with the first letters of a player's name, always in the same color for the same player."""
 
-    def __init__(self, player: Player) -> None:
+    def __init__(self, objPlayer: Player) -> None:
+        """Takes the first letters and a color that is always the same for this player."""
         super().__init__()
-        parts = player.name.split()
-        self._letters = (parts[0][:1] + parts[1][:1] if len(parts) > 1 else player.name[:2]).upper()
-        self._shade = FACES[sum(player.user_id.encode()) % len(FACES)]
+        lstParts = objPlayer.strName.split()
+        self._strLetters = (lstParts[0][:1] + lstParts[1][:1] if len(lstParts) > 1 else objPlayer.strName[:2]).upper()
+        self._strShade = FACES[sum(objPlayer.strUserId.encode()) % len(FACES)]
         self.setFixedSize(32, 32)
 
-    def paintEvent(self, _event: QPaintEvent) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    def paintEvent(self, _evtQt: QPaintEvent) -> None:
+        """Paints the letters in a round shape."""
+        pntCanvas = QPainter(self)
+        pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
         # The darker of the two system colors, so the white letters are easy to read.
-        base = theme.QColor(theme.SYSTEM[self._shade][0]).darker(135)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(base)
-        painter.drawEllipse(QRectF(0, 0, 32, 32))
-        painter.setPen(theme.QColor("#FFFFFF"))
-        painter.setFont(theme.body_font(12, theme.QFont.Weight.Bold))
-        painter.drawText(QRectF(0, 0, 32, 32), Qt.AlignmentFlag.AlignCenter, self._letters)
+        clrBase = theme.QColor(theme.SYSTEM[self._strShade][0]).darker(135)
+        pntCanvas.setPen(Qt.PenStyle.NoPen)
+        pntCanvas.setBrush(clrBase)
+        pntCanvas.drawEllipse(QRectF(0, 0, 32, 32))
+        pntCanvas.setPen(theme.QColor("#FFFFFF"))
+        pntCanvas.setFont(theme.body_font(12, theme.QFont.Weight.Bold))
+        pntCanvas.drawText(QRectF(0, 0, 32, 32), Qt.AlignmentFlag.AlignCenter, self._strLetters)
 
 
 class Dashboard(Page):
-    def __init__(self, window: Window) -> None:
+    """The first page: how the server is doing and what happens next."""
+
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the page."""
         super().__init__("")
-        self.window_ = window
-        self.engine = window.engine
-        self.body.setSpacing(12)
-        self.banner = Banner()
-        self.add(self.banner)
+        self.frmWindow = frmWindow
+        self.objEngine = frmWindow.objEngine
+        self.layBody.setSpacing(12)
+        self.wgtBanner = Banner()
+        self.add(self.wgtBanner)
 
         # Another computer's memory and processor cannot be seen from here.
-        self.charts = [Chart("Players", "blue", "users", whole=True), Chart("Server speed", "green", "zap")]
-        if not self.engine.distant:
-            self.charts += [Chart("Memory", "purple", "memory-stick"), Chart("Processor", "orange", "cpu")]
-        self.grid = QGridLayout()
-        self.grid.setSpacing(12)
-        self._across = 0
-        self.body.addLayout(self.grid)
+        self.lstCharts = [Chart("Players", "blue", "users", blnWhole=True), Chart("Server speed", "green", "zap")]
+        if not self.objEngine.distant:
+            self.lstCharts += [Chart("Memory", "purple", "memory-stick"), Chart("Processor", "orange", "cpu")]
+        self.layGrid = QGridLayout()
+        self.layGrid.setSpacing(12)
+        self._intAcross = 0
+        self.layBody.addLayout(self.layGrid)
 
-        self.next = label("", "soft")
-        plan = Card("Today")
-        self.timeline = Timeline()
-        plan.add(self.timeline)
-        plan.add(self.next)
-        self.add(plan)
-        plan.setVisible(not self.engine.distant)
+        self.lblNext = label("", "soft")
+        pnlPlan = Card("Today")
+        self.wgtTimeline = Timeline()
+        pnlPlan.add(self.wgtTimeline)
+        pnlPlan.add(self.lblNext)
+        self.add(pnlPlan)
+        pnlPlan.setVisible(not self.objEngine.distant)
 
-        self.pair = QHBoxLayout()
-        self.pair.setSpacing(12)
-        here = Card("Playing now", side=button("Copy address", self._copy, "link") if not self.engine.distant else None)
-        self.players = QVBoxLayout()
-        self.players.setSpacing(8)
-        self.players.setContentsMargins(0, 4, 0, 8)
-        here.outer.addLayout(self.players)
-        here.outer.addStretch(1)
-        self.words = QLineEdit()
-        self.words.setPlaceholderText("Message everyone in the game")
-        self.words.setMaxLength(200)
-        self.words.setAccessibleName("Message to players")
-        self.words.returnPressed.connect(self._say)
-        self.send = button("Send", self._say)
-        self.save = button("Save world", self._save)
-        here.add_row(self.words, self.send, self.save)
-        recent = Card(
-            "Recent events",
-            side=None if window.engine.distant else button("Console", lambda: window.open("console"), "link"),
+        self.layPair = QHBoxLayout()
+        self.layPair.setSpacing(12)
+        pnlHere = Card(
+            "Playing now", wgtSide=button("Copy address", self._copy, "link") if not self.objEngine.distant else None
         )
-        self.events = QVBoxLayout()
-        self.events.setSpacing(9)
-        self.events.setContentsMargins(0, 4, 0, 0)
-        recent.outer.addLayout(self.events)
-        recent.outer.addStretch(1)
-        self.pair.addWidget(here, 1)
-        self.pair.addWidget(recent, 1)
-        self.body.addLayout(self.pair)
+        self.layPlayers = QVBoxLayout()
+        self.layPlayers.setSpacing(8)
+        self.layPlayers.setContentsMargins(0, 4, 0, 8)
+        pnlHere.layOuter.addLayout(self.layPlayers)
+        pnlHere.layOuter.addStretch(1)
+        self.txtWords = QLineEdit()
+        self.txtWords.setPlaceholderText("Message everyone in the game")
+        self.txtWords.setMaxLength(200)
+        self.txtWords.setAccessibleName("Message to players")
+        self.txtWords.returnPressed.connect(self._say)
+        self.btnSend = button("Send", self._say)
+        self.btnSave = button("Save world", self._save)
+        pnlHere.add_row(self.txtWords, self.btnSend, self.btnSave)
+        pnlRecent = Card(
+            "Recent events",
+            wgtSide=None if frmWindow.objEngine.distant else button("Console", lambda: frmWindow.open("console"), "link"),
+        )
+        self.layEvents = QVBoxLayout()
+        self.layEvents.setSpacing(9)
+        self.layEvents.setContentsMargins(0, 4, 0, 0)
+        pnlRecent.layOuter.addLayout(self.layEvents)
+        pnlRecent.layOuter.addStretch(1)
+        self.layPair.addWidget(pnlHere, 1)
+        self.layPair.addWidget(pnlRecent, 1)
+        self.layBody.addLayout(self.layPair)
         self.finish()
-        self._drawn: list[Event] | None = None
-        self._here: list[tuple[str, str, int]] | None = None
+        self._lstDrawn: list[Event] | None = None
+        self._lstHere: list[tuple[str, str, int]] | None = None
         self._arrange(4)
 
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        super().resizeEvent(event)
-        self._arrange(4 if event.size().width() >= 740 else 2)
+    def resizeEvent(self, evtQt: QResizeEvent) -> None:
+        """Uses four columns, or two in a narrow window."""
+        super().resizeEvent(evtQt)
+        self._arrange(4 if evtQt.size().width() >= 740 else 2)
 
-    def _arrange(self, across: int) -> None:
+    def _arrange(self, intAcross: int) -> None:
         """Four small cards beside each other, or two on a narrow window."""
-        if across == self._across:
+        if intAcross == self._intAcross:
             return
-        self._across = across
-        for index, chart in enumerate(self.charts):
-            self.grid.addWidget(chart, index // across, index % across)
-        for column in range(4):
-            self.grid.setColumnStretch(column, 1 if column < min(across, len(self.charts)) else 0)
-        way = QHBoxLayout.Direction.LeftToRight if across == 4 else QHBoxLayout.Direction.TopToBottom
-        self.pair.setDirection(way)
+        self._intAcross = intAcross
+        for intIndex, wgtChart in enumerate(self.lstCharts):
+            self.layGrid.addWidget(wgtChart, intIndex // intAcross, intIndex % intAcross)
+        for intColumn in range(4):
+            self.layGrid.setColumnStretch(intColumn, 1 if intColumn < min(intAcross, len(self.lstCharts)) else 0)
+        objWay = QHBoxLayout.Direction.LeftToRight if intAcross == 4 else QHBoxLayout.Direction.TopToBottom
+        self.layPair.setDirection(objWay)
 
     def _copy(self) -> None:
-        address = addresses.home() or "127.0.0.1"
-        words = f"{address}:{self.engine.settings.server.launch.port}"
-        QGuiApplication.clipboard().setText(words)
-        self.window_.say(
-            f"Copied {words}. It works for people in your home. Friends elsewhere need the internet address under Server setup."
+        """Copies the address for people in the same home."""
+        strAddress = addresses.home() or "127.0.0.1"
+        strWords = f"{strAddress}:{self.objEngine.settings.objServer.objLaunch.intPort}"
+        QGuiApplication.clipboard().setText(strWords)
+        self.frmWindow.say(
+            f"Copied {strWords}. It works for people in your home. Friends elsewhere need the internet address under Server setup."
         )
 
     def _say(self) -> None:
-        words = " ".join(self.words.text().split())
-        if words:
-            self.window_.bridge.run(lambda: self.engine.say(words), lambda _: self.words.clear(), said="Message sent.")
+        """Sends the typed message to everyone in the game."""
+        strWords = " ".join(self.txtWords.text().split())
+        if strWords:
+            self.frmWindow.objBridge.run(
+                lambda: self.objEngine.say(strWords), lambda _: self.txtWords.clear(), strSaid="Message sent."
+            )
 
     def _save(self) -> None:
-        self.window_.bridge.run(self.engine.save_world, said="World saved.")
+        """Saves the world."""
+        self.frmWindow.objBridge.run(self.objEngine.save_world, strSaid="World saved.")
 
     def refresh(self) -> None:
-        if self.window_.needs_setup:
-            self.window_.open("dashboard")
+        """Shows the newest numbers, players and plans."""
+        if self.frmWindow.needs_setup:
+            self.frmWindow.open("dashboard")
             return
-        engine, now = self.engine, self.window_.latest
+        objEngine, objNow = self.objEngine, self.frmWindow.objLatest
         self._show_banner()
-        live = now.metrics
-        gap = "None"
-        ready = now.link is Link.READY
-        for item in (self.words, self.send, self.save):
-            item.setEnabled(ready)
+        objLive = objNow.objMetrics
+        strGap = "None"
+        blnReady = objNow.enmLink is Link.READY
+        for wgtItem in (self.txtWords, self.btnSend, self.btnSave):
+            wgtItem.setEnabled(blnReady)
 
-        moment = time.time()
-        plans = [(at, words) for at, words in ((now.restart_at, "Restart"), (now.backup_at, "Backup")) if at]
-        self.timeline.show_plan([item for item in engine.history.recent(since=moment - HALF) if item.kind in SHOWN], plans)
-        self.next.setText(
-            " ".join(f"{words} {text.when(at, inside=True)}." for at, words in sorted(plans)) or self._no_plans()
+        dblMoment = time.time()
+        lstPlans = [
+            (dblAt, strWords)
+            for dblAt, strWords in ((objNow.dblRestartAt, "Restart"), (objNow.dblBackupAt, "Backup"))
+            if dblAt
+        ]
+        self.wgtTimeline.show_plan(
+            [objItem for objItem in objEngine.objHistory.recent(dblSince=dblMoment - HALF) if objItem.strKind in SHOWN],
+            lstPlans,
+        )
+        self.lblNext.setText(
+            " ".join(f"{strWords} {text.when(dblAt, blnInside=True)}." for dblAt, strWords in sorted(lstPlans))
+            or self._no_plans()
         )
 
-        samples = engine.metrics.samples()
-        most = live.max_players if live else 32
-        self.charts[0].show_values(
-            [(s.at, s.players) for s in samples],
-            f"{live.players} of {live.max_players}" if live else gap,
-            most,
-            lambda v: text.count(round(v), "player"),
+        lstSamples = objEngine.objMetrics.samples()
+        intMost = objLive.intMaxPlayers if objLive else 32
+        self.lstCharts[0].show_values(
+            [(objSample.dblAt, objSample.intPlayers) for objSample in lstSamples],
+            f"{objLive.intPlayers} of {objLive.intMaxPlayers}" if objLive else strGap,
+            intMost,
+            lambda dblReading: text.count(round(dblReading), "player"),
         )
-        self.charts[1].show_values(
-            [(s.at, s.fps) for s in samples], f"{live.fps} fps" if live else gap, 60, lambda v: f"{v:.0f} fps"
+        self.lstCharts[1].show_values(
+            [(objSample.dblAt, objSample.intFps) for objSample in lstSamples],
+            f"{objLive.intFps} fps" if objLive else strGap,
+            60,
+            lambda dblReading: f"{dblReading:.0f} fps",
         )
-        if not engine.distant:
-            top = max((item.memory for item in samples), default=1024**3) * 1.2
-            busiest = max([100.0, *(item.cpu for item in samples)])
-            self.charts[2].show_values(
-                [(s.at, s.memory) for s in samples], text.size(now.memory) if now.memory else gap, top, text.size
+        if not objEngine.distant:
+            dblTop = max((objItem.intMemory for objItem in lstSamples), default=1024**3) * 1.2
+            dblBusiest = max([100.0, *(objItem.dblCpu for objItem in lstSamples)])
+            self.lstCharts[2].show_values(
+                [(objSample.dblAt, objSample.intMemory) for objSample in lstSamples],
+                text.size(objNow.intMemory) if objNow.intMemory else strGap,
+                dblTop,
+                text.size,
             )
-            self.charts[3].show_values(
-                [(s.at, s.cpu) for s in samples], f"{now.cpu:.0f}%" if now.running else gap, busiest, lambda v: f"{v:.0f}%"
+            self.lstCharts[3].show_values(
+                [(objSample.dblAt, objSample.dblCpu) for objSample in lstSamples],
+                f"{objNow.dblCpu:.0f}%" if objNow.running else strGap,
+                dblBusiest,
+                lambda dblReading: f"{dblReading:.0f}%",
             )
         self._show_players()
         self._show_events()
 
     def _no_plans(self) -> str:
-        features = self.engine.settings.features
-        if features.get("backups") or features.get("scheduled_restart"):
+        """The words for an empty timeline."""
+        dicFeatures = self.objEngine.settings.dicFeatures
+        if dicFeatures.get("backups") or dicFeatures.get("scheduled_restart"):
             return "Backups and restarts are planned once the server is running."
         return "No backups or restarts are planned. Turn them on under Automation."
 
     def _show_players(self) -> None:
         """Up to six names. The Players page has the rest."""
-        players = self.window_.latest.players or ()
-        here = [(player.user_id, player.name, player.level) for player in players]
-        if here == self._here:
+        tupPlayers = self.frmWindow.objLatest.tupPlayers or ()
+        lstHere = [(objPlayer.strUserId, objPlayer.strName, objPlayer.intLevel) for objPlayer in tupPlayers]
+        if lstHere == self._lstHere:
             return
-        self._here = here
-        clear(self.players)
-        if not players:
-            running = self.window_.latest.running
-            words = "Nobody is playing right now." if running else "Players show up here while the server runs."
-            self.players.addWidget(label(words, "soft"))
-        for player in players[:6]:
-            line = row(
-                Face(player), label(player.name, "name"), label(f"Level {player.level}", "soft", wrap=False), spacing=10
+        self._lstHere = lstHere
+        clear(self.layPlayers)
+        if not tupPlayers:
+            blnRunning = self.frmWindow.objLatest.running
+            strWords = "Nobody is playing right now." if blnRunning else "Players show up here while the server runs."
+            self.layPlayers.addWidget(label(strWords, "soft"))
+        for objPlayer in tupPlayers[:6]:
+            layLine = row(
+                Face(objPlayer),
+                label(objPlayer.strName, "name"),
+                label(f"Level {objPlayer.intLevel}", "soft", blnWrap=False),
+                intSpacing=10,
             )
-            line.setStretch(1, 1)
-            self.players.addLayout(line)
-        if len(players) > 6:
-            more = button(f"Show all {len(players)}", lambda: self.window_.open("players"), "link")
-            self.players.addLayout(row(more, 1))
+            layLine.setStretch(1, 1)
+            self.layPlayers.addLayout(layLine)
+        if len(tupPlayers) > 6:
+            btnMore = button(f"Show all {len(tupPlayers)}", lambda: self.frmWindow.open("players"), "link")
+            self.layPlayers.addLayout(row(btnMore, 1))
 
     def _show_events(self) -> None:
-        recent = list(reversed(self.engine.history.recent(7)))
-        if recent == self._drawn:
+        """Shows the last events, and draws them only when there is a new one."""
+        lstRecent = list(reversed(self.objEngine.objHistory.recent(7)))
+        if lstRecent == self._lstDrawn:
             return
-        self._drawn = recent
-        clear(self.events)
-        if not recent:
-            self.events.addWidget(label("Nothing has happened yet.", "soft"))
-        for event in recent:
-            words = label(f"{event.title}. {event.detail}" if event.detail else event.title)
-            set_role(words, SHADE.get(event.level, ""))
-            at = label(text.when(event.at), "soft", wrap=False)
-            line = row(words, at, spacing=12)
-            line.setStretch(0, 1)
-            line.setAlignment(at, Qt.AlignmentFlag.AlignTop)
-            self.events.addLayout(line)
+        self._lstDrawn = lstRecent
+        clear(self.layEvents)
+        if not lstRecent:
+            self.layEvents.addWidget(label("Nothing has happened yet.", "soft"))
+        for objEvent in lstRecent:
+            lblWords = label(f"{objEvent.strTitle}. {objEvent.strDetail}" if objEvent.strDetail else objEvent.strTitle)
+            set_role(lblWords, SHADE.get(objEvent.strLevel, ""))
+            lblAt = label(text.when(objEvent.dblAt), "soft", blnWrap=False)
+            layLine = row(lblWords, lblAt, intSpacing=12)
+            layLine.setStretch(0, 1)
+            layLine.setAlignment(lblAt, Qt.AlignmentFlag.AlignTop)
+            self.layEvents.addLayout(layLine)
 
     def _show_banner(self) -> None:
-        engine, window, now = self.engine, self.window_, self.window_.latest
-        updates, news = engine.features.get("app_updates"), engine.features.get("server_updates")
-        if now.link is Link.OFF and engine.world is not None:
-            self.banner.show_for(
+        """Shows the one message that matters most now."""
+        objEngine, frmWindow, objNow = self.objEngine, self.frmWindow, self.frmWindow.objLatest
+        objUpdates, varNews = objEngine.objFeatures.get("app_updates"), objEngine.objFeatures.get("server_updates")
+        if objNow.enmLink is Link.OFF and objEngine.objWorld is not None:
+            self.wgtBanner.show_for(
                 "The app cannot see players or save the world, because the server's connection (REST API) is off.",
                 ("Turn it on", self._connect),
             )
-        elif engine.distant and now.state is State.AWAY:
-            refused = now.link is Link.REFUSED
-            self.banner.show_for(
-                "The server refused the admin password." if refused else "The other computer is not answering.",
-                ("Check the connection", lambda: window.open("server")),
+        elif objEngine.distant and objNow.enmState is State.AWAY:
+            blnRefused = objNow.enmLink is Link.REFUSED
+            self.wgtBanner.show_for(
+                "The server refused the admin password." if blnRefused else "The other computer is not answering.",
+                ("Check the connection", lambda: frmWindow.open("server")),
             )
-        elif now.link is Link.REFUSED:
-            self.banner.show_for(
+        elif objNow.enmLink is Link.REFUSED:
+            self.wgtBanner.show_for(
                 "The running server uses a different admin password from its settings file. A restart fixes this.",
-                ("Restart now", lambda: window.bridge.attempt(engine.restart_server)),
+                ("Restart now", lambda: frmWindow.objBridge.attempt(objEngine.restart_server)),
             )
-        elif now.settings_waiting and now.running:
-            self.banner.show_for(
-                f"{text.count(now.settings_waiting, 'setting')} will change at the next restart.",
-                ("Restart now", lambda: window.bridge.attempt(engine.restart_server)),
-                ("Review", lambda: window.open("world" if engine.world.waiting else "tuneup")),
+        elif objNow.intSettingsWaiting and objNow.running:
+            self.wgtBanner.show_for(
+                f"{text.count(objNow.intSettingsWaiting, 'setting')} will change at the next restart.",
+                ("Restart now", lambda: frmWindow.objBridge.attempt(objEngine.restart_server)),
+                ("Review", lambda: frmWindow.open("world" if objEngine.objWorld.dicWaiting else "tuneup")),
             )
-        elif news is not None and news.available and now.state is not State.INSTALLING:
-            self.banner.show_for(
+        elif varNews is not None and varNews.strAvailable and objNow.enmState is not State.INSTALLING:
+            self.wgtBanner.show_for(
                 "A newer Palworld server is out. Players with the new version cannot join until you update.",
                 (
                     "Update server",
-                    lambda: window.bridge.attempt(lambda: engine.install_server(seconds=60 if now.running else 0)),
+                    lambda: frmWindow.objBridge.attempt(
+                        lambda: objEngine.install_server(intSeconds=60 if objNow.running else 0)
+                    ),
                 ),
             )
-        elif updates is not None and updates.release is not None:
-            self.banner.show_for(
-                f"Version {updates.release.version} of this app is out.", ("See what is new", lambda: window.open("about"))
+        elif objUpdates is not None and objUpdates.objRelease is not None:
+            self.wgtBanner.show_for(
+                f"Version {objUpdates.objRelease.strVersion} of this app is out.",
+                ("See what is new", lambda: frmWindow.open("about")),
             )
         else:
-            self.banner.hide()
+            self.wgtBanner.hide()
 
     def _connect(self) -> None:
-        engine = self.engine
-        self.window_.bridge.run(
-            lambda: engine.world and engine.change_world_settings(engine.world.connection_changes()),
-            lambda now: self.window_.say("Turned on." if now else "It turns on at the next restart.", "good" if now else ""),
+        """Turns on the connection the app needs to see and control the server."""
+        objEngine = self.objEngine
+        self.frmWindow.objBridge.run(
+            lambda: objEngine.objWorld and objEngine.change_world_settings(objEngine.objWorld.connection_changes()),
+            lambda objNow: self.frmWindow.say(
+                "Turned on." if objNow else "It turns on at the next restart.", "good" if objNow else ""
+            ),
         )
 
 

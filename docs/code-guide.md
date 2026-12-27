@@ -1,0 +1,102 @@
+# Code guide
+
+One page for anyone who wants to change this app by hand. Two house rules, checked by `python tools/check_code.py` and by the automatic checks on GitHub:
+
+1. Every variable starts with a short prefix that says what it holds, then a name in plain words: `strName`, `intPlayers`, `blnRunning`.
+2. Every file, class and function starts with a sentence that says what it does.
+
+## Where to find what
+
+- `launch.py` gets the app ready and starts it. `Launcher.cmd`, `Launcher.sh` and `Launcher.command` only call it.
+- `src/xkpal/core` does the work and knows nothing about the window. Start with `engine.py`: it holds the server, the settings and every job.
+- `src/xkpal/core/parts` holds the optional features, one file each. A feature that is off is never loaded.
+- `src/xkpal/ui` is the window. `ui/pages` has one file for each page, `ui/widgets.py` the shared controls, `ui/theme.py` the colors and sizes.
+- `src/xkpal/core/catalog.py` lists every world setting with its name, limits and explanation.
+- `src/xkpal/services.py` has the website's addresses.
+- `tests` has the tests, with a stand-in server and a stand-in website, so nothing real is needed.
+
+## How the parts talk
+
+The engine works in the background and publishes what happens (`Event` in `core/events.py`) and how the server is doing (`Snapshot` in `core/engine.py`). The window and the features listen. Slow work never runs in the window: `ui/bridge.py` carries it away and brings the answer back.
+
+## Adding something
+
+- A world setting: one entry in `catalog.py`. It then shows up on the World settings page and in the search by itself.
+- A feature: one file in `core/parts`, one line in `core/features.py`, its choices in `core/settings.py`, and a card on the Automation page.
+- A page: one file in `ui/pages` with a `create` function, and one line in `ui/pages/__init__.py`.
+
+## Prefixes
+
+- `str` text
+- `int` whole number
+- `dbl` decimal number
+- `bln` yes or no
+- `byt` raw bytes
+- `dtm` date or time
+- `lst` list
+- `tup` fixed group of values
+- `dic` dictionary
+- `set` set without doubles
+- `itr` something to loop over
+- `pth` file or folder
+- `fil` open file
+- `fnc` function
+- `typ` type
+- `obj` object of one of our own or a library's classes
+- `enm` one choice out of a fixed list
+- `exc` error
+- `var` anything
+- `log` log
+- `prc` process
+- `thr` thread
+- `lck` lock
+- `sck` network connection
+- `rgx` text pattern
+- `mch` result of a text pattern
+
+In the window:
+
+- `frm` window or page
+- `pnl` panel
+- `lay` layout
+- `wgt` any other part of a window
+- `lbl` label
+- `btn` button
+- `txt` text box
+- `cbo` drop-down list
+- `chk` check box or switch
+- `num` number box
+- `bar` progress bar or scroll bar
+- `tbl` table or list view
+- `mnu` menu
+- `act` menu entry
+- `tmr` timer
+- `evt` event
+- `sig` signal
+- `pnt` painter
+- `clr` color
+- `fnt` font
+- `pix` picture
+- `brs` brush or pen
+- `shp` shape
+- `pos` position
+- `rec` rectangle
+- `siz` size
+
+A value that may also be `None` keeps the prefix of its kind. A private name has its underscore first: `_strName`.
+
+## Names without a prefix
+
+- Constants (`MAX_ANSWER`), classes, functions and properties. They are not variables.
+- `self` and `cls`, as everywhere in Python.
+- Names that somebody else chose: Palworld's own settings, the website's fields, and what Qt, Windows or pytest look up by name.
+- The app's saved files. `intWarnMinutes` in the code is `warn_minutes` in `settings.json`, so a file from an earlier version still works. `core/files.py` translates.
+
+## Before you share a change
+
+```
+python tools/check_code.py
+ruff check .
+ruff format .
+python -m pytest
+```

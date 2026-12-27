@@ -15,195 +15,222 @@ class RestError(RuntimeError):
 
 
 class WrongPassword(RestError):
+    """The admin password does not match the server's."""
+
     pass
 
 
 @dataclass(frozen=True, slots=True)
 class ServerInfo:
-    version: str = ""
-    name: str = ""
-    description: str = ""
-    world: str = ""
+    """The server's name and version."""
+
+    strVersion: str = ""
+    strName: str = ""
+    strDescription: str = ""
+    strWorld: str = ""
 
 
 @dataclass(frozen=True, slots=True)
 class Metrics:
-    fps: int = 0
-    frame_time: float = 0.0
-    players: int = 0
-    max_players: int = 0
-    uptime: int = 0
-    bases: int = 0
-    days: int = 0
+    """The server's numbers."""
+
+    intFps: int = 0
+    dblFrameTime: float = 0.0
+    intPlayers: int = 0
+    intMaxPlayers: int = 0
+    intUptime: int = 0
+    intBases: int = 0
+    intDays: int = 0
 
 
 @dataclass(frozen=True, slots=True)
 class Player:
-    name: str
-    user_id: str
-    player_id: str = ""
-    account: str = ""
-    ip: str = ""
-    ping: float = 0.0
-    level: int = 0
-    buildings: int = 0
-    x: float = 0.0
-    y: float = 0.0
+    """One player who is on the server."""
+
+    strName: str
+    strUserId: str
+    strPlayerId: str = ""
+    strAccount: str = ""
+    strIp: str = ""
+    dblPing: float = 0.0
+    intLevel: int = 0
+    intBuildings: int = 0
+    dblX: float = 0.0
+    dblY: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
 class Actor:
-    kind: str
-    name: str
-    guild: str
-    guild_id: str
-    level: int
-    x: float
-    y: float
+    """One thing on the map: a player, a Pal or a base."""
+
+    strKind: str
+    strName: str
+    strGuild: str
+    strGuildId: str
+    intLevel: int
+    dblX: float
+    dblY: float
 
 
-def map_position(x: float, y: float) -> tuple[int, int]:
+def map_position(dblX: float, dblY: float) -> tuple[int, int]:
     """World position to the numbers shown on the in-game map. The axes really do swap."""
-    return round((y - 158000) / 459), round((x + 123888) / 459)
+    return round((dblY - 158000) / 459), round((dblX + 123888) / 459)
 
 
-def _number(value: Any, kind: type = int) -> Any:
+def _number(varValue: Any, typKind: type = int) -> Any:
+    """Reads a number and takes 0 for anything else."""
     try:
-        return kind(value)
+        return typKind(varValue)
     except (TypeError, ValueError, OverflowError):
-        return kind(0)
+        return typKind(0)
 
 
 class RestClient:
     """One short connection per request, so nothing stays open between checks."""
 
-    def __init__(self, port: int, password: str, *, host: str = "127.0.0.1", timeout: float = 5.0) -> None:
-        self.host = host
-        self.port = port
-        self.timeout = timeout
-        token = base64.b64encode(f"admin:{password}".encode()).decode("ascii")
-        self._headers = {"Authorization": f"Basic {token}", "Accept": "application/json"}
+    def __init__(self, intPort: int, strPassword: str, *, strHost: str = "127.0.0.1", dblTimeout: float = 5.0) -> None:
+        """Gets ready to talk to one server. Nothing is sent yet."""
+        self.strHost = strHost
+        self.intPort = intPort
+        self.dblTimeout = dblTimeout
+        strToken = base64.b64encode(f"admin:{strPassword}".encode()).decode("ascii")
+        self._dicHeaders = {"Authorization": f"Basic {strToken}", "Accept": "application/json"}
 
-    def _request(self, method: str, name: str, body: dict[str, Any] | None = None, timeout: float | None = None) -> bytes:
-        connection = http.client.HTTPConnection(self.host, self.port, timeout=timeout or self.timeout)
-        headers = dict(self._headers)
-        payload = b""
-        if method == "POST":
+    def _request(
+        self, strMethod: str, strName: str, dicBody: dict[str, Any] | None = None, dblTimeout: float | None = None
+    ) -> bytes:
+        """Sends one request and turns every failure into plain words."""
+        objConnection = http.client.HTTPConnection(self.strHost, self.intPort, timeout=dblTimeout or self.dblTimeout)
+        dicHeaders = dict(self._dicHeaders)
+        bytPayload = b""
+        if strMethod == "POST":
             # The server expects a length even when there is nothing to send.
-            if body is not None:
-                payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
-                headers["Content-Type"] = "application/json"
-            headers["Content-Length"] = str(len(payload))
+            if dicBody is not None:
+                bytPayload = json.dumps(dicBody, ensure_ascii=False).encode("utf-8")
+                dicHeaders["Content-Type"] = "application/json"
+            dicHeaders["Content-Length"] = str(len(bytPayload))
         try:
-            connection.request(method, f"/v1/api/{quote(name)}", body=payload or None, headers=headers)
-            response = connection.getresponse()
-            data = response.read()
-            status = response.status
-        except (OSError, http.client.HTTPException) as error:
-            place = f"port {self.port}" if self.host == "127.0.0.1" else f"{self.host}, port {self.port}"
-            raise RestError(f"The server is not answering on {place}.") from error
+            objConnection.request(strMethod, f"/v1/api/{quote(strName)}", body=bytPayload or None, headers=dicHeaders)
+            objResponse = objConnection.getresponse()
+            bytData = objResponse.read()
+            intStatus = objResponse.status
+        except (OSError, http.client.HTTPException) as excError:
+            strPlace = f"port {self.intPort}" if self.strHost == "127.0.0.1" else f"{self.strHost}, port {self.intPort}"
+            raise RestError(f"The server is not answering on {strPlace}.") from excError
         finally:
-            connection.close()
-        if status == 401:
+            objConnection.close()
+        if intStatus == 401:
             raise WrongPassword("The server did not accept the admin password.")
-        if status != 200:
-            detail = data.decode("utf-8", errors="replace").strip()[:200]
-            raise RestError(f"The server refused the request ({status}). {detail}".strip())
-        return data
+        if intStatus != 200:
+            strDetail = bytData.decode("utf-8", errors="replace").strip()[:200]
+            raise RestError(f"The server refused the request ({intStatus}). {strDetail}".strip())
+        return bytData
 
-    def _json(self, name: str) -> dict[str, Any]:
-        data = self._request("GET", name)
+    def _json(self, strName: str) -> dict[str, Any]:
+        """Asks for something and reads the JSON answer."""
+        bytData = self._request("GET", strName)
         try:
-            value = json.loads(data.decode("utf-8", errors="replace"))
-        except ValueError as error:
-            raise RestError("The server sent an answer that could not be read.") from error
-        if not isinstance(value, dict):
+            varValue = json.loads(bytData.decode("utf-8", errors="replace"))
+        except ValueError as excError:
+            raise RestError("The server sent an answer that could not be read.") from excError
+        if not isinstance(varValue, dict):
             raise RestError("The server sent an unexpected answer.")
-        return value
+        return varValue
 
     def info(self) -> ServerInfo:
-        raw = self._json("info")
+        """The server's name and version."""
+        dicRaw = self._json("info")
         return ServerInfo(
-            version=str(raw.get("version", "")),
-            name=str(raw.get("servername", "")),
-            description=str(raw.get("description", "")),
-            world=str(raw.get("worldguid", "")),
+            strVersion=str(dicRaw.get("version", "")),
+            strName=str(dicRaw.get("servername", "")),
+            strDescription=str(dicRaw.get("description", "")),
+            strWorld=str(dicRaw.get("worldguid", "")),
         )
 
     def metrics(self) -> Metrics:
-        raw = self._json("metrics")
+        """The server's numbers."""
+        dicRaw = self._json("metrics")
         return Metrics(
-            fps=_number(raw.get("serverfps")),
-            frame_time=_number(raw.get("serverframetime"), float),
-            players=_number(raw.get("currentplayernum")),
-            max_players=_number(raw.get("maxplayernum")),
-            uptime=_number(raw.get("uptime")),
-            bases=_number(raw.get("basecampnum")),
-            days=_number(raw.get("days")),
+            intFps=_number(dicRaw.get("serverfps")),
+            dblFrameTime=_number(dicRaw.get("serverframetime"), float),
+            intPlayers=_number(dicRaw.get("currentplayernum")),
+            intMaxPlayers=_number(dicRaw.get("maxplayernum")),
+            intUptime=_number(dicRaw.get("uptime")),
+            intBases=_number(dicRaw.get("basecampnum")),
+            intDays=_number(dicRaw.get("days")),
         )
 
     def players(self) -> list[Player]:
-        rows = self._json("players").get("players", [])
-        found = []
-        for row in rows if isinstance(rows, list) else []:
-            if not isinstance(row, dict):
+        """The players who are on the server."""
+        lstRows = self._json("players").get("players", [])
+        lstFound = []
+        for dicRow in lstRows if isinstance(lstRows, list) else []:
+            if not isinstance(dicRow, dict):
                 continue
-            found.append(
+            lstFound.append(
                 Player(
-                    name=str(row.get("name") or "Joining"),
-                    user_id=str(row.get("userId") or ""),
-                    player_id=str(row.get("playerId") or ""),
-                    account=str(row.get("accountName") or ""),
-                    ip=str(row.get("ip") or ""),
-                    ping=_number(row.get("ping"), float),
-                    level=_number(row.get("level")),
-                    buildings=_number(row.get("building_count")),
-                    x=_number(row.get("location_x"), float),
-                    y=_number(row.get("location_y"), float),
+                    strName=str(dicRow.get("name") or "Joining"),
+                    strUserId=str(dicRow.get("userId") or ""),
+                    strPlayerId=str(dicRow.get("playerId") or ""),
+                    strAccount=str(dicRow.get("accountName") or ""),
+                    strIp=str(dicRow.get("ip") or ""),
+                    dblPing=_number(dicRow.get("ping"), float),
+                    intLevel=_number(dicRow.get("level")),
+                    intBuildings=_number(dicRow.get("building_count")),
+                    dblX=_number(dicRow.get("location_x"), float),
+                    dblY=_number(dicRow.get("location_y"), float),
                 )
             )
-        return found
+        return lstFound
 
     def world_actors(self) -> list[Actor]:
         """Players, bases and Pals. The server must be started with its live map data on."""
-        found = []
-        for row in self._json("game-data").get("ActorData") or []:
-            if not isinstance(row, dict):
+        lstFound = []
+        for dicRow in self._json("game-data").get("ActorData") or []:
+            if not isinstance(dicRow, dict):
                 continue
-            kind = str(row.get("UnitType") or row.get("Type") or "")
-            found.append(
+            strKind = str(dicRow.get("UnitType") or dicRow.get("Type") or "")
+            lstFound.append(
                 Actor(
-                    kind=kind,
-                    name=str(row.get("NickName") or ""),
-                    guild=str(row.get("GuildName") or ""),
-                    guild_id=str(row.get("GuildID") or ""),
-                    level=_number(row.get("level")),
-                    x=_number(row.get("LocationX"), float),
-                    y=_number(row.get("LocationY"), float),
+                    strKind=strKind,
+                    strName=str(dicRow.get("NickName") or ""),
+                    strGuild=str(dicRow.get("GuildName") or ""),
+                    strGuildId=str(dicRow.get("GuildID") or ""),
+                    intLevel=_number(dicRow.get("level")),
+                    dblX=_number(dicRow.get("LocationX"), float),
+                    dblY=_number(dicRow.get("LocationY"), float),
                 )
             )
-        return found
+        return lstFound
 
     def settings(self) -> dict[str, Any]:
+        """The settings the running server uses."""
         return self._json("settings")
 
-    def announce(self, message: str) -> None:
-        self._request("POST", "announce", {"message": message})
+    def announce(self, strMessage: str) -> None:
+        """Sends a message to everyone in the game."""
+        self._request("POST", "announce", {"message": strMessage})
 
-    def kick(self, user_id: str, message: str = "") -> None:
-        self._request("POST", "kick", {"userid": user_id, "message": message})
+    def kick(self, strUserId: str, strMessage: str = "") -> None:
+        """Removes a player, who may come back."""
+        self._request("POST", "kick", {"userid": strUserId, "message": strMessage})
 
-    def ban(self, user_id: str, message: str = "") -> None:
-        self._request("POST", "ban", {"userid": user_id, "message": message})
+    def ban(self, strUserId: str, strMessage: str = "") -> None:
+        """Bans a player."""
+        self._request("POST", "ban", {"userid": strUserId, "message": strMessage})
 
-    def unban(self, user_id: str) -> None:
-        self._request("POST", "unban", {"userid": user_id})
+    def unban(self, strUserId: str) -> None:
+        """Removes a ban."""
+        self._request("POST", "unban", {"userid": strUserId})
 
     def save(self) -> None:
-        self._request("POST", "save", timeout=60)
+        """Saves the world, which can take a while for a large one."""
+        self._request("POST", "save", dblTimeout=60)
 
-    def shutdown(self, seconds: int = 1, message: str = "") -> None:
-        self._request("POST", "shutdown", {"waittime": max(1, seconds), "message": message or "Server closing"})
+    def shutdown(self, intSeconds: int = 1, strMessage: str = "") -> None:
+        """Closes the server after a number of seconds."""
+        self._request("POST", "shutdown", {"waittime": max(1, intSeconds), "message": strMessage or "Server closing"})
 
     def stop(self) -> None:
+        """Ends the server at once, without saving."""
         self._request("POST", "stop")

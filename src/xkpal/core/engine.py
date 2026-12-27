@@ -36,12 +36,14 @@ from .tasks import Cancelled, Task
 from .tuning import NORMAL, EngineConfig, SpeedLog
 from .worldconfig import WorldConfig
 
-log = logging.getLogger(__name__)
+logApp = logging.getLogger(__name__)
 
 PROBLEMS = (LaunchError, RestError, RconError, SteamError, BackupError, DownloadError, IniError, OSError, ValueError)
 
 
 class State(StrEnum):
+    """What the server is doing right now."""
+
     NO_SERVER = "no_server"
     STOPPED = "stopped"
     STARTING = "starting"
@@ -52,6 +54,8 @@ class State(StrEnum):
 
 
 class Link(StrEnum):
+    """How well the app can talk to the running server."""
+
     OFF = "off"
     WAITING = "waiting"
     READY = "ready"
@@ -64,31 +68,36 @@ class Busy(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class TaskView:
-    name: str
-    detail: str
-    percent: float | None
-    can_cancel: bool
+    """The running job, in the form the window shows."""
+
+    strName: str
+    strDetail: str
+    dblPercent: float | None
+    blnCanCancel: bool
 
 
 @dataclass(frozen=True, slots=True)
 class Snapshot:
-    state: State = State.NO_SERVER
-    link: Link = Link.OFF
-    started_at: float | None = None
-    cpu: float = 0.0
-    memory: int = 0
-    info: ServerInfo | None = None
-    metrics: Metrics | None = None
-    players: tuple[Player, ...] | None = None
-    task: TaskView | None = None
-    restart_at: float | None = None
-    backup_at: float | None = None
-    settings_waiting: int = 0
-    asleep: bool = False
+    """Everything known about the server at one moment. A new one is made every few seconds."""
+
+    enmState: State = State.NO_SERVER
+    enmLink: Link = Link.OFF
+    dblStartedAt: float | None = None
+    dblCpu: float = 0.0
+    intMemory: int = 0
+    objInfo: ServerInfo | None = None
+    objMetrics: Metrics | None = None
+    tupPlayers: tuple[Player, ...] | None = None
+    objTask: TaskView | None = None
+    dblRestartAt: float | None = None
+    dblBackupAt: float | None = None
+    intSettingsWaiting: int = 0
+    blnAsleep: bool = False
 
     @property
     def running(self) -> bool:
-        return self.started_at is not None
+        """Says if the server is running."""
+        return self.dblStartedAt is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,439 +107,495 @@ class SettingsChanged:
 
 @dataclass(frozen=True, slots=True)
 class LogLine:
-    text: str
+    """One line for the console page."""
+
+    strText: str
 
 
 class Engine:
-    def __init__(self, paths: AppPaths, *, poll: float = 3.0) -> None:
-        self.paths = paths.ensure()
-        self.store = SettingsStore(paths.settings)
-        self.secrets = SecretStore(paths.secrets)
-        self.bus = EventBus()
-        self.history = History(paths.history)
-        self.metrics = MetricHistory()
-        self.features = FeatureHost(self)
-        self.snapshot = Snapshot()
-        self.steam_lock = threading.Lock()
-        self.addons = Addons(paths.root / "addons.json", paths.tools)
-        self._limits_at = 0.0
-        self._limited = False
-        self._poll = poll
-        self._wake = threading.Event()
-        self._closing = threading.Event()
-        self._lock = threading.RLock()
-        self._task: Task | None = None
-        self._task_state: State | None = None
-        self._expect_exit = False
-        self._ready_reported = False
-        self._was_running = False
-        self._player_watchers: set[str] = set()
-        self._thread: threading.Thread | None = None
-        self._features_dirty = True
-        self._start_requested = False
-        self._misses = 0
-        self.speeds = SpeedLog(paths.root / "speeds.json")
-        self._speed_since: tuple[float, int] = (0.0, NORMAL)
+    """The heart of the app: looks after one server and runs one job at a time."""
+
+    def __init__(self, objPaths: AppPaths, *, dblPoll: float = 3.0) -> None:
+        """Opens the settings and records of one profile. Nothing runs until start is called."""
+        self.objPaths = objPaths.ensure()
+        self.objStore = SettingsStore(objPaths.settings)
+        self.objSecrets = SecretStore(objPaths.secrets)
+        self.objBus = EventBus()
+        self.objHistory = History(objPaths.history)
+        self.objMetrics = MetricHistory()
+        self.objFeatures = FeatureHost(self)
+        self.objSnapshot = Snapshot()
+        self.lckSteamLock = threading.Lock()
+        self.objAddons = Addons(objPaths.pthRoot / "addons.json", objPaths.tools)
+        self._dblLimitsAt = 0.0
+        self._blnLimited = False
+        self._dblPoll = dblPoll
+        self._objWake = threading.Event()
+        self._objClosing = threading.Event()
+        self._lckGuard = threading.RLock()
+        self._objTask: Task | None = None
+        self._enmTaskState: State | None = None
+        self._blnExpectExit = False
+        self._blnReadyReported = False
+        self._blnWasRunning = False
+        self._setPlayerWatchers: set[str] = set()
+        self._thrWorker: threading.Thread | None = None
+        self._blnFeaturesDirty = True
+        self._blnStartRequested = False
+        self._intMisses = 0
+        self.objSpeeds = SpeedLog(objPaths.pthRoot / "speeds.json")
+        self._tupSpeedSince: tuple[float, int] = (0.0, NORMAL)
         self._bind_server()
 
     # Setup
 
     @property
     def settings(self):
-        return self.store.value
+        """The user's settings."""
+        return self.objStore.objValue
 
     def _bind_server(self) -> None:
-        folder = self.settings.server.folder.strip()
-        if folder and not self.distant:
-            self.layout: ServerLayout | None = ServerLayout(Path(folder))
-            self.process: ServerProcess | None = ServerProcess(self.layout, self.paths.logs)
-            self.world: WorldConfig | None = WorldConfig(self.layout, self.paths.root / "waiting-settings.json")
-            self.tuning: EngineConfig | None = EngineConfig(self.layout, self.paths.root / "waiting-engine.json")
+        """Points the app at the chosen server folder, or at nothing."""
+        strFolder = self.settings.objServer.strFolder.strip()
+        if strFolder and not self.distant:
+            self.objLayout: ServerLayout | None = ServerLayout(Path(strFolder))
+            self.objProcess: ServerProcess | None = ServerProcess(self.objLayout, self.objPaths.logs)
+            self.objWorld: WorldConfig | None = WorldConfig(self.objLayout, self.objPaths.pthRoot / "waiting-settings.json")
+            self.objTuning: EngineConfig | None = EngineConfig(self.objLayout, self.objPaths.pthRoot / "waiting-engine.json")
         else:
-            self.layout = self.process = self.world = self.tuning = None
+            self.objLayout = self.objProcess = self.objWorld = self.objTuning = None
 
     @property
     def distant(self) -> bool:
         """The server runs on another computer, so only its control connection can be used."""
-        return bool(self.settings.server.address.strip())
+        return bool(self.settings.objServer.strAddress.strip())
 
     @property
     def steamcmd(self) -> SteamCmd:
-        folder = self.settings.server.steamcmd_folder.strip()
-        return SteamCmd(Path(folder) if folder else self.paths.default_steamcmd)
+        """Valve's download tool, from the folder the user chose or our own."""
+        strFolder = self.settings.objServer.strSteamcmdFolder.strip()
+        return SteamCmd(Path(strFolder) if strFolder else self.objPaths.default_steamcmd)
 
     @property
     def backup_folder(self) -> Path:
-        folder = self.settings.backup.folder.strip()
-        return Path(folder) if folder else self.paths.default_backups
+        """The folder that holds the backups."""
+        strFolder = self.settings.objBackup.strFolder.strip()
+        return Path(strFolder) if strFolder else self.objPaths.default_backups
 
-    def use_server(self, folder: Path) -> None:
-        with self._lock:
-            if self._task is not None:
-                raise Busy(f"Wait for this to finish first: {self._task.name}.")
-            self.settings.server.folder = str(folder)
-            self.settings.server.address = ""
+    def use_server(self, pthFolder: Path) -> None:
+        """Switches to another server folder on this computer."""
+        with self._lckGuard:
+            if self._objTask is not None:
+                raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
+            self.settings.objServer.strFolder = str(pthFolder)
+            self.settings.objServer.strAddress = ""
             self._bind_server()
-            self._was_running = False
+            self._blnWasRunning = False
         self.save_settings()
 
-    def use_distant(self, address: str, port: int, password: str) -> ServerInfo:
+    def use_distant(self, strAddress: str, intPort: int, strPassword: str) -> ServerInfo:
         """Look after a server on another computer. Nothing is kept unless it answers."""
-        address = address.strip()
-        if not re.fullmatch(r"[A-Za-z0-9._:-]{1,253}", address):
+        strAddress = strAddress.strip()
+        if not re.fullmatch(r"[A-Za-z0-9._:-]{1,253}", strAddress):
             raise ValueError("Type only the other computer's address, for example 192.168.1.20.")
-        info = RestClient(port, password, host=address).info()
-        with self._lock:
-            if self._task is not None:
-                raise Busy(f"Wait for this to finish first: {self._task.name}.")
-            self.secrets.set("server_password", password)
-            self.settings.server.address = address
-            self.settings.server.control_port = port
+        objInfo = RestClient(intPort, strPassword, strHost=strAddress).info()
+        with self._lckGuard:
+            if self._objTask is not None:
+                raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
+            self.objSecrets.set("server_password", strPassword)
+            self.settings.objServer.strAddress = strAddress
+            self.settings.objServer.intControlPort = intPort
             self._bind_server()
-            self._was_running = False
+            self._blnWasRunning = False
         self.save_settings()
-        return info
+        return objInfo
 
     def leave_distant(self) -> None:
-        with self._lock:
-            if self._task is not None:
-                raise Busy(f"Wait for this to finish first: {self._task.name}.")
-            self.settings.server.address = ""
+        """Stops looking after a server on another computer and forgets its password."""
+        with self._lckGuard:
+            if self._objTask is not None:
+                raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
+            self.settings.objServer.strAddress = ""
             self._bind_server()
-            self._was_running = False
-        self.secrets.set("server_password", "")
+            self._blnWasRunning = False
+        self.objSecrets.set("server_password", "")
         self.save_settings()
 
     def save_settings(self) -> None:
-        self.store.save()
-        self._features_dirty = True
-        self._wake.set()
-        self.bus.publish(SettingsChanged())
+        """Saves the settings and lets every part know they changed."""
+        self.objStore.save()
+        self._blnFeaturesDirty = True
+        self._objWake.set()
+        self.objBus.publish(SettingsChanged())
 
-    def client(self, timeout: float = 5.0) -> RestClient:
+    def client(self, dblTimeout: float = 5.0) -> RestClient:
+        """Makes a connection to the server's REST API."""
         if self.distant:
-            server = self.settings.server
+            objServer = self.settings.objServer
             return RestClient(
-                server.control_port, self.secrets.get("server_password"), host=server.address.strip(), timeout=timeout
+                objServer.intControlPort,
+                self.objSecrets.get("server_password"),
+                strHost=objServer.strAddress.strip(),
+                dblTimeout=dblTimeout,
             )
-        connection = self.world.connection() if self.world else None
-        if connection is None or not connection.usable:
+        objConnection = self.objWorld.connection() if self.objWorld else None
+        if objConnection is None or not objConnection.usable:
             raise RestError("The connection to the server is turned off.")
-        return RestClient(connection.port, connection.password, timeout=timeout)
+        return RestClient(objConnection.intPort, objConnection.strPassword, dblTimeout=dblTimeout)
 
     # Lifetime
 
     def start(self) -> None:
-        if self._thread is None:
-            self._start_requested = self.settings.server.start_with_app
-            self._thread = threading.Thread(target=self._loop, name="engine", daemon=True)
-            self._thread.start()
+        """Starts looking after the server in the background."""
+        if self._thrWorker is None:
+            self._blnStartRequested = self.settings.objServer.blnStartWithApp
+            self._thrWorker = threading.Thread(target=self._loop, name="engine", daemon=True)
+            self._thrWorker.start()
 
     def close(self) -> None:
         """Stop this app's own work. The Palworld server keeps running."""
-        self._closing.set()
-        self._wake.set()
-        task = self._task
-        if task is not None:
-            task.cancel()
-        if self._thread is not None:
-            self._thread.join(timeout=10)
-        self.features.stop_all()
+        self._objClosing.set()
+        self._objWake.set()
+        objTask = self._objTask
+        if objTask is not None:
+            objTask.cancel()
+        if self._thrWorker is not None:
+            self._thrWorker.join(timeout=10)
+        self.objFeatures.stop_all()
 
     def wake(self) -> None:
-        self._wake.set()
+        """Makes the background loop look now instead of in a few seconds."""
+        self._objWake.set()
 
-    def watch_players(self, name: str, wanted: bool) -> None:
+    def watch_players(self, strName: str, blnWanted: bool) -> None:
         """The player list is only requested while something is using it."""
-        if wanted:
-            self._player_watchers.add(name)
-            self._wake.set()
+        if blnWanted:
+            self._setPlayerWatchers.add(strName)
+            self._objWake.set()
         else:
-            self._player_watchers.discard(name)
+            self._setPlayerWatchers.discard(strName)
 
     # The loop
 
     def _loop(self) -> None:
-        while not self._closing.is_set():
-            began = time.monotonic()
+        """The background loop: look at the server, then give every feature its turn."""
+        while not self._objClosing.is_set():
+            dblBegan = time.monotonic()
             try:
-                if self._features_dirty:
-                    self._features_dirty = False
-                    self.features.sync()
+                if self._blnFeaturesDirty:
+                    self._blnFeaturesDirty = False
+                    self.objFeatures.sync()
                 self._observe()
-                if self._start_requested:
-                    self._start_requested = False
+                if self._blnStartRequested:
+                    self._blnStartRequested = False
                     self._start_with_app()
-                self.features.tick(time.time())
+                self.objFeatures.tick(time.time())
             except Exception:
-                log.exception("The engine loop failed once and will continue")
-            pause = self._poll if self.snapshot.running or self._task else max(self._poll, 5.0)
-            self._wake.wait(max(0.2, pause - (time.monotonic() - began)))
-            self._wake.clear()
+                logApp.exception("The engine loop failed once and will continue")
+            dblPause = self._dblPoll if self.objSnapshot.running or self._objTask else max(self._dblPoll, 5.0)
+            self._objWake.wait(max(0.2, dblPause - (time.monotonic() - dblBegan)))
+            self._objWake.clear()
 
     def _start_with_app(self) -> None:
-        if self.snapshot.state is State.STOPPED:
+        """Starts the server when the app opens, if the user wants that."""
+        if self.objSnapshot.enmState is State.STOPPED:
             with contextlib.suppress(Busy):
                 self.start_server()
 
     def _observe_distant(self) -> None:
-        before = self.snapshot
+        """Looks at a server on another computer, which can only be asked over the network."""
+        objBefore = self.objSnapshot
         try:
-            client = self.client()
-            metrics = client.metrics()
-            info = before.info or client.info()
-            players = tuple(client.players()) if self._player_watchers else None
-        except RestError as error:
-            self._misses += 1
-            if self._was_running and (self._misses >= 3 or self._expect_exit):
-                self._was_running = False
-                if not self._expect_exit:
-                    self.announce_event(Kind.STOPPED, "The server stopped answering", str(error), Level.WARNING)
-            if self._was_running:
-                self._publish(replace(before, link=Link.WAITING, task=self._task_view()))
+            objClient = self.client()
+            objMetrics = objClient.metrics()
+            objInfo = objBefore.objInfo or objClient.info()
+            tupPlayers = tuple(objClient.players()) if self._setPlayerWatchers else None
+        except RestError as excError:
+            self._intMisses += 1
+            if self._blnWasRunning and (self._intMisses >= 3 or self._blnExpectExit):
+                self._blnWasRunning = False
+                if not self._blnExpectExit:
+                    self.announce_event(Kind.STOPPED, "The server stopped answering", str(excError), Level.WARNING)
+            if self._blnWasRunning:
+                self._publish(replace(objBefore, enmLink=Link.WAITING, objTask=self._task_view()))
                 return
-            link = Link.REFUSED if isinstance(error, WrongPassword) else Link.WAITING
-            self._publish(Snapshot(state=self._task_state or State.AWAY, link=link, task=self._task_view()))
+            enmLink = Link.REFUSED if isinstance(excError, WrongPassword) else Link.WAITING
+            self._publish(Snapshot(enmState=self._enmTaskState or State.AWAY, enmLink=enmLink, objTask=self._task_view()))
             return
-        self._misses = 0
-        self._was_running = True
-        if self.settings.timed_bans:
+        self._intMisses = 0
+        self._blnWasRunning = True
+        if self.settings.dicTimedBans:
             self._lift_bans()
-        started = time.time() - metrics.uptime
-        if before.started_at is not None and abs(before.started_at - started) < 10:
-            started = before.started_at
-        self.metrics.add(0, 0, metrics.players, metrics.fps)
+        dblStarted = time.time() - objMetrics.intUptime
+        if objBefore.dblStartedAt is not None and abs(objBefore.dblStartedAt - dblStarted) < 10:
+            dblStarted = objBefore.dblStartedAt
+        self.objMetrics.add(0, 0, objMetrics.intPlayers, objMetrics.intFps)
         self._publish(
             Snapshot(
-                state=self._task_state or State.RUNNING,
-                link=Link.READY,
-                started_at=started,
-                info=info,
-                metrics=metrics,
-                players=players,
-                task=self._task_view(),
+                enmState=self._enmTaskState or State.RUNNING,
+                enmLink=Link.READY,
+                dblStartedAt=dblStarted,
+                objInfo=objInfo,
+                objMetrics=objMetrics,
+                tupPlayers=tupPlayers,
+                objTask=self._task_view(),
             )
         )
 
     def _observe(self) -> None:
+        """Looks at the server on this computer and publishes what it found."""
         if self.distant:
             self._observe_distant()
             return
-        process, layout = self.process, self.layout
-        if process is None or layout is None or not layout.installed:
-            self._was_running = False
-            state = self._task_state or State.NO_SERVER
-            self._publish(Snapshot(state=state, task=self._task_view()))
+        objProcess, objLayout = self.objProcess, self.objLayout
+        if objProcess is None or objLayout is None or not objLayout.installed:
+            self._blnWasRunning = False
+            enmState = self._enmTaskState or State.NO_SERVER
+            self._publish(Snapshot(enmState=enmState, objTask=self._task_view()))
             return
-        usage = process.usage()
-        if usage is None:
-            if self._was_running and not self._expect_exit:
-                self._was_running = False
-                self._server_vanished(process.exit_code())
-            self._was_running = False
-            self._ready_reported = False
+        objUsage = objProcess.usage()
+        if objUsage is None:
+            if self._blnWasRunning and not self._blnExpectExit:
+                self._blnWasRunning = False
+                self._server_vanished(objProcess.exit_code())
+            self._blnWasRunning = False
+            self._blnReadyReported = False
             self._publish(
                 Snapshot(
-                    state=self._task_state or State.STOPPED,
-                    task=self._task_view(),
-                    settings_waiting=self._count_waiting(),
-                    asleep=bool(getattr(self.features.get("sleep"), "asleep", False)),
+                    enmState=self._enmTaskState or State.STOPPED,
+                    objTask=self._task_view(),
+                    intSettingsWaiting=self._count_waiting(),
+                    blnAsleep=bool(getattr(self.objFeatures.get("sleep"), "blnAsleep", False)),
                 )
             )
             return
-        self._was_running = True
-        started = process.started_at() or time.time()
+        self._blnWasRunning = True
+        dblStarted = objProcess.started_at() or time.time()
         self._apply_limits()
-        link, info, metrics, players = self._ask_server(started)
-        if link is Link.READY and self.settings.timed_bans:
+        enmLink, objInfo, objMetrics, tupPlayers = self._ask_server(dblStarted)
+        if enmLink is Link.READY and self.settings.dicTimedBans:
             self._lift_bans()
-        ready = link is not Link.WAITING or time.time() - started > 240
-        state = self._task_state or (State.RUNNING if ready else State.STARTING)
-        self.metrics.add(usage.cpu_percent, usage.memory, metrics.players if metrics else 0, metrics.fps if metrics else 0)
-        if metrics is not None and self.tuning is not None:
-            if self._speed_since[0] != started:
-                self._speed_since = (started, self.tuning.now().tick_rate or NORMAL)
-            if metrics.players:
-                self.speeds.note(started, self._speed_since[1], metrics.fps, usage.cpu_percent, metrics.players)
+        blnReady = enmLink is not Link.WAITING or time.time() - dblStarted > 240
+        enmState = self._enmTaskState or (State.RUNNING if blnReady else State.STARTING)
+        self.objMetrics.add(
+            objUsage.dblCpuPercent,
+            objUsage.intMemory,
+            objMetrics.intPlayers if objMetrics else 0,
+            objMetrics.intFps if objMetrics else 0,
+        )
+        if objMetrics is not None and self.objTuning is not None:
+            if self._tupSpeedSince[0] != dblStarted:
+                self._tupSpeedSince = (dblStarted, self.objTuning.now().intTickRate or NORMAL)
+            if objMetrics.intPlayers:
+                self.objSpeeds.note(
+                    dblStarted, self._tupSpeedSince[1], objMetrics.intFps, objUsage.dblCpuPercent, objMetrics.intPlayers
+                )
         self._publish(
             Snapshot(
-                state=state,
-                link=link,
-                started_at=started,
-                cpu=usage.cpu_percent,
-                memory=usage.memory,
-                info=info,
-                metrics=metrics,
-                players=players,
-                task=self._task_view(),
-                restart_at=self._due("scheduled_restart"),
-                backup_at=self._due("backups"),
-                settings_waiting=self._count_waiting(),
+                enmState=enmState,
+                enmLink=enmLink,
+                dblStartedAt=dblStarted,
+                dblCpu=objUsage.dblCpuPercent,
+                intMemory=objUsage.intMemory,
+                objInfo=objInfo,
+                objMetrics=objMetrics,
+                tupPlayers=tupPlayers,
+                objTask=self._task_view(),
+                dblRestartAt=self._due("scheduled_restart"),
+                dblBackupAt=self._due("backups"),
+                intSettingsWaiting=self._count_waiting(),
             )
         )
 
     def _count_waiting(self) -> int:
-        if self.world is None or self.tuning is None:
+        """Counts the changes that wait for the server to stop."""
+        if self.objWorld is None or self.objTuning is None:
             return 0
-        return len(self.world.pending()) + len(self.tuning.waiting)
+        return len(self.objWorld.pending()) + len(self.objTuning.dicWaiting)
 
     def _apply_limits(self) -> None:
-        launch, now = self.settings.server.launch, time.monotonic()
-        wanted = bool(launch.cores) or launch.priority != "normal"
-        if self.process is not None and now >= self._limits_at and (wanted or self._limited):
-            self._limits_at = now + 30
-            self._limited = wanted
-            self.process.apply_limits(launch)
+        """Applies the chosen cores and priority again every half minute, because the game can reset them."""
+        objLaunch, dblNow = self.settings.objServer.objLaunch, time.monotonic()
+        blnWanted = bool(objLaunch.intCores) or objLaunch.strPriority != "normal"
+        if self.objProcess is not None and dblNow >= self._dblLimitsAt and (blnWanted or self._blnLimited):
+            self._dblLimitsAt = dblNow + 30
+            self._blnLimited = blnWanted
+            self.objProcess.apply_limits(objLaunch)
 
     def _lift_bans(self) -> None:
-        bans, now = self.settings.timed_bans, time.time()
-        for user_id in [user_id for user_id, until in bans.items() if until <= now]:
+        """Removes bans whose time is up."""
+        dicBans, dblNow = self.settings.dicTimedBans, time.time()
+        for strUserId in [strUserId for strUserId, dblUntil in dicBans.items() if dblUntil <= dblNow]:
             try:
-                self.unban(user_id)
+                self.unban(strUserId)
             except RestError:
                 return
 
-    def _due(self, feature_id: str) -> float | None:
-        runtime = self.features.get(feature_id)
-        return runtime.due_at if runtime is not None else None
+    def _due(self, strFeatureId: str) -> float | None:
+        """The next moment a feature plans to act."""
+        objRuntime = self.objFeatures.get(strFeatureId)
+        return objRuntime.dblDueAt if objRuntime is not None else None
 
-    def _ask_server(self, started: float) -> tuple[Link, ServerInfo | None, Metrics | None, tuple[Player, ...] | None]:
-        connection = self.world.connection() if self.world else None
-        if connection is None or not connection.usable:
+    def _ask_server(self, dblStarted: float) -> tuple[Link, ServerInfo | None, Metrics | None, tuple[Player, ...] | None]:
+        """Asks the running server for its numbers and players."""
+        objConnection = self.objWorld.connection() if self.objWorld else None
+        if objConnection is None or not objConnection.usable:
             return Link.OFF, None, None, None
-        previous = self.snapshot
-        known = previous.info if previous.started_at == started else None
+        objPrevious = self.objSnapshot
+        objKnown = objPrevious.objInfo if objPrevious.dblStartedAt == dblStarted else None
         try:
-            client = self.client()
-            metrics = client.metrics()
-            info = known or client.info()
-            players = tuple(client.players()) if self._player_watchers else None
+            objClient = self.client()
+            objMetrics = objClient.metrics()
+            objInfo = objKnown or objClient.info()
+            tupPlayers = tuple(objClient.players()) if self._setPlayerWatchers else None
         except WrongPassword:
-            return Link.REFUSED, known, None, None
+            return Link.REFUSED, objKnown, None, None
         except RestError:
-            return Link.WAITING, known, None, None
-        return Link.READY, info, metrics, players
+            return Link.WAITING, objKnown, None, None
+        return Link.READY, objInfo, objMetrics, tupPlayers
 
-    def _publish(self, snapshot: Snapshot) -> None:
-        self.snapshot = snapshot
-        self.bus.publish(snapshot)
+    def _publish(self, objSnapshot: Snapshot) -> None:
+        """Keeps the newest picture of the server and sends it to everyone who listens."""
+        self.objSnapshot = objSnapshot
+        self.objBus.publish(objSnapshot)
 
     def _task_view(self) -> TaskView | None:
-        task = self._task
-        return TaskView(task.name, task.detail, task.percent, task.can_cancel) if task else None
+        """The running job, in the form the window shows."""
+        objTask = self._objTask
+        return TaskView(objTask.strName, objTask.strDetail, objTask.dblPercent, objTask.blnCanCancel) if objTask else None
 
-    def _task_changed(self, _task: Task) -> None:
-        current = self.snapshot
-        view = self._task_view()
-        if view != current.task:
-            self._publish(replace(current, task=view, state=self._task_state or current.state))
+    def _task_changed(self, _objTask: Task) -> None:
+        """Shows the progress of a job without waiting for the next look."""
+        objCurrent = self.objSnapshot
+        objView = self._task_view()
+        if objView != objCurrent.objTask:
+            self._publish(replace(objCurrent, objTask=objView, enmState=self._enmTaskState or objCurrent.enmState))
 
-    def _server_vanished(self, code: int | None) -> None:
-        runtime = self.features.get("crash_restart")
-        if code == 0 and not self.settings.crash.restart_after_clean_exit:
+    def _server_vanished(self, intCode: int | None) -> None:
+        """The server is gone without being asked: works out if that was a crash and says so."""
+        objRuntime = self.objFeatures.get("crash_restart")
+        if intCode == 0 and not self.settings.objCrash.blnRestartAfterCleanExit:
             self.announce_event(Kind.STOPPED, "Server stopped", "It was closed from inside the game or its own window.")
             return
-        detail = "It closed without being asked to."
-        if code is not None and code < 0 and not WINDOWS:
-            detail += f" Signal {-code}."
-        elif code is not None:
-            detail += f" Exit code {code & 0xFFFFFFFF:#x}." if code < 0 or code > 255 else f" Exit code {code}."
-        self.announce_event(Kind.CRASHED, "Server crashed", detail, Level.ERROR)
-        if runtime is not None:
-            runtime.server_crashed()
+        strDetail = "It closed without being asked to."
+        if intCode is not None and intCode < 0 and not WINDOWS:
+            strDetail += f" Signal {-intCode}."
+        elif intCode is not None:
+            strDetail += (
+                f" Exit code {intCode & 0xFFFFFFFF:#x}." if intCode < 0 or intCode > 255 else f" Exit code {intCode}."
+            )
+        self.announce_event(Kind.CRASHED, "Server crashed", strDetail, Level.ERROR)
+        if objRuntime is not None:
+            objRuntime.server_crashed()
 
     # Events
 
-    def announce_event(self, kind: str, title: str, detail: str = "", level: str = Level.INFO) -> None:
-        event = Event(kind, title, detail, level)
-        self.history.add(event)
-        log.info("%s: %s %s", kind, title, detail)
-        self.bus.publish(event)
+    def announce_event(self, strKind: str, strTitle: str, strDetail: str = "", strLevel: str = Level.INFO) -> None:
+        """Records an event and sends it to everyone who listens."""
+        objEvent = Event(strKind, strTitle, strDetail, strLevel)
+        self.objHistory.add(objEvent)
+        logApp.info("%s: %s %s", strKind, strTitle, strDetail)
+        self.objBus.publish(objEvent)
 
-    def report_problem(self, title: str, detail: str = "") -> None:
-        self.announce_event(Kind.TASK_FAILED, title, detail, Level.ERROR)
+    def report_problem(self, strTitle: str, strDetail: str = "") -> None:
+        """Records that something went wrong."""
+        self.announce_event(Kind.TASK_FAILED, strTitle, strDetail, Level.ERROR)
 
-    def background(self, work: Callable[[], None], name: str) -> threading.Thread:
+    def background(self, fncWork: Callable[[], None], strName: str) -> threading.Thread:
+        """Runs a small piece of work beside everything else."""
+
         def run() -> None:
+            """Does the work and writes a failure to the log instead of losing it."""
             try:
-                work()
+                fncWork()
             except Exception:
-                log.exception("Background work failed: %s", name)
+                logApp.exception("Background work failed: %s", strName)
 
-        thread = threading.Thread(target=run, name=name, daemon=True)
-        thread.start()
-        return thread
+        thrWorker = threading.Thread(target=run, name=strName, daemon=True)
+        thrWorker.start()
+        return thrWorker
 
     # Jobs. Only one can change the server at a time.
 
     @property
     def busy(self) -> bool:
-        return self._task is not None
+        """Says if a job is running."""
+        return self._objTask is not None
 
-    def _begin(self, name: str, state: State | None, work: Callable[[Task], None], *, can_cancel: bool = True) -> Task:
-        with self._lock:
-            if self._closing.is_set():
+    def _begin(
+        self, strName: str, enmState: State | None, fncWork: Callable[[Task], None], *, blnCanCancel: bool = True
+    ) -> Task:
+        """Starts a job in the background. Only one can run at a time."""
+        with self._lckGuard:
+            if self._objClosing.is_set():
                 raise Busy("The app is closing.")
-            if self._task is not None:
-                raise Busy(f"Wait for this to finish first: {self._task.name}.")
-            task = Task(name, self._task_changed, can_cancel=can_cancel)
-            self._task = task
-            self._task_state = state
+            if self._objTask is not None:
+                raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
+            objTask = Task(strName, self._task_changed, blnCanCancel=blnCanCancel)
+            self._objTask = objTask
+            self._enmTaskState = enmState
 
         def run() -> None:
+            """Does the job, turns every failure into an event and always tidies up."""
             try:
-                work(task)
+                fncWork(objTask)
             except Cancelled:
-                task.problem = "It was cancelled."
-                self.announce_event(Kind.NOTE, f"{name} was cancelled")
-            except PROBLEMS as error:
-                log.warning("%s failed", name, exc_info=True)
-                task.problem = str(error) or "It did not finish."
-                self._job_failed(name, str(error))
-            except Exception as error:
-                log.exception("%s failed unexpectedly", name)
-                task.problem = "Something unexpected went wrong."
-                self._job_failed(name, f"Unexpected problem: {error}")
+                objTask.strProblem = "It was cancelled."
+                self.announce_event(Kind.NOTE, f"{strName} was cancelled")
+            except PROBLEMS as excError:
+                logApp.warning("%s failed", strName, exc_info=True)
+                objTask.strProblem = str(excError) or "It did not finish."
+                self._job_failed(strName, str(excError))
+            except Exception as excError:
+                logApp.exception("%s failed unexpectedly", strName)
+                objTask.strProblem = "Something unexpected went wrong."
+                self._job_failed(strName, f"Unexpected problem: {excError}")
             finally:
-                with self._lock:
-                    self._task = None
-                    self._task_state = None
-                    self._expect_exit = False
-                task.finished.set()
-                self._wake.set()
+                with self._lckGuard:
+                    self._objTask = None
+                    self._enmTaskState = None
+                    self._blnExpectExit = False
+                objTask.objFinished.set()
+                self._objWake.set()
 
         threading.Thread(target=run, name="job", daemon=True).start()
-        self._wake.set()
-        return task
+        self._objWake.set()
+        return objTask
 
-    def _job_failed(self, name: str, detail: str) -> None:
-        kind = Kind.BACKUP_FAILED if name.startswith("Backing up") else Kind.TASK_FAILED
-        self.announce_event(kind, f"{name} did not finish", detail, Level.ERROR)
+    def _job_failed(self, strName: str, strDetail: str) -> None:
+        """Records that a job failed, as a backup problem when it was a backup."""
+        enmKind = Kind.BACKUP_FAILED if strName.startswith("Backing up") else Kind.TASK_FAILED
+        self.announce_event(enmKind, f"{strName} did not finish", strDetail, Level.ERROR)
 
     def cancel(self) -> None:
-        task = self._task
-        if task is not None:
-            task.cancel()
+        """Asks the running job to stop."""
+        objTask = self._objTask
+        if objTask is not None:
+            objTask.cancel()
 
     def _need(self) -> tuple[ServerLayout, ServerProcess, WorldConfig]:
+        """The parts that only exist for a server on this computer, or a clear reason why not."""
         if self.distant:
             raise LaunchError("This server runs on another computer, so that has to be done there.")
-        if self.layout is None or self.process is None or self.world is None:
+        if self.objLayout is None or self.objProcess is None or self.objWorld is None:
             raise LaunchError("Choose or install a server first.")
-        return self.layout, self.process, self.world
+        return self.objLayout, self.objProcess, self.objWorld
 
     def start_server(self) -> Task:
-        return self._begin("Starting the server", State.STARTING, lambda task: self._bring_up(task, "Server started"))
+        """Starts the server."""
+        return self._begin("Starting the server", State.STARTING, lambda objTask: self._bring_up(objTask, "Server started"))
 
-    def stop_server(self, seconds: int = 0, *, reason: str = "") -> Task:
+    def stop_server(self, intSeconds: int = 0, *, strReason: str = "") -> Task:
+        """Warns the players, saves the world and stops the server."""
         self._forget_plans()
 
-        def work(task: Task) -> None:
+        def work(objTask: Task) -> None:
+            """The job itself."""
             if self.distant:
-                self._bring_down_distant(task, seconds, reason or "Server closing")
+                self._bring_down_distant(objTask, intSeconds, strReason or "Server closing")
             else:
-                self._bring_down(task, seconds, reason or "Server closing")
-            self.announce_event(Kind.STOPPED, "Server stopped", reason)
+                self._bring_down(objTask, intSeconds, strReason or "Server closing")
+            self.announce_event(Kind.STOPPED, "Server stopped", strReason)
 
         return self._begin("Stopping the server", State.STOPPING, work)
 
@@ -538,437 +603,476 @@ class Engine:
         """Ends the server at once. Anything since the last save is lost."""
         self._forget_plans()
 
-        def work(task: Task) -> None:
-            self._expect_exit = True
-            task.update("Ending the server")
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            self._blnExpectExit = True
+            objTask.update("Ending the server")
             if self.distant:
-                self.client(timeout=10).stop()
+                self.client(dblTimeout=10).stop()
                 self.announce_event(Kind.STOPPED, "Server stopped without saving", "", Level.WARNING)
                 return
-            _, process, world = self._need()
+            _, objProcess, objWorld = self._need()
             with contextlib.suppress(RestError):
-                self.client(timeout=3).stop()
-            if not process.wait_gone(5):
-                process.kill()
-            self._after_down(world)
+                self.client(dblTimeout=3).stop()
+            if not objProcess.wait_gone(5):
+                objProcess.kill()
+            self._after_down(objWorld)
             self.announce_event(Kind.STOPPED, "Server stopped without saving", "", Level.WARNING)
 
-        return self._begin("Ending the server", State.STOPPING, work, can_cancel=False)
+        return self._begin("Ending the server", State.STOPPING, work, blnCanCancel=False)
 
     def _forget_plans(self) -> None:
         """A deliberate stop also calls off any planned crash restart."""
-        if (crash := self.features.get("crash_restart")) is not None:
-            crash.cancel()
+        if (objCrash := self.objFeatures.get("crash_restart")) is not None:
+            objCrash.cancel()
 
-    def restart_server(self, seconds: int = 0, *, reason: str = "", back_up: bool | None = None) -> Task:
-        if back_up is None:
-            back_up = bool(self.settings.features.get("backups")) and self.settings.backup.before_restart
+    def restart_server(self, intSeconds: int = 0, *, strReason: str = "", blnBackUp: bool | None = None) -> Task:
+        """Stops and starts the server, with a backup in between if the user wants one."""
+        if blnBackUp is None:
+            blnBackUp = bool(self.settings.dicFeatures.get("backups")) and self.settings.objBackup.blnBeforeRestart
 
-        def work(task: Task) -> None:
-            self.announce_event(Kind.RESTARTING, "Restart in progress", reason)
-            self._bring_down(task, seconds, "Server restarting")
-            if back_up:
-                self._backup_or_warn(task, "restart")
-            self._bring_up(task, "Server restarted")
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            self.announce_event(Kind.RESTARTING, "Restart in progress", strReason)
+            self._bring_down(objTask, intSeconds, "Server restarting")
+            if blnBackUp:
+                self._backup_or_warn(objTask, "restart")
+            self._bring_up(objTask, "Server restarted")
 
         return self._begin("Restarting the server", State.STOPPING, work)
 
-    def install_server(self, folder: Path | None = None, *, seconds: int = 0) -> Task:
+    def install_server(self, pthFolder: Path | None = None, *, intSeconds: int = 0) -> Task:
         """Install, update or repair. A running server is stopped first and started again after."""
         if not CAN_HOST:
             raise LaunchError("Palworld's server does not run on a Mac.")
-        target = folder or (self.layout.root if self.layout else None)
-        if target is None:
+        pthTarget = pthFolder or (self.objLayout.pthRoot if self.objLayout else None)
+        if pthTarget is None:
             raise LaunchError("Choose a folder for the server first.")
-        fresh = not ServerLayout(target).installed
+        blnFresh = not ServerLayout(pthTarget).installed
 
-        def work(task: Task) -> None:
-            was_running = self.process is not None and self.process.find() is not None
-            before = self.layout.installed_build() if self.layout else ""
-            if was_running:
-                self._bring_down(task, seconds, "Server updating")
-            self._task_state = State.INSTALLING
-            if not fresh and self.layout is not None and saves.list_worlds(self.layout):
-                self._backup_or_warn(task, "update")
+        def work(objTask: Task) -> None:
+            """The job itself: stop, back up, install, and start again if it was running."""
+            blnWasRunning = self.objProcess is not None and self.objProcess.find() is not None
+            strBefore = self.objLayout.installed_build() if self.objLayout else ""
+            if blnWasRunning:
+                self._bring_down(objTask, intSeconds, "Server updating")
+            self._enmTaskState = State.INSTALLING
+            if not blnFresh and self.objLayout is not None and saves.list_worlds(self.objLayout):
+                self._backup_or_warn(objTask, "update")
             try:
-                with self.steam_lock:
-                    self.steamcmd.install(target, task, lambda line: self.bus.publish(LogLine(line)))
+                with self.lckSteamLock:
+                    self.steamcmd.install(pthTarget, objTask, lambda strLine: self.objBus.publish(LogLine(strLine)))
             finally:
-                if was_running and not self._closing.is_set() and ServerLayout(target).installed:
-                    self._task_state = State.STARTING
-                    self._bring_up(task, "Server started")
-            if fresh:
-                self.settings.server.folder = str(target)
-                self.settings.server.address = ""
+                if blnWasRunning and not self._objClosing.is_set() and ServerLayout(pthTarget).installed:
+                    self._enmTaskState = State.STARTING
+                    self._bring_up(objTask, "Server started")
+            if blnFresh:
+                self.settings.objServer.strFolder = str(pthTarget)
+                self.settings.objServer.strAddress = ""
                 self._bind_server()
-                assert self.world is not None
-                self.world.write(self.world.connection_changes())
-                self.store.save()
-                self.bus.publish(SettingsChanged())
-                self.announce_event(Kind.UPDATED, "Server installed", f"In {target}", Level.GOOD)
+                assert self.objWorld is not None
+                self.objWorld.write(self.objWorld.connection_changes())
+                self.objStore.save()
+                self.objBus.publish(SettingsChanged())
+                self.announce_event(Kind.UPDATED, "Server installed", f"In {pthTarget}", Level.GOOD)
                 return
-            after = self.layout.installed_build() if self.layout else ""
-            changed = bool(after) and before != after
-            detail = f"Build {after}" if changed else "It already had the newest version. Its files were checked."
-            self.announce_event(Kind.UPDATED, "Server updated" if changed else "Server is up to date", detail, Level.GOOD)
+            strAfter = self.objLayout.installed_build() if self.objLayout else ""
+            blnChanged = bool(strAfter) and strBefore != strAfter
+            strDetail = f"Build {strAfter}" if blnChanged else "It already had the newest version. Its files were checked."
+            self.announce_event(
+                Kind.UPDATED, "Server updated" if blnChanged else "Server is up to date", strDetail, Level.GOOD
+            )
 
-        name = "Installing the server" if fresh else "Updating the server"
-        return self._begin(name, State.INSTALLING, work)
+        strName = "Installing the server" if blnFresh else "Updating the server"
+        return self._begin(strName, State.INSTALLING, work)
 
-    def back_up(self, reason: str = "manual") -> Task:
-        return self._begin("Backing up the world", None, lambda task: self._backup(task, reason))
+    def back_up(self, strReason: str = "manual") -> Task:
+        """Backs up the world."""
+        return self._begin("Backing up the world", None, lambda objTask: self._backup(objTask, strReason))
 
-    def restore(self, item: Backup) -> Task:
-        def work(task: Task) -> None:
-            layout, process, _ = self._need()
-            was_running = process.find() is not None
-            if was_running:
-                self._bring_down(task, 0, "Restoring a backup")
-            if saves.list_worlds(layout):
-                backup.create(layout, self.backup_folder, "restore", task)
-            backup.restore(layout, item.path, task)
-            when = text.when(item.made_at)
-            self.announce_event(Kind.RESTORED, "World restored", f"From the backup made {when}", Level.GOOD)
-            if was_running:
-                self._bring_up(task, "Server started")
+    def restore(self, objItem: Backup) -> Task:
+        """Puts a backup back, after backing up the world as it is now."""
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            objLayout, objProcess, _ = self._need()
+            blnWasRunning = objProcess.find() is not None
+            if blnWasRunning:
+                self._bring_down(objTask, 0, "Restoring a backup")
+            if saves.list_worlds(objLayout):
+                backup.create(objLayout, self.backup_folder, "restore", objTask)
+            backup.restore(objLayout, objItem.pthLocation, objTask)
+            strWhen = text.when(objItem.dblMadeAt)
+            self.announce_event(Kind.RESTORED, "World restored", f"From the backup made {strWhen}", Level.GOOD)
+            if blnWasRunning:
+                self._bring_up(objTask, "Server started")
 
         return self._begin("Restoring the world", State.STOPPING, work)
 
-    def switch_world(self, world_id: str) -> Task:
-        def work(task: Task) -> None:
-            layout, process, _ = self._need()
-            was_running = process.find() is not None
-            if was_running:
-                self._bring_down(task, 0, "Switching worlds")
-            saves.set_active_world(layout, world_id)
-            self.announce_event(Kind.NOTE, "World switched", f"The server now loads {world_id}")
-            if was_running:
-                self._bring_up(task, "Server started")
+    def switch_world(self, strWorldId: str) -> Task:
+        """Lets the server load another world."""
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            objLayout, objProcess, _ = self._need()
+            blnWasRunning = objProcess.find() is not None
+            if blnWasRunning:
+                self._bring_down(objTask, 0, "Switching worlds")
+            saves.set_active_world(objLayout, strWorldId)
+            self.announce_event(Kind.NOTE, "World switched", f"The server now loads {strWorldId}")
+            if blnWasRunning:
+                self._bring_up(objTask, "Server started")
 
         return self._begin("Switching worlds", State.STOPPING, work)
 
-    def import_world(self, source: Path) -> Task:
+    def import_world(self, pthSource: Path) -> Task:
         """Copy a world in and load it. The one in use now is backed up first."""
 
-        def work(task: Task) -> None:
-            layout, process, _ = self._need()
-            was_running = process.find() is not None
-            if was_running:
-                self._bring_down(task, 0, "Switching worlds")
-            if saves.list_worlds(layout):
-                backup.create(layout, self.backup_folder, "import", task)
-            world_id = saves.import_world(layout, source, task)
-            saves.set_active_world(layout, world_id)
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            objLayout, objProcess, _ = self._need()
+            blnWasRunning = objProcess.find() is not None
+            if blnWasRunning:
+                self._bring_down(objTask, 0, "Switching worlds")
+            if saves.list_worlds(objLayout):
+                backup.create(objLayout, self.backup_folder, "import", objTask)
+            strWorldId = saves.import_world(objLayout, pthSource, objTask)
+            saves.set_active_world(objLayout, strWorldId)
             self.announce_event(Kind.NOTE, "World added", "The server now loads it.", Level.GOOD)
-            if was_running:
-                self._bring_up(task, "Server started")
+            if blnWasRunning:
+                self._bring_up(objTask, "Server started")
 
         return self._begin("Adding a world", State.STOPPING, work)
 
-    def set_options_aside(self, world: Path) -> Task:
-        def work(task: Task) -> None:
-            _, process, _ = self._need()
-            was_running = process.find() is not None
-            if was_running:
-                self._bring_down(task, 0, "Changing settings")
-            saves.set_options_aside(world)
+    def set_options_aside(self, pthWorld: Path) -> Task:
+        """Moves WorldOption.sav away, because it overrules the settings file."""
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            _, objProcess, _ = self._need()
+            blnWasRunning = objProcess.find() is not None
+            if blnWasRunning:
+                self._bring_down(objTask, 0, "Changing settings")
+            saves.set_options_aside(pthWorld)
             self.announce_event(Kind.NOTE, "The world's own settings were set aside", "World settings apply to it again.")
-            if was_running:
-                self._bring_up(task, "Server started")
+            if blnWasRunning:
+                self._bring_up(objTask, "Server started")
 
         return self._begin("Setting the world's own settings aside", State.STOPPING, work)
 
     # Community tools
 
-    def install_addon(self, addon: Addon) -> Task:
-        def work(task: Task) -> None:
-            if addon is not SAVE_TOOLS and self.process is not None and self.process.find() is not None:
-                raise LaunchError(f"Stop the server before installing {addon.name}.")
-            version = self.addons.install(addon, self.layout, task)
-            detail = "" if addon is SAVE_TOOLS else "It loads the next time the server starts."
-            self.announce_event(Kind.UPDATED, f"{addon.name} {version} installed", detail, Level.GOOD)
-            self.bus.publish(SettingsChanged())
+    def install_addon(self, objAddon: Addon) -> Task:
+        """Downloads and installs an add-on."""
 
-        return self._begin(f"Installing {addon.name}", None, work)
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            if objAddon is not SAVE_TOOLS and self.objProcess is not None and self.objProcess.find() is not None:
+                raise LaunchError(f"Stop the server before installing {objAddon.strName}.")
+            strVersion = self.objAddons.install(objAddon, self.objLayout, objTask)
+            strDetail = "" if objAddon is SAVE_TOOLS else "It loads the next time the server starts."
+            self.announce_event(Kind.UPDATED, f"{objAddon.strName} {strVersion} installed", strDetail, Level.GOOD)
+            self.objBus.publish(SettingsChanged())
 
-    def remove_addon(self, addon: Addon) -> None:
+        return self._begin(f"Installing {objAddon.strName}", None, work)
+
+    def remove_addon(self, objAddon: Addon) -> None:
+        """Takes an add-on out again."""
         if self.busy:
             raise Busy("Wait for the current job to finish first.")
-        if addon is not SAVE_TOOLS and self.process is not None and self.process.find() is not None:
-            raise LaunchError(f"Stop the server before removing {addon.name}.")
-        self.addons.remove(addon, self.layout)
-        self.announce_event(Kind.NOTE, f"{addon.name} removed", "Its settings and logs were left in place.")
+        if objAddon is not SAVE_TOOLS and self.objProcess is not None and self.objProcess.find() is not None:
+            raise LaunchError(f"Stop the server before removing {objAddon.strName}.")
+        self.objAddons.remove(objAddon, self.objLayout)
+        self.announce_event(Kind.NOTE, f"{objAddon.strName} removed", "Its settings and logs were left in place.")
 
-    def edit_world(self, seconds: int = 0) -> Task:
+    def edit_world(self, intSeconds: int = 0) -> Task:
         """Open the save editor on a stopped, backed-up world. The server stays off until the editor closes."""
-        program = self.addons.target(SAVE_TOOLS, None) / "PalworldSaveTools.exe"
-        if not program.is_file():
+        pthProgram = self.objAddons.target(SAVE_TOOLS, None) / "PalworldSaveTools.exe"
+        if not pthProgram.is_file():
             raise LaunchError("Install PalworldSaveTools first.")
 
-        def work(task: Task) -> None:
-            layout, _, _ = self._need()
-            self._bring_down(task, seconds, "Server closing for changes to the world")
-            level = layout.worlds / saves.active_world(layout) / "Level.sav"
-            backup.create(layout, self.backup_folder, "edit", task)
-            before = level.stat().st_mtime_ns
-            task.update("PalworldSaveTools is open. Close it when you are done.", can_cancel=False)
-            self.process.run_beside(program)
-            changed = level.stat().st_mtime_ns != before
-            detail = "The world was changed. A backup from before is in your list." if changed else "Nothing was changed."
-            self.announce_event(Kind.NOTE, "Save editor closed", detail, Level.GOOD if changed else Level.INFO)
+        def work(objTask: Task) -> None:
+            """The job itself: back up, open the save editor and wait until it closes."""
+            objLayout, _, _ = self._need()
+            self._bring_down(objTask, intSeconds, "Server closing for changes to the world")
+            pthLevel = objLayout.worlds / saves.active_world(objLayout) / "Level.sav"
+            backup.create(objLayout, self.backup_folder, "edit", objTask)
+            intBefore = pthLevel.stat().st_mtime_ns
+            objTask.update("PalworldSaveTools is open. Close it when you are done.", blnCanCancel=False)
+            self.objProcess.run_beside(pthProgram)
+            blnChanged = pthLevel.stat().st_mtime_ns != intBefore
+            strDetail = (
+                "The world was changed. A backup from before is in your list." if blnChanged else "Nothing was changed."
+            )
+            self.announce_event(Kind.NOTE, "Save editor closed", strDetail, Level.GOOD if blnChanged else Level.INFO)
 
         return self._begin("Editing the world", State.STOPPING, work)
 
     # World settings
 
-    def change_world_settings(self, changes: Mapping[str, str]) -> bool:
+    def change_world_settings(self, dicChanges: Mapping[str, str]) -> bool:
         """Returns True when the changes are in place, False when they wait for the next start."""
-        _, process, world = self._need()
-        if self._task is not None and self._task_state is not None:
-            raise Busy(f"Wait for this to finish first: {self._task.name}.")
-        if process.find() is not None:
-            world.hold(changes)
-            self._wake.set()
+        _, objProcess, objWorld = self._need()
+        if self._objTask is not None and self._enmTaskState is not None:
+            raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
+        if objProcess.find() is not None:
+            objWorld.hold(dicChanges)
+            self._objWake.set()
             return False
-        world.write(changes)
-        self._wake.set()
+        objWorld.write(dicChanges)
+        self._objWake.set()
         return True
 
-    def change_tuning(self, changes: Mapping[str, object]) -> bool:
+    def change_tuning(self, dicChanges: Mapping[str, object]) -> bool:
         """The server's speed, in Engine.ini. The answer means the same as for the world settings."""
-        process = self._need()[1]
-        if self._task is not None and self._task_state is not None:
-            raise Busy(f"Wait for this to finish first: {self._task.name}.")
-        assert self.tuning is not None
-        running = process.find() is not None
-        (self.tuning.hold if running else self.tuning.write)(changes)
-        self._wake.set()
-        return not running
+        objProcess = self._need()[1]
+        if self._objTask is not None and self._enmTaskState is not None:
+            raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
+        assert self.objTuning is not None
+        blnRunning = objProcess.find() is not None
+        (self.objTuning.hold if blnRunning else self.objTuning.write)(dicChanges)
+        self._objWake.set()
+        return not blnRunning
 
     def check_settings(self) -> list[doctor.Finding]:
-        layout, _, world = self._need()
-        assert self.tuning is not None
-        return doctor.check(layout, world, self.tuning, self.settings.server.launch)
+        """Looks for mistakes in the settings files."""
+        objLayout, _, objWorld = self._need()
+        assert self.objTuning is not None
+        return doctor.check(objLayout, objWorld, self.objTuning, self.settings.objServer.objLaunch)
 
-    def fix_settings(self, findings: Sequence[doctor.Finding]) -> bool:
+    def fix_settings(self, lstFindings: Sequence[doctor.Finding]) -> bool:
         """Put these right. Returns False when that waits for the next start."""
-        _, process, world = self._need()
-        if self._task is not None and self._task_state is not None:
-            raise Busy(f"Wait for this to finish first: {self._task.name}.")
-        assert self.tuning is not None
-        stopped = process.find() is None
-        doctor.fix(findings, world, self.tuning, self.settings.server.launch, now=stopped)
+        _, objProcess, objWorld = self._need()
+        if self._objTask is not None and self._enmTaskState is not None:
+            raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
+        assert self.objTuning is not None
+        blnStopped = objProcess.find() is None
+        doctor.fix(lstFindings, objWorld, self.objTuning, self.settings.objServer.objLaunch, blnNow=blnStopped)
         self.save_settings()
-        aside = next((item.world for item in findings if item.world is not None), None)
-        if aside is not None:
-            self.set_options_aside(aside)
-        return stopped or aside is not None
+        pthAside = next((objItem.pthWorld for objItem in lstFindings if objItem.pthWorld is not None), None)
+        if pthAside is not None:
+            self.set_options_aside(pthAside)
+        return blnStopped or pthAside is not None
 
     # Steps shared by the jobs
 
-    def _port_free(self, port: int, kind: socket.SocketKind) -> bool:
-        with socket.socket(socket.AF_INET, kind) as probe:
+    def _port_free(self, intPort: int, objKind: socket.SocketKind) -> bool:
+        """Says if a port is free on this computer."""
+        with socket.socket(socket.AF_INET, objKind) as sckProbe:
             try:
-                probe.bind(("0.0.0.0", port) if kind is socket.SOCK_DGRAM else ("127.0.0.1", port))
+                sckProbe.bind(("0.0.0.0", intPort) if objKind is socket.SOCK_DGRAM else ("127.0.0.1", intPort))
             except OSError:
                 return False
         return True
 
-    def _bring_up(self, task: Task, title: str) -> None:
-        _, process, world = self._need()
-        self._task_state = State.STARTING
-        self._expect_exit = True
-        task.update("Getting the world settings ready", can_cancel=True)
-        if process.find() is not None:
+    def _bring_up(self, objTask: Task, strTitle: str) -> None:
+        """Writes the waiting settings, starts the server and waits until it runs."""
+        _, objProcess, objWorld = self._need()
+        self._enmTaskState = State.STARTING
+        self._blnExpectExit = True
+        objTask.update("Getting the world settings ready", blnCanCancel=True)
+        if objProcess.find() is not None:
             raise LaunchError("The server is already running.")
-        self._write_settings(world)
-        port = self.settings.server.launch.port
-        if (sleeper := self.features.get("sleep")) is not None:
-            sleeper.release()
+        self._write_settings(objWorld)
+        intPort = self.settings.objServer.objLaunch.intPort
+        if (objSleeper := self.objFeatures.get("sleep")) is not None:
+            objSleeper.release()
         for _ in range(10):
-            if self._port_free(port, socket.SOCK_DGRAM):
+            if self._port_free(intPort, socket.SOCK_DGRAM):
                 break
-            task.sleep(1)
+            objTask.sleep(1)
         else:
-            raise LaunchError(f"Port {port} is already in use by another program.")
-        task.update("Starting", can_cancel=False)
-        process.start(self.settings.server.launch, map_data=bool(self.settings.features.get("world_map")))
+            raise LaunchError(f"Port {intPort} is already in use by another program.")
+        objTask.update("Starting", blnCanCancel=False)
+        objProcess.start(self.settings.objServer.objLaunch, blnMapData=bool(self.settings.dicFeatures.get("world_map")))
         for _ in range(20):
-            task.sleep(0.25)
-            if process.find() is None and process.exit_code() is not None:
+            objTask.sleep(0.25)
+            if objProcess.find() is None and objProcess.exit_code() is not None:
                 break
-        if process.find() is None:
-            code = process.exit_code()
-            raise LaunchError(f"The server closed right after starting (exit code {code}). Open Console to see why.")
-        self._was_running = True
-        self._expect_exit = False
-        self.announce_event(Kind.STARTED, title, f"Port {port}", Level.GOOD)
+        if objProcess.find() is None:
+            intCode = objProcess.exit_code()
+            raise LaunchError(f"The server closed right after starting (exit code {intCode}). Open Console to see why.")
+        self._blnWasRunning = True
+        self._blnExpectExit = False
+        self.announce_event(Kind.STARTED, strTitle, f"Port {intPort}", Level.GOOD)
 
-    def _write_settings(self, world: WorldConfig) -> None:
+    def _write_settings(self, objWorld: WorldConfig) -> None:
         """Everything that waited, and a file the server can read. It would drop a damaged one without a word."""
-        damage = [] if world.whole else world.found().damage
-        if damage:
-            world.write({})
-            words = "; ".join(damage)
-            detail = f"What was wrong: {words}. The old file is beside it, ending in .before-repair."
-            self.announce_event(Kind.NOTE, "The world settings file was repaired", detail, Level.GOOD)
-        elif not world.apply_waiting() and not world.layout.world_settings.is_file():
-            world.write({})
-        if self.tuning is not None:
-            self.tuning.apply_waiting()
+        lstDamage = [] if objWorld.blnWhole else objWorld.found().lstDamage
+        if lstDamage:
+            objWorld.write({})
+            strWords = "; ".join(lstDamage)
+            strDetail = f"What was wrong: {strWords}. The old file is beside it, ending in .before-repair."
+            self.announce_event(Kind.NOTE, "The world settings file was repaired", strDetail, Level.GOOD)
+        elif not objWorld.apply_waiting() and not objWorld.objLayout.world_settings.is_file():
+            objWorld.write({})
+        if self.objTuning is not None:
+            self.objTuning.apply_waiting()
 
-    def _bring_down(self, task: Task, seconds: int, message: str) -> None:
-        _, process, world = self._need()
-        running = process.find()
-        if running is None:
-            self._after_down(world)
+    def _bring_down(self, objTask: Task, intSeconds: int, strMessage: str) -> None:
+        """Saves the world and stops the server, by force only if it does not answer."""
+        _, objProcess, objWorld = self._need()
+        prcRunning = objProcess.find()
+        if prcRunning is None:
+            self._after_down(objWorld)
             return
-        client: RestClient | None = None
+        objClient: RestClient | None = None
         try:
-            client = self.client(timeout=10)
-            client.metrics()
+            objClient = self.client(dblTimeout=10)
+            objClient.metrics()
         except RestError:
-            client = None
-        if client is not None:
-            self._count_down(task, client, seconds, message)
-            task.update("Saving the world", can_cancel=False)
-            self._expect_exit = True
+            objClient = None
+        if objClient is not None:
+            self._count_down(objTask, objClient, intSeconds, strMessage)
+            objTask.update("Saving the world", blnCanCancel=False)
+            self._blnExpectExit = True
             with contextlib.suppress(RestError):
-                client.save()
-            task.update("Waiting for the server to close", can_cancel=False)
+                objClient.save()
+            objTask.update("Waiting for the server to close", blnCanCancel=False)
             try:
-                client.shutdown(1, message)
+                objClient.shutdown(1, strMessage)
             except RestError:
-                if process.find() is not None:
-                    ask_to_close(running.pid)
+                if objProcess.find() is not None:
+                    ask_to_close(prcRunning.pid)
         else:
-            task.update("Asking the server to close", can_cancel=False)
-            self._expect_exit = True
-            ask_to_close(running.pid)
-        if not process.wait_gone(self.settings.server.stop_timeout):
-            process.kill()
+            objTask.update("Asking the server to close", blnCanCancel=False)
+            self._blnExpectExit = True
+            ask_to_close(prcRunning.pid)
+        if not objProcess.wait_gone(self.settings.objServer.intStopTimeout):
+            objProcess.kill()
             self.announce_event(
                 Kind.NOTE,
                 "Server had to be ended",
-                f"It did not close within {self.settings.server.stop_timeout} seconds.",
+                f"It did not close within {self.settings.objServer.intStopTimeout} seconds.",
                 Level.WARNING,
             )
-        self._after_down(world)
+        self._after_down(objWorld)
 
-    def _bring_down_distant(self, task: Task, seconds: int, message: str) -> None:
-        client = self.client(timeout=10)
-        client.metrics()
-        self._count_down(task, client, seconds, message)
-        task.update("Saving the world", can_cancel=False)
-        client.save()
-        task.update("Waiting for the server to close", can_cancel=False)
-        self._expect_exit = True
-        client.shutdown(1, message)
-        for _ in range(self.settings.server.stop_timeout):
-            task.sleep(1)
+    def _bring_down_distant(self, objTask: Task, intSeconds: int, strMessage: str) -> None:
+        """The same for a server on another computer, which can only be asked."""
+        objClient = self.client(dblTimeout=10)
+        objClient.metrics()
+        self._count_down(objTask, objClient, intSeconds, strMessage)
+        objTask.update("Saving the world", blnCanCancel=False)
+        objClient.save()
+        objTask.update("Waiting for the server to close", blnCanCancel=False)
+        self._blnExpectExit = True
+        objClient.shutdown(1, strMessage)
+        for _ in range(self.settings.objServer.intStopTimeout):
+            objTask.sleep(1)
             try:
-                self.client(timeout=2).metrics()
+                self.client(dblTimeout=2).metrics()
             except RestError:
                 return
         raise RestError("The server was asked to close, but it is still answering.")
 
-    def _after_down(self, world: WorldConfig) -> None:
-        self._was_running = False
-        world.apply_waiting()
-        if self.tuning is not None:
-            self.tuning.apply_waiting()
-        self.speeds.keep()
+    def _after_down(self, objWorld: WorldConfig) -> None:
+        """Writes the changes that were waiting for the server to stop."""
+        self._blnWasRunning = False
+        objWorld.apply_waiting()
+        if self.objTuning is not None:
+            self.objTuning.apply_waiting()
+        self.objSpeeds.keep()
 
-    def _count_down(self, task: Task, client: RestClient, seconds: int, message: str) -> None:
-        if seconds <= 0:
+    def _count_down(self, objTask: Task, objClient: RestClient, intSeconds: int, strMessage: str) -> None:
+        """Counts down in the game so that players can get to safety."""
+        if intSeconds <= 0:
             return
-        deadline = time.monotonic() + seconds
-        for mark in warning_marks(seconds):
-            while (left := deadline - time.monotonic()) > mark:
-                task.update(f"{message} in {text.duration(left)}")
-                task.sleep(min(1.0, left - mark))
+        dblDeadline = time.monotonic() + intSeconds
+        for intMark in warning_marks(intSeconds):
+            while (dblLeft := dblDeadline - time.monotonic()) > intMark:
+                objTask.update(f"{strMessage} in {text.duration(dblLeft)}")
+                objTask.sleep(min(1.0, dblLeft - intMark))
             with contextlib.suppress(RestError):
-                client.announce(f"{message} in {text.duration(mark)}")
-        while (left := deadline - time.monotonic()) > 0:
-            task.update(f"{message} in {text.duration(left)}")
-            task.sleep(min(1.0, left))
+                objClient.announce(f"{strMessage} in {text.duration(intMark)}")
+        while (dblLeft := dblDeadline - time.monotonic()) > 0:
+            objTask.update(f"{strMessage} in {text.duration(dblLeft)}")
+            objTask.sleep(min(1.0, dblLeft))
 
-    def _backup(self, task: Task, reason: str) -> Backup:
-        layout, process, _ = self._need()
-        if process.find() is not None:
+    def _backup(self, objTask: Task, strReason: str) -> Backup:
+        """Makes a backup, tidies old ones and copies it to the second folder."""
+        objLayout, objProcess, _ = self._need()
+        if objProcess.find() is not None:
             with contextlib.suppress(RestError):
-                task.update("Saving the world")
+                objTask.update("Saving the world")
                 self.client().save()
-                task.sleep(1)
-        made = backup.create(layout, self.backup_folder, reason, task)
-        options = self.settings.backup
-        backup.tidy(self.backup_folder, options)
-        if elsewhere := options.copy_to.strip():
-            task.update("Copying the backup to the second folder")
+                objTask.sleep(1)
+        objMade = backup.create(objLayout, self.backup_folder, strReason, objTask)
+        objOptions = self.settings.objBackup
+        backup.tidy(self.backup_folder, objOptions)
+        if strElsewhere := objOptions.strCopyTo.strip():
+            objTask.update("Copying the backup to the second folder")
             try:
-                backup.copy_elsewhere(made, Path(elsewhere))
-                backup.tidy(Path(elsewhere), options)
-            except (OSError, BackupError) as error:
-                self.announce_event(Kind.BACKUP_FAILED, "Second copy failed", str(error), Level.WARNING)
-        self.announce_event(Kind.BACKUP_DONE, "Backup finished", text.size(made.size), Level.GOOD)
-        return made
+                backup.copy_elsewhere(objMade, Path(strElsewhere))
+                backup.tidy(Path(strElsewhere), objOptions)
+            except (OSError, BackupError) as excError:
+                self.announce_event(Kind.BACKUP_FAILED, "Second copy failed", str(excError), Level.WARNING)
+        self.announce_event(Kind.BACKUP_DONE, "Backup finished", text.size(objMade.intSize), Level.GOOD)
+        return objMade
 
-    def _backup_or_warn(self, task: Task, reason: str) -> None:
+    def _backup_or_warn(self, objTask: Task, strReason: str) -> None:
         """A failed backup is reported but never leaves the server down."""
         try:
-            self._backup(task, reason)
-        except (BackupError, OSError) as error:
-            self.announce_event(Kind.BACKUP_FAILED, "Backup failed", str(error), Level.ERROR)
+            self._backup(objTask, strReason)
+        except (BackupError, OSError) as excError:
+            self.announce_event(Kind.BACKUP_FAILED, "Backup failed", str(excError), Level.ERROR)
 
     # Live controls
 
-    def say(self, message: str) -> None:
-        self.client().announce(message)
+    def say(self, strMessage: str) -> None:
+        """Sends a message to everyone in the game."""
+        self.client().announce(strMessage)
 
     def save_world(self) -> None:
+        """Asks the server to save the world."""
         self.client().save()
 
-    def kick(self, player: Player, message: str = "") -> None:
-        self.client().kick(player.user_id, message)
-        self.announce_event(Kind.PLAYER_MODERATED, f"{player.name} was kicked", message)
+    def kick(self, objPlayer: Player, strMessage: str = "") -> None:
+        """Removes a player, who may come back."""
+        self.client().kick(objPlayer.strUserId, strMessage)
+        self.announce_event(Kind.PLAYER_MODERATED, f"{objPlayer.strName} was kicked", strMessage)
 
-    def ban(self, player: Player, message: str = "", hours: float = 0) -> None:
-        self.ban_id(player.user_id, message, hours, name=player.name)
+    def ban(self, objPlayer: Player, strMessage: str = "", dblHours: float = 0) -> None:
+        """Bans a player, for a number of hours or for good when that is 0."""
+        self.ban_id(objPlayer.strUserId, strMessage, dblHours, strName=objPlayer.strName)
 
-    def ban_id(self, user_id: str, message: str = "", hours: float = 0, *, name: str = "") -> None:
+    def ban_id(self, strUserId: str, strMessage: str = "", dblHours: float = 0, *, strName: str = "") -> None:
         """Works for people who are offline too. With hours, the ban is lifted by itself."""
-        self.client().ban(user_id, message)
-        if hours:
-            self.settings.timed_bans[user_id] = time.time() + hours * 3600
-            self.store.save()
-        elif self.settings.timed_bans.pop(user_id, None) is not None:
-            self.store.save()
-        detail = f"For {text.duration(hours * 3600)}. {message}".strip() if hours else message
-        self.announce_event(Kind.PLAYER_MODERATED, f"{name or user_id} was banned", detail)
+        self.client().ban(strUserId, strMessage)
+        if dblHours:
+            self.settings.dicTimedBans[strUserId] = time.time() + dblHours * 3600
+            self.objStore.save()
+        elif self.settings.dicTimedBans.pop(strUserId, None) is not None:
+            self.objStore.save()
+        strDetail = f"For {text.duration(dblHours * 3600)}. {strMessage}".strip() if dblHours else strMessage
+        self.announce_event(Kind.PLAYER_MODERATED, f"{strName or strUserId} was banned", strDetail)
 
-    def run_command(self, command: str) -> str:
+    def run_command(self, strCommand: str) -> str:
         """A typed console command. The server must have RCON turned on."""
-        world = self._need()[2]
-        values = world.raw(include_waiting=False)
-        if values.get("RCONEnabled", "").strip().lower() != "true":
+        objWorld = self._need()[2]
+        dicValues = objWorld.raw(blnIncludeWaiting=False)
+        if dicValues.get("RCONEnabled", "").strip().lower() != "true":
             raise RconError("Typed commands need RCON. Turn it on in World settings, then restart the server.")
-        return rcon.run(int(float(values.get("RCONPort", "25575"))), world.connection().password, command)
+        return rcon.run(int(float(dicValues.get("RCONPort", "25575"))), objWorld.connection().strPassword, strCommand)
 
-    def unban(self, user_id: str) -> None:
-        self.client().unban(user_id)
-        if self.settings.timed_bans.pop(user_id, None) is not None:
-            self.store.save()
-        self.announce_event(Kind.PLAYER_MODERATED, "Ban removed", user_id)
+    def unban(self, strUserId: str) -> None:
+        """Removes a ban."""
+        self.client().unban(strUserId)
+        if self.settings.dicTimedBans.pop(strUserId, None) is not None:
+            self.objStore.save()
+        self.announce_event(Kind.PLAYER_MODERATED, "Ban removed", strUserId)
 
     def banned(self) -> list[str]:
-        if self.layout is None:
+        """The players in the server's own ban list."""
+        if self.objLayout is None:
             return []
         try:
-            lines = self.layout.ban_list.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+            lstLines = self.objLayout.ban_list.read_text(encoding="utf-8-sig", errors="replace").splitlines()
         except OSError:
             return []
-        return [line.strip() for line in lines if line.strip()]
+        return [strLine.strip() for strLine in lstLines if strLine.strip()]
 
     def uptime_started(self) -> datetime | None:
-        started = self.snapshot.started_at
-        return datetime.fromtimestamp(started) if started else None
+        """The moment the server started."""
+        dblStarted = self.objSnapshot.dblStartedAt
+        return datetime.fromtimestamp(dblStarted) if dblStarted else None

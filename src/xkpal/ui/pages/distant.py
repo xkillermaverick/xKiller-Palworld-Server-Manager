@@ -21,66 +21,73 @@ CONNECT_HELP = (
 class Connect(Form):
     """The address and password of the other computer."""
 
-    def __init__(self, window: Window) -> None:
-        super().__init__(window.bridge)
-        self.window_, self.engine = window, window.engine
-        server = self.engine.settings.server
-        self.address = QLineEdit(server.address)
-        self.address.setPlaceholderText("192.168.1.20")
-        self.address.setMaxLength(253)
-        self.address.setMinimumWidth(280)
-        self.add(Line("Address", "", self.address))
-        self.port = Number()
-        self.port.setRange(1, 65535)
-        self.port.setValue(server.control_port)
-        self.add(Line("REST API port", "", self.port))
-        self.password = QLineEdit()
-        self.password.setEchoMode(QLineEdit.EchoMode.Password)
-        self.password.setMinimumWidth(280)
-        self.password.returnPressed.connect(self._connect)
-        self.add(Line("Admin password", "", self.password))
-        self.go = button("Connect", self._connect)
-        self.add_row(self.go, 1)
+    def __init__(self, frmWindow: Window) -> None:
+        """Shows the fields for a server on another computer."""
+        super().__init__(frmWindow.objBridge)
+        self.frmWindow, self.objEngine = frmWindow, frmWindow.objEngine
+        objServer = self.objEngine.settings.objServer
+        self.txtAddress = QLineEdit(objServer.strAddress)
+        self.txtAddress.setPlaceholderText("192.168.1.20")
+        self.txtAddress.setMaxLength(253)
+        self.txtAddress.setMinimumWidth(280)
+        self.add(Line("Address", "", self.txtAddress))
+        self.numPort = Number()
+        self.numPort.setRange(1, 65535)
+        self.numPort.setValue(objServer.intControlPort)
+        self.add(Line("REST API port", "", self.numPort))
+        self.txtPassword = QLineEdit()
+        self.txtPassword.setEchoMode(QLineEdit.EchoMode.Password)
+        self.txtPassword.setMinimumWidth(280)
+        self.txtPassword.returnPressed.connect(self._connect)
+        self.add(Line("Admin password", "", self.txtPassword))
+        self.btnGo = button("Connect", self._connect)
+        self.add_row(self.btnGo, 1)
 
     def _connect(self) -> None:
-        address, port, password = self.address.text(), self.port.value(), self.password.text()
-        if not address.strip() or not password:
-            self.window_.say("Type the address and the admin password first.", "bad")
+        """Tries the connection before anything is kept."""
+        strAddress, intPort, strPassword = self.txtAddress.text(), self.numPort.value(), self.txtPassword.text()
+        if not strAddress.strip() or not strPassword:
+            self.frmWindow.say("Type the address and the admin password first.", "bad")
             return
-        self.password.clear()
+        self.txtPassword.clear()
 
-        def done(info) -> None:
-            self.window_.reload()
-            self.window_.say(f"Connected to {info.name or 'the server'}.", "good")
+        def done(objInfo) -> None:
+            """It works: opens the pages for this server."""
+            self.frmWindow.reload()
+            self.frmWindow.say(f"Connected to {objInfo.strName or 'the server'}.", "good")
 
-        self.window_.bridge.run(lambda: self.engine.use_distant(address, port, password), done)
+        self.frmWindow.objBridge.run(lambda: self.objEngine.use_distant(strAddress, intPort, strPassword), done)
 
 
 class Distant(Page):
-    def __init__(self, window: Window) -> None:
+    """The setup page for a server on another computer."""
+
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the page."""
         super().__init__("Server setup")
-        self.window_, self.engine, self.bridge = window, window.engine, window.bridge
-        there = Section("Server on another computer", CONNECT_HELP)
-        there.add(Connect(window))
-        self.add(there)
-        limits = Card("What works from here")
-        limits.outer.setSpacing(8)
-        limits.add(label("You can see players and the map, send messages, save, stop, kick and ban."))
-        limits.add(
+        self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
+        wgtThere = Section("Server on another computer", CONNECT_HELP)
+        wgtThere.add(Connect(frmWindow))
+        self.add(wgtThere)
+        pnlLimits = Card("What works from here")
+        pnlLimits.layOuter.setSpacing(8)
+        pnlLimits.add(label("You can see players and the map, send messages, save, stop, kick and ban."))
+        pnlLimits.add(
             label("Starting, updating, backups, mods and world settings have to be done on the computer that runs it.")
         )
-        self.add(limits)
-        leave = Card("Stop using this server", "The server itself is not changed.")
-        leave.add_row(button("Disconnect", self._leave, "danger"), 1)
-        self.add(leave)
+        self.add(pnlLimits)
+        pnlLeave = Card("Stop using this server", "The server itself is not changed.")
+        pnlLeave.add_row(button("Disconnect", self._leave, "danger"), 1)
+        self.add(pnlLeave)
         self.finish()
 
     def _leave(self) -> None:
+        """Stops looking after this server, after asking."""
         if Ask.sure(
-            self.window_, "Disconnect from this server?", "The saved password is removed.", "Disconnect", danger=True
-        ) and self.bridge.attempt(self.engine.leave_distant):
-            self.window_.current = "dashboard"
-            self.window_.reload()
+            self.frmWindow, "Disconnect from this server?", "The saved password is removed.", "Disconnect", blnDanger=True
+        ) and self.objBridge.attempt(self.objEngine.leave_distant):
+            self.frmWindow.strCurrent = "dashboard"
+            self.frmWindow.reload()
 
 
 create = Distant

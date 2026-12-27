@@ -1,3 +1,5 @@
+"""What the tests share: an engine with a stand-in server, a stand-in website and a store for passwords."""
+
 from __future__ import annotations
 
 import json
@@ -24,90 +26,106 @@ MAVERICK = {"name": "Maverick", "userId": "steam_1", "level": 22, "ping": 31.0, 
 }
 
 
-def until(check: Callable[[], object], seconds: float = 25) -> None:
-    end = time.monotonic() + seconds
-    while not check():
-        assert time.monotonic() < end, "This took too long"
+def until(fncCheck: Callable[[], object], dblSeconds: float = 25) -> None:
+    """Waits until something is true, and fails when that takes too long."""
+    dblEnd = time.monotonic() + dblSeconds
+    while not fncCheck():
+        assert time.monotonic() < dblEnd, "This took too long"
         time.sleep(0.05)
 
 
 def free_port() -> int:
-    with socket.socket() as opened:
-        opened.bind(("127.0.0.1", 0))
-        return opened.getsockname()[1]
+    """A port that nothing uses now."""
+    with socket.socket() as sckOpened:
+        sckOpened.bind(("127.0.0.1", 0))
+        return sckOpened.getsockname()[1]
 
 
 class MemoryStore:
     """Stands in for the system's password store."""
 
     def __init__(self) -> None:
-        self.values: dict[tuple[str, str], str] = {}
+        """Starts empty."""
+        self.dicValues: dict[tuple[str, str], str] = {}
 
-    def get_password(self, service: str, name: str) -> str | None:
-        return self.values.get((service, name))
+    def get_password(self, strService: str, strName: str) -> str | None:
+        """Reads a password."""
+        return self.dicValues.get((strService, strName))
 
-    def set_password(self, service: str, name: str, value: str) -> None:
-        self.values[service, name] = value
+    def set_password(self, strService: str, strName: str, strValue: str) -> None:
+        """Keeps a password."""
+        self.dicValues[strService, strName] = strValue
 
-    def delete_password(self, service: str, name: str) -> None:
-        del self.values[service, name]
+    def delete_password(self, strService: str, strName: str) -> None:
+        """Forgets a password."""
+        del self.dicValues[strService, strName]
 
 
 class Bench:
     """An engine with the stand-in server and helpers for tests."""
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, pthFolder: Path) -> None:
+        """Lays out a server, starts the engine with every feature off, and turns on the connection."""
         import standin
 
-        self.root = standin.build(folder / "server")
-        (self.root / "players.json").write_text(json.dumps([MAVERICK]))
-        self.engine = Engine(AppPaths(folder / "data"), poll=0.2)
-        self.engine.settings.features = dict.fromkeys(self.engine.settings.features, False)
-        self.events: list[Event] = []
-        self.engine.bus.subscribe(lambda message: self.events.append(message) if isinstance(message, Event) else None)
-        self.engine.start()
-        self.engine.use_server(self.root)
-        assert self.engine.world
-        changes = self.engine.world.connection_changes() | {"RESTAPIPort": str(free_port())}
-        assert self.engine.change_world_settings(changes)
+        self.pthRoot = standin.build(pthFolder / "server")
+        (self.pthRoot / "players.json").write_text(json.dumps([MAVERICK]))
+        self.objEngine = Engine(AppPaths(pthFolder / "data"), dblPoll=0.2)
+        self.objEngine.settings.dicFeatures = dict.fromkeys(self.objEngine.settings.dicFeatures, False)
+        self.lstEvents: list[Event] = []
+        self.objEngine.objBus.subscribe(
+            lambda varMessage: self.lstEvents.append(varMessage) if isinstance(varMessage, Event) else None
+        )
+        self.objEngine.start()
+        self.objEngine.use_server(self.pthRoot)
+        assert self.objEngine.objWorld
+        dicChanges = self.objEngine.objWorld.connection_changes() | {"RESTAPIPort": str(free_port())}
+        assert self.objEngine.change_world_settings(dicChanges)
 
-    def enable(self, *names: str) -> None:
-        self.engine.settings.features.update(dict.fromkeys(names, True))
-        self.engine.save_settings()
+    def enable(self, *strNames: str) -> None:
+        """Turns features on."""
+        self.objEngine.settings.dicFeatures.update(dict.fromkeys(strNames, True))
+        self.objEngine.save_settings()
 
     def up(self) -> None:
-        self.engine.start_server()
+        """Starts the server and waits until it answers."""
+        self.objEngine.start_server()
         self.ready()
 
     def ready(self) -> None:
-        until(lambda: self.engine.snapshot.link == "ready" and not self.engine.busy)
+        """Waits until the server answers and nothing is being done."""
+        until(lambda: self.objEngine.objSnapshot.enmLink == "ready" and not self.objEngine.busy)
 
     def titles(self) -> list[str]:
-        return [event.title for event in self.events]
+        """The titles of everything that happened."""
+        return [objEvent.strTitle for objEvent in self.lstEvents]
 
     def close(self) -> None:
-        if self.engine.process and (found := self.engine.process.find()):
-            found.kill()
-        self.engine.close()
+        """Ends the server and the engine."""
+        if self.objEngine.objProcess and (prcFound := self.objEngine.objProcess.find()):
+            prcFound.kill()
+        self.objEngine.close()
 
 
 @pytest.fixture
 def bench(tmp_path: Path) -> Iterator[Bench]:
+    """An engine with the stand-in server. Skipped on other systems, because the stand-in needs Linux."""
     if not sys.platform.startswith("linux"):
         pytest.skip("The stand-in server needs Linux")
-    made = Bench(tmp_path)
-    yield made
-    made.close()
+    objMade = Bench(tmp_path)
+    yield objMade
+    objMade.close()
 
 
 @pytest.fixture
 def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator:
+    """A stand-in for the website, used instead of the real one."""
     from site_standin import Site
 
-    made = Site(tmp_path)
-    for name in ("activate", "report", "leave"):
-        monkeypatch.setattr(services, name.upper(), f"{made.base}/{name}")
-    monkeypatch.setattr(remote, "_opener", urllib.request.build_opener(remote._NoRedirects, made.trust))
-    monkeypatch.setattr(vault, "_store", MemoryStore())
-    yield made
-    made.close()
+    objMade = Site(tmp_path)
+    for strName in ("activate", "report", "leave"):
+        monkeypatch.setattr(services, strName.upper(), f"{objMade.strBase}/{strName}")
+    monkeypatch.setattr(remote, "_objOpener", urllib.request.build_opener(remote._NoRedirects, objMade.objTrust))
+    monkeypatch.setattr(vault, "_varStore", MemoryStore())
+    yield objMade
+    objMade.close()

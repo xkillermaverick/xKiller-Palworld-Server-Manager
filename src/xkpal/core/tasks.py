@@ -7,42 +7,53 @@ from collections.abc import Callable
 
 
 class Cancelled(Exception):
+    """The user cancelled the job."""
+
     pass
 
 
 class Task:
-    def __init__(self, name: str, report: Callable[[Task], None] | None = None, *, can_cancel: bool = True) -> None:
-        self.name = name
-        self.detail = ""
-        self.percent: float | None = None
-        self.can_cancel = can_cancel
-        self._report = report
-        self._stop = threading.Event()
-        self.finished = threading.Event()
-        self.problem = ""
+    """A job that takes a while: its progress, and the wish to stop it."""
 
-    def update(self, detail: str | None = None, percent: float | None = None, *, can_cancel: bool | None = None) -> None:
-        if detail is not None:
-            self.detail = detail
-        self.percent = percent
-        if can_cancel is not None:
-            self.can_cancel = can_cancel
-        if self._report:
-            self._report(self)
+    def __init__(self, strName: str, fncReport: Callable[[Task], None] | None = None, *, blnCanCancel: bool = True) -> None:
+        """Describes a new job. fncReport is called at every change."""
+        self.strName = strName
+        self.strDetail = ""
+        self.dblPercent: float | None = None
+        self.blnCanCancel = blnCanCancel
+        self._fncReport = fncReport
+        self._objStop = threading.Event()
+        self.objFinished = threading.Event()
+        self.strProblem = ""
+
+    def update(
+        self, strDetail: str | None = None, dblPercent: float | None = None, *, blnCanCancel: bool | None = None
+    ) -> None:
+        """Reports what the job is doing now."""
+        if strDetail is not None:
+            self.strDetail = strDetail
+        self.dblPercent = dblPercent
+        if blnCanCancel is not None:
+            self.blnCanCancel = blnCanCancel
+        if self._fncReport:
+            self._fncReport(self)
 
     def cancel(self) -> None:
-        if self.can_cancel:
-            self._stop.set()
+        """Asks the job to stop, if it still can."""
+        if self.blnCanCancel:
+            self._objStop.set()
 
     @property
     def cancelled(self) -> bool:
-        return self._stop.is_set()
+        """Says if the job was asked to stop."""
+        return self._objStop.is_set()
 
     def check(self) -> None:
-        if self._stop.is_set() and self.can_cancel:
+        """Ends the job here if it was asked to stop."""
+        if self._objStop.is_set() and self.blnCanCancel:
             raise Cancelled
 
-    def sleep(self, seconds: float) -> None:
+    def sleep(self, dblSeconds: float) -> None:
         """Wait, but leave early when the job is cancelled."""
-        self._stop.wait(max(0.0, seconds))
+        self._objStop.wait(max(0.0, dblSeconds))
         self.check()

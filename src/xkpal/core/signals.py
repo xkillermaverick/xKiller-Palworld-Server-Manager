@@ -14,17 +14,18 @@ from .paths import is_frozen
 HELPER_FLAG = "--ask-to-close"
 
 
-def ask_to_close(pid: int) -> bool:
+def ask_to_close(intPid: int) -> bool:
+    """Asks the server to close the way Ctrl+C does, so that it saves first."""
     if not WINDOWS:
         with contextlib.suppress(OSError):
-            os.kill(pid, signal.SIGINT)
+            os.kill(intPid, signal.SIGINT)
             return True
         return False
     # A process can only signal a console it is attached to, so a short-lived helper does it.
-    command = [sys.executable] if is_frozen() else [sys.executable, "-m", "xkpal"]
+    lstCommand = [sys.executable] if is_frozen() else [sys.executable, "-m", "xkpal"]
     try:
-        done = subprocess.run(
-            [*command, HELPER_FLAG, str(pid)],
+        objDone = subprocess.run(
+            [*lstCommand, HELPER_FLAG, str(intPid)],
             timeout=20,
             creationflags=subprocess.DETACHED_PROCESS,
             stdin=subprocess.DEVNULL,
@@ -34,21 +35,21 @@ def ask_to_close(pid: int) -> bool:
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return done.returncode == 0
+    return objDone.returncode == 0
 
 
-def helper(pid: int) -> int:
+def helper(intPid: int) -> int:
     """Runs inside the helper process on Windows."""
     if not WINDOWS:
         return 1
     import ctypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.FreeConsole()
-    if not kernel32.AttachConsole(pid):
+    objKernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    objKernel32.FreeConsole()
+    if not objKernel32.AttachConsole(intPid):
         return 2
-    kernel32.SetConsoleCtrlHandler(None, True)
-    ctrl_break = 1
-    worked = kernel32.GenerateConsoleCtrlEvent(ctrl_break, pid)
-    kernel32.FreeConsole()
-    return 0 if worked else 3
+    objKernel32.SetConsoleCtrlHandler(None, True)
+    intCtrlBreak = 1
+    varWorked = objKernel32.GenerateConsoleCtrlEvent(intCtrlBreak, intPid)
+    objKernel32.FreeConsole()
+    return 0 if varWorked else 3

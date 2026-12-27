@@ -11,16 +11,16 @@ LOOKUP = "https://ipv4.icanhazip.com"
 
 def home() -> str:
     """This PC's address on the home network, or nothing."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sckProbe:
         try:
             # Nothing is sent. This only asks the system which of its addresses faces the network.
-            probe.connect(("192.0.2.1", 9))
-            return str(probe.getsockname()[0])
+            sckProbe.connect(("192.0.2.1", 9))
+            return str(sckProbe.getsockname()[0])
         except OSError:
             return ""
 
 
 def internet() -> str:
     """The address the rest of the internet sees. Asks Cloudflare's lookup page, and only when told to."""
-    with urllib.request.urlopen(LOOKUP, timeout=10) as answer:
-        return str(ipaddress.IPv4Address(answer.read(64).decode("ascii", "replace").strip()))
+    with urllib.request.urlopen(LOOKUP, timeout=10) as objAnswer:
+        return str(ipaddress.IPv4Address(objAnswer.read(64).decode("ascii", "replace").strip()))

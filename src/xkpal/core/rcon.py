@@ -10,60 +10,65 @@ MAX_PACKET = 1024 * 1024
 
 
 class RconError(RuntimeError):
+    """The console connection did not work, in words the user can read."""
+
     pass
 
 
-def _pack(number: int, kind: int, text: str) -> bytes:
-    body = struct.pack("<ii", number, kind) + text.encode("utf-8") + b"\0\0"
-    return struct.pack("<i", len(body)) + body
+def _pack(intNumber: int, intKind: int, strText: str) -> bytes:
+    """Builds one message for the server."""
+    bytBody = struct.pack("<ii", intNumber, intKind) + strText.encode("utf-8") + b"\0\0"
+    return struct.pack("<i", len(bytBody)) + bytBody
 
 
-def _exactly(link: socket.socket, size: int) -> bytes:
-    data = b""
-    while len(data) < size:
-        part = link.recv(size - len(data))
-        if not part:
+def _exactly(sckLink: socket.socket, intSize: int) -> bytes:
+    """Reads exactly this many bytes."""
+    bytData = b""
+    while len(bytData) < intSize:
+        bytPart = sckLink.recv(intSize - len(bytData))
+        if not bytPart:
             raise RconError("The server closed the console connection.")
-        data += part
-    return data
+        bytData += bytPart
+    return bytData
 
 
-def _read(link: socket.socket) -> tuple[int, int, str]:
-    (size,) = struct.unpack("<i", _exactly(link, 4))
-    if not 8 <= size <= MAX_PACKET:
+def _read(sckLink: socket.socket) -> tuple[int, int, str]:
+    """Reads one message from the server."""
+    (intSize,) = struct.unpack("<i", _exactly(sckLink, 4))
+    if not 8 <= intSize <= MAX_PACKET:
         raise RconError("The server sent a console answer this app could not read.")
-    body = _exactly(link, size)
-    number, kind = struct.unpack("<ii", body[:8])
-    return number, kind, body[8:].rstrip(b"\0").decode("utf-8", errors="replace")
+    bytBody = _exactly(sckLink, intSize)
+    intNumber, intKind = struct.unpack("<ii", bytBody[:8])
+    return intNumber, intKind, bytBody[8:].rstrip(b"\0").decode("utf-8", errors="replace")
 
 
-def run(port: int, password: str, command: str, *, timeout: float = 8.0) -> str:
+def run(intPort: int, strPassword: str, strCommand: str, *, dblTimeout: float = 8.0) -> str:
     """Returns what the server answered. Some commands answer nothing."""
-    command = " ".join(command.split())
-    if not command:
+    strCommand = " ".join(strCommand.split())
+    if not strCommand:
         raise RconError("Type a command first.")
     try:
-        with socket.create_connection(("127.0.0.1", port), timeout=timeout) as link:
-            link.sendall(_pack(1, LOGIN, password))
-            number, kind, _ = _read(link)
-            if kind != LOGIN_REPLY:
-                number, kind, _ = _read(link)
-            if number == -1:
+        with socket.create_connection(("127.0.0.1", intPort), timeout=dblTimeout) as sckLink:
+            sckLink.sendall(_pack(1, LOGIN, strPassword))
+            intNumber, intKind, _ = _read(sckLink)
+            if intKind != LOGIN_REPLY:
+                intNumber, intKind, _ = _read(sckLink)
+            if intNumber == -1:
                 raise RconError("The server did not accept the admin password.")
-            link.sendall(_pack(2, COMMAND, command))
-            answer = ""
+            sckLink.sendall(_pack(2, COMMAND, strCommand))
+            strAnswer = ""
             try:
-                answer = _read(link)[2]
+                strAnswer = _read(sckLink)[2]
                 # Long answers come in parts with nothing to mark the last one.
-                link.settimeout(0.3)
-                while part := _read(link)[2]:
-                    answer += part
+                sckLink.settimeout(0.3)
+                while strPart := _read(sckLink)[2]:
+                    strAnswer += strPart
             except TimeoutError:
                 pass
-            return answer.strip()
-    except ConnectionError as error:
+            return strAnswer.strip()
+    except ConnectionError as excError:
         raise RconError(
             "The console connection is closed. Turn on RCON in World settings, then restart the server."
-        ) from error
-    except OSError as error:
-        raise RconError("The server did not answer the command.") from error
+        ) from excError
+    except OSError as excError:
+        raise RconError("The server did not answer the command.") from excError

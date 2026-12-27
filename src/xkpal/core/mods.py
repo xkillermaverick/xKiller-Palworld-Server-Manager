@@ -19,268 +19,294 @@ _BASE_PAKS = ("pal-windows", "pal-linux", "pal-windowsserver", "pal-linuxserver"
 
 @dataclass(frozen=True, slots=True)
 class Mod:
-    name: str
-    kind: str
-    location: Path
-    enabled: bool = True
-    package: str = ""
-    version: str = ""
-    author: str = ""
-    server_ready: bool = True
+    """One mod that was found, and where it is."""
+
+    strName: str
+    strKind: str
+    pthLocation: Path
+    blnEnabled: bool = True
+    strPackage: str = ""
+    strVersion: str = ""
+    strAuthor: str = ""
+    blnServerReady: bool = True
 
     @property
     def can_switch(self) -> bool:
-        return bool(self.package)
+        """Says if the game itself can turn this mod on and off."""
+        return bool(self.strPackage)
 
 
-def settings_file(layout: ServerLayout) -> Path:
-    return layout.mods / "PalModSettings.ini"
+def settings_file(objLayout: ServerLayout) -> Path:
+    """The file in which the game keeps the mods that are on."""
+    return objLayout.mods / "PalModSettings.ini"
 
 
-def _read_settings(layout: ServerLayout) -> tuple[list[str], bool, list[str], str]:
+def _read_settings(objLayout: ServerLayout) -> tuple[list[str], bool, list[str], str]:
+    """Reads that file: its lines, the main switch, the mods that are on and the folder."""
     try:
-        text, _ = ini.read_text(settings_file(layout))
+        strText, _ = ini.read_text(settings_file(objLayout))
     except OSError:
         return [], False, [], ""
-    lines = text.splitlines()
-    master = False
-    active: list[str] = []
-    workshop = ""
-    for line in lines:
-        name, separator, value = line.partition("=")
-        if not separator or line.lstrip().startswith(("#", ";")):
+    lstLines = strText.splitlines()
+    blnMaster = False
+    lstActive: list[str] = []
+    strWorkshop = ""
+    for strLine in lstLines:
+        strName, strSeparator, strValue = strLine.partition("=")
+        if not strSeparator or strLine.lstrip().startswith(("#", ";")):
             continue
-        name, value = name.strip().lower(), value.strip()
-        if name == "bglobalenablemod":
-            master = value.lower() == "true"
-        elif name == "activemodlist" and value:
-            active.append(value)
-        elif name == "workshoprootdir":
-            workshop = value
-    return lines, master, active, workshop
+        strName, strValue = strName.strip().lower(), strValue.strip()
+        if strName == "bglobalenablemod":
+            blnMaster = strValue.lower() == "true"
+        elif strName == "activemodlist" and strValue:
+            lstActive.append(strValue)
+        elif strName == "workshoprootdir":
+            strWorkshop = strValue
+    return lstLines, blnMaster, lstActive, strWorkshop
 
 
-def mods_allowed(layout: ServerLayout) -> bool:
-    return _read_settings(layout)[1]
+def mods_allowed(objLayout: ServerLayout) -> bool:
+    """Says if the game's main switch for mods is on."""
+    return _read_settings(objLayout)[1]
 
 
-def _workshop(layout: ServerLayout) -> list[Mod]:
-    _, _, active, custom = _read_settings(layout)
-    folders = [layout.mods / "Workshop"]
-    if custom:
-        folders.append(Path(custom))
-    found: dict[str, Mod] = {}
-    for folder in folders:
-        for info in sorted(folder.glob("*/Info.json")):
+def _workshop(objLayout: ServerLayout) -> list[Mod]:
+    """Finds mods from the Steam Workshop."""
+    _, _, lstActive, strCustom = _read_settings(objLayout)
+    lstFolders = [objLayout.mods / "Workshop"]
+    if strCustom:
+        lstFolders.append(Path(strCustom))
+    dicFound: dict[str, Mod] = {}
+    for pthFolder in lstFolders:
+        for pthInfo in sorted(pthFolder.glob("*/Info.json")):
             try:
-                raw = json.loads(info.read_text(encoding="utf-8-sig"))
+                varRaw = json.loads(pthInfo.read_text(encoding="utf-8-sig"))
             except (OSError, ValueError):
                 continue
-            if not isinstance(raw, dict) or not (package := str(raw.get("PackageName") or "")):
+            if not isinstance(varRaw, dict) or not (strPackage := str(varRaw.get("PackageName") or "")):
                 continue
-            rules = raw.get("InstallRule") or raw.get("InstallRules") or []
-            ready = any(isinstance(rule, dict) and rule.get("IsServer") is True for rule in rules)
-            found.setdefault(
-                package,
+            lstRules = varRaw.get("InstallRule") or varRaw.get("InstallRules") or []
+            blnReady = any(isinstance(strRule, dict) and strRule.get("IsServer") is True for strRule in lstRules)
+            dicFound.setdefault(
+                strPackage,
                 Mod(
-                    name=str(raw.get("ModName") or package),
-                    kind="Workshop mod",
-                    location=info.parent,
-                    enabled=package in active,
-                    package=package,
-                    version=str(raw.get("Version") or ""),
-                    author=str(raw.get("Author") or ""),
-                    server_ready=ready,
+                    strName=str(varRaw.get("ModName") or strPackage),
+                    strKind="Workshop mod",
+                    pthLocation=pthInfo.parent,
+                    blnEnabled=strPackage in lstActive,
+                    strPackage=strPackage,
+                    strVersion=str(varRaw.get("Version") or ""),
+                    strAuthor=str(varRaw.get("Author") or ""),
+                    blnServerReady=blnReady,
                 ),
             )
-    return list(found.values())
+    return list(dicFound.values())
 
 
-def _loaders(layout: ServerLayout) -> list[Mod]:
-    found = []
-    for script in (
-        layout.binaries / "ue4ss" / "UE4SS.dll",
-        layout.binaries / "UE4SS.dll",
-        layout.mods / "NativeMods" / "UE4SS" / "UE4SS.dll",
+def _loaders(objLayout: ServerLayout) -> list[Mod]:
+    """Finds mod loaders and anti-cheats, with the script mods inside them."""
+    lstFound = []
+    for pthScript in (
+        objLayout.binaries / "ue4ss" / "UE4SS.dll",
+        objLayout.binaries / "UE4SS.dll",
+        objLayout.mods / "NativeMods" / "UE4SS" / "UE4SS.dll",
     ):
-        if script.is_file():
-            found.append(Mod("UE4SS", "Mod loader", script.parent))
-            found += _lua(script.parent / "Mods")
+        if pthScript.is_file():
+            lstFound.append(Mod("UE4SS", "Mod loader", pthScript.parent))
+            lstFound += _lua(pthScript.parent / "Mods")
             break
-    guard = layout.binaries / "PalDefender.dll"
-    if guard.is_file():
-        found.append(Mod("PalDefender", "Anti-cheat", guard))
-    old_guard = layout.binaries / "PalGuard.dll"
-    if old_guard.is_file():
-        found.append(Mod("PalGuard (replaced by PalDefender)", "Anti-cheat", old_guard))
-    return found
+    pthGuard = objLayout.binaries / "PalDefender.dll"
+    if pthGuard.is_file():
+        lstFound.append(Mod("PalDefender", "Anti-cheat", pthGuard))
+    pthOldGuard = objLayout.binaries / "PalGuard.dll"
+    if pthOldGuard.is_file():
+        lstFound.append(Mod("PalGuard (replaced by PalDefender)", "Anti-cheat", pthOldGuard))
+    return lstFound
 
 
-def _lua(folder: Path) -> list[Mod]:
-    switched: dict[str, bool] = {}
+def _lua(pthFolder: Path) -> list[Mod]:
+    """Finds script mods and whether each is on."""
+    dicSwitched: dict[str, bool] = {}
     try:
-        for line in (folder / "mods.txt").read_text(encoding="utf-8-sig").splitlines():
-            name, separator, value = line.partition(":")
-            if separator and not name.lstrip().startswith(";"):
-                switched[name.strip().lower()] = value.strip() == "1"
+        for strLine in (pthFolder / "mods.txt").read_text(encoding="utf-8-sig").splitlines():
+            strName, strSeparator, strValue = strLine.partition(":")
+            if strSeparator and not strName.lstrip().startswith(";"):
+                dicSwitched[strName.strip().lower()] = strValue.strip() == "1"
     except OSError:
         pass
-    found = []
+    lstFound = []
     try:
-        entries = sorted(entry for entry in folder.iterdir() if entry.is_dir())
+        lstEntries = sorted(pthEntry for pthEntry in pthFolder.iterdir() if pthEntry.is_dir())
     except OSError:
         return []
-    for entry in entries:
-        if entry.name.lower() == "shared" or not ((entry / "Scripts").is_dir() or (entry / "dlls").is_dir()):
+    for pthEntry in lstEntries:
+        if pthEntry.name.lower() == "shared" or not ((pthEntry / "Scripts").is_dir() or (pthEntry / "dlls").is_dir()):
             continue
-        enabled = (entry / "enabled.txt").is_file() or switched.get(entry.name.lower(), False)
-        found.append(Mod(entry.name, "UE4SS mod", entry, enabled))
-    return found
+        blnEnabled = (pthEntry / "enabled.txt").is_file() or dicSwitched.get(pthEntry.name.lower(), False)
+        lstFound.append(Mod(pthEntry.name, "UE4SS mod", pthEntry, blnEnabled))
+    return lstFound
 
 
-def _paks(layout: ServerLayout) -> list[Mod]:
-    found = []
-    for pak in sorted(layout.paks.rglob("*.pak")):
-        if pak.parent == layout.paks and pak.stem.lower().startswith(_BASE_PAKS):
+def _paks(objLayout: ServerLayout) -> list[Mod]:
+    """Finds content mods and leaves the game's own files out."""
+    lstFound = []
+    for pthPak in sorted(objLayout.paks.rglob("*.pak")):
+        if pthPak.parent == objLayout.paks and pthPak.stem.lower().startswith(_BASE_PAKS):
             continue
-        if "~WorkshopMods" in pak.parts:
+        if "~WorkshopMods" in pthPak.parts:
             continue
-        kind = "Logic mod" if "LogicMods" in pak.parts else "Content mod"
-        found.append(Mod(pak.stem, kind, pak))
-    return found
+        strKind = "Logic mod" if "LogicMods" in pthPak.parts else "Content mod"
+        lstFound.append(Mod(pthPak.stem, strKind, pthPak))
+    return lstFound
 
 
-def list_mods(layout: ServerLayout) -> list[Mod]:
-    return [*_loaders(layout), *_workshop(layout), *_paks(layout)]
+def list_mods(objLayout: ServerLayout) -> list[Mod]:
+    """Every mod that is installed, of all kinds."""
+    return [*_loaders(objLayout), *_workshop(objLayout), *_paks(objLayout)]
 
 
-def set_enabled(layout: ServerLayout, package: str, enabled: bool) -> None:
-    lines, _, active, _ = _read_settings(layout)
-    wanted = [name for name in active if name != package]
-    if enabled:
-        wanted.append(package)
-    _write(layout, lines, wanted, None)
+def set_enabled(objLayout: ServerLayout, strPackage: str, blnEnabled: bool) -> None:
+    """Turns one Workshop mod on or off."""
+    lstLines, _, lstActive, _ = _read_settings(objLayout)
+    lstWanted = [strName for strName in lstActive if strName != strPackage]
+    if blnEnabled:
+        lstWanted.append(strPackage)
+    _write(objLayout, lstLines, lstWanted, None)
 
 
-def set_mods_allowed(layout: ServerLayout, allowed: bool) -> None:
-    lines, _, active, _ = _read_settings(layout)
-    _write(layout, lines, active, allowed)
+def set_mods_allowed(objLayout: ServerLayout, blnAllowed: bool) -> None:
+    """Turns the game's main switch for mods on or off."""
+    lstLines, _, lstActive, _ = _read_settings(objLayout)
+    _write(objLayout, lstLines, lstActive, blnAllowed)
 
 
-def _write(layout: ServerLayout, lines: list[str], active: list[str], allowed: bool | None) -> None:
-    def named(line: str, name: str) -> bool:
-        return line.partition("=")[0].strip().lower() == name
+def _write(objLayout: ServerLayout, lstLines: list[str], lstActive: list[str], blnAllowed: bool | None) -> None:
+    """Writes the mod settings and keeps the lines this app does not know."""
 
-    if allowed is None:
-        allowed = any(named(line, "bglobalenablemod") and "true" in line.lower() for line in lines)
-        allowed = allowed or bool(active)
-    kept = [line for line in lines if not named(line, "activemodlist") and not named(line, "bglobalenablemod")]
-    try:
-        index = next(i for i, line in enumerate(kept) if line.strip().lower() == SECTION.lower())
-    except StopIteration:
-        kept.append(SECTION)
-        index = len(kept) - 1
-    kept[index + 1 : index + 1] = [
-        f"bGlobalEnableMod={'true' if allowed else 'false'}",
-        *(f"ActiveModList={name}" for name in active),
+    def named(strLine: str, strName: str) -> bool:
+        """Says if a line sets this name."""
+        return strLine.partition("=")[0].strip().lower() == strName
+
+    if blnAllowed is None:
+        blnAllowed = any(named(strLine, "bglobalenablemod") and "true" in strLine.lower() for strLine in lstLines)
+        blnAllowed = blnAllowed or bool(lstActive)
+    lstKept = [
+        strLine for strLine in lstLines if not named(strLine, "activemodlist") and not named(strLine, "bglobalenablemod")
     ]
-    write_atomic(settings_file(layout), ("\r\n".join(kept) + "\r\n").encode("utf-8"))
+    try:
+        intIndex = next(intLine for intLine, strLine in enumerate(lstKept) if strLine.strip().lower() == SECTION.lower())
+    except StopIteration:
+        lstKept.append(SECTION)
+        intIndex = len(lstKept) - 1
+    lstKept[intIndex + 1 : intIndex + 1] = [
+        f"bGlobalEnableMod={'true' if blnAllowed else 'false'}",
+        *(f"ActiveModList={strName}" for strName in lstActive),
+    ]
+    write_atomic(settings_file(objLayout), ("\r\n".join(lstKept) + "\r\n").encode("utf-8"))
 
 
-def lua_folder(layout: ServerLayout) -> Path | None:
+def lua_folder(objLayout: ServerLayout) -> Path | None:
     """Where script mods go, or nothing when UE4SS is missing."""
-    for mod in _loaders(layout):
-        if mod.name == "UE4SS":
-            return mod.location / "Mods"
+    for objMod in _loaders(objLayout):
+        if objMod.strName == "UE4SS":
+            return objMod.pthLocation / "Mods"
     return None
 
 
-def add_file(layout: ServerLayout, source: Path) -> list[str]:
+def add_file(objLayout: ServerLayout, pthSource: Path) -> list[str]:
     """Put a mod from a zip or a .pak where the server looks for it. Returns what was added."""
-    if source.suffix.lower() == ".pak":
-        target = layout.paks / "~mods" / source.name
-        _new(target)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
-        return [source.stem]
-    with tempfile.TemporaryDirectory(prefix="xkpal-") as temporary:
-        root = Path(temporary)
-        addons.unpack(source, root)
-        moves = [*_workshop_moves(layout, root), *_lua_moves(layout, root)]
-        moves += _pak_moves(layout, root, [folder for folder, _ in moves])
-        if not moves:
+    if pthSource.suffix.lower() == ".pak":
+        pthTarget = objLayout.paks / "~mods" / pthSource.name
+        _new(pthTarget)
+        pthTarget.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(pthSource, pthTarget)
+        return [pthSource.stem]
+    with tempfile.TemporaryDirectory(prefix="xkpal-") as strTemporary:
+        pthRoot = Path(strTemporary)
+        addons.unpack(pthSource, pthRoot)
+        lstMoves = [*_workshop_moves(objLayout, pthRoot), *_lua_moves(objLayout, pthRoot)]
+        lstMoves += _pak_moves(objLayout, pthRoot, [pthFolder for pthFolder, _ in lstMoves])
+        if not lstMoves:
             raise ValueError("No Palworld mod was found in that file.")
-        for _, target in moves:
-            _new(target)
-        for origin, target in moves:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(origin, target)
-            if (target / "Scripts").is_dir() and not (target / "Info.json").exists():
-                (target / "enabled.txt").touch()
+        for _, pthTarget in lstMoves:
+            _new(pthTarget)
+        for pthOrigin, pthTarget in lstMoves:
+            pthTarget.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(pthOrigin, pthTarget)
+            if (pthTarget / "Scripts").is_dir() and not (pthTarget / "Info.json").exists():
+                (pthTarget / "enabled.txt").touch()
         return [
-            target.stem if target.suffix else target.name for _, target in moves if target.suffix not in (".ucas", ".utoc")
+            pthTarget.stem if pthTarget.suffix else pthTarget.name
+            for _, pthTarget in lstMoves
+            if pthTarget.suffix not in (".ucas", ".utoc")
         ]
 
 
-def _new(target: Path) -> None:
-    if target.exists():
-        raise ValueError(f"{target.stem} is already installed. Remove the old copy first.")
+def _new(pthTarget: Path) -> None:
+    """Refuses to write over a mod that is already there."""
+    if pthTarget.exists():
+        raise ValueError(f"{pthTarget.stem} is already installed. Remove the old copy first.")
 
 
-def _workshop_moves(layout: ServerLayout, root: Path) -> list[tuple[Path, Path]]:
-    moves = []
-    for info in list(root.rglob("Info.json")):
+def _workshop_moves(objLayout: ServerLayout, pthRoot: Path) -> list[tuple[Path, Path]]:
+    """Works out where Workshop mods from a zip belong."""
+    lstMoves = []
+    for pthInfo in list(pthRoot.rglob("Info.json")):
         try:
-            package = str(json.loads(info.read_text(encoding="utf-8-sig")).get("PackageName") or "")
+            strPackage = str(json.loads(pthInfo.read_text(encoding="utf-8-sig")).get("PackageName") or "")
         except (OSError, ValueError, AttributeError):
             continue
-        if re.fullmatch(r"[\w.\- ]{1,100}", package) and package.strip(". "):
-            folder = info.parent
-            if folder == root:
-                folder = root / "~package"
-                items = list(root.iterdir())
-                folder.mkdir()
-                for item in items:
-                    shutil.move(item, folder / item.name)
-            moves.append((folder, layout.mods / "Workshop" / package))
-    return moves
+        if re.fullmatch(r"[\w.\- ]{1,100}", strPackage) and strPackage.strip(". "):
+            pthFolder = pthInfo.parent
+            if pthFolder == pthRoot:
+                pthFolder = pthRoot / "~package"
+                lstItems = list(pthRoot.iterdir())
+                pthFolder.mkdir()
+                for pthItem in lstItems:
+                    shutil.move(pthItem, pthFolder / pthItem.name)
+            lstMoves.append((pthFolder, objLayout.mods / "Workshop" / strPackage))
+    return lstMoves
 
 
-def _lua_moves(layout: ServerLayout, root: Path) -> list[tuple[Path, Path]]:
-    moves = []
-    for script in root.rglob("main.lua"):
-        folder = script.parent.parent
+def _lua_moves(objLayout: ServerLayout, pthRoot: Path) -> list[tuple[Path, Path]]:
+    """Works out where script mods from a zip belong."""
+    lstMoves = []
+    for pthScript in pthRoot.rglob("main.lua"):
+        pthFolder = pthScript.parent.parent
         if (
-            script.parent.name.lower() != "scripts"
-            or folder == root
-            or any((up / "Info.json").exists() for up in script.parents)
+            pthScript.parent.name.lower() != "scripts"
+            or pthFolder == pthRoot
+            or any((pthUp / "Info.json").exists() for pthUp in pthScript.parents)
         ):
             continue
-        target = lua_folder(layout)
-        if target is None:
+        pthTarget = lua_folder(objLayout)
+        if pthTarget is None:
             raise ValueError("This is a script mod, which needs UE4SS. Install UE4SS first.")
-        moves.append((folder, target / folder.name))
-    return moves
+        lstMoves.append((pthFolder, pthTarget / pthFolder.name))
+    return lstMoves
 
 
-def _pak_moves(layout: ServerLayout, root: Path, taken: list[Path]) -> list[tuple[Path, Path]]:
-    moves = []
-    for item in root.rglob("*"):
-        if item.suffix.lower() not in (".pak", ".ucas", ".utoc") or any(folder in item.parents for folder in taken):
+def _pak_moves(objLayout: ServerLayout, pthRoot: Path, lstTaken: list[Path]) -> list[tuple[Path, Path]]:
+    """Works out where content mods from a zip belong."""
+    lstMoves = []
+    for pthItem in pthRoot.rglob("*"):
+        if pthItem.suffix.lower() not in (".pak", ".ucas", ".utoc") or any(
+            pthFolder in pthItem.parents for pthFolder in lstTaken
+        ):
             continue
-        logic = any(part.lower() == "logicmods" for part in item.relative_to(root).parts)
-        moves.append((item, layout.paks / ("LogicMods" if logic else "~mods") / item.name))
-    return moves
+        blnLogic = any(strPart.lower() == "logicmods" for strPart in pthItem.relative_to(pthRoot).parts)
+        lstMoves.append((pthItem, objLayout.paks / ("LogicMods" if blnLogic else "~mods") / pthItem.name))
+    return lstMoves
 
 
-def remove(layout: ServerLayout, mod: Mod) -> None:
+def remove(objLayout: ServerLayout, objMod: Mod) -> None:
     """Only mods this page can recognize, and never the loader or the game's own files."""
-    if mod.kind in ("Mod loader", "Anti-cheat"):
+    if objMod.strKind in ("Mod loader", "Anti-cheat"):
         raise ValueError("Remove this one from the add-ons list.")
-    if mod.package:
-        set_enabled(layout, mod.package, False)
-    if mod.location.is_dir():
-        shutil.rmtree(mod.location)
+    if objMod.strPackage:
+        set_enabled(objLayout, objMod.strPackage, False)
+    if objMod.pthLocation.is_dir():
+        shutil.rmtree(objMod.pthLocation)
         return
-    for ending in (".pak", ".ucas", ".utoc"):
-        mod.location.with_suffix(ending).unlink(missing_ok=True)
+    for strEnding in (".pak", ".ucas", ".utoc"):
+        objMod.pthLocation.with_suffix(strEnding).unlink(missing_ok=True)

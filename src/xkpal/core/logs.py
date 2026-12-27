@@ -7,48 +7,50 @@ import logging.handlers
 from pathlib import Path
 
 
-def set_up_logging(folder: Path) -> None:
-    folder.mkdir(parents=True, exist_ok=True)
-    handler = logging.handlers.RotatingFileHandler(
-        folder / "app.log", maxBytes=1024 * 1024, backupCount=2, encoding="utf-8", delay=True
+def set_up_logging(pthFolder: Path) -> None:
+    """Writes what the app does to a file of at most three times 1 MB."""
+    pthFolder.mkdir(parents=True, exist_ok=True)
+    objHandler = logging.handlers.RotatingFileHandler(
+        pthFolder / "app.log", maxBytes=1024 * 1024, backupCount=2, encoding="utf-8", delay=True
     )
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
-    root = logging.getLogger()
-    root.setLevel(logging.INFO)
-    root.addHandler(handler)
+    objHandler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    logRoot = logging.getLogger()
+    logRoot.setLevel(logging.INFO)
+    logRoot.addHandler(objHandler)
 
 
 class LogTail:
     """Reads what was added since last time, without holding the file open."""
 
-    def __init__(self, first_read: int = 128 * 1024, chunk: int = 256 * 1024) -> None:
-        self._path: Path | None = None
-        self._position = 0
-        self._partial = b""
-        self._first = first_read
-        self._chunk = chunk
+    def __init__(self, intFirstRead: int = 128 * 1024, intChunk: int = 256 * 1024) -> None:
+        """Reads only the end of a log, and then only what is new."""
+        self._pthLocation: Path | None = None
+        self._intPosition = 0
+        self._bytPartial = b""
+        self._intFirst = intFirstRead
+        self._intChunk = intChunk
 
-    def read(self, path: Path | None) -> tuple[bool, list[str]]:
+    def read(self, pthLocation: Path | None) -> tuple[bool, list[str]]:
         """Returns (the file changed, new lines)."""
-        fresh = path != self._path
-        if fresh:
-            self._path, self._partial = path, b""
-            self._position = -1
-        if path is None:
-            return fresh, []
+        blnFresh = pthLocation != self._pthLocation
+        if blnFresh:
+            self._pthLocation, self._bytPartial = pthLocation, b""
+            self._intPosition = -1
+        if pthLocation is None:
+            return blnFresh, []
         try:
-            size = path.stat().st_size
-            if self._position < 0:
-                self._position = max(0, size - self._first)
-            elif size < self._position:
-                self._position = 0
-            if size == self._position:
-                return fresh, []
-            with path.open("rb") as stream:
-                stream.seek(self._position)
-                data = stream.read(self._chunk)
-                self._position = stream.tell()
+            intSize = pthLocation.stat().st_size
+            if self._intPosition < 0:
+                self._intPosition = max(0, intSize - self._intFirst)
+            elif intSize < self._intPosition:
+                self._intPosition = 0
+            if intSize == self._intPosition:
+                return blnFresh, []
+            with pthLocation.open("rb") as filStream:
+                filStream.seek(self._intPosition)
+                bytData = filStream.read(self._intChunk)
+                self._intPosition = filStream.tell()
         except OSError:
-            return fresh, []
-        *lines, self._partial = (self._partial + data).split(b"\n")
-        return fresh, [line.decode("utf-8", errors="replace").rstrip("\r") for line in lines]
+            return blnFresh, []
+        *lstLines, self._bytPartial = (self._bytPartial + bytData).split(b"\n")
+        return blnFresh, [bytLine.decode("utf-8", errors="replace").rstrip("\r") for bytLine in lstLines]

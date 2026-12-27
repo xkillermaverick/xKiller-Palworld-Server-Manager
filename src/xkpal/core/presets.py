@@ -33,21 +33,24 @@ PERSONAL = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class Preset:
-    name: str
-    help: str
-    values: Mapping[str, str]
-    path: Path | None = None
+    """A named set of world settings."""
+
+    strName: str
+    strHelp: str
+    dicValues: Mapping[str, str]
+    pthLocation: Path | None = None
 
 
-def _values(**numbers: float | str | bool) -> dict[str, str]:
-    return {key: catalog.to_raw(catalog.BY_KEY[key], value) for key, value in numbers.items()}
+def _values(**varNumbers: float | str | bool) -> dict[str, str]:
+    """Writes the values the way the settings file does."""
+    return {strKey: catalog.to_raw(catalog.BY_KEY[strKey], varValue) for strKey, varValue in varNumbers.items()}
 
 
 BUILT_IN: tuple[Preset, ...] = (
     Preset(
         "Standard",
         "Every setting back to the server's own defaults.",
-        {setting.key: setting.default for setting in catalog.SETTINGS if setting.key not in PERSONAL},
+        {objSetting.strKey: objSetting.strDefault for objSetting in catalog.SETTINGS if objSetting.strKey not in PERSONAL},
     ),
     Preset(
         "Relaxed",
@@ -111,49 +114,53 @@ BUILT_IN: tuple[Preset, ...] = (
 )
 
 
-def saved(folder: Path) -> list[Preset]:
-    found = []
-    for path in sorted(folder.glob("*.json")):
-        raw = read_json(path)
-        if isinstance(raw, dict) and isinstance(raw.get("settings"), dict):
-            found.append(Preset(str(raw.get("name") or path.stem), "Saved by you.", known(raw["settings"]), path))
-    return found
+def saved(pthFolder: Path) -> list[Preset]:
+    """The presets the user saved."""
+    lstFound = []
+    for pthLocation in sorted(pthFolder.glob("*.json")):
+        varRaw = read_json(pthLocation)
+        if isinstance(varRaw, dict) and isinstance(varRaw.get("settings"), dict):
+            lstFound.append(
+                Preset(str(varRaw.get("name") or pthLocation.stem), "Saved by you.", known(varRaw["settings"]), pthLocation)
+            )
+    return lstFound
 
 
-def known(values: Mapping[str, object]) -> dict[str, str]:
+def known(dicValues: Mapping[str, object]) -> dict[str, str]:
     """Keep only real settings, checked, and nothing personal to a server."""
-    result = {}
-    for key, raw in values.items():
-        setting = catalog.BY_KEY.get(str(key))
-        if setting is None or key in PERSONAL:
+    dicResult = {}
+    for strKey, varRaw in dicValues.items():
+        objSetting = catalog.BY_KEY.get(str(strKey))
+        if objSetting is None or strKey in PERSONAL:
             continue
         try:
-            result[setting.key] = catalog.to_raw(setting, catalog.to_python(setting, str(raw)))
+            dicResult[objSetting.strKey] = catalog.to_raw(objSetting, catalog.to_python(objSetting, str(varRaw)))
         except catalog.SettingError:
             continue
-    return result
+    return dicResult
 
 
-def save(folder: Path, name: str, values: Mapping[str, str]) -> Path:
-    name = name.strip()
-    stem = re.sub(r"[^\w\- ]", "", name).strip()[:60]
-    if not stem:
+def save(pthFolder: Path, strName: str, dicValues: Mapping[str, str]) -> Path:
+    """Saves a preset under a name that is safe as a file name."""
+    strName = strName.strip()
+    strStem = re.sub(r"[^\w\- ]", "", strName).strip()[:60]
+    if not strStem:
         raise ValueError("Give the preset a name.")
-    path = folder / f"{stem}.json"
-    write_json(path, {"name": name, "settings": known(values)})
-    return path
+    pthLocation = pthFolder / f"{strStem}.json"
+    write_json(pthLocation, {"name": strName, "settings": known(dicValues)})
+    return pthLocation
 
 
-def import_file(path: Path) -> dict[str, str]:
+def import_file(pthLocation: Path) -> dict[str, str]:
     """Read settings from a PalWorldSettings.ini or a preset file."""
-    if path.suffix.lower() == ".json":
-        raw = read_json(path)
-        if not isinstance(raw, dict) or not isinstance(raw.get("settings"), dict):
+    if pthLocation.suffix.lower() == ".json":
+        varRaw = read_json(pthLocation)
+        if not isinstance(varRaw, dict) or not isinstance(varRaw.get("settings"), dict):
             raise ValueError("That file is not a settings preset.")
-        values = known(raw["settings"])
+        dicValues = known(varRaw["settings"])
     else:
-        text, _ = ini.read_text(path)
-        values = known(ini.understand(text, catalog.BY_KEY).values)
-    if not values:
+        strText, _ = ini.read_text(pthLocation)
+        dicValues = known(ini.understand(strText, catalog.BY_KEY).dicValues)
+    if not dicValues:
         raise ValueError("No Palworld settings were found in that file.")
-    return values
+    return dicValues

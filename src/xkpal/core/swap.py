@@ -20,7 +20,7 @@ from .download import DownloadError
 from .layout import WINDOWS
 from .paths import PORTABLE_MARKER, is_frozen, program_folder
 
-log = logging.getLogger(__name__)
+logApp = logging.getLogger(__name__)
 
 FINISH_FLAG = "--finish-update"
 FAILED_FLAG = "--update-failed"
@@ -34,129 +34,132 @@ def can_swap() -> bool:
     """True for the built app in a folder this user may write to."""
     if not is_frozen():
         return False
-    probe = program_folder() / ".write-test"
+    pthProbe = program_folder() / ".write-test"
     try:
-        probe.touch()
-        probe.unlink()
+        pthProbe.touch()
+        pthProbe.unlink()
     except OSError:
         return False
     return True
 
 
-def unpack(package: Path, folder: Path, program: str) -> Path:
+def unpack(pthPackage: Path, pthFolder: Path, strProgram: str) -> Path:
     """Unpack an update and return the folder that holds the new program."""
-    shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True)
+    shutil.rmtree(pthFolder, ignore_errors=True)
+    pthFolder.mkdir(parents=True)
     try:
-        with zipfile.ZipFile(package) as archive:
-            if sum(item.file_size for item in archive.infolist()) > MAXIMUM:
+        with zipfile.ZipFile(pthPackage) as filArchive:
+            if sum(objItem.file_size for objItem in filArchive.infolist()) > MAXIMUM:
                 raise DownloadError("The update is far larger than it should be, so it was not used.")
-            archive.extractall(folder)
-    except (OSError, zipfile.BadZipFile, RuntimeError) as error:
-        shutil.rmtree(folder, ignore_errors=True)
-        raise DownloadError(f"The update could not be unpacked: {error}") from error
-    for place in (folder, *(item for item in folder.iterdir() if item.is_dir())):
-        if (place / program).is_file() and (place / PARTS).is_dir():
-            return place
-    shutil.rmtree(folder, ignore_errors=True)
+            filArchive.extractall(pthFolder)
+    except (OSError, zipfile.BadZipFile, RuntimeError) as excError:
+        shutil.rmtree(pthFolder, ignore_errors=True)
+        raise DownloadError(f"The update could not be unpacked: {excError}") from excError
+    for pthPlace in (pthFolder, *(pthItem for pthItem in pthFolder.iterdir() if pthItem.is_dir())):
+        if (pthPlace / strProgram).is_file() and (pthPlace / PARTS).is_dir():
+            return pthPlace
+    shutil.rmtree(pthFolder, ignore_errors=True)
     raise DownloadError("The update does not contain this app, so it was not used.")
 
 
-def _launch(program: Path, *arguments: str) -> None:
-    environment = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
-    flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP if WINDOWS else 0
+def _launch(pthProgram: Path, *strArguments: str) -> None:
+    """Starts the other copy of the app, free of this one."""
+    dicEnvironment = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
+    intFlags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP if WINDOWS else 0
     subprocess.Popen(
-        [str(program), *arguments],
-        cwd=program.parent,
-        env=environment,
+        [str(pthProgram), *strArguments],
+        cwd=pthProgram.parent,
+        env=dicEnvironment,
         close_fds=True,
-        creationflags=flags,
+        creationflags=intFlags,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
 
 
-def hand_over(new: Path, profile: str = "") -> None:
+def hand_over(pthNew: Path, strProfile: str = "") -> None:
     """Start the new copy, which waits for this one to close. Close the app right after."""
-    current = Path(sys.executable).resolve()
-    _launch(new / current.name, FINISH_FLAG, str(current.parent), str(os.getpid()), profile)
+    pthCurrent = Path(sys.executable).resolve()
+    _launch(pthNew / pthCurrent.name, FINISH_FLAG, str(pthCurrent.parent), str(os.getpid()), strProfile)
 
 
-def replace_program(new: Path, target: Path, program: str) -> None:
+def replace_program(pthNew: Path, pthTarget: Path, strProgram: str) -> None:
     """Swap the program and its parts. Anything else in the folder is left alone."""
-    names = (program, PARTS)
-    moved: list[str] = []
+    tupNames = (strProgram, PARTS)
+    lstMoved: list[str] = []
     try:
-        for name in names:
-            spare = target / (name + OLD)
-            _remove(spare)
-            _patiently(lambda name=name, spare=spare: (target / name).rename(spare))
-            moved.append(name)
-        for name in names:
-            source = new / name
-            if source.is_dir():
-                shutil.copytree(source, target / name)
+        for strName in tupNames:
+            pthSpare = pthTarget / (strName + OLD)
+            _remove(pthSpare)
+            _patiently(lambda strName=strName, pthSpare=pthSpare: (pthTarget / strName).rename(pthSpare))
+            lstMoved.append(strName)
+        for strName in tupNames:
+            pthSource = pthNew / strName
+            if pthSource.is_dir():
+                shutil.copytree(pthSource, pthTarget / strName)
             else:
-                shutil.copy2(source, target / name)
+                shutil.copy2(pthSource, pthTarget / strName)
     except OSError:
-        for name in moved:
-            _remove(target / name)
-            (target / (name + OLD)).rename(target / name)
+        for strName in lstMoved:
+            _remove(pthTarget / strName)
+            (pthTarget / (strName + OLD)).rename(pthTarget / strName)
         raise
 
 
-def _patiently(action, seconds: float = 20) -> None:
+def _patiently(varAction, dblSeconds: float = 20) -> None:
     """Virus scanners and a closing app can hold files open for a moment."""
-    deadline = time.monotonic() + seconds
+    dblDeadline = time.monotonic() + dblSeconds
     while True:
         try:
-            action()
+            varAction()
         except OSError:
-            if time.monotonic() > deadline:
+            if time.monotonic() > dblDeadline:
                 raise
             time.sleep(0.5)
         else:
             return
 
 
-def _remove(path: Path) -> None:
-    if path.is_dir():
-        shutil.rmtree(path, ignore_errors=True)
+def _remove(pthLocation: Path) -> None:
+    """Deletes a file or folder if it can."""
+    if pthLocation.is_dir():
+        shutil.rmtree(pthLocation, ignore_errors=True)
     else:
         with contextlib.suppress(OSError):
-            path.unlink()
+            pthLocation.unlink()
 
 
-def finish(target: Path, pid: int, profile: str = "") -> int:
+def finish(pthTarget: Path, intPid: int, strProfile: str = "") -> int:
     """Runs inside the new copy: wait for the old app, take its place, then open it."""
     import psutil
 
-    program = Path(sys.executable).name
-    again = ["--profile", profile] if profile else []
+    strProgram = Path(sys.executable).name
+    lstAgain = ["--profile", strProfile] if strProfile else []
     with contextlib.suppress(psutil.Error):
-        psutil.Process(pid).wait(timeout=60)
-    if not (target / program).is_file():
+        psutil.Process(intPid).wait(timeout=60)
+    if not (pthTarget / strProgram).is_file():
         return 2
     try:
-        replace_program(program_folder(), target, program)
+        replace_program(program_folder(), pthTarget, strProgram)
     except OSError:
-        log.exception("The update could not take the place of the old version")
-        _launch(target / program, FAILED_FLAG, *again)
+        logApp.exception("The update could not take the place of the old version")
+        _launch(pthTarget / strProgram, FAILED_FLAG, *lstAgain)
         return 1
-    _launch(target / program, UPDATED_FLAG, *again)
+    _launch(pthTarget / strProgram, UPDATED_FLAG, *lstAgain)
     return 0
 
 
-def tidy(downloads: Path) -> None:
+def tidy(pthDownloads: Path) -> None:
     """Remove what an update left behind. Files still in use are left for next time."""
-    folder = downloads / "update"
-    if folder.exists():
-        shutil.rmtree(folder, ignore_errors=True)
+    pthFolder = pthDownloads / "update"
+    if pthFolder.exists():
+        shutil.rmtree(pthFolder, ignore_errors=True)
     if is_frozen():
-        for name in (Path(sys.executable).name, PARTS):
-            _remove(program_folder() / (name + OLD))
+        for strName in (Path(sys.executable).name, PARTS):
+            _remove(program_folder() / (strName + OLD))
 
 
 def is_portable() -> bool:
+    """Says if the app keeps its files beside the program."""
     return is_frozen() and (program_folder() / PORTABLE_MARKER).is_file()

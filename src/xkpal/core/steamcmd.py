@@ -35,160 +35,180 @@ Line = Callable[[str], None]
 
 
 class SteamError(RuntimeError):
+    """SteamCMD did not work, in words the user can read."""
+
     pass
 
 
-def executable(folder: Path) -> Path:
-    return folder / ("steamcmd.exe" if WINDOWS else "steamcmd.sh")
+def executable(pthFolder: Path) -> Path:
+    """The program file of SteamCMD."""
+    return pthFolder / ("steamcmd.exe" if WINDOWS else "steamcmd.sh")
 
 
 class SteamCmd:
-    def __init__(self, folder: Path) -> None:
-        self.folder = folder
+    """Valve's own download tool, which installs and updates the server."""
+
+    def __init__(self, pthFolder: Path) -> None:
+        """Uses the SteamCMD in this folder."""
+        self.pthFolder = pthFolder
 
     @property
     def installed(self) -> bool:
-        return executable(self.folder).is_file()
+        """Says if SteamCMD is there."""
+        return executable(self.pthFolder).is_file()
 
-    def ensure(self, task: Task) -> None:
+    def ensure(self, objTask: Task) -> None:
+        """Downloads SteamCMD from Valve if it is not there yet."""
         if self.installed:
             return
-        task.update("Downloading SteamCMD from Valve")
-        self.folder.mkdir(parents=True, exist_ok=True)
-        package = self.folder / ("steamcmd.zip" if WINDOWS else "steamcmd_linux.tar.gz")
-        download(WINDOWS_PACKAGE if WINDOWS else LINUX_PACKAGE, package, task, limit=64 * 1024**2)
+        objTask.update("Downloading SteamCMD from Valve")
+        self.pthFolder.mkdir(parents=True, exist_ok=True)
+        pthPackage = self.pthFolder / ("steamcmd.zip" if WINDOWS else "steamcmd_linux.tar.gz")
+        download(WINDOWS_PACKAGE if WINDOWS else LINUX_PACKAGE, pthPackage, objTask, intLimit=64 * 1024**2)
         try:
             if WINDOWS:
-                with zipfile.ZipFile(package) as archive:
-                    archive.extractall(self.folder)  # noqa: S202
+                with zipfile.ZipFile(pthPackage) as filArchive:
+                    filArchive.extractall(self.pthFolder)  # noqa: S202
             else:
-                with tarfile.open(package) as archive:
-                    archive.extractall(self.folder, filter="data")
-        except (OSError, zipfile.BadZipFile, tarfile.TarError) as error:
-            raise SteamError("SteamCMD downloaded but could not be unpacked.") from error
+                with tarfile.open(pthPackage) as filArchive:
+                    filArchive.extractall(self.pthFolder, filter="data")
+        except (OSError, zipfile.BadZipFile, tarfile.TarError) as excError:
+            raise SteamError("SteamCMD downloaded but could not be unpacked.") from excError
         finally:
             with contextlib.suppress(OSError):
-                package.unlink()
+                pthPackage.unlink()
         if not self.installed:
             raise SteamError("SteamCMD could not be set up.")
 
-    def _run(self, arguments: list[str], task: Task, line: Line, idle_timeout: float = 900) -> tuple[int, list[str]]:
-        command = [str(executable(self.folder)), *arguments]
-        flags = subprocess.CREATE_NO_WINDOW if WINDOWS else 0
+    def _run(
+        self, lstArguments: list[str], objTask: Task, fncLine: Line, dblIdleTimeout: float = 900
+    ) -> tuple[int, list[str]]:
+        """Runs SteamCMD and passes on what it says. Ends it when it has been silent too long."""
+        lstCommand = [str(executable(self.pthFolder)), *lstArguments]
+        intFlags = subprocess.CREATE_NO_WINDOW if WINDOWS else 0
         try:
-            process = subprocess.Popen(
-                command,
-                cwd=self.folder,
+            prcServer = subprocess.Popen(
+                lstCommand,
+                cwd=self.pthFolder,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                creationflags=flags,
+                creationflags=intFlags,
                 start_new_session=not WINDOWS,
             )
-        except OSError as error:
-            raise SteamError(f"SteamCMD could not be started: {error.strerror or error}") from error
-        lines: list[str] = []
-        activity = threading.Event()
+        except OSError as excError:
+            raise SteamError(f"SteamCMD could not be started: {excError.strerror or excError}") from excError
+        lstLines: list[str] = []
+        objActivity = threading.Event()
 
         def read() -> None:
-            assert process.stdout is not None
-            for raw in process.stdout:
-                activity.set()
-                text = re.sub(r"\x1b\[[0-9;]*m", "", raw.decode("utf-8", errors="replace")).strip()
-                if text:
-                    lines.append(text)
-                    line(text)
+            """Reads what SteamCMD says until it ends."""
+            assert prcServer.stdout is not None
+            for varRaw in prcServer.stdout:
+                objActivity.set()
+                strText = re.sub(r"\x1b\[[0-9;]*m", "", varRaw.decode("utf-8", errors="replace")).strip()
+                if strText:
+                    lstLines.append(strText)
+                    fncLine(strText)
 
-        reader = threading.Thread(target=read, name="steamcmd-output", daemon=True)
-        reader.start()
-        idle = 0.0
+        thrReader = threading.Thread(target=read, name="steamcmd-output", daemon=True)
+        thrReader.start()
+        dblIdle = 0.0
         try:
-            while reader.is_alive():
-                reader.join(0.25)
-                task.check()
-                if activity.is_set():
-                    activity.clear()
-                    idle = 0.0
+            while thrReader.is_alive():
+                thrReader.join(0.25)
+                objTask.check()
+                if objActivity.is_set():
+                    objActivity.clear()
+                    dblIdle = 0.0
                 else:
-                    idle += 0.25
-                if idle > idle_timeout:
+                    dblIdle += 0.25
+                if dblIdle > dblIdleTimeout:
                     raise SteamError("SteamCMD stopped responding, so it was closed. Try again.")
-            return process.wait(timeout=30), lines
+            return prcServer.wait(timeout=30), lstLines
         except (Cancelled, SteamError, subprocess.TimeoutExpired):
-            _end_tree(process)
+            _end_tree(prcServer)
             raise
         finally:
-            if process.stdout is not None and not reader.is_alive():
-                process.stdout.close()
+            if prcServer.stdout is not None and not thrReader.is_alive():
+                prcServer.stdout.close()
 
-    def install(self, server: Path, task: Task, line: Line, *, validate: bool = True) -> None:
+    def install(self, pthServer: Path, objTask: Task, fncLine: Line, *, blnValidate: bool = True) -> None:
         """Install or update. Existing worlds and settings are left alone by SteamCMD."""
         if not CAN_HOST:
             raise SteamError("Palworld's server does not run on a Mac.")
-        self.ensure(task)
-        server.mkdir(parents=True, exist_ok=True)
-        layout = ServerLayout(server)
-        if not layout.installed and shutil.disk_usage(server).free < MINIMUM_FREE:
-            raise SteamError(f"The server needs about 8 GB of free space, and {server.anchor or server} has less.")
-        arguments = ["+force_install_dir", str(server), "+login", "anonymous", "+app_update", str(SERVER_APP)]
-        if validate:
-            arguments.append("validate")
-        arguments.append("+quit")
+        self.ensure(objTask)
+        pthServer.mkdir(parents=True, exist_ok=True)
+        objLayout = ServerLayout(pthServer)
+        if not objLayout.installed and shutil.disk_usage(pthServer).free < MINIMUM_FREE:
+            raise SteamError(f"The server needs about 8 GB of free space, and {pthServer.anchor or pthServer} has less.")
+        lstArguments = ["+force_install_dir", str(pthServer), "+login", "anonymous", "+app_update", str(SERVER_APP)]
+        if blnValidate:
+            lstArguments.append("validate")
+        lstArguments.append("+quit")
 
-        def follow(text: str) -> None:
-            if match := _PROGRESS.search(text):
-                stage = _WORDS.get(match[1].strip().lower(), match[1].strip().capitalize())
-                task.update(stage, min(float(match[2]), 100.0))
+        def follow(strText: str) -> None:
+            """Turns SteamCMD's progress lines into a percentage."""
+            if mchFound := _PROGRESS.search(strText):
+                strStage = _WORDS.get(mchFound[1].strip().lower(), mchFound[1].strip().capitalize())
+                objTask.update(strStage, min(float(mchFound[2]), 100.0))
             else:
-                line(text)
+                fncLine(strText)
 
-        task.update("Starting SteamCMD")
+        objTask.update("Starting SteamCMD")
         # A new SteamCMD updates itself first and can fail once while doing so.
-        problem = ""
+        strProblem = ""
         for _ in range(3):
-            code, lines = self._run(arguments, task, follow)
-            if any("Success! App" in item for item in lines) and layout.installed:
+            intCode, lstLines = self._run(lstArguments, objTask, follow)
+            if any("Success! App" in strItem for strItem in lstLines) and objLayout.installed:
                 if not WINDOWS:
                     self._share_steam_library()
                 return
-            problem = next((item for item in reversed(lines) if "error" in item.lower()), f"exit code {code}")
-            task.update("Trying again")
-            task.sleep(3)
-        raise SteamError(f"SteamCMD did not finish the install: {problem}")
+            strProblem = next(
+                (strItem for strItem in reversed(lstLines) if "error" in strItem.lower()), f"exit code {intCode}"
+            )
+            objTask.update("Trying again")
+            objTask.sleep(3)
+        raise SteamError(f"SteamCMD did not finish the install: {strProblem}")
 
     def _share_steam_library(self) -> None:
         """On Linux the server looks for Steam's library in the home folder, and does not bring its own."""
-        source, target = self.folder / "linux64" / "steamclient.so", Path.home() / ".steam" / "sdk64" / "steamclient.so"
-        if source.is_file() and not target.exists():
+        pthSource, pthTarget = (
+            self.pthFolder / "linux64" / "steamclient.so",
+            Path.home() / ".steam" / "sdk64" / "steamclient.so",
+        )
+        if pthSource.is_file() and not pthTarget.exists():
             with contextlib.suppress(OSError):
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(source, target)
+                pthTarget.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(pthSource, pthTarget)
 
-    def latest_build(self, task: Task) -> str:
+    def latest_build(self, objTask: Task) -> str:
         """Ask Steam for the newest public build number."""
-        self.ensure(task)
-        arguments = ["+login", "anonymous", "+app_info_update", "1", "+app_info_print", str(SERVER_APP), "+quit"]
+        self.ensure(objTask)
+        lstArguments = ["+login", "anonymous", "+app_info_update", "1", "+app_info_print", str(SERVER_APP), "+quit"]
         for _ in range(2):
-            _, lines = self._run(arguments, task, lambda _text: None, idle_timeout=120)
-            if build := public_build("\n".join(lines)):
-                return build
+            _, lstLines = self._run(lstArguments, objTask, lambda _strText: None, dblIdleTimeout=120)
+            if strBuild := public_build("\n".join(lstLines)):
+                return strBuild
         return ""
 
 
-def public_build(text: str) -> str:
-    match = re.search(r'"branches"\s*\{\s*"public"\s*\{[^{}]*?"buildid"\s+"(\d+)"', text)
-    return match[1] if match else ""
+def public_build(strText: str) -> str:
+    """Finds the newest public build number in SteamCMD's answer."""
+    mchFound = re.search(r'"branches"\s*\{\s*"public"\s*\{[^{}]*?"buildid"\s+"(\d+)"', strText)
+    return mchFound[1] if mchFound else ""
 
 
-def _end_tree(process: subprocess.Popen[bytes]) -> None:
+def _end_tree(prcServer: subprocess.Popen[bytes]) -> None:
+    """Ends a program and everything it started."""
     import psutil
 
     with contextlib.suppress(psutil.Error):
-        parent = psutil.Process(process.pid)
-        for child in parent.children(recursive=True):
+        prcParent = psutil.Process(prcServer.pid)
+        for prcChild in prcParent.children(recursive=True):
             with contextlib.suppress(psutil.Error):
-                child.kill()
+                prcChild.kill()
     with contextlib.suppress(OSError):
-        process.kill()
+        prcServer.kill()
     with contextlib.suppress(subprocess.TimeoutExpired):
-        process.wait(timeout=10)
+        prcServer.wait(timeout=10)

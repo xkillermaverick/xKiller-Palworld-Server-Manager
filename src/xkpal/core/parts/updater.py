@@ -28,125 +28,147 @@ LARGEST = 512 * 1024**2
 
 @dataclass(frozen=True, slots=True)
 class Release:
-    version: str
-    notes: str = ""
-    url: str = ""
-    size: int = 0
-    sha256: str = ""
+    """A version of this app that can be downloaded."""
+
+    strVersion: str
+    strNotes: str = ""
+    strUrl: str = ""
+    intSize: int = 0
+    strSha256: str = ""
     # Sent by the website. Kept, but not checked: the app has no key to check it with.
-    sign: str = ""
+    strSign: str = ""
 
 
-def version_key(version: str) -> tuple[int, ...]:
+def version_key(strVersion: str) -> tuple[int, ...]:
     """Compares as numbers, so 1.10 is newer than 1.9."""
-    numbers = re.match(r"v?(\d+(?:\.\d+)*)", version.strip())
-    parts = [int(part) for part in numbers[1].split(".")] if numbers else [0]
-    while len(parts) > 1 and parts[-1] == 0:
-        parts.pop()
-    return tuple(parts)
+    mchNumbers = re.match(r"v?(\d+(?:\.\d+)*)", strVersion.strip())
+    lstParts = [int(strPart) for strPart in mchNumbers[1].split(".")] if mchNumbers else [0]
+    while len(lstParts) > 1 and lstParts[-1] == 0:
+        lstParts.pop()
+    return tuple(lstParts)
 
 
-def is_newer(candidate: str, current: str = __version__) -> bool:
-    return version_key(candidate) > version_key(current)
+def is_newer(strCandidate: str, strCurrent: str = __version__) -> bool:
+    """Says if one version comes after another."""
+    return version_key(strCandidate) > version_key(strCurrent)
 
 
-def _package(version: str, notes: Any, url: str, size: Any, sha256: Any, sign: Any = "") -> Release:
-    digest = str(sha256 or "").strip().lower()
-    if not re.fullmatch(r"[0-9a-f]{64}", digest) or isinstance(size, bool) or not isinstance(size, int):
+def _package(strVersion: str, strNotes: Any, strUrl: str, intSize: Any, strSha256: Any, strSign: Any = "") -> Release:
+    """Checks the size and checksum of an update before anything is downloaded."""
+    strDigest = str(strSha256 or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", strDigest) or isinstance(intSize, bool) or not isinstance(intSize, int):
         raise DownloadError("The update has no usable size or checksum.")
-    if not 0 < size <= LARGEST:
+    if not 0 < intSize <= LARGEST:
         raise DownloadError("The update has an unlikely size.")
-    return Release(version, str(notes or "")[:20000], url, size, digest, str(sign or ""))
+    return Release(strVersion, str(strNotes or "")[:20000], strUrl, intSize, strDigest, str(strSign or ""))
 
 
-def from_website(raw: Any) -> Release:
-    if not isinstance(raw, dict) or not re.fullmatch(r"v?\d+(\.\d+){0,3}", str(raw.get("version", ""))):
+def from_website(varRaw: Any) -> Release:
+    """Reads the website's answer. The file name must be a plain one."""
+    if not isinstance(varRaw, dict) or not re.fullmatch(r"v?\d+(\.\d+){0,3}", str(varRaw.get("version", ""))):
         raise DownloadError("The website's answer could not be read.")
-    file = str(raw.get("file", ""))
-    if not re.fullmatch(r"\w[\w. -]*\.zip", file, re.ASCII | re.IGNORECASE):
+    strFile = str(varRaw.get("file", ""))
+    if not re.fullmatch(r"\w[\w. -]*\.zip", strFile, re.ASCII | re.IGNORECASE):
         raise DownloadError("The website named a file this app cannot use.")
-    version = str(raw["version"]).lstrip("v")
+    strVersion = str(varRaw["version"]).lstrip("v")
     return _package(
-        version, raw.get("notes"), UPDATE_FILES + quote(file), raw.get("size"), raw.get("sha256"), raw.get("sign")
+        strVersion,
+        varRaw.get("notes"),
+        UPDATE_FILES + quote(strFile),
+        varRaw.get("size"),
+        varRaw.get("sha256"),
+        varRaw.get("sign"),
     )
 
 
-def from_github(raw: Any) -> Release | None:
-    if not isinstance(raw, dict) or not raw.get("tag_name"):
+def from_github(varRaw: Any) -> Release | None:
+    """Reads GitHub's answer. Only a zip from our own releases counts."""
+    if not isinstance(varRaw, dict) or not varRaw.get("tag_name"):
         return None
-    version, notes = str(raw["tag_name"]).lstrip("v"), str(raw.get("body") or "")
-    for item in raw.get("assets") or []:
-        name, digest, url = (str(item.get(key) or "") for key in ("name", "digest", "browser_download_url"))
+    strVersion, strNotes = str(varRaw["tag_name"]).lstrip("v"), str(varRaw.get("body") or "")
+    for varItem in varRaw.get("assets") or []:
+        strName, strDigest, strUrl = (
+            str(varItem.get(strKey) or "") for strKey in ("name", "digest", "browser_download_url")
+        )
         if (
-            name.lower().endswith(".zip")
-            and digest.startswith("sha256:")
-            and url.startswith(f"{HOMEPAGE}/releases/download/")
+            strName.lower().endswith(".zip")
+            and strDigest.startswith("sha256:")
+            and strUrl.startswith(f"{HOMEPAGE}/releases/download/")
         ):
-            return _package(version, notes, url, item.get("size"), digest[7:])
+            return _package(strVersion, strNotes, strUrl, varItem.get("size"), strDigest[7:])
     # Without a checked package it can still be announced, with a link to the download page.
-    return Release(version, notes)
+    return Release(strVersion, strNotes)
 
 
 def latest_release() -> Release | None:
+    """Asks the website first and GitHub if that fails."""
     # The website offers the Windows package only.
     if not WINDOWS:
-        return from_github(fetch_json(GITHUB, headers={"Accept": "application/vnd.github+json"}))
+        return from_github(fetch_json(GITHUB, dicHeaders={"Accept": "application/vnd.github+json"}))
     try:
-        return from_website(fetch_json(UPDATE_CHECK, limit=256 * 1024, timeout=10))
+        return from_website(fetch_json(UPDATE_CHECK, intLimit=256 * 1024, dblTimeout=10))
     except DownloadError:
-        return from_github(fetch_json(GITHUB, headers={"Accept": "application/vnd.github+json"}))
+        return from_github(fetch_json(GITHUB, dicHeaders={"Accept": "application/vnd.github+json"}))
 
 
-def can_self_install(release: Release) -> bool:
-    return bool(release.url) and swap.can_swap()
+def can_self_install(objRelease: Release) -> bool:
+    """Says if this update can be installed from inside the app."""
+    return bool(objRelease.strUrl) and swap.can_swap()
 
 
-def fetch(release: Release, downloads: Path, task: Task) -> Path:
+def fetch(objRelease: Release, pthDownloads: Path, objTask: Task) -> Path:
     """Download, check and unpack. Returns the folder with the new program."""
-    if not release.url:
+    if not objRelease.strUrl:
         raise DownloadError("This version has no package the app can check, so it was not installed.")
-    package = downloads / "update.zip"
+    pthPackage = pthDownloads / "update.zip"
     try:
-        download(release.url, package, task, sha256=release.sha256, size=release.size)
-        task.update("Unpacking")
-        return swap.unpack(package, downloads / "update", Path(sys.executable).name)
+        download(objRelease.strUrl, pthPackage, objTask, strSha256=objRelease.strSha256, intSize=objRelease.intSize)
+        objTask.update("Unpacking")
+        return swap.unpack(pthPackage, pthDownloads / "update", Path(sys.executable).name)
     finally:
-        package.unlink(missing_ok=True)
+        pthPackage.unlink(missing_ok=True)
 
 
 class AppUpdates(BaseRuntime):
-    def __init__(self, engine: Engine) -> None:
-        super().__init__(engine)
-        self.release: Release | None = None
-        self.checked_at: float | None = None
-        self.problem = ""
-        self._next = 0.0
-        self._checking = threading.Lock()
+    """Looks for a new version of this app once a day. It never installs by itself."""
 
-    def tick(self, now: float) -> None:
-        if now < self._next:
+    def __init__(self, objEngine: Engine) -> None:
+        """Starts without knowing of a new version."""
+        super().__init__(objEngine)
+        self.objRelease: Release | None = None
+        self.dblCheckedAt: float | None = None
+        self.strProblem = ""
+        self._dblNext = 0.0
+        self._lckChecking = threading.Lock()
+
+    def tick(self, dblNow: float) -> None:
+        """Looks for a new version once a day."""
+        if dblNow < self._dblNext:
             return
-        self._next = now + DAY
-        self.engine.background(self.check, "app-update-check")
+        self._dblNext = dblNow + DAY
+        self.objEngine.background(self.check, "app-update-check")
 
     def check(self) -> Release | None:
         """Returns the newer version, if there is one."""
         import time
 
-        with self._checking:
+        with self._lckChecking:
             try:
-                release = latest_release()
-            except DownloadError as error:
-                self.problem = str(error)
-                return self.release
-            self.problem, self.checked_at = "", time.time()
-            if release is None or not is_newer(release.version):
-                self.release = None
-            elif release != self.release:
-                self.release = release
-                self.engine.announce_event(Kind.APP_UPDATE, f"Version {release.version} of this app is out", "", Level.INFO)
-            return self.release
+                objRelease = latest_release()
+            except DownloadError as excError:
+                self.strProblem = str(excError)
+                return self.objRelease
+            self.strProblem, self.dblCheckedAt = "", time.time()
+            if objRelease is None or not is_newer(objRelease.strVersion):
+                self.objRelease = None
+            elif objRelease != self.objRelease:
+                self.objRelease = objRelease
+                self.objEngine.announce_event(
+                    Kind.APP_UPDATE, f"Version {objRelease.strVersion} of this app is out", "", Level.INFO
+                )
+            return self.objRelease
 
 
-def create(engine: Engine) -> AppUpdates:
-    return AppUpdates(engine)
+def create(objEngine: Engine) -> AppUpdates:
+    """Makes this feature for the engine."""
+    return AppUpdates(objEngine)

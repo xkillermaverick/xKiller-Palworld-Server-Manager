@@ -17,127 +17,144 @@ SYSTEM = "Windows" if WINDOWS else "macOS" if MAC else "Linux"
 
 @dataclass(frozen=True, slots=True)
 class ServerLayout:
-    root: Path
-    windows: bool = WINDOWS
+    """Knows where everything is inside a server folder."""
+
+    pthRoot: Path
+    blnWindows: bool = WINDOWS
 
     @property
     def launcher(self) -> Path:
-        return self.root / ("PalServer.exe" if self.windows else "PalServer.sh")
+        """The program the server is started with."""
+        return self.pthRoot / ("PalServer.exe" if self.blnWindows else "PalServer.sh")
 
     @property
     def binaries(self) -> Path:
-        return self.root / "Pal" / "Binaries" / ("Win64" if self.windows else "Linux")
+        """The folder with the server's programs."""
+        return self.pthRoot / "Pal" / "Binaries" / ("Win64" if self.blnWindows else "Linux")
 
     @property
     def console_binary(self) -> Path:
-        name = "PalServer-Win64-Shipping-Cmd.exe" if self.windows else "PalServer-Linux-Shipping"
-        return self.binaries / name
+        """The server program itself, without the starter around it."""
+        strName = "PalServer-Win64-Shipping-Cmd.exe" if self.blnWindows else "PalServer-Linux-Shipping"
+        return self.binaries / strName
 
     @property
     def saved(self) -> Path:
-        return self.root / "Pal" / "Saved"
+        """The folder with everything the server writes."""
+        return self.pthRoot / "Pal" / "Saved"
 
     @property
     def config(self) -> Path:
-        return self.saved / "Config" / ("WindowsServer" if self.windows else "LinuxServer")
+        """The folder with the settings files."""
+        return self.saved / "Config" / ("WindowsServer" if self.blnWindows else "LinuxServer")
 
     @property
     def world_settings(self) -> Path:
+        """The file with the world settings."""
         return self.config / "PalWorldSettings.ini"
 
     @property
     def default_world_settings(self) -> Path:
-        return self.root / "DefaultPalWorldSettings.ini"
+        """The example file that comes with the server."""
+        return self.pthRoot / "DefaultPalWorldSettings.ini"
 
     @property
     def user_settings(self) -> Path:
+        """The file that says which world is loaded."""
         return self.config / "GameUserSettings.ini"
 
     @property
     def worlds(self) -> Path:
+        """The folder with all worlds."""
         return self.saved / "SaveGames" / "0"
 
     @property
     def ban_list(self) -> Path:
+        """The server's list of banned players."""
         return self.saved / "SaveGames" / "banlist.txt"
 
     @property
     def paks(self) -> Path:
-        return self.root / "Pal" / "Content" / "Paks"
+        """The folder for content mods."""
+        return self.pthRoot / "Pal" / "Content" / "Paks"
 
     @property
     def mods(self) -> Path:
-        return self.root / "Mods"
+        """The folder for mods from the Steam Workshop."""
+        return self.pthRoot / "Mods"
 
     @property
     def installed(self) -> bool:
+        """Says if a complete server is in the folder."""
         return self.launcher.is_file() and self.console_binary.is_file()
 
     def manifest(self) -> Path | None:
         """Steam's record of the installed build, for SteamCMD or Steam installs."""
-        name = f"appmanifest_{SERVER_APP}.acf"
-        for candidate in (self.root / "steamapps" / name, self.root.parent.parent / name):
-            if candidate.is_file():
-                return candidate
+        strName = f"appmanifest_{SERVER_APP}.acf"
+        for pthCandidate in (self.pthRoot / "steamapps" / strName, self.pthRoot.parent.parent / strName):
+            if pthCandidate.is_file():
+                return pthCandidate
         return None
 
     def installed_build(self) -> str:
-        manifest = self.manifest()
-        if manifest is None:
+        """The build number of the installed server, or nothing."""
+        pthManifest = self.manifest()
+        if pthManifest is None:
             return ""
         try:
-            text = manifest.read_text(encoding="utf-8", errors="replace")
+            strText = pthManifest.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return ""
-        match = re.search(r'"buildid"\s+"(\d+)"', text)
-        return match[1] if match else ""
+        mchFound = re.search(r'"buildid"\s+"(\d+)"', strText)
+        return mchFound[1] if mchFound else ""
 
 
 def _steam_roots() -> list[Path]:
-    roots: list[Path] = []
+    """The folders where Steam may be installed."""
+    lstRoots: list[Path] = []
     if WINDOWS:
         import winreg
 
-        for hive, key, name in (
+        for intHive, strKey, strName in (
             (winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
             (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
         ):
             try:
-                with winreg.OpenKey(hive, key) as handle:
-                    roots.append(Path(str(winreg.QueryValueEx(handle, name)[0])))
+                with winreg.OpenKey(intHive, strKey) as objHandle:
+                    lstRoots.append(Path(str(winreg.QueryValueEx(objHandle, strName)[0])))
             except OSError:
                 continue
-        roots.append(Path(r"C:\Program Files (x86)\Steam"))
+        lstRoots.append(Path(r"C:\Program Files (x86)\Steam"))
     else:
-        roots += [Path.home() / ".steam" / "steam", Path.home() / ".local" / "share" / "Steam"]
-    libraries: list[Path] = []
-    for root in roots:
-        libraries.append(root)
+        lstRoots += [Path.home() / ".steam" / "steam", Path.home() / ".local" / "share" / "Steam"]
+    lstLibraries: list[Path] = []
+    for pthRoot in lstRoots:
+        lstLibraries.append(pthRoot)
         try:
-            text = (root / "steamapps" / "libraryfolders.vdf").read_text(encoding="utf-8", errors="replace")
+            strText = (pthRoot / "steamapps" / "libraryfolders.vdf").read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        libraries += [Path(match.replace("\\\\", "\\")) for match in re.findall(r'"path"\s+"([^"]+)"', text)]
-    return libraries
+        lstLibraries += [Path(mchFound.replace("\\\\", "\\")) for mchFound in re.findall(r'"path"\s+"([^"]+)"', strText)]
+    return lstLibraries
 
 
 def find_installed_servers() -> list[Path]:
     """Look in the usual places only. Searching whole drives would be slow and rude."""
-    candidates = [library / "steamapps" / "common" / "PalServer" for library in _steam_roots()]
+    lstCandidates = [pthLibrary / "steamapps" / "common" / "PalServer" for pthLibrary in _steam_roots()]
     if WINDOWS:
-        candidates += [
+        lstCandidates += [
             Path(r"C:\steamcmd\steamapps\common\PalServer"),
             Path(r"C:\PalServer"),
             Path(r"C:\palworld"),
         ]
-    found: list[Path] = []
-    seen: set[str] = set()
-    for candidate in candidates:
+    lstFound: list[Path] = []
+    setSeen: set[str] = set()
+    for pthCandidate in lstCandidates:
         try:
-            key = str(candidate.resolve()).lower()
-            if key not in seen and ServerLayout(candidate).installed:
-                seen.add(key)
-                found.append(candidate)
+            strKey = str(pthCandidate.resolve()).lower()
+            if strKey not in setSeen and ServerLayout(pthCandidate).installed:
+                setSeen.add(strKey)
+                lstFound.append(pthCandidate)
         except OSError:
             continue
-    return found
+    return lstFound

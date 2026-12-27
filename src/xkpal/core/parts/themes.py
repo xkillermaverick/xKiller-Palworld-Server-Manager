@@ -13,54 +13,65 @@ from ..settings import WEEKDAYS
 
 
 class Themes(BaseRuntime):
-    def __init__(self, engine: Engine) -> None:
-        super().__init__(engine)
-        self._file = engine.paths.root / "theme-day.json"
-        saved = read_json(self._file)
-        saved = saved if isinstance(saved, dict) else {}
-        self.current = str(saved.get("theme") or "")
-        self._before: dict[str, str] = dict(saved.get("before") or {})
+    """Uses another preset on chosen days and puts the normal settings back afterwards."""
 
-    def tick(self, now: float) -> None:
-        if self.engine.world is None or self.engine.busy:
+    def __init__(self, objEngine: Engine) -> None:
+        """Reads which theme is on and what was there before it."""
+        super().__init__(objEngine)
+        self._pthFile = objEngine.objPaths.pthRoot / "theme-day.json"
+        dicSaved = read_json(self._pthFile)
+        dicSaved = dicSaved if isinstance(dicSaved, dict) else {}
+        self.strCurrent = str(dicSaved.get("theme") or "")
+        self._dicBefore: dict[str, str] = dict(dicSaved.get("before") or {})
+
+    def tick(self, dblNow: float) -> None:
+        """Switches when the day asks for another theme."""
+        if self.objEngine.objWorld is None or self.objEngine.busy:
             return
-        today = WEEKDAYS[datetime.fromtimestamp(now).weekday()]
-        wanted = self.engine.settings.themes.get(today, "")
-        if wanted != self.current:
-            self._switch(wanted)
+        strToday = WEEKDAYS[datetime.fromtimestamp(dblNow).weekday()]
+        strWanted = self.objEngine.settings.dicThemes.get(strToday, "")
+        if strWanted != self.strCurrent:
+            self._switch(strWanted)
 
-    def _switch(self, name: str) -> None:
-        engine = self.engine
-        assert engine.world is not None
-        values: dict[str, str] = {}
-        if name:
-            found = [item for item in (*presets.BUILT_IN, *presets.saved(engine.paths.presets)) if item.name == name]
-            if not found:
-                engine.report_problem("Theme day skipped", f"There is no preset called {name}.")
+    def _switch(self, strName: str) -> None:
+        """Switches to a theme, or back to normal when there is no name."""
+        objEngine = self.objEngine
+        assert objEngine.objWorld is not None
+        dicValues: dict[str, str] = {}
+        if strName:
+            lstFound = [
+                objItem
+                for objItem in (*presets.BUILT_IN, *presets.saved(objEngine.objPaths.presets))
+                if objItem.strName == strName
+            ]
+            if not lstFound:
+                objEngine.report_problem("Theme day skipped", f"There is no preset called {strName}.")
             else:
-                values = dict(found[0].values)
-        normal = {**engine.world.raw(), **self._before}
-        before = {
-            key: normal[key]
-            for key, value in values.items()
-            if key in normal and not catalog.same(catalog.BY_KEY[key], normal[key], value)
+                dicValues = dict(lstFound[0].dicValues)
+        dicNormal = {**objEngine.objWorld.raw(), **self._dicBefore}
+        dicBefore = {
+            strKey: dicNormal[strKey]
+            for strKey, strValue in dicValues.items()
+            if strKey in dicNormal and not catalog.same(catalog.BY_KEY[strKey], dicNormal[strKey], strValue)
         }
         try:
-            changes = {**self._before, **{key: values[key] for key in before}}
-            now = engine.change_world_settings(changes) if changes else True
+            dicChanges = {**self._dicBefore, **{strKey: dicValues[strKey] for strKey in dicBefore}}
+            blnNow = objEngine.change_world_settings(dicChanges) if dicChanges else True
         except (Busy, *PROBLEMS):
             return
-        self.current, self._before = name, before
-        write_json(self._file, {"theme": name, "before": before})
-        if changes:
-            title = f"Theme day: {name}" if name else "Theme day over"
-            engine.announce_event(Kind.NOTE, title, "" if now else "The settings change at the next restart.")
+        self.strCurrent, self._dicBefore = strName, dicBefore
+        write_json(self._pthFile, {"theme": strName, "before": dicBefore})
+        if dicChanges:
+            strTitle = f"Theme day: {strName}" if strName else "Theme day over"
+            objEngine.announce_event(Kind.NOTE, strTitle, "" if blnNow else "The settings change at the next restart.")
 
     def stop(self) -> None:
+        """Goes back to normal when the feature is switched off."""
         # Turned off, not just closing the app.
-        if self.current and not self.engine.settings.features.get("theme_days"):
+        if self.strCurrent and not self.objEngine.settings.dicFeatures.get("theme_days"):
             self._switch("")
 
 
-def create(engine: Engine) -> Themes:
-    return Themes(engine)
+def create(objEngine: Engine) -> Themes:
+    """Makes this feature for the engine."""
+    return Themes(objEngine)

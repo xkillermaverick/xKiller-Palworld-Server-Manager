@@ -16,261 +16,307 @@ from .widgets import Group, Line, Panel, Switch, button, label
 class NoWheel:
     """Scrolling the page must never change a value the pointer happens to be over."""
 
-    def wheelEvent(self, event: Any) -> None:
+    def wheelEvent(self, evtQt: Any) -> None:
+        """Lets the wheel scroll the page unless this field was clicked first."""
         if self.hasFocus():  # type: ignore[attr-defined]
-            super().wheelEvent(event)  # type: ignore[misc]
+            super().wheelEvent(evtQt)  # type: ignore[misc]
         else:
-            event.ignore()
+            evtQt.ignore()
 
 
 class Number(NoWheel, QSpinBox):
+    """A field for a whole number."""
+
     pass
 
 
 class Decimal(NoWheel, QDoubleSpinBox):
-    def textFromValue(self, value: float) -> str:
-        text = super().textFromValue(value)
-        point = self.locale().decimalPoint()
-        return text.rstrip("0").rstrip(point) if point in text else text
+    """A field for a decimal number."""
+
+    def textFromValue(self, dblValue: float) -> str:
+        """Shows 1.5 and 2 instead of 1.50 and 2.00."""
+        strText = super().textFromValue(dblValue)
+        strPoint = self.locale().decimalPoint()
+        return strText.rstrip("0").rstrip(strPoint) if strPoint in strText else strText
 
 
 class Choice(NoWheel, QComboBox):
+    """A drop-down list."""
+
     pass
 
 
 class Form(Group):
     """A group whose rows save themselves."""
 
-    def __init__(self, bridge: Bridge, title: str = "", text: str = "", *, plain: bool = False) -> None:
-        super().__init__(title, text, plain=plain)
-        self.bridge = bridge
+    def __init__(self, objBridge: Bridge, strTitle: str = "", strText: str = "", *, blnPlain: bool = False) -> None:
+        """Starts an empty group whose fields save by themselves."""
+        super().__init__(strTitle, strText, blnPlain=blnPlain)
+        self.objBridge = objBridge
 
-    def _set(self, target: Any, name: str, value: Any, after: Callable[[Any], None] | None) -> None:
-        if getattr(target, name) == value:
+    def _set(self, objTarget: Any, strName: str, varValue: Any, fncAfter: Callable[[Any], None] | None) -> None:
+        """Keeps a changed setting and saves it."""
+        if getattr(objTarget, strName) == varValue:
             return
-        setattr(target, name, value)
-        self.bridge.save_soon()
-        if after is not None:
-            after(value)
+        setattr(objTarget, strName, varValue)
+        self.objBridge.save_soon()
+        if fncAfter is not None:
+            fncAfter(varValue)
 
-    def switch(self, title: str, text: str, target: Any, name: str, after: Callable[[Any], None] | None = None) -> Switch:
-        item = Switch(title, bool(getattr(target, name)))
-        item.toggled.connect(lambda on: self._set(target, name, on, after))
-        self.add(Line(title, text, item))
-        return item
+    def switch(
+        self, strTitle: str, strText: str, objTarget: Any, strName: str, fncAfter: Callable[[Any], None] | None = None
+    ) -> Switch:
+        """Adds a switch for one setting."""
+        chkItem = Switch(strTitle, bool(getattr(objTarget, strName)))
+        chkItem.toggled.connect(lambda blnOn: self._set(objTarget, strName, blnOn, fncAfter))
+        self.add(Line(strTitle, strText, chkItem))
+        return chkItem
 
-    def number(self, title: str, text: str, target: Any, name: str, unit: str = "", *, zero: str = "") -> Number | Decimal:
-        low, high = LIMITS[(type(target), name)]
-        value = getattr(target, name)
-        item: Number | Decimal
-        if isinstance(value, float):
-            item = Decimal()
-            item.setDecimals(1)
-            item.setSingleStep(0.5)
-            item.setRange(low, high)
+    def number(
+        self, strTitle: str, strText: str, objTarget: Any, strName: str, strUnit: str = "", *, strZero: str = ""
+    ) -> Number | Decimal:
+        """Adds a number field for one setting, with the limits of that setting."""
+        dblLow, dblHigh = LIMITS[(type(objTarget), strName)]
+        varValue = getattr(objTarget, strName)
+        numItem: Number | Decimal
+        if isinstance(varValue, float):
+            numItem = Decimal()
+            numItem.setDecimals(1)
+            numItem.setSingleStep(0.5)
+            numItem.setRange(dblLow, dblHigh)
         else:
-            item = Number()
-            item.setRange(int(low), int(high))
-        if unit:
-            item.setSuffix(f" {unit}")
-        if zero:
-            item.setSpecialValueText(zero)
-        item.setValue(value)
-        item.setFixedWidth(172)
-        item.setKeyboardTracking(False)
-        item.valueChanged.connect(lambda new: self._set(target, name, new, None))
-        self.add(Line(title, text, item))
-        return item
+            numItem = Number()
+            numItem.setRange(int(dblLow), int(dblHigh))
+        if strUnit:
+            numItem.setSuffix(f" {strUnit}")
+        if strZero:
+            numItem.setSpecialValueText(strZero)
+        numItem.setValue(varValue)
+        numItem.setFixedWidth(172)
+        numItem.setKeyboardTracking(False)
+        numItem.valueChanged.connect(lambda varNew: self._set(objTarget, strName, varNew, None))
+        self.add(Line(strTitle, strText, numItem))
+        return numItem
 
     def text(
-        self, title: str, text: str, target: Any, name: str, hint: str = "", *, wide: bool = False, limit: int = 500
+        self,
+        strTitle: str,
+        strText: str,
+        objTarget: Any,
+        strName: str,
+        strHint: str = "",
+        *,
+        blnWide: bool = False,
+        intLimit: int = 500,
     ) -> QLineEdit:
-        item = QLineEdit(str(getattr(target, name)))
-        item.setPlaceholderText(hint)
-        item.setMaxLength(limit)
-        item.editingFinished.connect(lambda: self._set(target, name, item.text().strip(), None))
-        if not wide:
-            item.setFixedWidth(270)
-        self.add(Line(title, text, item, stacked=wide))
-        return item
+        """Adds a text field for one setting."""
+        txtItem = QLineEdit(str(getattr(objTarget, strName)))
+        txtItem.setPlaceholderText(strHint)
+        txtItem.setMaxLength(intLimit)
+        txtItem.editingFinished.connect(lambda: self._set(objTarget, strName, txtItem.text().strip(), None))
+        if not blnWide:
+            txtItem.setFixedWidth(270)
+        self.add(Line(strTitle, strText, txtItem, blnStacked=blnWide))
+        return txtItem
 
     def choice(
         self,
-        title: str,
-        text: str,
-        target: Any,
-        name: str,
-        options: Sequence[tuple[str, str]],
-        after: Callable[[Any], None] | None = None,
+        strTitle: str,
+        strText: str,
+        objTarget: Any,
+        strName: str,
+        lstOptions: Sequence[tuple[str, str]],
+        fncAfter: Callable[[Any], None] | None = None,
     ) -> Choice:
-        item = Choice()
-        for value, words in options:
-            item.addItem(words, value)
-        item.setCurrentIndex(max(0, item.findData(getattr(target, name))))
-        item.setMinimumWidth(200)
-        item.currentIndexChanged.connect(lambda _index: self._set(target, name, item.currentData(), after))
-        self.add(Line(title, text, item))
-        return item
+        """Adds a drop-down list for one setting."""
+        cboItem = Choice()
+        for strValue, strWords in lstOptions:
+            cboItem.addItem(strWords, strValue)
+        cboItem.setCurrentIndex(max(0, cboItem.findData(getattr(objTarget, strName))))
+        cboItem.setMinimumWidth(200)
+        cboItem.currentIndexChanged.connect(lambda _intIndex: self._set(objTarget, strName, cboItem.currentData(), fncAfter))
+        self.add(Line(strTitle, strText, cboItem))
+        return cboItem
 
-    def secret(self, title: str, text: str, name: str, hint: str = "") -> QLineEdit:
+    def secret(self, strTitle: str, strText: str, strName: str, strHint: str = "") -> QLineEdit:
         """Never shows a saved secret again. It can only be replaced or removed."""
-        secrets = self.bridge.engine.secrets
-        box = QWidget()
-        layout = QHBoxLayout(box)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
-        item = QLineEdit()
-        item.setEchoMode(QLineEdit.EchoMode.Password)
-        item.setMaxLength(1000)
-        item.setAccessibleName(title)
-        save, remove = button("Save"), button("Remove")
+        objSecrets = self.objBridge.objEngine.objSecrets
+        wgtBox = QWidget()
+        layMain = QHBoxLayout(wgtBox)
+        layMain.setContentsMargins(0, 0, 0, 0)
+        layMain.setSpacing(8)
+        txtItem = QLineEdit()
+        txtItem.setEchoMode(QLineEdit.EchoMode.Password)
+        txtItem.setMaxLength(1000)
+        txtItem.setAccessibleName(strTitle)
+        btnSave, btnRemove = button("Save"), button("Remove")
 
         def show() -> None:
-            saved = secrets.has(name)
-            item.setPlaceholderText("Saved. Paste a new one to replace it." if saved else hint)
-            remove.setVisible(saved)
-            save.setEnabled(bool(item.text().strip()))
+            """Shows whether something is saved, but never what."""
+            blnSaved = objSecrets.has(strName)
+            txtItem.setPlaceholderText("Saved. Paste a new one to replace it." if blnSaved else strHint)
+            btnRemove.setVisible(blnSaved)
+            btnSave.setEnabled(bool(txtItem.text().strip()))
 
-        def store(value: str) -> None:
-            if not self.bridge.attempt(lambda: secrets.set(name, value)):
+        def store(strValue: str) -> None:
+            """Keeps the new value, or removes it when it is empty."""
+            if not self.objBridge.attempt(lambda: objSecrets.set(strName, strValue)):
                 return
-            item.clear()
-            self.bridge.save_soon()
+            txtItem.clear()
+            self.objBridge.save_soon()
             show()
 
-        item.textChanged.connect(lambda _text: save.setEnabled(bool(item.text().strip())))
-        item.returnPressed.connect(lambda: store(item.text().strip()) if item.text().strip() else None)
-        save.clicked.connect(lambda: store(item.text().strip()))
-        remove.clicked.connect(lambda: store(""))
-        layout.addWidget(item, 1)
-        layout.addWidget(save)
-        layout.addWidget(remove)
+        txtItem.textChanged.connect(lambda _strText: btnSave.setEnabled(bool(txtItem.text().strip())))
+        txtItem.returnPressed.connect(lambda: store(txtItem.text().strip()) if txtItem.text().strip() else None)
+        btnSave.clicked.connect(lambda: store(txtItem.text().strip()))
+        btnRemove.clicked.connect(lambda: store(""))
+        layMain.addWidget(txtItem, 1)
+        layMain.addWidget(btnSave)
+        layMain.addWidget(btnRemove)
         show()
-        self.add(Line(title, text, box, stacked=True))
-        return item
+        self.add(Line(strTitle, strText, wgtBox, blnStacked=True))
+        return txtItem
 
-    def folder(self, title: str, text: str, shown: str, pick: Callable[[str], None], action: str = "Change") -> QLineEdit:
-        box = QWidget()
-        layout = QHBoxLayout(box)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
-        item = QLineEdit(shown)
-        item.setReadOnly(True)
-        item.setAccessibleName(title)
+    def folder(
+        self, strTitle: str, strText: str, strShown: str, fncPick: Callable[[str], None], strAction: str = "Change"
+    ) -> QLineEdit:
+        """Adds a folder with a button to choose another."""
+        wgtBox = QWidget()
+        layMain = QHBoxLayout(wgtBox)
+        layMain.setContentsMargins(0, 0, 0, 0)
+        layMain.setSpacing(8)
+        txtItem = QLineEdit(strShown)
+        txtItem.setReadOnly(True)
+        txtItem.setAccessibleName(strTitle)
 
         def choose() -> None:
-            folder = QFileDialog.getExistingDirectory(self.window(), title, item.text())
-            if folder:
-                item.setText(folder)
-                pick(folder)
+            """Asks for a folder and shows it."""
+            strFolder = QFileDialog.getExistingDirectory(self.window(), strTitle, txtItem.text())
+            if strFolder:
+                txtItem.setText(strFolder)
+                fncPick(strFolder)
 
-        layout.addWidget(item, 1)
-        layout.addWidget(button(action, choose))
-        self.add(Line(title, text, box, stacked=True))
-        return item
+        layMain.addWidget(txtItem, 1)
+        layMain.addWidget(button(strAction, choose))
+        self.add(Line(strTitle, strText, wgtBox, blnStacked=True))
+        return txtItem
 
 
 class Fold(Panel):
     """Something that can be on or off: its switch, and its choices only while it is on."""
 
-    def __init__(self, bridge: Bridge, title: str, text: str, on: bool, changed: Callable[[bool], None]) -> None:
+    def __init__(
+        self, objBridge: Bridge, strTitle: str, strText: str, blnOn: bool, fncChanged: Callable[[bool], None]
+    ) -> None:
+        """Starts a group that opens when its switch is on."""
         super().__init__()
-        self.power = Switch(title, on)
-        self.power.setAccessibleDescription(text)
-        head = Line(title, text, self.power)
-        head.name.setProperty("role", "fold")
-        self.add(head)
-        self.inside = Form(bridge, plain=True)
-        self.inside.setVisible(on)
-        self.add(self.inside, joined=True)
+        self.chkPower = Switch(strTitle, blnOn)
+        self.chkPower.setAccessibleDescription(strText)
+        wgtHead = Line(strTitle, strText, self.chkPower)
+        wgtHead.lblName.setProperty("role", "fold")
+        self.add(wgtHead)
+        self.pnlInside = Form(objBridge, blnPlain=True)
+        self.pnlInside.setVisible(blnOn)
+        self.add(self.pnlInside, blnJoined=True)
 
-        def flip(now: bool) -> None:
-            changed(now)
-            self.inside.setVisible(now)
-            bridge.save_soon()
+        def flip(blnNow: bool) -> None:
+            """Opens or closes the group and passes on the choice."""
+            fncChanged(blnNow)
+            self.pnlInside.setVisible(blnNow)
+            objBridge.save_soon()
 
-        self.power.toggled.connect(flip)
+        self.chkPower.toggled.connect(flip)
 
 
 class FeatureForm(Fold):
     """An optional part of the app."""
 
     def __init__(
-        self, bridge: Bridge, feature_id: str, after: Callable[[bool], None] | None = None, title: str = ""
+        self, objBridge: Bridge, strFeatureId: str, fncAfter: Callable[[bool], None] | None = None, strTitle: str = ""
     ) -> None:
+        """Starts the group for one feature, with the words from the list of features."""
         from ..core.features import BY_ID
 
-        feature = BY_ID[feature_id]
-        features = bridge.engine.settings.features
+        objFeature = BY_ID[strFeatureId]
+        dicFeatures = objBridge.objEngine.settings.dicFeatures
 
-        def flip(on: bool) -> None:
-            features[feature_id] = on
-            if after is not None:
-                after(on)
+        def flip(blnOn: bool) -> None:
+            """Turns the feature on or off."""
+            dicFeatures[strFeatureId] = blnOn
+            if fncAfter is not None:
+                fncAfter(blnOn)
 
-        super().__init__(bridge, title or feature.title, feature.help, bool(features.get(feature_id)), flip)
+        super().__init__(
+            objBridge, strTitle or objFeature.strTitle, objFeature.strHelp, bool(dicFeatures.get(strFeatureId)), flip
+        )
 
 
 class Steps(Group):
     """Things to do in order."""
 
-    def __init__(self, title: str, steps: Sequence[str]) -> None:
-        super().__init__(title)
-        for number, words in enumerate(steps, 1):
-            count = label(str(number), "reading", wrap=False)
-            count.setFixedWidth(22)
-            self.add_row(count, label(words), spacing=10, joined=False).setStretch(1, 1)
+    def __init__(self, strTitle: str, lstSteps: Sequence[str]) -> None:
+        """Shows numbered steps."""
+        super().__init__(strTitle)
+        for intNumber, strWords in enumerate(lstSteps, 1):
+            lblCount = label(str(intNumber), "reading", blnWrap=False)
+            lblCount.setFixedWidth(22)
+            self.add_row(lblCount, label(strWords), intSpacing=10, blnJoined=False).setStretch(1, 1)
 
 
 class Lines(QWidget):
     """An editable list, one item to a row."""
 
-    def __init__(self, items: Sequence[str], hint: str, changed: Callable[[list[str]], None], add: str) -> None:
+    def __init__(self, lstItems: Sequence[str], strHint: str, fncChanged: Callable[[list[str]], None], strAdd: str) -> None:
+        """Starts a list of text fields that can grow and shrink."""
         super().__init__()
-        self._hint = hint
-        self._changed = changed
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(6)
-        self._rows = QVBoxLayout()
-        self._rows.setSpacing(6)
-        outer.addLayout(self._rows)
-        self._fields: list[QLineEdit] = []
-        for item in items:
-            self._add(item)
-        more = button(add, lambda: self._add("").setFocus())
-        line = QHBoxLayout()
-        line.addWidget(more)
-        line.addStretch(1)
-        outer.addLayout(line)
+        self._strHint = strHint
+        self._fncChanged = fncChanged
+        layOuter = QVBoxLayout(self)
+        layOuter.setContentsMargins(0, 0, 0, 0)
+        layOuter.setSpacing(6)
+        self._layRows = QVBoxLayout()
+        self._layRows.setSpacing(6)
+        layOuter.addLayout(self._layRows)
+        self._lstFields: list[QLineEdit] = []
+        for strItem in lstItems:
+            self._add(strItem)
+        btnMore = button(strAdd, lambda: self._add("").setFocus())
+        layLine = QHBoxLayout()
+        layLine.addWidget(btnMore)
+        layLine.addStretch(1)
+        layOuter.addLayout(layLine)
 
-    def _add(self, text: str) -> QLineEdit:
-        box = QWidget()
-        layout = QHBoxLayout(box)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
-        field = QLineEdit(text)
-        field.setPlaceholderText(self._hint)
-        field.setAccessibleName(self._hint)
-        field.setMaxLength(300)
-        field.editingFinished.connect(self._tell)
+    def _add(self, strText: str) -> QLineEdit:
+        """Adds one field with a button to remove it."""
+        wgtBox = QWidget()
+        layMain = QHBoxLayout(wgtBox)
+        layMain.setContentsMargins(0, 0, 0, 0)
+        layMain.setSpacing(8)
+        txtField = QLineEdit(strText)
+        txtField.setPlaceholderText(self._strHint)
+        txtField.setAccessibleName(self._strHint)
+        txtField.setMaxLength(300)
+        txtField.editingFinished.connect(self._tell)
 
         def remove() -> None:
-            self._fields.remove(field)
-            box.setParent(None)
-            box.deleteLater()
+            """Removes this field."""
+            self._lstFields.remove(txtField)
+            wgtBox.setParent(None)
+            wgtBox.deleteLater()
             self._tell()
 
-        layout.addWidget(field, 1)
-        layout.addWidget(button("Remove", remove))
-        self._rows.addWidget(box)
-        self._fields.append(field)
-        return field
+        layMain.addWidget(txtField, 1)
+        layMain.addWidget(button("Remove", remove))
+        self._layRows.addWidget(wgtBox)
+        self._lstFields.append(txtField)
+        return txtField
 
     def _tell(self) -> None:
-        self._changed([text for field in self._fields if (text := field.text().strip())])
+        """Passes on every line that is not empty."""
+        self._fncChanged([strText for txtField in self._lstFields if (strText := txtField.text().strip())])
 
 
-def to_time(text: str) -> QTime:
-    value = QTime.fromString(text, "HH:mm")
-    return value if value.isValid() else QTime(4, 0)
+def to_time(strText: str) -> QTime:
+    """Turns a text such as 04:00 into a time for the field."""
+    dtmValue = QTime.fromString(strText, "HH:mm")
+    return dtmValue if dtmValue.isValid() else QTime(4, 0)

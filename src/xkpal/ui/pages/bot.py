@@ -23,52 +23,56 @@ STEPS = (
 
 
 class Bot(Page):
-    def __init__(self, window: Window) -> None:
+    """The page for the Discord bot."""
+
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the page."""
         super().__init__("Discord bot")
-        self.window_, self.engine, self.bridge = window, window.engine, window.bridge
-        form = FeatureForm(self.bridge, "discord_bot", lambda _on: self.refresh(), "Run the bot")
-        inside, options = form.inside, self.engine.settings.bot
-        self.state = label("")
-        inside.add(self.state)
-        inside.secret("Bot token", "", "discord_bot_token")
-        inside.text("Discord server ID", "Commands appear only in this server.", options, "server_id", limit=20)
-        inside.text(
+        self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
+        pnlForm = FeatureForm(self.objBridge, "discord_bot", lambda _blnOn: self.refresh(), "Run the bot")
+        pnlInside, objOptions = pnlForm.pnlInside, self.objEngine.settings.objBot
+        self.lblState = label("")
+        pnlInside.add(self.lblState)
+        pnlInside.secret("Bot token", "", "discord_bot_token")
+        pnlInside.text("Discord server ID", "Commands appear only in this server.", objOptions, "strServerId", intLimit=20)
+        pnlInside.text(
             "Role that may control the server",
             "Start, stop, restart, save, back up and send messages.",
-            options,
-            "control_role_id",
-            limit=20,
+            objOptions,
+            "strControlRoleId",
+            intLimit=20,
         )
-        inside.switch(
-            "Anyone can check on the server", "Lets everyone use /status and /players.", options, "anyone_can_view"
+        pnlInside.switch(
+            "Anyone can check on the server", "Lets everyone use /status and /players.", objOptions, "blnAnyoneCanView"
         )
-        inside.add(label("After you turn the bot off, its memory is freed the next time the app opens.", "soft"))
-        self.add(form)
+        pnlInside.add(label("After you turn the bot off, its memory is freed the next time the app opens.", "soft"))
+        self.add(pnlForm)
 
-        steps = Steps("Set it up once", STEPS)
-        steps.add_row(
+        pnlSteps = Steps("Set it up once", STEPS)
+        pnlSteps.add_row(
             button(
                 "Open the Discord developer page",
                 lambda: QDesktopServices.openUrl(QUrl("https://discord.com/developers/applications")),
             ),
             1,
-            joined=False,
+            blnJoined=False,
         )
-        self.add(steps)
+        self.add(pnlSteps)
         self.finish()
 
     def refresh(self) -> None:
-        bot = self.engine.features.get("discord_bot")
-        if bot is None:
-            words, role = "Starting.", "soft"
-        elif bot.problem:
-            words, role = bot.problem, "bad"
-        elif bot.connected:
-            words, role = "Connected to Discord.", "good"
+        """Shows if the bot is connected."""
+        objBot = self.objEngine.objFeatures.get("discord_bot")
+        if objBot is None:
+            strWords, strRole = "Starting.", "soft"
+        elif objBot.strProblem:
+            strWords, strRole = objBot.strProblem, "bad"
+        elif objBot.blnConnected:
+            strWords, strRole = "Connected to Discord.", "good"
         else:
-            words, role = "Connecting to Discord.", "soft"
-        self.state.setText(words)
-        set_role(self.state, role)
+            strWords, strRole = "Connecting to Discord.", "soft"
+        self.lblState.setText(strWords)
+        set_role(self.lblState, strRole)
 
 
 create = Bot

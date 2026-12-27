@@ -11,47 +11,60 @@ from typing import TYPE_CHECKING, Any, Protocol
 if TYPE_CHECKING:
     from .engine import Engine
 
-log = logging.getLogger(__name__)
+logApp = logging.getLogger(__name__)
 
 
 class Runtime(Protocol):
-    def start(self) -> None: ...
+    """What every feature can do. The engine only knows these four."""
 
-    def tick(self, now: float) -> None: ...
+    def start(self) -> None:
+        """Called when the feature is switched on."""
 
-    def reload(self) -> None: ...
+    def tick(self, dblNow: float) -> None:
+        """Called every few seconds with the current time."""
 
-    def stop(self) -> None: ...
+    def reload(self) -> None:
+        """Called after the settings changed."""
+
+    def stop(self) -> None:
+        """Called when the feature is switched off or the app closes."""
 
 
 class BaseRuntime:
     """Shared do-nothing defaults."""
 
-    def __init__(self, engine: Engine) -> None:
-        self.engine = engine
+    def __init__(self, objEngine: Engine) -> None:
+        """Remembers the engine this feature works for."""
+        self.objEngine = objEngine
 
     def start(self) -> None:
+        """Does nothing unless a feature needs it."""
         return
 
-    def tick(self, now: float) -> None:
+    def tick(self, dblNow: float) -> None:
+        """Does nothing unless a feature needs it."""
         return
 
     def reload(self) -> None:
+        """Does nothing unless a feature needs it."""
         return
 
     def stop(self) -> None:
+        """Does nothing unless a feature needs it."""
         return
 
 
 @dataclass(frozen=True, slots=True)
 class Feature:
-    id: str
-    title: str
-    help: str
-    module: str
-    recommended: bool = False
+    """One feature the user can switch on, and the module that holds it."""
+
+    strId: str
+    strTitle: str
+    strHelp: str
+    strModule: str
+    blnRecommended: bool = False
     # Needs the server's files or its process, so it cannot work on a server somewhere else.
-    here: bool = False
+    blnHere: bool = False
 
 
 FEATURES: tuple[Feature, ...] = (
@@ -61,29 +74,29 @@ FEATURES: tuple[Feature, ...] = (
         "Brings the server back if it closes unexpectedly or stops answering.",
         "crash",
         True,
-        here=True,
+        blnHere=True,
     ),
     Feature(
-        "backups", "Scheduled backups", "Copies your world on a timer and checks every copy.", "backups", True, here=True
+        "backups", "Scheduled backups", "Copies your world on a timer and checks every copy.", "backups", True, blnHere=True
     ),
     Feature(
         "scheduled_restart",
         "Scheduled restarts",
         "Restarts at set times, with a countdown in the game.",
         "restart",
-        here=True,
+        blnHere=True,
     ),
     Feature(
         "server_updates",
         "Palworld updates",
         "Asks Steam for a newer server, then warns players, saves and updates.",
         "updates",
-        here=True,
+        blnHere=True,
     ),
-    Feature("memory_guard", "Memory limit", "Restarts the server when it uses too much memory.", "memory", here=True),
-    Feature("save_watch", "Save check", "Tells you if the world stops being saved.", "savewatch", here=True),
+    Feature("memory_guard", "Memory limit", "Restarts the server when it uses too much memory.", "memory", blnHere=True),
+    Feature("save_watch", "Save check", "Tells you if the world stops being saved.", "savewatch", blnHere=True),
     Feature(
-        "sleep", "Sleep when empty", "Closes an empty server and wakes it when someone tries to join.", "sleep", here=True
+        "sleep", "Sleep when empty", "Closes an empty server and wakes it when someone tries to join.", "sleep", blnHere=True
     ),
     Feature(
         "messages",
@@ -96,12 +109,12 @@ FEATURES: tuple[Feature, ...] = (
         "Theme days",
         "Uses a different preset on the days you choose, then puts yours back.",
         "themes",
-        here=True,
+        blnHere=True,
     ),
     Feature("guests", "Invited players only", "Removes anyone who is not on your list.", "guests"),
     Feature("player_log", "Player history", "Remembers who has played, and for how long.", "playerlog"),
     Feature("world_map", "Live map", "Shows where players and bases are.", ""),
-    Feature("mods", "Mods", "Shows installed mods and switches Workshop mods on or off.", "", here=True),
+    Feature("mods", "Mods", "Shows installed mods and switches Workshop mods on or off.", "", blnHere=True),
     Feature("notifications", "Alerts", "Sends messages to Discord, email, ntfy or a web address.", "notify"),
     Feature("discord_bot", "Discord bot", "Lets your Discord server check and control the game server.", "bot"),
     Feature(
@@ -109,7 +122,7 @@ FEATURES: tuple[Feature, ...] = (
         "Remote control",
         "Lets your xKiller Clan account look after this server from the website.",
         "remote",
-        here=True,
+        blnHere=True,
     ),
     Feature(
         "app_updates",
@@ -119,58 +132,67 @@ FEATURES: tuple[Feature, ...] = (
     ),
 )
 
-BY_ID: Mapping[str, Feature] = {feature.id: feature for feature in FEATURES}
+BY_ID: Mapping[str, Feature] = {objFeature.strId: objFeature for objFeature in FEATURES}
 
 
 class FeatureHost:
-    def __init__(self, engine: Engine) -> None:
-        self._engine = engine
-        self._running: dict[str, Runtime] = {}
+    """Loads the features that are on and leaves the others out of memory."""
 
-    def get(self, feature_id: str) -> Any | None:
-        return self._running.get(feature_id)
+    def __init__(self, objEngine: Engine) -> None:
+        """Starts with nothing loaded."""
+        self._objEngine = objEngine
+        self._dicRunning: dict[str, Runtime] = {}
+
+    def get(self, strFeatureId: str) -> Any | None:
+        """A running feature, or None when it is off."""
+        return self._dicRunning.get(strFeatureId)
 
     def sync(self) -> None:
         """Start what is on, stop what is off, and tell the rest that settings changed."""
-        wanted = self._engine.settings.features
-        for feature in FEATURES:
-            if not feature.module:
+        dicWanted = self._objEngine.settings.dicFeatures
+        for objFeature in FEATURES:
+            if not objFeature.strModule:
                 continue
-            running = self._running.get(feature.id)
-            on = bool(wanted.get(feature.id)) and not (feature.here and self._engine.distant)
-            if on and running is None:
-                self._start(feature)
-            elif not on and running is not None:
-                self._stop(feature.id)
-            elif running is not None:
-                self._guard(feature.id, running.reload)
+            objRunning = self._dicRunning.get(objFeature.strId)
+            blnOn = bool(dicWanted.get(objFeature.strId)) and not (objFeature.blnHere and self._objEngine.distant)
+            if blnOn and objRunning is None:
+                self._start(objFeature)
+            elif not blnOn and objRunning is not None:
+                self._stop(objFeature.strId)
+            elif objRunning is not None:
+                self._guard(objFeature.strId, objRunning.reload)
 
-    def _start(self, feature: Feature) -> None:
+    def _start(self, objFeature: Feature) -> None:
+        """Loads and starts a feature. A failure is reported and leaves the rest running."""
         try:
-            module = importlib.import_module(f"{__package__}.parts.{feature.module}")
-            runtime: Runtime = module.create(self._engine)
-            runtime.start()
-        except Exception as error:
-            log.exception("Could not start %s", feature.id)
-            self._engine.report_problem(f"{feature.title} could not start", str(error))
+            objModule = importlib.import_module(f"{__package__}.parts.{objFeature.strModule}")
+            objRuntime: Runtime = objModule.create(self._objEngine)
+            objRuntime.start()
+        except Exception as excError:
+            logApp.exception("Could not start %s", objFeature.strId)
+            self._objEngine.report_problem(f"{objFeature.strTitle} could not start", str(excError))
             return
-        self._running[feature.id] = runtime
+        self._dicRunning[objFeature.strId] = objRuntime
 
-    def _stop(self, feature_id: str) -> None:
-        runtime = self._running.pop(feature_id, None)
-        if runtime is not None:
-            self._guard(feature_id, runtime.stop)
+    def _stop(self, strFeatureId: str) -> None:
+        """Stops a feature and lets go of it."""
+        objRuntime = self._dicRunning.pop(strFeatureId, None)
+        if objRuntime is not None:
+            self._guard(strFeatureId, objRuntime.stop)
 
-    def _guard(self, feature_id: str, call: Any, *arguments: Any) -> None:
+    def _guard(self, strFeatureId: str, objCall: Any, *tupArguments: Any) -> None:
+        """Calls a feature so that its mistake cannot stop the engine."""
         try:
-            call(*arguments)
+            objCall(*tupArguments)
         except Exception:
-            log.exception("%s failed", feature_id)
+            logApp.exception("%s failed", strFeatureId)
 
-    def tick(self, now: float) -> None:
-        for feature_id, runtime in list(self._running.items()):
-            self._guard(feature_id, runtime.tick, now)
+    def tick(self, dblNow: float) -> None:
+        """Gives every running feature its turn."""
+        for strFeatureId, objRuntime in list(self._dicRunning.items()):
+            self._guard(strFeatureId, objRuntime.tick, dblNow)
 
     def stop_all(self) -> None:
-        for feature_id in list(self._running):
-            self._stop(feature_id)
+        """Stops every feature."""
+        for strFeatureId in list(self._dicRunning):
+            self._stop(strFeatureId)

@@ -17,6 +17,8 @@ from . import ini
 
 
 class Type(StrEnum):
+    """The kinds of value the settings file can hold."""
+
     BOOL = "bool"
     INT = "int"
     RATE = "rate"
@@ -29,17 +31,19 @@ class Type(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Setting:
-    key: str
-    type: Type
-    default: str
-    group: str
-    label: str
-    help: str = ""
-    minimum: float | None = None
-    maximum: float | None = None
-    choices: tuple[tuple[str, str], ...] = ()
-    unit: str = ""
-    documented: bool = True
+    """One setting of the game, with its limits and its words on the screen."""
+
+    strKey: str
+    enmType: Type
+    strDefault: str
+    strGroup: str
+    strLabel: str
+    strHelp: str = ""
+    dblMinimum: float | None = None
+    dblMaximum: float | None = None
+    tupChoices: tuple[tuple[str, str], ...] = ()
+    strUnit: str = ""
+    blnDocumented: bool = True
 
 
 GROUPS: tuple[tuple[str, str], ...] = (
@@ -63,13 +67,17 @@ B, N, R, T, S, C = Type.BOOL, Type.INT, Type.RATE, Type.TEXT, Type.SECRET, Type.
 ONE = "1.000000"
 
 
-def _rate(key: str, group: str, label: str, text: str = "", **extra: object) -> Setting:
-    options: dict[str, object] = {"minimum": 0.0, "maximum": 1000.0, "unit": "x", **extra}
-    return Setting(key, R, str(options.pop("default", ONE)), group, label, text, **options)  # type: ignore[arg-type]
+def _rate(strKey: str, strGroup: str, strLabel: str, strText: str = "", **varExtra: object) -> Setting:
+    """Describes a setting that is a multiplier or another decimal number."""
+    dicOptions: dict[str, object] = {"dblMinimum": 0.0, "dblMaximum": 1000.0, "strUnit": "x", **varExtra}
+    return Setting(strKey, R, str(dicOptions.pop("strDefault", ONE)), strGroup, strLabel, strText, **dicOptions)  # type: ignore[arg-type]
 
 
-def _flag(key: str, group: str, label: str, default: bool, text: str = "", documented: bool = True) -> Setting:
-    return Setting(key, B, str(default), group, label, text, documented=documented)
+def _flag(
+    strKey: str, strGroup: str, strLabel: str, blnDefault: bool, strText: str = "", blnDocumented: bool = True
+) -> Setting:
+    """Describes a setting that is on or off."""
+    return Setting(strKey, B, str(blnDefault), strGroup, strLabel, strText, blnDocumented=blnDocumented)
 
 
 SETTINGS: tuple[Setting, ...] = (
@@ -110,8 +118,8 @@ SETTINGS: tuple[Setting, ...] = (
         "",
         1,
         86400,
-        unit="seconds",
-        documented=False,
+        strUnit="seconds",
+        blnDocumented=False,
     ),
     # Players and chat
     _flag("bShowPlayerList", "players", "Player list in the pause menu", False),
@@ -142,14 +150,14 @@ SETTINGS: tuple[Setting, ...] = (
     _flag("bEnableFastTravelOnlyBaseCamp", "players", "Fast travel between bases only", False),
     _flag("bIsStartLocationSelectByMap", "players", "Let new players pick where they start", False),
     _flag("bExistPlayerAfterLogout", "players", "Players sleep in place after logging out", False),
-    _flag("bEnableNonLoginPenalty", "players", "Penalty for not logging in", True, documented=False),
+    _flag("bEnableNonLoginPenalty", "players", "Penalty for not logging in", True, blnDocumented=False),
     _flag("bAllowEnhanceStat_Health", "players", "Allow stat points in health", True),
     _flag("bAllowEnhanceStat_Attack", "players", "Allow stat points in attack", True),
     _flag("bAllowEnhanceStat_Stamina", "players", "Allow stat points in stamina", True),
     _flag("bAllowEnhanceStat_Weight", "players", "Allow stat points in carry weight", True),
     _flag("bAllowEnhanceStat_WorkSpeed", "players", "Allow stat points in work speed", True),
     _flag("bEnableAimAssistPad", "players", "Aim assist on controllers", True),
-    _flag("bEnableAimAssistKeyboard", "players", "Aim assist on keyboard", False, documented=False),
+    _flag("bEnableAimAssistKeyboard", "players", "Aim assist on keyboard", False, blnDocumented=False),
     # World
     Setting(
         "Difficulty",
@@ -157,13 +165,13 @@ SETTINGS: tuple[Setting, ...] = (
         "None",
         "world",
         "Difficulty",
-        choices=(("None", "Custom (use the values below)"), ("Casual", "Casual"), ("Normal", "Normal"), ("Hard", "Hard")),
-        documented=False,
+        tupChoices=(("None", "Custom (use the values below)"), ("Casual", "Casual"), ("Normal", "Normal"), ("Hard", "Hard")),
+        blnDocumented=False,
     ),
     _rate("DayTimeSpeedRate", "world", "Day speed", "Higher makes days pass sooner."),
     _rate("NightTimeSpeedRate", "world", "Night speed", "Higher makes nights pass sooner."),
     _rate("ExpRate", "world", "Experience gained"),
-    _rate("WorkSpeedRate", "world", "Work speed", documented=False),
+    _rate("WorkSpeedRate", "world", "Work speed", blnDocumented=False),
     _rate("CollectionDropRate", "world", "Items from gathering"),
     _rate("CollectionObjectHpRate", "world", "Health of trees and rocks"),
     _rate(
@@ -175,8 +183,8 @@ SETTINGS: tuple[Setting, ...] = (
         "world",
         "Fishing difficulty",
         "From 0.1 (easiest) to 1.0.",
-        minimum=0.1,
-        maximum=1.0,
+        dblMinimum=0.1,
+        dblMaximum=1.0,
     ),
     Setting(
         "SupplyDropSpan",
@@ -187,18 +195,18 @@ SETTINGS: tuple[Setting, ...] = (
         "Also covers meteorites.",
         0,
         100000,
-        unit="minutes",
+        strUnit="minutes",
     ),
     _flag("bEnableInvaderEnemy", "world", "Raids on bases", True),
     _flag("bAllowEnemyCampSpawnNearBaseCamp", "world", "Enemy camps can appear near bases", False),
-    _flag("EnablePredatorBossPal", "world", "Predator boss Pals", True, documented=False),
+    _flag("EnablePredatorBossPal", "world", "Predator boss Pals", True, blnDocumented=False),
     Setting(
         "RandomizerType",
         C,
         "None",
         "world",
         "Random Pal locations",
-        choices=(("None", "Off"), ("Region", "Shuffled by region"), ("All", "Fully random")),
+        tupChoices=(("None", "Off"), ("Region", "Shuffled by region"), ("All", "Fully random")),
     ),
     Setting("RandomizerSeed", T, '""', "world", "Random seed", "Used only when random Pal locations are on."),
     _flag(
@@ -227,7 +235,7 @@ SETTINGS: tuple[Setting, ...] = (
         "Other eggs take time too.",
         0,
         10000,
-        unit="hours",
+        strUnit="hours",
     ),
     _rate("PalDamageRateAttack", "pals", "Damage Pals deal"),
     _rate("PalDamageRateDefense", "pals", "Damage Pals take"),
@@ -250,7 +258,7 @@ SETTINGS: tuple[Setting, ...] = (
         "Blocked technologies",
         "Technology IDs separated by commas, for example GrapplingGun, GuildChest.",
     ),
-    Setting("DropItemMaxNum", N, "3000", "items", "Most dropped items in the world", "", 0, 1000000, documented=False),
+    Setting("DropItemMaxNum", N, "3000", "items", "Most dropped items in the world", "", 0, 1000000, blnDocumented=False),
     Setting(
         "DropItemAliveMaxHours",
         R,
@@ -260,8 +268,8 @@ SETTINGS: tuple[Setting, ...] = (
         "",
         0,
         100000,
-        unit="hours",
-        documented=False,
+        strUnit="hours",
+        blnDocumented=False,
     ),
     Setting(
         "PhysicsActiveDropItemMaxNum",
@@ -306,9 +314,9 @@ SETTINGS: tuple[Setting, ...] = (
         "",
         0,
         10000000,
-        documented=False,
+        blnDocumented=False,
     ),
-    _rate("BuildObjectHpRate", "bases", "Building health", documented=False),
+    _rate("BuildObjectHpRate", "bases", "Building health", blnDocumented=False),
     _rate("BuildObjectDamageRate", "bases", "Damage to buildings"),
     _rate("BuildObjectDeteriorationDamageRate", "bases", "How fast buildings decay"),
     _flag("bBuildAreaLimit", "bases", "Block building near fast travel points", False),
@@ -321,7 +329,9 @@ SETTINGS: tuple[Setting, ...] = (
     _flag("bEnableBuildingPlayerUIdDisplay", "bases", "Show who built each structure", False),
     # Guilds
     Setting("GuildPlayerMaxNum", N, "20", "guilds", "Most players in a guild", "", 1, 1000),
-    Setting("GuildRejoinCooldownMinutes", N, "0", "guilds", "Wait before rejoining a guild", "", 0, 1000000, unit="minutes"),
+    Setting(
+        "GuildRejoinCooldownMinutes", N, "0", "guilds", "Wait before rejoining a guild", "", 0, 1000000, strUnit="minutes"
+    ),
     _flag(
         "bAutoResetGuildNoOnlinePlayers",
         "guilds",
@@ -338,7 +348,7 @@ SETTINGS: tuple[Setting, ...] = (
         "Used only when deleting inactive guilds' bases is on.",
         0,
         1000000,
-        unit="hours",
+        strUnit="hours",
     ),
     Setting(
         "AutoTransferMasterThresholdDays",
@@ -349,8 +359,8 @@ SETTINGS: tuple[Setting, ...] = (
         "",
         0,
         100000,
-        unit="days",
-        documented=False,
+        strUnit="days",
+        blnDocumented=False,
     ),
     # Death
     Setting(
@@ -359,7 +369,7 @@ SETTINGS: tuple[Setting, ...] = (
         "Item",
         "death",
         "What players drop",
-        choices=(
+        tupChoices=(
             ("None", "Nothing"),
             ("Item", "Items, but not equipment"),
             ("ItemAndEquipment", "Items and equipment"),
@@ -369,7 +379,7 @@ SETTINGS: tuple[Setting, ...] = (
     _flag("bPalLost", "death", "Lose Pals forever on death", False),
     _flag("bHardcore", "death", "Hardcore", False, "Players cannot respawn after they die."),
     _flag("bCharacterRecreateInHardcore", "death", "Allow a new character after a hardcore death", False),
-    Setting("BlockRespawnTime", R, "5.000000", "death", "Wait before respawning", "", 0, 100000, unit="seconds"),
+    Setting("BlockRespawnTime", R, "5.000000", "death", "Wait before respawning", "", 0, 100000, strUnit="seconds"),
     Setting(
         "RespawnPenaltyDurationThreshold",
         R,
@@ -379,14 +389,14 @@ SETTINGS: tuple[Setting, ...] = (
         "Dying again within this time makes the next respawn take longer.",
         0,
         1000000,
-        unit="seconds",
+        strUnit="seconds",
     ),
-    _rate("RespawnPenaltyTimeScale", "death", "Longer respawn after a quick death", default="2.000000"),
+    _rate("RespawnPenaltyTimeScale", "death", "Longer respawn after a quick death", strDefault="2.000000"),
     # PvP
     _flag("bIsPvP", "pvp", "PvP", False, "PvP needs this and the next two settings turned on."),
     _flag("bEnablePlayerToPlayerDamage", "pvp", "Players can hurt each other", False),
     _flag("bEnableDefenseOtherGuildPlayer", "pvp", "Bases defend against other guilds", False),
-    _flag("bEnableFriendlyFire", "pvp", "Friendly fire", False, documented=False),
+    _flag("bEnableFriendlyFire", "pvp", "Friendly fire", False, blnDocumented=False),
     _flag("bCanPickupOtherGuildDeathPenaltyDrop", "pvp", "Pick up what other guilds drop on death", False),
     _flag("bAdditionalDropItemWhenPlayerKillingInPvPMode", "pvp", "Drop a special item when a player is killed", False),
     Setting(
@@ -437,8 +447,8 @@ SETTINGS: tuple[Setting, ...] = (
         "Only needed for typed commands on the Console page. Pocketpair plans to remove it.",
     ),
     Setting("RCONPort", N, "25575", "network", "RCON port", "", 1, 65535),
-    Setting("LogFormatType", C, "Text", "network", "Log format", choices=(("Text", "Text"), ("Json", "JSON"))),
-    Setting("Region", T, '""', "network", "Region", documented=False),
+    Setting("LogFormatType", C, "Text", "network", "Log format", tupChoices=(("Text", "Text"), ("Json", "JSON"))),
+    Setting("Region", T, '""', "network", "Region", blnDocumented=False),
     # Advanced
     Setting(
         "ServerReplicatePawnCullDistance",
@@ -449,7 +459,7 @@ SETTINGS: tuple[Setting, ...] = (
         "From 5000 to 15000. Lower values can help a busy server.",
         5000,
         15000,
-        unit="cm",
+        strUnit="cm",
     ),
     Setting(
         "ItemContainerForceMarkDirtyInterval",
@@ -460,21 +470,21 @@ SETTINGS: tuple[Setting, ...] = (
         "",
         0,
         100000,
-        unit="seconds",
+        strUnit="seconds",
     ),
-    Setting("CoopPlayerMaxNum", N, "4", "advanced", "Most co-op players", "", 1, 1000, documented=False),
-    _flag("bIsMultiplay", "advanced", "Multiplayer", False, documented=False),
-    _flag("bUseAuth", "advanced", "Check player accounts", True, documented=False),
+    Setting("CoopPlayerMaxNum", N, "4", "advanced", "Most co-op players", "", 1, 1000, blnDocumented=False),
+    _flag("bIsMultiplay", "advanced", "Multiplayer", False, blnDocumented=False),
+    _flag("bUseAuth", "advanced", "Check player accounts", True, blnDocumented=False),
     Setting(
         "BanListURL",
         T,
         '"https://b.palworldgame.com/api/banlist.txt"',
         "advanced",
         "Shared ban list address",
-        documented=False,
+        blnDocumented=False,
     ),
-    _flag("bActiveUNKO", "advanced", "Pal droppings", False, documented=False),
-    Setting("DropItemMaxNum_UNKO", N, "100", "advanced", "Most Pal droppings", "", 0, 1000000, documented=False),
+    _flag("bActiveUNKO", "advanced", "Pal droppings", False, blnDocumented=False),
+    Setting("DropItemMaxNum_UNKO", N, "100", "advanced", "Most Pal droppings", "", 0, 1000000, blnDocumented=False),
     Setting(
         "BuildingNameDisplayCacheTTLSeconds",
         N,
@@ -484,8 +494,8 @@ SETTINGS: tuple[Setting, ...] = (
         "",
         0,
         1000000,
-        unit="seconds",
-        documented=False,
+        strUnit="seconds",
+        blnDocumented=False,
     ),
     Setting(
         "PlayerDataPalStorageUpdateCheckTickInterval",
@@ -496,8 +506,8 @@ SETTINGS: tuple[Setting, ...] = (
         "",
         0,
         100000,
-        unit="seconds",
-        documented=False,
+        strUnit="seconds",
+        blnDocumented=False,
     ),
     Setting(
         "AutoTransferMasterCheckIntervalSeconds",
@@ -508,8 +518,8 @@ SETTINGS: tuple[Setting, ...] = (
         "",
         0,
         10000000,
-        unit="seconds",
-        documented=False,
+        strUnit="seconds",
+        blnDocumented=False,
     ),
     Setting(
         "MaxProductionReservationNum",
@@ -520,90 +530,95 @@ SETTINGS: tuple[Setting, ...] = (
         "",
         0,
         1000000,
-        documented=False,
+        blnDocumented=False,
     ),
-    Setting("MaxGuildsPerFrame", N, "10", "advanced", "Guilds processed at a time", "", 1, 100000, documented=False),
+    Setting("MaxGuildsPerFrame", N, "10", "advanced", "Guilds processed at a time", "", 1, 100000, blnDocumented=False),
 )
 
-BY_KEY: Mapping[str, Setting] = {setting.key: setting for setting in SETTINGS}
+BY_KEY: Mapping[str, Setting] = {objSetting.strKey: objSetting for objSetting in SETTINGS}
 
-SECRET_KEYS = frozenset(setting.key for setting in SETTINGS if setting.type is Type.SECRET)
+SECRET_KEYS = frozenset(objSetting.strKey for objSetting in SETTINGS if objSetting.enmType is Type.SECRET)
 
 
 class SettingError(ValueError):
+    """A value the game would not accept."""
+
     pass
 
 
-def to_python(setting: Setting, raw: str) -> bool | int | float | str | list[str]:
+def to_python(objSetting: Setting, strRaw: str) -> bool | int | float | str | list[str]:
     """Turn a raw value into something a control can show. Unusable values give the default."""
-    raw = raw.strip()
-    if setting.type is Type.BOOL:
-        return raw.lower() in ("true", "1")
-    if setting.type in (Type.INT, Type.RATE):
+    strRaw = strRaw.strip()
+    if objSetting.enmType is Type.BOOL:
+        return strRaw.lower() in ("true", "1")
+    if objSetting.enmType in (Type.INT, Type.RATE):
         try:
-            number = float(raw)
-            if not math.isfinite(number):
+            dblNumber = float(strRaw)
+            if not math.isfinite(dblNumber):
                 raise ValueError
         except ValueError:
-            number = float(setting.default)
-        return round(number) if setting.type is Type.INT else number
-    if setting.type in (Type.PLATFORMS, Type.LIST):
-        inner = raw[1:-1] if raw.startswith("(") and raw.endswith(")") else raw
-        return [name for part in inner.split(",") if (name := ini.unquote(part))]
-    return ini.unquote(raw)
+            dblNumber = float(objSetting.strDefault)
+        return round(dblNumber) if objSetting.enmType is Type.INT else dblNumber
+    if objSetting.enmType in (Type.PLATFORMS, Type.LIST):
+        strInner = strRaw[1:-1] if strRaw.startswith("(") and strRaw.endswith(")") else strRaw
+        return [strName for strPart in strInner.split(",") if (strName := ini.unquote(strPart))]
+    return ini.unquote(strRaw)
 
 
-def to_raw(setting: Setting, value: object) -> str:
+def to_raw(objSetting: Setting, varValue: object) -> str:
     """Check a value and write it the way the game expects."""
-    if setting.type is Type.BOOL:
-        return "True" if value else "False"
-    if setting.type in (Type.INT, Type.RATE):
-        number = float(value)  # type: ignore[arg-type]
-        if not math.isfinite(number):
-            raise SettingError(f"{setting.label} needs a number.")
-        if setting.minimum is not None and number < setting.minimum:
-            raise SettingError(f"{setting.label} cannot be lower than {setting.minimum:g}.")
-        if setting.maximum is not None and number > setting.maximum:
-            raise SettingError(f"{setting.label} cannot be higher than {setting.maximum:g}.")
-        return str(round(number)) if setting.type is Type.INT else f"{number:.6f}"
-    if setting.type is Type.CHOICE:
+    if objSetting.enmType is Type.BOOL:
+        return "True" if varValue else "False"
+    if objSetting.enmType in (Type.INT, Type.RATE):
+        dblNumber = float(varValue)  # type: ignore[arg-type]
+        if not math.isfinite(dblNumber):
+            raise SettingError(f"{objSetting.strLabel} needs a number.")
+        if objSetting.dblMinimum is not None and dblNumber < objSetting.dblMinimum:
+            raise SettingError(f"{objSetting.strLabel} cannot be lower than {objSetting.dblMinimum:g}.")
+        if objSetting.dblMaximum is not None and dblNumber > objSetting.dblMaximum:
+            raise SettingError(f"{objSetting.strLabel} cannot be higher than {objSetting.dblMaximum:g}.")
+        return str(round(dblNumber)) if objSetting.enmType is Type.INT else f"{dblNumber:.6f}"
+    if objSetting.enmType is Type.CHOICE:
         # The game may add choices before this list learns them, so an unknown one is kept.
-        text = str(value)
-        if not text.replace("_", "").isalnum():
-            raise SettingError(f"{setting.label} has an unusable value.")
-        return text
-    if setting.type is Type.PLATFORMS:
-        names = [str(name) for name in value]  # type: ignore[attr-defined]
-        if not names:
+        strText = str(varValue)
+        if not strText.replace("_", "").isalnum():
+            raise SettingError(f"{objSetting.strLabel} has an unusable value.")
+        return strText
+    if objSetting.enmType is Type.PLATFORMS:
+        lstNames = [str(strName) for strName in varValue]  # type: ignore[attr-defined]
+        if not lstNames:
             raise SettingError("Choose at least one platform that can join.")
-        return "(" + ",".join(names) + ")"
-    if setting.type is Type.LIST:
-        names = [str(name).strip() for name in value if str(name).strip()]  # type: ignore[attr-defined]
-        for name in names:
-            if not name.replace("_", "").isalnum():
-                raise SettingError(f"{name!r} is not a technology ID.")
-        return "(" + ",".join(f'"{name}"' for name in names) + ")" if names else ""
+        return "(" + ",".join(lstNames) + ")"
+    if objSetting.enmType is Type.LIST:
+        lstNames = [str(strName).strip() for strName in varValue if str(strName).strip()]  # type: ignore[attr-defined]
+        for strName in lstNames:
+            if not strName.replace("_", "").isalnum():
+                raise SettingError(f"{strName!r} is not a technology ID.")
+        return "(" + ",".join(f'"{strName}"' for strName in lstNames) + ")" if lstNames else ""
     try:
-        return ini.quote(str(value))
-    except ini.IniError as error:
-        raise SettingError(f"{setting.label}: {error}") from error
+        return ini.quote(str(varValue))
+    except ini.IniError as excError:
+        raise SettingError(f"{objSetting.strLabel}: {excError}") from excError
 
 
-def unknown(values: Mapping[str, str]) -> list[Setting]:
+def unknown(dicValues: Mapping[str, str]) -> list[Setting]:
     """Settings a newer server has and this list does not, so an update never hides them."""
-    found = []
-    for key, raw in values.items():
-        if key in BY_KEY:
+    lstFound = []
+    for strKey, strRaw in dicValues.items():
+        if strKey in BY_KEY:
             continue
-        kind = T if raw.startswith('"') else B if raw.lower() in ("true", "false") else C
-        if kind is C:
+        enmKind = T if strRaw.startswith('"') else B if strRaw.lower() in ("true", "false") else C
+        if enmKind is C:
             with contextlib.suppress(ValueError):
-                kind = R if "." in raw and math.isfinite(float(raw)) else N if math.isfinite(float(raw)) else C
-        if kind is C and not raw.replace("_", "").isalnum():
+                enmKind = R if "." in strRaw and math.isfinite(float(strRaw)) else N if math.isfinite(float(strRaw)) else C
+        if enmKind is C and not strRaw.replace("_", "").isalnum():
             continue
-        found.append(Setting(key, kind, raw, "advanced", key, "New in this version of the server.", documented=False))
-    return found
+        lstFound.append(
+            Setting(strKey, enmKind, strRaw, "advanced", strKey, "New in this version of the server.", blnDocumented=False)
+        )
+    return lstFound
 
 
-def same(setting: Setting, left: str, right: str) -> bool:
-    return to_python(setting, left) == to_python(setting, right)
+def same(objSetting: Setting, strLeft: str, strRight: str) -> bool:
+    """Says if two texts mean the same value, for example 1 and 1.000000."""
+    return to_python(objSetting, strLeft) == to_python(objSetting, strRight)

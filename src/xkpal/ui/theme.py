@@ -25,6 +25,8 @@ DISPLAY = ".AppleSystemUIFont" if MAC else "Inter Display"
 
 @dataclass(frozen=True, slots=True)
 class Palette:
+    """Every color of one look, light or dark."""
+
     dark: bool
     window: str
     side: str
@@ -125,9 +127,9 @@ SYSTEM = {
     "black": ("#3A3A3C", "#48484A"),
 }
 
-current: Palette = DARK
+objCurrent: Palette = DARK
 # Larger buttons and rows, for fingers.
-touch = False
+blnTouch = False
 
 # A capsule is as high as its words, plus 12 for the edges. Its corner is half of that.
 SIZES = {"pill": 18, "round": 15, "spin": 20, "tick": 16, "tick_row": 26, "menu": 6}
@@ -257,124 +259,145 @@ QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::su
 
 
 def load_fonts() -> None:
-    for path in sorted(asset("fonts").glob("*.ttf")):
-        QFontDatabase.addApplicationFont(str(path))
+    """Loads the letters that come with the app."""
+    for pthLocation in sorted(asset("fonts").glob("*.ttf")):
+        QFontDatabase.addApplicationFont(str(pthLocation))
 
 
-def display_font(pixels: float, weight: QFont.Weight = QFont.Weight.Bold) -> QFont:
-    font = QFont(DISPLAY)
-    font.setPixelSize(round(pixels))
-    font.setWeight(weight)
-    font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 98.5)
-    return font
+def display_font(dblPixels: float, objWeight: QFont.Weight = QFont.Weight.Bold) -> QFont:
+    """Letters for titles."""
+    fntText = QFont(DISPLAY)
+    fntText.setPixelSize(round(dblPixels))
+    fntText.setWeight(objWeight)
+    fntText.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 98.5)
+    return fntText
 
 
-def body_font(pixels: float, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
-    font = QFont(BODY)
-    font.setPixelSize(round(pixels))
-    font.setWeight(weight)
-    return font
+def body_font(dblPixels: float, objWeight: QFont.Weight = QFont.Weight.Normal) -> QFont:
+    """Letters for text."""
+    fntText = QFont(BODY)
+    fntText.setPixelSize(round(dblPixels))
+    fntText.setWeight(objWeight)
+    return fntText
 
 
-def color(name: str, alpha: int = 255) -> QColor:
+def color(strName: str, intAlpha: int = 255) -> QColor:
     """A color of the palette, or one of Apple's system colors."""
-    shade = SYSTEM[name][current.dark] if name in SYSTEM else getattr(current, name) if hasattr(current, name) else name
-    value = QColor(shade)
-    value.setAlpha(alpha)
-    return value
+    strShade = (
+        SYSTEM[strName][objCurrent.dark]
+        if strName in SYSTEM
+        else getattr(objCurrent, strName)
+        if hasattr(objCurrent, strName)
+        else strName
+    )
+    clrValue = QColor(strShade)
+    clrValue.setAlpha(intAlpha)
+    return clrValue
 
 
 def calm() -> bool:
     """True when the computer is set to show less movement."""
-    hints = QApplication.styleHints()
+    objHints = QApplication.styleHints()
     try:
-        return hints.accessibility().motionPreference() == Qt.MotionPreference.ReducedMotion
+        return objHints.accessibility().motionPreference() == Qt.MotionPreference.ReducedMotion
     except AttributeError:
         return False
 
 
 @lru_cache(maxsize=96)
-def _drawn(name: str, shade: str, pixels: int) -> QPixmap:
-    drawing = asset("icons", f"{name}.svg").read_bytes().replace(b"currentColor", shade.encode())
-    picture = QPixmap(pixels, pixels)
-    picture.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(picture)
-    QSvgRenderer(QByteArray(drawing)).render(painter, QRectF(0, 0, pixels, pixels))
-    painter.end()
-    return picture
+def _drawn(strName: str, strShade: str, intPixels: int) -> QPixmap:
+    """Draws an icon from its file in one color."""
+    bytDrawing = asset("icons", f"{strName}.svg").read_bytes().replace(b"currentColor", strShade.encode())
+    pixPicture = QPixmap(intPixels, intPixels)
+    pixPicture.fill(Qt.GlobalColor.transparent)
+    pntCanvas = QPainter(pixPicture)
+    QSvgRenderer(QByteArray(bytDrawing)).render(pntCanvas, QRectF(0, 0, intPixels, intPixels))
+    pntCanvas.end()
+    return pixPicture
 
 
-def icon(name: str, shade: str, size: int, ratio: float = 1.0) -> QPixmap:
+def icon(strName: str, strShade: str, intSize: int, dblRatio: float = 1.0) -> QPixmap:
     """A Lucide icon in one of the theme's colors, sharp at any screen size."""
-    picture = QPixmap(_drawn(name, color(shade).name(), round(size * ratio)))
-    picture.setDevicePixelRatio(ratio)
-    return picture
+    pixPicture = QPixmap(_drawn(strName, color(strShade).name(), round(intSize * dblRatio)))
+    pixPicture.setDevicePixelRatio(dblRatio)
+    return pixPicture
 
 
-def draw_tile(painter: QPainter, box: QRectF, name: str, shade: str) -> None:
+def draw_tile(pntCanvas: QPainter, recBox: QRectF, strName: str, strShade: str) -> None:
     """A white icon on a small colored square, as in the Mac's settings."""
-    base = color(shade)
-    painter.save()
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    fill = QLinearGradient(box.topLeft(), box.bottomLeft())
-    fill.setColorAt(0, base.lighter(112))
-    fill.setColorAt(1, base.darker(112))
-    painter.setPen(QPen(QColor(255, 255, 255, 38), 1))
-    painter.setBrush(fill)
-    corner = box.width() * 0.27
-    painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), corner, corner)
-    size = round(box.width() * 0.62)
-    picture = icon(name, "#FFFFFF", size, painter.device().devicePixelRatioF())
-    painter.drawPixmap(box.center() - QRectF(0, 0, size, size).center(), picture)
-    painter.restore()
+    clrBase = color(strShade)
+    pntCanvas.save()
+    pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
+    brsFill = QLinearGradient(recBox.topLeft(), recBox.bottomLeft())
+    brsFill.setColorAt(0, clrBase.lighter(112))
+    brsFill.setColorAt(1, clrBase.darker(112))
+    pntCanvas.setPen(QPen(QColor(255, 255, 255, 38), 1))
+    pntCanvas.setBrush(brsFill)
+    dblCorner = recBox.width() * 0.27
+    pntCanvas.drawRoundedRect(recBox.adjusted(0.5, 0.5, -0.5, -0.5), dblCorner, dblCorner)
+    intSize = round(recBox.width() * 0.62)
+    pixPicture = icon(strName, "#FFFFFF", intSize, pntCanvas.device().devicePixelRatioF())
+    pntCanvas.drawPixmap(recBox.center() - QRectF(0, 0, intSize, intSize).center(), pixPicture)
+    pntCanvas.restore()
 
 
-def contrast(first: QColor, second: QColor) -> float:
-    def light(shade: QColor) -> float:
-        parts = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in shade.getRgbF()[:3]]
-        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+def contrast(clrFirst: QColor, clrSecond: QColor) -> float:
+    """How well two colors can be told apart. Text needs at least 4.5."""
 
-    high, low = sorted((light(first), light(second)), reverse=True)
-    return (high + 0.05) / (low + 0.05)
+    def light(clrShade: QColor) -> float:
+        """How light a color looks to the eye."""
+        lstParts = [
+            varValue / 12.92 if varValue <= 0.04045 else ((varValue + 0.055) / 1.055) ** 2.4
+            for varValue in clrShade.getRgbF()[:3]
+        ]
+        return 0.2126 * lstParts[0] + 0.7152 * lstParts[1] + 0.0722 * lstParts[2]
+
+    dblHigh, dblLow = sorted((light(clrFirst), light(clrSecond)), reverse=True)
+    return (dblHigh + 0.05) / (dblLow + 0.05)
 
 
-def _with_accent(base: Palette, accent: str) -> Palette:
+def _with_accent(objBase: Palette, strAccent: str) -> Palette:
     """Any color works. As text it is made lighter or darker until it can be read on a card."""
-    shade = QColor(ACCENTS[accent][1] if accent in ACCENTS else accent)
-    if accent == "blue" or not shade.isValid():
-        return base
-    on = max((QColor("#1D1D1F"), QColor("#FFFFFF")), key=lambda one: contrast(one, shade))
-    ink, panel = QColor(shade), QColor(base.panel)
+    clrShade = QColor(ACCENTS[strAccent][1] if strAccent in ACCENTS else strAccent)
+    if strAccent == "blue" or not clrShade.isValid():
+        return objBase
+    clrOn = max((QColor("#1D1D1F"), QColor("#FFFFFF")), key=lambda clrOne: contrast(clrOne, clrShade))
+    clrInk, clrPanel = QColor(clrShade), QColor(objBase.panel)
     for _ in range(45):
-        if contrast(ink, panel) >= 5:
+        if contrast(clrInk, clrPanel) >= 5:
             break
-        hue, strength, light, _alpha = ink.getHslF()
-        light = light + 0.02 if base.dark else light - 0.02
-        ink = QColor.fromHslF(max(0.0, hue), strength, min(1.0, max(0.0, light)))
+        dblHue, dblStrength, dblLight, _dblAlpha = clrInk.getHslF()
+        dblLight = dblLight + 0.02 if objBase.dark else dblLight - 0.02
+        clrInk = QColor.fromHslF(max(0.0, dblHue), dblStrength, min(1.0, max(0.0, dblLight)))
     return replace(
-        base,
-        accent=shade.name(),
-        accent_hover=(shade.lighter(115) if base.dark else shade.darker(112)).name(),
-        on_accent=on.name(),
-        ink=ink.name(),
+        objBase,
+        accent=clrShade.name(),
+        accent_hover=(clrShade.lighter(115) if objBase.dark else clrShade.darker(112)).name(),
+        on_accent=clrOn.name(),
+        ink=clrInk.name(),
     )
 
 
-def apply(app: QApplication, choice: str, accent: str = "blue", large: bool = False) -> None:
-    global current, touch
-    touch = large
-    hints = app.styleHints()
+def apply(objApp: QApplication, strChoice: str, strAccent: str = "blue", blnLarge: bool = False) -> None:
+    """Gives the whole app its look, accent color and size."""
+    global objCurrent, blnTouch
+    blnTouch = blnLarge
+    objHints = objApp.styleHints()
     # Also colors the window's own title bar.
-    scheme = {"dark": Qt.ColorScheme.Dark, "light": Qt.ColorScheme.Light}.get(choice, Qt.ColorScheme.Unknown)
-    hints.setColorScheme(scheme)
-    dark = hints.colorScheme() is not Qt.ColorScheme.Light if scheme is Qt.ColorScheme.Unknown else choice == "dark"
-    current = _with_accent(DARK if dark else LIGHT, accent)
-    shade = "dark" if dark else "light"
-    images = {name: asset("images", f"{name}-{shade}.svg").as_posix() for name in ("up", "down", "both")}
-    images["check"] = asset("images", "check-dark.svg" if current.on_accent == "#FFFFFF" else "check-light.svg").as_posix()
-    app.setFont(body_font(14))
-    palette = QPalette()
-    for role, name in (
+    objScheme = {"dark": Qt.ColorScheme.Dark, "light": Qt.ColorScheme.Light}.get(strChoice, Qt.ColorScheme.Unknown)
+    objHints.setColorScheme(objScheme)
+    blnDark = (
+        objHints.colorScheme() is not Qt.ColorScheme.Light if objScheme is Qt.ColorScheme.Unknown else strChoice == "dark"
+    )
+    objCurrent = _with_accent(DARK if blnDark else LIGHT, strAccent)
+    strShade = "dark" if blnDark else "light"
+    dicImages = {strName: asset("images", f"{strName}-{strShade}.svg").as_posix() for strName in ("up", "down", "both")}
+    dicImages["check"] = asset(
+        "images", "check-dark.svg" if objCurrent.on_accent == "#FFFFFF" else "check-light.svg"
+    ).as_posix()
+    objApp.setFont(body_font(14))
+    objPalette = QPalette()
+    for objRole, strName in (
         (QPalette.ColorRole.Window, "window"),
         (QPalette.ColorRole.Base, "field"),
         (QPalette.ColorRole.Button, "raised"),
@@ -386,7 +409,7 @@ def apply(app: QApplication, choice: str, accent: str = "blue", large: bool = Fa
         (QPalette.ColorRole.PlaceholderText, "soft"),
         (QPalette.ColorRole.Link, "ink"),
     ):
-        palette.setColor(role, color(name))
-    app.setPalette(palette)
-    sizes = {"pill": 28, "round": 20, "spin": 30, "tick": 24, "tick_row": 40, "menu": 11} if large else SIZES
-    app.setStyleSheet(SHEET % (asdict(current) | images | sizes | {"body": BODY, "display": DISPLAY}))
+        objPalette.setColor(objRole, color(strName))
+    objApp.setPalette(objPalette)
+    dicSizes = {"pill": 28, "round": 20, "spin": 30, "tick": 24, "tick_row": 40, "menu": 11} if blnLarge else SIZES
+    objApp.setStyleSheet(SHEET % (asdict(objCurrent) | dicImages | dicSizes | {"body": BODY, "display": DISPLAY}))

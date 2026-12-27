@@ -20,7 +20,7 @@ from .layout import ServerLayout
 from .settings import BackupSettings
 from .tasks import Task
 
-log = logging.getLogger(__name__)
+logApp = logging.getLogger(__name__)
 
 MANIFEST = "backup.json"
 _NAME = re.compile(r"palworld-(\d{8}-\d{6})(?:-(\d+))?-(auto|manual|restart|update|restore|edit|import)\.zip")
@@ -37,247 +37,266 @@ MAX_RESTORE = 200 * 1024**3
 
 
 class BackupError(RuntimeError):
+    """A backup or restore that did not work, in words the user can read."""
+
     pass
 
 
 @dataclass(frozen=True, slots=True)
 class Backup:
-    path: Path
-    made_at: float
-    reason: str
-    size: int
+    """One backup file and what is known about it."""
+
+    pthLocation: Path
+    dblMadeAt: float
+    strReason: str
+    intSize: int
 
     @property
     def label(self) -> str:
-        return REASONS.get(self.reason, "Backup")
+        """Why the backup was made, in words."""
+        return REASONS.get(self.strReason, "Backup")
 
 
-def list_backups(folder: Path) -> list[Backup]:
+def list_backups(pthFolder: Path) -> list[Backup]:
     """Newest first. Files this app did not make are ignored."""
-    found = []
+    lstFound = []
     try:
-        entries = list(folder.iterdir())
+        lstEntries = list(pthFolder.iterdir())
     except OSError:
         return []
-    for entry in entries:
-        match = _NAME.fullmatch(entry.name)
-        if not match:
+    for pthEntry in lstEntries:
+        mchFound = _NAME.fullmatch(pthEntry.name)
+        if not mchFound:
             continue
         with contextlib.suppress(OSError, ValueError):
-            made = datetime.strptime(match[1], "%Y%m%d-%H%M%S").timestamp()
-            found.append(Backup(entry, made + int(match[2] or 0) / 1000, match[3], entry.stat().st_size))
-    return sorted(found, key=lambda backup: backup.made_at, reverse=True)
+            dblMade = datetime.strptime(mchFound[1], "%Y%m%d-%H%M%S").timestamp()
+            lstFound.append(Backup(pthEntry, dblMade + int(mchFound[2] or 0) / 1000, mchFound[3], pthEntry.stat().st_size))
+    return sorted(lstFound, key=lambda objBackup: objBackup.dblMadeAt, reverse=True)
 
 
-def _files(world: Path) -> list[Path]:
+def _files(pthWorld: Path) -> list[Path]:
     """Everything in the world except the game's own nested backups."""
-    result = []
-    for folder, names, files in os.walk(world):
-        if Path(folder) == world:
-            names[:] = [name for name in names if name.lower() != "backup"]
-        result += [Path(folder) / name for name in files]
-    return sorted(result)
+    lstResult = []
+    for strFolder, lstNames, lstFiles in os.walk(pthWorld):
+        if Path(strFolder) == pthWorld:
+            lstNames[:] = [strName for strName in lstNames if strName.lower() != "backup"]
+        lstResult += [Path(strFolder) / strName for strName in lstFiles]
+    return sorted(lstResult)
 
 
-def _add(archive: zipfile.ZipFile, source: Path, name: str) -> None:
+def _add(filArchive: zipfile.ZipFile, pthSource: Path, strName: str) -> None:
     """Copy one file, reading again if the server changed it part-way through."""
-    for attempt in range(5):
-        before = source.stat()
-        data = source.read_bytes()
-        after = source.stat()
-        if (before.st_mtime_ns, before.st_size) == (after.st_mtime_ns, after.st_size) and len(data) == after.st_size:
-            info = zipfile.ZipInfo.from_file(source, name, strict_timestamps=False)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            archive.writestr(info, data, compresslevel=3)
+    for intAttempt in range(5):
+        objBefore = pthSource.stat()
+        bytData = pthSource.read_bytes()
+        objAfter = pthSource.stat()
+        if (objBefore.st_mtime_ns, objBefore.st_size) == (objAfter.st_mtime_ns, objAfter.st_size) and len(
+            bytData
+        ) == objAfter.st_size:
+            objInfo = zipfile.ZipInfo.from_file(pthSource, strName, strict_timestamps=False)
+            objInfo.compress_type = zipfile.ZIP_DEFLATED
+            filArchive.writestr(objInfo, bytData, compresslevel=3)
             return
-        time.sleep(0.4 * (attempt + 1))
-    raise BackupError(f"{source.name} keeps changing. Try the backup again in a moment.")
+        time.sleep(0.4 * (intAttempt + 1))
+    raise BackupError(f"{pthSource.name} keeps changing. Try the backup again in a moment.")
 
 
-def create(layout: ServerLayout, folder: Path, reason: str, task: Task) -> Backup:
-    world_id = saves.active_world(layout)
-    world = layout.worlds / world_id if world_id else None
-    if world is None or not (world / "Level.sav").is_file():
-        candidates = saves.list_worlds(layout)
-        if len(candidates) != 1:
+def create(objLayout: ServerLayout, pthFolder: Path, strReason: str, objTask: Task) -> Backup:
+    """Makes one backup of the active world and checks it before it counts."""
+    strWorldId = saves.active_world(objLayout)
+    pthWorld = objLayout.worlds / strWorldId if strWorldId else None
+    if pthWorld is None or not (pthWorld / "Level.sav").is_file():
+        lstCandidates = saves.list_worlds(objLayout)
+        if len(lstCandidates) != 1:
             raise BackupError("There is no world to back up yet. Start the server once first.")
-        world, world_id = candidates[0].folder, candidates[0].id
-    level = world / "Level.sav"
-    if level.stat().st_size == 0:
+        pthWorld, strWorldId = lstCandidates[0].pthFolder, lstCandidates[0].strId
+    pthLevel = pthWorld / "Level.sav"
+    if pthLevel.stat().st_size == 0:
         raise BackupError("The world file is empty, so no backup was made. Your older backups are untouched.")
 
-    folder.mkdir(parents=True, exist_ok=True)
-    files = _files(world)
-    total = sum(item.stat().st_size for item in files if item.exists())
-    if shutil.disk_usage(folder).free < total + 256 * 1024**2:
-        raise BackupError(f"There is not enough free space in {folder} for a backup.")
+    pthFolder.mkdir(parents=True, exist_ok=True)
+    lstFiles = _files(pthWorld)
+    intTotal = sum(pthItem.stat().st_size for pthItem in lstFiles if pthItem.exists())
+    if shutil.disk_usage(pthFolder).free < intTotal + 256 * 1024**2:
+        raise BackupError(f"There is not enough free space in {pthFolder} for a backup.")
 
-    stamp = datetime.now()
-    name = f"palworld-{stamp:%Y%m%d-%H%M%S}-{reason}.zip"
-    serial = 0
-    while (folder / name).exists():
-        serial += 1
-        name = f"palworld-{stamp:%Y%m%d-%H%M%S}-{serial}-{reason}.zip"
-    target = folder / name
-    partial = target.with_suffix(".partial")
+    dtmStamp = datetime.now()
+    strName = f"palworld-{dtmStamp:%Y%m%d-%H%M%S}-{strReason}.zip"
+    intSerial = 0
+    while (pthFolder / strName).exists():
+        intSerial += 1
+        strName = f"palworld-{dtmStamp:%Y%m%d-%H%M%S}-{intSerial}-{strReason}.zip"
+    pthTarget = pthFolder / strName
+    pthPartial = pthTarget.with_suffix(".partial")
     try:
-        with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as archive:
-            for index, item in enumerate(files):
-                task.check()
-                task.update(f"Backing up {item.name}", index * 90 / max(1, len(files)))
+        with zipfile.ZipFile(pthPartial, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as filArchive:
+            for intIndex, pthItem in enumerate(lstFiles):
+                objTask.check()
+                objTask.update(f"Backing up {pthItem.name}", intIndex * 90 / max(1, len(lstFiles)))
                 try:
-                    _add(archive, item, f"world/{item.relative_to(world).as_posix()}")
+                    _add(filArchive, pthItem, f"world/{pthItem.relative_to(pthWorld).as_posix()}")
                 except FileNotFoundError:
                     # Players' files can come and go while the server runs. The world file cannot.
-                    if item == level:
+                    if pthItem == pthLevel:
                         raise
-            for extra in (layout.world_settings, layout.user_settings):
-                if extra.is_file():
-                    _add(archive, extra, f"config/{extra.name}")
-            details = {"format": 1, "world": world_id, "made": stamp.isoformat(timespec="seconds"), "reason": reason}
-            archive.writestr(MANIFEST, json.dumps(details, indent=2))
-        task.update("Checking the backup", 95)
-        check(partial)
-        replace_with_retry(partial, target)
-    except (OSError, zipfile.BadZipFile) as error:
-        raise BackupError(f"The backup could not be written: {error}") from error
+            for pthExtra in (objLayout.world_settings, objLayout.user_settings):
+                if pthExtra.is_file():
+                    _add(filArchive, pthExtra, f"config/{pthExtra.name}")
+            dicDetails = {
+                "format": 1,
+                "world": strWorldId,
+                "made": dtmStamp.isoformat(timespec="seconds"),
+                "reason": strReason,
+            }
+            filArchive.writestr(MANIFEST, json.dumps(dicDetails, indent=2))
+        objTask.update("Checking the backup", 95)
+        check(pthPartial)
+        replace_with_retry(pthPartial, pthTarget)
+    except (OSError, zipfile.BadZipFile) as excError:
+        raise BackupError(f"The backup could not be written: {excError}") from excError
     finally:
         with contextlib.suppress(OSError):
-            partial.unlink()
-    return Backup(target, stamp.timestamp(), reason, target.stat().st_size)
+            pthPartial.unlink()
+    return Backup(pthTarget, dtmStamp.timestamp(), strReason, pthTarget.stat().st_size)
 
 
-def check(path: Path) -> str:
+def check(pthLocation: Path) -> str:
     """Read the whole archive back. Returns the world ID, or raises when it is not usable."""
     try:
-        with zipfile.ZipFile(path) as archive:
-            names = set(archive.namelist())
-            if "world/Level.sav" not in names or archive.getinfo("world/Level.sav").file_size == 0:
+        with zipfile.ZipFile(pthLocation) as filArchive:
+            setNames = set(filArchive.namelist())
+            if "world/Level.sav" not in setNames or filArchive.getinfo("world/Level.sav").file_size == 0:
                 raise BackupError("This backup has no world in it.")
-            if damaged := archive.testzip():
-                raise BackupError(f"This backup is damaged ({damaged}).")
-            details = json.loads(archive.read(MANIFEST)) if MANIFEST in names else {}
-    except (OSError, zipfile.BadZipFile, ValueError) as error:
-        raise BackupError("This backup cannot be opened.") from error
-    return str(details.get("world", ""))
+            if strDamaged := filArchive.testzip():
+                raise BackupError(f"This backup is damaged ({strDamaged}).")
+            dicDetails = json.loads(filArchive.read(MANIFEST)) if MANIFEST in setNames else {}
+    except (OSError, zipfile.BadZipFile, ValueError) as excError:
+        raise BackupError("This backup cannot be opened.") from excError
+    return str(dicDetails.get("world", ""))
 
 
-def thin(folder: Path, keep_count: int, keep_days: int) -> list[Path]:
+def thin(pthFolder: Path, intKeepCount: int, intKeepDays: int) -> list[Path]:
     """Delete old backups by count and age. The newest one always stays."""
-    backups = list_backups(folder)
-    oldest = time.time() - keep_days * 86400 if keep_days else 0.0
-    removed = []
-    for index, backup in enumerate(backups):
-        if index == 0 or (index < keep_count and backup.made_at >= oldest):
+    lstBackups = list_backups(pthFolder)
+    dblOldest = time.time() - intKeepDays * 86400 if intKeepDays else 0.0
+    lstRemoved = []
+    for intIndex, objBackup in enumerate(lstBackups):
+        if intIndex == 0 or (intIndex < intKeepCount and objBackup.dblMadeAt >= dblOldest):
             continue
         try:
-            backup.path.unlink()
-            removed.append(backup.path)
+            objBackup.pthLocation.unlink()
+            lstRemoved.append(objBackup.pthLocation)
         except OSError:
-            log.warning("Could not delete the old backup %s", backup.path, exc_info=True)
-    return removed
+            logApp.warning("Could not delete the old backup %s", objBackup.pthLocation, exc_info=True)
+    return lstRemoved
 
 
-def spread(folder: Path) -> list[Path]:
+def spread(pthFolder: Path) -> list[Path]:
     """Keep two days of everything, then one a day for a month, then one a month. Yours always stay."""
-    now = time.time()
-    kept: set[str] = set()
-    removed = []
-    for index, backup in enumerate(list_backups(folder)):
-        age = now - backup.made_at
-        if index == 0 or backup.reason == "manual" or age < 2 * 86400:
+    dblNow = time.time()
+    setKept: set[str] = set()
+    lstRemoved = []
+    for intIndex, objBackup in enumerate(list_backups(pthFolder)):
+        dblAge = dblNow - objBackup.dblMadeAt
+        if intIndex == 0 or objBackup.strReason == "manual" or dblAge < 2 * 86400:
             continue
-        slot = datetime.fromtimestamp(backup.made_at).strftime("%Y-%m-%d" if age < 31 * 86400 else "%Y-%m")
-        if slot not in kept:
-            kept.add(slot)
+        strSlot = datetime.fromtimestamp(objBackup.dblMadeAt).strftime("%Y-%m-%d" if dblAge < 31 * 86400 else "%Y-%m")
+        if strSlot not in setKept:
+            setKept.add(strSlot)
             continue
         try:
-            backup.path.unlink()
-            removed.append(backup.path)
+            objBackup.pthLocation.unlink()
+            lstRemoved.append(objBackup.pthLocation)
         except OSError:
-            log.warning("Could not delete the old backup %s", backup.path, exc_info=True)
-    return removed
+            logApp.warning("Could not delete the old backup %s", objBackup.pthLocation, exc_info=True)
+    return lstRemoved
 
 
-def tidy(folder: Path, options: BackupSettings) -> None:
-    if options.keep == "spread":
-        spread(folder)
+def tidy(pthFolder: Path, objOptions: BackupSettings) -> None:
+    """Deletes old backups in the way the user chose."""
+    if objOptions.strKeep == "spread":
+        spread(pthFolder)
     else:
-        thin(folder, options.keep_count, options.keep_days)
+        thin(pthFolder, objOptions.intKeepCount, objOptions.intKeepDays)
 
 
-def copy_elsewhere(backup: Backup, folder: Path) -> None:
+def copy_elsewhere(objBackup: Backup, pthFolder: Path) -> None:
     """A second copy, for example on another drive or in a synced folder."""
-    folder.mkdir(parents=True, exist_ok=True)
-    partial = folder / f"{backup.path.name}.partial"
+    pthFolder.mkdir(parents=True, exist_ok=True)
+    pthPartial = pthFolder / f"{objBackup.pthLocation.name}.partial"
     try:
-        shutil.copyfile(backup.path, partial)
-        check(partial)
-        replace_with_retry(partial, folder / backup.path.name)
+        shutil.copyfile(objBackup.pthLocation, pthPartial)
+        check(pthPartial)
+        replace_with_retry(pthPartial, pthFolder / objBackup.pthLocation.name)
     finally:
         with contextlib.suppress(OSError):
-            partial.unlink()
+            pthPartial.unlink()
 
 
-def _safe_name(name: str) -> PurePosixPath:
-    path = PurePosixPath(name)
-    if path.is_absolute() or ".." in path.parts or ":" in name or "\\" in name:
+def _safe_name(strName: str) -> PurePosixPath:
+    """Refuses a name from a backup that points outside the world folder."""
+    pthLocation = PurePosixPath(strName)
+    if pthLocation.is_absolute() or ".." in pthLocation.parts or ":" in strName or "\\" in strName:
         raise BackupError("This backup contains an unsafe path and was not used.")
-    return path
+    return pthLocation
 
 
-def restore(layout: ServerLayout, backup: Path, task: Task) -> str:
+def restore(objLayout: ServerLayout, pthBackup: Path, objTask: Task) -> str:
     """Swap the backed-up world in. The caller has stopped the server and made a safety copy."""
-    task.update("Checking the backup", 5)
-    world_id = check(backup) or saves.active_world(layout)
-    if not saves.valid_id(world_id):
+    objTask.update("Checking the backup", 5)
+    strWorldId = check(pthBackup) or saves.active_world(objLayout)
+    if not saves.valid_id(strWorldId):
         raise BackupError("This backup does not say which world it belongs to.")
-    target = layout.worlds / world_id
-    staging = layout.worlds / f".restoring-{world_id}"
-    aside = layout.worlds / f".replaced-{world_id}"
-    layout.worlds.mkdir(parents=True, exist_ok=True)
-    _recover(target, aside)
-    shutil.rmtree(staging, ignore_errors=True)
+    pthTarget = objLayout.worlds / strWorldId
+    pthStaging = objLayout.worlds / f".restoring-{strWorldId}"
+    pthAside = objLayout.worlds / f".replaced-{strWorldId}"
+    objLayout.worlds.mkdir(parents=True, exist_ok=True)
+    _recover(pthTarget, pthAside)
+    shutil.rmtree(pthStaging, ignore_errors=True)
     try:
-        with zipfile.ZipFile(backup) as archive:
-            members = [item for item in archive.infolist() if item.filename.startswith("world/") and not item.is_dir()]
-            needed = sum(item.file_size for item in members)
-            if needed > MAX_RESTORE or shutil.disk_usage(layout.worlds).free < needed + 256 * 1024**2:
+        with zipfile.ZipFile(pthBackup) as filArchive:
+            lstMembers = [
+                objItem
+                for objItem in filArchive.infolist()
+                if objItem.filename.startswith("world/") and not objItem.is_dir()
+            ]
+            intNeeded = sum(objItem.file_size for objItem in lstMembers)
+            if intNeeded > MAX_RESTORE or shutil.disk_usage(objLayout.worlds).free < intNeeded + 256 * 1024**2:
                 raise BackupError("There is not enough free space to restore this backup.")
-            for index, item in enumerate(members):
-                task.check()
-                task.update("Copying the world back", 10 + index * 80 / len(members))
-                relative = _safe_name(item.filename).relative_to("world")
-                destination = staging.joinpath(*relative.parts)
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                with archive.open(item) as source, destination.open("wb") as output:
-                    shutil.copyfileobj(source, output, 1024 * 1024)
-        task.update("Switching worlds", 95, can_cancel=False)
-        if target.exists():
-            replace_with_retry(target, aside)
+            for intIndex, objItem in enumerate(lstMembers):
+                objTask.check()
+                objTask.update("Copying the world back", 10 + intIndex * 80 / len(lstMembers))
+                pthRelative = _safe_name(objItem.filename).relative_to("world")
+                pthDestination = pthStaging.joinpath(*pthRelative.parts)
+                pthDestination.parent.mkdir(parents=True, exist_ok=True)
+                with filArchive.open(objItem) as filSource, pthDestination.open("wb") as filOutput:
+                    shutil.copyfileobj(filSource, filOutput, 1024 * 1024)
+        objTask.update("Switching worlds", 95, blnCanCancel=False)
+        if pthTarget.exists():
+            replace_with_retry(pthTarget, pthAside)
         try:
-            replace_with_retry(staging, target)
+            replace_with_retry(pthStaging, pthTarget)
         except OSError:
-            _recover(target, aside)
+            _recover(pthTarget, pthAside)
             raise
-        saves.set_active_world(layout, world_id)
+        saves.set_active_world(objLayout, strWorldId)
         # The game's own rolling backups live inside the world folder, so carry them over.
-        if (aside / "backup").is_dir() and not (target / "backup").exists():
+        if (pthAside / "backup").is_dir() and not (pthTarget / "backup").exists():
             with contextlib.suppress(OSError):
-                replace_with_retry(aside / "backup", target / "backup")
-        shutil.rmtree(aside, ignore_errors=True)
-    except OSError as error:
-        raise BackupError(f"The world could not be restored: {error}") from error
+                replace_with_retry(pthAside / "backup", pthTarget / "backup")
+        shutil.rmtree(pthAside, ignore_errors=True)
+    except OSError as excError:
+        raise BackupError(f"The world could not be restored: {excError}") from excError
     finally:
-        shutil.rmtree(staging, ignore_errors=True)
-    return world_id
+        shutil.rmtree(pthStaging, ignore_errors=True)
+    return strWorldId
 
 
-def _recover(target: Path, aside: Path) -> None:
+def _recover(pthTarget: Path, pthAside: Path) -> None:
     """Put the original world back if an earlier swap was interrupted."""
-    if not aside.exists():
+    if not pthAside.exists():
         return
-    if target.exists():
-        shutil.rmtree(aside, ignore_errors=True)
+    if pthTarget.exists():
+        shutil.rmtree(pthAside, ignore_errors=True)
     else:
-        replace_with_retry(aside, target)
+        replace_with_retry(pthAside, pthTarget)

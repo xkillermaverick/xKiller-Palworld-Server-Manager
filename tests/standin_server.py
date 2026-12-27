@@ -1,0 +1,188 @@
+"""The program that plays the Palworld server in the tests.
+
+``standin.build`` copies this file into a server folder as ``Pal/__main__.py``. It answers like Pocketpair's
+documented REST API and RCON, saves a world, and writes its settings file again when it closes.
+Files the tests use to steer it: ``players.json`` says who is online, and while ``frozen`` exists nothing is answered.
+Everything it was told to do is written to ``said.txt``.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+import signal
+import socketserver
+import struct
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import ClassVar
+
+ROOT = Path.cwd()
+SAVED = ROOT / "Pal" / "Saved"
+CONFIG = SAVED / "Config" / "LinuxServer"
+SETTINGS_FILE = CONFIG / "PalWorldSettings.ini"
+SETTINGS_TEXT = SETTINGS_FILE.read_text() if SETTINGS_FILE.exists() else ""
+WORLD = SAVED / "SaveGames" / "0" / "0123456789ABCDEF0123456789ABCDEF"
+SAID = ROOT / "said.txt"
+VERSION = "v1.0.0-standin"
+STARTED = time.time()
+BASES = [
+    {"Type": "PalBox", "GuildName": "xKiller Clan", "GuildID": "1", "LocationX": -320000.0, "LocationY": 210000.0},
+    {"Type": "PalBox", "GuildName": "Night Shift", "GuildID": "2", "LocationX": 20000.0, "LocationY": -120000.0},
+]
+# The kinds of messages in Valve's RCON protocol.
+RCON_ANSWER, RCON_SIGNED_IN, RCON_SIGN_IN = 0, 2, 3
+
+
+def value(strName: str, strOther: str = "") -> str:
+    """One setting from the settings file."""
+    mchFound = re.search(strName + r'=("[^"]*"|[^,)]*)', SETTINGS_TEXT)
+    return mchFound[1].strip('"') if mchFound else strOther
+
+
+def note(strWords: str) -> None:
+    """Writes down what the server was told to do."""
+    with SAID.open("a") as filStream:
+        filStream.write(strWords + "\n")
+
+
+def save() -> None:
+    """Saves a world that is different every time."""
+    (WORLD / "Level.sav").write_bytes(b"PlM1" + os.urandom(2048))
+    (WORLD / "Players" / "00000000000000000000000000000001.sav").write_bytes(os.urandom(256))
+
+
+def finish() -> None:
+    """Closes like the real server, which writes its old settings back."""
+    if SETTINGS_TEXT:
+        SETTINGS_FILE.write_text(SETTINGS_TEXT)
+    os._exit(0)
+
+
+class Handler(BaseHTTPRequestHandler):
+    """The REST API."""
+
+    lstPlayers: ClassVar[list[dict]] = []
+
+    def reply(self, varBody: object, intCode: int = 200) -> None:
+        """Answers with JSON, or with OK when there is nothing to say."""
+        while (ROOT / "frozen").exists():
+            time.sleep(0.1)
+        bytData = b"OK" if varBody is None else json.dumps(varBody).encode()
+        self.send_response(intCode)
+        self.send_header("Content-Length", str(len(bytData)))
+        self.end_headers()
+        self.wfile.write(bytData)
+
+    def allowed(self) -> bool:
+        """Checks the admin password."""
+        strSecret = base64.b64encode(f"admin:{value('AdminPassword')}".encode()).decode()
+        if self.headers.get("Authorization") == f"Basic {strSecret}":
+            return True
+        self.reply({}, 401)
+        return False
+
+    def do_GET(self) -> None:
+        """Questions about the server."""
+        if not self.allowed():
+            return
+        match self.path.rsplit("/", 1)[1]:
+            case "info":
+                strName = value("ServerName")
+                self.reply({"version": VERSION, "servername": strName, "description": "", "worldguid": WORLD.name})
+            case "metrics":
+                dicNumbers = {"serverfps": 58, "serverframetime": 16.9, "maxplayernum": 32, "basecampnum": 3, "days": 41}
+                dicNumbers["currentplayernum"] = len(self.lstPlayers)
+                dicNumbers["uptime"] = int(time.time() - STARTED)
+                self.reply(dicNumbers)
+            case "players":
+                self.reply({"players": self.lstPlayers})
+            case "game-data" if "-enable-gamedata-api" in sys.argv:
+                self.reply(
+                    {"Time": "", "FPS": 58.0, "ActorData": BASES + [self.actor(dicPlayer) for dicPlayer in self.lstPlayers]}
+                )
+            case _:
+                self.reply({}, 404)
+
+    @staticmethod
+    def actor(dicPlayer: dict) -> dict:
+        """A player the way the map data describes one."""
+        return {
+            "Type": "Character",
+            "UnitType": "Player",
+            "NickName": dicPlayer["name"],
+            "level": dicPlayer["level"],
+            "LocationX": dicPlayer["location_x"],
+            "LocationY": dicPlayer["location_y"],
+        }
+
+    def do_POST(self) -> None:
+        """Orders to the server."""
+        dicBody = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        if not self.allowed():
+            return
+        strOrder = self.path.rsplit("/", 1)[1]
+        if strOrder == "announce":
+            note(dicBody["message"])
+        elif strOrder in ("save", "shutdown"):
+            save()
+        elif strOrder == "kick":
+            self.lstPlayers[:] = [dicPlayer for dicPlayer in self.lstPlayers if dicPlayer["userId"] != dicBody["userid"]]
+        elif strOrder in ("ban", "unban"):
+            note(f"{strOrder} {dicBody['userid']}")
+        self.reply(None)
+        if strOrder in ("shutdown", "stop"):
+            threading.Timer(0.3, finish).start()
+
+    def log_message(self, *_tupWords: object) -> None:
+        """Keeps the tests quiet."""
+
+
+class Rcon(socketserver.BaseRequestHandler):
+    """The older way to send commands."""
+
+    def handle(self) -> None:
+        """Answers one connection until it closes."""
+        while bytSize := self.request.recv(4):
+            bytBody = self.request.recv(struct.unpack("<i", bytSize)[0])
+            intNumber, intKind = struct.unpack("<ii", bytBody[:8])
+            strWords = bytBody[8:].rstrip(b"\0").decode()
+            if intKind == RCON_SIGN_IN:
+                intNumber = intNumber if strWords == value("AdminPassword") else -1
+                intKind, strWords = RCON_SIGNED_IN, ""
+            else:
+                note(f"rcon {strWords}")
+                intKind, strWords = RCON_ANSWER, f"Did {strWords}"
+            bytAnswer = struct.pack("<ii", intNumber, intKind) + strWords.encode() + b"\0\0"
+            self.request.sendall(struct.pack("<i", len(bytAnswer)) + bytAnswer)
+
+
+def main() -> None:
+    """Makes the world and answers until it is told to stop."""
+    (WORLD / "Players").mkdir(parents=True, exist_ok=True)
+    CONFIG.mkdir(parents=True, exist_ok=True)
+    pthWhichWorld = CONFIG / "GameUserSettings.ini"
+    if not pthWhichWorld.exists():
+        pthWhichWorld.write_text(f"[/Script/Pal.PalGameLocalSettings]\nDedicatedServerName={WORLD.name}\n")
+    save()
+    pthPlayers = ROOT / "players.json"
+    Handler.lstPlayers = json.loads(pthPlayers.read_text()) if pthPlayers.exists() else []
+    print("Setting breakpad minidump AppID = 2394010", flush=True)
+    print(f"Game version is {VERSION}", *sys.argv[1:], flush=True)
+    signal.signal(signal.SIGINT, lambda *_: (save(), finish()))
+    if value("RCONEnabled").lower() == "true":
+        objRcon = socketserver.ThreadingTCPServer(("127.0.0.1", int(value("RCONPort"))), Rcon)
+        threading.Thread(target=objRcon.serve_forever, daemon=True).start()
+    if value("RESTAPIEnabled").lower() == "true":
+        ThreadingHTTPServer(("127.0.0.1", int(value("RESTAPIPort", "8212"))), Handler).serve_forever()
+    while True:
+        time.sleep(1)
+
+
+if __name__ == "__main__":
+    main()

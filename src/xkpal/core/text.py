@@ -5,49 +5,53 @@ from __future__ import annotations
 from datetime import datetime
 
 
-def duration(seconds: float, *, short: bool = False) -> str:
-    seconds = max(0, round(seconds))
-    days, rest = divmod(seconds, 86400)
-    hours, rest = divmod(rest, 3600)
-    minutes, secs = divmod(rest, 60)
-    parts = [(days, "d", "day"), (hours, "h", "hour"), (minutes, "m", "minute"), (secs, "s", "second")]
-    used = [part for part in parts if part[0]][:2] or [parts[-1]]
-    if short:
-        return " ".join(f"{value}{unit}" for value, unit, _ in used)
-    return " ".join(f"{value} {name}{'' if value == 1 else 's'}" for value, _, name in used)
+def duration(dblSeconds: float, *, blnShort: bool = False) -> str:
+    """A length of time in words, at most two units."""
+    dblSeconds = max(0, round(dblSeconds))
+    intDays, intRest = divmod(dblSeconds, 86400)
+    intHours, intRest = divmod(intRest, 3600)
+    intMinutes, intSecs = divmod(intRest, 60)
+    lstParts = [(intDays, "d", "day"), (intHours, "h", "hour"), (intMinutes, "m", "minute"), (intSecs, "s", "second")]
+    lstUsed = [tupPart for tupPart in lstParts if tupPart[0]][:2] or [lstParts[-1]]
+    if blnShort:
+        return " ".join(f"{intValue}{strUnit}" for intValue, strUnit, _ in lstUsed)
+    return " ".join(f"{intValue} {strName}{'' if intValue == 1 else 's'}" for intValue, _, strName in lstUsed)
 
 
-def size(value: float) -> str:
-    amount = float(max(0, value))
-    for unit in ("bytes", "KB", "MB", "GB", "TB"):
-        if amount < 1024 or unit == "TB":
-            return f"{amount:.0f} {unit}" if unit in ("bytes", "KB") else f"{amount:.1f} {unit}"
-        amount /= 1024
+def size(dblValue: float) -> str:
+    """A size in words, such as 1.5 GB."""
+    dblAmount = float(max(0, dblValue))
+    for strUnit in ("bytes", "KB", "MB", "GB", "TB"):
+        if dblAmount < 1024 or strUnit == "TB":
+            return f"{dblAmount:.0f} {strUnit}" if strUnit in ("bytes", "KB") else f"{dblAmount:.1f} {strUnit}"
+        dblAmount /= 1024
     raise AssertionError("unreachable")
 
 
-def count(value: int, one: str, many: str | None = None) -> str:
-    return f"{value:,} {one if value == 1 else many or one + 's'}"
+def count(intValue: int, strOne: str, strMany: str | None = None) -> str:
+    """A number with the right word after it, such as 1 player or 2 players."""
+    return f"{intValue:,} {strOne if intValue == 1 else strMany or strOne + 's'}"
 
 
-def clock(moment: datetime) -> str:
-    return moment.strftime("%I:%M %p").lstrip("0")
+def clock(dtmMoment: datetime) -> str:
+    """A time of day, such as 6:30 AM."""
+    return dtmMoment.strftime("%I:%M %p").lstrip("0")
 
 
-def when(timestamp: float, *, now: datetime | None = None, inside: bool = False) -> str:
+def when(dblTimestamp: float, *, dtmNow: datetime | None = None, blnInside: bool = False) -> str:
     """'Today 4:10 PM', 'Yesterday 9:00 AM' or 'Dec 3, 9:00 AM'."""
-    moment = datetime.fromtimestamp(timestamp)
-    now = now or datetime.now()
-    days = (now.date() - moment.date()).days
-    if days == 0:
-        day = "Today"
-    elif days == 1:
-        day = "Yesterday"
-    elif days == -1:
-        day = "Tomorrow"
-    elif moment.year == now.year:
-        return f"{moment.strftime('%b')} {moment.day}, {clock(moment)}"
+    dtmMoment = datetime.fromtimestamp(dblTimestamp)
+    dtmNow = dtmNow or datetime.now()
+    intDays = (dtmNow.date() - dtmMoment.date()).days
+    if intDays == 0:
+        strDay = "Today"
+    elif intDays == 1:
+        strDay = "Yesterday"
+    elif intDays == -1:
+        strDay = "Tomorrow"
+    elif dtmMoment.year == dtmNow.year:
+        return f"{dtmMoment.strftime('%b')} {dtmMoment.day}, {clock(dtmMoment)}"
     else:
-        return f"{moment.strftime('%b')} {moment.day}, {moment.year}, {clock(moment)}"
+        return f"{dtmMoment.strftime('%b')} {dtmMoment.day}, {dtmMoment.year}, {clock(dtmMoment)}"
     # Inside a sentence, only the month names keep their capital.
-    return f"{day.lower() if inside else day} {clock(moment)}"
+    return f"{strDay.lower() if blnInside else strDay} {clock(dtmMoment)}"

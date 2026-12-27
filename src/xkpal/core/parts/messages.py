@@ -10,74 +10,94 @@ from ..rest import RestError
 
 
 class Messages(BaseRuntime):
-    def __init__(self, engine: Engine) -> None:
-        super().__init__(engine)
-        self._known: set[str] | None = None
-        self._next_at: float | None = None
-        self._index = 0
-        self._commands_at: float | None = None
+    """Greets players, and repeats messages and commands."""
+
+    def __init__(self, objEngine: Engine) -> None:
+        """Starts with nothing planned."""
+        super().__init__(objEngine)
+        self._setKnown: set[str] | None = None
+        self._dblNextAt: float | None = None
+        self._intIndex = 0
+        self._dblCommandsAt: float | None = None
 
     def start(self) -> None:
+        """Plans the first message."""
         self.reload()
 
     def reload(self) -> None:
-        self.engine.watch_players("messages", bool(self.engine.settings.messages.welcome.strip()))
-        self._next_at = None
-        self._commands_at = None
+        """Plans again with the new settings."""
+        self.objEngine.watch_players("messages", bool(self.objEngine.settings.objMessages.strWelcome.strip()))
+        self._dblNextAt = None
+        self._dblCommandsAt = None
 
     def stop(self) -> None:
-        self.engine.watch_players("messages", False)
+        """The player list is no longer needed for this."""
+        self.objEngine.watch_players("messages", False)
 
-    def tick(self, now: float) -> None:
-        snapshot = self.engine.snapshot
-        if snapshot.link is not Link.READY:
-            self._known = None
-            self._next_at = None
+    def tick(self, dblNow: float) -> None:
+        """Does what is due."""
+        objSnapshot = self.objEngine.objSnapshot
+        if objSnapshot.enmLink is not Link.READY:
+            self._setKnown = None
+            self._dblNextAt = None
             return
-        options = self.engine.settings.messages
-        if snapshot.players is not None:
-            self._welcome(options.welcome.strip())
-        self._run_commands(now, [line.strip() for line in options.commands if line.strip()], options.command_minutes * 60)
-        lines = [line.strip() for line in options.lines if line.strip()]
-        if not lines or snapshot.metrics is None or not snapshot.metrics.players:
-            self._next_at = None
+        objOptions = self.objEngine.settings.objMessages
+        if objSnapshot.tupPlayers is not None:
+            self._welcome(objOptions.strWelcome.strip())
+        self._run_commands(
+            dblNow,
+            [strLine.strip() for strLine in objOptions.lstCommands if strLine.strip()],
+            objOptions.intCommandMinutes * 60,
+        )
+        lstLines = [strLine.strip() for strLine in objOptions.lstLines if strLine.strip()]
+        if not lstLines or objSnapshot.objMetrics is None or not objSnapshot.objMetrics.intPlayers:
+            self._dblNextAt = None
             return
-        if self._next_at is None:
-            self._next_at = now + options.every_minutes * 60
-        elif now >= self._next_at:
-            self._next_at = now + options.every_minutes * 60
-            self._say(lines[self._index % len(lines)])
-            self._index += 1
+        if self._dblNextAt is None:
+            self._dblNextAt = dblNow + objOptions.intEveryMinutes * 60
+        elif dblNow >= self._dblNextAt:
+            self._dblNextAt = dblNow + objOptions.intEveryMinutes * 60
+            self._say(lstLines[self._intIndex % len(lstLines)])
+            self._intIndex += 1
 
-    def _run_commands(self, now: float, commands: list[str], pause: float) -> None:
-        if not commands:
-            self._commands_at = None
-        elif self._commands_at is None:
-            self._commands_at = now + pause
-        elif now >= self._commands_at:
-            self._commands_at = now + pause
-            self.engine.background(lambda: self._send(commands), "commands")
+    def _run_commands(self, dblNow: float, lstCommands: list[str], dblPause: float) -> None:
+        """Sends the repeating commands when it is time."""
+        if not lstCommands:
+            self._dblCommandsAt = None
+        elif self._dblCommandsAt is None:
+            self._dblCommandsAt = dblNow + dblPause
+        elif dblNow >= self._dblCommandsAt:
+            self._dblCommandsAt = dblNow + dblPause
+            self.objEngine.background(lambda: self._send(lstCommands), "commands")
 
-    def _send(self, commands: list[str]) -> None:
-        for command in commands:
+    def _send(self, lstCommands: list[str]) -> None:
+        """Sends the commands one by one and stops at the first that fails."""
+        for strCommand in lstCommands:
             try:
-                self.engine.run_command(command)
-            except PROBLEMS as error:
-                self.engine.report_problem("A repeating command did not run", str(error))
+                self.objEngine.run_command(strCommand)
+            except PROBLEMS as excError:
+                self.objEngine.report_problem("A repeating command did not run", str(excError))
                 return
 
-    def _welcome(self, message: str) -> None:
+    def _welcome(self, strMessage: str) -> None:
+        """Greets everyone who was not there at the last look."""
         # A level of zero means the player is still loading in and would not see it.
-        present = {player.user_id: player.name for player in self.engine.snapshot.players or () if player.level}
-        if self._known is not None and message:
-            for user_id in present.keys() - self._known:
-                self._say(message.replace("{name}", present[user_id]))
-        self._known = set(present)
+        dicPresent = {
+            objPlayer.strUserId: objPlayer.strName
+            for objPlayer in self.objEngine.objSnapshot.tupPlayers or ()
+            if objPlayer.intLevel
+        }
+        if self._setKnown is not None and strMessage:
+            for strUserId in dicPresent.keys() - self._setKnown:
+                self._say(strMessage.replace("{name}", dicPresent[strUserId]))
+        self._setKnown = set(dicPresent)
 
-    def _say(self, message: str) -> None:
+    def _say(self, strMessage: str) -> None:
+        """Sends a message. A server that does not answer is not worth an error here."""
         with contextlib.suppress(RestError):
-            self.engine.say(message)
+            self.objEngine.say(strMessage)
 
 
-def create(engine: Engine) -> Messages:
-    return Messages(engine)
+def create(objEngine: Engine) -> Messages:
+    """Makes this feature for the engine."""
+    return Messages(objEngine)

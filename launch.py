@@ -20,8 +20,9 @@ PYTHON = HOME / ("Scripts/python.exe" if WINDOWS else "bin/python")
 DOWNLOADS = "https://www.python.org/downloads/"
 
 
-def leave(words):
-    print("\n" + words)
+def leave(strWords):
+    """Shows why the app cannot start and waits, so that the window does not close at once."""
+    print("\n" + strWords)
     if sys.stdin is not None and sys.stdin.isatty():
         input("\nPress Enter to close this window.")
     sys.exit(1)
@@ -29,14 +30,14 @@ def leave(words):
 
 def newer_python():
     """Another Python on this computer that is new enough, when this one is not."""
-    for minor in range(20, OLDEST[1] - 1, -1):
-        version = "3.%d" % minor
-        command = ["py", "-" + version] if WINDOWS else ["python" + version]
-        if shutil.which(command[0]) is None:
+    for intMinor in range(20, OLDEST[1] - 1, -1):
+        strVersion = "3.%d" % intMinor
+        lstCommand = ["py", "-" + strVersion] if WINDOWS else ["python" + strVersion]
+        if shutil.which(lstCommand[0]) is None:
             continue
-        test = subprocess.run([*command, "-c", ""], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-        if test.returncode == 0:
-            return command
+        objTest = subprocess.run([*lstCommand, "-c", ""], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        if objTest.returncode == 0:
+            return lstCommand
     return None
 
 
@@ -46,57 +47,60 @@ def parts_wanted():
 
 
 def install():
-    done = HOME / "installed.txt"
-    wanted = parts_wanted()
-    have = done.read_text().split() if PYTHON.exists() and done.exists() else []
-    if have == wanted:
+    """Downloads the parts the app needs, but only when something changed."""
+    pthDone = HOME / "installed.txt"
+    lstWanted = parts_wanted()
+    lstHave = pthDone.read_text().split() if PYTHON.exists() and pthDone.exists() else []
+    if lstHave == lstWanted:
         return
     print("Getting the app ready. This happens once, and again after some updates.")
     try:
-        if have[:1] != wanted[:1]:
+        if lstHave[:1] != lstWanted[:1]:
             shutil.rmtree(str(HOME), ignore_errors=True)
             subprocess.run([sys.executable, "-m", "venv", str(HOME)], check=True)
-        pip = [str(PYTHON), "-m", "pip", "--disable-pip-version-check", "install", "--quiet"]
-        subprocess.run([*pip, "--upgrade", "pip"], check=True)
-        subprocess.run([*pip, "--editable", str(HERE)], check=True)
+        lstPip = [str(PYTHON), "-m", "pip", "--disable-pip-version-check", "install", "--quiet"]
+        subprocess.run([*lstPip, "--upgrade", "pip"], check=True)
+        subprocess.run([*lstPip, "--editable", str(HERE)], check=True)
     except (OSError, subprocess.CalledProcessError):
-        words = "The app's parts could not be installed. Check your internet connection, close the app if it is open, and try again."
+        strWords = "The app's parts could not be installed. Check your internet connection, close the app if it is open, and try again."
         if not WINDOWS:
-            words += "\nOn Debian and Ubuntu, this may also be needed first: sudo apt install python3-venv"
-        leave(words)
-    done.write_text("\n".join(wanted))
+            strWords += "\nOn Debian and Ubuntu, this may also be needed first: sudo apt install python3-venv"
+        leave(strWords)
+    pthDone.write_text("\n".join(lstWanted))
 
 
-def start(arguments):
-    program = PYTHON.with_name("pythonw.exe") if WINDOWS else PYTHON
-    options = {"creationflags": 0x00000008 | 0x00000200} if WINDOWS else {"start_new_session": True}
-    record = HOME / "start.log"
-    with record.open("w") as log:
-        app = subprocess.Popen(
-            [str(program), "-m", "xkpal", *arguments],
+def start(tupArguments):
+    """Starts the app on its own and watches the first seconds, so that a mistake is shown."""
+    pthProgram = PYTHON.with_name("pythonw.exe") if WINDOWS else PYTHON
+    dicOptions = {"creationflags": 0x00000008 | 0x00000200} if WINDOWS else {"start_new_session": True}
+    pthRecord = HOME / "start.log"
+    with pthRecord.open("w") as filLog:
+        prcApp = subprocess.Popen(
+            [str(pthProgram), "-m", "xkpal", *tupArguments],
             cwd=str(Path.home()),
             stdin=subprocess.DEVNULL,
-            stdout=log,
-            stderr=log,
-            **options,
+            stdout=filLog,
+            stderr=filLog,
+            **dicOptions,
         )
     try:
-        code = app.wait(6)
+        intCode = prcApp.wait(6)
     except subprocess.TimeoutExpired:
         return
-    if code:
-        words = "The app closed as soon as it started.\n\n" + record.read_text(errors="replace")[-1500:].strip()
+    if intCode:
+        strWords = "The app closed as soon as it started.\n\n" + pthRecord.read_text(errors="replace")[-1500:].strip()
         if sys.platform.startswith("linux"):
-            words += "\n\nOn Debian and Ubuntu, this often helps: sudo apt install libxcb-cursor0 libegl1"
-        leave(words)
+            strWords += "\n\nOn Debian and Ubuntu, this often helps: sudo apt install libxcb-cursor0 libegl1"
+        leave(strWords)
 
 
 def main():
+    """Checks the Python version, gets the parts and starts the app."""
     os.chdir(str(HERE))
     if sys.version_info < OLDEST:
-        better = newer_python()
-        if better:
-            sys.exit(subprocess.call([*better, str(HERE / "launch.py"), *sys.argv[1:]]))
+        lstBetter = newer_python()
+        if lstBetter:
+            sys.exit(subprocess.call([*lstBetter, str(HERE / "launch.py"), *sys.argv[1:]]))
         webbrowser.open(DOWNLOADS)
         leave(
             "This app needs Python %d.%d or newer, and this computer has %d.%d.\nGet the newest one from %s"

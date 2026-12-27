@@ -23,58 +23,71 @@ _HIDE = (
     (re.compile(r"(?i)(password\W{1,3})\S+"), r"\1[hidden]"),
     (re.compile(r"(?i)([a-z]:\\users\\)[^\\\s\"]+"), r"\1[name]"),
 )
-_KEEP = ("features", "restart", "crash", "backup", "save_watch", "memory", "sleep", "server_update", "themes")
+_KEEP = (
+    "features",
+    "restart",
+    "crash",
+    "backup",
+    "save_watch",
+    "memory",
+    "sleep",
+    "server_update",
+    "themes",
+)
 
 
-def clean(text: str) -> str:
-    for pattern, replacement in _HIDE:
-        text = pattern.sub(replacement, text)
-    return text
+def clean(strText: str) -> str:
+    """Takes addresses, IDs and names of folders out of a text."""
+    for rgxPattern, strReplacement in _HIDE:
+        strText = rgxPattern.sub(strReplacement, strText)
+    return strText
 
 
-def _tail(path: Path | None, size: int = 512 * 1024) -> str:
-    if path is None:
+def _tail(pthLocation: Path | None, intSize: int = 512 * 1024) -> str:
+    """The last part of a log."""
+    if pthLocation is None:
         return ""
     try:
-        with path.open("rb") as stream:
-            stream.seek(max(0, path.stat().st_size - size))
-            return stream.read(size).decode("utf-8", errors="replace")
+        with pthLocation.open("rb") as filStream:
+            filStream.seek(max(0, pthLocation.stat().st_size - intSize))
+            return filStream.read(intSize).decode("utf-8", errors="replace")
     except OSError:
         return ""
 
 
-def save(engine: Engine, target: Path) -> Path:
+def save(objEngine: Engine, pthTarget: Path) -> Path:
+    """Writes a report the user can share, without passwords, names or addresses."""
     from .settings import to_dict
 
-    now = engine.snapshot
-    choices = {name: value for name, value in to_dict(engine.settings).items() if name in _KEEP}
-    if "backup" in choices:
-        choices["backup"].pop("folder", None)
-        choices["backup"].pop("copy_to", None)
-    world = {}
-    if engine.world is not None:
-        secret = {*catalog.SECRET_KEYS, "ServerName", "ServerDescription", "PublicIP"}
-        world = {key: value for key, value in engine.world.raw().items() if key not in secret}
-    about = {
+    objNow = objEngine.objSnapshot
+    dicChoices = {strName: varValue for strName, varValue in to_dict(objEngine.settings).items() if strName in _KEEP}
+    if "backup" in dicChoices:
+        dicChoices["backup"].pop("folder", None)
+        dicChoices["backup"].pop("copy_to", None)
+    dicWorld = {}
+    if objEngine.objWorld is not None:
+        setSecret = {*catalog.SECRET_KEYS, "ServerName", "ServerDescription", "PublicIP"}
+        dicWorld = {strKey: strValue for strKey, strValue in objEngine.objWorld.raw().items() if strKey not in setSecret}
+    dicAbout = {
         "app": __version__,
         "windows": platform.platform(),
-        "server_build": engine.layout.installed_build() if engine.layout else "",
-        "server_version": now.info.version if now.info else "",
-        "state": now.state,
-        "connection": now.link,
+        "server_build": objEngine.objLayout.installed_build() if objEngine.objLayout else "",
+        "server_version": objNow.objInfo.strVersion if objNow.objInfo else "",
+        "state": objNow.enmState,
+        "connection": objNow.enmLink,
         "made": datetime.now().isoformat(timespec="seconds"),
     }
-    secrets = [engine.world.connection().password] if engine.world else []
-    parts = {
-        "about.json": json.dumps(about, indent=2),
-        "choices.json": json.dumps(choices, indent=2),
-        "world-settings.json": json.dumps(world, indent=2),
-        "app.log": _tail(engine.paths.logs / "app.log"),
-        "server.log": _tail(engine.process.log_file if engine.process else None),
+    lstSecrets = [objEngine.objWorld.connection().strPassword] if objEngine.objWorld else []
+    dicParts = {
+        "about.json": json.dumps(dicAbout, indent=2),
+        "choices.json": json.dumps(dicChoices, indent=2),
+        "world-settings.json": json.dumps(dicWorld, indent=2),
+        "app.log": _tail(objEngine.objPaths.logs / "app.log"),
+        "server.log": _tail(objEngine.objProcess.pthLogFile if objEngine.objProcess else None),
     }
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, text in parts.items():
-            for secret in filter(None, secrets):
-                text = text.replace(secret, "[hidden]")
-            archive.writestr(name, clean(text))
-    return target
+    with zipfile.ZipFile(pthTarget, "w", zipfile.ZIP_DEFLATED) as filArchive:
+        for strName, strText in dicParts.items():
+            for strSecret in filter(None, lstSecrets):
+                strText = strText.replace(strSecret, "[hidden]")
+            filArchive.writestr(strName, clean(strText))
+    return pthTarget

@@ -32,423 +32,491 @@ STACKED = {"ServerDescription", "DenyTechnologyList", "BanListURL"}
 TOP = 2_000_000_000
 
 
-def show_value(setting: Setting, raw: str) -> str:
-    value = catalog.to_python(setting, raw)
-    if setting.type is Type.SECRET:
-        return "set" if value else "empty"
-    if isinstance(value, bool):
-        return "on" if value else "off"
-    if isinstance(value, list):
-        return ", ".join(value) or "none"
-    if setting.type is Type.CHOICE:
-        return dict(setting.choices).get(str(value), str(value))
-    if isinstance(value, float):
-        return f"{value:g}"
-    return f"{value:,}" if isinstance(value, int) else str(value) or "empty"
+def show_value(objSetting: Setting, strRaw: str) -> str:
+    """A value in words, without ever showing a password."""
+    varValue = catalog.to_python(objSetting, strRaw)
+    if objSetting.enmType is Type.SECRET:
+        return "set" if varValue else "empty"
+    if isinstance(varValue, bool):
+        return "on" if varValue else "off"
+    if isinstance(varValue, list):
+        return ", ".join(varValue) or "none"
+    if objSetting.enmType is Type.CHOICE:
+        return dict(objSetting.tupChoices).get(str(varValue), str(varValue))
+    if isinstance(varValue, float):
+        return f"{varValue:g}"
+    return f"{varValue:,}" if isinstance(varValue, int) else str(varValue) or "empty"
 
 
-def make_control(setting: Setting, raw: str, changed: Callable[[Any], None]) -> QWidget:
+def make_control(objSetting: Setting, strRaw: str, fncChanged: Callable[[Any], None]) -> QWidget:
     """The right control for one setting."""
-    value = catalog.to_python(setting, raw)
-    match setting.type:
+    varValue = catalog.to_python(objSetting, strRaw)
+    match objSetting.enmType:
         case Type.BOOL:
-            switch = Switch(setting.label, bool(value))
-            switch.toggled.connect(changed)
-            return switch
+            chkSwitch = Switch(objSetting.strLabel, bool(varValue))
+            chkSwitch.toggled.connect(fncChanged)
+            return chkSwitch
         case Type.INT | Type.RATE:
-            low = setting.minimum if setting.minimum is not None else -TOP if float(value) < 0 else 0
-            high = setting.maximum if setting.maximum is not None else TOP
-            item: Number | Decimal
-            if setting.type is Type.INT:
-                item = Number()
-                item.setRange(int(min(low, value)), int(max(high, value)))
-                item.setGroupSeparatorShown(setting.unit != "" or high > 9999)
+            dblLow = objSetting.dblMinimum if objSetting.dblMinimum is not None else -TOP if float(varValue) < 0 else 0
+            dblHigh = objSetting.dblMaximum if objSetting.dblMaximum is not None else TOP
+            numItem: Number | Decimal
+            if objSetting.enmType is Type.INT:
+                numItem = Number()
+                numItem.setRange(int(min(dblLow, varValue)), int(max(dblHigh, varValue)))
+                numItem.setGroupSeparatorShown(objSetting.strUnit != "" or dblHigh > 9999)
             else:
-                item = Decimal()
-                item.setDecimals(4)
-                item.setSingleStep(0.1)
-                item.setRange(min(low, value), max(high, value))
-            if setting.unit:
-                item.setSuffix(f" {setting.unit}")
-            item.setKeyboardTracking(False)
-            item.setValue(value)
-            item.setFixedWidth(168)
-            item.valueChanged.connect(changed)
-            return item
+                numItem = Decimal()
+                numItem.setDecimals(4)
+                numItem.setSingleStep(0.1)
+                numItem.setRange(min(dblLow, varValue), max(dblHigh, varValue))
+            if objSetting.strUnit:
+                numItem.setSuffix(f" {objSetting.strUnit}")
+            numItem.setKeyboardTracking(False)
+            numItem.setValue(varValue)
+            numItem.setFixedWidth(168)
+            numItem.valueChanged.connect(fncChanged)
+            return numItem
         case Type.CHOICE:
-            box = Choice()
-            for key, words in setting.choices:
-                box.addItem(words, key)
-            if box.findData(value) < 0:
-                box.addItem(str(value), value)
-            box.setCurrentIndex(box.findData(value))
-            box.setMinimumWidth(200)
-            box.currentIndexChanged.connect(lambda _: changed(box.currentData()))
-            return box
+            cboBox = Choice()
+            for strKey, strWords in objSetting.tupChoices:
+                cboBox.addItem(strWords, strKey)
+            if cboBox.findData(varValue) < 0:
+                cboBox.addItem(str(varValue), varValue)
+            cboBox.setCurrentIndex(cboBox.findData(varValue))
+            cboBox.setMinimumWidth(200)
+            cboBox.currentIndexChanged.connect(lambda _: fncChanged(cboBox.currentData()))
+            return cboBox
         case Type.PLATFORMS:
-            holder = QWidget()
-            layout = QHBoxLayout(holder)
-            layout.setContentsMargins(0, 0, 0, 0)
-            layout.setSpacing(14)
-            names = [*catalog.PLATFORMS, *(name for name in value if name not in catalog.PLATFORMS)]
-            boxes = []
-            for name in names:
-                tick = QCheckBox(name)
-                tick.setChecked(name in value)
-                tick.toggled.connect(lambda _: changed([box.text() for box in boxes if box.isChecked()]))
-                boxes.append(tick)
-                layout.addWidget(tick)
-            layout.addStretch(1)
-            return holder
-    field = QLineEdit(", ".join(value) if isinstance(value, list) else str(value))
-    field.setMaxLength(2000)
-    if setting.type is Type.LIST:
-        field.setPlaceholderText("Technology IDs, with commas between them")
-        field.textEdited.connect(lambda words: changed([part.strip() for part in words.split(",") if part.strip()]))
-        return field
-    field.textEdited.connect(changed)
-    if setting.key not in STACKED:
-        field.setFixedWidth(300)
-    if setting.type is not Type.SECRET:
-        return field
-    field.setEchoMode(QLineEdit.EchoMode.Password)
-    field.setFixedWidth(220)
-    holder = QWidget()
-    layout = QHBoxLayout(holder)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(8)
-    show = button("Show")
-    show.setFixedWidth(72)
+            wgtHolder = QWidget()
+            layMain = QHBoxLayout(wgtHolder)
+            layMain.setContentsMargins(0, 0, 0, 0)
+            layMain.setSpacing(14)
+            lstNames = [*catalog.PLATFORMS, *(strName for strName in varValue if strName not in catalog.PLATFORMS)]
+            lstBoxes = []
+            for strName in lstNames:
+                chkTick = QCheckBox(strName)
+                chkTick.setChecked(strName in varValue)
+                chkTick.toggled.connect(lambda _: fncChanged([wgtBox.text() for wgtBox in lstBoxes if wgtBox.isChecked()]))
+                lstBoxes.append(chkTick)
+                layMain.addWidget(chkTick)
+            layMain.addStretch(1)
+            return wgtHolder
+    txtField = QLineEdit(", ".join(varValue) if isinstance(varValue, list) else str(varValue))
+    txtField.setMaxLength(2000)
+    if objSetting.enmType is Type.LIST:
+        txtField.setPlaceholderText("Technology IDs, with commas between them")
+        txtField.textEdited.connect(
+            lambda strWords: fncChanged([strPart.strip() for strPart in strWords.split(",") if strPart.strip()])
+        )
+        return txtField
+    txtField.textEdited.connect(fncChanged)
+    if objSetting.strKey not in STACKED:
+        txtField.setFixedWidth(300)
+    if objSetting.enmType is not Type.SECRET:
+        return txtField
+    txtField.setEchoMode(QLineEdit.EchoMode.Password)
+    txtField.setFixedWidth(220)
+    wgtHolder = QWidget()
+    layMain = QHBoxLayout(wgtHolder)
+    layMain.setContentsMargins(0, 0, 0, 0)
+    layMain.setSpacing(8)
+    btnShow = button("Show")
+    btnShow.setFixedWidth(72)
 
     def flip() -> None:
-        hidden = field.echoMode() == QLineEdit.EchoMode.Password
-        field.setEchoMode(QLineEdit.EchoMode.Normal if hidden else QLineEdit.EchoMode.Password)
-        show.setText("Hide" if hidden else "Show")
+        """Shows or hides the password."""
+        blnHidden = txtField.echoMode() == QLineEdit.EchoMode.Password
+        txtField.setEchoMode(QLineEdit.EchoMode.Normal if blnHidden else QLineEdit.EchoMode.Password)
+        btnShow.setText("Hide" if blnHidden else "Show")
 
-    show.clicked.connect(flip)
-    field.setAccessibleName(setting.label)
-    layout.addWidget(field)
-    layout.addWidget(show)
-    return holder
+    btnShow.clicked.connect(flip)
+    txtField.setAccessibleName(objSetting.strLabel)
+    layMain.addWidget(txtField)
+    layMain.addWidget(btnShow)
+    return wgtHolder
 
 
 class World(Page):
+    """The page with every setting of the game."""
+
     WIDTH = 1180
 
-    def __init__(self, window: Window) -> None:
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the page."""
         super().__init__("World settings", "Changes to a running server take effect at its next restart.")
-        self.window_, self.engine, self.bridge = window, window.engine, window.bridge
-        self.saved: dict[str, str] = {}
-        self.draft: dict[str, str] = {}
-        self.group = "server"
-        self.problems: dict[str, str] = {}
-        self._lines: dict[str, Line] = {}
+        self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
+        self.dicSaved: dict[str, str] = {}
+        self.dicDraft: dict[str, str] = {}
+        self.strGroup = "server"
+        self.dicProblems: dict[str, str] = {}
+        self._dicLines: dict[str, Line] = {}
 
-        file_button = button("Copy and paste")
-        file_menu = QMenu(file_button)
-        file_menu.addAction("Paste settings", self._paste)
-        file_menu.addSeparator()
-        file_menu.addAction("Copy the finished file", lambda: self._copy(private=True))
-        file_menu.addAction("Copy it without passwords", lambda: self._copy(private=False))
-        file_menu.addAction("Save a copy", self._write)
-        file_button.setMenu(file_menu)
-        self.top.addWidget(file_button)
-        menu_button = button("Presets")
-        self.menu = QMenu(menu_button)
-        self.menu.aboutToShow.connect(self._fill_menu)
-        menu_button.setMenu(self.menu)
-        self.top.addWidget(menu_button)
+        btnFileButton = button("Copy and paste")
+        mnuFileMenu = QMenu(btnFileButton)
+        mnuFileMenu.addAction("Paste settings", self._paste)
+        mnuFileMenu.addSeparator()
+        mnuFileMenu.addAction("Copy the finished file", lambda: self._copy(blnPrivate=True))
+        mnuFileMenu.addAction("Copy it without passwords", lambda: self._copy(blnPrivate=False))
+        mnuFileMenu.addAction("Save a copy", self._write)
+        btnFileButton.setMenu(mnuFileMenu)
+        self.layTop.addWidget(btnFileButton)
+        btnMenuButton = button("Presets")
+        self.mnuChoices = QMenu(btnMenuButton)
+        self.mnuChoices.aboutToShow.connect(self._fill_menu)
+        btnMenuButton.setMenu(self.mnuChoices)
+        self.layTop.addWidget(btnMenuButton)
 
-        self.banner = Banner()
-        self.add(self.banner)
-        self.override = Banner()
-        self.add(self.override)
-        self.search = Search("Search all settings")
-        self.search.textChanged.connect(lambda _: self._draw())
-        self.add(self.search)
+        self.wgtBanner = Banner()
+        self.add(self.wgtBanner)
+        self.wgtOverride = Banner()
+        self.add(self.wgtOverride)
+        self.txtSearch = Search("Search all settings")
+        self.txtSearch.textChanged.connect(lambda _: self._draw())
+        self.add(self.txtSearch)
 
-        across = QHBoxLayout()
-        across.setSpacing(18)
-        self.groups = Nav()
-        self.groups.setAccessibleName("Groups of settings")
-        self.groups.setFixedWidth(178)
-        self.groups.chosen.connect(self._pick)
-        across.addWidget(self.groups, 0, Qt.AlignmentFlag.AlignTop)
-        self.list = QVBoxLayout()
-        self.list.setSpacing(20)
-        side = QWidget()
-        side.setLayout(self.list)
-        self.list.setContentsMargins(0, 0, 0, 0)
-        across.addWidget(side, 1, Qt.AlignmentFlag.AlignTop)
-        self.body.addLayout(across)
+        layAcross = QHBoxLayout()
+        layAcross.setSpacing(18)
+        self.tblGroups = Nav()
+        self.tblGroups.setAccessibleName("Groups of settings")
+        self.tblGroups.setFixedWidth(178)
+        self.tblGroups.sigChosen.connect(self._pick)
+        layAcross.addWidget(self.tblGroups, 0, Qt.AlignmentFlag.AlignTop)
+        self.layList = QVBoxLayout()
+        self.layList.setSpacing(20)
+        wgtSide = QWidget()
+        wgtSide.setLayout(self.layList)
+        self.layList.setContentsMargins(0, 0, 0, 0)
+        layAcross.addWidget(wgtSide, 1, Qt.AlignmentFlag.AlignTop)
+        self.layBody.addLayout(layAcross)
         self.finish()
-        self.bar = SaveBar(self, self._save, self._discard)
+        self.wgtBar = SaveBar(self, self._save, self._discard)
         self._read()
 
     @property
     def unsaved(self) -> bool:  # type: ignore[override]
-        return bool(self.draft)
+        """Says if there are changes that are not saved."""
+        return bool(self.dicDraft)
 
     # Reading
 
     def _read(self) -> None:
-        if self.engine.world is None:
-            self.list.addWidget(label("Set up a server first.", "soft"))
+        """Reads the settings from the file."""
+        if self.objEngine.objWorld is None:
+            self.layList.addWidget(label("Set up a server first.", "soft"))
             return
         try:
-            self.saved = self.engine.world.raw()
-        except PROBLEMS as error:
-            self.list.addWidget(label(f"The settings file could not be read. {error}", "bad"))
+            self.dicSaved = self.objEngine.objWorld.raw()
+        except PROBLEMS as excError:
+            self.layList.addWidget(label(f"The settings file could not be read. {excError}", "bad"))
             return
-        self.extra = catalog.unknown(self.saved)
-        self.all = [*catalog.SETTINGS, *self.extra]
-        self.by_key = {setting.key: setting for setting in self.all}
-        names = [group for group in catalog.GROUPS if any(item.group == group[0] for item in self.all)]
-        self.groups.fill(names, self.group)
-        self.groups.setFixedHeight(sum(self.groups.sizeHintForRow(index) for index in range(self.groups.count())) + 8)
+        self.lstExtra = catalog.unknown(self.dicSaved)
+        self.lstAll = [*catalog.SETTINGS, *self.lstExtra]
+        self.dicByKey = {objSetting.strKey: objSetting for objSetting in self.lstAll}
+        lstNames = [
+            tupGroup for tupGroup in catalog.GROUPS if any(objItem.strGroup == tupGroup[0] for objItem in self.lstAll)
+        ]
+        self.tblGroups.fill(lstNames, self.strGroup)
+        self.tblGroups.setFixedHeight(
+            sum(self.tblGroups.sizeHintForRow(intIndex) for intIndex in range(self.tblGroups.count())) + 8
+        )
         self._draw()
 
     def refresh(self) -> None:
-        world, layout = self.engine.world, self.engine.layout
-        if world is None or layout is None:
+        """Notices when the file was changed by something else."""
+        objWorld, objLayout = self.objEngine.objWorld, self.objEngine.objLayout
+        if objWorld is None or objLayout is None:
             return
-        now = world.raw()
-        if now != self.saved:
-            self.saved = now
-            self.draft = {key: raw for key, raw in self.draft.items() if not self._same(key, raw)}
+        dicNow = objWorld.raw()
+        if dicNow != self.dicSaved:
+            self.dicSaved = dicNow
+            self.dicDraft = {strKey: strRaw for strKey, strRaw in self.dicDraft.items() if not self._same(strKey, strRaw)}
             self._draw()
-        waiting = [self.by_key[key].label if key in self.by_key else key for key in world.pending()]
-        if waiting and self.window_.latest.running:
-            words = ", ".join(waiting[:4]) + (f" and {len(waiting) - 4} more" if len(waiting) > 4 else "")
-            self.banner.show_for(
-                f"Waiting for the next restart: {words}.",
-                ("Restart now", lambda: self.bridge.attempt(self.engine.restart_server)),
+        lstWaiting = [self.dicByKey[strKey].strLabel if strKey in self.dicByKey else strKey for strKey in objWorld.pending()]
+        if lstWaiting and self.frmWindow.objLatest.running:
+            strWords = ", ".join(lstWaiting[:4]) + (f" and {len(lstWaiting) - 4} more" if len(lstWaiting) > 4 else "")
+            self.wgtBanner.show_for(
+                f"Waiting for the next restart: {strWords}.",
+                ("Restart now", lambda: self.objBridge.attempt(self.objEngine.restart_server)),
                 ("Drop these changes", self._drop),
             )
         else:
-            self.banner.hide()
-        active = saves.active_world(layout)
-        folder = layout.worlds / active if saves.valid_id(active) else None
-        if folder is not None and world.world_overrides(folder):
-            self.override.show_for(
+            self.wgtBanner.hide()
+        strActive = saves.active_world(objLayout)
+        pthFolder = objLayout.worlds / strActive if saves.valid_id(strActive) else None
+        if pthFolder is not None and objWorld.world_overrides(pthFolder):
+            self.wgtOverride.show_for(
                 "This world came from co-op and carries its own settings, so the ones here are ignored.",
-                ("Use these settings instead", lambda: self.bridge.attempt(lambda: self.engine.set_options_aside(folder))),
+                (
+                    "Use these settings instead",
+                    lambda: self.objBridge.attempt(lambda: self.objEngine.set_options_aside(pthFolder)),
+                ),
             )
         else:
-            self.override.hide()
+            self.wgtOverride.hide()
 
     def _drop(self) -> None:
-        self.engine.world.discard_waiting()
+        """Forgets the changes that were waiting for a restart."""
+        self.objEngine.objWorld.discard_waiting()
         self.refresh()
 
-    def show_detail(self, name: str) -> None:
-        setting = next((item for item in getattr(self, "all", ()) if item.label == name), None)
-        if setting is not None:
-            self.search.clear()
-            self.groups.select(setting.group)
-            super().show_detail(name)
+    def show_detail(self, strName: str) -> None:
+        """Opens the group of one setting and shows it."""
+        objSetting = next((varItem for varItem in getattr(self, "lstAll", ()) if varItem.strLabel == strName), None)
+        if objSetting is not None:
+            self.txtSearch.clear()
+            self.tblGroups.select(objSetting.strGroup)
+            super().show_detail(strName)
 
     # Drawing
 
-    def _pick(self, group: str) -> None:
-        self.group = group
-        if self.search.text():
-            self.search.clear()
+    def _pick(self, strGroup: str) -> None:
+        """Opens a group."""
+        self.strGroup = strGroup
+        if self.txtSearch.text():
+            self.txtSearch.clear()
         else:
             self._draw()
         self.verticalScrollBar().setValue(0)
 
     def _found(self) -> list[tuple[str, list[Setting]]]:
-        words = self.search.text().lower().split()
-        if not words:
-            return [("", [item for item in self.all if item.group == self.group])]
-        titles = dict(catalog.GROUPS)
-        found = []
-        for group, title in catalog.GROUPS:
-            items = [
-                item
-                for item in self.all
-                if item.group == group
-                and all(word in f"{item.label} {item.help} {item.key} {titles[group]}".lower() for word in words)
+        """The settings to show: one group, or everything that matches the search."""
+        lstWords = self.txtSearch.text().lower().split()
+        if not lstWords:
+            return [("", [objItem for objItem in self.lstAll if objItem.strGroup == self.strGroup])]
+        dicTitles = dict(catalog.GROUPS)
+        lstFound = []
+        for strGroup, strTitle in catalog.GROUPS:
+            lstItems = [
+                objItem
+                for objItem in self.lstAll
+                if objItem.strGroup == strGroup
+                and all(
+                    strWord in f"{objItem.strLabel} {objItem.strHelp} {objItem.strKey} {dicTitles[strGroup]}".lower()
+                    for strWord in lstWords
+                )
             ]
-            if items:
-                found.append((title, items))
-        return found
+            if lstItems:
+                lstFound.append((strTitle, lstItems))
+        return lstFound
 
     def _draw(self) -> None:
-        clear(self.list)
-        self._lines.clear()
-        found = self._found()
-        if not found:
-            self.list.addWidget(label("No setting matches that.", "soft"))
-        for title, items in found:
-            section = Group(title)
-            for setting in items:
-                section.add(self._line(setting))
-            self.list.addWidget(section)
-        self.list.addStretch(1)
+        """Draws the settings again."""
+        clear(self.layList)
+        self._dicLines.clear()
+        lstFound = self._found()
+        if not lstFound:
+            self.layList.addWidget(label("No setting matches that.", "soft"))
+        for strTitle, lstItems in lstFound:
+            pnlSection = Group(strTitle)
+            for objSetting in lstItems:
+                pnlSection.add(self._line(objSetting))
+            self.layList.addWidget(pnlSection)
+        self.layList.addStretch(1)
         self._show_draft()
 
-    def _line(self, setting: Setting) -> Line:
-        raw = self.draft.get(setting.key, self.saved.get(setting.key, setting.default))
-        control = make_control(setting, raw, lambda value: self._change(setting, value))
-        line = Line(setting.label, "", control, stacked=setting.key in STACKED or setting.type is Type.PLATFORMS)
-        self._lines[setting.key] = line
-        self._mark(setting)
-        return line
+    def _line(self, objSetting: Setting) -> Line:
+        """One setting with its control."""
+        strRaw = self.dicDraft.get(objSetting.strKey, self.dicSaved.get(objSetting.strKey, objSetting.strDefault))
+        wgtControl = make_control(objSetting, strRaw, lambda varValue: self._change(objSetting, varValue))
+        wgtLine = Line(
+            objSetting.strLabel,
+            "",
+            wgtControl,
+            blnStacked=objSetting.strKey in STACKED or objSetting.enmType is Type.PLATFORMS,
+        )
+        self._dicLines[objSetting.strKey] = wgtLine
+        self._mark(objSetting)
+        return wgtLine
 
-    def _same(self, key: str, raw: str) -> bool:
-        setting = self.by_key[key]
-        return catalog.same(setting, self.saved.get(key, setting.default), raw)
+    def _same(self, strKey: str, strRaw: str) -> bool:
+        """Says if a value is the one in the file."""
+        objSetting = self.dicByKey[strKey]
+        return catalog.same(objSetting, self.dicSaved.get(strKey, objSetting.strDefault), strRaw)
 
-    def _mark(self, setting: Setting) -> None:
-        line = self._lines.get(setting.key)
-        if line is None:
+    def _mark(self, objSetting: Setting) -> None:
+        """Shows under a setting what it does, and what it was before."""
+        wgtLine = self._dicLines.get(objSetting.strKey)
+        if wgtLine is None:
             return
-        raw = self.draft.get(setting.key, self.saved.get(setting.key, setting.default))
-        words = [setting.help] if setting.help else []
-        if not setting.documented and not setting.help:
-            words.append("Pocketpair does not explain this one.")
-        if setting.type not in (Type.SECRET, Type.TEXT) and not catalog.same(setting, raw, setting.default):
-            words.append(f"The default is {show_value(setting, setting.default)}.")
-        if setting.key in self.draft:
-            words.append(f"Not saved. It was {show_value(setting, self.saved.get(setting.key, setting.default))}.")
-        line.help.setText(" ".join(words))
-        line.help.setVisible(bool(words))
-        line.name.setText(setting.label)
+        strRaw = self.dicDraft.get(objSetting.strKey, self.dicSaved.get(objSetting.strKey, objSetting.strDefault))
+        lstWords = [objSetting.strHelp] if objSetting.strHelp else []
+        if not objSetting.blnDocumented and not objSetting.strHelp:
+            lstWords.append("Pocketpair does not explain this one.")
+        if objSetting.enmType not in (Type.SECRET, Type.TEXT) and not catalog.same(
+            objSetting, strRaw, objSetting.strDefault
+        ):
+            lstWords.append(f"The default is {show_value(objSetting, objSetting.strDefault)}.")
+        if objSetting.strKey in self.dicDraft:
+            lstWords.append(
+                f"Not saved. It was {show_value(objSetting, self.dicSaved.get(objSetting.strKey, objSetting.strDefault))}."
+            )
+        wgtLine.lblHelp.setText(" ".join(lstWords))
+        wgtLine.lblHelp.setVisible(bool(lstWords))
+        wgtLine.lblName.setText(objSetting.strLabel)
         from ..widgets import set_role
 
-        set_role(line.name, "changed" if setting.key in self.draft else "name")
+        set_role(wgtLine.lblName, "changed" if objSetting.strKey in self.dicDraft else "name")
 
-    def _change(self, setting: Setting, value: Any) -> None:
+    def _change(self, objSetting: Setting, varValue: Any) -> None:
+        """Keeps a changed value apart until it is saved."""
         try:
-            raw = catalog.to_raw(setting, value)
-        except (ValueError, TypeError) as error:
-            self.problems[setting.key] = str(error)
+            strRaw = catalog.to_raw(objSetting, varValue)
+        except (ValueError, TypeError) as excError:
+            self.dicProblems[objSetting.strKey] = str(excError)
             self._show_draft()
             return
-        self.problems.pop(setting.key, None)
-        if self._same(setting.key, raw):
-            self.draft.pop(setting.key, None)
+        self.dicProblems.pop(objSetting.strKey, None)
+        if self._same(objSetting.strKey, strRaw):
+            self.dicDraft.pop(objSetting.strKey, None)
         else:
-            self.draft[setting.key] = raw
-        self._mark(setting)
+            self.dicDraft[objSetting.strKey] = strRaw
+        self._mark(objSetting)
         self._show_draft()
 
     def _show_draft(self) -> None:
-        if self.problems:
-            self.bar.show_for(next(iter(self.problems.values())))
-        elif self.draft:
-            self.bar.show_for(f"{text.count(len(self.draft), 'change')} not saved")
+        """Shows how many changes are not saved, or what is wrong."""
+        if self.dicProblems:
+            self.wgtBar.show_for(next(iter(self.dicProblems.values())))
+        elif self.dicDraft:
+            self.wgtBar.show_for(f"{text.count(len(self.dicDraft), 'change')} not saved")
         else:
-            self.bar.show_for("")
+            self.wgtBar.show_for("")
 
     # Saving
 
     def _discard(self) -> None:
-        self.draft.clear()
-        self.problems.clear()
+        """Forgets the changes that are not saved."""
+        self.dicDraft.clear()
+        self.dicProblems.clear()
         self._draw()
 
     def _save(self) -> None:
-        if self.problems:
-            self.window_.say(next(iter(self.problems.values())), "bad")
+        """Saves the changes."""
+        if self.dicProblems:
+            self.frmWindow.say(next(iter(self.dicProblems.values())), "bad")
             return
-        changes = dict(self.draft)
+        dicChanges = dict(self.dicDraft)
 
-        def saved(now: bool) -> None:
-            self.draft = {key: raw for key, raw in self.draft.items() if changes.get(key) != raw}
-            self.saved = self.engine.world.raw()
+        def saved(blnNow: bool) -> None:
+            """Forgets the changes that were saved, but keeps newer ones."""
+            self.dicDraft = {strKey: strRaw for strKey, strRaw in self.dicDraft.items() if dicChanges.get(strKey) != strRaw}
+            self.dicSaved = self.objEngine.objWorld.raw()
             self._draw()
-            self.window_.say("Saved." if now else "Saved. It takes effect at the next restart.", "good")
+            self.frmWindow.say("Saved." if blnNow else "Saved. It takes effect at the next restart.", "good")
             self.refresh()
 
-        self.bridge.run(lambda: self.engine.change_world_settings(changes), saved)
+        self.objBridge.run(lambda: self.objEngine.change_world_settings(dicChanges), saved)
 
     # The file as text
 
-    def _finished(self, *, private: bool) -> str:
+    def _finished(self, *, blnPrivate: bool) -> str:
         """The whole settings file with the changes on this page in it."""
-        values = {**self.saved, **self.draft}
-        if not private:
-            values |= {key: '""' for key in catalog.SECRET_KEYS if key in values}
-        return ini.render(values)
+        dicValues = {**self.dicSaved, **self.dicDraft}
+        if not blnPrivate:
+            dicValues |= {strKey: '""' for strKey in catalog.SECRET_KEYS if strKey in dicValues}
+        return ini.render(dicValues)
 
     def _paste(self) -> None:
-        words = QGuiApplication.clipboard().text()[:200_000]
-        values = doctor.filled(words, self.saved)
-        if not values:
-            self.window_.say("Copy some Palworld settings first, from a website or another server's file.", "warn")
+        """Reads settings from the clipboard and fills them in."""
+        strWords = QGuiApplication.clipboard().text()[:200_000]
+        dicValues = doctor.filled(strWords, self.dicSaved)
+        if not dicValues:
+            self.frmWindow.say("Copy some Palworld settings first, from a website or another server's file.", "warn")
             return
-        self._use(text.count(len(values), "pasted setting"), values)
+        self._use(text.count(len(dicValues), "pasted setting"), dicValues)
 
-    def _copy(self, *, private: bool) -> None:
-        QGuiApplication.clipboard().setText(self._finished(private=private))
-        self.window_.say("Copied. Your passwords are in it, so do not share it." if private else "Copied.")
+    def _copy(self, *, blnPrivate: bool) -> None:
+        """Copies the finished file, with or without the passwords."""
+        QGuiApplication.clipboard().setText(self._finished(blnPrivate=blnPrivate))
+        self.frmWindow.say("Copied. Your passwords are in it, so do not share it." if blnPrivate else "Copied.")
 
     def _write(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self.window_, "Save a copy", "PalWorldSettings.ini", "Settings (*.ini)")
-        if path and self.bridge.attempt(lambda: Path(path).write_text(self._finished(private=True), encoding="utf-8")):
-            self.window_.say("Saved. Your passwords are in it, so do not share it.", "good")
+        """Saves a copy of the finished file."""
+        strPath, _ = QFileDialog.getSaveFileName(self.frmWindow, "Save a copy", "PalWorldSettings.ini", "Settings (*.ini)")
+        if strPath and self.objBridge.attempt(
+            lambda: Path(strPath).write_text(self._finished(blnPrivate=True), encoding="utf-8")
+        ):
+            self.frmWindow.say("Saved. Your passwords are in it, so do not share it.", "good")
 
     # Presets
 
-    def use(self, preset: presets.Preset) -> None:
-        self._use(preset.name, preset.values)
+    def use(self, objPreset: presets.Preset) -> None:
+        """Fills in a preset."""
+        self._use(objPreset.strName, objPreset.dicValues)
 
     def _fill_menu(self) -> None:
-        self.menu.clear()
-        mine = presets.saved(self.engine.paths.presets)
-        for item in (*presets.BUILT_IN, *mine):
-            action = self.menu.addAction(f"Use {item.name}", lambda item=item: self._use(item.name, item.values))
-            action.setToolTip(item.help)
-        self.menu.setToolTipsVisible(True)
-        self.menu.addSeparator()
-        self.menu.addAction("Save these settings as a preset", self._keep)
-        self.menu.addAction("Use a preset from a file", self._import)
-        if mine:
-            export, remove = self.menu.addMenu("Export a preset"), self.menu.addMenu("Delete a preset")
-            for item in mine:
-                export.addAction(item.name, lambda item=item: self._export(item))
-                remove.addAction(item.name, lambda item=item: self._delete(item))
+        """Fills the menu with the presets."""
+        self.mnuChoices.clear()
+        lstMine = presets.saved(self.objEngine.objPaths.presets)
+        for objItem in (*presets.BUILT_IN, *lstMine):
+            actEntry = self.mnuChoices.addAction(
+                f"Use {objItem.strName}", lambda objItem=objItem: self._use(objItem.strName, objItem.dicValues)
+            )
+            actEntry.setToolTip(objItem.strHelp)
+        self.mnuChoices.setToolTipsVisible(True)
+        self.mnuChoices.addSeparator()
+        self.mnuChoices.addAction("Save these settings as a preset", self._keep)
+        self.mnuChoices.addAction("Use a preset from a file", self._import)
+        if lstMine:
+            mnuExport, mnuRemove = self.mnuChoices.addMenu("Export a preset"), self.mnuChoices.addMenu("Delete a preset")
+            for objItem in lstMine:
+                mnuExport.addAction(objItem.strName, lambda objItem=objItem: self._export(objItem))
+                mnuRemove.addAction(objItem.strName, lambda objItem=objItem: self._delete(objItem))
 
-    def _use(self, name: str, values: Any) -> None:
-        for key, raw in values.items():
-            if key not in self.by_key:
+    def _use(self, strName: str, varValues: Any) -> None:
+        """Fills in values as changes that are not saved yet."""
+        for strKey, varRaw in varValues.items():
+            if strKey not in self.dicByKey:
                 continue
-            if self._same(key, raw):
-                self.draft.pop(key, None)
+            if self._same(strKey, varRaw):
+                self.dicDraft.pop(strKey, None)
             else:
-                self.draft[key] = raw
+                self.dicDraft[strKey] = varRaw
         self._draw()
-        self.window_.say(f"Filled in: {name}. Look it over, then save." if self.draft else f"Already in use: {name}.")
+        self.frmWindow.say(
+            f"Filled in: {strName}. Look it over, then save." if self.dicDraft else f"Already in use: {strName}."
+        )
 
     def _keep(self) -> None:
-        name = Ask.words(
-            self.window_,
+        """Saves the settings on the screen as a preset."""
+        strName = Ask.words(
+            self.frmWindow,
             "Save as a preset",
             "Names, passwords and addresses are left out, so it is safe to share.",
             "Save",
-            hint="Weekend",
+            strHint="Weekend",
         )
-        if name and self.bridge.attempt(lambda: presets.save(self.engine.paths.presets, name, {**self.saved, **self.draft})):
-            self.window_.say(f"Saved the preset {name}.", "good")
+        if strName and self.objBridge.attempt(
+            lambda: presets.save(self.objEngine.objPaths.presets, strName, {**self.dicSaved, **self.dicDraft})
+        ):
+            self.frmWindow.say(f"Saved the preset {strName}.", "good")
 
     def _import(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self.window_, "Choose a preset", "", "Presets and settings (*.json *.ini)")
-        if path:
-            self.bridge.attempt(lambda: self._use(Path(path).stem, presets.import_file(Path(path))))
+        """Reads a preset from a file and fills it in."""
+        strPath, _ = QFileDialog.getOpenFileName(
+            self.frmWindow, "Choose a preset", "", "Presets and settings (*.json *.ini)"
+        )
+        if strPath:
+            self.objBridge.attempt(lambda: self._use(Path(strPath).stem, presets.import_file(Path(strPath))))
 
-    def _export(self, item: presets.Preset) -> None:
-        path, _ = QFileDialog.getSaveFileName(self.window_, "Export a preset", f"{item.name}.json", "Presets (*.json)")
-        if path and self.bridge.attempt(lambda: shutil.copyfile(item.path, path)):
-            self.window_.say("Preset exported.", "good")
+    def _export(self, objItem: presets.Preset) -> None:
+        """Saves a preset as a file to share."""
+        strPath, _ = QFileDialog.getSaveFileName(
+            self.frmWindow, "Export a preset", f"{objItem.strName}.json", "Presets (*.json)"
+        )
+        if strPath and self.objBridge.attempt(lambda: shutil.copyfile(objItem.pthLocation, strPath)):
+            self.frmWindow.say("Preset exported.", "good")
 
-    def _delete(self, item: presets.Preset) -> None:
+    def _delete(self, objItem: presets.Preset) -> None:
+        """Deletes one of the user's own presets, after asking."""
         if Ask.sure(
-            self.window_, f"Delete the preset {item.name}?", "Your world settings stay as they are.", "Delete", danger=True
+            self.frmWindow,
+            f"Delete the preset {objItem.strName}?",
+            "Your world settings stay as they are.",
+            "Delete",
+            blnDanger=True,
         ):
-            self.bridge.attempt(lambda: item.path.unlink(missing_ok=True))
+            self.objBridge.attempt(lambda: objItem.pthLocation.unlink(missing_ok=True))
 
 
 create = World

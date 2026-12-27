@@ -23,111 +23,115 @@ from ..core.logs import set_up_logging
 from ..core.paths import AppPaths, asset, clean_profile
 from . import theme
 
-log = logging.getLogger(__name__)
+logApp = logging.getLogger(__name__)
 
 
 def _catch_errors() -> None:
     """An error in one button is logged. It must not close the app that looks after the server."""
 
-    def caught(kind, error, trace) -> None:
-        log.critical("Unexpected error", exc_info=(kind, error, trace))
+    def caught(varKind, excError, objTrace) -> None:
+        """Writes an unexpected mistake to the log, so that it can be found later."""
+        logApp.critical("Unexpected error", exc_info=(varKind, excError, objTrace))
 
     sys.excepthook = caught
-    threading.excepthook = lambda given: caught(given.exc_type, given.exc_value, given.exc_traceback)
+    threading.excepthook = lambda objGiven: caught(objGiven.exc_type, objGiven.exc_value, objGiven.exc_traceback)
 
 
-def _show_other(name: str) -> bool:
-    link = QLocalSocket()
-    link.connectToServer(name)
-    if not link.waitForConnected(1000):
+def _show_other(strName: str) -> bool:
+    """Asks the copy that is already open to show its window. Says if there was one."""
+    objLink = QLocalSocket()
+    objLink.connectToServer(strName)
+    if not objLink.waitForConnected(1000):
         return False
-    link.write(b"show")
-    link.waitForBytesWritten(1000)
+    objLink.write(b"show")
+    objLink.waitForBytesWritten(1000)
     return True
 
 
-def _use_scale(paths: AppPaths) -> None:
+def _use_scale(objPaths: AppPaths) -> None:
     """Qt reads this once, before the first window, so it is taken from the settings file early."""
-    saved = read_json(paths.settings)
-    interface = saved.get("interface") if isinstance(saved, dict) else None
-    scale = interface.get("scale") if isinstance(interface, dict) else None
-    if isinstance(scale, int) and scale != 100 and 70 <= scale <= 200:
-        os.environ["QT_SCALE_FACTOR"] = f"{scale / 100:.2f}"
+    varSaved = read_json(objPaths.settings)
+    dicInterface = varSaved.get("interface") if isinstance(varSaved, dict) else None
+    intScale = dicInterface.get("scale") if isinstance(dicInterface, dict) else None
+    if isinstance(intScale, int) and intScale != 100 and 70 <= intScale <= 200:
+        os.environ["QT_SCALE_FACTOR"] = f"{intScale / 100:.2f}"
 
 
-def run(options: argparse.Namespace) -> int:
+def run(objOptions: argparse.Namespace) -> int:
+    """Opens the window and stays here until the app closes."""
     if sys.platform == "win32":
         import ctypes
 
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
-    if options.self_test:
-        paths = AppPaths(Path(options.self_test))
+    if objOptions.self_test:
+        objPaths = AppPaths(Path(objOptions.self_test))
     else:
-        paths = AppPaths.default(clean_profile(options.profile))
-    _use_scale(paths)
-    app = QApplication(sys.argv[:1])
-    app.setApplicationName(APP_NAME)
-    app.setApplicationVersion(__version__)
-    app.setWindowIcon(QIcon(str(asset("images", "app.ico"))))
-    app.setQuitOnLastWindowClosed(False)
+        objPaths = AppPaths.default(clean_profile(objOptions.profile))
+    _use_scale(objPaths)
+    objApp = QApplication(sys.argv[:1])
+    objApp.setApplicationName(APP_NAME)
+    objApp.setApplicationVersion(__version__)
+    objApp.setWindowIcon(QIcon(str(asset("images", "app.ico"))))
+    objApp.setQuitOnLastWindowClosed(False)
     try:
-        paths.ensure()
-    except OSError as error:
-        QMessageBox.critical(None, APP_NAME, f"The app cannot write to its own folder.\n\n{paths.root}\n{error}")
+        objPaths.ensure()
+    except OSError as excError:
+        QMessageBox.critical(None, APP_NAME, f"The app cannot write to its own folder.\n\n{objPaths.pthRoot}\n{excError}")
         return 1
 
-    name = "xkpal-" + hashlib.sha256(str(paths.root).lower().encode()).hexdigest()[:24]
-    lock = QLockFile(str(paths.root / "app.lock"))
-    lock.setStaleLockTime(0)
-    if not lock.tryLock(200):
-        if _show_other(name):
+    strName = "xkpal-" + hashlib.sha256(str(objPaths.pthRoot).lower().encode()).hexdigest()[:24]
+    objLock = QLockFile(str(objPaths.pthRoot / "app.lock"))
+    objLock.setStaleLockTime(0)
+    if not objLock.tryLock(200):
+        if _show_other(strName):
             return 0
         QMessageBox.warning(
             None, APP_NAME, "The app is already open, but it is not answering. End it first, then try again."
         )
         return 1
 
-    set_up_logging(paths.logs)
+    set_up_logging(objPaths.logs)
     _catch_errors()
-    log.info("%s %s", APP_NAME, __version__)
-    engine = Engine(paths)
+    logApp.info("%s %s", APP_NAME, __version__)
+    objEngine = Engine(objPaths)
     theme.load_fonts()
-    app.setStyle("Fusion")
-    chosen = engine.settings.interface
-    theme.apply(app, chosen.theme, chosen.accent, chosen.touch == "on")
+    objApp.setStyle("Fusion")
+    objChosen = objEngine.settings.objInterface
+    theme.apply(objApp, objChosen.strTheme, objChosen.strAccent, objChosen.strTouch == "on")
 
     from .window import Window
 
-    window = Window(engine)
-    listener = QLocalServer(app)
-    QLocalServer.removeServer(name)
-    listener.listen(name)
+    frmWindow = Window(objEngine)
+    objListener = QLocalServer(objApp)
+    QLocalServer.removeServer(strName)
+    objListener.listen(strName)
 
     def asked() -> None:
-        link = listener.nextPendingConnection()
-        if link is not None:
-            link.disconnected.connect(link.deleteLater)
-            window.bring_forward()
+        """A second copy was started, so this one comes to the front."""
+        objLink = objListener.nextPendingConnection()
+        if objLink is not None:
+            objLink.disconnected.connect(objLink.deleteLater)
+            frmWindow.bring_forward()
 
-    listener.newConnection.connect(asked)
-    app.styleHints().colorSchemeChanged.connect(lambda _: window.follow_theme())
-    app.commitDataRequest.connect(lambda _: window.save_now())
-    engine.start()
-    if not (options.minimized or engine.settings.interface.start_minimized) or not window.tray_ready:
-        window.show()
-    if options.updated:
-        window.say(f"Updated to version {__version__}.", "good")
-    if options.update_failed:
-        window.say("The update could not be put in place, so nothing was changed.", "bad")
-    if options.self_test:
+    objListener.newConnection.connect(asked)
+    objApp.styleHints().colorSchemeChanged.connect(lambda _: frmWindow.follow_theme())
+    objApp.commitDataRequest.connect(lambda _: frmWindow.save_now())
+    objEngine.start()
+    if not (objOptions.minimized or objEngine.settings.objInterface.blnStartMinimized) or not frmWindow.tray_ready:
+        frmWindow.show()
+    if objOptions.updated:
+        frmWindow.say(f"Updated to version {__version__}.", "good")
+    if objOptions.update_failed:
+        frmWindow.say("The update could not be put in place, so nothing was changed.", "bad")
+    if objOptions.self_test:
         from .selftest import begin
 
-        begin(window)
+        begin(frmWindow)
     else:
-        QTimer.singleShot(4000, lambda: engine.background(lambda: swap.tidy(paths.downloads), "tidy"))
-    code = app.exec()
-    listener.close()
-    window.finish()
-    engine.close()
-    lock.unlock()
-    return code
+        QTimer.singleShot(4000, lambda: objEngine.background(lambda: swap.tidy(objPaths.downloads), "tidy"))
+    intCode = objApp.exec()
+    objListener.close()
+    frmWindow.finish()
+    objEngine.close()
+    objLock.unlock()
+    return intCode

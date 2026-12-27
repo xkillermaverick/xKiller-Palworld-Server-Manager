@@ -9,33 +9,40 @@ from ..features import BaseRuntime
 
 
 class MemoryGuard(BaseRuntime):
-    def __init__(self, engine: Engine) -> None:
-        super().__init__(engine)
-        self._over_since: float | None = None
+    """Restarts the server when it uses too much memory for too long."""
 
-    def tick(self, now: float) -> None:
-        snapshot = self.engine.snapshot
-        options = self.engine.settings.memory
-        if snapshot.started_at is None or snapshot.memory < options.limit_gb * 1024**3:
-            self._over_since = None
+    def __init__(self, objEngine: Engine) -> None:
+        """Starts without a high reading."""
+        super().__init__(objEngine)
+        self._dblOverSince: float | None = None
+
+    def tick(self, dblNow: float) -> None:
+        """Watches the memory and restarts after a warning."""
+        objSnapshot = self.objEngine.objSnapshot
+        objOptions = self.objEngine.settings.objMemory
+        if objSnapshot.dblStartedAt is None or objSnapshot.intMemory < objOptions.dblLimitGb * 1024**3:
+            self._dblOverSince = None
             return
-        if self._over_since is None:
-            self._over_since = now
-        if now - self._over_since < options.minutes * 60 or self.engine.busy:
+        if self._dblOverSince is None:
+            self._dblOverSince = dblNow
+        if dblNow - self._dblOverSince < objOptions.intMinutes * 60 or self.objEngine.busy:
             return
-        online = snapshot.metrics.players if snapshot.metrics else 0
+        intOnline = objSnapshot.objMetrics.intPlayers if objSnapshot.objMetrics else 0
         try:
-            self.engine.restart_server(options.warn_minutes * 60 if online else 0, reason="Memory limit reached")
+            self.objEngine.restart_server(
+                objOptions.intWarnMinutes * 60 if intOnline else 0, strReason="Memory limit reached"
+            )
         except Busy:
             return
-        self._over_since = None
-        self.engine.announce_event(
+        self._dblOverSince = None
+        self.objEngine.announce_event(
             Kind.MEMORY_HIGH,
             "Memory limit reached",
-            f"The server is using {text.size(snapshot.memory)}, so it is being restarted.",
+            f"The server is using {text.size(objSnapshot.intMemory)}, so it is being restarted.",
             Level.WARNING,
         )
 
 
-def create(engine: Engine) -> MemoryGuard:
-    return MemoryGuard(engine)
+def create(objEngine: Engine) -> MemoryGuard:
+    """Makes this feature for the engine."""
+    return MemoryGuard(objEngine)

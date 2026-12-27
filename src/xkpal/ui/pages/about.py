@@ -87,178 +87,194 @@ PARTS = (
 )
 
 
-def go(address: str) -> None:
-    QDesktopServices.openUrl(QUrl(address))
+def go(strAddress: str) -> None:
+    """Opens an address in the user's own browser."""
+    QDesktopServices.openUrl(QUrl(strAddress))
 
 
 class About(Page):
-    def __init__(self, window: Window) -> None:
+    """The page with the version, the credits and the licenses."""
+
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the page."""
         super().__init__("About")
-        self.window_, self.engine, self.bridge = window, window.engine, window.bridge
-        crest = QLabel()
-        picture = QPixmap(str(asset("images", "crest.png")))
-        ratio = self.devicePixelRatioF()
-        picture = picture.scaledToHeight(round(120 * ratio), Qt.TransformationMode.SmoothTransformation)
-        picture.setDevicePixelRatio(ratio)
-        crest.setPixmap(picture)
-        app = Section(APP_NAME)
-        app.add(label(f"Version {__version__}, by xKillerMaverick"))
-        app.add(label("Completely free. No features will ever be behind a paywall.", "soft"))
-        self.news = label("", "soft")
-        app.add(self.news)
-        self.check = button("Check for updates", self._check)
-        app.add_row(
-            self.check,
+        self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
+        lblCrest = QLabel()
+        pixPicture = QPixmap(str(asset("images", "crest.png")))
+        dblRatio = self.devicePixelRatioF()
+        pixPicture = pixPicture.scaledToHeight(round(120 * dblRatio), Qt.TransformationMode.SmoothTransformation)
+        pixPicture.setDevicePixelRatio(dblRatio)
+        lblCrest.setPixmap(pixPicture)
+        wgtApp = Section(APP_NAME)
+        wgtApp.add(label(f"Version {__version__}, by xKillerMaverick"))
+        wgtApp.add(label("Completely free. No features will ever be behind a paywall.", "soft"))
+        self.lblNews = label("", "soft")
+        wgtApp.add(self.lblNews)
+        self.btnCheck = button("Check for updates", self._check)
+        wgtApp.add_row(
+            self.btnCheck,
             button("GitHub page", lambda: go(HOMEPAGE)),
             button("Report a bug", lambda: go(f"{HOMEPAGE}/issues")),
             1,
         )
-        top = Card()
-        line = top.add_row(crest, app, spacing=24)
-        line.setStretch(1, 1)
-        self.add(top)
+        pnlTop = Card()
+        layLine = pnlTop.add_row(lblCrest, wgtApp, intSpacing=24)
+        layLine.setStretch(1, 1)
+        self.add(pnlTop)
 
-        first = Card("Where it started")
-        first.add(
+        pnlFirst = Card("Where it started")
+        pnlFirst.add(
             label(
                 "Andrew Rutherford (Andrew1175) made the original Palworld Dedicated Server Manager. This project exists because of "
                 "his work, and began as a fork of it. Version 2 is written from the beginning, and his credit stays."
             )
         )
-        first.add(label("With his thanks to his supporters daisame.bsky.social and CBesty.", "soft"))
-        first.add_row(
+        pnlFirst.add(label("With his thanks to his supporters daisame.bsky.social and CBesty.", "soft"))
+        pnlFirst.add_row(
             button("Buy Andrew a beer", lambda: go("https://www.buymeacoffee.com/thewisestguy"), "primary"),
             button("Original project", lambda: go(ORIGINAL)),
             1,
         )
-        self.add(first)
+        self.add(pnlFirst)
 
-        mine = Card("Support this version")
-        mine.add_row(button("Buy xKillerMaverick a coffee", lambda: go("https://www.buymeacoffee.com/xkillermaverick")), 1)
-        self.add(mine)
+        pnlMine = Card("Support this version")
+        pnlMine.add_row(
+            button("Buy xKillerMaverick a coffee", lambda: go("https://www.buymeacoffee.com/xkillermaverick")), 1
+        )
+        self.add(pnlMine)
 
-        ideas = Group(
+        pnlIdeas = Group(
             "The community",
             "These projects showed what server owners need. Their ideas helped. None of their code is used here.",
         )
-        for name, license, address, idea in PROJECTS:
-            ideas.add(self._credit(name, f"{idea[0].upper()}{idea[1:]}. {license}.", address))
-        self.add(ideas)
-        tools = Group("Tools this app can install for you")
-        for name, license, address in TOOLS:
-            tools.add(self._credit(name, license, address))
-        self.add(tools)
-        parts = Group("Built with")
-        for name, license, address in PARTS:
-            parts.add(self._credit(name, license, address))
-        self.add(parts)
+        for strName, strLicense, strAddress, strIdea in PROJECTS:
+            pnlIdeas.add(self._credit(strName, f"{strIdea[0].upper()}{strIdea[1:]}. {strLicense}.", strAddress))
+        self.add(pnlIdeas)
+        pnlTools = Group("Tools this app can install for you")
+        for strName, strLicense, strAddress in TOOLS:
+            pnlTools.add(self._credit(strName, strLicense, strAddress))
+        self.add(pnlTools)
+        pnlParts = Group("Built with")
+        for strName, strLicense, strAddress in PARTS:
+            pnlParts.add(self._credit(strName, strLicense, strAddress))
+        self.add(pnlParts)
 
-        changes = Section("What changed")
-        log = QPlainTextEdit()
-        log.setReadOnly(True)
-        log.setMinimumHeight(260)
-        log.setAccessibleName("Changelog")
+        wgtChanges = Section("What changed")
+        txtLog = QPlainTextEdit()
+        txtLog.setReadOnly(True)
+        txtLog.setMinimumHeight(260)
+        txtLog.setAccessibleName("Changelog")
         try:
-            log.setPlainText(asset("changelog.txt").read_text(encoding="utf-8"))
+            txtLog.setPlainText(asset("changelog.txt").read_text(encoding="utf-8"))
         except OSError:
-            log.setPlainText("The list of changes is on the GitHub page.")
-        changes.add(log)
-        self.add(changes)
+            txtLog.setPlainText("The list of changes is on the GitHub page.")
+        wgtChanges.add(txtLog)
+        self.add(wgtChanges)
         self.add(label("Not affiliated with or endorsed by Pocketpair. Palworld is their trademark.", "soft"))
         self.finish()
 
     @staticmethod
-    def _credit(name: str, text: str, address: str):
+    def _credit(strName: str, strText: str, strAddress: str):
+        """One line with a name, what they made and a link to it."""
         from PySide6.QtWidgets import QWidget
 
-        holder = QWidget()
-        link = button(name, lambda: go(address), "link")
-        line = row(link, 1, label(text, "soft", wrap=False), spacing=14)
+        wgtHolder = QWidget()
+        btnLink = button(strName, lambda: go(strAddress), "link")
+        layLine = row(btnLink, 1, label(strText, "soft", blnWrap=False), intSpacing=14)
         # The link has its own space around the words, so they start where other rows do.
-        line.setContentsMargins(EDGE[0] - 11, 5, EDGE[2], 5)
-        holder.setLayout(line)
-        return holder
+        layLine.setContentsMargins(EDGE[0] - 11, 5, EDGE[2], 5)
+        wgtHolder.setLayout(layLine)
+        return wgtHolder
 
     def refresh(self) -> None:
-        updates = self.engine.features.get("app_updates")
-        if updates is None:
-            self.news.setText("Update checks are off. Turn them on under App settings.")
-            self.check.setVisible(False)
+        """Shows if there is a new version of the app."""
+        objUpdates = self.objEngine.objFeatures.get("app_updates")
+        if objUpdates is None:
+            self.lblNews.setText("Update checks are off. Turn them on under App settings.")
+            self.btnCheck.setVisible(False)
             return
-        self.check.setVisible(True)
-        self.check.setEnabled(not self.window_.updating)
-        if updates.release is not None:
-            self.news.setText(f"Version {updates.release.version} is out.")
-            self.check.setText("See what is new")
+        self.btnCheck.setVisible(True)
+        self.btnCheck.setEnabled(not self.frmWindow.blnUpdating)
+        if objUpdates.objRelease is not None:
+            self.lblNews.setText(f"Version {objUpdates.objRelease.strVersion} is out.")
+            self.btnCheck.setText("See what is new")
         else:
-            self.check.setText("Check for updates")
-            if updates.problem:
-                self.news.setText(updates.problem)
-            elif updates.checked_at:
-                self.news.setText(f"This is the newest version. Last checked {text.when(updates.checked_at)}.")
+            self.btnCheck.setText("Check for updates")
+            if objUpdates.strProblem:
+                self.lblNews.setText(objUpdates.strProblem)
+            elif objUpdates.dblCheckedAt:
+                self.lblNews.setText(f"This is the newest version. Last checked {text.when(objUpdates.dblCheckedAt)}.")
             else:
-                self.news.setText("Not checked yet.")
+                self.lblNews.setText("Not checked yet.")
 
     def _check(self) -> None:
-        updates = self.engine.features.get("app_updates")
-        if updates is None:
+        """Looks for a new version now, or shows the one that was found."""
+        objUpdates = self.objEngine.objFeatures.get("app_updates")
+        if objUpdates is None:
             return
-        if updates.release is not None:
-            self._offer(updates.release)
+        if objUpdates.objRelease is not None:
+            self._offer(objUpdates.objRelease)
             return
-        self.check.setEnabled(False)
+        self.btnCheck.setEnabled(False)
 
-        def done(release) -> None:
+        def done(objRelease) -> None:
+            """Shows what was found."""
             self.refresh()
-            if release is not None:
-                self._offer(release)
+            if objRelease is not None:
+                self._offer(objRelease)
 
-        self.bridge.run(updates.check, done, ended=lambda: self.check.setEnabled(True))
+        self.objBridge.run(objUpdates.check, done, fncEnded=lambda: self.btnCheck.setEnabled(True))
 
-    def _offer(self, release) -> None:
+    def _offer(self, objRelease) -> None:
+        """Shows the notes of a new version and asks before anything is installed."""
         from ...core.parts import updater
 
-        itself = updater.can_self_install(release)
-        dialog = Ask(
-            self.window_,
-            f"Version {release.version} is out",
-            "Your server keeps running while the app updates." if itself else "Get it from the download page.",
-            "Update" if itself else "Open the download page",
+        blnItself = updater.can_self_install(objRelease)
+        frmDialog = Ask(
+            self.frmWindow,
+            f"Version {objRelease.strVersion} is out",
+            "Your server keeps running while the app updates." if blnItself else "Get it from the download page.",
+            "Update" if blnItself else "Open the download page",
         )
-        notes = QPlainTextEdit(release.notes or "No notes were written for this version.")
-        notes.setReadOnly(True)
-        notes.setMinimumSize(520, 260)
-        notes.setAccessibleName("What is new")
-        dialog.fields.addWidget(notes)
-        dialog.back.setText("Not now")
-        if not dialog.exec():
+        txtNotes = QPlainTextEdit(objRelease.strNotes or "No notes were written for this version.")
+        txtNotes.setReadOnly(True)
+        txtNotes.setMinimumSize(520, 260)
+        txtNotes.setAccessibleName("What is new")
+        frmDialog.layFields.addWidget(txtNotes)
+        frmDialog.btnBack.setText("Not now")
+        if not frmDialog.exec():
             return
-        if not itself:
+        if not blnItself:
             go(updater.RELEASES)
             return
-        self._install(release)
+        self._install(objRelease)
 
-    def _install(self, release) -> None:
+    def _install(self, objRelease) -> None:
+        """Downloads the new version and shows how far it is."""
         from ...core import swap
         from ...core.parts import updater
         from ...core.tasks import Task
 
         # Kept by the window, because this page can be built again before the download ends.
-        self.window_.updating = True
+        self.frmWindow.blnUpdating = True
         self.refresh()
-        self.window_.say(f"Downloading version {release.version}.")
+        self.frmWindow.say(f"Downloading version {objRelease.strVersion}.")
 
-        def ready(folder) -> None:
-            self.window_.save_now()
-            swap.hand_over(folder, self.engine.paths.profile)
+        def ready(pthFolder) -> None:
+            """The download is checked: closes the app and lets the new version take over."""
+            self.frmWindow.save_now()
+            swap.hand_over(pthFolder, self.objEngine.objPaths.strProfile)
             QApplication.quit()
 
         def ended() -> None:
-            self.window_.updating = False
-            self.window_._refresh()
+            """The download ended, well or not."""
+            self.frmWindow.blnUpdating = False
+            self.frmWindow._refresh()
 
-        self.bridge.run(
-            lambda: updater.fetch(release, self.engine.paths.downloads, Task("Updating the app")), ready, ended=ended
+        self.objBridge.run(
+            lambda: updater.fetch(objRelease, self.objEngine.objPaths.downloads, Task("Updating the app")),
+            ready,
+            fncEnded=ended,
         )
 
 

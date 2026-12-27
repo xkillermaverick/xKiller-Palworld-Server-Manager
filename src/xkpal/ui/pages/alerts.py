@@ -34,129 +34,151 @@ KINDS = (
 
 
 class Alerts(Page):
-    def __init__(self, window: Window) -> None:
+    """The page that chooses which alerts to send, and where."""
+
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the page."""
         super().__init__("Alerts")
-        self.window_, self.engine, self.bridge = window, window.engine, window.bridge
-        form = FeatureForm(self.bridge, "notifications", lambda on: self.ways.setVisible(on), "Send alerts")
-        self.form = form.inside
-        self.add(form)
+        self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
+        pnlForm = FeatureForm(self.objBridge, "notifications", lambda blnOn: self.wgtWays.setVisible(blnOn), "Send alerts")
+        self.pnlForm = pnlForm.pnlInside
+        self.add(pnlForm)
         self._kinds()
-        self.ways = Section("Where they go", "Use as many as you like.")
-        self.ways.setVisible(form.power.isChecked())
-        self.places = QVBoxLayout()
-        self.places.setSpacing(10)
-        self.places.setContentsMargins(0, 6, 0, 0)
-        self.ways.outer.addLayout(self.places)
-        self.add(self.ways)
-        for build in (self._discord, self._email, self._ntfy, self._webhook):
-            build()
+        self.wgtWays = Section("Where they go", "Use as many as you like.")
+        self.wgtWays.setVisible(pnlForm.chkPower.isChecked())
+        self.layPlaces = QVBoxLayout()
+        self.layPlaces.setSpacing(10)
+        self.layPlaces.setContentsMargins(0, 6, 0, 0)
+        self.wgtWays.layOuter.addLayout(self.layPlaces)
+        self.add(self.wgtWays)
+        for fncBuild in (self._discord, self._email, self._ntfy, self._webhook):
+            fncBuild()
         self.finish()
 
     def _kinds(self) -> None:
-        options = self.engine.settings.notifications
-        self.form.add(label("Tell me when", "name"))
-        holder = QWidget()
-        grid = QGridLayout(holder)
-        grid.setContentsMargins(EDGE[0], 0, EDGE[2], 4)
-        grid.setVerticalSpacing(8)
-        half = (len(KINDS) + 1) // 2
-        for index, (kind, words) in enumerate(KINDS):
-            box = QCheckBox(words)
-            box.setChecked(kind in options.kinds)
-            box.toggled.connect(lambda on, kind=kind: self._kind(kind, on))
-            grid.addWidget(box, index % half, index // half)
-        self.form.add(holder, joined=True)
-        self.form.add(label("Players joining and leaving also need Player history, under Players.", "soft"), joined=True)
+        """Shows a check box for every kind of event."""
+        objOptions = self.objEngine.settings.objNotifications
+        self.pnlForm.add(label("Tell me when", "name"))
+        wgtHolder = QWidget()
+        layGrid = QGridLayout(wgtHolder)
+        layGrid.setContentsMargins(EDGE[0], 0, EDGE[2], 4)
+        layGrid.setVerticalSpacing(8)
+        intHalf = (len(KINDS) + 1) // 2
+        for intIndex, (enmKind, strWords) in enumerate(KINDS):
+            chkBox = QCheckBox(strWords)
+            chkBox.setChecked(enmKind in objOptions.lstKinds)
+            chkBox.toggled.connect(lambda blnOn, enmKind=enmKind: self._kind(enmKind, blnOn))
+            layGrid.addWidget(chkBox, intIndex % intHalf, intIndex // intHalf)
+        self.pnlForm.add(wgtHolder, blnJoined=True)
+        self.pnlForm.add(
+            label("Players joining and leaving also need Player history, under Players.", "soft"), blnJoined=True
+        )
 
-    def _kind(self, kind: str, on: bool) -> None:
-        options = self.engine.settings.notifications
-        options.kinds = [name for name in options.kinds if name != kind] + ([str(kind)] if on else [])
-        self.bridge.save_soon()
+    def _kind(self, strKind: str, blnOn: bool) -> None:
+        """Adds or removes one kind of event."""
+        objOptions = self.objEngine.settings.objNotifications
+        objOptions.lstKinds = [strName for strName in objOptions.lstKinds if strName != strKind] + (
+            [str(strKind)] if blnOn else []
+        )
+        self.objBridge.save_soon()
 
-    def _way(self, title: str, text: str, target) -> Form:
+    def _way(self, strTitle: str, strText: str, objTarget) -> Form:
         """A place alerts can go: its switch, and its details while it is on."""
-        fold = Fold(self.bridge, title, text, target.enabled, lambda on: setattr(target, "enabled", on))
-        self.places.addWidget(fold)
-        return fold.inside
+        pnlFold = Fold(
+            self.objBridge, strTitle, strText, objTarget.blnEnabled, lambda blnOn: setattr(objTarget, "blnEnabled", blnOn)
+        )
+        self.layPlaces.addWidget(pnlFold)
+        return pnlFold.pnlInside
 
-    def _test(self, inside: Form, name: str) -> None:
+    def _test(self, pnlInside: Form, strName: str) -> None:
+        """Adds a button that sends a test alert."""
         from ...core.parts import notify
 
-        inside.add_row(
-            button("Send a test", lambda: self.bridge.run(lambda: notify.send_test(self.engine, name), said="Test sent.")), 1
+        pnlInside.add_row(
+            button(
+                "Send a test",
+                lambda: self.objBridge.run(lambda: notify.send_test(self.objEngine, strName), strSaid="Test sent."),
+            ),
+            1,
         )
 
     def _discord(self) -> None:
-        target = self.engine.settings.notifications.discord
-        inside = self._way("Discord channel", "Posts through a webhook, so no bot is needed.", target)
-        inside.secret(
+        """The fields for a Discord channel."""
+        objTarget = self.objEngine.settings.objNotifications.objDiscord
+        pnlInside = self._way("Discord channel", "Posts through a webhook, so no bot is needed.", objTarget)
+        pnlInside.secret(
             "Webhook address",
             "In Discord, open the channel's settings, then Integrations, then Webhooks.",
             "discord_webhook",
             "https://discord.com/api/webhooks/",
         )
-        inside.text("Name shown in Discord", "", target, "name", limit=80)
-        self._test(inside, "discord")
+        pnlInside.text("Name shown in Discord", "", objTarget, "strName", intLimit=80)
+        self._test(pnlInside, "discord")
 
     def _email(self) -> None:
-        target = self.engine.settings.notifications.email
-        inside = self._way("Email", "Gmail and Outlook need an app password, not your normal one.", target)
-        inside.text("Mail server", "", target, "host")
-        inside.number("Port", "", target, "port")
-        inside.choice(
+        """The fields for email."""
+        objTarget = self.objEngine.settings.objNotifications.objEmail
+        pnlInside = self._way("Email", "Gmail and Outlook need an app password, not your normal one.", objTarget)
+        pnlInside.text("Mail server", "", objTarget, "strHost")
+        pnlInside.number("Port", "", objTarget, "intPort")
+        pnlInside.choice(
             "Security",
             "",
-            target,
-            "security",
+            objTarget,
+            "strSecurity",
             (
                 ("starttls", "STARTTLS, usually port 587"),
                 ("tls", "TLS, usually port 465"),
                 ("none", "None, home networks only"),
             ),
         )
-        inside.text("User name", "", target, "username")
-        inside.secret("Password", "", "email_password")
-        inside.text("From", "Leave it empty to use the user name.", target, "sender")
+        pnlInside.text("User name", "", objTarget, "strUsername")
+        pnlInside.secret("Password", "", "email_password")
+        pnlInside.text("From", "Leave it empty to use the user name.", objTarget, "strSender")
         from PySide6.QtWidgets import QLineEdit
 
-        to = QLineEdit(", ".join(target.recipients))
-        to.setPlaceholderText("you@example.com, friend@example.com")
+        txtTo = QLineEdit(", ".join(objTarget.lstRecipients))
+        txtTo.setPlaceholderText("you@example.com, friend@example.com")
 
         def keep() -> None:
-            new = [part.strip() for part in to.text().split(",") if part.strip()]
-            if new != target.recipients:
-                target.recipients = new
-                self.bridge.save_soon()
+            """Keeps the addresses, which are typed with commas between them."""
+            lstNew = [strPart.strip() for strPart in txtTo.text().split(",") if strPart.strip()]
+            if lstNew != objTarget.lstRecipients:
+                objTarget.lstRecipients = lstNew
+                self.objBridge.save_soon()
 
-        to.editingFinished.connect(keep)
-        inside.add(Line("To", "", to, stacked=True))
-        self._test(inside, "email")
+        txtTo.editingFinished.connect(keep)
+        pnlInside.add(Line("To", "", txtTo, blnStacked=True))
+        self._test(pnlInside, "email")
 
     def _ntfy(self) -> None:
-        target = self.engine.settings.notifications.ntfy
-        inside = self._way("Phone, through ntfy", "A free app that shows alerts on iPhone and Android.", target)
-        inside.secret(
+        """The fields for ntfy."""
+        objTarget = self.objEngine.settings.objNotifications.objNtfy
+        pnlInside = self._way("Phone, through ntfy", "A free app that shows alerts on iPhone and Android.", objTarget)
+        pnlInside.secret(
             "Topic",
             "Pick a long name nobody can guess, then add the same one in the ntfy app.",
             "ntfy_topic",
             "my-server-k3v9x2",
         )
-        inside.text("Server", "Change this only if you run your own.", target, "server")
-        inside.secret("Access token", "Only needed for a private topic.", "ntfy_token")
-        self._test(inside, "ntfy")
+        pnlInside.text("Server", "Change this only if you run your own.", objTarget, "strServer")
+        pnlInside.secret("Access token", "Only needed for a private topic.", "ntfy_token")
+        self._test(pnlInside, "ntfy")
 
     def _webhook(self) -> None:
-        target = self.engine.settings.notifications.webhook
-        inside = self._way("Any other service", "Sends each alert as JSON to an address you choose.", target)
-        inside.secret("Address", "", "webhook_url", "https://example.com/alerts")
-        self._test(inside, "webhook")
-        self.problem = label("", "bad")
-        self.places.addWidget(self.problem)
+        """The fields for any other web address."""
+        objTarget = self.objEngine.settings.objNotifications.objWebhook
+        pnlInside = self._way("Any other service", "Sends each alert as JSON to an address you choose.", objTarget)
+        pnlInside.secret("Address", "", "webhook_url", "https://example.com/alerts")
+        self._test(pnlInside, "webhook")
+        self.lblProblem = label("", "bad")
+        self.layPlaces.addWidget(self.lblProblem)
 
     def refresh(self) -> None:
-        runtime = self.engine.features.get("notifications")
-        self.problem.setText(runtime.last_error if runtime and runtime.last_error else "")
-        self.problem.setVisible(bool(self.problem.text()))
+        """Shows why the last alert was not sent, if that happened."""
+        objRuntime = self.objEngine.objFeatures.get("notifications")
+        self.lblProblem.setText("\n".join(objRuntime.dicLastError.values()) if objRuntime else "")
+        self.lblProblem.setVisible(bool(self.lblProblem.text()))
 
 
 create = Alerts

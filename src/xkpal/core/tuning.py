@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import ini
-from .files import read_json, write_atomic, write_json
+from .files import plain_name, read_json, write_atomic, write_json
 from .layout import ServerLayout
 
 NET = "/Script/OnlineSubsystemUtils.IpNetDriver"
@@ -30,88 +30,102 @@ _NETWORK = (
 )
 
 
-def _whole(raw: str | None) -> int:
+def _whole(strRaw: str | None) -> int:
+    """Reads a whole number and takes 0 for anything else."""
     try:
-        return int(float(raw or 0))
+        return int(float(strRaw or 0))
     except (ValueError, OverflowError):
         return 0
 
 
 @dataclass(frozen=True, slots=True)
 class Tuning:
+    """The two speed settings of Engine.ini."""
+
     # 0 leaves the server at its own 60.
-    tick_rate: int = 0
-    raised_data: bool = False
+    intTickRate: int = 0
+    blnRaisedData: bool = False
 
 
-def read(text: str) -> Tuning:
-    names = {name.lower(): value for name, value in ini.section_values(text, NET).items()}
-    data = max(
-        _whole(value)
-        for section, keys in _NETWORK
-        for value in ("0", *(ini.section_values(text, section).get(key) for key in keys))
+def read(strText: str) -> Tuning:
+    """Reads the speed settings from the text of the file."""
+    dicNames = {strName.lower(): strValue for strName, strValue in ini.section_values(strText, NET).items()}
+    intData = max(
+        _whole(strValue)
+        for strSection, tupKeys in _NETWORK
+        for strValue in ("0", *(ini.section_values(strText, strSection).get(strKey) for strKey in tupKeys))
     )
-    return Tuning(_whole(names.get(TICK_NAMES[0].lower())), data > 1_000_000)
+    return Tuning(_whole(dicNames.get(TICK_NAMES[0].lower())), intData > 1_000_000)
 
 
-def change(text: str, changes: Mapping[str, object]) -> str:
-    if "tick_rate" in changes:
-        rate = int(changes["tick_rate"])  # type: ignore[call-overload]
-        if rate and not LOWEST <= rate <= HIGHEST:
+def change(strText: str, dicChanges: Mapping[str, object]) -> str:
+    """Changes the speed settings in the text and leaves the rest alone."""
+    if "intTickRate" in dicChanges:
+        intRate = int(dicChanges["intTickRate"])  # type: ignore[call-overload]
+        if intRate and not LOWEST <= intRate <= HIGHEST:
             raise ValueError(f"The server speed must be between {LOWEST} and {HIGHEST}.")
-        text = ini.change_section(text, NET, dict.fromkeys(TICK_NAMES, str(rate) if rate else None))
-    if "raised_data" in changes:
-        value = _RAISED if changes["raised_data"] else None
-        for section, keys in _NETWORK:
-            text = ini.change_section(text, section, dict.fromkeys(keys, value))
-    return text
+        strText = ini.change_section(strText, NET, dict.fromkeys(TICK_NAMES, str(intRate) if intRate else None))
+    if "blnRaisedData" in dicChanges:
+        strValue = _RAISED if dicChanges["blnRaisedData"] else None
+        for strSection, tupKeys in _NETWORK:
+            strText = ini.change_section(strText, strSection, dict.fromkeys(tupKeys, strValue))
+    return strText
 
 
-def misplaced(text: str) -> int:
+def misplaced(strText: str) -> int:
     """A tick rate that was pasted under the wrong heading, where the engine never looks. 0 when there is none."""
-    section, found = "", 0
-    for line in text.splitlines():
-        line = line.strip()
-        if line.startswith("[") and line.endswith("]"):
-            section = line[1:-1].strip().lower()
-        elif line.lower().startswith(TICK_NAMES[0].lower() + "=") and section not in (NET.lower(), _EPIC.lower()):
-            found = _whole(line.partition("=")[2].partition(";")[0])
-    return found
+    strSection, intFound = "", 0
+    for strLine in strText.splitlines():
+        strLine = strLine.strip()
+        if strLine.startswith("[") and strLine.endswith("]"):
+            strSection = strLine[1:-1].strip().lower()
+        elif strLine.lower().startswith(TICK_NAMES[0].lower() + "=") and strSection not in (NET.lower(), _EPIC.lower()):
+            intFound = _whole(strLine.partition("=")[2].partition(";")[0])
+    return intFound
 
 
-def put_right(text: str) -> str:
+def put_right(strText: str) -> str:
     """Move a misplaced tick rate to where the engine reads it."""
-    rate = misplaced(text)
-    kept, section = [], ""
-    for line in text.splitlines():
-        bare = line.strip()
-        if bare.startswith("[") and bare.endswith("]"):
-            section = bare[1:-1].strip().lower()
-        name = bare.partition("=")[0].strip().lower()
-        if name in {item.lower() for item in TICK_NAMES} and section not in (NET.lower(), _EPIC.lower()):
+    intRate = misplaced(strText)
+    lstKept, strSection = [], ""
+    for strLine in strText.splitlines():
+        strBare = strLine.strip()
+        if strBare.startswith("[") and strBare.endswith("]"):
+            strSection = strBare[1:-1].strip().lower()
+        strName = strBare.partition("=")[0].strip().lower()
+        if strName in {strItem.lower() for strItem in TICK_NAMES} and strSection not in (NET.lower(), _EPIC.lower()):
             continue
-        kept.append(line)
-    text = "\n".join(kept) + "\n"
-    if read(text).tick_rate or not LOWEST <= rate <= HIGHEST:
-        return text
-    return change(text, {"tick_rate": rate})
+        lstKept.append(strLine)
+    strText = "\n".join(lstKept) + "\n"
+    if read(strText).intTickRate or not LOWEST <= intRate <= HIGHEST:
+        return strText
+    return change(strText, {"intTickRate": intRate})
 
 
 class EngineConfig:
     """Engine.ini. Changes made while the server runs are kept aside, like those to the world settings."""
 
-    def __init__(self, layout: ServerLayout, waiting_file: Path) -> None:
-        self.path = layout.config / "Engine.ini"
-        self._server = str(layout.root)
-        self._waiting_file = waiting_file
-        self.waiting: dict[str, object] = {}
-        stored = read_json(waiting_file)
-        if isinstance(stored, dict) and stored.get("server") == self._server and isinstance(stored.get("changes"), dict):
-            self.waiting = {key: value for key, value in stored["changes"].items() if key in Tuning.__slots__}
+    def __init__(self, objLayout: ServerLayout, pthWaitingFile: Path) -> None:
+        """Looks after Engine.ini and the changes that wait for the server to stop."""
+        self.pthLocation = objLayout.config / "Engine.ini"
+        self._strServer = str(objLayout.pthRoot)
+        self._pthWaitingFile = pthWaitingFile
+        self.dicWaiting: dict[str, object] = {}
+        varStored = read_json(pthWaitingFile)
+        if (
+            isinstance(varStored, dict)
+            and varStored.get("server") == self._strServer
+            and isinstance(varStored.get("changes"), dict)
+        ):
+            dicSaved = varStored["changes"]
+            self.dicWaiting = {
+                strName: dicSaved[plain_name(strName)] for strName in Tuning.__slots__ if plain_name(strName) in dicSaved
+            }
 
     def text(self) -> str:
+        """The text of the file, or nothing when there is none."""
         try:
-            return ini.read_text(self.path)[0]
+            return ini.read_text(self.pthLocation)[0]
         except OSError:
             return ""
 
@@ -120,62 +134,73 @@ class EngineConfig:
         return read(self.text())
 
     def wanted(self) -> Tuning:
-        now = self.now()
+        """The settings as they will be once the waiting changes are written."""
+        objNow = self.now()
         return Tuning(
-            int(self.waiting.get("tick_rate", now.tick_rate)),  # type: ignore[call-overload]
-            bool(self.waiting.get("raised_data", now.raised_data)),
+            int(self.dicWaiting.get("intTickRate", objNow.intTickRate)),  # type: ignore[call-overload]
+            bool(self.dicWaiting.get("blnRaisedData", objNow.blnRaisedData)),
         )
 
-    def hold(self, changes: Mapping[str, object]) -> None:
-        now = self.now()
-        self.waiting = {key: value for key, value in {**self.waiting, **changes}.items() if getattr(now, key) != value}
+    def hold(self, dicChanges: Mapping[str, object]) -> None:
+        """Keeps changes for the next time the server stops."""
+        objNow = self.now()
+        self.dicWaiting = {
+            strKey: varValue
+            for strKey, varValue in {**self.dicWaiting, **dicChanges}.items()
+            if getattr(objNow, strKey) != varValue
+        }
         self._store()
 
-    def write(self, changes: Mapping[str, object]) -> None:
+    def write(self, dicChanges: Mapping[str, object]) -> None:
         """Write now. Only call this while the server is stopped."""
         try:
-            text, encoding = ini.read_text(self.path)
+            strText, strEncoding = ini.read_text(self.pthLocation)
         except FileNotFoundError:
-            text, encoding = "", "utf-8"
+            strText, strEncoding = "", "utf-8"
         else:
             with contextlib.suppress(OSError):
-                self.path.with_name("Engine.ini.previous").write_bytes(self.path.read_bytes())
-        newline = "\r\n" if "\r\n" in text else "\n"
-        new = change(put_right(text) if misplaced(text) else text, {**self.waiting, **changes})
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        write_atomic(self.path, new.replace("\n", newline).encode(encoding))
-        self.waiting = {}
+                self.pthLocation.with_name("Engine.ini.previous").write_bytes(self.pthLocation.read_bytes())
+        strNewline = "\r\n" if "\r\n" in strText else "\n"
+        strNew = change(put_right(strText) if misplaced(strText) else strText, {**self.dicWaiting, **dicChanges})
+        self.pthLocation.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(self.pthLocation, strNew.replace("\n", strNewline).encode(strEncoding))
+        self.dicWaiting = {}
         self._store()
 
     def apply_waiting(self) -> None:
-        if self.waiting:
+        """Writes the changes that were waiting."""
+        if self.dicWaiting:
             self.write({})
 
     def discard_waiting(self) -> None:
-        self.waiting = {}
+        """Forgets the changes that were waiting."""
+        self.dicWaiting = {}
         self._store()
 
     def _store(self) -> None:
-        if self.waiting:
-            write_json(self._waiting_file, {"server": self._server, "changes": self.waiting})
+        """Keeps the waiting changes in a file, so that closing the app does not lose them."""
+        if self.dicWaiting:
+            dicSaved = {plain_name(strName): varValue for strName, varValue in self.dicWaiting.items()}
+            write_json(self._pthWaitingFile, {"server": self._strServer, "changes": dicSaved})
         else:
             with contextlib.suppress(OSError):
-                self._waiting_file.unlink()
+                self._pthWaitingFile.unlink()
 
 
 @dataclass(slots=True)
 class Speed:
     """Averages for one tick rate."""
 
-    tick_rate: int
-    readings: int = 0
-    fps: float = 0.0
-    cpu: float = 0.0
-    players: float = 0.0
+    intTickRate: int
+    intReadings: int = 0
+    dblFps: float = 0.0
+    dblCpu: float = 0.0
+    dblPlayers: float = 0.0
 
     @property
     def hours(self) -> float:
-        return self.readings * SpeedLog.STEP / 3600
+        """How many hours were measured at this speed."""
+        return self.intReadings * SpeedLog.STEP / 3600
 
 
 class SpeedLog:
@@ -185,52 +210,62 @@ class SpeedLog:
     SETTLE = 180.0
     KEEP_EVERY = 300.0
 
-    def __init__(self, path: Path) -> None:
-        self._path = path
-        self._rows: dict[int, Speed] = {}
-        self._last = self._kept = 0.0
-        stored = read_json(path)
-        for raw in stored if isinstance(stored, list) else ():
+    def __init__(self, pthLocation: Path) -> None:
+        """Reads what was measured before."""
+        self._pthLocation = pthLocation
+        self._dicRows: dict[int, Speed] = {}
+        self._dblLast = self._dblKept = 0.0
+        varStored = read_json(pthLocation)
+        for varRaw in varStored if isinstance(varStored, list) else ():
             with contextlib.suppress(TypeError, ValueError):
-                row = Speed(int(raw["rate"]), int(raw["readings"]), *(float(raw[key]) for key in ("fps", "cpu", "players")))
-                if row.readings > 0:
-                    self._rows[row.tick_rate] = row
+                objRow = Speed(
+                    int(varRaw["rate"]),
+                    int(varRaw["readings"]),
+                    *(float(varRaw[strKey]) for strKey in ("fps", "cpu", "players")),
+                )
+                if objRow.intReadings > 0:
+                    self._dicRows[objRow.intTickRate] = objRow
 
-    def note(self, started: float, rate: int, fps: float, cpu: float, players: int, at: float | None = None) -> None:
+    def note(
+        self, dblStarted: float, intRate: int, dblFps: float, dblCpu: float, intPlayers: int, dblAt: float | None = None
+    ) -> None:
         """The first minutes after a start are left out, because loading the world is not normal play."""
-        at = time.time() if at is None else at
-        if at - started < self.SETTLE or 0 <= at - self._last < self.STEP - 0.5 or fps <= 0:
+        dblAt = time.time() if dblAt is None else dblAt
+        if dblAt - dblStarted < self.SETTLE or 0 <= dblAt - self._dblLast < self.STEP - 0.5 or dblFps <= 0:
             return
-        self._last = at
-        row = self._rows.setdefault(rate, Speed(rate))
-        row.readings += 1
-        row.fps += (fps - row.fps) / row.readings
-        row.cpu += (cpu - row.cpu) / row.readings
-        row.players += (players - row.players) / row.readings
-        if not 0 <= at - self._kept < self.KEEP_EVERY:
-            self._kept = at
+        self._dblLast = dblAt
+        objRow = self._dicRows.setdefault(intRate, Speed(intRate))
+        objRow.intReadings += 1
+        objRow.dblFps += (dblFps - objRow.dblFps) / objRow.intReadings
+        objRow.dblCpu += (dblCpu - objRow.dblCpu) / objRow.intReadings
+        objRow.dblPlayers += (intPlayers - objRow.dblPlayers) / objRow.intReadings
+        if not 0 <= dblAt - self._dblKept < self.KEEP_EVERY:
+            self._dblKept = dblAt
             self.keep()
 
     def rows(self) -> list[Speed]:
-        return [self._rows[rate] for rate in sorted(self._rows)]
+        """One row for every speed that was used, slowest first."""
+        return [self._dicRows[intRate] for intRate in sorted(self._dicRows)]
 
     def keep(self) -> None:
+        """Writes what was measured."""
         with contextlib.suppress(OSError):
             write_json(
-                self._path,
+                self._pthLocation,
                 [
                     {
-                        "rate": row.tick_rate,
-                        "readings": row.readings,
-                        "fps": round(row.fps, 2),
-                        "cpu": round(row.cpu, 2),
-                        "players": round(row.players, 2),
+                        "rate": objRow.intTickRate,
+                        "readings": objRow.intReadings,
+                        "fps": round(objRow.dblFps, 2),
+                        "cpu": round(objRow.dblCpu, 2),
+                        "players": round(objRow.dblPlayers, 2),
                     }
-                    for row in self.rows()
+                    for objRow in self.rows()
                 ],
             )
 
     def clear(self) -> None:
-        self._rows.clear()
+        """Forgets everything that was measured."""
+        self._dicRows.clear()
         with contextlib.suppress(OSError):
-            self._path.unlink()
+            self._pthLocation.unlink()

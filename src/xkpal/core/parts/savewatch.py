@@ -12,53 +12,59 @@ SETTLE = 60
 
 
 class SaveWatch(BaseRuntime):
-    def __init__(self, engine: Engine) -> None:
-        super().__init__(engine)
-        self._asked_at: float | None = None
-        self._reported = False
+    """Notices when the world is no longer saved."""
 
-    def tick(self, now: float) -> None:
-        engine = self.engine
-        started = engine.snapshot.started_at
-        if started is None or engine.layout is None:
-            self._asked_at = None
-            self._reported = False
+    def __init__(self, objEngine: Engine) -> None:
+        """Starts without a warning."""
+        super().__init__(objEngine)
+        self._dblAskedAt: float | None = None
+        self._blnReported = False
+
+    def tick(self, dblNow: float) -> None:
+        """Asks for a save when the last one is too old, and reports it if that does not help."""
+        objEngine = self.objEngine
+        dblStarted = objEngine.objSnapshot.dblStartedAt
+        if dblStarted is None or objEngine.objLayout is None:
+            self._dblAskedAt = None
+            self._blnReported = False
             return
-        if engine.busy:
+        if objEngine.busy:
             return
-        level = engine.layout.worlds / saves.active_world(engine.layout) / "Level.sav"
+        pthLevel = objEngine.objLayout.worlds / saves.active_world(objEngine.objLayout) / "Level.sav"
         try:
-            saved = level.stat().st_mtime
+            dblSaved = pthLevel.stat().st_mtime
         except OSError:
-            saved = 0.0
-        quiet = now - max(saved, started)
-        if quiet < engine.settings.save_watch.minutes * 60:
-            self._asked_at = None
-            self._reported = False
+            dblSaved = 0.0
+        dblQuiet = dblNow - max(dblSaved, dblStarted)
+        if dblQuiet < objEngine.settings.objSaveWatch.intMinutes * 60:
+            self._dblAskedAt = None
+            self._blnReported = False
             return
-        if self._asked_at is None:
-            self._asked_at = now
-            engine.background(self._ask, "save-check")
-        elif now - self._asked_at > SETTLE and not self._reported:
-            self._reported = True
-            engine.announce_event(
+        if self._dblAskedAt is None:
+            self._dblAskedAt = dblNow
+            objEngine.background(self._ask, "save-check")
+        elif dblNow - self._dblAskedAt > SETTLE and not self._blnReported:
+            self._blnReported = True
+            objEngine.announce_event(
                 Kind.SAVE_STALLED,
                 "The world is not being saved",
-                f"The world file has not changed for {text.duration(quiet)}, even after asking the server to save.",
+                f"The world file has not changed for {text.duration(dblQuiet)}, even after asking the server to save.",
                 Level.ERROR,
             )
-            if engine.settings.save_watch.restart:
+            if objEngine.settings.objSaveWatch.blnRestart:
                 try:
-                    engine.restart_server(60, reason="The world stopped being saved")
+                    objEngine.restart_server(60, strReason="The world stopped being saved")
                 except Busy:
-                    self._reported = False
+                    self._blnReported = False
 
     def _ask(self) -> None:
+        """Asks the server to save. No answer is noticed at the next look."""
         try:
-            self.engine.save_world()
+            self.objEngine.save_world()
         except RestError:
             return
 
 
-def create(engine: Engine) -> SaveWatch:
-    return SaveWatch(engine)
+def create(objEngine: Engine) -> SaveWatch:
+    """Makes this feature for the engine."""
+    return SaveWatch(objEngine)

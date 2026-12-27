@@ -28,137 +28,143 @@ _ORIGINAL_NAMES = {
 _PERFORMANCE_FLAGS = {"-useperfthreads", "-noasyncloadingthread", "-usemultithreadfords"}
 
 
-def old_settings_files(program_folder: Path) -> list[Path]:
-    documents = Path.home() / "Documents" / "Palworld Server Manager" / "settings.json"
+def old_settings_files(pthProgramFolder: Path) -> list[Path]:
+    """The places where version 1 kept its settings."""
+    pthDocuments = Path.home() / "Documents" / "Palworld Server Manager" / "settings.json"
     return [
-        program_folder / "assets" / "Settings.json",
+        pthProgramFolder / "assets" / "Settings.json",
         # A new version unpacked over version 1 finds the old file at the top of the project.
-        program_folder.parent.parent / "assets" / "Settings.json",
+        pthProgramFolder.parent.parent / "assets" / "Settings.json",
         Path.cwd() / "assets" / "Settings.json",
-        documents,
+        pthDocuments,
     ]
 
 
-def find_old_settings(program_folder: Path) -> tuple[Path, dict[str, Any]] | None:
-    for path in old_settings_files(program_folder):
-        raw = read_json(path)
-        if isinstance(raw, dict) and ("Server_Directory" in raw or "server_directory_selection" in raw):
-            return path, raw
+def find_old_settings(pthProgramFolder: Path) -> tuple[Path, dict[str, Any]] | None:
+    """Finds the settings of version 1, if there are any."""
+    for pthLocation in old_settings_files(pthProgramFolder):
+        varRaw = read_json(pthLocation)
+        if isinstance(varRaw, dict) and ("Server_Directory" in varRaw or "server_directory_selection" in varRaw):
+            return pthLocation, varRaw
     return None
 
 
-def _number(raw: Mapping[str, Any], name: str) -> float | None:
+def _number(dicRaw: Mapping[str, Any], strName: str) -> float | None:
+    """Reads a number that version 1 stored as text."""
     try:
-        value = float(str(raw.get(name, "")).strip())
+        dblValue = float(str(dicRaw.get(strName, "")).strip())
     except ValueError:
         return None
-    return value if value > 0 else None
+    return dblValue if dblValue > 0 else None
 
 
-def _switch(raw: Mapping[str, Any], name: str) -> bool:
+def _switch(dicRaw: Mapping[str, Any], strName: str) -> bool:
+    """Reads a switch that version 1 stored as text."""
     try:
-        return to_bool(raw.get(name, False))
+        return to_bool(dicRaw.get(strName, False))
     except ValueError:
         return False
 
 
-def _folder(raw: Mapping[str, Any], name: str) -> str:
-    text = str(raw.get(name, "") or "").strip()
-    return "" if text.lower().startswith("no directory") else text
+def _folder(dicRaw: Mapping[str, Any], strName: str) -> str:
+    """Reads a folder. Version 1 stored a sentence when there was none."""
+    strText = str(dicRaw.get(strName, "") or "").strip()
+    return "" if strText.lower().startswith("no directory") else strText
 
 
-def _time(raw: Mapping[str, Any]) -> str | None:
-    match = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*", str(raw.get("Scheduled_Restart_Time", "")))
-    if not match:
+def _time(dicRaw: Mapping[str, Any]) -> str | None:
+    """Reads the restart time, which version 1 kept as a 12-hour clock."""
+    mchFound = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*", str(dicRaw.get("Scheduled_Restart_Time", "")))
+    if not mchFound:
         return None
-    hour, minute = int(match[1]), int(match[2])
-    if hour > 12 or minute > 59:
-        return f"{hour:02}:{minute:02}" if hour < 24 and minute < 60 else None
-    afternoon = str(raw.get("Time_Format", "AM")).strip().upper() == "PM"
-    return f"{hour % 12 + (12 if afternoon else 0):02}:{minute:02}"
+    intHour, intMinute = int(mchFound[1]), int(mchFound[2])
+    if intHour > 12 or intMinute > 59:
+        return f"{intHour:02}:{intMinute:02}" if intHour < 24 and intMinute < 60 else None
+    blnAfternoon = str(dicRaw.get("Time_Format", "AM")).strip().upper() == "PM"
+    return f"{intHour % 12 + (12 if blnAfternoon else 0):02}:{intMinute:02}"
 
 
-def apply_old_settings(raw: Mapping[str, Any], settings: AppSettings, secrets: SecretStore) -> list[str]:
+def apply_old_settings(dicRaw: Mapping[str, Any], objSettings: AppSettings, objSecrets: SecretStore) -> list[str]:
     """Copy what still applies. Returns a plain list of what was brought over."""
-    raw = {_ORIGINAL_NAMES.get(key, key): value for key, value in raw.items()}
-    moved: list[str] = []
+    dicRaw = {_ORIGINAL_NAMES.get(strKey, strKey): varValue for strKey, varValue in dicRaw.items()}
+    lstMoved: list[str] = []
 
-    if folder := _folder(raw, "Server_Directory"):
-        settings.server.folder = folder
-        moved.append("Server folder")
-    if folder := _folder(raw, "Steamcmd_Directory"):
-        settings.server.steamcmd_folder = folder
-        moved.append("SteamCMD folder")
-    if folder := _folder(raw, "Backup_Directory"):
-        settings.backup.folder = folder
-        moved.append("Backup folder")
+    if strFolder := _folder(dicRaw, "Server_Directory"):
+        objSettings.objServer.strFolder = strFolder
+        lstMoved.append("Server folder")
+    if strFolder := _folder(dicRaw, "Steamcmd_Directory"):
+        objSettings.objServer.strSteamcmdFolder = strFolder
+        lstMoved.append("SteamCMD folder")
+    if strFolder := _folder(dicRaw, "Backup_Directory"):
+        objSettings.objBackup.strFolder = strFolder
+        lstMoved.append("Backup folder")
 
-    arguments = str(raw.get("Palworld_Start_Arguments", "") or "").split()
-    if arguments:
-        kept = []
-        for argument in arguments:
-            lowered = argument.lower()
-            if lowered in _PERFORMANCE_FLAGS:
+    lstArguments = str(dicRaw.get("Palworld_Start_Arguments", "") or "").split()
+    if lstArguments:
+        lstKept = []
+        for strArgument in lstArguments:
+            strLowered = strArgument.lower()
+            if strLowered in _PERFORMANCE_FLAGS:
                 # Pocketpair now says leaving these off may run better, so they stay off.
                 continue
-            if lowered == "-publiclobby":
-                settings.server.launch.community = True
-            elif match := re.fullmatch(r"-port=(\d{1,5})", lowered):
-                settings.server.launch.port = int(match[1])
+            if strLowered == "-publiclobby":
+                objSettings.objServer.objLaunch.blnCommunity = True
+            elif mchFound := re.fullmatch(r"-port=(\d{1,5})", strLowered):
+                objSettings.objServer.objLaunch.intPort = int(mchFound[1])
             else:
-                kept.append(argument)
-        settings.server.launch.extra = " ".join(kept)
-        moved.append("Start options")
+                lstKept.append(strArgument)
+        objSettings.objServer.objLaunch.strExtra = " ".join(lstKept)
+        lstMoved.append("Start options")
 
-    if hours := _number(raw, "Restart_Interval"):
-        settings.restart.every_hours = min(max(hours, 1.0), 168.0)
-    if at := _time(raw):
-        settings.restart.times = [at]
-    if _switch(raw, "Restart_Interval_Switch"):
-        settings.restart.mode = "interval"
-        settings.features["scheduled_restart"] = True
-        moved.append("Restart interval")
-    elif _switch(raw, "Restart_Schedule_Switch"):
-        settings.restart.mode = "daily"
-        settings.features["scheduled_restart"] = True
-        moved.append("Daily restart time")
+    if dblHours := _number(dicRaw, "Restart_Interval"):
+        objSettings.objRestart.dblEveryHours = min(max(dblHours, 1.0), 168.0)
+    if strAt := _time(dicRaw):
+        objSettings.objRestart.lstTimes = [strAt]
+    if _switch(dicRaw, "Restart_Interval_Switch"):
+        objSettings.objRestart.strMode = "interval"
+        objSettings.dicFeatures["scheduled_restart"] = True
+        lstMoved.append("Restart interval")
+    elif _switch(dicRaw, "Restart_Schedule_Switch"):
+        objSettings.objRestart.strMode = "daily"
+        objSettings.dicFeatures["scheduled_restart"] = True
+        lstMoved.append("Daily restart time")
 
-    if hours := _number(raw, "Backup_Interval"):
-        settings.backup.every_minutes = int(min(max(hours * 60, 5), 10080))
-    if _switch(raw, "Delete_Old_Backups_Switch") and (days := _number(raw, "Backups_Age_Limit")):
-        settings.backup.keep_days = int(min(days, 3650))
-    if _switch(raw, "Backup_Interval_Switch") or _switch(raw, "Backup_Server_Switch"):
-        settings.features["backups"] = True
-        moved.append("Backup schedule")
-    if _switch(raw, "Monitor_Interval_Switch"):
-        settings.features["crash_restart"] = True
-        moved.append("Crash restart")
-    if _switch(raw, "Update_Server_Startup_Switch"):
-        settings.features["server_updates"] = True
-        moved.append("Palworld updates")
+    if dblHours := _number(dicRaw, "Backup_Interval"):
+        objSettings.objBackup.intEveryMinutes = int(min(max(dblHours * 60, 5), 10080))
+    if _switch(dicRaw, "Delete_Old_Backups_Switch") and (dblDays := _number(dicRaw, "Backups_Age_Limit")):
+        objSettings.objBackup.intKeepDays = int(min(dblDays, 3650))
+    if _switch(dicRaw, "Backup_Interval_Switch") or _switch(dicRaw, "Backup_Server_Switch"):
+        objSettings.dicFeatures["backups"] = True
+        lstMoved.append("Backup schedule")
+    if _switch(dicRaw, "Monitor_Interval_Switch"):
+        objSettings.dicFeatures["crash_restart"] = True
+        lstMoved.append("Crash restart")
+    if _switch(dicRaw, "Update_Server_Startup_Switch"):
+        objSettings.dicFeatures["server_updates"] = True
+        lstMoved.append("Palworld updates")
 
-    if webhook := str(raw.get("Discord_Webhook_URL", "") or "").strip():
-        secrets.set("discord_webhook", webhook)
-        settings.notifications.discord.enabled = _switch(raw, "Send_Discord_Message_Switch")
-        moved.append("Discord webhook")
-    if address := str(raw.get("Email_Address", "") or "").strip():
-        email = settings.notifications.email
-        email.username = email.sender = address
-        email.recipients = [address]
-        email.host = str(raw.get("Smtp_Server") or email.host).strip()
-        email.port = int(_number(raw, "Smtp_Port") or email.port)
-        email.security = "tls" if email.port == 465 else "starttls"
-        email.enabled = _switch(raw, "Send_Email_Switch")
-        moved.append("Email alerts")
-    if password := str(raw.get("Email_Password", "") or ""):
-        secrets.set("email_password", password)
-    if settings.notifications.discord.enabled or settings.notifications.email.enabled:
-        settings.features["notifications"] = True
+    if strWebhook := str(dicRaw.get("Discord_Webhook_URL", "") or "").strip():
+        objSecrets.set("discord_webhook", strWebhook)
+        objSettings.objNotifications.objDiscord.blnEnabled = _switch(dicRaw, "Send_Discord_Message_Switch")
+        lstMoved.append("Discord webhook")
+    if strAddress := str(dicRaw.get("Email_Address", "") or "").strip():
+        objEmail = objSettings.objNotifications.objEmail
+        objEmail.strUsername = objEmail.strSender = strAddress
+        objEmail.lstRecipients = [strAddress]
+        objEmail.strHost = str(dicRaw.get("Smtp_Server") or objEmail.strHost).strip()
+        objEmail.intPort = int(_number(dicRaw, "Smtp_Port") or objEmail.intPort)
+        objEmail.strSecurity = "tls" if objEmail.intPort == 465 else "starttls"
+        objEmail.blnEnabled = _switch(dicRaw, "Send_Email_Switch")
+        lstMoved.append("Email alerts")
+    if strPassword := str(dicRaw.get("Email_Password", "") or ""):
+        objSecrets.set("email_password", strPassword)
+    if objSettings.objNotifications.objDiscord.blnEnabled or objSettings.objNotifications.objEmail.blnEnabled:
+        objSettings.dicFeatures["notifications"] = True
 
-    theme = str(raw.get("Application_Theme", "")).strip().lower()
-    if theme in ("dark", "light", "system"):
-        settings.interface.theme = theme
-    if _switch(raw, "Autorun_Application_Switch"):
-        settings.interface.start_with_windows = True
-        moved.append("Start with Windows")
-    return moved
+    strTheme = str(dicRaw.get("Application_Theme", "")).strip().lower()
+    if strTheme in ("dark", "light", "system"):
+        objSettings.objInterface.strTheme = strTheme
+    if _switch(dicRaw, "Autorun_Application_Switch"):
+        objSettings.objInterface.blnStartWithWindows = True
+        lstMoved.append("Start with Windows")
+    return lstMoved

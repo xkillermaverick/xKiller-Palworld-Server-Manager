@@ -13,14 +13,16 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class Entry:
-    id: str
-    title: str
-    icon: str
-    shade: str
+    """One page in the list at the side."""
+
+    strId: str
+    strTitle: str
+    strIcon: str
+    strShade: str
     # Needs the server's files, so it is left out when the server is on another computer.
-    here: bool = False
+    blnHere: bool = False
     # Pocketpair supports mods on the Windows server only.
-    windows: bool = False
+    blnWindows: bool = False
 
 
 PAGES: tuple[Entry | None, ...] = (
@@ -45,5 +47,6 @@ PAGES: tuple[Entry | None, ...] = (
 )
 
 
-def build(page_id: str, window: Window) -> Page:
-    return importlib.import_module(f"{__name__}.{page_id}").create(window)
+def build(strPageId: str, frmWindow: Window) -> Page:
+    """Builds a page. Its file is only loaded now, which keeps the start quick."""
+    return importlib.import_module(f"{__name__}.{strPageId}").create(frmWindow)
