@@ -30,12 +30,14 @@ Change the same line in `src/xkpal/assets/languages` and send a pull request, or
 1. Add its code and its own name to `NAMES` in `src/xkpal/core/language.py` and in `src/xkpal/assets/site/speech.js`. When Qt has a file for it, add that to `QT_WORDS` in `tools/build_app.py`. It holds the words of the file window.
 2. Run `python tools/texts.py --missing xx`. It lists every text that still needs a translation.
 3. Put the translations in a file and run `python tools/texts.py --add xx file.json`. It refuses a text with a missing gap.
-4. Add the special lines that begin with `@`. They say how the language writes times, days and numbers. Look at `de.json` for all of them.
+4. Add the special lines that begin with `@`. They say how the language writes times, days and numbers. Look at `de.json` for all of them. `ja.json` has three more: `@comma` and `@colon` for a language with its own comma and colon, and an empty `@space` for one that puts no space between sentences.
 5. Run the tests. `tests/test_language.py` fails when a text is missing or cannot be found again in a finished sentence.
 
 ## How it works
 
 The code is written in English, and the English text is also the key. A text is translated at the last moment, when it is put on the screen, so everything behind the window works the same in every language. `core/language.py` finds a finished sentence such as "Backed up 14 files" again by its pattern. `assets/site/speech.js` follows the same rules in the browser, and a test compares the two.
+
+Some Korean endings depend on the last sound of the word before them. When that word stands in a gap, write both forms, as in `{name}을(를)`. The app picks the right one when the sentence is finished. It knows 을(를), 이(가), 은(는), 과(와), (으)로 and (이).
 
 ## What stays in English
 

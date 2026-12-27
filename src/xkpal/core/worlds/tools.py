@@ -390,8 +390,8 @@ class WorldTools:
         lstLeft = [objOne for objOne in objAfter.lstFindings if objOne.enmHealth is check.Health.BAD]
         if any(objOne.strFile == LEVEL for objOne in lstLeft):
             raise SaveError("The world could not be repaired, so it was left as it was.")
-        strDone = "repaired" if objCopy is None else "replaced"
-        strTitle = f"The world is {strDone}" if not lstLeft else "The world is partly repaired"
+        strTitle = "The world is repaired" if objCopy is None else "The world was replaced with an older copy"
+        strTitle = "The world is partly repaired" if lstLeft else strTitle
         return strTitle, lstText or ["There was nothing to repair."]
 
     def _put_away(self, objFound: Found, objResult: check.Result) -> list[str]:

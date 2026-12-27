@@ -30,7 +30,7 @@ _SLACK = 3 * 10**9
 _OWN_WORDS = {
     "settings.json": (
         "This app's settings",
-        "It holds what is turned on and who may do what. Look through Choices.",
+        "It holds what is turned on and who may do what. Check that it is still right.",
         "choices",
     ),
     "secrets.json": ("This app's kept passwords", "Somebody tried to change them. If in doubt, set them again.", "server"),

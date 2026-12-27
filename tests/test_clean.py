@@ -144,7 +144,7 @@ def test_a_world_goes_back_to_a_chosen_copy(bench: Bench, world: Path) -> None:
     assert "Choose another one" in objTask.strProblem
     assert (world / LEVEL).read_bytes() == b""
     finished(bench, objEngine.objWorlds.repair(objFound, objOld.objCopy))
-    assert objEngine.objWorlds.objOutcome.strTitle == "The world is replaced"
+    assert objEngine.objWorlds.objOutcome.strTitle == "The world was replaced with an older copy"
     assert look(world).lstPeople and [pthFile.stem for pthFile in (world / "Players").glob("*.sav")] == [HOST_ID]
     # The world from before is kept, with the player who is not in the older one.
     assert len(list((objEngine.backup_folder / "Other worlds").glob(f"*/Players/{'F' * 32}.sav"))) == 1

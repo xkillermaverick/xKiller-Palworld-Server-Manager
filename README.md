@@ -60,7 +60,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Setup:** installs, updates and repairs the server with Valve's SteamCMD.
 - **How it runs:** by itself, in a container, with Wine or in a sandbox. If AMP, Pelican, Pterodactyl, LinuxGSM, systemd or a Windows service already runs your server, the app asks that program instead of working against it.
 - **Without a window:** a service that starts with the computer and does everything the app does, also when nobody is signed in. Opening the app takes over, closing it hands the work back. In a terminal, use `--no-window`, or `--at-boot on`.
-- **World tools:** bring a co-op world to the server, take the server's world into a co-op game, move worlds between Steam and the Xbox app, repair damaged ones, and give a character to another account. Every job works on a copy.
+- **World tools:** bring a co-op world to the server, take the server's world into a co-op game, move worlds between Steam and the Xbox app, and give a character to another account. Repair a damaged world, clean out what does not belong in a save, or go back to an older copy. A check at every start is there too, if you turn it on. Every job works on a copy.
 - **World settings:** all 123 settings of Palworld 1.1 with search, plain names and presets.
 - **Players:** kick, ban, bans that end by themselves, an invited players list, history and a live map.
 - **Backups:** on a timer and before restarts. Each one is checked, and can go to a second disk.
@@ -68,13 +68,16 @@ For a server on another computer you can see players and the map, send messages,
 - **Palworld versions:** keeps the version before each update, so you can go back to it with the world of that time, or stay on the one you have.
 - **Keeping it running:** restarts after a crash or freeze, scheduled restarts with a countdown, a memory limit, and updates when Palworld has one.
 - **Crash detective:** after a crash it reads what Palworld and the computer wrote down, and says what happened and what helps. It also notices a server that hangs, and names the mod that causes it.
-- **Protection:** tells you about guessed passwords, strangers at the control ports, floods and changed program files, and never turns the server off by itself. Rules for players for names, words, spam and impossible levels, each with the answer you choose. Virus scanners look at mods and downloads.
+- **Protection:** one page shows everything that is protected: the control ports, the server's programs and mods, world settings, bans, the world, its backups, the control site and the app's own files. You are told about guessed passwords, strangers, floods, and anything that was changed without you. It never turns the server off by itself.
+- **Rules for players:** names, words, spam and impossible levels, each with the answer you choose.
+- **Virus scanners:** Microsoft Defender, ClamAV or both look at mods and downloads.
 - **Sleep when empty:** closes an empty server and wakes it when someone tries to join.
 - **Messages:** a welcome, repeating messages, and theme days that switch presets.
-- **Alerts:** Discord, email, phone through ntfy, or any web address.
+- **Alerts:** Discord, Slack, Telegram, email, phone through ntfy or Pushover, or any web address.
 - **Discord bot:** check and control the server from your own Discord.
 - **Mods:** search Nexus Mods and Thunderstore, see what works on a server and what each mod needs, and add, update, turn off or undo mods. Each one goes in its right folder.
 - **More than one server:** each has its own window, and the page Servers shows them all, also those on other computers. Start, stop, restart, update or back up several in one step, one after the other, and share their bans.
+- **Themes:** the app's own look in light and dark, five more (Midnight, Forest, Dusk, Paper and High contrast), or one small file with [your own colors](docs/themes.md) for the app and the control site. Words stay readable whatever the colors are.
 - **Languages:** the app and the control site speak all 17 languages of Palworld. A machine made the translations, and [you can put a word right](docs/languages.md) without waiting for an update.
 
 Every part can be turned off. A part that is off uses no memory.

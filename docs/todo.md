@@ -138,6 +138,8 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [x] The app's own event log: everything the app did, when, and who asked for it (you, a schedule, Discord, Telegram or the website), and every setting that changed, without passwords. Search, filter by kind and by day, and save it as a file. The notification center reads from it.
 - [x] Crash detective: after a crash, collect what the system knows and explain it in plain words. It reads Palworld's own crash folder and log, the Windows Event Log and error reports, the Linux journal and out-of-memory kills, and Mac crash reports.
 - [x] Protection watch: informs, and never turns the server off. It looks for password guessing, strangers on the REST API and RCON ports, floods of connections, changed or unknown program files, programs started by the server, unknown mods, players with impossible values, and settings that leave the server open.
+- [x] Protection for everything, not only the server's programs: world settings, PalDefender, bans, the world, its backups, the control site with its accounts and plug-ins, and the app's own files, settings and passwords. The page Protection shows each part and whether it is on.
+- [x] The watch knows what the app changed itself, so it only speaks up about what nobody can explain.
 - [x] Virus scanner: Microsoft Defender, ClamAV or both on Windows, and ClamAV on Linux and Mac. ClamAV works as the portable version this app sets up by itself and as the installed one. Each scanner has its own switch, so people use one, both or none. Shows which ones are installed, and helps to install ClamAV. When the two disagree about a file, it is held back and shows what each one said. Every mod, add-on, download and uploaded file is checked before it is used, and the server folder on request or on a schedule. Suspicious files are held back in a closed folder, never deleted without asking, and can be let through. Optional, with your own key: a look-up at VirusTotal by the file's fingerprint only, so the file itself is never sent. Off until you turn it on.
 
 - [x] The app's own protection features for every system, without PalDefender: invited players only, name and word filter, chat limits, bans with an end time, one ID online twice, impossible levels and speed. It informs, and acts only where you allow it.
@@ -222,6 +224,7 @@ Asked for on December 27, 2026. No half measures.
 
 - [x] New look with landscapes, own artwork, accent colors, light and dark.
 - [x] Notices mouse, touch or keyboard and changes size by itself.
+- [x] Theme files: five themes, and one small file for own colors, for the app and the control site. Words stay readable whatever a file asks for. [themes.md](themes.md) says how.
 - [ ] Check every page and pop-up in light mode, with touch sizes and in a small window.
 - [x] The logo in the window and on the taskbar: the saved one from the website, else the built-in one, and never an empty picture.
 - [ ] New pictures for the README.
