@@ -38,6 +38,9 @@ REFUSED = "refused.txt"  # the packages that did not work, so that they are not 
 RECORD = "start.log"  # why the last start failed
 MADE_FOR = "made-for.txt"  # in each set of packages: what it was made for
 
+# Started with one of these, the app shows no window at all.
+SILENT = {"--service", "--no-window", "--headless", "--at-boot"}
+
 PATIENCE = 60  # Seconds. A second server can be opened while the first window is still starting.
 
 
@@ -177,10 +180,12 @@ def wait_for(intPid: int) -> None:
         time.sleep(0.25)
 
 
-def tell(strWords: str) -> None:
+def tell(strWords: str, blnSilent: bool = False) -> None:
     """Shows why the app cannot start. There is no window yet to show it in."""
     if sys.stderr is not None:
         print(strWords, file=sys.stderr, flush=True)
+    if blnSilent:
+        return
     if WINDOWS:
         import ctypes
 
@@ -240,6 +245,8 @@ def main() -> int:
     if lstWords[:1] == ["--try"]:
         # The app tries something new with this, before it is chosen.
         return _open(Choice(lstWords[1].strip("-") and lstWords[1], lstWords[2].strip("-") and lstWords[2]), lstWords[3:])
+    # Without a window there is nobody to press OK, and whatever started the app starts it again.
+    blnSilent = not SILENT.isdisjoint(lstWords)
     objChoice = Choice()
     with contextlib.suppress(OSError):
         if failed():
@@ -256,7 +263,8 @@ def main() -> int:
             write(home() / RECORD, strProblem)
             if objChoice != Choice():
                 go_back()
-                _again(lstWords)
-                return 1
-        tell(f"The app could not start.\n\n{strProblem[-1200:].strip()}")
+                if not blnSilent:
+                    _again(lstWords)
+                    return 1
+        tell(f"The app could not start.\n\n{strProblem[-1200:].strip()}", blnSilent)
         return 1

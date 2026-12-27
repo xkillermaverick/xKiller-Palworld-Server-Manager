@@ -505,6 +505,8 @@ class InterfaceSettings:
     blnCloseToTray: bool = True
     blnStartMinimized: bool = False
     blnStartWithWindows: bool = False
+    # Windows only. The app asks for it when it opens.
+    blnAsAdministrator: bool = False
     strMapPicture: str = ""
     # Everything older than this was seen in the notification list.
     dblReadAt: float = 0.0

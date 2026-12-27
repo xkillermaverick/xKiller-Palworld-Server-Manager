@@ -592,7 +592,9 @@ class Window(QMainWindow):
     def closeEvent(self, evtQt: QCloseEvent) -> None:
         """The close button hides the window or closes the app, as the user chose."""
         evtQt.ignore()
-        if self.objEngine.settings.objInterface.blnCloseToTray and self.wgtTray.blnReady:
+        # A service that is set up goes on by itself, and may as well do that now.
+        blnStay = self.objEngine.settings.objInterface.blnCloseToTray and not self.objEngine.unattended
+        if blnStay and self.wgtTray.blnReady:
             self.hide()
             self.forget_pages(self.strCurrent)
             if not self._blnToldAboutTray:
@@ -612,8 +614,10 @@ class Window(QMainWindow):
             )
             if not Ask.sure(self, *tupQuestion, blnDanger=True):
                 return
-        elif objNow.running and any(
-            self.objEngine.settings.dicFeatures.get(strName) for strName in ("crash_restart", "backups", "remote")
+        elif (
+            objNow.running
+            and not self.objEngine.unattended
+            and any(self.objEngine.settings.dicFeatures.get(strName) for strName in ("crash_restart", "backups", "remote"))
         ):
             tupQuestion = (
                 "Close the app?",

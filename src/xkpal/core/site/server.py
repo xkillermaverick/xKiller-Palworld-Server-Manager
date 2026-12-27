@@ -28,6 +28,7 @@ from ..access import NotAllowed
 from ..actions import TROUBLE
 from ..download import Arrival, HeldBack
 from ..events import Kind, Level
+from ..files import PRIVATE
 from ..linked.code import read_key_line
 from ..modstore import archive
 from ..paths import asset
@@ -695,7 +696,7 @@ class Server:
     @staticmethod
     async def _receive(objRequest: web.Request, pthPart: Path, intSize: int, objMeter: Any, objTask: Task) -> None:
         """Writes the bytes down as they come."""
-        await asyncio.to_thread(pthPart.parent.mkdir, 0o700, True, True)
+        await asyncio.to_thread(pthPart.parent.mkdir, PRIVATE, True, True)
         objMeter.begin(0, intSize)
         intSeen = 0
         with await asyncio.to_thread(pthPart.open, "xb") as filPart:

@@ -1,0 +1,40 @@
+name: Real service
+
+# Sets the service up on a real computer, with the real server from Steam. Runs when this test changes or when started by hand.
+on:
+  push:
+    paths: [tools/real_service.py, .github/workflows/real-service.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Install
+        run: python -m pip install --editable .
+      - name: Libraries SteamCMD needs on Linux, and a user whose programs may stay
+        if: runner.os == 'Linux'
+        run: |
+          sudo dpkg --add-architecture i386 && sudo apt-get update && sudo apt-get install -y lib32gcc-s1 libcurl4
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+      - name: Set the service up, let it look after a server, and remove it
+        run: python tools/real_service.py realservice
+      - name: What the system says
+        if: failure()
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then systemctl --user list-units 'xkiller*' --all; journalctl --user --no-pager | tail -80
+          else sc.exe query type= service state= all | grep -i -A8 xkiller || true; powershell -Command "Get-WinEvent -LogName System -MaxEvents 40 | Where-Object ProviderName -like '*Service*' | Format-List TimeCreated,Message"; fi

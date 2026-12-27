@@ -62,9 +62,9 @@ def _place(objEngine: Engine, strKind: str) -> str:
     return machine(objEngine) if strKind == SIGN_IN else f"{machine(objEngine)} {strKind}"
 
 
-def _has_store() -> bool:
-    """Windows and Mac always have a password store. A small Linux system may have none."""
-    return WINDOWS or MAC or vault.usable()
+def _has_store(objEngine: Engine) -> bool:
+    """Windows and Mac always have a password store. A small Linux system may have none, and a service cannot open one."""
+    return not objEngine.objSecrets.for_service and (WINDOWS or MAC or vault.usable())
 
 
 def token(objEngine: Engine, strKind: str) -> str:
@@ -76,7 +76,7 @@ def token(objEngine: Engine, strKind: str) -> str:
 
 def _keep(objEngine: Engine, strKind: str, strToken: str) -> None:
     """Keeps a token in the password store, or else in a file that only this user can read."""
-    if _has_store():
+    if _has_store(objEngine):
         vault.put(_place(objEngine, strKind), strToken)
         objEngine.objSecrets.set(f"website {strKind}", "")
     else:
@@ -89,6 +89,18 @@ def _drop(objEngine: Engine, strKind: str) -> None:
         objEngine.objSecrets.set(f"website {strKind}", "")
     else:
         vault.forget(_place(objEngine, strKind))
+
+
+def keep_for_service(objEngine: Engine, blnWanted: bool) -> None:
+    """Moves the tokens and every password to where a service can read them, or back to the usual place."""
+    dicTokens = {strKind: token(objEngine, strKind) for strKind in (SIGN_IN, KEY)}
+    for strKind, strToken in dicTokens.items():
+        if strToken:
+            _drop(objEngine, strKind)
+    objEngine.objSecrets.keep_for_service(blnWanted)
+    for strKind, strToken in dicTokens.items():
+        if strToken:
+            _keep(objEngine, strKind, strToken)
 
 
 def kept_in_file(objEngine: Engine) -> bool:

@@ -16,6 +16,10 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
+# For folders inside one that is closed already. Windows takes over the rules of the folder around them, which lets a
+# service of this app in as well. With 0o700 it would make a folder that only its maker can open.
+PRIVATE = 0o777 if os.name == "nt" else 0o700
+
 # What a new file may be used for: only by this user, or by the group the server is shared with too.
 # The mask is what the computer takes away from files that other programs make. None means it was not touched.
 _dicNewFile: dict[str, int | None] = {"mode": 0o600, "mask": None}

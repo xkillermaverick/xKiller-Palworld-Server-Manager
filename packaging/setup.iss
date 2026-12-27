@@ -73,3 +73,95 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 
 [Messages]
 FinishedLabel=The app is installed. Your settings and backups are kept among your own files, and stay when you uninstall it.
+
+[Code]
+const
+  ServicesKey = 'SYSTEM\CurrentControlSet\Services';
+  ServiceStart = 'xkiller-palworld';
+
+var
+  Paused: TArrayOfString;
+
+// The services that run the app from the folder of this installation.
+function OwnServices(): TArrayOfString;
+var
+  Names, Found: TArrayOfString;
+  Command: String;
+  At: Integer;
+begin
+  SetArrayLength(Found, 0);
+  if RegGetSubkeyNames(HKLM, ServicesKey, Names) then
+    for At := 0 to GetArrayLength(Names) - 1 do
+      if (Pos(ServiceStart, Lowercase(Names[At])) = 1)
+        and RegQueryStringValue(HKLM, ServicesKey + '\' + Names[At], 'ImagePath', Command)
+        and (Pos(Lowercase(ExpandConstant('{app}')) + '\', Lowercase(Command)) > 0) then
+      begin
+        SetArrayLength(Found, GetArrayLength(Found) + 1);
+        Found[GetArrayLength(Found) - 1] := Names[At];
+      end;
+  Result := Found;
+end;
+
+// Gives the code of Windows' own program for services. The user who set a service up may start and stop it.
+function AskServices(Words: String): Integer;
+var
+  Code: Integer;
+begin
+  if not Exec(ExpandConstant('{sys}\sc.exe'), Words, '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Code := -1;
+  Result := Code;
+end;
+
+// Stops a service and waits for its end. The Palworld server itself goes on all the time.
+function StopService(Name: String): Boolean;
+var
+  Tries, Code: Integer;
+begin
+  Code := AskServices('stop ' + Name);
+  // 1061: it is ending. 1062: it does not run, which every further "stop" says as soon as it has ended.
+  for Tries := 1 to 120 do
+  begin
+    if (Code <> 0) and (Code <> 1061) then
+      Break;
+    Sleep(500);
+    Code := AskServices('stop ' + Name);
+  end;
+  Result := Code = 1062;
+end;
+
+// Files that a service uses cannot be replaced.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  At: Integer;
+begin
+  Result := '';
+  Paused := OwnServices();
+  for At := 0 to GetArrayLength(Paused) - 1 do
+    if not StopService(Paused[At]) then
+      Result := 'The service ' + Paused[At] + ' does not stop. Turn it off in the settings of the app, then try again.';
+end;
+
+// Also after a setup that was stopped halfway, so that a server is never left alone.
+procedure DeinitializeSetup();
+var
+  At: Integer;
+begin
+  for At := 0 to GetArrayLength(Paused) - 1 do
+    AskServices('start ' + Paused[At]);
+end;
+
+// A service belongs to the app, so it goes with it. The app saves the world and closes the server first.
+procedure CurUninstallStepChanged(Step: TUninstallStep);
+var
+  Left: TArrayOfString;
+  At, Code: Integer;
+begin
+  if (Step <> usUninstall) or (GetArrayLength(OwnServices()) = 0) then
+    Exit;
+  Exec(ExpandConstant('{app}\{#Program}'), '--at-boot forget', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  // Those of somebody else on this computer, whose settings this user does not have.
+  Left := OwnServices();
+  for At := 0 to GetArrayLength(Left) - 1 do
+    if StopService(Left[At]) then
+      AskServices('delete ' + Left[At]);
+end;

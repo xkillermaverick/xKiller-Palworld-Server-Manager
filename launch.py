@@ -13,6 +13,7 @@ import contextlib
 import hashlib
 import os
 import shutil
+import site
 import subprocess
 import sys
 import tempfile
@@ -36,6 +37,8 @@ PREVIOUS = HOME / "previous"  # the version of the app before the last update
 INSTALLED = "installed.txt"  # what a set was made for
 TRIED = "tried.txt"  # the set was started, and has not proven itself yet
 GOOD = "good.txt"  # the app ran well with this set. The app writes this itself.
+# Started with one of these, there is no window, and often nobody who could press a button.
+ALONE = {"--service", "--no-window", "--headless", "--at-boot"}
 # These belong to the person who uses the app, so an update leaves them alone.
 KEEP = {".venv", ".git", "portable.txt", "data"}
 
@@ -49,6 +52,8 @@ def say(strWords):
 def leave(strWords):
     """Shows why the app cannot start and waits, so that the window does not close at once."""
     say("\n" + strWords)
+    if not ALONE.isdisjoint(sys.argv):
+        sys.exit(1)
     if sys.stdin is not None and sys.stdin.isatty():
         input("\nPress Enter to close this window.")
     elif WINDOWS and sys.stdout is None:
@@ -363,6 +368,26 @@ def start(strSet, lstArguments):
     return pthRecord.read_text(errors="replace")[-1500:].strip() or "It gave the code %d." % intCode
 
 
+def run_here(strSet, lstArguments):
+    """Runs the app inside this program. A system that looks after a service has to see the same program all the time."""
+    pthSet, lstBefore = HOME / strSet, list(sys.path)
+    with contextlib.suppress(OSError):
+        write(pthSet / TRIED, "")
+    # The same things that the Python of the set would do when it starts.
+    sys.prefix = sys.exec_prefix = str(pthSet)
+    sys.executable = str(python_in(strSet))
+    for pthPackages in (pthSet / "Lib" / "site-packages", *pthSet.glob("lib/python3*/site-packages")):
+        if pthPackages.is_dir():
+            site.addsitedir(str(pthPackages))
+    # They count for more than what else is installed on this computer.
+    lstNew = [strPath for strPath in sys.path if strPath not in lstBefore]
+    sys.path[:] = [str(HERE / "src"), *lstNew, *(strPath for strPath in lstBefore if strPath != str(HERE))]
+    sys.argv[1:] = lstArguments
+    from xkpal.__main__ import main as run_app
+
+    return run_app()
+
+
 def main():
     """Checks the Python version, gets the parts and starts the app."""
     os.chdir(str(HERE))
@@ -384,6 +409,8 @@ def main():
         del lstArguments[:2]
     lstArguments = [*use_update(), *lstArguments]
     strSet = get_ready()
+    if not ALONE.isdisjoint(lstArguments):
+        sys.exit(run_here(strSet, lstArguments))
     strProblem = start(strSet, lstArguments)
     # What ran well before is not to blame, so then nothing is put back.
     blnNew = not (HOME / strSet / GOOD).exists()

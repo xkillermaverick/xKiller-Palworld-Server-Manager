@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..files import from_row, move_file, read_json, remove_tree, to_row, write_json
+from ..files import PRIVATE, from_row, move_file, read_json, remove_tree, to_row, write_json
 from ..layout import WINDOWS
 from ..settings import SiteSettings
 from .people import SiteError
@@ -359,7 +359,7 @@ class SafeFolder:
             blnFolder,
             blnReplaced,
         )
-        self._pthBin.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self._pthBin.mkdir(mode=PRIVATE, parents=True, exist_ok=True)
         try:
             move_file(pthItem, self._pthBin / objThrown.strId)
         except OSError as excError:

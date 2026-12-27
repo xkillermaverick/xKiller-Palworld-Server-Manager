@@ -10,18 +10,21 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QLockFile, QTimer
+from PySide6.QtCore import QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .. import APP_ID, APP_NAME, __version__
-from ..core import autostart, desktop, pieces, power, unpack
+from ..core import administrator, autostart, desktop, pieces, power, unpack
 from ..core.engine import Engine
 from ..core.files import read_json
 from ..core.layout import LINUX
 from ..core.logs import set_up_logging
 from ..core.paths import AppPaths, clean_profile
+from ..core.service.deputy import Deputy, alive
+from ..core.service.turn import Turn
 from . import logo, theme
+from .takeover import take_over
 
 logApp = logging.getLogger(__name__)
 
@@ -50,13 +53,40 @@ def _show_other(strName: str) -> bool:
     return True
 
 
-def _use_scale(objPaths: AppPaths) -> None:
-    """Qt reads this once, before the first window, so it is taken from the settings file early."""
+def _saved_choice(objPaths: AppPaths, strName: str) -> object:
+    """One choice about the app itself, from the file, before the settings are opened."""
     varSaved = read_json(objPaths.settings)
     dicInterface = varSaved.get("interface") if isinstance(varSaved, dict) else None
-    intScale = dicInterface.get("scale") if isinstance(dicInterface, dict) else None
+    return dicInterface.get(strName) if isinstance(dicInterface, dict) else None
+
+
+def _use_scale(objPaths: AppPaths) -> None:
+    """Qt reads this once, before the first window, so it is taken from the settings file early."""
+    intScale = _saved_choice(objPaths, "scale")
     if isinstance(intScale, int) and intScale != 100 and 70 <= intScale <= 200:
         os.environ["QT_SCALE_FACTOR"] = f"{intScale / 100:.2f}"
+
+
+def _opens_as_administrator(objPaths: AppPaths, objOptions: argparse.Namespace) -> bool:
+    """Starts this app once more as administrator when the user wants that. Says if this copy can end now.
+
+    At sign-in nobody asked for the app, so Windows would show its question out of nowhere. It opens without it then.
+    """
+    if (
+        objOptions.minimized
+        or objOptions.asked
+        or objOptions.self_test
+        or not administrator.may_ask()
+        or administrator.all_rights()
+    ):
+        return False
+    lstProfile = ["--profile", objPaths.strProfile] if objPaths.strProfile else []
+    try:
+        administrator.run_as_administrator(pieces.start_command("--asked", *lstProfile), blnWait=False)
+    except administrator.NotAllowed as excError:
+        logApp.info("The app opens without administrator rights: %s", excError)
+        return False
+    return True
 
 
 def _show_installer() -> None:
@@ -104,21 +134,32 @@ def run(objOptions: argparse.Namespace) -> int:
     show_logo(objApp, objPaths)
 
     strName = "xkpal-" + hashlib.sha256(str(objPaths.pthRoot).lower().encode()).hexdigest()[:24]
-    objLock = QLockFile(str(objPaths.pthRoot / "app.lock"))
-    objLock.setStaleLockTime(0)
-    if not objLock.tryLock(200):
-        if _show_other(strName):
+    objTurn = Turn(objPaths.pthRoot)
+    blnFree = objTurn.take(0.2)
+    if not blnFree and _show_other(strName):
+        return 0
+    if _saved_choice(objPaths, "as_administrator") is True:
+        objTurn.give_back()
+        if _opens_as_administrator(objPaths, objOptions):
             return 0
-        QMessageBox.warning(
-            None, APP_NAME, "The app is already open, but it is not answering. End it first, then try again."
-        )
-        return 1
+        blnFree = objTurn.take(0.2)
+    if not blnFree:
+        if alive(objPaths.pthRoot).fresh:
+            # The service has it, and gives it to a window that asks.
+            if not take_over(objTurn, objPaths):
+                return 0
+        else:
+            QMessageBox.warning(
+                None, APP_NAME, "The app is already open, but it is not answering. End it first, then try again."
+            )
+            return 1
 
     _show_installer()
     set_up_logging(objPaths.logs, blnShow=bool(objOptions.self_test))
     _catch_errors()
     logApp.info("%s %s", APP_NAME, __version__)
     objEngine = Engine(objPaths)
+    objEngine.use_deputy(Deputy(objPaths.pthRoot))
     theme.load_fonts()
     objApp.setStyle("Fusion")
     objChosen = objEngine.settings.objInterface
@@ -128,6 +169,8 @@ def run(objOptions: argparse.Namespace) -> int:
 
     frmWindow = Window(objEngine)
     objListener = QLocalServer(objApp)
+    # Nobody else on this computer may talk to it, and a copy with other rights of the same user still can.
+    objListener.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
     QLocalServer.removeServer(strName)
     objListener.listen(strName)
 
@@ -141,7 +184,8 @@ def run(objOptions: argparse.Namespace) -> int:
     objListener.newConnection.connect(asked)
     objApp.styleHints().colorSchemeChanged.connect(lambda _: frmWindow.follow_theme())
     objApp.commitDataRequest.connect(lambda _: frmWindow.save_now())
-    objEngine.start()
+    # A service that made room had its own first moment, so a server that is off was turned off by somebody.
+    objEngine.start(blnFirst=not alive(objPaths.pthRoot).fresh)
     power.full_speed()
     if not (objOptions.minimized or objEngine.settings.objInterface.blnStartMinimized) or not frmWindow.tray_ready:
         frmWindow.show()
@@ -164,5 +208,5 @@ def run(objOptions: argparse.Namespace) -> int:
     objListener.close()
     frmWindow.finish()
     objEngine.close()
-    objLock.unlock()
+    objTurn.give_back()
     return intCode

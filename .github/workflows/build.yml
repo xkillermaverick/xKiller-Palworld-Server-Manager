@@ -62,8 +62,17 @@ jobs:
             if ($LASTEXITCODE) { throw "The updates of the installed program do not work." }
             # A program that starts itself again leaves a second copy, and nothing is uninstalled while one is open.
             for ($intTry = 0; $intTry -lt 120 -and (Get-Process | Where-Object { $_.Path -like "$strPlace\*" }); $intTry++) { Start-Sleep -Milliseconds 500 }
+            # A service has to survive an update of the app, and must not stay behind without it.
+            $objDone = Start-Process -Wait -PassThru "$strPlace\$env:NAME.exe" "--at-boot on"
+            Get-Service xkiller-palworld*
+            if ($objDone.ExitCode -or (Get-Service xkiller-palworld*).Status -ne "Running") { throw "The service was not set up." }
+            $objDone = Start-Process -Wait -PassThru $strSetup "/VERYSILENT /SUPPRESSMSGBOXES $strFor /LOG=$env:RUNNER_TEMP\setup.log"
+            if ($objDone.ExitCode) { Get-Content "$env:RUNNER_TEMP\setup.log" | Select-Object -Last 40; throw "An update with a service ended with $($objDone.ExitCode)." }
+            for ($intTry = 0; $intTry -lt 40 -and (Get-Service xkiller-palworld*).Status -ne "Running"; $intTry++) { Start-Sleep -Milliseconds 500 }
+            if ((Get-Service xkiller-palworld*).Status -ne "Running") { throw "The service did not come back after the update." }
             Start-Process -Wait (Get-Item "$strPlace\unins*.exe").FullName "/VERYSILENT /SUPPRESSMSGBOXES /LOG=$env:RUNNER_TEMP\gone.log"
             for ($intTry = 0; $intTry -lt 40 -and (Test-Path $strPlace); $intTry++) { Start-Sleep -Milliseconds 500 }
+            if (Get-Service xkiller-palworld*) { throw "The service stayed behind." }
             if (Test-Path $strPlace) { Get-Content "$env:RUNNER_TEMP\gone.log" | Select-Object -Last 40; Get-ChildItem -Recurse $strPlace | Select-Object -First 20; throw "Something stayed behind." }
           }
       - name: Open the portable copy from another folder

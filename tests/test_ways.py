@@ -307,6 +307,28 @@ def test_few_rights_on_windows(tmp_path: Path) -> None:
         subprocess.run(lstCommand, stdout=filLog, check=False)
 
 
+@pytest.mark.skipif(not WINDOWS, reason="Only Windows has these rights")
+def test_an_administrator_starts_a_normal_server(bench: Bench) -> None:
+    """The app may be an administrator. The server never is, and still writes in its own folder."""
+    from xkpal.core.administrator import all_rights
+    from xkpal.core.ways.lowrights import NormalRights
+
+    pthServer = bench.objEngine.objPaths.pthRoot
+    pthTry, pthLog = pthServer / "try.py", pthServer / "log.txt"
+    pthTry.write_text(
+        "import ctypes, pathlib, sys\n"
+        f"pathlib.Path({str(pthServer / 'x')!r}).write_text('x')\n"
+        "print('administrator', ctypes.windll.shell32.IsUserAnAdmin())\nsys.exit(7)\n"
+    )
+    with pthLog.open("ab") as filLog:
+        objChild = NormalRights(pthServer).launch([sys.executable, str(pthTry)], pthServer, {}, filLog)
+    assert objChild.wait(30) == 7, pthLog.read_text()
+    assert "administrator 0" in pthLog.read_text()
+    if all_rights():
+        bench.up()
+        assert type(bench.objEngine.objProcess._prcChild).__name__ == "LowChild"
+
+
 # Wine
 
 

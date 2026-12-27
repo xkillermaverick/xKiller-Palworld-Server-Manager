@@ -9,11 +9,12 @@ from PySide6.QtCore import QRectF, QStandardPaths, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPainter
 from PySide6.QtWidgets import QColorDialog, QFileDialog
 
-from ...core import autostart, desktop, report
+from ...core import administrator, autostart, desktop, report
 from ...core.layout import MAC, SYSTEM, WINDOWS
 from .. import sky, theme
 from ..forms import Form
 from ..looks import OWN, Gallery, Swatches, paint_scene, paint_theme
+from ..unattended import Unattended
 from ..widgets import Card, Group, Line, Page, Switch, button
 
 if TYPE_CHECKING:
@@ -73,13 +74,25 @@ class Choices(Page):
         pnlBehave.switch(
             "Start out of sight", "Opens as an icon next to the clock, without this window.", objOptions, "blnStartMinimized"
         )
-        pnlBehave.switch(
+        chkKeep = pnlBehave.switch(
             "Keep running when I close the window",
             "Backups and restarts only happen while the app is running.",
             objOptions,
             "blnCloseToTray",
         )
+        if WINDOWS:
+            chkAdmin = pnlBehave.switch(
+                "Always open as administrator",
+                "Hardly ever needed. Windows asks each time, except when the app opens by itself as you sign in. "
+                "The server still runs without these rights.",
+                objOptions,
+                "blnAsAdministrator",
+            )
+            self.objBridge.run(administrator.may_ask, chkAdmin.setEnabled)
         self.add(pnlBehave)
+        # With a service, closing the window leaves everything to that.
+        self.pnlAlone = Unattended(frmWindow, lambda blnOn: chkKeep.parentWidget().setVisible(not blnOn))
+        self.add(self.pnlAlone)
         self.add(self._places())
 
         pnlCare = Card("Help", "The report leaves out passwords, addresses and player IDs, so it is safe to share.")
@@ -93,6 +106,10 @@ class Choices(Page):
         )
         self.add(pnlCare)
         self.finish()
+
+    def shown(self) -> None:
+        """Another program can change the service, so it is looked at each time the page opens."""
+        self.pnlAlone.look()
 
     def _places(self) -> Group:
         """Where the app can be opened from: the menu, the desktop and the taskbar."""

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import socket
+import sys
 from pathlib import Path
 
+import psutil
 import pytest
 
 from conftest import Bench, spin, until, words
 from xkpal.core.events import Kind
+from xkpal.core.layout import LINUX
 from xkpal.core.parts import watch
 from xkpal.core.watching import gates, openings, packets
 from xkpal.core.watching.gates import Gates, Visit
@@ -72,7 +75,8 @@ def test_the_systems_list_of_connections() -> None:
     with socket.create_server(("127.0.0.1", 0)) as sckServer:
         intPort = sckServer.getsockname()[1]
         with socket.create_connection(("127.0.0.1", intPort)) as sckGuest:
-            lstFound = gates.visits(None, {intPort})
+            # On a Mac, only an administrator may ask about the whole computer.
+            lstFound = gates.visits(psutil.Process() if sys.platform == "darwin" else None, {intPort})
             assert [(objVisit.strAddress, objVisit.intFrom) for objVisit in lstFound] == [
                 ("127.0.0.1", sckGuest.getsockname()[1])
             ]
@@ -230,7 +234,9 @@ def test_what_stands_open(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None
     assert ["easy to guess" in objOne.strTitle for objOne in openings.find(objEngine)] == [True]
     objEngine.change_world_settings({"AdminPassword": '"kT7-pine-Roof"'})
     monkeypatch.setattr(openings, "all_rights", lambda: True)
-    assert ["The server runs as" in objOne.strTitle for objOne in openings.find(objEngine)] == [True]
+    # On Windows the app starts the server without them, so there is nothing to say.
+    lstExpected = [True] if LINUX else []
+    assert ["The server runs as" in objOne.strTitle for objOne in openings.find(objEngine)] == lstExpected
 
 
 # With a server

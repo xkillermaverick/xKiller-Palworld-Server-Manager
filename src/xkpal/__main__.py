@@ -12,6 +12,18 @@ def _options(lstArguments: list[str]) -> argparse.Namespace:
     objParser.add_argument("--version", action="store_true", help="show the version")
     objParser.add_argument("--minimized", action="store_true", help="open without showing the window")
     objParser.add_argument("--profile", default="", metavar="NAME", help="open the settings of another server")
+    objParser.add_argument(
+        *("--no-window", "--headless"), action="store_true", help="look after the server without a window, until Ctrl+C"
+    )
+    objParser.add_argument(
+        "--at-boot",
+        choices=("on", "off", "show", "forget"),
+        metavar="{on,off,show}",
+        help="look after the server from the moment the computer starts, also when nobody is signed in",
+    )
+    objParser.add_argument("--service", action="store_true", help=argparse.SUPPRESS)
+    objParser.add_argument("--service-setup", metavar="PLAN", help=argparse.SUPPRESS)
+    objParser.add_argument("--asked", action="store_true", help=argparse.SUPPRESS)
     objParser.add_argument("--updated", action="store_true", help=argparse.SUPPRESS)
     objParser.add_argument("--update-failed", action="store_true", help=argparse.SUPPRESS)
     objParser.add_argument("--self-test", metavar="FOLDER", help=argparse.SUPPRESS)
@@ -31,9 +43,31 @@ def main() -> int:
 
         print(__version__)
         return 0
+    if objOptions.service_setup:
+        from .core.service.onwindows import set_up
+
+        return set_up(objOptions.service_setup)
+    if objOptions.no_window or objOptions.service or objOptions.at_boot:
+        return _without_window(objOptions)
     from .ui.app import run
 
     return run(objOptions)
+
+
+def _without_window(objOptions: argparse.Namespace) -> int:
+    """Everything that works in a terminal, on a computer without a screen too."""
+    from .core.paths import AppPaths, clean_profile
+
+    strProfile = clean_profile(objOptions.profile)
+    if objOptions.at_boot:
+        from .core.service.terminal import forget, from_terminal
+
+        if objOptions.at_boot == "forget":
+            return forget()
+        return from_terminal(AppPaths.default(strProfile), objOptions.at_boot)
+    from .core.service.runner import run
+
+    return run(strProfile, blnService=objOptions.service)
 
 
 if __name__ == "__main__":

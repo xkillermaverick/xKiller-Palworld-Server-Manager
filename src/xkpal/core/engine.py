@@ -53,6 +53,7 @@ from .worldconfig import WorldConfig
 from .worlds.savefile import SaveError
 
 if TYPE_CHECKING:
+    from .service.deputy import Deputy
     from .worlds.links import Links
     from .worlds.tools import WorldTools
 
@@ -192,6 +193,8 @@ class Engine:
         self._blnFeaturesDirty = True
         self._blnStartRequested = False
         self._intMisses = 0
+        # Set by a window. It asks the service, when there is one, to start and end the server.
+        self.objDeputy: Deputy | None = None
         self.objSpeeds = SpeedLog(objPaths.pthRoot / "speeds.json")
         self._dblAnswered = 0.0
         self._tupSpeedSince: tuple[float, int] = (0.0, NORMAL)
@@ -241,11 +244,23 @@ class Engine:
                 self.objPaths.logs,
                 self.objSecrets.get("keeper_password") if objWay.strWay == "kept" else "",
             )
+            self.objProcess.objDeputy = self.objDeputy
             self.objWorld: WorldConfig | None = WorldConfig(self.objLayout, self.objPaths.pthRoot / "waiting-settings.json")
             self.objTuning: EngineConfig | None = EngineConfig(self.objLayout, self.objPaths.pthRoot / "waiting-engine.json")
             self.objGuard: Guard | None = Guard(self.objLayout, self.objPaths.pthRoot / "waiting-paldefender.json")
         else:
             self.objLayout = self.objProcess = self.objWorld = self.objTuning = self.objGuard = None
+
+    def use_deputy(self, objDeputy: Deputy) -> None:
+        """Lets the service start and end the server while it rests."""
+        self.objDeputy = objDeputy
+        if self.objProcess is not None:
+            self.objProcess.objDeputy = objDeputy
+
+    @property
+    def unattended(self) -> bool:
+        """Says if a service goes on with the work when this window closes."""
+        return self.objDeputy is not None and self.objDeputy.ready
 
     @property
     def distant(self) -> bool:
@@ -356,10 +371,14 @@ class Engine:
 
     # Lifetime
 
-    def start(self) -> None:
-        """Starts looking after the server in the background."""
+    def start(self, *, blnFirst: bool = True, blnBack: bool = False) -> None:
+        """Starts looking after the server in the background.
+
+        It is not the first time when the window and the service take turns, and then a server that is off stays off.
+        After a restart of the computer, a server that ran before is brought back.
+        """
         if self._thrWorker is None:
-            self._blnStartRequested = self.settings.objServer.blnStartWithApp
+            self._blnStartRequested = blnBack or (blnFirst and self.settings.objServer.blnStartWithApp)
             if self.objPaths.linked_players.is_file():
                 self.objLinks.watch()
             self._thrWorker = threading.Thread(target=self._loop, name="engine", daemon=True)

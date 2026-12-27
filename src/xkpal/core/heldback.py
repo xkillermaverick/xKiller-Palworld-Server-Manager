@@ -10,7 +10,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .files import fingerprint, from_row, move_file, read_json, to_row, write_json
+from .files import PRIVATE, fingerprint, from_row, move_file, read_json, to_row, write_json
 
 logApp = logging.getLogger(__name__)
 
@@ -102,7 +102,7 @@ class HeldFiles:
             time.time(),
         )
         with self._lckGuard:
-            self._pthFolder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            self._pthFolder.mkdir(mode=PRIVATE, parents=True, exist_ok=True)
             pthPlace = self.place(objHeld)
             move_file(pthFile, pthPlace)
             with contextlib.suppress(OSError):

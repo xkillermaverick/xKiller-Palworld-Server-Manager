@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import ctypes
-import os
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .. import ini
-from ..layout import MAC, WINDOWS
+from ..administrator import all_rights
+from ..layout import LINUX
 
 if TYPE_CHECKING:
     from ..engine import Engine
@@ -39,14 +38,6 @@ def weak(strPassword: str) -> bool:
         or strPassword.isdecimal()
         or any(strPlain.strip("0123456789!.-_") == strWord for strWord in _COMMON)
     )
-
-
-def all_rights() -> bool:
-    """Says if this app, and so the server it starts, may change everything on this computer."""
-    try:
-        return bool(ctypes.windll.shell32.IsUserAnAdmin()) if WINDOWS else os.geteuid() == 0
-    except (AttributeError, OSError):
-        return False
 
 
 def _passwords(dicValues: Mapping[str, str]) -> Iterator[Opening]:
@@ -87,11 +78,11 @@ def find(objEngine: Engine) -> list[Opening]:
                 Opening("The control site does not ask everybody for a two-step code", strWords, "remote:own", "Change it")
             )
     # A container and a sandbox take these rights away again.
-    if not MAC and not objEngine.distant and objEngine.settings.objServer.objWay.strWay == "direct" and all_rights():
-        strWho = "an administrator" if WINDOWS else "root"
+    # On Windows the app takes them away itself when it starts the server.
+    if LINUX and not objEngine.distant and objEngine.settings.objServer.objWay.strWay == "direct" and all_rights():
         lstFound.append(
             Opening(
-                f"The server runs as {strWho}",
+                "The server runs as root",
                 "Whoever finds a hole in the game or in a mod gets the whole computer. Start this app without these rights, "
                 "or run the server in a sandbox.",
                 "server",

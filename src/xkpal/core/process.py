@@ -7,6 +7,7 @@ the sandbox and other programs that look after a server. Everything they may cha
 from __future__ import annotations
 
 import contextlib
+import logging
 import os
 import re
 import shlex
@@ -20,14 +21,17 @@ from typing import IO, TYPE_CHECKING, Protocol
 
 import psutil
 
+from . import administrator
 from .layout import CAN_HOST, WINDOWS, ServerLayout
 from .settings import LaunchSettings
 from .signals import ask_to_close
 
 if TYPE_CHECKING:
+    from .service.deputy import Deputy
     from .steamcmd import SteamCmd
     from .tasks import Task
 
+logApp = logging.getLogger(__name__)
 
 _DRIVE = re.compile(r"^([a-zA-Z]):[\\/]")
 
@@ -126,6 +130,8 @@ class ServerProcess:
         self._prcServer: psutil.Process | None = None
         self._prcChild: Child | None = None
         self.objFence: Fence | None = None
+        # The service, when it runs. A server it starts goes on after the window is closed and the user signed out.
+        self.objDeputy: Deputy | None = None
         # Ports only this computer needs, like the control connection. A container has to be told about them.
         self.tupInnerPorts: tuple[int, ...] = ()
         self.pthLogFile: Path | None = self._newest_log()
@@ -177,13 +183,30 @@ class ServerProcess:
     def close(self) -> None:
         """Asks the server to close the way Ctrl+C does, when its control connection does not answer."""
         prcServer = self.find()
-        if prcServer is not None:
+        if prcServer is None:
+            return
+        if self._deputized:
+            self._ask_deputy(lambda objDeputy: objDeputy.close())
+        else:
             ask_to_close(prcServer.pid)
 
     @property
     def ours(self) -> bool:
         """Says if this app started the server that runs now."""
         return self._prcChild is not None and self._prcChild.poll() is None
+
+    @property
+    def _deputized(self) -> bool:
+        """Says if the service has to do it: it rests now, and this app did not start the server itself."""
+        return self.objDeputy is not None and not self.ours and self.objDeputy.ready
+
+    def _ask_deputy[T](self, fncAsk: Callable[[Deputy], T]) -> T:
+        """Lets the service do something, and gives its refusal in the usual form."""
+        assert self.objDeputy is not None
+        try:
+            return fncAsk(self.objDeputy)
+        except (RuntimeError, OSError) as excError:
+            raise LaunchError(str(excError)) from excError
 
     def freshen_log(self) -> None:
         """Fetches the newest lines, when the server's words do not reach the log file by themselves."""
@@ -253,6 +276,10 @@ class ServerProcess:
         prcServer = self.find()
         if prcServer is None:
             return
+        if self._deputized:
+            with contextlib.suppress(LaunchError):
+                self._ask_deputy(lambda objDeputy: objDeputy.limit(objLaunch))
+            return
         with contextlib.suppress(psutil.Error, OSError, ValueError, AttributeError):
             if WINDOWS:
                 intLevel = {"above": psutil.ABOVE_NORMAL_PRIORITY_CLASS, "high": psutil.HIGH_PRIORITY_CLASS}.get(
@@ -278,6 +305,10 @@ class ServerProcess:
             raise LaunchError(f"There is no Palworld server in {self.objLayout.pthRoot}.")
         if self.running():
             raise LaunchError("The server is already running.")
+        if self.objDeputy is not None and self.objDeputy.ready:
+            self._prcChild = None
+            self.pthLogFile = self._ask_deputy(lambda objDeputy: objDeputy.start(objLaunch, blnMapData, dicEnvironment))
+            return
         lstCommand, dicExtra = self._arrange(self.command(objLaunch, blnMapData=blnMapData), dict(dicEnvironment or {}))
         if self.objFence is not None:
             lstCommand, dicExtra = self.objFence.wrap(lstCommand, dicExtra)
@@ -294,16 +325,19 @@ class ServerProcess:
             if objLaunch.blnShowConsole and WINDOWS and self.objFence is None and not self.blnKept:
                 self.pthLogFile = None
                 dicOptions.pop("stdin")
-                self._prcChild = subprocess.Popen(lstCommand, **dicOptions)  # type: ignore[call-overload]
+                self._prcChild = self._without_rights(lstCommand, dicExtra, None)
+                if self._prcChild is None:
+                    self._prcChild = subprocess.Popen(lstCommand, **dicOptions)  # type: ignore[call-overload]
             else:
                 # Output goes to a file, not a pipe, so the server survives this app closing.
                 self._trim_logs()
                 self._pthLogs.mkdir(parents=True, exist_ok=True)
                 self.pthLogFile = self._pthLogs / f"server-{datetime.now():%Y%m%d-%H%M%S}.log"
                 with self.pthLogFile.open("ab") as filOutput:
-                    self._prcChild = None
                     if self.objFence is not None:
                         self._prcChild = self.objFence.launch(lstCommand, self.objLayout.pthRoot, dicExtra, filOutput)
+                    else:
+                        self._prcChild = self._without_rights(lstCommand, dicExtra, filOutput)
                     if self._prcChild is None:
                         self._prcChild = subprocess.Popen(  # type: ignore[call-overload]
                             lstCommand, stdout=filOutput, stderr=subprocess.STDOUT, **dicOptions
@@ -314,6 +348,19 @@ class ServerProcess:
             ) from excError
         except OSError as excError:
             raise LaunchError(f"The server could not be started: {excError.strerror or excError}") from excError
+
+    def _without_rights(self, lstCommand: list[str], dicExtra: dict[str, str], filOutput: IO[bytes] | None) -> Child | None:
+        """Starts the server as a normal program when this app is an administrator. Gives None when there is no need."""
+        if not WINDOWS or self.blnKept or not administrator.all_rights():
+            return None
+        from .ways.lowrights import NormalRights
+
+        try:
+            return NormalRights(self.objLayout.pthRoot).launch(lstCommand, self.objLayout.pthRoot, dicExtra, filOutput)
+        except (RuntimeError, OSError) as excError:
+            # Better a server with too many rights, as in every other tool, than none.
+            logApp.warning("The server keeps the administrator rights of this app: %s", excError)
+            return None
 
     def run_beside(self, pthProgram: Path) -> None:
         """Open another program and wait until it is closed."""
@@ -349,15 +396,21 @@ class ServerProcess:
         prcServer = self.find()
         if prcServer is None:
             return
+        if self._deputized:
+            self._ask_deputy(lambda objDeputy: objDeputy.end())
+            self._prcServer = None
+            return
         lstFamily: Sequence[psutil.Process] = [prcServer]
         with contextlib.suppress(psutil.Error):
             lstFamily = [*prcServer.children(recursive=True), prcServer]
         for prcMember in lstFamily:
             with contextlib.suppress(psutil.Error):
                 prcMember.kill()
-        psutil.wait_procs(list(lstFamily), timeout=15)
+        lstLeft = psutil.wait_procs(list(lstFamily), timeout=15)[1]
         self._prcServer = None
         self._reap()
+        if prcServer in lstLeft:
+            raise LaunchError("The server could not be ended, because it belongs to another user of this computer.")
 
 
 def _resolve(pthLocation: Path) -> Path:

@@ -12,6 +12,7 @@ import ctypes
 import logging
 import os
 import subprocess
+import tempfile
 from ctypes import POINTER, byref, sizeof
 from pathlib import Path
 from typing import IO, Any
@@ -22,7 +23,8 @@ from .base import WayError, ask, last_line
 
 logApp = logging.getLogger(__name__)
 
-_LOW, _ADMINS = "S-1-16-4096", "S-1-5-32-544"
+# The trust levels: low is for the sandbox, medium is what every program has that was not started as administrator.
+_LOW, _MEDIUM, _ADMINS = "S-1-16-4096", "S-1-16-8192", "S-1-5-32-544"
 _TOKEN_RIGHTS = 0x0001 | 0x0002 | 0x0008 | 0x0080  # Give to a program, copy, read, and change its defaults.
 _DROP_PRIVILEGES = 0x1
 _USER, _DEFAULT_LIST, _INTEGRITY, _INTEGRITY_GROUP = 1, 6, 25, 0x20
@@ -105,6 +107,7 @@ def _libraries() -> tuple[Any, Any]:
         ctypes.c_uint32,
         POINTER(ctypes.c_uint32),
     )
+    objAdvapi32.ImpersonateLoggedOnUser.argtypes = (ctypes.c_void_p,)
     objAdvapi32.GetLengthSid.argtypes = (ctypes.c_void_p,)
     objAdvapi32.ConvertSidToStringSidW.argtypes = (ctypes.c_void_p, POINTER(ctypes.c_void_p))
     objAdvapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = (
@@ -140,7 +143,7 @@ def _check(varWorked: object, strWhat: str) -> None:
     if not varWorked:
         intError = ctypes.get_last_error()  # type: ignore[attr-defined]
         strWords = ctypes.FormatError(intError).strip()  # type: ignore[attr-defined]
-        raise LaunchError(f"The sandbox could not {strWhat}: {strWords}")
+        raise LaunchError(f"Windows did not let the app {strWhat}: {strWords}")
 
 
 class LowChild:
@@ -207,6 +210,44 @@ class LowRights:
             objKernel32.CloseHandle(ptrPass)
 
 
+class NormalRights:
+    """Starts the server without the administrator rights that this app has now. A game never needs them."""
+
+    def __init__(self, pthServer: Path) -> None:
+        """Knows the folder in which the server has to be able to write."""
+        self.pthServer = pthServer
+
+    def launch(self, lstCommand: list[str], pthFolder: Path, dicExtra: dict[str, str], filOutput: IO[bytes] | None) -> Child:
+        """Makes a normal pass, and starts the server with that. Without a file for its words it gets a window."""
+        objKernel32, objAdvapi32 = _libraries()
+        ptrPass = _weak_pass(objKernel32, objAdvapi32, _MEDIUM)
+        try:
+            strUser = _user_of(objKernel32, objAdvapi32, ptrPass)
+            if not _may_write(objAdvapi32, ptrPass, self.pthServer):
+                # An administrator made the folder in a place where nobody else may write.
+                intCode, strOutput = ask(
+                    ["icacls", str(self.pthServer), "/grant", f"*{strUser}:(OI)(CI)F", "/C", "/Q"], dblLimit=300
+                )
+                if intCode:
+                    raise WayError(f"The server's folder could not be opened for it: {last_line(strOutput)}")
+            _open_station(objKernel32, objAdvapi32, strUser)
+            return _start(objKernel32, objAdvapi32, ptrPass, lstCommand, pthFolder, {**os.environ, **dicExtra}, filOutput)
+        finally:
+            objKernel32.CloseHandle(ptrPass)
+
+
+def _may_write(objAdvapi32: Any, ptrPass: ctypes.c_void_p, pthFolder: Path) -> bool:
+    """Tries for a moment, with another pass, to write in a folder."""
+    _check(objAdvapi32.ImpersonateLoggedOnUser(ptrPass), "try a weaker pass")
+    try:
+        with tempfile.TemporaryFile(dir=pthFolder):
+            return True
+    except OSError:
+        return False
+    finally:
+        _check(objAdvapi32.RevertToSelf(), "take its own pass back")
+
+
 def mark_folder(pthFolder: Path, strLevel: str, strUser: str = "") -> None:
     """Says from which trust level on a program may write in a folder: low for the sandbox, medium is normal.
 
@@ -223,16 +264,16 @@ def mark_folder(pthFolder: Path, strLevel: str, strUser: str = "") -> None:
             raise WayError(f"Windows did not let the sandbox into the server's folder: {last_line(strOutput)}")
 
 
-def _weak_pass(objKernel32: Any, objAdvapi32: Any) -> ctypes.c_void_p:
-    """A copy of this app's own pass, without the administrator, without privileges and with the low level."""
+def _weak_pass(objKernel32: Any, objAdvapi32: Any, strLevel: str = _LOW) -> ctypes.c_void_p:
+    """A copy of this app's own pass, without the administrator, without privileges and with a lower level."""
     ptrMine, ptrWeak = ctypes.c_void_p(), ctypes.c_void_p()
-    ptrAdmins, ptrLow = ctypes.c_void_p(), ctypes.c_void_p()
+    ptrAdmins, ptrLevel = ctypes.c_void_p(), ctypes.c_void_p()
     _check(
         objAdvapi32.OpenProcessToken(objKernel32.GetCurrentProcess(), _TOKEN_RIGHTS, byref(ptrMine)), "read its own rights"
     )
     try:
         _check(objAdvapi32.ConvertStringSidToSidW(_ADMINS, byref(ptrAdmins)), "find the administrators")
-        _check(objAdvapi32.ConvertStringSidToSidW(_LOW, byref(ptrLow)), "find the low level")
+        _check(objAdvapi32.ConvertStringSidToSidW(strLevel, byref(ptrLevel)), "find the trust level")
         objAdmins = _SidAndAttributes(ptrAdmins, 0)
         _check(
             objAdvapi32.CreateRestrictedToken(
@@ -240,9 +281,9 @@ def _weak_pass(objKernel32: Any, objAdvapi32: Any) -> ctypes.c_void_p:
             ),
             "give up rights",
         )
-        objLevel = _SidAndAttributes(ptrLow, _INTEGRITY_GROUP)
-        intSize = sizeof(objLevel) + objAdvapi32.GetLengthSid(ptrLow)
-        _check(objAdvapi32.SetTokenInformation(ptrWeak, _INTEGRITY, byref(objLevel), intSize), "take the low level")
+        objLevel = _SidAndAttributes(ptrLevel, _INTEGRITY_GROUP)
+        intSize = sizeof(objLevel) + objAdvapi32.GetLengthSid(ptrLevel)
+        _check(objAdvapi32.SetTokenInformation(ptrWeak, _INTEGRITY, byref(objLevel), intSize), "take the trust level")
         _own_things(objKernel32, objAdvapi32, ptrWeak)
         return ptrWeak
     except BaseException:
@@ -251,7 +292,7 @@ def _weak_pass(objKernel32: Any, objAdvapi32: Any) -> ctypes.c_void_p:
         raise
     finally:
         objKernel32.CloseHandle(ptrMine)
-        for ptrSid in (ptrAdmins, ptrLow):
+        for ptrSid in (ptrAdmins, ptrLevel):
             objKernel32.LocalFree(ptrSid)
 
 
@@ -341,9 +382,9 @@ def _start(
     lstCommand: list[str],
     pthFolder: Path,
     dicAll: dict[str, str],
-    filOutput: IO[bytes],
+    filOutput: IO[bytes] | None,
 ) -> LowChild:
-    """Starts a program with another pass, without a window, and with its output going to a file."""
+    """Starts a program with another pass. Its output goes to a file, or to a window of its own when there is none."""
     import msvcrt
 
     objStart, objMade = _StartupInfo(), _ProcessInformation()
@@ -352,7 +393,17 @@ def _start(
     dicNames = {strName.upper(): f"{strName}={strValue}" for strName, strValue in dicAll.items()}
     strBlock = "\0".join(dicNames[strName] for strName in sorted(dicNames)) + "\0\0"
     strLine = ctypes.create_unicode_buffer(subprocess.list2cmdline(lstCommand))
-    intFlags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW | _UNICODE_ENVIRONMENT
+    intFlags = subprocess.CREATE_NEW_PROCESS_GROUP | _UNICODE_ENVIRONMENT
+    if filOutput is None:
+        objStart.intFlags = 0
+        varWorked = objAdvapi32.CreateProcessAsUserW(
+            *(ptrPass, None, strLine, None, None, False, intFlags | subprocess.CREATE_NEW_CONSOLE),
+            *(strBlock, str(pthFolder), byref(objStart), byref(objMade)),
+        )
+        _check(varWorked, "start the server")
+        objKernel32.CloseHandle(objMade.ptrThread)
+        return LowChild(objKernel32, objMade.ptrProcess, objMade.intPid)
+    intFlags |= subprocess.CREATE_NO_WINDOW
     with open(os.devnull, "rb") as filInput:  # noqa: PTH123
         lstHandles = [msvcrt.get_osfhandle(filItem.fileno()) for filItem in (filInput, filOutput)]  # type: ignore[attr-defined]
         for intHandle in lstHandles:
