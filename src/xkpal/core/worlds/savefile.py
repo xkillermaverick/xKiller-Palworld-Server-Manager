@@ -103,6 +103,16 @@ def open_bytes(bytFile: bytes, fncShow: Callable[[float], None] | None = None) -
     return SaveFile(bytearray(bytData), strPacking, bytAfter)
 
 
+def begins_well(pthFile: Path) -> bool:
+    """Says if a file begins like a save. That takes no time, and tells nothing about the rest of it."""
+    with pthFile.open("rb") as filOpen:
+        bytHead = filOpen.read(HEADER * 2)
+    if bytHead[:4] == START:
+        return True
+    intFrom = HEADER if bytHead[8:11] == b"CNK" else 0
+    return bytHead[intFrom + 8 : intFrom + 11] in {b"PlZ", b"PlM"}
+
+
 def open_file(pthFile: Path, fncShow: Callable[[float], None] | None = None) -> SaveFile:
     """Opens a save from a disk."""
     try:

@@ -13,7 +13,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .. import access, addons
+from .. import access, addons, ownwork
 from ..files import read_json, remove_tree
 from ..paths import asset
 from ..settings import from_dict
@@ -114,13 +114,17 @@ class Plugins:
             pthPlace = pthNew / pthFile.relative_to(pthFrom)
             pthPlace.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(pthFile, pthPlace)
+        ownwork.turned(ownwork.PLUGINS)
         remove_tree(pthTarget)
         pthNew.rename(pthTarget)
+        ownwork.turned(ownwork.PLUGINS)
 
     def remove(self, strId: str) -> None:
         """Removes a plug-in with its files."""
         if any(objPlugin.strId == strId for objPlugin in self.all()):
+            ownwork.turned(ownwork.PLUGINS)
             remove_tree(self.pthFolder / strId)
+            ownwork.turned(ownwork.PLUGINS)
 
     def file(self, strId: str, strPlace: str) -> tuple[Path, str]:
         """One file of a plug-in, with its type."""

@@ -9,6 +9,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import ownwork
+
 FOLDER_NAME = "xKiller Palworld Server Manager"
 PORTABLE_MARKER = "portable.txt"
 
@@ -108,6 +110,7 @@ class AppPaths:
         # Only for this user: it holds keys, players and backups.
         self.pthRoot.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.logs.mkdir(exist_ok=True)
+        ownwork.keep_for(self.pthRoot)
         return self
 
     @property
@@ -144,6 +147,16 @@ class AppPaths:
     def watched(self) -> Path:
         """The fingerprints of the server's program files, for the protection watch."""
         return self.pthRoot / "watched.json"
+
+    @property
+    def watched_app(self) -> Path:
+        """The fingerprints of this app's own program files."""
+        return self.pthRoot / "watched-app.json"
+
+    @property
+    def belongings(self) -> Path:
+        """What the settings, the world, the backups and the app's own files looked like at the last look."""
+        return self.pthRoot / "belongings.json"
 
     @property
     def last_good(self) -> Path:

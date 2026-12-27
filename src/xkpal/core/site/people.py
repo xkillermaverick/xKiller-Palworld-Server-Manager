@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import ipaddress
 import secrets
 import threading
 import time
@@ -36,6 +37,18 @@ class SiteError(ValueError):
     """Something that cannot be done on the site, in words for the person who asked."""
 
 
+_MOST_PLACES = 40
+
+
+def _network(strAddress: str) -> str:
+    """The network an address belongs to. Homes and phones get another address in it every few days."""
+    try:
+        objAddress = ipaddress.ip_address(strAddress)
+    except ValueError:
+        return strAddress
+    return str(ipaddress.ip_network(f"{objAddress}/{24 if objAddress.version == 4 else 48}", strict=False))
+
+
 @dataclass(slots=True)
 class Member:
     """One account."""
@@ -55,6 +68,8 @@ class Member:
     dblMade: float = 0.0
     dblSeen: float = 0.0
     blnStopped: bool = False
+    # The browsers and networks this person signed in from before.
+    lstPlaces: list[str] = field(default_factory=list)
 
     @property
     def two_step(self) -> bool:
@@ -341,6 +356,20 @@ class People:
                 self._objKept.lstVisits.remove(objOld)
             self._save()
         return strSecret
+
+    def from_new_place(self, objMember: Member, strBrowser: str, strAddress: str) -> bool:
+        """Says if somebody signs in with a browser and from a network that are both new, and remembers them.
+
+        A new telephone at home and the usual one on a journey are no news. The very first time is none either.
+        """
+        lstPlaces = [f"browser {strBrowser}", f"network {_network(strAddress)}"]
+        with self._lckGuard:
+            blnNew = bool(objMember.lstPlaces) and not any(strPlace in objMember.lstPlaces for strPlace in lstPlaces)
+            objMember.lstPlaces = [
+                *(strPlace for strPlace in objMember.lstPlaces if strPlace not in lstPlaces),
+                *lstPlaces,
+            ][-_MOST_PLACES:]
+        return blnNew
 
     def known_mark(self, objMember: Member) -> str:
         """A note for a browser that somebody signed in there before. It opens nothing."""

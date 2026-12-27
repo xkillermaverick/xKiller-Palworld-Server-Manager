@@ -226,6 +226,8 @@ def test_passwords_that_are_easy_to_guess(strPassword: str, blnWeak: bool) -> No
 def test_what_stands_open(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
     """Each finding goes away once it is dealt with."""
     monkeypatch.setattr(openings, "all_rights", lambda: False)
+    # Missing backups have a test of their own.
+    monkeypatch.setattr(openings, "_way_back", lambda _objEngine: [])
     objEngine = bench.objEngine
     objEngine.change_world_settings({"AdminPassword": '"kT7-pine-Roof"', "ServerPassword": '"friends"'})
     assert openings.find(objEngine) == []

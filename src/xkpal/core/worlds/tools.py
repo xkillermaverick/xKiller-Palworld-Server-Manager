@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from xkpal.core import backup, catalog, saves
+from xkpal.core import backup, catalog, ownwork, saves
 from xkpal.core.events import Kind, Level
 from xkpal.core.files import fingerprint, folder_size, replace_with_retry
 from xkpal.core.heldback import ScanChanged
@@ -107,6 +107,7 @@ def targets() -> list[Target]:
 def put(pthStaging: Path, pthWorld: Path) -> None:
     """Swaps a finished copy in. Files this app does not know, and the game's own copies, stay in the world."""
     pthAside = pthWorld.with_name(f".replaced-{pthWorld.name}")
+    ownwork.turned(ownwork.WORLD)
     backup.recover(pthWorld, pthAside)
     if pthWorld.exists():
         replace_with_retry(pthWorld, pthAside)
@@ -122,6 +123,7 @@ def put(pthStaging: Path, pthWorld: Path) -> None:
             with contextlib.suppress(OSError):
                 replace_with_retry(pthOther, pthWorld / pthOther.name)
         shutil.rmtree(pthAside, ignore_errors=True)
+    ownwork.turned(ownwork.WORLD)
 
 
 def _room_for(pthFolder: Path, intSize: int) -> None:

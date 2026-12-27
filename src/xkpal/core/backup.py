@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 
-from . import saves
+from . import ownwork, saves
 from .files import replace_with_retry
 from .layout import ServerLayout
 from .settings import BackupSettings
@@ -187,6 +187,12 @@ def world_in(pthLocation: Path) -> str:
         raise BackupError("This backup cannot be opened.") from excError
 
 
+def remove(pthBackup: Path) -> None:
+    """Deletes one backup, and notes that it was this app."""
+    ownwork.removed(pthBackup)
+    pthBackup.unlink()
+
+
 def thin(pthFolder: Path, intKeepCount: int, intKeepDays: int) -> list[Path]:
     """Delete old backups by count and age. The newest one always stays."""
     lstBackups = list_backups(pthFolder)
@@ -196,7 +202,7 @@ def thin(pthFolder: Path, intKeepCount: int, intKeepDays: int) -> list[Path]:
         if intIndex == 0 or (intIndex < intKeepCount and objBackup.dblMadeAt >= dblOldest):
             continue
         try:
-            objBackup.pthLocation.unlink()
+            remove(objBackup.pthLocation)
             lstRemoved.append(objBackup.pthLocation)
         except OSError:
             logApp.warning("Could not delete the old backup %s", objBackup.pthLocation, exc_info=True)
@@ -217,7 +223,7 @@ def spread(pthFolder: Path) -> list[Path]:
             setKept.add(strSlot)
             continue
         try:
-            objBackup.pthLocation.unlink()
+            remove(objBackup.pthLocation)
             lstRemoved.append(objBackup.pthLocation)
         except OSError:
             logApp.warning("Could not delete the old backup %s", objBackup.pthLocation, exc_info=True)
@@ -284,6 +290,7 @@ def restore(objLayout: ServerLayout, pthBackup: Path, objTask: Task) -> str:
                 with filArchive.open(objItem) as filSource, pthDestination.open("wb") as filOutput:
                     shutil.copyfileobj(filSource, filOutput, 1024 * 1024)
         objTask.update("Switching worlds", 95, blnCanCancel=False)
+        ownwork.turned(ownwork.WORLD)
         if pthTarget.exists():
             replace_with_retry(pthTarget, pthAside)
         try:
@@ -291,6 +298,7 @@ def restore(objLayout: ServerLayout, pthBackup: Path, objTask: Task) -> str:
         except OSError:
             recover(pthTarget, pthAside)
             raise
+        # This is noted as well, so the watch knows that the new world came from here.
         saves.set_active_world(objLayout, strWorldId)
         # The game's own rolling backups live inside the world folder, so carry them over.
         if (pthAside / "backup").is_dir() and not (pthTarget / "backup").exists():

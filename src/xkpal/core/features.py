@@ -165,7 +165,7 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "protection_watch",
         "Protection watch",
-        "Tells you about password guessing, strangers, floods and changed programs. It never turns the server off.",
+        "Tells you when a stranger, a mod or another program touches your server, world, settings or backups. It only tells.",
         "watch",
         True,
         blnHere=True,

@@ -532,10 +532,19 @@ class Server:
         objHost, objAddress = self.objHost, objRequest[ADDRESS]
         strBrowser = browser_name(objRequest.headers.get("User-Agent", ""))
         objHost.objShield.right(objAddress, objMember.strName)
+        blnNew = objHost.objPeople.from_new_place(objMember, strBrowser, str(objAddress))
         strSecret = await asyncio.to_thread(objHost.objPeople.sign_in, objMember, strBrowser, str(objAddress))
         self.objEngine.announce_event(
             Kind.SIGN_IN, f"{objMember.strName} signed in on the control site", f"{strBrowser}, from {objAddress}"
         )
+        if blnNew and self.objEngine.objFeatures.is_on("protection_watch") and self.objEngine.settings.objWatch.blnPlaces:
+            self.objEngine.announce_event(
+                Kind.WATCH,
+                f"{objMember.strName} signed in from a new place",
+                f"{strBrowser}, from {objAddress}. Browser and network are both new. If it was somebody else, stop the "
+                "account on the control site's page and set a new password.",
+                Level.WARNING,
+            )
         objAnswer = web.json_response({"signed": True})
         dicCookie: dict[str, Any] = {
             "secure": self._safe(objRequest),

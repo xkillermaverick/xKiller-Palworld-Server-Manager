@@ -223,7 +223,7 @@ class Backups(Page):
             "Delete",
             blnDanger=True,
         ):
-            self.objBridge.run(varItem.pthLocation.unlink, lambda _: self._again())
+            self.objBridge.run(lambda: backup.remove(varItem.pthLocation), lambda _: self._again())
 
     def _again(self) -> None:
         """Reads the folders again."""

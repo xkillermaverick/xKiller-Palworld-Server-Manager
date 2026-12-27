@@ -12,6 +12,7 @@ import shutil
 import stat
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,17 @@ PRIVATE = 0o777 if os.name == "nt" else 0o700
 # What a new file may be used for: only by this user, or by the group the server is shared with too.
 # The mask is what the computer takes away from files that other programs make. None means it was not touched.
 _dicNewFile: dict[str, int | None] = {"mode": 0o600, "mask": None}
+
+
+# Who wants to know that a file is written: one is asked before, the other told after.
+_lstBefore: list[Callable[[Path], None]] = []
+_lstAfter: list[Callable[[Path, bytes], None]] = []
+
+
+def tell_about_writing(fncBefore: Callable[[Path], None], fncAfter: Callable[[Path, bytes], None]) -> None:
+    """Calls these around everything that is written from now on."""
+    _lstBefore.append(fncBefore)
+    _lstAfter.append(fncAfter)
 
 
 def share_new_files(blnShared: bool) -> None:
@@ -40,6 +52,8 @@ def share_new_files(blnShared: bool) -> None:
 
 def write_atomic(pthLocation: Path, bytData: bytes, *, blnPrivate: bool = False) -> None:
     """Write to a temporary neighbour, flush it to disk, then swap it in."""
+    for fncBefore in _lstBefore:
+        fncBefore(pthLocation)
     pthLocation.parent.mkdir(parents=True, exist_ok=True)
     intHandle, strName = tempfile.mkstemp(prefix=f".{pthLocation.name}.", suffix=".tmp", dir=pthLocation.parent)
     pthTemporary = Path(strName)
@@ -57,6 +71,8 @@ def write_atomic(pthLocation: Path, bytData: bytes, *, blnPrivate: bool = False)
         with contextlib.suppress(OSError):
             pthTemporary.unlink()
         raise
+    for fncAfter in _lstAfter:
+        fncAfter(pthLocation, bytData)
 
 
 def _mode_of(pthLocation: Path) -> int:

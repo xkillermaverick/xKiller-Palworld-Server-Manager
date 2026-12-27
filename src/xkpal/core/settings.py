@@ -270,6 +270,13 @@ class WatchSettings:
     blnPrograms: bool = True
     blnStarted: bool = True
     blnMods: bool = True
+    # What belongs to the server and to this app, when somebody else changes it.
+    blnSettings: bool = True
+    blnWorld: bool = True
+    blnBackups: bool = True
+    blnApp: bool = True
+    # Somebody signs in on the control site from a browser and a network that are both new.
+    blnPlaces: bool = True
     # Addresses of people and programs that may reach the control ports.
     lstKnown: list[str] = field(default_factory=list)
 

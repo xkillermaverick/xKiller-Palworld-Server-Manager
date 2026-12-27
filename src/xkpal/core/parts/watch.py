@@ -7,33 +7,46 @@ import threading
 
 import psutil
 
-from .. import addons, mods, text
+from ... import __version__
+from .. import addons, bundle, mods, text
 from ..addons import SAVE_TOOLS
 from ..engine import Engine, Link, State
 from ..events import Kind, Level
 from ..features import BaseRuntime
 from ..logs import LogTail
 from ..modstore import placing
+from ..paths import finished_folder, is_finished
 from ..settings import WatchSettings
-from ..watching import gates, packets, programs
+from ..watching import gates, looks, packets, programs
+from ..watching.belongings import Belongings, Doubt
 from ..watching.programs import CHANGED, GONE, Change, Programs
 
 logApp = logging.getLogger(__name__)
 
 EVERY = 15.0
+# Settings, world, backups and the app's own files change rarely, so they are looked at less often.
+MINUTE = 60.0
 HOUR, DAY = 3600.0, 86400.0
 # A stranger who only looks comes back once or twice. This many times as often as wrong passwords is trying.
 KNOCKS = 3
+FEATURE = "protection_watch"
 _HARMLESS = "If that was you, say so on the Protection page."
 
 
+def app_programs(objEngine: Engine) -> Programs:
+    """The list of this app's own program files. Only the finished program has one."""
+    return Programs(objEngine.objPaths.watched_app, programs.APP_ENDINGS, {"data", "__pycache__"})
+
+
 class ProtectionWatch(BaseRuntime):
-    """Looks every few seconds, in the background, and only while the server runs."""
+    """Looks every few seconds, in the background. Traffic only while the server runs, everything else always."""
 
     def __init__(self, objEngine: Engine) -> None:
         """Starts without having seen anything."""
         super().__init__(objEngine)
         self.objPrograms = Programs(objEngine.objPaths.watched)
+        self.objAppPrograms = app_programs(objEngine)
+        self.objBelongings = Belongings(objEngine.objPaths.belongings)
         self._objGates = gates.Gates()
         self._objPackets = packets.Packets()
         self._objTail = LogTail()
@@ -48,6 +61,9 @@ class ProtectionWatch(BaseRuntime):
         # Which start of the server the files were looked at for, and when.
         self._dblStart = 0.0
         self._dblFiles = 0.0
+        self._dblBelongings = -MINUTE
+        # Never means that the app's own files are read as a whole.
+        self._dblApp: float | None = None
 
     @property
     def _choice(self) -> WatchSettings:
@@ -56,8 +72,7 @@ class ProtectionWatch(BaseRuntime):
 
     def tick(self, dblNow: float) -> None:
         """Begins a look when it is time and the last one has ended."""
-        objSnapshot = self.objEngine.objSnapshot
-        if objSnapshot.enmState is not State.RUNNING or dblNow - self._dblLooked < EVERY:
+        if dblNow - self._dblLooked < EVERY:
             return
         self._dblLooked = dblNow
         if self._lckWork.acquire(blocking=False):
@@ -66,6 +81,10 @@ class ProtectionWatch(BaseRuntime):
     def _look(self, dblNow: float) -> None:
         """One look at everything. What fails is written to the log and tried again next time."""
         try:
+            self._belongings(dblNow)
+            self._app(dblNow)
+            if self.objEngine.objSnapshot.enmState is not State.RUNNING:
+                return
             self._guesses(dblNow)
             self._gates(dblNow)
             if self._choice.blnFloods:
@@ -84,6 +103,70 @@ class ProtectionWatch(BaseRuntime):
             self._dicTold = {strOld: dblAt for strOld, dblAt in self._dicTold.items() if dblNow - dblAt < DAY}
             self._dicTold[strKey] = dblNow
             self.objEngine.announce_event(Kind.WATCH, strTitle, strDetail, Level.WARNING)
+
+    def stop(self) -> None:
+        """One last look, so that nothing is missed between now and the next time. Turned off, everything is forgotten."""
+        if not self.objEngine.settings.dicFeatures.get(FEATURE):
+            self.objBelongings.forget()
+        elif self._lckWork.acquire(timeout=2):
+            try:
+                self._belongings(self._dblBelongings + MINUTE)
+            except (OSError, ValueError):
+                logApp.warning("The protection watch could not take its last look", exc_info=True)
+            finally:
+                self._lckWork.release()
+
+    # What belongs to the server and to this app
+
+    def parts(self) -> set[str]:
+        """What is looked at now, by the names in looks.py. On another computer there are no files to look at."""
+        objChoice, blnHere = self._choice, not self.objEngine.distant and self.objEngine.objLayout is not None
+        # In a container the settings come from outside and are written again at every start.
+        blnContainer = self.objEngine.settings.objServer.objWay.strWay == "container"
+        dicWanted = {
+            looks.SETTINGS: objChoice.blnSettings and blnHere and not blnContainer,
+            looks.BANS: objChoice.blnSettings and blnHere,
+            looks.WORLD: objChoice.blnWorld and blnHere,
+            looks.BACKUPS: objChoice.blnBackups,
+            looks.OWN: objChoice.blnApp,
+            looks.PLUGINS: objChoice.blnApp,
+        }
+        return {strPart for strPart, blnWanted in dicWanted.items() if blnWanted}
+
+    def _belongings(self, dblNow: float) -> None:
+        """Looks at settings, world, backups and the app's own files, unless a job is changing them right now."""
+        if dblNow - self._dblBelongings < MINUTE or self.objEngine.busy:
+            return
+        self._dblBelongings = dblNow
+        blnRunning = self.objEngine.objSnapshot.enmState is not State.STOPPED
+        self._tell_doubts(self.objBelongings.look(self.objEngine, self.parts(), blnRunning=blnRunning))
+
+    def _tell_doubts(self, lstDoubts: list[Doubt]) -> None:
+        """One message for everything that was found together."""
+        if len(lstDoubts) == 1:
+            self.objEngine.announce_event(Kind.WATCH, lstDoubts[0].strTitle, lstDoubts[0].strWords, Level.WARNING)
+        elif lstDoubts:
+            strAll = ". ".join(objDoubt.strTitle for objDoubt in lstDoubts[:4]) + ("…" if len(lstDoubts) > 4 else ".")
+            strTitle = f"{len(lstDoubts)} things were changed outside this app"
+            self.objEngine.announce_event(Kind.WATCH, strTitle, strAll, Level.WARNING)
+
+    def _app(self, dblNow: float) -> None:
+        """Looks at the app's own program files: as a whole after it was opened, and quickly once an hour."""
+        pthTop = finished_folder()
+        blnThorough = self._dblApp is None
+        if pthTop is None or not is_finished() or not self._choice.blnApp:
+            return
+        if self._dblApp is not None and dblNow - self._dblApp < HOUR:
+            return
+        self._dblApp = dblNow
+        # A new version or newer packages explain that files are others.
+        strBuild = f"{__version__} {bundle.running()}"
+        lstChanges = self.objAppPrograms.look(pthTop, strBuild, {}, blnThorough=blnThorough)
+        if lstChanges:
+            strFiles = ", ".join(objChange.strFile for objChange in lstChanges[:4]) + ("…" if len(lstChanges) > 4 else "")
+            strTitle = f"{text.count(len(lstChanges), 'file')} of this app changed"
+            strWords = f"{strFiles}. No update did that. Install the app again from its download page if it was not you."
+            self.objEngine.announce_event(Kind.WATCH, strTitle, strWords, Level.WARNING)
 
     # The control ports
 

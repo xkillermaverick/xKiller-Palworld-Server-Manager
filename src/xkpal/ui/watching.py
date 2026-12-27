@@ -1,4 +1,4 @@
-"""The tab about attacks: what stands open, which program files changed, and what the watch looks at."""
+"""The tab about attacks: what is protected, what stands open, what changed, and what the watch looks at."""
 
 from __future__ import annotations
 
@@ -12,12 +12,15 @@ from PySide6.QtWidgets import QHBoxLayout, QWidget
 from ..core import text
 from ..core.events import Event, Kind
 from ..core.language import shown
+from ..core.parts.watch import app_programs
 from ..core.scanners import virustotal
-from ..core.watching import openings
-from ..core.watching.programs import CHANGED, GONE, NEW, Change, Programs
+from ..core.watching import areas, openings
+from ..core.watching.areas import AREAS, Area
+from ..core.watching.belongings import Belongings, Doubt
+from ..core.watching.programs import CHANGED, GONE, NEW, PARTLY, Change, Programs
 from .forms import FeatureForm, Lines
 from .noticed import Noticed
-from .widgets import Empty, Group, Line, Pane, button, row
+from .widgets import Empty, Group, Line, Pane, button, label, row
 
 if TYPE_CHECKING:
     from .window import Window
@@ -36,20 +39,24 @@ class Watching(Pane):
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.pnlDoubts = Group(
             "Was this you?",
-            "Neither Steam nor this app did it. If you or a mod did, say that it is fine.",
+            "Neither Steam nor this app did it. If it was you, an admin or a mod, say that it is fine.",
             button("All of it is fine", self._all_fine),
         )
         self.layColumn.addWidget(self.pnlDoubts)
         self.pnlOpen = Group("Open doors", "Settings that make it easier for a stranger to get in.")
         self.layColumn.addWidget(self.pnlOpen)
-        self.pnlForm = FeatureForm(self.objBridge, FEATURE)
-        self._choices()
+        self.btnAll = button("Turn everything on", self._protect_all)
+        self.pnlAreas = Group(
+            "What is protected", "The app tells you when something is odd. It never stops the server.", self.btnAll
+        )
+        self.layColumn.addWidget(self.pnlAreas)
+        self.pnlForm = self._new_form()
         self.layColumn.addWidget(self.pnlForm)
-        self.pnlForm.setVisible(not self.objEngine.distant)
         self.pnlNoticed = Noticed(frmWindow, FEATURE, self._belongs, "Nothing looked like an attack.")
         self.layColumn.addWidget(self.pnlNoticed)
         self._varOpen: object = None
         self._varDoubts: object = None
+        self._varAreas: object = None
 
     @staticmethod
     def _belongs(objEvent: Event) -> bool:
@@ -66,9 +73,26 @@ class Watching(Pane):
         """The list of program files, also while the watch is off."""
         return self.objWatch.objPrograms if self.objWatch is not None else Programs(self.objEngine.objPaths.watched)
 
-    def _choices(self) -> None:
+    @property
+    def objAppPrograms(self) -> Programs:
+        """The list of this app's own program files, also while the watch is off."""
+        return self.objWatch.objAppPrograms if self.objWatch is not None else app_programs(self.objEngine)
+
+    @property
+    def objBelongings(self) -> Belongings:
+        """What is known about settings, world and backups, also while the watch is off."""
+        return self.objWatch.objBelongings if self.objWatch is not None else Belongings(self.objEngine.objPaths.belongings)
+
+    def _new_form(self) -> FeatureForm:
+        """The switch of the watch with everything it looks at. It is made again when something else changed a choice."""
+        pnlForm = FeatureForm(self.objBridge, FEATURE)
+        self._choices(pnlForm)
+        pnlForm.setVisible(not self.objEngine.distant)
+        return pnlForm
+
+    def _choices(self, pnlForm: FeatureForm) -> None:
         """What the watch looks at."""
-        objChoice, pnlInside = self.objEngine.settings.objWatch, self.pnlForm.pnlInside
+        objChoice, pnlInside = self.objEngine.settings.objWatch, pnlForm.pnlInside
         pnlInside.switch(
             "Guessed passwords",
             "Somebody who tries many admin passwords at the REST or RCON port.",
@@ -98,6 +122,31 @@ class Watching(Pane):
             "Programs the server starts", "The game itself never starts any. Mods and intruders do.", objChoice, "blnStarted"
         )
         pnlInside.switch("Mods that appear", "Mods in the server's folder that this app did not add.", objChoice, "blnMods")
+        pnlInside.switch(
+            "Settings and bans",
+            "World settings, PalDefender's settings and bans that something else changed.",
+            objChoice,
+            "blnSettings",
+        )
+        pnlInside.switch(
+            "The world",
+            "A save that is gone, damaged or far smaller, characters that disappear, and files that do not belong there.",
+            objChoice,
+            "blnWorld",
+        )
+        pnlInside.switch("The backups", "Backups that something else deleted or changed.", objChoice, "blnBackups")
+        pnlInside.switch(
+            "This app itself",
+            "Its program files, settings, kept passwords, and the control site's accounts and plug-ins.",
+            objChoice,
+            "blnApp",
+        )
+        pnlInside.switch(
+            "Sign-ins from new places",
+            "Somebody signs in on the control site with a browser and from a network that are both new.",
+            objChoice,
+            "blnPlaces",
+        )
         wgtKnown = Lines(objChoice.lstKnown, "203.0.113.7 or 203.0.113.0/24", self._know, "Add an address")
         pnlInside.add(
             Line(
@@ -119,6 +168,7 @@ class Watching(Pane):
         """Shows what changed since the last time."""
         self._show_open(openings.find(self.objEngine))
         self._show_doubts()
+        self._show_areas()
         self.pnlNoticed.show_news()
 
     def _show_open(self, lstFound: list[openings.Opening]) -> None:
@@ -133,15 +183,52 @@ class Watching(Pane):
             btnThere = button(objOpening.strButton, lambda objOpening=objOpening: self.frmWindow.open(objOpening.strPage))
             self.pnlOpen.add(Line(objOpening.strTitle, objOpening.strWords, btnThere))
 
+    def _show_areas(self) -> None:
+        """Everything that is protected, each part with its state or a way to turn it on."""
+        lstNow = [(objArea, objArea.state(self.objEngine), objArea.fncMissing(self.objEngine)) for objArea in AREAS]
+        if lstNow == self._varAreas:
+            return
+        self._varAreas = lstNow
+        self.pnlAreas.empty()
+        for objArea, enmState, strMissing in lstNow:
+            wgtSide: QWidget = label("Protected", "good", blnWrap=False)
+            if enmState is areas.State.OFF:
+                wgtSide = button("Turn on", lambda objArea=objArea: self._protect([objArea]))
+            elif enmState is areas.State.NOT_HERE:
+                wgtSide = label("Not needed here", "soft", blnWrap=False)
+            self.pnlAreas.add(Line(objArea.strTitle, strMissing or objArea.strWords, wgtSide))
+        self.btnAll.setVisible(any(enmState is areas.State.OFF for _objArea, enmState, _strMissing in lstNow))
+
+    def _protect(self, lstAreas: list[Area]) -> None:
+        """Turns these parts on."""
+        for objArea in lstAreas:
+            objArea.turn_on(self.objEngine)
+        self.objBridge.save_soon()
+        # The switches below still show how it was before.
+        pnlOld, self.pnlForm = self.pnlForm, self._new_form()
+        self.layColumn.replaceWidget(pnlOld, self.pnlForm)
+        pnlOld.deleteLater()
+        self._show_areas()
+
+    def _protect_all(self) -> None:
+        """Turns on everything that is possible here."""
+        self._protect([objArea for objArea in AREAS if objArea.state(self.objEngine) is areas.State.OFF])
+
     def _show_doubts(self) -> None:
-        """The program files that are not what they were, and the programs that the server started."""
+        """What is not what it was: program files, settings, the world, backups, and programs that the server started."""
         objWatch, objKnown = self.objWatch, self.objPrograms.known()
         objLayout = self.objEngine.objLayout
         blnThis = objLayout is not None and not self.objEngine.distant and objKnown.strServer == str(objLayout.pthRoot)
         lstChanges = objKnown.lstChanges if blnThis else []
         lstStarted = list(objWatch.lstStarted) if objWatch is not None else []
-        varNow = ([(objChange.strFile, objChange.strPrint) for objChange in lstChanges], lstStarted)
-        self.pnlDoubts.setVisible(bool(lstChanges or lstStarted))
+        lstApp = self.objAppPrograms.known().lstChanges
+        lstDoubts = self.objBelongings.known().lstDoubts
+        varNow = (
+            [(objChange.strFile, objChange.strPrint) for objChange in lstChanges + lstApp],
+            lstStarted,
+            [(objDoubt.strKey, objDoubt.dblAt) for objDoubt in lstDoubts],
+        )
+        self.pnlDoubts.setVisible(any(varNow))
         if varNow == self._varDoubts:
             return
         self._varDoubts = varNow
@@ -151,17 +238,24 @@ class Watching(Pane):
             self.pnlDoubts.add(
                 Line(strName, "The server started this program. The game itself never starts any.", wgtButtons)
             )
-        for objChange in reversed(lstChanges):
-            strName = objChange.strFile.rpartition("/")[2]
-            wgtButtons = self._buttons(
-                strName,
-                lambda objChange=objChange: self.objPrograms.settle(objChange.strFile),
-                self._look_up(objChange),
-            )
-            strWords = (
-                f"{_WHAT.get(objChange.strWhat, '')} {text.when(objChange.dblAt, blnInside=True)}. {objChange.strFile}"
-            )
-            self.pnlDoubts.add(Line(strName, strWords, wgtButtons))
+        for objDoubt in reversed(lstDoubts):
+            self.pnlDoubts.add(self._doubt(objDoubt))
+        for objPrograms, lstOwn in ((self.objPrograms, lstChanges), (self.objAppPrograms, lstApp)):
+            for objChange in reversed(lstOwn):
+                self.pnlDoubts.add(self._changed(objPrograms, objChange))
+
+    def _doubt(self, objDoubt: Doubt) -> Line:
+        """One thing about the settings, the world, the backups or the app, with a way to where it is put right."""
+        btnThere = button("Show me", lambda: self.frmWindow.open(objDoubt.strPage))
+        wgtButtons = self._buttons(objDoubt.strTitle, lambda: self.objBelongings.settle(objDoubt.strKey), [btnThere])
+        return Line(objDoubt.strTitle, f"{objDoubt.strWords} {text.when(objDoubt.dblAt)}.", wgtButtons)
+
+    def _changed(self, objPrograms: Programs, objChange: Change) -> Line:
+        """One program file that is not what it was."""
+        strName = objChange.strFile.rpartition("/")[2]
+        wgtButtons = self._buttons(strName, lambda: objPrograms.settle(objChange.strFile), self._look_up(objChange))
+        strWords = f"{_WHAT.get(objChange.strWhat, '')} {text.when(objChange.dblAt, blnInside=True)}. {objChange.strFile}"
+        return Line(strName, strWords, wgtButtons)
 
     def _buttons(self, strName: str, fncFine: Callable[[], None], lstMore: list[QWidget]) -> QWidget:
         """What can be done about one line."""
@@ -175,8 +269,8 @@ class Watching(Pane):
 
     @staticmethod
     def _look_up(objChange: Change) -> list[QWidget]:
-        """A way to ask VirusTotal about a file. One that is gone has nothing to ask about."""
-        if not objChange.strPrint:
+        """A way to ask VirusTotal about a file. One that is gone or was only read in parts has nothing to ask about."""
+        if not objChange.strPrint or objChange.strPrint.startswith(PARTLY):
             return []
         btnOnline = button("More about it", lambda: QDesktopServices.openUrl(QUrl(virustotal.PAGE + objChange.strPrint)))
         btnOnline.setToolTip(shown("Opens its page at VirusTotal."))
@@ -184,11 +278,15 @@ class Watching(Pane):
 
     def _all_fine(self) -> None:
         """Takes everything from the list."""
-        objWatch, objPrograms = self.objWatch, self.objPrograms
+        objWatch, lstPrograms, objBelongings = self.objWatch, [self.objPrograms, self.objAppPrograms], self.objBelongings
 
         def work() -> None:
             """Remembers that all of it is fine."""
-            objPrograms.settle()
+            for objPrograms in lstPrograms:
+                if objPrograms.known().lstChanges:
+                    objPrograms.settle()
+            if objBelongings.known().lstDoubts:
+                objBelongings.settle()
             for strName in list(objWatch.lstStarted) if objWatch is not None else []:
                 objWatch.allow_start(strName)
 

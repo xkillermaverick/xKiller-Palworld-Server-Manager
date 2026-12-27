@@ -19,7 +19,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from . import addons, backup, doctor, duties, mods, power, rcon, saves, text, versionlist, versions, ways, whom
+from . import addons, backup, doctor, duties, mods, ownwork, power, rcon, saves, text, versionlist, versions, ways, whom
 from .addons import PALDEFENDER, SAVE_TOOLS, Addon, Addons
 from .backup import Backup, BackupError
 from .catalog import BY_KEY, SECRET_KEYS
@@ -1839,6 +1839,8 @@ class Engine:
         dicValues = objWorld.raw(blnIncludeWaiting=False)
         if dicValues.get("RCONEnabled", "").strip().lower() != "true":
             raise RconError("Typed commands need RCON. Turn it on in World settings, then restart the server.")
+        if (mchUnban := re.match(r"\s*/?unban\w*\s+(\S+)", strCommand, re.IGNORECASE)) is not None:
+            ownwork.removed(f"ban:{mchUnban[1]}")
         # Only the first word: what follows can be a password.
         self.announce_event(Kind.COMMAND, f"Command {strCommand.split(maxsplit=1)[0] if strCommand.split() else ''}")
         return rcon.run(
@@ -1850,6 +1852,7 @@ class Engine:
 
     def unban(self, strUserId: str) -> None:
         """Removes a ban."""
+        ownwork.removed(f"ban:{strUserId}")
         self.client().unban(strUserId)
         if self.settings.dicTimedBans.pop(strUserId, None) is not None:
             self.objStore.save()

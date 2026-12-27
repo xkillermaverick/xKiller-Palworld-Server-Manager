@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import shutil
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -9,12 +11,14 @@ from typing import TYPE_CHECKING
 from .. import ini
 from ..administrator import all_rights
 from ..layout import LINUX
+from ..text import size
 
 if TYPE_CHECKING:
     from ..engine import Engine
 
 # Shorter passwords are found by trying, because the server never makes anybody wait.
 LONG_ENOUGH = 10
+LITTLE_ROOM = 3 * 1024**3
 _COMMON = ("admin", "password", "palworld", "server", "123", "qwerty", "letmein", "changeme", "test")
 
 
@@ -60,6 +64,25 @@ def _passwords(dicValues: Mapping[str, str]) -> Iterator[Opening]:
         )
 
 
+def _way_back(objEngine: Engine) -> Iterator[Opening]:
+    """What would be missing after an attack: a fresh backup, a second place for it, and room for both."""
+    if objEngine.distant or objEngine.objLayout is None:
+        return
+    if not objEngine.objFeatures.is_on("backups"):
+        strWords = "When the world is damaged or deleted, there is nothing to go back to. Turn on scheduled backups."
+        yield Opening("No backups are made by themselves", strWords, "automation", "Turn them on")
+    elif not objEngine.settings.objBackup.strCopyTo.strip():
+        strWords = (
+            "Whoever gets to the world gets to the backups too. Keep a second copy on another drive or in a cloud folder."
+        )
+        yield Opening("All backups are in one place", strWords, "backups", "Choose a second folder")
+    with contextlib.suppress(OSError):
+        intFree = shutil.disk_usage(objEngine.objLayout.pthRoot).free
+        if intFree < LITTLE_ROOM:
+            strWords = f"Only {size(intFree)} are left. A full disk stops the game from saving, and damages worlds."
+            yield Opening("The disk is nearly full", strWords, "backups", "Look at the backups")
+
+
 def find(objEngine: Engine) -> list[Opening]:
     """Everything that stands open now."""
     lstFound: list[Opening] = []
@@ -77,6 +100,7 @@ def find(objEngine: Engine) -> list[Opening]:
             lstFound.append(
                 Opening("The control site does not ask everybody for a two-step code", strWords, "remote:own", "Change it")
             )
+    lstFound += _way_back(objEngine)
     # A container and a sandbox take these rights away again.
     # On Windows the app takes them away itself when it starts the server.
     if LINUX and not objEngine.distant and objEngine.settings.objServer.objWay.strWay == "direct" and all_rights():

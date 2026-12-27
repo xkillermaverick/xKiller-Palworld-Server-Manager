@@ -1,12 +1,16 @@
-"""Keeps the fingerprints of the program files in the server's folder, and notices when one is not what it was."""
+"""Keeps the fingerprints of the program files in the server's folder, and notices when one is not what it was.
+
+The same is done for the program files of this app itself, with another list.
+"""
 
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import os
 import threading
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -14,7 +18,16 @@ import psutil
 
 from ..files import fingerprint, from_row, read_json, to_row, write_json
 
-ENDINGS = (".exe", ".dll", ".so", ".sh", ".bat", ".cmd")
+ENDINGS = (".exe", ".dll", ".so", ".sh", ".bat", ".cmd", ".lua", ".pak", ".utoc", ".ucas")
+# Which endings the list above has. A record made with fewer learns the new ones without a word.
+_KINDS = 2
+_SINCE_TWO = (".lua", ".pak", ".utoc", ".ucas")
+# What this app itself consists of.
+APP_ENDINGS = (".exe", ".dll", ".so", ".dylib", ".pyd", ".py", ".sh", ".bat", ".js", ".html")
+# The game's own packages have many gigabytes. Of a file above this size only parts are read.
+_WHOLE = 64 * 1024**2
+_PIECE, _PIECES = 256 * 1024, 64
+PARTLY = "parts:"
 # The server's own folder for worlds and settings, what Steam puts beside a download, and older versions that do not run.
 _SKIPPED = frozenset({"saved", "steamapps", "__pycache__", "kept-versions"})
 # Programs the server starts by itself: its console window, and what sends a crash report.
@@ -56,16 +69,30 @@ class Known:
     # The first look only learns which mods there are.
     blnLooked: bool = False
     lstStarted: list[str] = field(default_factory=list)
+    # Which endings were looked at. Records from before that was written down have the first ones.
+    intKinds: int = 1
 
 
-def files(pthRoot: Path) -> Iterator[Path]:
-    """The program files of a server. Links are not followed, so nothing outside is read."""
+def files(pthRoot: Path, tupEndings: tuple[str, ...] = ENDINGS, setSkipped: Collection[str] = _SKIPPED) -> Iterator[Path]:
+    """The program files in a folder. Links are not followed, so nothing outside is read."""
     for strFolder, lstFolders, lstFiles in os.walk(pthRoot):
-        lstFolders[:] = [strName for strName in lstFolders if strName.lower() not in _SKIPPED]
+        lstFolders[:] = [strName for strName in lstFolders if strName.lower() not in setSkipped]
         for strName in lstFiles:
             pthFile = Path(strFolder, strName)
-            if strName.lower().endswith(ENDINGS) and not pthFile.is_symlink():
+            if strName.lower().endswith(tupEndings) and not pthFile.is_symlink():
                 yield pthFile
+
+
+def print_of(pthFile: Path, intSize: int) -> str:
+    """The fingerprint of a file. Of a very large one only the beginning, the end and parts in between are read."""
+    if intSize <= _WHOLE:
+        return fingerprint(pthFile)
+    objHash = hashlib.sha256(str(intSize).encode())
+    with pthFile.open("rb") as filOpen:
+        for intPart in range(_PIECES):
+            filOpen.seek((intSize - _PIECE) * intPart // (_PIECES - 1))
+            objHash.update(filOpen.read(_PIECE))
+    return PARTLY + objHash.hexdigest()
 
 
 def started(prcServer: psutil.Process) -> list[str]:
@@ -82,9 +109,12 @@ def started(prcServer: psutil.Process) -> list[str]:
 class Programs:
     """The list of fingerprints for one server, in a file beside the settings."""
 
-    def __init__(self, pthRecords: Path) -> None:
-        """Keeps the list in pthRecords."""
+    def __init__(
+        self, pthRecords: Path, tupEndings: tuple[str, ...] = ENDINGS, setSkipped: Collection[str] = _SKIPPED
+    ) -> None:
+        """Keeps the list in pthRecords. What counts as a program, and which folders do not, can be chosen."""
         self._pthRecords = pthRecords
+        self._tupEndings, self._setSkipped = tupEndings, setSkipped
         self._lckRecords = threading.RLock()
 
     def known(self) -> Known:
@@ -119,9 +149,11 @@ class Programs:
             objNew = Known(str(pthRoot), strBuild) if blnFirst else objOld
             dicBefore = {} if blnFirst else objOld.dicMarks
             blnUpdated = not blnFirst and objOld.strBuild != strBuild
-            objNew.strBuild, objNew.dicMarks = strBuild, {}
+            # Kinds of files this record has never seen are learned.
+            tupLearn = _SINCE_TWO if objNew.intKinds < _KINDS else ()
+            objNew.strBuild, objNew.dicMarks, objNew.intKinds = strBuild, {}, _KINDS
             lstFound: list[Change] = []
-            for pthFile in files(pthRoot):
+            for pthFile in files(pthRoot, self._tupEndings, self._setSkipped):
                 strFile = pthFile.relative_to(pthRoot).as_posix()
                 objBefore = dicBefore.get(strFile)
                 try:
@@ -135,6 +167,7 @@ class Programs:
                 blnExplained = blnFirst or (
                     blnUpdated if not objMark.strFrom else objBefore is None or objBefore.strFrom != objMark.strFrom
                 )
+                blnExplained = blnExplained or (objBefore is None and strFile.lower().endswith(tupLearn))
                 if not blnExplained and (objBefore is None or objBefore.strPrint != objMark.strPrint):
                     lstFound.append(Change(strFile, NEW if objBefore is None else CHANGED, objMark.strPrint))
             for strFile, objBefore in dicBefore.items():
@@ -156,7 +189,8 @@ class Programs:
             objDetails.st_size,
             objDetails.st_mtime_ns,
         )
-        strPrint = objBefore.strPrint if objBefore is not None and blnSame and not blnThorough else fingerprint(pthFile)
+        blnRead = objBefore is None or not blnSame or blnThorough
+        strPrint = print_of(pthFile, objDetails.st_size) if blnRead else objBefore.strPrint  # type: ignore[union-attr]
         return Mark(strPrint, objDetails.st_size, objDetails.st_mtime_ns, strFrom)
 
     def new_mods(self, lstNames: list[str]) -> list[str]:
