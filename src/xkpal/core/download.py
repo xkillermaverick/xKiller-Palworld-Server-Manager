@@ -25,6 +25,10 @@ PAUSE = 1.0  # Seconds before the first new try. Each next one waits twice as lo
 USER_AGENT = f"xKiller-Palworld-Server-Manager/{__version__}"
 
 
+# Hosts the user does not want this app to contact. Offline mode puts the website here.
+setClosed: set[str] = set()
+
+
 class DownloadError(RuntimeError):
     """A download that did not work, in words the user can read."""
 
@@ -50,10 +54,17 @@ class _SecureRedirects(urllib.request.HTTPRedirectHandler):
 _objOpener = urllib.request.build_opener(_SecureRedirects)
 
 
+def closed(strUrl: str) -> bool:
+    """Says if this address belongs to a host the user does not want to be contacted."""
+    return (urlsplit(strUrl).hostname or "") in setClosed
+
+
 def _open(strUrl: str, dblTimeout: float = 30, dicHeaders: dict[str, str] | None = None) -> Any:
     """Opens a secure address and turns every failure into plain words."""
     if not strUrl.lower().startswith("https://"):
         raise DownloadError("Downloads must use a secure https address.")
+    if closed(strUrl):
+        raise DownloadError("Offline mode is on, so the website is not contacted.")
     objRequest = urllib.request.Request(strUrl, headers={"User-Agent": USER_AGENT, **(dicHeaders or {})})
     try:
         return _objOpener.open(objRequest, timeout=dblTimeout)

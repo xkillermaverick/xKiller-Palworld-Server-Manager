@@ -103,7 +103,16 @@ class Form(Group):
             numItem = Number()
             numItem.setRange(int(dblLow), int(dblHigh))
         if strUnit:
-            numItem.setSuffix(f" {strUnit}")
+            # One minute, two minutes.
+            strNoun, _, strRest = strUnit.partition(" ")
+            strSingle = f"{strNoun.removesuffix('s')} {strRest}".strip()
+
+            def name_unit(varNew: float) -> None:
+                """Writes the unit in the form that fits the number."""
+                numItem.setSuffix(f" {strSingle if varNew == 1 else strUnit}")
+
+            name_unit(varValue)
+            numItem.valueChanged.connect(name_unit)
         if strZero:
             numItem.setSpecialValueText(strZero)
         numItem.setValue(varValue)
@@ -241,6 +250,15 @@ class Fold(Panel):
             objBridge.save_soon()
 
         self.chkPower.toggled.connect(flip)
+
+    def show_as(self, blnOn: bool) -> None:
+        """Shows the switch as it is now, when something else than a click changed it."""
+        if self.chkPower.isChecked() != blnOn:
+            self.chkPower.blockSignals(True)
+            self.chkPower.setChecked(blnOn)
+            self.chkPower.dblPlace = float(blnOn)
+            self.chkPower.blockSignals(False)
+        self.pnlInside.setVisible(blnOn)
 
 
 class FeatureForm(Fold):

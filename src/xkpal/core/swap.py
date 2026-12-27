@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 import zipfile
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from .download import DownloadError
 from .layout import WINDOWS
@@ -43,6 +43,12 @@ def can_swap() -> bool:
     return True
 
 
+def _outside(strName: str) -> bool:
+    """Says if a name in a package points outside the folder it is unpacked into."""
+    objName = PureWindowsPath(strName)
+    return bool(objName.drive or objName.root) or ".." in objName.parts
+
+
 def unpack(pthPackage: Path, pthFolder: Path, tupNeeds: tuple[str, str]) -> Path:
     """Unpack an update and return the folder that holds the new program: a file and a folder with these names."""
     shutil.rmtree(pthFolder, ignore_errors=True)
@@ -51,7 +57,12 @@ def unpack(pthPackage: Path, pthFolder: Path, tupNeeds: tuple[str, str]) -> Path
         with zipfile.ZipFile(pthPackage) as filArchive:
             if sum(objItem.file_size for objItem in filArchive.infolist()) > MAXIMUM:
                 raise DownloadError("The update is far larger than it should be, so it was not used.")
+            if any(_outside(objItem.orig_filename) for objItem in filArchive.infolist()):
+                raise DownloadError("The update wants to write outside its own folder, so it was not used.")
             filArchive.extractall(pthFolder)
+    except DownloadError:
+        shutil.rmtree(pthFolder, ignore_errors=True)
+        raise
     except (OSError, zipfile.BadZipFile, RuntimeError) as excError:
         shutil.rmtree(pthFolder, ignore_errors=True)
         raise DownloadError(f"The update could not be unpacked: {excError}") from excError

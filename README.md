@@ -56,12 +56,21 @@ Every part can be turned off. A part that is off uses no memory.
 
 ## Remote control
 
-The app works fully without an account. Signing in with an xKiller account, a product key or a pair code only links one computer to an xKiller Clan account, so that person can start, stop, restart, save, update, back up and message the server from the website. The app asks before it allows this, and you can turn it off at any time. The website is still being built, so this cannot be used yet.
+The app works fully without an account. There are three ways to connect it with the xKiller Clan website, and one is enough:
+
+- **Sign in.** Your browser opens the website, you say yes there, and the app goes on by itself. It never sees your password.
+- **Pair code.** The app shows a short code, and you type it at xkillerclan.com/pair on your phone or another computer.
+- **Product key.** For somebody without an account. It activates the app on one computer and gives nobody remote control.
+
+Whoever is signed in can start, stop, restart, save, update and back up the server from the website, and send its players a message, but only after you allowed it in the app. You can turn it off at any time. The website is not online yet, so none of this can be used today.
+
+A license for good is only asked about when the app checks for updates. One with a limit needs the website once every 30 days, and the app says so a week before. **Offline mode** on the Remote control page keeps the app from contacting the website at all.
 
 ## Privacy
 
 - Passwords and keys are encrypted or kept in the system's own password store, never in the settings file.
 - The app sends nothing anywhere unless you turn on a part that needs it.
+- Nothing is sent to the website before you press a button for it, and nothing at all in offline mode.
 - The website is never sent your admin password, players' addresses, folder names or settings file.
 
 ## Problems

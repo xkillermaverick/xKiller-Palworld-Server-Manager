@@ -1,4 +1,4 @@
-"""A stand-in for the website, over real HTTPS, that follows the agreement for the pair code and remote control."""
+"""A stand-in for the website, over real HTTPS, that follows its agreement about signing in, keys and remote control."""
 
 from __future__ import annotations
 
@@ -11,9 +11,12 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-CODE = "7KQ2M-XH4PD-9RTWA-C6VBN-E3FGJ"
+KEY = "7KQ2M-XH4PD-9RTWA-C6VBN-E3FGJ"
+CODE = "7KQ2-MXH4"
+# What the app gets for signing in, for a product key, and for a code that waits.
 TOKEN = "token-" + "x" * 40
-SECRET = "secret-" + "s" * 40
+KEY_TOKEN = "key-token-" + "k" * 40
+TICKET = "ticket-" + "s" * 40
 
 
 class Site:
@@ -32,32 +35,37 @@ class Site:
         self.lstReceived: list[tuple[str, dict]] = []
         self.lstOrders: list[dict] = []
         self.dicStatus: dict[str, int] = {}
+        self.dicErrors: dict[str, str] = {}
         self.intEvery = 5
         self.blnSaidYes = False
-        self.dicAnswer: dict | None = None
+        self.dicMe = {"account": "xKiller", "active": True, "offline_days": 0, "warning": "", "remote": True}
+        self.dicKey = {"offline_days": 0, "warning": ""}
+        self.dicSettings: dict = {"newest": "2.0.0", "logo": None, "free": {}}
+        self.bytLogo = b""
         objSite = self
 
         class Handler(BaseHTTPRequestHandler):
             """Answers the app."""
 
+            def do_GET(self) -> None:
+                """The switches and the logo, which are asked without a token."""
+                strName = self.path.removeprefix("/api/")
+                objSite.lstReceived.append((strName, {}))
+                self._send(objSite.bytLogo if strName == "logo" else objSite.dicSettings, strName)
+
             def do_POST(self) -> None:
                 """Remembers what was sent and answers as the test wants."""
                 varBody = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                strName = self.path.rsplit("/", 1)[1]
+                strName = self.path.removeprefix("/api/")
                 objSite.lstReceived.append((strName, varBody))
+                self._send(objSite.answer(strName, varBody), strName)
+
+            def _send(self, varReply: dict | bytes, strName: str) -> None:
+                """Sends the answer, or the error the test wants."""
                 intCode = objSite.dicStatus.get(strName, 200)
-                dicReply = {}
-                if intCode == 200 and strName == "activate":
-                    dicReply = objSite.dicAnswer or {"token": TOKEN, "account": "xKiller", "every": objSite.intEvery}
-                elif intCode == 200 and strName == "sign-in":
-                    dicReply = {"id": SECRET, "code": "7KQ2-MXH4", "expires": 600, "every": 2}
-                elif intCode == 200 and strName == "check":
-                    dicReply = {"token": TOKEN, "account": "xKiller"} if objSite.blnSaidYes else {"waiting": True}
-                elif intCode == 200 and strName == "report":
-                    if varBody["token"] != TOKEN:
-                        intCode = 401
-                    dicReply = {"every": objSite.intEvery, "orders": objSite.lstOrders}
-                bytData = json.dumps(dicReply).encode()
+                if intCode != 200:
+                    varReply = {"error": objSite.dicErrors[strName]} if strName in objSite.dicErrors else {}
+                bytData = varReply if isinstance(varReply, bytes) else json.dumps(varReply).encode()
                 self.send_response(intCode)
                 if intCode == 302:
                     self.send_header("Location", f"{objSite.strBase}/elsewhere")
@@ -77,6 +85,30 @@ class Site:
         objTrust = ssl.create_default_context(cafile=str(pthCertificate))
         self.objTrust = urllib.request.HTTPSHandler(context=objTrust)
         threading.Thread(target=self.objServer.serve_forever, daemon=True).start()
+
+    def answer(self, strName: str, dicBody: dict) -> dict:
+        """What the real website would say."""
+        match strName:
+            case "pair":
+                return {
+                    "code": CODE,
+                    "ticket": TICKET,
+                    "open": f"https://xkillerclan.com/#/pair/{CODE}",
+                    "every": 2,
+                    "seconds": 600,
+                }
+            case "pair/look":
+                return {"state": "paired", "token": TOKEN, **self.dicMe} if self.blnSaidYes else {"state": "wait"}
+            case "me":
+                return self.dicMe
+            case "activate":
+                return {"token": KEY_TOKEN, **self.dicKey}
+            case "activate/look":
+                return {"ok": True, **self.dicKey}
+            case "report":
+                assert dicBody["token"] == TOKEN
+                return {"every": self.intEvery, "orders": self.lstOrders}
+        return {}
 
     def named(self, strName: str) -> list[dict]:
         """Everything that was sent to one address."""

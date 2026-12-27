@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from ..services import UPDATE_FILES
+from .. import services
 from .download import DownloadError, download
 from .files import replace_with_retry
 from .tasks import Task
@@ -23,14 +23,15 @@ class LogoChanged:
 
 
 NAME = "logo.png"
-LARGEST = 1024**2
+# The website allows 200 KB. Reading stops a little later.
+LARGEST = 300 * 1024
 # The width and height a logo may have. A picture that claims to be huge could fill the memory.
-SMALLEST, WIDEST = 48, 1024
+SMALLEST, WIDEST = 16, 512
 START = b"\x89PNG\r\n\x1a\n"
 
 
 def usable(pthPicture: Path) -> bool:
-    """Says if a file is a complete, roughly square PNG of a sensible size. Looks only, and never opens it."""
+    """Says if a file is a complete, square PNG of a sensible size. Looks only, and never opens it."""
     try:
         bytData = pthPicture.read_bytes() if pthPicture.stat().st_size <= LARGEST else b""
     except OSError:
@@ -38,25 +39,28 @@ def usable(pthPicture: Path) -> bool:
     if not bytData.startswith(START) or bytData[12:16] != b"IHDR" or b"IEND" not in bytData[-16:]:
         return False
     intWidth, intHeight = (int.from_bytes(bytData[intAt : intAt + 4], "big") for intAt in (16, 20))
-    if not (SMALLEST <= intWidth <= WIDEST and SMALLEST <= intHeight <= WIDEST):
-        return False
-    return max(intWidth, intHeight) <= 1.5 * min(intWidth, intHeight)
+    return intWidth == intHeight and SMALLEST <= intWidth <= WIDEST
 
 
-def refresh(varAnswer: Any, pthRoot: Path) -> bool:
-    """Gets the logo named in the website's answer, when it is another one than the app has. Says if it changed."""
-    if not isinstance(varAnswer, dict):
-        return False
-    strFile, strDigest = str(varAnswer.get("logo") or ""), str(varAnswer.get("logo_sha256") or "").strip().lower()
-    if not re.fullmatch(r"\w[\w-]*\.png", strFile, re.ASCII) or not re.fullmatch(r"[0-9a-f]{64}", strDigest):
-        return False
+def refresh(varOffered: Any, pthRoot: Path) -> bool:
+    """Takes over the logo the website offers, when it is another one than the app has. Says if it changed.
+
+    None means that the website has no logo, so the one that came with the app is used again.
+    """
     pthLogo = pthRoot / NAME
+    if varOffered is None:
+        blnHad = pthLogo.exists()
+        pthLogo.unlink(missing_ok=True)
+        return blnHad
+    strDigest = str(varOffered.get("sha256") or "").strip().lower() if isinstance(varOffered, dict) else ""
+    if not re.fullmatch(r"[0-9a-f]{64}", strDigest):
+        return False
     with contextlib.suppress(OSError):
         if hashlib.sha256(pthLogo.read_bytes()).hexdigest() == strDigest:
             return False
     pthNew = pthRoot / f"new-{NAME}"
     try:
-        download(UPDATE_FILES + strFile, pthNew, Task("Logo"), strSha256=strDigest, intLimit=LARGEST)
+        download(services.LOGO, pthNew, Task("Logo"), strSha256=strDigest, intLimit=LARGEST)
         if not usable(pthNew):
             raise DownloadError("The website's logo is not a picture this app can use.")
         replace_with_retry(pthNew, pthLogo)

@@ -15,6 +15,7 @@ import urllib.request
 from collections.abc import Callable
 from email.message import EmailMessage
 
+from .. import account
 from ..download import USER_AGENT
 from ..engine import Engine
 from ..events import Event, Level
@@ -54,6 +55,8 @@ def _post(strUrl: str, bytData: bytes, dicHeaders: dict[str, str]) -> None:
 
 def send_discord(objEngine: Engine, objEvent: Event) -> None:
     """Sends an alert to a Discord channel."""
+    if not account.works(objEngine, "discord.alerts"):
+        raise AlertError(account.NOT_FREE)
     strUrl = objEngine.objSecrets.get("discord_webhook")
     strHost = urllib.parse.urlsplit(strUrl).hostname or ""
     if not strUrl.startswith("https://") or not (
@@ -201,6 +204,8 @@ class Alerts(BaseRuntime):
                         return
                 continue
             for strName, (strLabel, fncSender) in SENDERS.items():
+                if strName == "discord" and not account.works(self.objEngine, "discord.alerts"):
+                    continue
                 if self.objEngine.settings.objNotifications.way(strName).blnEnabled:
                     self._deliver(strName, strLabel, fncSender, objEvent)
 

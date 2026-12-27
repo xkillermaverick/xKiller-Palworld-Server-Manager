@@ -68,6 +68,8 @@ ROUND = 12.0
 def label(strText: str = "", strRole: str = "", *, blnWrap: bool = True) -> QLabel:
     """Makes a text. The role decides how it looks."""
     lblItem = QLabel(strText)
+    # Names and messages from elsewhere are only ever shown as text, never as a page with links and pictures.
+    lblItem.setTextFormat(Qt.TextFormat.PlainText)
     if strRole:
         lblItem.setProperty("role", strRole)
     lblItem.setWordWrap(blnWrap)

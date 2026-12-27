@@ -86,6 +86,12 @@ GIVEN = {
     "_fields_",
     # Every page has this name, so that the window can open any of them.
     "create",
+    # Python's own web server reads its choices from these names.
+    "daemon_threads",
+    "server_name",
+    "server_port",
+    "server_version",
+    "sys_version",
     # Python calls these by name.
     "visit_AsyncFunctionDef",
     "timeout",

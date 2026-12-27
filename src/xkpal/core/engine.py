@@ -37,6 +37,7 @@ from .steamcmd import SteamCmd, SteamError
 from .tasks import Cancelled, Task
 from .transfers import Transfers
 from .tuning import NORMAL, EngineConfig, SpeedLog
+from .website import Website
 from .worldconfig import WorldConfig
 
 logApp = logging.getLogger(__name__)
@@ -139,6 +140,7 @@ class Engine:
         self.objHistory = History(objPaths.history)
         self.objMetrics = MetricHistory()
         self.objFeatures = FeatureHost(self)
+        self.objWebsite = Website(self)
         self.objSnapshot = Snapshot()
         self.lckSteamLock = threading.Lock()
         self.objAddons = Addons(objPaths.pthRoot / "addons.json", objPaths.tools)
@@ -283,6 +285,7 @@ class Engine:
     def save_settings(self) -> None:
         """Saves the settings and lets every part know they changed."""
         self.objStore.save()
+        self.objWebsite.apply()
         self._blnFeaturesDirty = True
         self._objWake.set()
         self.objBus.publish(SettingsChanged())
@@ -350,6 +353,7 @@ class Engine:
                     self._blnStartRequested = False
                     self._start_with_app()
                 self.objFeatures.tick(time.time())
+                self.objWebsite.tick(time.time())
             except Exception:
                 logApp.exception("The engine loop failed once and will continue")
             dblPause = self._dblPoll if self.objSnapshot.running or self._objTask else max(self._dblPoll, 5.0)

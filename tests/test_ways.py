@@ -236,6 +236,20 @@ def test_an_arm_processor_downloads_with_the_other_tool(tmp_path: Path, monkeypa
 
 
 @objOnLinux
+def test_the_sandbox_shows_only_what_a_wine_needs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    # The system's own Wine is there already. Its place is a link, and a second one cannot be put on it.
+    assert sandbox.wine_places(Path("/usr/bin/wine")) == []
+    pthProton = tmp_path / "proton" / "files" / "bin" / "wine64"
+    pthLoose = tmp_path / "bin" / "wine"
+    for pthMade in (pthProton, pthLoose):
+        pthMade.parent.mkdir(parents=True)
+        pthMade.touch()
+    assert sandbox.wine_places(pthProton) == [str(tmp_path / "proton" / "files")]
+    # Never the whole home folder.
+    assert sandbox.wine_places(pthLoose) == [str(tmp_path / "bin")]
+
+
 def test_a_day_in_the_sandbox(bench: Bench) -> None:
     """The server works inside the fence, cannot see the home folder, and can change nothing outside its own folder."""
     objEngine = bench.objEngine

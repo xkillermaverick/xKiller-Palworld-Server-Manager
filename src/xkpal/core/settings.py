@@ -273,13 +273,35 @@ class BotSettings:
 
 
 @dataclass(slots=True)
-class RemoteSettings:
-    """The token itself is in Windows Credential Manager, never here."""
+class StandingSettings:
+    """What the website said last about a sign-in or a product key, for the times when it cannot be reached."""
 
-    strMachine: str = ""
     strAccount: str = ""
+    blnActive: bool = False
+    intOfflineDays: int = 0
+    strWarning: str = ""
+    dblAnswered: float = 0.0
+    # Why the account may not do anything right now, in the website's words.
+    strRefused: str = ""
+
+
+@dataclass(slots=True)
+class RemoteSettings:
+    """The website. The tokens themselves are in the computer's password store, never here."""
+
+    # Offline mode: nothing is sent to the website and nothing is asked there.
+    blnOffline: bool = False
+    strMachine: str = ""
+    objAccount: StandingSettings = field(default_factory=StandingSettings)
+    objKey: StandingSettings = field(default_factory=StandingSettings)
+    # The account that the person at this computer allowed to control the app.
+    strAllowed: str = ""
+    # The website said that it can control this app.
+    blnWebsiteCan: bool = False
     intWarnMinutes: int = 1
     strEnded: str = ""
+    # What the website lets everybody use before the app is activated.
+    dicFree: dict[str, bool] = field(default_factory=dict)
 
 
 @dataclass(slots=True)

@@ -202,6 +202,20 @@ def test_package_without_the_app_is_refused(web, tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
+@pytest.mark.parametrize(
+    "name", ["../evil.txt", "a/../../evil.txt", "/evil.txt", "C:/evil.txt", "..\\evil.txt", "\\\\pc\\evil.txt"]
+)
+def test_package_may_not_write_outside_its_folder(web, tmp_path, name):
+    filData = io.BytesIO(package())
+    with zipfile.ZipFile(filData, "a") as filArchive:
+        filArchive.writestr(name, "evil")
+    objRelease = updater.from_website(answer(filData.getvalue()))
+    web[objRelease.strUrl] = filData.getvalue()
+    with pytest.raises(DownloadError, match="outside its own folder"):
+        updater.fetch(objRelease, tmp_path, Task("Update"))
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_secure_address_may_not_lead_to_an_insecure_one():
     objRequest = net.urllib.request.Request("https://xkillerclan.com/a")
     with pytest.raises(urllib.error.URLError):

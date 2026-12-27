@@ -53,6 +53,20 @@ def fence_in(objServer: ServerProcess) -> None:
         objServer.objFence = Bubble(objServer.objLayout.pthRoot, lstMore, strWine)
 
 
+def wine_places(pthWine: Path) -> list[str]:
+    """What has to be shown of a Wine or Proton that somebody put outside the system's own folders."""
+    lstPlaces: list[str] = []
+    pthReal = pthWine.resolve()
+    # Its own folder holds bin and lib. A home folder is never shown, only the part with the program.
+    pthOwn = pthReal.parent.parent
+    pthNeeded = pthReal.parent if Path.home().resolve().is_relative_to(pthOwn) else pthOwn
+    for pthPlace in (pthNeeded, pthWine):
+        blnSeen = any(pthPlace.is_relative_to(strSeen) for strSeen in (*_READABLE, *lstPlaces))
+        if not blnSeen:
+            lstPlaces.append(str(pthPlace))
+    return lstPlaces
+
+
 class Bubble:
     """The fence on Linux. The server sees no other programs, no home folder and no other disks."""
 
@@ -99,10 +113,8 @@ class Bubble:
         for strName in ("DBUS_SESSION_BUS_ADDRESS", "SSH_AUTH_SOCK", "XAUTHORITY", "DISPLAY", "WAYLAND_DISPLAY"):
             lstFence += ["--unsetenv", strName]
         if self.strWine:
-            pthWine = Path(self.strWine).resolve()
-            # Proton lives in the home folder: the folder with its bin and lib is shown too.
-            lstFence += ["--ro-bind-try", str(pthWine.parent.parent), str(pthWine.parent.parent)]
-            lstFence += ["--ro-bind-try", self.strWine, self.strWine]
+            for strPlace in wine_places(Path(self.strWine)):
+                lstFence += ["--ro-bind-try", strPlace, strPlace]
         pthSteam = Path.home() / ".steam" / "sdk64" / "steamclient.so"
         if pthSteam.is_file():
             lstFence += ["--ro-bind", str(pthSteam.resolve()), f"{_HOME}/.steam/sdk64/steamclient.so"]

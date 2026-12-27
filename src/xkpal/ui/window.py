@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME
-from ..core import desktop, text
+from ..core import account, desktop, text
 from ..core.engine import Engine, Link, Snapshot, State
 from ..core.events import Event, Level
 from ..core.layout import WINDOWS
@@ -366,7 +366,12 @@ class Window(QMainWindow):
         self.wgtTop = TopBar(self)
         layAbove = QVBoxLayout()
         layAbove.setContentsMargins(10, 0, 10, 0)
+        layAbove.setSpacing(8)
         layAbove.addWidget(self.wgtTop)
+        # Words from the website's owner, and a license that soon needs the website.
+        self.wgtStanding = Banner()
+        self.wgtStanding.wgtIcon.show_as("key-round", "orange")
+        layAbove.addWidget(self.wgtStanding)
         layMain.addLayout(layAbove)
         self.wgtStack = QStackedWidget()
         layMain.addWidget(self.wgtStack, 1)
@@ -503,9 +508,19 @@ class Window(QMainWindow):
             self._refresh()
 
     def _refresh(self) -> None:
-        """Brings the open page up to date, unless the window is hidden."""
+        """Brings the open page and the message at the top up to date, unless the window is hidden."""
+        self._show_standing()
         if self.isVisible() and self.page is not None:
             self.page.refresh()
+
+    def _show_standing(self) -> None:
+        """Shows what has to be read about the account or the product key, on every page until it is over."""
+        strWords = "\n".join(account.notices(self.objEngine))
+        if not strWords:
+            self.wgtStanding.hide()
+        elif strWords != self.wgtStanding.lblWords.text() or self.wgtStanding.isHidden():
+            self.wgtStanding.show_for(strWords, ("Open Remote control", lambda: self.open("remote")))
+        self.wgtStanding.btnFirst.setVisible(self.strCurrent != "remote")
 
     def _new_event(self, objEvent: Event) -> None:
         """Something happened: shows it here and beside the clock."""

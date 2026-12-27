@@ -12,7 +12,7 @@ from collections.abc import Callable
 import discord
 from discord import app_commands
 
-from .. import text
+from .. import account, text
 from ..engine import Busy, Engine, State
 from ..features import BaseRuntime
 from ..rest import RestError
@@ -47,6 +47,13 @@ class _Client(discord.Client):
         self._objPresence: asyncio.Task[None] | None = None
         self._add_commands()
 
+    def _refusal(self, objInteraction: discord.Interaction, strPart: str) -> str:
+        """Why this person may not do this now, or nothing. ``strPart`` is a name from the website's switches."""
+        blnLook = strPart == "discord.status" and self.objEngine.settings.objBot.blnAnyoneCanView
+        if not blnLook and not self._may_control(objInteraction):
+            return "You do not have permission to do that."
+        return "" if account.works(self.objEngine, strPart) else "The owner of this server has to activate the app for this."
+
     def _may_control(self, objInteraction: discord.Interaction) -> bool:
         """Says if this person may control the server."""
         strRole = self.objEngine.settings.objBot.strControlRoleId.strip()
@@ -64,8 +71,8 @@ class _Client(discord.Client):
 
         async def control(objInteraction: discord.Interaction, fncAction: Callable[[], None], strDone: str) -> None:
             """Checks the person, does the action and answers in words."""
-            if not self._may_control(objInteraction):
-                await objInteraction.response.send_message("You do not have permission to do that.", ephemeral=True)
+            if strRefusal := self._refusal(objInteraction, "discord.commands"):
+                await objInteraction.response.send_message(strRefusal, ephemeral=True)
                 return
             await objInteraction.response.defer()
             try:
@@ -83,8 +90,8 @@ class _Client(discord.Client):
         @objTree.command(name="status", description="Show whether the Palworld server is up", guild=self.objHome)
         async def status(objInteraction: discord.Interaction) -> None:
             """Shows how the server is doing."""
-            if not (objEngine.settings.objBot.blnAnyoneCanView or self._may_control(objInteraction)):
-                await objInteraction.response.send_message("You do not have permission to do that.", ephemeral=True)
+            if strRefusal := self._refusal(objInteraction, "discord.status"):
+                await objInteraction.response.send_message(strRefusal, ephemeral=True)
                 return
             objSnapshot = objEngine.objSnapshot
             objEmbed = discord.Embed(
@@ -104,8 +111,8 @@ class _Client(discord.Client):
         @objTree.command(name="players", description="List who is playing", guild=self.objHome)
         async def players(objInteraction: discord.Interaction) -> None:
             """Shows who is playing."""
-            if not (objEngine.settings.objBot.blnAnyoneCanView or self._may_control(objInteraction)):
-                await objInteraction.response.send_message("You do not have permission to do that.", ephemeral=True)
+            if strRefusal := self._refusal(objInteraction, "discord.status"):
+                await objInteraction.response.send_message(strRefusal, ephemeral=True)
                 return
             await objInteraction.response.defer()
             try:
@@ -179,10 +186,12 @@ class _Client(discord.Client):
             strLabel = LABELS[objSnapshot.enmState]
             if objSnapshot.objMetrics:
                 strLabel = f"{objSnapshot.objMetrics.intPlayers} of {objSnapshot.objMetrics.intMaxPlayers} playing"
+            if not account.works(self.objEngine, "discord.status"):
+                strLabel = ""
             if strLabel != strShown:
                 strShown = strLabel
                 with contextlib.suppress(discord.DiscordException, ConnectionError):
-                    await self.change_presence(activity=discord.CustomActivity(name=strLabel))
+                    await self.change_presence(activity=discord.CustomActivity(name=strLabel) if strLabel else None)
             await asyncio.sleep(30)
 
     async def close(self) -> None:

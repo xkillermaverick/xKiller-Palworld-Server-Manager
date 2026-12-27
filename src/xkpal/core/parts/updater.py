@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 from ... import HOMEPAGE, REPOSITORY, __version__
 from ...services import UPDATE_CHECK, UPDATE_FILES
-from .. import logo, pieces, swap
+from .. import account, pieces, swap
 from ..download import DownloadError, download, fetch_json
 from ..engine import Engine
 from ..events import Kind, Level
@@ -184,10 +184,10 @@ class AppUpdates(BaseRuntime):
         import time
 
         with self._lckChecking:
-            varAnswer = ask_website()
-            self._refresh_logo(varAnswer)
+            # A sign-in or a product key that counts for good is only asked about here, never in between.
+            account.look(self.objEngine, blnAll=True)
             try:
-                objRelease = latest_release(varAnswer)
+                objRelease = latest_release(ask_website())
             except DownloadError as excError:
                 self.strProblem = str(excError)
                 return self.objRelease
@@ -200,14 +200,6 @@ class AppUpdates(BaseRuntime):
                     Kind.APP_UPDATE, f"Version {objRelease.strVersion} of this app is out", "", Level.INFO
                 )
             return self.objRelease
-
-    def _refresh_logo(self, varAnswer: Any) -> None:
-        """Takes over a new logo from the website. The old one stays when anything is wrong with it."""
-        try:
-            if logo.refresh(varAnswer, self.objEngine.objPaths.pthRoot):
-                self.objEngine.objBus.publish(logo.LogoChanged())
-        except (DownloadError, OSError) as excError:
-            logApp.info("The logo was not changed: %s", excError)
 
 
 def create(objEngine: Engine) -> AppUpdates:

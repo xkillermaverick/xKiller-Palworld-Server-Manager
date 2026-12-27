@@ -124,11 +124,12 @@ def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator:
     from site_standin import Site
 
     objMade = Site(tmp_path)
-    for strName in ("activate", "report", "leave"):
-        monkeypatch.setattr(services, strName.upper(), f"{objMade.strBase}/{strName}")
-    monkeypatch.setattr(services, "SIGN_IN", f"{objMade.strBase}/sign-in")
-    monkeypatch.setattr(services, "SIGN_IN_CHECK", f"{objMade.strBase}/sign-in/check")
+    for strName in ("settings", "logo", "pair", "pair/look", "me", "activate", "activate/look", "report", "leave"):
+        monkeypatch.setattr(services, strName.upper().replace("/", "_"), f"{objMade.strBase}/{strName}")
+    monkeypatch.setattr(services, "WEBSITE", objMade.strBase)
     monkeypatch.setattr(remote, "_objOpener", urllib.request.build_opener(remote._NoRedirects, objMade.objTrust))
+    monkeypatch.setattr(fetching, "_objOpener", urllib.request.build_opener(objMade.objTrust))
+    monkeypatch.setattr(fetching, "setClosed", set())
     monkeypatch.setattr(vault, "_varStore", MemoryStore())
     yield objMade
     objMade.close()

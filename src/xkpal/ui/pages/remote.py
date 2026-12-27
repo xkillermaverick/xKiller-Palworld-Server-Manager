@@ -1,14 +1,19 @@
-"""Remote control from the website, which is off until a product key or a pair code is entered and allowed."""
+"""The account, the product key, and remote control from the website, which is off until somebody here allows it."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
-from ..forms import FeatureForm
-from ..signin import SignInPanel
-from ..widgets import EDGE, Ask, Card, Group, Icon, Page, Panel, Section, button, label, row, set_role
+from ...core import account
+from ...core.account import KEY, SIGN_IN
+from ...core.settings import StandingSettings
+from ..forms import FeatureForm, Form
+from ..signin import KeyEntry, SignInPanel
+from ..widgets import EDGE, Ask, Card, Icon, Page, Panel, Section, button, label, row, set_role
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -37,36 +42,36 @@ def listed(strTitle: str, strIcon: str, strShade: str, tupItems: tuple[str, ...]
 
 
 class Remote(Page):
-    """The page for remote control from the website."""
+    """The page for the account, the product key and remote control from the website."""
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the page."""
         super().__init__(
             "Remote control",
-            "Everything in this app is free and works without an account. Signing in only lets your xKiller Clan account "
-            "look after this server from the website.",
+            "Everything on this computer works without an account. Signing in lets your xKiller Clan account look after this "
+            "server from the website.",
         )
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.objOptions = self.objEngine.settings.objRemote
 
-        self.pnlSign = SignInPanel(frmWindow, self._signed)
+        self.lblEnded = label("", "warn")
+        self.add(self.lblEnded)
+        self.pnlSign = SignInPanel(frmWindow, self._signed, self.refresh)
         self.add(self.pnlSign)
-        self.pnlEnter = Group(
-            "Or use a product key or a pair code",
-            "Get one from your account on the website. Both do the same, and each is for one computer.",
+        self.pnlAccount = Standing("Your account", "Sign out", lambda: self._leave(SIGN_IN), self._ask_again)
+        self.add(self.pnlAccount)
+        self.pnlKey = Standing("Product key", "Take it off this computer", lambda: self._leave(KEY), self._ask_again)
+        self.add(self.pnlKey)
+        self.pnlType = Card("Product key")
+        self.wgtType = KeyEntry(frmWindow, self.refresh, blnOpen=True)
+        self.pnlType.add(self.wgtType)
+        self.add(self.pnlType)
+        self.lblFile = label(
+            "This computer has no password store, so the sign-in is kept in a file that only your user can read.", "soft"
         )
-        self.txtCode = QLineEdit()
-        self.txtCode.setPlaceholderText("Product key or pair code")
-        self.txtCode.setAccessibleName("Product key or pair code")
-        self.txtCode.setMaxLength(64)
-        self.txtCode.textChanged.connect(lambda strWords: self.btnGo.setEnabled(bool(strWords.strip())))
-        self.txtCode.returnPressed.connect(self._pair)
-        self.btnGo = button("Connect", self._pair)
-        self.btnGo.setEnabled(False)
-        self.pnlEnter.add_row(self.txtCode, self.btnGo, blnJoined=False)
-        self.add(self.pnlEnter)
+        self.add(self.lblFile)
 
-        self.pnlForm = FeatureForm(self.objBridge, "remote", lambda _blnOn: self.refresh())
+        self.pnlForm = FeatureForm(self.objBridge, "remote", self._turned)
         self.lblState = label("")
         self.pnlForm.pnlInside.add(self.lblState)
         self.pnlForm.pnlInside.number(
@@ -91,106 +96,139 @@ class Remote(Page):
         self.wgtAbout.layOuter.addSpacing(6)
         self.wgtAbout.add(pnlLists)
         self.add(self.wgtAbout)
-        self.pnlLeave = Card("Your account", "Signing out also frees a product key or a pair code for another computer.")
-        self.lblAccount = self.pnlLeave.add(label(""))
-        self.pnlLeave.add_row(button("Sign out", self._leave, "danger"), 1)
-        self.add(self.pnlLeave)
+
+        pnlOffline = Form(self.objBridge)
+        pnlOffline.switch(
+            "Offline mode",
+            "This app never contacts xkillerclan.com. App updates then come from GitHub, and everything on this computer "
+            "keeps working. A license for good stays active, and one with a limit says in time when it needs the website.",
+            self.objOptions,
+            "blnOffline",
+            fncAfter=self._offline,
+        )
+        self.add(pnlOffline)
         self.finish()
 
     def refresh(self) -> None:
-        """Shows if this computer is connected, and to whose account."""
-        blnLinked = bool(self.objOptions.strAccount)
-        self.pnlSign.setVisible(not blnLinked)
-        self.pnlEnter.setVisible(not blnLinked)
-        self.pnlForm.setVisible(blnLinked)
-        self.pnlLeave.setVisible(blnLinked)
-        self.pnlSign.show_ended(self.objOptions.strEnded)
+        """Shows who is signed in, if a product key is used, and how remote control is doing."""
+        blnSigned, blnKeyed = account.signed_in(self.objEngine), account.has_key(self.objEngine)
+        blnOffline = self.objOptions.blnOffline
+        self.lblEnded.setText(self.objOptions.strEnded)
+        self.lblEnded.setVisible(bool(self.objOptions.strEnded))
+        self.pnlSign.setVisible(not blnSigned)
+        self.pnlSign.hold(blnOffline=blnOffline, blnKeyed=blnKeyed)
+        self.pnlAccount.setVisible(blnSigned)
+        self.pnlKey.setVisible(blnKeyed)
+        # An account that is not activated yet can be helped with a key.
+        self.pnlType.setVisible(blnSigned and not blnKeyed and not account.activated(self.objEngine))
+        self.wgtType.setEnabled(not blnOffline)
+        self.pnlAccount.show_standing(self.objOptions.objAccount, blnOffline=blnOffline)
+        self.pnlKey.show_standing(self.objOptions.objKey, blnOffline=blnOffline)
+        self.lblFile.setVisible((blnSigned or blnKeyed) and account.kept_in_file(self.objEngine))
+        self.pnlForm.setVisible(blnSigned)
         blnOn = bool(self.objEngine.settings.dicFeatures.get("remote"))
-        self.lblAccount.setText(f"Signed in as {self.objOptions.strAccount}.")
-        if self.pnlForm.chkPower.isChecked() != blnOn:
-            self.pnlForm.chkPower.blockSignals(True)
-            self.pnlForm.chkPower.setChecked(blnOn)
-            self.pnlForm.chkPower.dblPlace = float(blnOn)
-            self.pnlForm.chkPower.blockSignals(False)
-            self.pnlForm.pnlInside.setVisible(blnOn)
+        self.pnlForm.show_as(blnOn)
         objRuntime = self.objEngine.objFeatures.get("remote")
         if objRuntime is not None and objRuntime.strProblem:
             strWords, strRole = objRuntime.strProblem, "warn"
         elif objRuntime is not None and objRuntime.blnConnected:
-            strWords, strRole = f"Connected to the account {self.objOptions.strAccount}.", "good"
+            strWords, strRole = "Connected to the website.", "good"
         else:
-            strWords, strRole = f"Connecting to the account {self.objOptions.strAccount}.", "soft"
+            strWords, strRole = "Connecting to the website.", "soft"
         self.lblState.setText(strWords)
         set_role(self.lblState, strRole)
 
-    def _pair(self) -> None:
-        """Sends the key or code. It is wiped from the field at once and never kept."""
-        from ...core.parts import remote
+    def _signed(self, varSaid: Any) -> None:
+        """Somebody signed in. Asks about remote control only when the website is ready for it."""
+        self.refresh()
+        self.frmWindow.say(f"You are signed in as {varSaid.strAccount}.", "good")
+        if varSaid.blnRemote and self._sure():
+            account.allow(self.objEngine, blnAllowed=True)
+            self.refresh()
 
-        strCode = self.txtCode.text().strip()
-        if not strCode:
-            return
-        self.txtCode.clear()
-        self.btnGo.setEnabled(False)
-        self.objBridge.run(lambda: remote.pair(self.objEngine, strCode), self._ask)
+    def _turned(self, blnOn: bool) -> None:
+        """The switch was used. Turning it on needs a yes first, and without one nothing is ever sent."""
+        blnAllowed = blnOn and self._sure()
+        account.allow(self.objEngine, blnAllowed=blnAllowed)
+        # The switch finishes its own work first.
+        QTimer.singleShot(0, self.refresh)
 
-    def _signed(self, varMade) -> None:
-        """Signed in on the website. The account stays signed in even when it may not control the server."""
-        from ...core.parts import remote
+    def _offline(self, _blnOn: bool) -> None:
+        """Closes or opens the website at once, before the settings are even saved."""
+        self.objEngine.objWebsite.apply()
+        self.refresh()
 
-        blnRemote = self._sure(varMade.strAccount)
-        strSaid = (
-            "You are signed in, and remote control is on." if blnRemote else "You are signed in. Remote control stays off."
-        )
-        self.objBridge.run(
-            lambda: remote.allow(self.objEngine, varMade, blnRemote=blnRemote), lambda _: self.refresh(), strSaid=strSaid
-        )
-
-    def _sure(self, strAccount: str) -> bool:
+    def _sure(self) -> bool:
         """Asks if this account may control the server."""
         return Ask.sure(
             self.frmWindow,
             "Allow remote control?",
-            f"This is the account of {strAccount}. That person will be able to see this server and start, stop, restart, save, "
-            "update and back it up from the website, and send messages to its players. You can turn this off at any time.",
+            f"{self.objOptions.objAccount.strAccount} is signed in on this computer. That person will be able to control this "
+            "program from the website: see the server, start, stop, restart, save, update and back it up, and send messages "
+            "to its players. You can turn this off at any time.",
             "Allow",
         )
 
-    def _ask(self, varMade) -> None:
-        """A key or code was accepted. Without a yes, nothing is sent."""
-        from ...core.parts import remote
+    def _ask_again(self) -> None:
+        """Asks the website now, for example right after the owner activated the account."""
 
-        if self._sure(varMade.strAccount):
-            self.objBridge.run(
-                lambda: remote.allow(self.objEngine, varMade), lambda _: self.refresh(), strSaid="Remote control is on."
+        def done(blnAnswered: bool) -> None:
+            """Says if there was an answer."""
+            self.refresh()
+            if blnAnswered:
+                self.frmWindow.say("The website answered.", "good")
+            else:
+                self.frmWindow.say("The website is not answering. What it said last still counts.", "warn")
+
+        self.objBridge.run(lambda: account.look(self.objEngine, blnAll=True), done)
+
+    def _leave(self, strKind: str) -> None:
+        """Signs out, or takes the product key off, after asking."""
+        if strKind == SIGN_IN:
+            tupWords = (
+                "Sign out?",
+                "The website can no longer see or control this server until you sign in again.",
+                "Sign out",
             )
+            strDone = "Signed out."
         else:
-            self.objBridge.run(lambda: remote.refuse(varMade), strSaid="Nothing was sent, and remote control stays off.")
-
-    def _leave(self) -> None:
-        """Disconnects, after asking."""
-        from ...core.parts import remote
-
-        if not Ask.sure(
-            self.frmWindow,
-            "Sign out?",
-            "The website can no longer see or control this server until you sign in again.",
-            "Sign out",
-            blnDanger=True,
-        ):
+            tupWords = "Take the product key off?", "It can then be used on another computer.", "Take it off"
+            strDone = "The product key was taken off."
+        if not Ask.sure(self.frmWindow, *tupWords, blnDanger=True):
             return
 
         def done(blnTold: bool) -> None:
             """Says if the website knows about it too."""
             self.refresh()
             if blnTold:
-                self.frmWindow.say("Signed out.", "good")
+                self.frmWindow.say(strDone, "good")
             else:
-                self.frmWindow.say(
-                    "Signed out here, but the website did not answer. Remove this computer on the website too.", "warn"
-                )
+                self.frmWindow.say(f"{strDone} The website was not reached, so remove this computer there too.", "warn")
 
-        self.objBridge.run(lambda: remote.disconnect(self.objEngine), done)
+        self.objBridge.run(lambda: account.leave(self.objEngine, strKind), done)
+
+
+class Standing(Card):
+    """Who is signed in or that a key is used, if it activates the app, and until when."""
+
+    def __init__(self, strTitle: str, strLeave: str, fncLeave: Callable[[], None], fncAsk: Callable[[], None]) -> None:
+        """Starts empty. ``show_standing`` fills it in."""
+        super().__init__(strTitle)
+        self.lblName = label("", "fold")
+        self.add(self.lblName)
+        self.lblSays = label("")
+        self.add(self.lblSays)
+        self.btnAsk = button("Check now", fncAsk)
+        self.add_row(self.btnAsk, button(strLeave, fncLeave, "danger"), 1)
+
+    def show_standing(self, objSaid: StandingSettings, *, blnOffline: bool) -> None:
+        """Shows what the website said last."""
+        self.lblName.setText(objSaid.strAccount)
+        self.lblName.setVisible(bool(objSaid.strAccount))
+        self.btnAsk.setVisible(not blnOffline)
+        strWords, strRole = account.describe(objSaid)
+        self.lblSays.setText(strWords)
+        set_role(self.lblSays, strRole)
 
 
 create = Remote

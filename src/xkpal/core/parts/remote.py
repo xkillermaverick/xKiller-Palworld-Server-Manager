@@ -3,21 +3,18 @@
 from __future__ import annotations
 
 import logging
-import platform
 import re
 import threading
 import time
-import uuid
 from collections import deque
 from typing import Any
 
-from .. import ini, remote, vault
+from .. import account, ini, remote
 from ..engine import PROBLEMS, Busy, Engine, State
-from ..events import Kind, Level
+from ..events import Kind
 from ..features import BaseRuntime
 from ..files import read_json, write_json
-from ..layout import SYSTEM
-from ..remote import Order, Pairing, RemoteError, SignIn
+from ..remote import Order, RemoteError
 from ..tasks import Task
 
 logApp = logging.getLogger(__name__)
@@ -43,76 +40,13 @@ _ADDRESS = re.compile(r"\d{1,3}(\.\d{1,3}){3}")
 _FOLDER = re.compile(r"[A-Za-z]:[\\/]|\\\\|(^|\s)/\w")
 
 
-def machine(objEngine: Engine) -> str:
-    """A random name for this computer, made once."""
-    objOptions = objEngine.settings.objRemote
-    if not objOptions.strMachine:
-        objOptions.strMachine = str(uuid.uuid4())
-        objEngine.objStore.save()
-    return objOptions.strMachine
-
-
-def pair(objEngine: Engine, strCode: str) -> Pairing:
-    """Swap a product key or a pair code for a token. Nothing is kept or reported until ``allow`` is called."""
-    return remote.pair(strCode, machine(objEngine), _computer())
-
-
-def ask_sign_in(objEngine: Engine) -> SignIn:
-    """Opens a sign-in on the website for this computer."""
-    return remote.ask_sign_in(machine(objEngine), _computer())
-
-
-def _computer() -> str:
-    """This computer's own name, so that its owner recognizes it on the website."""
-    return (platform.node() or f"{SYSTEM} PC")[:60]
-
-
-def allow(objEngine: Engine, objMade: Pairing, *, blnRemote: bool = True) -> None:
-    """The person at this computer said yes. An account can also be signed in with remote control left off."""
-    vault.put(machine(objEngine), objMade.strToken)
-    # Order numbers belong to one key or code, so an earlier one's numbers no longer mean anything.
-    _memory(objEngine).unlink(missing_ok=True)
-    objEngine.settings.objRemote.strAccount = objMade.strAccount
-    objEngine.settings.objRemote.strEnded = ""
-    objEngine.settings.dicFeatures["remote"] = blnRemote
-    objEngine.save_settings()
-
-
-def refuse(objMade: Pairing) -> None:
-    """The person said no, so the key or code is given back."""
-    try:
-        remote.leave(objMade.strToken)
-    except RemoteError:
-        logApp.info("The website could not be told that the key or code was refused")
-
-
-def disconnect(objEngine: Engine) -> bool:
-    """Take the key or code off this computer. False when the website could not be told."""
-    strToken = vault.get(machine(objEngine))
-    forget(objEngine)
-    try:
-        if strToken:
-            remote.leave(strToken)
-    except RemoteError as excError:
-        return excError.intStatus == 401
-    return True
-
-
-def forget(objEngine: Engine) -> None:
-    """Turns remote control off and deletes the token."""
-    vault.forget(machine(objEngine))
-    objEngine.settings.objRemote.strAccount = ""
-    objEngine.settings.dicFeatures["remote"] = False
-    objEngine.save_settings()
-
-
 def _memory(objEngine: Engine):
     """The file with the orders that were already done."""
     return objEngine.objPaths.pthRoot / "remote-orders.json"
 
 
 class Remote(BaseRuntime):
-    """Reports to the website and carries out its orders, only after the user said yes."""
+    """Reports to the website and carries out its orders, for the one account that the user here allowed."""
 
     def __init__(self, objEngine: Engine) -> None:
         """Reads which orders were already done, so that none is done twice."""
@@ -122,6 +56,7 @@ class Remote(BaseRuntime):
         self._objHalt = threading.Event()
         self._objSoon = threading.Event()
         self._thrWorker: threading.Thread | None = None
+        self._strToken = ""
         self._lstWaiting: deque[Order] = deque()
         self._tupCurrent: tuple[Order, Task] | None = None
         varSaved = read_json(_memory(objEngine))
@@ -131,13 +66,39 @@ class Remote(BaseRuntime):
             int(strNumber) for strNumber, dicItem in self._dicResults.items() if not dicItem.get("sent")
         ]
 
+    def _ready(self) -> tuple[str, str]:
+        """The sign-in to report with, and what is missing when it cannot be used."""
+        objOptions = self.objEngine.settings.objRemote
+        strAccount = objOptions.objAccount.strAccount
+        if not strAccount:
+            return "", "Sign in to use this."
+        if objOptions.strAllowed != strAccount:
+            return "", f"{strAccount} is not allowed to control this app. Turn this off and on."
+        if objOptions.blnOffline:
+            return "", "Offline mode is on, so the website cannot control this app."
+        if objOptions.objAccount.strRefused:
+            return "", objOptions.objAccount.strRefused
+        if not objOptions.blnWebsiteCan:
+            return "", "The website cannot control this app yet. This starts by itself once it can."
+        if not (strToken := account.token(self.objEngine, account.SIGN_IN)):
+            return "", "The sign-in could not be read from the password store. Sign out and in again."
+        return strToken, ""
+
     def start(self) -> None:
-        """Starts reporting if there is a token."""
-        if not self.objEngine.settings.objRemote.strAccount or not vault.get(machine(self.objEngine)):
-            self.strProblem = "Sign in, or enter a product key or a pair code, to connect."
+        """Starts reporting when somebody is signed in, was allowed to, and the website is ready for it."""
+        self._strToken, self.strProblem = self._ready()
+        if self._strToken:
+            # Each worker has its own sign to stop, so one that still waits for the website cannot wake up again.
+            self._objHalt = threading.Event()
+            self._thrWorker = threading.Thread(target=self._run, args=(self._objHalt,), name="remote", daemon=True)
+            self._thrWorker.start()
+
+    def reload(self) -> None:
+        """Starts or stops when somebody signed in or out, or when the website changed its mind."""
+        if self._thrWorker is not None and self._thrWorker.is_alive() and self._ready()[0] == self._strToken:
             return
-        self._thrWorker = threading.Thread(target=self._run, name="remote", daemon=True)
-        self._thrWorker.start()
+        self.stop()
+        self.start()
 
     def stop(self) -> None:
         """Stops at once. Nothing more is sent."""
@@ -145,33 +106,35 @@ class Remote(BaseRuntime):
         self._objSoon.set()
         if self._thrWorker is not None and self._thrWorker is not threading.current_thread():
             self._thrWorker.join(timeout=3)
+        self._thrWorker, self.blnConnected = None, False
 
     # Talking
 
-    def _run(self) -> None:
+    def _run(self, objHalt: threading.Event) -> None:
         """Reports again and again, and waits longer after every failure."""
         dblWait = 20.0
-        while not self._objHalt.is_set():
+        while not objHalt.is_set():
             try:
                 dblPause = self._report()
                 self.blnConnected, self.strProblem, dblWait = True, "", 20.0
             except RemoteError as excError:
                 self.blnConnected, self.strProblem = False, str(excError)
-                if self._objHalt.is_set():
+                if objHalt.is_set():
                     return
                 if excError.intStatus == 401:
-                    self._removed()
+                    # The website signed this computer out. That deletes the token and turns this off.
+                    account.forget(self.objEngine, account.SIGN_IN, excError.strWebsite or account.SIGNED_OUT)
                     return
                 dblPause, dblWait = dblWait, min(300.0, dblWait * 2)
             except Exception:
                 logApp.exception("Remote control failed once and will continue")
                 dblPause = 60.0
-            self._pause(dblPause)
+            self._pause(dblPause, objHalt)
 
-    def _pause(self, dblSeconds: float) -> None:
+    def _pause(self, dblSeconds: float, objHalt: threading.Event) -> None:
         """Wait for the next report, doing the orders meanwhile. A finished order ends the wait."""
         dblUntil = time.monotonic() + dblSeconds
-        while not self._objHalt.is_set() and (dblLeft := dblUntil - time.monotonic()) > 0:
+        while not objHalt.is_set() and (dblLeft := dblUntil - time.monotonic()) > 0:
             intBefore = len(self._lstUnsent)
             self._work()
             if len(self._lstUnsent) > intBefore and self.blnConnected and not self._lstWaiting and self._tupCurrent is None:
@@ -179,13 +142,6 @@ class Remote(BaseRuntime):
             varBusy = self._tupCurrent is not None or self._lstWaiting
             self._objSoon.wait(min(dblLeft, 0.5) if varBusy else dblLeft)
             self._objSoon.clear()
-
-    def _removed(self) -> None:
-        """The website no longer accepts the token: turn off, delete it and say so."""
-        self.strProblem = "The product key or pair code was removed on the website, so remote control was turned off."
-        self.objEngine.settings.objRemote.strEnded = self.strProblem
-        forget(self.objEngine)
-        self.objEngine.announce_event(Kind.NOTE, "Remote control ended", self.strProblem, Level.WARNING)
 
     def _report(self) -> float:
         """Sends how the server is doing and takes in new orders."""
@@ -198,7 +154,7 @@ class Remote(BaseRuntime):
             }
             for intNumber in lstSending
         ]
-        dblEvery, lstOrders = remote.report(vault.get(machine(self.objEngine)), self.servers(), lstDone)
+        dblEvery, lstOrders = remote.report(self._strToken, self.servers(), lstDone)
         self._lstUnsent = [intNumber for intNumber in self._lstUnsent if intNumber not in lstSending]
         for intNumber in lstSending:
             self._dicResults[str(intNumber)]["sent"] = True

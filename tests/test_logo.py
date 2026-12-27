@@ -66,7 +66,7 @@ def test_saved_logo_is_used(tmp_path):
 @pytest.mark.parametrize("kind", ["half", "blank", "text", "tiny"])
 def test_bad_saved_logo_is_not_used(tmp_path, kind):
     pthLogo = tmp_path / store.NAME
-    bytGood = picture(pthLogo, 16 if kind == "tiny" else 128, "#112233" if kind == "blank" else "#00FF00")
+    bytGood = picture(pthLogo, 8 if kind == "tiny" else 128, "#112233" if kind == "blank" else "#00FF00")
     if kind == "half":
         pthLogo.write_bytes(bytGood[: len(bytGood) // 2])
     elif kind == "text":
@@ -88,7 +88,7 @@ def offered(objPatch, bytData):
         pthTarget.write_bytes(bytData)
 
     objPatch.setattr(store, "download", download)
-    return {"logo": "logo.png", "logo_sha256": hashlib.sha256(bytData).hexdigest()}, lstAsked
+    return {"sha256": hashlib.sha256(bytData).hexdigest(), "size": len(bytData)}, lstAsked
 
 
 def test_website_can_change_the_logo(monkeypatch, tmp_path):
@@ -98,14 +98,33 @@ def test_website_can_change_the_logo(monkeypatch, tmp_path):
     assert (tmp_path / store.NAME).read_bytes() == bytData
     # The same one again is not downloaded a second time.
     assert store.refresh(dicAnswer, tmp_path) is False
-    assert lstAsked == ["https://xkillerclan.com/api/apps/file/logo.png"]
+    assert lstAsked == ["https://xkillerclan.com/api/apps/palworld-manager/logo"]
 
 
-@pytest.mark.parametrize("name", ["", "../logo.png", "https://elsewhere.example/logo.png", "logo.svg", "a b.png"])
-def test_other_addresses_are_refused(monkeypatch, tmp_path, name):
-    dicAnswer, lstAsked = offered(monkeypatch, b"x")
-    assert store.refresh({**dicAnswer, "logo": name}, tmp_path) is False
+@pytest.mark.parametrize(
+    "offer", ["logo.png", {}, {"sha256": "short"}, {"sha256": None, "url": "https://elsewhere.example"}]
+)
+def test_an_offer_without_a_checksum_is_refused(monkeypatch, tmp_path, offer):
+    _, lstAsked = offered(monkeypatch, b"x")
+    assert store.refresh(offer, tmp_path) is False
     assert not lstAsked
+
+
+def test_no_logo_on_the_website_brings_back_the_built_in_one(tmp_path):
+    picture(tmp_path / store.NAME)
+    assert store.refresh(None, tmp_path) is True
+    assert not (tmp_path / store.NAME).exists()
+    assert store.refresh(None, tmp_path) is False
+
+
+@pytest.mark.parametrize(
+    ("size", "fine"), [((16, 16), True), ((512, 512), True), ((15, 15), False), ((513, 513), False), ((64, 65), False)]
+)
+def test_the_size_of_a_logo(tmp_path, size, fine):
+    imgPicture = QImage(*size, QImage.Format.Format_ARGB32)
+    imgPicture.fill(QColor("#112233"))
+    assert imgPicture.save(str(tmp_path / "logo.png"), "PNG")
+    assert store.usable(tmp_path / "logo.png") is fine
 
 
 def test_a_bad_picture_does_not_replace_the_old_one(monkeypatch, tmp_path):

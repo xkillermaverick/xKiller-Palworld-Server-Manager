@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
+from ...core import account
 from ..forms import FeatureForm, Steps
 from ..widgets import Page, button, label, set_role
 
@@ -33,6 +34,8 @@ class Bot(Page):
         pnlInside, objOptions = pnlForm.pnlInside, self.objEngine.settings.objBot
         self.lblState = label("")
         pnlInside.add(self.lblState)
+        self.lblFree = label("", "warn")
+        pnlInside.add(self.lblFree, blnJoined=True)
         pnlInside.secret("Bot token", "", "discord_bot_token")
         pnlInside.text("Discord server ID", "Commands appear only in this server.", objOptions, "strServerId", intLimit=20)
         pnlInside.text(
@@ -61,7 +64,14 @@ class Bot(Page):
         self.finish()
 
     def refresh(self) -> None:
-        """Shows if the bot is connected."""
+        """Shows if the bot is connected, and what the website keeps for activated apps."""
+        lstClosed = [
+            account.FREE[strName]
+            for strName in ("discord.status", "discord.commands")
+            if not account.works(self.objEngine, strName)
+        ]
+        self.lblFree.setText(f"Off until this app is activated, under Remote control: {', '.join(lstClosed)}.")
+        self.lblFree.setVisible(bool(lstClosed))
         objBot = self.objEngine.objFeatures.get("discord_bot")
         if objBot is None:
             strWords, strRole = "Starting.", "soft"
