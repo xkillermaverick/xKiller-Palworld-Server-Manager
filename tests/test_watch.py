@@ -74,7 +74,8 @@ def test_the_systems_list_of_connections() -> None:
     """A real connection is found by its port."""
     with socket.create_server(("127.0.0.1", 0)) as sckServer:
         intPort = sckServer.getsockname()[1]
-        with socket.create_connection(("127.0.0.1", intPort)) as sckGuest:
+        # A Mac only lists a connection of a program once the program has taken it.
+        with socket.create_connection(("127.0.0.1", intPort)) as sckGuest, sckServer.accept()[0]:
             # On a Mac, only an administrator may ask about the whole computer.
             lstFound = gates.visits(psutil.Process() if sys.platform == "darwin" else None, {intPort})
             assert [(objVisit.strAddress, objVisit.intFrom) for objVisit in lstFound] == [

@@ -140,7 +140,9 @@ def test_linux_says_what_disk_it_is(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 
 def test_any_folder_can_be_asked(tmp_path: Path) -> None:
     """On a real system there is an answer or none, but never a crash."""
-    assert disks.spins(tmp_path) in (True, False, None)
+    blnSpins = disks.spins(tmp_path)
+    print("The disk of this computer turns:", blnSpins)
+    assert blnSpins in (True, False, None)
     assert disks.spins(tmp_path / "nothing here") in (True, False, None)
 
 
