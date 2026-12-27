@@ -1,0 +1,8 @@
+{
+  "name": "Ready messages",
+  "version": "1.0",
+  "author": "xKillerMaverick",
+  "help": "Shows who is playing and sends a message with one press.",
+  "icon": "megaphone",
+  "rights": ["view", "talk"]
+}

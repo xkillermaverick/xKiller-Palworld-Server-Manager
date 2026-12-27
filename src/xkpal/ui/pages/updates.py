@@ -160,8 +160,8 @@ class Updates(Page):
         lstKnown = [f"Version {objInfo.strVersion.lstrip('v')}"] if objInfo else []
         lstKnown += [f"build {strBuild}" if lstKnown else f"Build {strBuild}"] if strBuild else []
         strHave = f"{', '.join(lstKnown)}." if lstKnown else "Its version shows here when the server runs."
-        if objUpdates is not None and objUpdates.strAvailable:
-            self.wgtServer.show_for(f"{strHave} Build {objUpdates.strAvailable} is out.", "Update", self._update_server)
+        if objUpdates is not None and objUpdates.available:
+            self.wgtServer.show_for(f"{strHave} Build {objUpdates.available} is out.", "Update", self._update_server)
         else:
             self.wgtServer.show_for(f"{strHave} {self._checked(objUpdates)}")
 

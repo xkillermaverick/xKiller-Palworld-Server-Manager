@@ -13,6 +13,7 @@ import pytest
 
 from conftest import Bench, free_port, until
 from xkpal.core import backup, ini, saves
+from xkpal.core.layout import SERVER_APP
 from xkpal.core.rcon import RconError
 from xkpal.core.rest import Player
 from xkpal.core.settings import WEEKDAYS, SettingsStore
@@ -267,3 +268,21 @@ def test_fixes_wait_while_the_server_runs(bench: Bench) -> None:
     assert ini.load(objEngine.objLayout.world_settings)["BaseCampWorkerMaxNum"] == "80"
     idle(bench, objEngine.stop_server())
     assert ini.load(objEngine.objLayout.world_settings)["BaseCampWorkerMaxNum"] == "50"
+
+
+def test_the_news_of_an_update_ends_with_the_update(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A newer version is only named while it is not installed yet, whoever installs it."""
+    objEngine = bench.objEngine
+    pthRecord = objEngine.objLayout.pthRoot / "steamapps" / f"appmanifest_{SERVER_APP}.acf"
+    pthRecord.parent.mkdir(exist_ok=True)
+    pthRecord.write_text('"buildid" "100"', encoding="utf-8")
+    monkeypatch.setattr(type(objEngine.steamcmd), "latest_build", lambda _objSteam, _objTask: "101")
+    objEngine.settings.objServerUpdate.blnInstall = False
+    bench.enable("server_updates")
+    until(lambda: objEngine.objFeatures.get("server_updates"))
+    objNews = objEngine.objFeatures.get("server_updates")
+    objNews.check_now()
+    until(lambda: objNews.available == "101")
+    assert "Palworld update available" in bench.titles()
+    pthRecord.write_text('"buildid" "101"', encoding="utf-8")
+    assert not objNews.available

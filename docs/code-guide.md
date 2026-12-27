@@ -23,6 +23,7 @@ The engine works in the background and publishes what happens (`Event` in `core/
 
 - A world setting: one entry in `catalog.py`. It then shows up on the World settings page and in the search by itself.
 - A feature: one file in `core/parts`, one line in `core/features.py`, its choices in `core/settings.py`, and a card on the Automation page.
+- Something the control site can answer: a function in `core/site/answers` and one line in its `ROUTES`, with the right it needs. A page there is one file in `assets/site/pages`.
 - A page: one file in `ui/pages` with a `create` function, and one line in `ui/pages/__init__.py`.
 
 ## Prefixes
@@ -85,6 +86,8 @@ In the window:
 - `pos` position
 - `rec` rectangle
 - `siz` size
+
+On the pages of the control site, `elm` is a part of the page. The other prefixes are the same there.
 
 A value that may also be `None` keeps the prefix of its kind. A private name has its underscore first: `_strName`.
 

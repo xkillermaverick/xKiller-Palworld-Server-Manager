@@ -1,0 +1,174 @@
+"""The server itself: how it is doing, who plays, what was written down, and everything that can be asked of it."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from ... import actions
+from ...engine import Engine, Snapshot
+from ...events import Event, Kind
+from ...rest import Player
+from ...tasks import Task
+from ..people import SiteError
+from . import Asked, Route, number_of, text_of
+
+if TYPE_CHECKING:
+    from ...access import Person
+    from ..host import Caller, Host
+
+
+def state_row(objEngine: Engine, objNow: Snapshot) -> dict[str, Any]:
+    """The server at one moment, for the pages."""
+    objInfo, objMetrics, objTask = objNow.objInfo, objNow.objMetrics, objNow.objTask
+    objNews = objEngine.objFeatures.get("server_updates")
+    return {
+        "state": str(objNow.enmState),
+        "words": actions.LABELS.get(objNow.enmState, "Away"),
+        "asleep": objNow.blnAsleep,
+        "running": objNow.running,
+        "link": str(objNow.enmLink),
+        "since": objNow.dblStartedAt,
+        "name": objInfo.strName if objInfo else "",
+        "version": objInfo.strVersion if objInfo else "",
+        "about": objInfo.strDescription if objInfo else "",
+        "cpu": round(objNow.dblCpu, 1),
+        "memory": objNow.intMemory,
+        "players": objMetrics.intPlayers if objMetrics else 0,
+        "most": objMetrics.intMaxPlayers if objMetrics else 0,
+        "frames": objMetrics.intFps if objMetrics else 0,
+        "day": objMetrics.intDays if objMetrics else 0,
+        "bases": objMetrics.intBases if objMetrics else 0,
+        "restart": objNow.dblRestartAt,
+        "backup": objNow.dblBackupAt,
+        "waiting": objNow.intSettingsWaiting,
+        "newer": bool(getattr(objNews, "available", "")),
+        "job": {
+            "name": objTask.strName,
+            "detail": objTask.strDetail,
+            "percent": objTask.dblPercent,
+            "cancel": objTask.blnCanCancel,
+        }
+        if objTask
+        else None,
+    }
+
+
+def player_row(objPlayer: Player) -> dict[str, Any]:
+    """One player. The address stays here, because nobody on a website needs it."""
+    return {
+        "id": objPlayer.strUserId,
+        "name": objPlayer.strName,
+        "level": objPlayer.intLevel,
+        "ping": round(objPlayer.dblPing),
+        "buildings": objPlayer.intBuildings,
+    }
+
+
+def event_row(objEvent: Event, objPerson: Person) -> dict[str, Any]:
+    """One line of the event log. What a setting was changed to is only for people who may change settings."""
+    blnShown = objEvent.strKind != Kind.SETTING or objPerson.may("settings")
+    return {
+        "at": objEvent.dblAt,
+        "kind": objEvent.strKind,
+        "level": objEvent.strLevel,
+        "title": objEvent.strTitle,
+        "detail": objEvent.strDetail if blnShown else "",
+        "by": objEvent.strBy,
+    }
+
+
+def state(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
+    """How the server is doing now."""
+    return state_row(objHost.objEngine, objHost.objEngine.objSnapshot)
+
+
+def graph(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[list[float]]:
+    """The last hours: when, processor, memory, players and frames. Never more points than a screen can show."""
+    lstSamples = objHost.objEngine.objMetrics.samples()
+    intStep = max(1, len(lstSamples) // 360)
+    return [
+        [round(objOne.dblAt), round(objOne.dblCpu, 1), objOne.intMemory, objOne.intPlayers, objOne.intFps]
+        for objOne in lstSamples[::-intStep][::-1]
+    ]
+
+
+def act(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
+    """Does one of the things in the list of actions, which knows itself what right each takes."""
+    varWith = dicAsked.get("with")
+    strId = text_of(dicAsked, "action", 40)
+    # Typing commands belongs to a page the host can hide.
+    if strId == "command" and "console" in objHost.options.lstHidden:
+        raise SiteError("The console is turned off on this site.")
+    varResult = actions.perform(objHost.objEngine, objCaller.objPerson, strId, varWith if isinstance(varWith, dict) else {})
+    return {"said": actions.answer(actions.BY_ID[strId], varResult), "job": isinstance(varResult, Task)}
+
+
+def players(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
+    """Who plays now, and who was here before when the app remembers that."""
+    objEngine = objHost.objEngine
+    tupNow = objEngine.objSnapshot.tupPlayers
+    if tupNow is None and actions.ready(objEngine):
+        tupNow = tuple(objEngine.client().players())
+    objLog = objEngine.objFeatures.get("player_log")
+    lstPast = (
+        sorted(objLog.dicVisitors.items(), key=lambda tupOne: tupOne[1].dblLastSeen, reverse=True)[:200] if objLog else []
+    )
+    return {
+        "now": [player_row(objPlayer) for objPlayer in tupNow or ()],
+        "past": [
+            {
+                "id": strId,
+                "name": objOne.strName,
+                "level": objOne.intLevel,
+                "seconds": round(objOne.dblSeconds),
+                "last": objOne.dblLastSeen,
+            }
+            for strId, objOne in lstPast
+        ],
+    }
+
+
+def bans(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[dict[str, Any]]:
+    """Who may not join, and until when."""
+    dicTimed = objHost.objEngine.settings.dicTimedBans
+    return [{"id": strId, "until": dicTimed.get(strId)} for strId in objHost.objEngine.banned()]
+
+
+def ban_id(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Bans somebody who is not online."""
+    strId = "".join(text_of(dicAsked, "id", 80).split())
+    if not strId.replace("_", "").isalnum() or not strId.isascii():
+        raise SiteError("An ID looks like steam_76561198000000000.")
+    dblHours = min(8760.0, max(0.0, number_of(dicAsked, "hours")))
+    strReason, strName = text_of(dicAsked, "reason", 200), text_of(dicAsked, "name", 60)
+    objHost.do(objCaller, lambda: objHost.objEngine.ban_id(strId, strReason, dblHours, strName=strName))
+    return {"said": f"{strName or strId} was banned."}
+
+
+def events(objHost: Host, objCaller: Caller, dicAsked: Asked) -> list[dict[str, Any]]:
+    """The event log, the newest first."""
+    strLook = text_of(dicAsked, "find", 80).casefold()
+    dblBefore = number_of(dicAsked, "before") or 1e15
+    lstFound = []
+    for objEvent in reversed(objHost.objEngine.objHistory.recent()):
+        if objEvent.dblAt >= dblBefore:
+            continue
+        # The search looks at the finished line, so it cannot find out what is not shown.
+        dicRow = event_row(objEvent, objCaller.objPerson)
+        if not strLook or strLook in f"{dicRow['title']}\n{dicRow['detail']}\n{dicRow['by']}".casefold():
+            lstFound.append(dicRow)
+        if len(lstFound) == 200:
+            break
+    return lstFound
+
+
+ROUTES = (
+    Route("GET", "/api/state", state, "view"),
+    Route("GET", "/api/graph", graph, "view", "overview"),
+    # What each action needs is checked by the action itself.
+    Route("POST", "/api/act", act),
+    Route("GET", "/api/players", players, "view", "players"),
+    Route("GET", "/api/bans", bans, "ban", "players"),
+    Route("POST", "/api/bans/add", ban_id, "ban", "players"),
+    Route("GET", "/api/events", events, "events", "events"),
+)

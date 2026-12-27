@@ -123,6 +123,7 @@ PARTS = (
     ("keyring", "MIT", "https://github.com/jaraco/keyring"),
     ("aiohttp", "Apache-2.0", "https://github.com/aio-libs/aiohttp"),
     ("cryptography", "Apache-2.0 or BSD", "https://github.com/pyca/cryptography"),
+    ("Segno by Lars Heuer", "BSD-3-Clause", "https://github.com/heuer/segno"),
     ("Inter by Rasmus Andersson", "OFL-1.1", "https://github.com/rsms/inter"),
     ("Lucide icons", "ISC", "https://github.com/lucide-icons/lucide"),
 )

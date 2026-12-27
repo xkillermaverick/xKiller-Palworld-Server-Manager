@@ -225,6 +225,37 @@ class Form(Group):
         self.add(Line(strTitle, strText, wgtBox, blnStacked=True))
         return txtItem
 
+    def file(self, strTitle: str, strText: str, objTarget: Any, strName: str, strKinds: str) -> QLineEdit:
+        """Adds a file with buttons to choose one and to go without."""
+        wgtBox = QWidget()
+        layMain = QHBoxLayout(wgtBox)
+        layMain.setContentsMargins(0, 0, 0, 0)
+        layMain.setSpacing(8)
+        txtItem = QLineEdit(str(getattr(objTarget, strName)))
+        txtItem.setReadOnly(True)
+        txtItem.setPlaceholderText("None")
+        txtItem.setAccessibleName(strTitle)
+
+        def keep(strFile: str) -> None:
+            """Shows the file and saves it."""
+            txtItem.setText(strFile)
+            btnNone.setVisible(bool(strFile))
+            self._set(objTarget, strName, strFile, None)
+
+        def choose() -> None:
+            """Asks for a file."""
+            strFile, _strKind = QFileDialog.getOpenFileName(self.window(), strTitle, txtItem.text(), strKinds)
+            if strFile:
+                keep(strFile)
+
+        btnNone = button("Remove", lambda: keep(""))
+        btnNone.setVisible(bool(txtItem.text()))
+        layMain.addWidget(txtItem, 1)
+        layMain.addWidget(button("Choose", choose))
+        layMain.addWidget(btnNone)
+        self.add(Line(strTitle, strText, wgtBox, blnStacked=True))
+        return txtItem
+
 
 class Fold(Panel):
     """Something that can be on or off: its switch, and its choices only while it is on."""

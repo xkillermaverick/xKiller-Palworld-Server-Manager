@@ -599,6 +599,9 @@ def to_raw(objSetting: Setting, varValue: object) -> str:
         lstNames = [str(strName) for strName in varValue]  # type: ignore[attr-defined]
         if not lstNames:
             raise SettingError("Choose at least one platform that can join.")
+        # They are written without quotes, so anything but a plain word could change other settings along with this one.
+        if not all(strName.isascii() and strName.isalnum() for strName in lstNames):
+            raise SettingError(f"{objSetting.strLabel} has an unusable value.")
         return "(" + ",".join(lstNames) + ")"
     if objSetting.enmType is Type.LIST:
         lstNames = [str(strName).strip() for strName in varValue if str(strName).strip()]  # type: ignore[attr-defined]

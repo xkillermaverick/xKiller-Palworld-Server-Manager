@@ -1,0 +1,247 @@
+"""The world: its settings, its backups and its mods."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
+
+from ... import catalog, mods, presets
+from ...backup import Backup, list_backups
+from ...catalog import Setting
+from ...events import Kind, Level
+from ..people import SiteError
+from . import Asked, Route, text_of
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from ...layout import ServerLayout
+    from ...worldconfig import WorldConfig
+    from ..host import Caller, Host
+
+# Passwords, and what the app needs to reach the server. A mistake here would lock the app out, so it is left to the app.
+CLOSED = catalog.SECRET_KEYS | {
+    "RESTAPIEnabled",
+    "RESTAPIPort",
+    "RCONEnabled",
+    "RCONPort",
+    "PublicIP",
+    "PublicPort",
+    "BanListURL",
+    "bUseAuth",
+}
+
+
+def _world(objHost: Host) -> WorldConfig:
+    """The settings of the server on this computer."""
+    if objHost.objEngine.objWorld is None:
+        raise SiteError("There is no server on this computer.")
+    return objHost.objEngine.objWorld
+
+
+def _layout(objHost: Host) -> ServerLayout:
+    """The folders of the server on this computer."""
+    if objHost.objEngine.objLayout is None:
+        raise SiteError("There is no server on this computer.")
+    return objHost.objEngine.objLayout
+
+
+# Settings
+
+
+def _known(dicValues: Mapping[str, str]) -> list[Setting]:
+    """Every setting that can be shown, also those of a newer server."""
+    return [objOne for objOne in (*catalog.SETTINGS, *catalog.unknown(dicValues)) if objOne.strKey not in CLOSED]
+
+
+def _shown(objSetting: Setting, strRaw: str) -> Any:
+    """A value in the form a page can show."""
+    varValue = catalog.to_python(objSetting, strRaw)
+    # 1.0 and 0.1 instead of 1.000000 and 0.100000.
+    return round(varValue, 6) if isinstance(varValue, float) else varValue
+
+
+def settings(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
+    """Every world setting with its words, its limits and its value."""
+    objWorld = _world(objHost)
+    dicValues, dicUsual = objWorld.raw(), objWorld.defaults()
+    setWaiting = set(objWorld.pending())
+    dicRows: dict[str, list[dict[str, Any]]] = {strGroup: [] for strGroup, _strTitle in catalog.GROUPS}
+    for objOne in _known(dicValues):
+        strUsual = dicUsual.get(objOne.strKey, objOne.strDefault)
+        dicRows.setdefault(objOne.strGroup, []).append(
+            {
+                "key": objOne.strKey,
+                "type": str(objOne.enmType),
+                "label": objOne.strLabel,
+                "help": objOne.strHelp,
+                "value": _shown(objOne, dicValues.get(objOne.strKey, strUsual)),
+                "usual": _shown(objOne, strUsual),
+                "least": objOne.dblMinimum,
+                "most": objOne.dblMaximum,
+                "unit": objOne.strUnit,
+                "choices": objOne.tupChoices or None,
+                "waiting": objOne.strKey in setWaiting,
+            }
+        )
+    return {
+        "groups": [
+            {"id": strGroup, "title": strTitle, "settings": dicRows[strGroup]}
+            for strGroup, strTitle in catalog.GROUPS
+            if dicRows[strGroup]
+        ],
+        "platforms": catalog.PLATFORMS,
+    }
+
+
+def change_settings(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Changes settings. Every value is checked before the first one is written."""
+    varValues = dicAsked.get("values")
+    if not isinstance(varValues, dict) or not varValues or len(varValues) > 300:
+        raise SiteError("Nothing was changed.")
+    dicKnown = {objOne.strKey: objOne for objOne in _known(_world(objHost).raw())}
+    dicChanges: dict[str, str] = {}
+    for strKey, varValue in varValues.items():
+        objSetting = dicKnown.get(strKey)
+        if objSetting is None:
+            raise SiteError(f"{str(strKey)[:60]} cannot be changed here.")
+        if isinstance(varValue, dict) or len(str(varValue)) > 20000:
+            raise SiteError(f"{objSetting.strLabel} has a value that cannot be used.")
+        try:
+            dicChanges[strKey] = catalog.to_raw(objSetting, varValue)
+        except TypeError as excError:
+            raise SiteError(f"{objSetting.strLabel} has a value that cannot be used.") from excError
+    blnNow = objHost.do(objCaller, lambda: objHost.objEngine.change_world_settings(dicChanges))
+    return {"said": "Saved." if blnNow else "Saved. It counts after the next restart."}
+
+
+def sets(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[dict[str, str]]:
+    """The presets of the app and the ones saved here."""
+    lstAll = [*presets.BUILT_IN, *presets.saved(objHost.objEngine.objPaths.presets)]
+    return [{"name": objOne.strName, "help": objOne.strHelp} for objOne in lstAll]
+
+
+# Backups
+
+
+def _backup(objHost: Host, strName: str) -> Backup:
+    """One backup by its file name. Only names from the list itself count."""
+    for objBackup in list_backups(objHost.objEngine.backup_folder):
+        if objBackup.pthLocation.name == strName:
+            return objBackup
+    raise SiteError("That backup is not there any more.")
+
+
+def backups(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[dict[str, Any]]:
+    """Every backup, the newest first."""
+    return [
+        {"id": objOne.pthLocation.name, "at": objOne.dblMadeAt, "why": objOne.label, "size": objOne.intSize}
+        for objOne in list_backups(objHost.objEngine.backup_folder)
+    ]
+
+
+def restore(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Puts a backup back. The world as it is now is backed up first."""
+    objBackup = _backup(objHost, text_of(dicAsked, "id"))
+    objHost.do(objCaller, lambda: objHost.objEngine.restore(objBackup))
+    return {"said": "The backup is being put back."}
+
+
+def backup_file(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Path:
+    """A backup to keep somewhere else."""
+    objBackup = _backup(objHost, text_of(dicAsked, "id"))
+    objHost.note(objCaller, "A backup was downloaded", objBackup.pthLocation.name, Kind.NOTE)
+    return objBackup.pthLocation
+
+
+# Mods
+
+
+def _mod(objHost: Host, dicAsked: Asked) -> mods.Mod:
+    """One mod from the list."""
+    strId = text_of(dicAsked, "id")
+    for objMod in mods.list_mods(_layout(objHost)):
+        if _mod_id(objHost, objMod) == strId:
+            return objMod
+    raise SiteError("That mod is not there any more.")
+
+
+def _mod_id(objHost: Host, objMod: mods.Mod) -> str:
+    """Points at a mod without giving away where the server is."""
+    pthRoot = _layout(objHost).pthRoot
+    pthPlace = objMod.pthLocation
+    return pthPlace.relative_to(pthRoot).as_posix() if pthPlace.is_relative_to(pthRoot) else pthPlace.name
+
+
+def list_mods(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
+    """Every mod that is installed."""
+    objLayout = _layout(objHost)
+    return {
+        "allowed": mods.mods_allowed(objLayout),
+        "mods": [
+            {
+                "id": _mod_id(objHost, objMod),
+                "name": objMod.strName,
+                "kind": objMod.strKind,
+                "version": objMod.strVersion,
+                "author": objMod.strAuthor,
+                "on": objMod.blnEnabled,
+                "switch": objMod.can_switch,
+                "fixed": objMod.strKind in ("Mod loader", "Anti-cheat"),
+                "ready": objMod.blnServerReady,
+            }
+            for objMod in mods.list_mods(objLayout)
+        ],
+    }
+
+
+def switch_mod(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Turns a mod on or off, or all of them when none is named."""
+    blnOn = dicAsked.get("on") is True
+    objLayout = _layout(objHost)
+    if not text_of(dicAsked, "id"):
+        mods.set_mods_allowed(objLayout, blnOn)
+        objHost.note(objCaller, f"Mods were turned {'on' if blnOn else 'off'}", strKind=Kind.SETTING)
+        return {"said": "Saved. It counts after the next restart."}
+    objMod = _mod(objHost, dicAsked)
+    if not objMod.can_switch:
+        raise SiteError("The game cannot switch this one.")
+    mods.set_enabled(objLayout, objMod.strPackage, blnOn)
+    objHost.note(objCaller, f"{objMod.strName} was turned {'on' if blnOn else 'off'}", strKind=Kind.SETTING)
+    return {"said": "Saved. It counts after the next restart."}
+
+
+def remove_mod(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Takes a mod out."""
+    objMod = _mod(objHost, dicAsked)
+    if objHost.objEngine.objSnapshot.running:
+        raise SiteError("Stop the server first. It is using its mods.")
+    mods.remove(_layout(objHost), objMod)
+    objHost.note(objCaller, f"{objMod.strName} was removed", strKind=Kind.NOTE)
+    return {"said": f"{objMod.strName} was removed."}
+
+
+def take_mod(objHost: Host, objCaller: Caller, pthFile: Path) -> dict[str, str]:
+    """Puts an uploaded mod in the server. The scanner looked at it before."""
+    lstAdded = mods.add_file(_layout(objHost), pthFile)
+    strNames = ", ".join(lstAdded)
+    objHost.do(
+        objCaller,
+        lambda: objHost.objEngine.announce_event(
+            Kind.NOTE, f"Added {strNames}", "It loads at the next restart.", Level.GOOD
+        ),
+    )
+    return {"said": f"Added {strNames}. It loads at the next restart."}
+
+
+ROUTES = (
+    Route("GET", "/api/settings", settings, "settings", "world"),
+    Route("POST", "/api/settings", change_settings, "settings", "world"),
+    Route("GET", "/api/presets", sets, "settings", "world"),
+    Route("GET", "/api/backups", backups, "save", "backups"),
+    Route("POST", "/api/backups/restore", restore, "world", "backups", blnProof=True),
+    Route("GET", "/api/backups/file", backup_file, "world", "backups"),
+    Route("GET", "/api/mods", list_mods, "mods", "mods"),
+    Route("POST", "/api/mods/switch", switch_mod, "mods", "mods"),
+    Route("POST", "/api/mods/remove", remove_mod, "mods", "mods"),
+)

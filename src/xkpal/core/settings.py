@@ -370,6 +370,53 @@ class RemoteSettings:
 
 
 @dataclass(slots=True)
+class SiteSettings:
+    """The app's own website, for a browser or a phone. The accounts are in a file of their own."""
+
+    intPort: int = 8480
+    # Who can reach it: this computer ("here"), this network ("home") or anybody with the address ("everywhere").
+    strReach: str = "home"
+    blnSecure: bool = True
+    # A certificate of your own. Without one the app makes one, and the browser asks once.
+    strCertificate: str = ""
+    strCertificateKey: str = ""
+    # Names the site is reached under, such as palworld.example.com, and programs that pass visitors on to it.
+    lstNames: list[str] = field(default_factory=list)
+    lstProxies: list[str] = field(default_factory=list)
+    # What it looks like. Empty means the same as the app.
+    strTitle: str = ""
+    strWelcome: str = ""
+    strAccent: str = ""
+    strPicture: str = ""
+    # Pages nobody gets to see, whatever they may do.
+    lstHidden: list[str] = field(default_factory=list)
+    # Shows if the server is up and how many people play, without signing in.
+    blnPublic: bool = False
+    intStayDays: int = 14
+    intIdleHours: int = 48
+    strTwoStep: str = "offered"
+    # Protection against attackers.
+    blnShield: bool = True
+    intTries: int = 5
+    intBlockMinutes: int = 15
+    intPerMinute: int = 300
+    blnTraps: bool = True
+    lstOnly: list[str] = field(default_factory=list)
+    lstRefused: list[str] = field(default_factory=list)
+    # Two letters for each country. They come from the program that passes visitors on, such as Cloudflare.
+    lstCountries: list[str] = field(default_factory=list)
+    blnOnlyCountries: bool = False
+    # The one folder whose files can be reached. Without a folder, or with all three off, there are no files at all.
+    strFolder: str = ""
+    blnLook: bool = False
+    blnUpload: bool = False
+    blnRemove: bool = False
+    intFileMb: int = 512
+    blnPrograms: bool = False
+    intBinDays: int = 30
+
+
+@dataclass(slots=True)
 class UseSettings:
     """Whether the app is used for fun or for a business. It never leaves this computer."""
 
@@ -426,6 +473,7 @@ class AppSettings:
     dicThemes: dict[str, str] = field(default_factory=dict)
     dicTimedBans: dict[str, float] = field(default_factory=dict)
     objRemote: RemoteSettings = field(default_factory=RemoteSettings)
+    objSite: SiteSettings = field(default_factory=SiteSettings)
     objUse: UseSettings = field(default_factory=UseSettings)
     objInterface: InterfaceSettings = field(default_factory=InterfaceSettings)
 
@@ -459,6 +507,14 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (TransferSettings, "intKbPerSecond"): (0, 1024 * 1024),
     (EmailSettings, "intPort"): (1, 65535),
     (RemoteSettings, "intWarnMinutes"): (0, 60),
+    (SiteSettings, "intPort"): (1, 65535),
+    (SiteSettings, "intStayDays"): (1, 90),
+    (SiteSettings, "intIdleHours"): (1, 720),
+    (SiteSettings, "intTries"): (3, 50),
+    (SiteSettings, "intBlockMinutes"): (1, 1440),
+    (SiteSettings, "intPerMinute"): (60, 10000),
+    (SiteSettings, "intFileMb"): (1, 20480),
+    (SiteSettings, "intBinDays"): (1, 365),
     (InterfaceSettings, "intScale"): (70, 200),
 }
 
@@ -469,6 +525,8 @@ CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
     (RestartSettings, "strMode"): ("daily", "interval"),
     (BackupSettings, "strKeep"): ("spread", "count"),
     (EmailSettings, "strSecurity"): ("starttls", "tls", "none"),
+    (SiteSettings, "strReach"): ("here", "home", "everywhere"),
+    (SiteSettings, "strTwoStep"): ("offered", "needed"),
     (UseSettings, "strUse"): ("personal", "business"),
     (InterfaceSettings, "strTheme"): ("dark", "light", "system"),
 }

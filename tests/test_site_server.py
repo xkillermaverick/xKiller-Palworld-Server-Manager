@@ -1,0 +1,554 @@
+"""The control site as a browser meets it: signing in, rights, files, uploads, news and everything it refuses."""
+
+from __future__ import annotations
+
+import contextlib
+import http.client
+import io
+import json
+import time
+import zipfile
+from collections.abc import Iterator
+from http.cookies import SimpleCookie
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote, urlencode
+
+import pytest
+
+from conftest import Bench, free_port, until
+from xkpal.core import access
+from xkpal.core.download import HeldBack
+from xkpal.core.events import Kind
+from xkpal.core.site import codes, server
+from xkpal.core.site.people import SiteError
+
+PASSWORD = "seven quiet lamps"
+
+
+class Browser:
+    """A small browser: it keeps cookies and sends what our page sends."""
+
+    def __init__(self, objServer: server.Server) -> None:
+        """Nobody is signed in."""
+        self.objServer = objServer
+        self.dicCookies: dict[str, str] = {}
+        self.dicHeaders: dict[str, str] = {}
+
+    def ask(self, strWay: str, strPath: str, varBody: Any = None, **dicMore: str) -> tuple[int, Any]:
+        """Asks for something. Gives the status, and the answer as JSON or bytes."""
+        objAnswer = self.whole(strWay, strPath, varBody, **dicMore)
+        bytSaid = objAnswer.read()
+        blnJson = "json" in (objAnswer.headers.get("Content-Type") or "")
+        return objAnswer.status, json.loads(bytSaid) if blnJson else bytSaid
+
+    def whole(self, strWay: str, strPath: str, varBody: Any = None, **dicMore: str) -> http.client.HTTPResponse:
+        """Asks for something and gives the whole answer."""
+        strHost = f"localhost:{self.objServer.intPort}"
+        dicHeaders = {"Host": strHost, "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Firefox/150.0"}
+        if strWay != "GET":
+            dicHeaders |= {"Origin": f"http://{strHost}", server.MARK: "1", "Sec-Fetch-Site": "same-origin"}
+        if self.dicCookies:
+            dicHeaders["Cookie"] = "; ".join(f"{strName}={strValue}" for strName, strValue in self.dicCookies.items())
+        bytBody = varBody
+        if isinstance(varBody, dict):
+            bytBody, dicHeaders["Content-Type"] = json.dumps(varBody).encode(), "application/json"
+        dicHeaders |= self.dicHeaders | {strName.replace("_", "-"): strValue for strName, strValue in dicMore.items()}
+        objLink = http.client.HTTPConnection("127.0.0.1", self.objServer.intPort, timeout=20)
+        objLink.request(
+            strWay, strPath, bytBody, {strName: strValue for strName, strValue in dicHeaders.items() if strValue}
+        )
+        objAnswer = objLink.getresponse()
+        for strLine in objAnswer.headers.get_all("Set-Cookie") or []:
+            for strName, objPart in SimpleCookie(strLine).items():
+                self.dicCookies[strName] = objPart.value
+        return objAnswer
+
+    def sign_in(self, strName: str, strPassword: str = PASSWORD, strCode: str = "") -> tuple[int, Any]:
+        """Signs in."""
+        return self.ask("POST", "/api/sign-in", {"name": strName, "password": strPassword, "code": strCode})
+
+
+class Open:
+    """An open site with one account for every permission list."""
+
+    def __init__(self, objBench: Bench, pthFolder: Path) -> None:
+        """Turns the feature on."""
+        self.objBench, self.objEngine = objBench, objBench.objEngine
+        self.pthFiles = pthFolder / "shared"
+        self.pthFiles.mkdir()
+        objOptions = self.objEngine.settings.objSite
+        objOptions.intPort, objOptions.strReach, objOptions.blnSecure = free_port(), "here", False
+        objOptions.strFolder = str(self.pthFiles)
+        objOptions.blnLook = objOptions.blnUpload = objOptions.blnRemove = True
+        objOptions.intPerMinute = 5000
+        objBench.enable("site")
+        until(lambda: self.part and self.server and self.server.open and self.server.intPort)
+        for objRole in access.BUILT_IN:
+            self.host.objPeople.add(f"The {objRole.strId}", objRole.strId, PASSWORD)
+
+    @property
+    def part(self):
+        """The running feature."""
+        return self.objEngine.objFeatures.get("site")
+
+    @property
+    def host(self):
+        """The site without its web part."""
+        return self.part.objHost
+
+    @property
+    def server(self) -> server.Server:
+        """The web part."""
+        return self.part.objServer
+
+    def browser(self, strRole: str = "") -> Browser:
+        """A browser, signed in with one of the lists when one is named."""
+        objBrowser = Browser(self.server)
+        if strRole:
+            assert objBrowser.sign_in(f"The {strRole}")[0] == 200
+        return objBrowser
+
+
+@pytest.fixture
+def opened(bench: Bench, tmp_path: Path) -> Iterator[Open]:
+    """An open control site."""
+    yield Open(bench, tmp_path)
+
+
+def test_a_visitor_learns_next_to_nothing(opened: Open) -> None:
+    """Before signing in there is only the name of the site, and nothing else answers."""
+    objBrowser = opened.browser()
+    intStatus, dicSaid = objBrowser.ask("GET", "/api/hello")
+    assert intStatus == 200
+    assert set(dicSaid) == {"title", "welcome", "accent", "picture", "signed", "empty"}
+    assert not dicSaid["signed"]
+    for objRoute in server.routes():
+        intStatus, dicSaid = objBrowser.ask(objRoute.strWay, objRoute.strPath, {} if objRoute.strWay == "POST" else None)
+        assert intStatus == 401, objRoute.strPath
+    assert objBrowser.ask("GET", "/api/live")[0] == 401
+    assert objBrowser.ask("PUT", "/api/files/upload?name=a.txt", b"x")[0] == 401
+    assert objBrowser.ask("GET", "/api/nothing")[0] == 404
+
+
+def test_signing_in_and_out(opened: Open) -> None:
+    """The cookie cannot be read by a page, a wrong password says nothing, and signing out counts at once."""
+    objBrowser = opened.browser()
+    assert objBrowser.sign_in("The owner", "something else")[0] == 403
+    assert objBrowser.sign_in("Nobody at all")[1] == objBrowser.sign_in("The owner", "something else")[1]
+    objAnswer = objBrowser.whole("POST", "/api/sign-in", {"name": "the OWNER", "password": PASSWORD})
+    strCookie = (objAnswer.headers.get_all("Set-Cookie") or [""])[0]
+    assert "HttpOnly" in strCookie
+    assert "SameSite=Strict" in strCookie
+    intStatus, dicMe = objBrowser.ask("GET", "/api/me")
+    assert intStatus == 200
+    assert dicMe["name"] == "The owner"
+    assert dicMe["pages"] == ["overview", "players", "console", "world", "backups", "mods", "files", "events", "people"]
+    lstVisits = objBrowser.ask("GET", "/api/me/visits")[1]
+    assert [dicOne["browser"] for dicOne in lstVisits] == ["Firefox on Windows"]
+    dicKept = dict(objBrowser.dicCookies)
+    assert objBrowser.ask("POST", "/api/sign-out", {})[0] == 200
+    objBrowser.dicCookies = dicKept
+    assert objBrowser.ask("GET", "/api/me")[0] == 401
+
+
+def test_two_steps(opened: Open) -> None:
+    """With two-step sign-in the password alone is not enough, and a code works once."""
+    objBrowser = opened.browser("admin")
+    strKey = objBrowser.ask("POST", "/api/me/two-step/begin", {})[1]["key"]
+    strCode = codes.code_at(strKey, int(time.time() // 30))
+    intStatus, dicSaid = objBrowser.ask("POST", "/api/me/two-step/confirm", {"code": strCode})
+    assert intStatus == 200
+    objSecond = opened.browser()
+    assert objSecond.sign_in("The admin") == (200, {"code": True})
+    assert objSecond.ask("GET", "/api/me")[0] == 401
+    assert objSecond.sign_in("The admin", strCode=strCode)[0] == 403
+    assert objSecond.sign_in("The admin", strCode=dicSaid["spares"][0])[0] == 200
+    assert objSecond.ask("GET", "/api/me")[1]["spares"] == len(dicSaid["spares"]) - 1
+
+
+def test_two_steps_can_be_demanded(opened: Open) -> None:
+    """When the site needs it, only one's own account works until it is on."""
+    opened.objEngine.settings.objSite.strTwoStep = "needed"
+    objBrowser = opened.browser("owner")
+    assert objBrowser.ask("GET", "/api/me")[1]["needs_two_step"]
+    assert objBrowser.ask("GET", "/api/state")[0] == 403
+    assert objBrowser.ask("GET", "/api/me/visits")[0] == 200
+
+
+def test_an_invitation(opened: Open) -> None:
+    """The link works once, and gives the account it was made for."""
+    objOwner = opened.browser("owner")
+    intStatus, dicSaid = objOwner.ask("POST", "/api/people/add", {"name": "Nova", "role": "moderator"})
+    assert intStatus == 200
+    objNew = opened.browser()
+    assert objNew.ask("POST", "/api/invitation", {"invite": dicSaid["invite"]})[1] == {"name": "Nova"}
+    assert objNew.ask("POST", "/api/accept", {"invite": dicSaid["invite"], "password": "short"})[0] == 400
+    assert objNew.ask("POST", "/api/accept", {"invite": dicSaid["invite"], "password": PASSWORD})[0] == 200
+    assert objNew.ask("GET", "/api/me")[1]["name"] == "Nova"
+    assert opened.browser().ask("POST", "/api/accept", {"invite": dicSaid["invite"], "password": PASSWORD})[0] == 400
+
+
+def test_every_route_asks_for_its_right(opened: Open) -> None:
+    """Whoever lacks the right is refused, on every route there is, before anything else is looked at."""
+    for objRole in access.BUILT_IN:
+        objBrowser = opened.browser(objRole.strId)
+        setRights = access.rights(objRole.strId, [])
+        for objRoute in server.routes():
+            if objRoute.strRight and objRoute.strRight not in setRights:
+                varBody = {} if objRoute.strWay == "POST" else None
+                assert objBrowser.ask(objRoute.strWay, objRoute.strPath, varBody)[0] == 403, objRoute.strPath
+        for strPath, strRight in (("/api/files/upload?name=a.txt", "files_add"), ("/api/mods/upload?name=a.pak", "mods")):
+            if strRight not in setRights:
+                assert objBrowser.ask("PUT", strPath, b"x")[0] == 403
+
+
+def test_a_right_that_was_taken_away_is_gone_at_once(opened: Open) -> None:
+    """Nobody has to sign in again for it."""
+    objBrowser = opened.browser("admin")
+    assert objBrowser.ask("GET", "/api/mods")[0] == 200
+    objMember = next(objOne for objOne in opened.host.objPeople.everyone() if objOne.strName == "The admin")
+    opened.host.objPeople.set_role(objMember.strId, "viewer")
+    assert objBrowser.ask("GET", "/api/mods")[0] == 403
+    opened.host.objPeople.stop(objMember.strId, True)
+    assert objBrowser.ask("GET", "/api/me")[0] == 401
+
+
+def test_nobody_rises_above_their_own_rights(opened: Open) -> None:
+    """Somebody who may manage people cannot make an owner, change one, or change themselves."""
+    objSettings = opened.objEngine.settings.objAccess
+    objSettings.lstRoles.append(access.Role("host", "Host", ["view", "people", "kick"]))
+    opened.host.objPeople.add("The host", "host", PASSWORD)
+    objBrowser = opened.browser("host")
+    dicPeople = {dicOne["name"]: dicOne for dicOne in objBrowser.ask("GET", "/api/people")[1]["people"]}
+    assert not dicPeople["The owner"]["mine"]
+    assert objBrowser.ask("POST", "/api/people/add", {"name": "Friend", "role": "owner"})[0] == 400
+    assert objBrowser.ask("POST", "/api/people/add", {"name": "Friend", "role": "viewer"})[0] == 200
+    for strName in ("The owner", "The host"):
+        for strPath in ("role", "stop", "remove", "invite"):
+            dicAsked = {"id": dicPeople[strName]["id"], "role": "viewer", "stopped": True}
+            assert objBrowser.ask("POST", f"/api/people/{strPath}", dicAsked)[0] == 400
+    assert objBrowser.ask("POST", "/api/people/role", {"id": dicPeople["The viewer"]["id"], "role": "host"})[0] == 200
+
+
+def test_important_things_need_the_password_again(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Some time after signing in, the password has to be typed once more."""
+    objBrowser = opened.browser("owner")
+    monkeypatch.setattr("xkpal.core.site.host.PROVED_FOR", 0.0)
+    intStatus, dicSaid = objBrowser.ask("POST", "/api/files/empty", {})
+    assert (intStatus, dicSaid["prove"]) == (401, True)
+    assert objBrowser.ask("POST", "/api/prove", {"password": "not this"})[0] == 403
+    monkeypatch.setattr("xkpal.core.site.host.PROVED_FOR", 600.0)
+    assert objBrowser.ask("POST", "/api/prove", {"password": PASSWORD})[0] == 200
+    assert objBrowser.ask("POST", "/api/files/empty", {})[0] == 200
+
+
+def test_other_sites_cannot_use_a_signed_in_browser(opened: Open) -> None:
+    """A page of somebody else can neither change something nor pretend to be this site."""
+    objBrowser = opened.browser("owner")
+    dicAsked = {"place": "", "name": "made"}
+    assert objBrowser.ask("POST", "/api/files/folder", dicAsked, Origin="https://evil.example")[0] == 403
+    assert objBrowser.ask("POST", "/api/files/folder", dicAsked, X_Palworld_Site="")[0] == 403
+    assert objBrowser.ask("POST", "/api/files/folder", dicAsked, Sec_Fetch_Site="cross-site")[0] == 403
+    assert objBrowser.ask("POST", "/api/files/folder", b"place=&name=made", Content_Type="text/plain")[0] == 400
+    assert objBrowser.ask("GET", "/api/me", Host="evil.example")[0] == 421
+    assert not (opened.pthFiles / "made").exists()
+    assert objBrowser.ask("POST", "/api/files/folder", dicAsked)[0] == 200
+    assert (opened.pthFiles / "made").is_dir()
+
+
+def test_what_every_answer_forbids(opened: Open) -> None:
+    """No page of somebody else can show this one, and only its own files run."""
+    objAnswer = opened.browser().whole("GET", "/api/hello")
+    strRules = objAnswer.headers["Content-Security-Policy"]
+    assert "default-src 'none'" in strRules
+    assert "frame-ancestors 'none'" in strRules
+    assert "unsafe" not in strRules
+    assert objAnswer.headers["X-Content-Type-Options"] == "nosniff"
+    assert objAnswer.headers["X-Frame-Options"] == "DENY"
+    assert objAnswer.headers["Cache-Control"] == "no-store"
+    assert "aiohttp" not in objAnswer.headers["Server"].lower()
+
+
+def test_a_program_in_between_has_to_be_trusted(opened: Open) -> None:
+    """Behind a proxy the real address counts, but only when the user said that the proxy may say it."""
+    objBrowser = opened.browser()
+    assert objBrowser.ask("GET", "/api/hello", X_Forwarded_For="203.0.113.7")[0] == 403
+    opened.objEngine.settings.objSite.lstProxies = ["127.0.0.1"]
+    opened.objEngine.settings.objSite.strReach = "everywhere"
+    opened.objEngine.objFeatures.sync()
+    until(lambda: opened.server.open and opened.server.intPort)
+    objBrowser = opened.browser()
+    # The visitor made the first one up. Only what the proxy itself added at the end is true.
+    objBrowser.dicHeaders = {"X-Forwarded-For": "10.0.0.1, 203.0.113.7", "X-Forwarded-Proto": "https"}
+    assert objBrowser.sign_in("The viewer")[0] == 200
+    assert "__Host-visit" in objBrowser.dicCookies
+    assert objBrowser.ask("GET", "/api/me/visits")[1][0]["address"] == "203.0.113.7"
+
+
+def test_guessing_ends_in_a_block(opened: Open) -> None:
+    """Whoever keeps guessing is kept out, while the owner on this computer still gets in."""
+    opened.objEngine.settings.objSite.lstProxies = ["127.0.0.1"]
+    opened.objEngine.settings.objSite.strReach = "everywhere"
+    opened.objEngine.objFeatures.sync()
+    until(lambda: opened.server.open and opened.server.intPort)
+    objStranger = opened.browser()
+    objStranger.dicHeaders = {"X-Forwarded-For": "203.0.113.50"}
+    lstStatus = [objStranger.sign_in(f"Guess {intTry}", "wrong wrong wrong")[0] for intTry in range(12)]
+    assert lstStatus[0] == 403
+    assert lstStatus[-1] in (403, 429)
+    assert objStranger.ask("GET", "/api/hello")[0] in (403, 429)
+    assert any("203.0.113.50" in objBlock.strNetwork for objBlock in opened.host.objShield.blocks())
+    assert opened.browser("owner").ask("GET", "/api/blocks")[1]
+
+
+def test_files(opened: Open) -> None:
+    """Uploading, reading, renaming, removing and putting back, all inside the one folder."""
+    objBrowser = opened.browser("owner")
+    strWhere = "/api/files/upload?" + urlencode({"place": "", "name": "notes ü.txt"})
+    assert objBrowser.ask("PUT", strWhere, b"first")[0] == 200
+    assert (opened.pthFiles / "notes ü.txt").read_bytes() == b"first"
+    assert objBrowser.ask("PUT", strWhere, b"second")[0] == 200
+    objAnswer = objBrowser.whole("GET", "/api/files/file?place=" + quote("notes ü.txt"))
+    assert objAnswer.read() == b"second"
+    assert objAnswer.headers["Content-Disposition"].startswith("attachment")
+    assert "notes%20%C3%BC.txt" in objAnswer.headers["Content-Disposition"]
+    assert objAnswer.headers["Content-Type"] == "application/octet-stream"
+    assert objBrowser.ask("POST", "/api/files/rename", {"place": "notes ü.txt", "name": "plan.txt"})[0] == 200
+    assert objBrowser.ask("POST", "/api/files/remove", {"place": "plan.txt"})[0] == 200
+    assert objBrowser.ask("GET", "/api/files?place=")[1] == []
+    lstThrown = objBrowser.ask("GET", "/api/files/bin")[1]
+    assert {dicOne["place"] for dicOne in lstThrown} == {"notes ü.txt", "plan.txt"}
+    strId = next(dicOne["id"] for dicOne in lstThrown if dicOne["place"] == "plan.txt")
+    assert objBrowser.ask("POST", "/api/files/back", {"id": strId})[0] == 200
+    assert (opened.pthFiles / "plan.txt").read_bytes() == b"second"
+
+
+@pytest.mark.parametrize(
+    "strPlace", ["../data/settings.json", "/etc/passwd", "a/../../data", "C:\\Windows\\win.ini", "..\\x", "\0"]
+)
+def test_nothing_outside_the_folder(opened: Open, strPlace: str) -> None:
+    """No way of writing a path leads out."""
+    objBrowser = opened.browser("owner")
+    assert objBrowser.ask("GET", "/api/files/file?place=" + quote(strPlace))[0] in (400, 404)
+    assert objBrowser.ask("GET", "/api/files?place=" + quote(strPlace))[0] in (400, 404)
+    assert objBrowser.ask("POST", "/api/files/remove", {"place": strPlace})[0] == 400
+    assert objBrowser.ask("PUT", "/api/files/upload?" + urlencode({"place": strPlace, "name": "x.txt"}), b"x")[0] == 400
+
+
+def test_an_upload_the_scanner_refuses(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It never reaches the folder, and nothing of it is left behind."""
+
+    def refuse(_objArrival: object) -> None:
+        """Finds something."""
+        raise HeldBack("This file looks dangerous.")
+
+    monkeypatch.setattr(opened.objEngine.objTransfers, "inspect", refuse)
+    objBrowser = opened.browser("owner")
+    assert objBrowser.ask("PUT", "/api/files/upload?name=bad.txt", b"x" * 5000)[0] == 400
+    assert not list(opened.pthFiles.iterdir())
+    assert not list(opened.host.pthArriving.iterdir())
+
+
+def test_the_switches_count_for_owners_too(opened: Open) -> None:
+    """What is turned off in the app is off for everybody."""
+    objOptions, objBrowser = opened.objEngine.settings.objSite, opened.browser("owner")
+    objOptions.blnUpload = False
+    assert objBrowser.ask("PUT", "/api/files/upload?name=a.txt", b"x")[0] == 403
+    objOptions.blnRemove = False
+    assert objBrowser.ask("POST", "/api/files/remove", {"place": "a.txt"})[0] == 403
+    objOptions.lstHidden = ["events"]
+    assert objBrowser.ask("GET", "/api/events")[0] == 403
+    assert "events" not in objBrowser.ask("GET", "/api/me")[1]["pages"]
+
+
+def test_world_settings(opened: Open) -> None:
+    """Settings can be read and changed, but passwords never leave and never change here."""
+    objBrowser = opened.browser("owner")
+    intStatus, dicSaid = objBrowser.ask("GET", "/api/settings")
+    assert intStatus == 200
+    dicRows = {dicOne["key"]: dicOne for dicGroup in dicSaid["groups"] for dicOne in dicGroup["settings"]}
+    assert "ExpRate" in dicRows
+    assert not {"AdminPassword", "ServerPassword", "RESTAPIPort", "RCONPort"} & set(dicRows)
+    assert objBrowser.ask("POST", "/api/settings", {"values": {"AdminPassword": "mine"}})[0] == 400
+    # A value cannot carry another setting along with it.
+    dicSneaky = {"CrossplayPlatforms": ['Steam),AdminPassword="mine",Other=(Xbox']}
+    assert objBrowser.ask("POST", "/api/settings", {"values": dicSneaky})[0] == 409
+    assert "mine" not in str(opened.objEngine.objWorld.raw())
+    assert objBrowser.ask("POST", "/api/settings", {"values": {"ExpRate": 3.5}})[0] == 200
+    assert float(opened.objEngine.objWorld.raw()["ExpRate"]) == 3.5
+
+
+def test_mods(opened: Open) -> None:
+    """A mod can be uploaded, and shows up in the list without saying where the server is."""
+    objBrowser, filZip = opened.browser("owner"), io.BytesIO()
+    with zipfile.ZipFile(filZip, "w") as objZip:
+        objZip.writestr("MyMod.pak", b"pak")
+    intStatus, dicSaid = objBrowser.ask("PUT", "/api/mods/upload?name=MyMod.zip", filZip.getvalue())
+    assert intStatus == 200, dicSaid
+    dicMods = objBrowser.ask("GET", "/api/mods")[1]
+    dicMine = next(dicOne for dicOne in dicMods["mods"] if dicOne["name"] == "MyMod")
+    assert str(opened.objBench.pthRoot) not in json.dumps(dicMods)
+    assert objBrowser.ask("POST", "/api/mods/remove", {"id": dicMine["id"]})[0] == 200
+    assert not [dicOne for dicOne in objBrowser.ask("GET", "/api/mods")[1]["mods"] if dicOne["name"] == "MyMod"]
+    assert not list(opened.host.pthArriving.iterdir())
+
+
+def test_backups(opened: Open) -> None:
+    """A backup can be made, listed and downloaded."""
+    opened.objBench.up()
+    objBrowser = opened.browser("owner")
+    assert objBrowser.ask("POST", "/api/act", {"action": "backup"})[0] == 200
+    until(lambda: objBrowser.ask("GET", "/api/backups")[1])
+    strId = objBrowser.ask("GET", "/api/backups")[1][0]["id"]
+    assert objBrowser.ask("GET", "/api/backups/file?id=" + quote(strId))[1][:2] == b"PK"
+    assert objBrowser.ask("GET", "/api/backups/file?id=../../settings.json")[0] == 400
+
+
+def test_news(opened: Open) -> None:
+    """A page that is open hears how the server does, who plays and what happens, each only what it may see."""
+    opened.objBench.up()
+    objAnswer = opened.browser("viewer").whole("GET", "/api/live?log=1")
+    assert objAnswer.headers["Content-Type"] == "text/event-stream"
+    setKinds: set[str] = set()
+    dicFirst: dict[str, Any] = {}
+    dblEnd = time.monotonic() + 20
+    while not {"state", "players"} <= setKinds and time.monotonic() < dblEnd:
+        strLine = objAnswer.readline().decode().strip()
+        if strLine.startswith("event:"):
+            strKind = strLine[7:]
+            setKinds.add(strKind)
+            dicFirst.setdefault(strKind, json.loads(objAnswer.readline().decode()[6:]))
+    assert "Maverick" in json.dumps(dicFirst["players"])
+    # A viewer sees neither addresses nor the log.
+    assert "203.0.113.9" not in json.dumps(dicFirst)
+    assert "log" not in setKinds
+
+
+def test_what_the_first_page_offers(opened: Open) -> None:
+    """A countdown can be cancelled, a planned restart can be moved, and an update needs its own right."""
+    opened.objBench.enable("scheduled_restart")
+    opened.objBench.up()
+    objOwner, objHelper = opened.browser("owner"), opened.browser("moderator")
+    until(lambda: objOwner.ask("GET", "/api/state")[1]["restart"])
+    dblBefore = objOwner.ask("GET", "/api/state")[1]["restart"]
+    assert objOwner.ask("POST", "/api/act", {"action": "later", "with": {"minutes": 60}})[0] == 200
+    until(lambda: objOwner.ask("GET", "/api/state")[1]["restart"] - dblBefore == 3600)
+    assert objHelper.ask("POST", "/api/act", {"action": "update", "with": {"minutes": 5}})[0] == 403
+    assert objOwner.ask("POST", "/api/act", {"action": "stop", "with": {"minutes": 5}})[0] == 200
+    until(lambda: (objOwner.ask("GET", "/api/state")[1]["job"] or {}).get("cancel"))
+    assert objOwner.ask("POST", "/api/act", {"action": "cancel"})[1]["said"] == "Cancelled."
+    until(lambda: not objOwner.ask("GET", "/api/state")[1]["job"])
+    assert objOwner.ask("GET", "/api/state")[1]["running"]
+
+
+def test_the_door_turns_a_crowd_away(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
+    """One address only gets so many connections."""
+    monkeypatch.setattr(server, "MOST_EACH", 3)
+    lstLinks = []
+    for _intNumber in range(6):
+        objLink = http.client.HTTPConnection("127.0.0.1", opened.server.intPort, timeout=5)
+        objLink.connect()
+        lstLinks.append(objLink)
+    until(lambda: sum(opened.server.dicConnections.values()) <= 3)
+    for objLink in lstLinks:
+        objLink.close()
+
+
+def test_somebody_who_says_nothing_is_cut_off(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Half a question holds nothing up."""
+    monkeypatch.setattr(server, "PATIENCE", 0.3)
+    objLink = http.client.HTTPConnection("127.0.0.1", opened.server.intPort, timeout=5)
+    objLink.connect()
+    objLink.sock.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\nX-Slow: ")
+    with contextlib.suppress(ConnectionError):
+        assert not objLink.sock.recv(100)
+
+
+def test_wrong_sign_ins_are_written_down(opened: Open) -> None:
+    """The event log says who tried, and from where."""
+    opened.browser().sign_in("Mallory", "guess guess guess")
+    until(
+        lambda: any(
+            objEvent.strKind == Kind.SIGN_IN and "Mallory" in objEvent.strDetail for objEvent in opened.objBench.lstEvents
+        )
+    )
+
+
+def test_what_a_setting_was_changed_to(opened: Open) -> None:
+    """Somebody who may read the event log but not change settings sees that one changed, and not to what."""
+    opened.objEngine.announce_event(Kind.SETTING, "Discord: Address", "https://secret.example/hook")
+    until(lambda: any(objEvent.strKind == Kind.SETTING for objEvent in opened.objBench.lstEvents))
+    assert "secret.example" in json.dumps(opened.browser("owner").ask("GET", "/api/events")[1])
+    objModerator = opened.browser("moderator")
+    strSeen = json.dumps(objModerator.ask("GET", "/api/events")[1])
+    assert "Discord: Address" in strSeen
+    assert "secret.example" not in strSeen
+    assert "Discord: Address" not in json.dumps(objModerator.ask("GET", "/api/events?find=secret.example")[1])
+
+
+def write_plugin(pthFolder: Path, **dicMore: Any) -> Path:
+    """A small plug-in for the site."""
+    pthFolder.mkdir(parents=True)
+    (pthFolder / "plugin.json").write_text(
+        json.dumps(
+            {"name": "Event planner", "version": "1.0", "icon": "../x", "rights": ["view", "talk", "fly"], **dicMore}
+        ),
+        "utf-8",
+    )
+    (pthFolder / "index.html").write_text("<p>Hello</p>", "utf-8")
+    (pthFolder / "install.exe").write_bytes(b"MZ")
+    return pthFolder / "plugin.json"
+
+
+def test_plugins_are_added_and_removed(opened: Open, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """From a folder or a zip. Only what a page is made of is taken, and a new version replaces the old one."""
+    objPlugins = opened.host.objPlugins
+    pthAbout = write_plugin(tmp_path / "mine")
+    objMade = objPlugins.add(pthAbout)
+    assert (objMade.strId, objMade.strName, objMade.lstRights) == ("event-planner", "Event planner", ["view", "talk"])
+    assert objMade.strIcon == "puzzle"
+    assert not (objPlugins.pthFolder / "event-planner" / "install.exe").exists()
+    pthNew = write_plugin(tmp_path / "new", version="2.0")
+    pthZip = tmp_path / "planner.zip"
+    with zipfile.ZipFile(pthZip, "w") as filZip:
+        filZip.write(pthNew, "planner-main/plugin.json")
+        filZip.write(pthNew.with_name("index.html"), "planner-main/index.html")
+    assert objPlugins.add(pthZip).strVersion == "2.0"
+    assert len(objPlugins.all()) == 1
+    strPage = "/plug-ins/event-planner/index.html"
+    assert opened.browser("owner").ask("GET", strPage) == (200, b"<p>Hello</p>")
+    # The closed frame has no sign-in to show, so the files are open. They run in that frame wherever they are opened.
+    objOpen = opened.browser().whole("GET", strPage)
+    assert objOpen.status == 200
+    assert "sandbox allow-scripts;" in objOpen.headers["Content-Security-Policy"]
+    assert opened.browser().ask("GET", "/plug-ins/event-planner/../../settings.json")[0] == 404
+    monkeypatch.setattr("xkpal.core.site.plugins.MOST_FILES", 1)
+    with pytest.raises(SiteError, match="too much"):
+        objPlugins.add(pthAbout)
+    assert objPlugins.all()[0].strVersion == "2.0"
+    objPlugins.remove("../..")
+    objPlugins.remove("event-planner")
+    assert not objPlugins.all()
+    assert objPlugins.pthFolder.is_dir()
+
+
+def test_the_example_in_the_guide(opened: Open) -> None:
+    """The finished plug-in that the guide shows can be added as it is."""
+    pthAbout = Path(__file__).parent.parent / "docs" / "plug-in-example" / "plugin.json"
+    objMade = opened.host.objPlugins.add(pthAbout)
+    assert (objMade.strId, objMade.lstRights) == ("ready-messages", ["view", "talk"])
+    for strFile, strType in (("index.html", "text/html"), ("messages.js", "text/javascript"), ("look.css", "text/css")):
+        objAnswer = opened.browser().whole("GET", f"/plug-ins/ready-messages/{strFile}")
+        assert objAnswer.status == 200
+        assert objAnswer.headers["Content-Type"].startswith(strType)
+
+
+def test_a_zip_without_a_plugin(opened: Open, tmp_path: Path) -> None:
+    """It says so, and nothing is left behind."""
+    pthZip = tmp_path / "other.zip"
+    with zipfile.ZipFile(pthZip, "w") as filZip:
+        filZip.writestr("readme.txt", "Hello")
+    with pytest.raises(SiteError, match="no plug-in"):
+        opened.host.objPlugins.add(pthZip)
+    assert not opened.host.objPlugins.all()

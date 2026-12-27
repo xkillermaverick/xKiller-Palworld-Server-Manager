@@ -23,6 +23,7 @@ HOMES = {
     "telegram_bot": "bot",
     "chat_commands": "bot",
     "remote": "remote",
+    "site": "remote",
     "app_updates": "updates",
     "server_updates": "updates",
     "addon_updates": "updates",
@@ -45,7 +46,8 @@ ALSO = {
     "container wine proton sandbox bubblewrap amp cubecoders pelican pterodactyl linuxgsm systemd service panel steamcmd",
     "updates": "upgrade new version python packages steam build check",
     "distant": "permissions address remote computer rights quarantine amp cubecoders pelican pterodactyl panel",
-    "remote": "sign in login account website product key license activate activation pair code offline mode",
+    "remote": "sign in login account website product key license activate activation pair code offline mode control site browser phone "
+    "web panel https certificate two-step invite accounts plug-ins upload files block bots firewall",
     "transfers": "upload transfer queue speed limit bandwidth pause resume checksum sha256",
     "about": "license credits version coffee",
     "console": "log command rcon event events history record who did what csv export",

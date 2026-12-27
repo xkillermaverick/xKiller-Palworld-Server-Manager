@@ -157,6 +157,12 @@ FEATURES: tuple[Feature, ...] = (
         blnHere=True,
     ),
     Feature(
+        "site",
+        "Control site",
+        "Opens a website of your own on this computer, so people you invite can look after the server from a browser.",
+        "site",
+    ),
+    Feature(
         "app_updates",
         "App updates",
         "Looks for a new version when the app opens and once a day. It always asks first.",

@@ -1,0 +1,252 @@
+/* The frame of the site: signing in, the list of pages, and which one is open. */
+
+import { button, field, icon, make, say, sure } from "/site/dom.js";
+import { News, get, post, whenSignedOut } from "/site/link.js";
+import { paint } from "/site/colors.js";
+
+// Every page of the site: its words, its picture and its file.
+const PAGES = {
+  overview: ["Overview", "gauge"],
+  players: ["Players", "users"],
+  console: ["Console", "square-terminal"],
+  world: ["World settings", "sliders-horizontal"],
+  backups: ["Backups", "archive"],
+  mods: ["Mods", "puzzle"],
+  files: ["Files", "folder"],
+  events: ["Events", "bell"],
+  people: ["People", "key-round"],
+  account: ["Your account", "user"],
+};
+const ON_PHONE = 4; // Pages in the bar at the bottom of a phone. The rest is behind "More".
+
+const objNews = new News();
+let dicHello = {};
+let dicMe = null;
+let fncLeave = null;
+
+/** A mark and a name, as it stands on every screen. */
+function brand() {
+  return make("div", { class: "brand" }, make("img", { src: dicHello.picture ? "/picture" : "/images/mark.png", alt: "", width: 36, height: 36 }), make("strong", { translate: "no" }, dicHello.title));
+}
+
+/* Signing in */
+
+/** The screen for somebody who is not signed in. */
+function outside(...lstInside) {
+  objNews.close();
+  fncLeave?.();
+  fncLeave = null;
+  objSite.unsaved = null;
+  dicMe = null;
+  const lstPublic = dicHello.public
+    ? [make("p", { class: `pill ${dicHello.public.up ? "good" : ""}` }, dicHello.public.up ? `Online, ${dicHello.public.players} of ${dicHello.public.most} playing` : "Offline")]
+    : [];
+  document.body.replaceChildren(make("main", { class: "outside" }, make("div", { class: "card door" }, brand(), ...lstPublic, ...lstInside)));
+  document.title = dicHello.title;
+  document.querySelector("input")?.focus();
+}
+
+/** Asks for a name and a password, and for a code when the account has one. */
+function signIn(strWords = "") {
+  if (dicHello.empty) {
+    outside(make("h1", {}, "Nobody has an account yet"), make("p", { class: "soft" }, "Open the app on the server's computer, go to Remote control, and make the first account under Your own site."));
+    return;
+  }
+  const objName = field("Name", { name: "username", autocomplete: "username", autocapitalize: "none", spellcheck: "false", required: true });
+  const objPassword = field("Password", { name: "password", type: "password", autocomplete: "current-password", required: true });
+  const objCode = field("Code from your phone", { name: "code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: 20 }, "Or one of your spare codes.");
+  objCode.elmAll.hidden = true;
+  const elmWrong = make("p", { class: "wrong", role: "alert" }, strWords);
+  const elmGo = make("button", { type: "submit", class: "button primary wide" }, "Sign in");
+  const elmForm = make("form", {}, objName.elmAll, objPassword.elmAll, objCode.elmAll, elmWrong, elmGo);
+  elmForm.addEventListener("submit", async (objEvent) => {
+    objEvent.preventDefault();
+    elmGo.disabled = true;
+    elmWrong.textContent = "";
+    try {
+      const dicSaid = await post("/api/sign-in", { name: objName.elmInput.value, password: objPassword.elmInput.value, code: objCode.elmInput.value });
+      if (dicSaid.code) {
+        objCode.elmAll.hidden = false;
+        objCode.elmInput.focus();
+      } else {
+        await inside();
+      }
+    } catch (objError) {
+      elmWrong.textContent = objError.message;
+      (objCode.elmAll.hidden ? objPassword : objCode).elmInput.select();
+    } finally {
+      elmGo.disabled = false;
+    }
+  });
+  outside(make("h1", {}, "Sign in"), dicHello.welcome ? make("p", { class: "soft" }, dicHello.welcome) : null, elmForm);
+}
+
+/** Answers an invitation with a password. The secret stands behind the # and so never reaches a log. */
+async function invitation(strInvite) {
+  let strName;
+  try {
+    strName = (await post("/api/invitation", { invite: strInvite })).name;
+  } catch (objError) {
+    signIn(objError.message);
+    return;
+  }
+  const objName = field("Name", { name: "username", autocomplete: "username", value: strName, readonly: true });
+  const objPassword = field("Choose a password", { name: "password", type: "password", autocomplete: "new-password", minlength: 10 }, "At least 10 characters. A few words in a row work well.");
+  const objAgain = field("The same password again", { type: "password", autocomplete: "new-password" });
+  const elmWrong = make("p", { class: "wrong", role: "alert" });
+  const elmForm = make("form", {}, objName.elmAll, objPassword.elmAll, objAgain.elmAll, elmWrong, make("button", { type: "submit", class: "button primary wide" }, "Open the site"));
+  elmForm.addEventListener("submit", async (objEvent) => {
+    objEvent.preventDefault();
+    if (objPassword.elmInput.value !== objAgain.elmInput.value) {
+      elmWrong.textContent = "The two passwords are not the same.";
+      return;
+    }
+    try {
+      await post("/api/accept", { invite: strInvite, password: objPassword.elmInput.value });
+      await inside();
+    } catch (objError) {
+      elmWrong.textContent = objError.message;
+    }
+  });
+  outside(make("h1", {}, `Welcome, ${strName}`), elmForm);
+}
+
+/* The frame */
+
+/** Everything a page gets to work with. */
+const objSite = {
+  news: objNews,
+  // A page with something to save puts a function here that says if anything is not saved yet.
+  unsaved: null,
+  get me() {
+    return dicMe;
+  },
+  get title() {
+    return dicHello.title;
+  },
+  may: (strRight) => dicMe.rights.includes(strRight),
+  go: (strPage) => (location.hash = strPage),
+  /** Reads again who is signed in, after something about the account changed. */
+  async renew() {
+    dicMe = await get("/api/me");
+    frame();
+    await show();
+  },
+};
+
+/** One entry of the list of pages. In the bar of a phone its picture stands without the colored tile. */
+function entry(strId, strWords, strIcon, blnPlain = false) {
+  return make("a", { href: `#${strId}`, "data-page": strId }, blnPlain ? icon(strIcon) : make("span", { class: "tile" }, icon(strIcon)), make("span", { class: "label" }, blnPlain ? strWords.split(" ")[0] : strWords));
+}
+
+/** Draws the list of pages, for this person. */
+function frame() {
+  const lstPages = dicMe.pages.map((strId) => entry(strId, ...PAGES[strId]));
+  const lstPlugins = dicMe.plugins.map((dicOne) => entry(`plug-in-${dicOne.id}`, dicOne.name, dicOne.icon));
+  const elmMe = entry("account", dicMe.name, "user");
+  elmMe.append(make("small", { class: "soft" }, dicMe.role));
+  const elmLost = make("div", { class: "lost", role: "status", hidden: true }, icon("wifi"), "The connection is gone. Trying again.");
+  const lstBottom = [...dicMe.pages.slice(0, ON_PHONE).map((strId) => entry(strId, ...PAGES[strId], true)), entry("more", "More", "ellipsis", true)];
+  document.body.replaceChildren(
+    make("a", { class: "skip", href: "#page", onclick: (objEvent) => (objEvent.preventDefault(), document.querySelector("main").focus()) }, "Go to the page"),
+    make("nav", { class: "side", "aria-label": "Pages" }, brand(), make("div", { class: "pages" }, ...lstPages, lstPlugins.length ? make("h3", {}, "Plug-ins") : null, ...lstPlugins), elmMe),
+    make("main", { tabindex: "-1" }, elmLost, make("div", { class: "page" })),
+    make("nav", { class: "bottom", "aria-label": "Pages" }, ...lstBottom),
+  );
+  let intLost = 0;
+  objNews.on("link", (blnThere) => {
+    clearTimeout(intLost);
+    // A blink of a second is not worth a message.
+    if (blnThere) elmLost.hidden = true;
+    else intLost = setTimeout(() => (elmLost.hidden = false), 3000);
+  });
+}
+
+/** On a phone, every page that has no place in the bar. */
+function more(elmPage) {
+  const lstRest = dicMe.pages.slice(ON_PHONE).map((strId) => entry(strId, ...PAGES[strId]));
+  const lstPlugins = dicMe.plugins.map((dicOne) => entry(`plug-in-${dicOne.id}`, dicOne.name, dicOne.icon));
+  elmPage.append(make("h1", {}, "More"), make("div", { class: "card pages" }, ...lstRest, ...lstPlugins, entry("account", "Your account", "user")));
+}
+
+/** Opens the page the address names. */
+async function show() {
+  if (!dicMe) return;
+  const strWanted = location.hash.slice(1).split("/")[0];
+  const lstMay = [...dicMe.pages, ...dicMe.plugins.map((dicOne) => `plug-in-${dicOne.id}`), "account", "more"];
+  const strPage = dicMe.needs_two_step ? "account" : lstMay.includes(strWanted) ? strWanted : (dicMe.pages[0] ?? "account");
+  fncLeave?.();
+  fncLeave = null;
+  objSite.unsaved = null;
+  const elmPage = make("div", { class: "page", "data-page": strPage });
+  document.querySelector("main .page").replaceWith(elmPage);
+  document.querySelector("main").scrollTop = 0;
+  for (const elmEntry of document.querySelectorAll("nav a[data-page]")) {
+    const blnMore = elmEntry.dataset.page === "more" && !dicMe.pages.slice(0, ON_PHONE).includes(strPage);
+    if (elmEntry.dataset.page === strPage || blnMore) elmEntry.setAttribute("aria-current", "page");
+    else elmEntry.removeAttribute("aria-current");
+  }
+  if (strPage === "more") {
+    more(elmPage);
+    return;
+  }
+  const dicPlugin = dicMe.plugins.find((dicOne) => strPage === `plug-in-${dicOne.id}`);
+  document.title = `${dicPlugin?.name || PAGES[strPage][0]}, ${dicHello.title}`;
+  try {
+    const objPage = await import(dicPlugin ? "/site/pages/plugin.js" : `/site/pages/${strPage}.js`);
+    // Somebody may have gone on to another page while this one was fetched.
+    if (elmPage.isConnected) fncLeave = (await objPage.show(elmPage, objSite, dicPlugin)) || null;
+  } catch (objError) {
+    if (objError.quiet) return;
+    elmPage.replaceChildren(make("h1", {}, dicPlugin?.name || PAGES[strPage][0]), make("div", { class: "card" }, make("div", { class: "empty" }, icon("circle-alert"), make("h3", {}, "This page could not open"), make("p", { class: "soft" }, objError.message), button("Try again", show))));
+  }
+}
+
+/** Opens the site for whoever is signed in. */
+async function inside() {
+  dicMe = await get("/api/me");
+  frame();
+  objNews.open(false);
+  await show();
+}
+
+/* Begin */
+
+async function begin() {
+  const strInvite = location.hash.startsWith("#invite=") ? location.hash.slice(8) : "";
+  // The secret does not stay in the address or in the history.
+  if (strInvite) history.replaceState(null, "", "/");
+  try {
+    dicHello = await get("/api/hello");
+  } catch (objError) {
+    document.body.replaceChildren(make("main", { class: "outside" }, make("div", { class: "card door" }, make("h1", {}, "Not now"), make("p", { class: "soft" }, objError.message), button("Try again", begin, "primary"))));
+    return;
+  }
+  paint(dicHello.accent);
+  if (strInvite) await invitation(strInvite);
+  else if (dicHello.signed) await inside().catch(() => signIn());
+  else signIn();
+}
+
+whenSignedOut(() => {
+  if (!dicMe) return;
+  signIn("You were signed out.");
+});
+addEventListener("hashchange", async (objEvent) => {
+  if (location.hash.startsWith("#invite=")) {
+    begin();
+  } else if (!objSite.unsaved?.() || (await sure("Leave without saving?", "What you changed on this page is lost.", "Leave", true))) {
+    show();
+  } else {
+    history.replaceState(null, "", objEvent.oldURL);
+  }
+});
+addEventListener("beforeunload", (objEvent) => objSite.unsaved?.() && objEvent.preventDefault());
+// A phone cuts the connection when the site is in the background. It is opened again when somebody looks.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && dicMe && objNews.objSource?.readyState !== 1) objNews.open();
+});
+addEventListener("unhandledrejection", (objEvent) => {
+  if (!objEvent.reason?.quiet) say(objEvent.reason?.message || "That did not work.", true);
+});
+begin();

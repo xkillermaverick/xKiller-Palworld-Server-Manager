@@ -1,4 +1,4 @@
-# To-do: xKiller Palworld Server Manager 2.0.0
+# To-do: xKiller Palworld Server Manager
 
 Everything xKillerMaverick asked for and that is still open, taken from the whole conversation. One line per job, in working order. The Windows Manager has its own list in its own repository. What has not been proven on a real server, and the notes for the website, are in [pending.md](pending.md).
 
@@ -129,20 +129,23 @@ Events and schools
 
 ## 8. Your own control site
 
-- [ ] A control site served by the app itself, for people who do not want to use xkillerclan.com. Off until you turn it on.
-- [ ] Everything the app can do from elsewhere: state, players, console, chat, saves, settings, mods, schedules, events, graphs. Looks right on a phone.
-- [ ] Sign-in with accounts, permissions for each person, two-step codes, and a list of who is signed in.
-- [ ] Protections: slow-down after wrong passwords, strict browser rules, HTTPS, this network only at first, and a record of every action.
-- [ ] Protection engine for the site: tells people and bots apart, slows down and blocks password guessing and floods, traps that only bots fall into, allow or refuse by address or country, and a clear record of what was stopped.
-- [ ] Files from anywhere: browse, upload, replace, rename and remove files, with a recycle bin and a copy of what is replaced.
-- [ ] The host picks the folder that may be reached, and nothing outside it can be. No folder picked means no file access. Whole drives, system folders, the home folder and this app's own folder with its keys are refused, and so are links that lead out of the folder.
-- [ ] Separate switches for looking, uploading and removing, a size limit, and programs and scripts refused unless the host allows them.
-- [ ] Every part of the site has its own switch, starts off, and follows each person's permissions.
-- [ ] Permission lists people make themselves: ready-made ones to start from (viewer, moderator, admin, owner), each right on or off, and own names for them. The same lists count for the site, the bots and chat commands.
+- [x] A control site served by the app itself, for people who do not want to use xkillerclan.com. Off until you turn it on.
+- [x] The site's pages: state, players, console, messages, saves, updates, world settings, mods, backups, files, events and graphs. They fit a phone.
+- [ ] Schedules on the site: when it restarts, backs up and sends its messages. Today the site shows the next restart and backup, and can move the restart.
+- [x] Sign-in with accounts, permissions for each person, two-step codes, and a list of who is signed in.
+- [x] Protections: slow-down after wrong passwords, strict browser rules, HTTPS, this network only at first, and a record of every action.
+- [x] Protection engine for the site: blocks password guessing and floods, traps that only bots fall into, allow or refuse by address, by country behind Cloudflare, and a clear record of what was stopped.
+- [x] Files from anywhere: browse, upload, replace, rename and remove files, with a recycle bin and a copy of what is replaced.
+- [x] The host picks the folder that may be reached, and nothing outside it can be. No folder picked means no file access. Whole drives, system folders, the home folder and this app's own folder with its keys are refused, and so are links that lead out of the folder.
+- [x] Separate switches for looking, uploading and removing, a size limit, and programs and scripts refused unless the host allows them.
+- [x] Every part of the site has its own switch, starts off, and follows each person's permissions.
+- [x] Permission lists people make themselves: ready-made ones to start from (viewer, moderator, admin, owner), each right on or off, and own names for them. The same lists count for the site, the bots and chat commands.
 - [ ] App to app: this app on your own computer connects to this app on the server's computer, and then has full control, also of the program itself. Without the app over there, only what the game allows from outside is shown, and force-closing, files, installing and updating are hidden.
-- [ ] Everything has its own choices: what is shown on the dashboard, wording of messages, limits and colors of the site.
-- [ ] Plug-ins that add pages or orders to the site.
-- [ ] Mods from the site: UE4SS and its Lua mods, PalDefender and pak files.
+- [x] The site's own name, picture, color, welcome words and landscape, which pages it has, and how strict it is.
+- [ ] More of your own: what the dashboard shows, and the wording of every message.
+- [x] Plug-ins that add pages to the site, with a guide and an example.
+- [x] Mods from the site: pak files, and Lua mods for UE4SS.
+- [ ] Install UE4SS and PalDefender themselves from the site.
 
 - [ ] A mod browser inside the app and on the site: search, pictures, what each mod needs, and whether it works on a server. Nexus Mods within its rules for apps, and Thunderstore, which allows direct downloads. Every source is off until you turn it on.
 - [ ] Sign in with Nexus Mods in the browser. Premium accounts then download inside the app. Free accounts press "Mod Manager Download" on the mod's page, and the link comes back to the app. Needs a registration email from xKillerMaverick to Nexus Mods; until then a personal key works for testing.

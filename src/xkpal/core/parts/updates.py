@@ -19,8 +19,15 @@ class ServerUpdates(BaseRuntime):
         self._strAnnounced = ""
         self._blnChecking = False
         self._objTask: Task | None = None
-        self.strAvailable = ""
+        self._strFound = ""
         self.dblCheckedAt: float | None = None
+
+    @property
+    def available(self) -> str:
+        """The newer version that is out, or nothing. It goes away once that version is installed, however that was done."""
+        objLayout = self.objEngine.objLayout
+        strInstalled = objLayout.installed_build() if self._strFound and objLayout is not None else ""
+        return self._strFound if strInstalled and strInstalled != self._strFound else ""
 
     def start(self) -> None:
         """Waits half a minute, so that starting the app stays quick."""
@@ -31,7 +38,7 @@ class ServerUpdates(BaseRuntime):
     def tick(self, dblNow: float) -> None:
         """Looks when it is time and installs what was found."""
         objEngine = self.objEngine
-        if self.strAvailable and objEngine.settings.objServerUpdate.blnInstall and not objEngine.busy:
+        if self.available and objEngine.settings.objServerUpdate.blnInstall and not objEngine.busy:
             self._install()
             return
         if dblNow < self._dblNextCheck or self._blnChecking or objEngine.busy or objEngine.objLayout is None:
@@ -52,8 +59,6 @@ class ServerUpdates(BaseRuntime):
         objEngine = self.objEngine
         self._objTask = Task("Checking for updates")
         try:
-            assert objEngine.objLayout is not None
-            strInstalled = objEngine.objLayout.installed_build()
             if not objEngine.lckSteamLock.acquire(timeout=1):
                 return
             try:
@@ -61,8 +66,8 @@ class ServerUpdates(BaseRuntime):
             finally:
                 objEngine.lckSteamLock.release()
             self.dblCheckedAt = dblNow
-            self.strAvailable = strLatest if strLatest and strInstalled and strLatest != strInstalled else ""
-            if self.strAvailable and self._strAnnounced != strLatest:
+            self._strFound = strLatest
+            if self.available and self._strAnnounced != strLatest:
                 self._strAnnounced = strLatest
                 objEngine.announce_event(
                     Kind.UPDATE_AVAILABLE, "Palworld update available", f"Build {strLatest}", Level.WARNING
@@ -81,7 +86,7 @@ class ServerUpdates(BaseRuntime):
             self.objEngine.install_server(intSeconds=intWarn if intOnline else 0)
         except Busy:
             return
-        self.strAvailable = ""
+        self._strFound = ""
 
     def stop(self) -> None:
         """Stops a check that is still running."""

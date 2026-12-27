@@ -1,4 +1,7 @@
-"""The account, the product key, and remote control from the website, which is off until somebody here allows it."""
+"""Two ways to look after this server from elsewhere: the xKiller Clan website, and a control site of the app's own.
+
+Both are off until somebody at this computer turns them on.
+"""
 
 from __future__ import annotations
 
@@ -13,12 +16,14 @@ from ...core.account import KEY, SIGN_IN
 from ...core.settings import StandingSettings
 from ..forms import FeatureForm, Form
 from ..signin import KeyEntry, SignInPanel
-from ..widgets import EDGE, Ask, Card, Icon, Page, Panel, Section, button, label, row, set_role
+from ..widgets import EDGE, Ask, Card, Icon, Page, Pane, Panel, Panes, Section, Tabs, button, label, row, set_role
 
 if TYPE_CHECKING:
+    from ..ownsite import OwnSite
     from ..window import Window
 
 
+TABS = ("xKiller Clan website", "Your own site")
 CAN = (
     "See the server's name, version, and whether it is running",
     "See how many people are playing",
@@ -52,34 +57,68 @@ def listed(strTitle: str, strIcon: str, strShade: str, tupItems: tuple[str, ...]
 
 
 class Remote(Page):
-    """The page for the account, the product key and remote control from the website."""
+    """The page for remote control, with a tab for each way."""
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the page."""
-        super().__init__(
-            "Remote control",
-            "Everything on this computer works without an account. Signing in lets your xKiller Clan account look after this "
-            "server from the website.",
-        )
+        super().__init__("Remote control")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.objOptions = self.objEngine.settings.objRemote
+        self.pnlOwn: OwnSite | None = None
+        self.wgtTabs = Tabs(TABS)
+        self.add(self.wgtTabs)
+        self.add(Panes(self.wgtTabs, (self._website, self._own)))
+        self.wgtTabs.sigChosen.connect(self._tab)
+        self.finish()
 
+    # The control site of the app
+
+    def _own(self, wgtPane: Pane) -> None:
+        """The app's own site. It is built when somebody looks at it, because most people never do."""
+        self.layOwn = wgtPane.layColumn
+
+    def _tab(self, intIndex: int) -> None:
+        """A tab was opened."""
+        if intIndex == 1 and self.pnlOwn is None:
+            from ..ownsite import OwnSite
+
+            self.pnlOwn = OwnSite(self.frmWindow)
+            self.layOwn.insertWidget(0, self.pnlOwn)
+        self.refresh()
+
+    def show_detail(self, strName: str) -> None:
+        """Opens the tab that has what was searched for."""
+        self.wgtTabs.pick(1 if strName in ("own", "Control site") else 0)
+        super().show_detail(strName)
+
+    # The website
+
+    def _website(self, wgtPane: Pane) -> None:
+        """The account, the product key and remote control from the website."""
+        layPane = wgtPane.layColumn
+        layPane.addWidget(
+            label(
+                "Everything on this computer works without an account. Signing in lets your xKiller Clan account look after "
+                "this server from the website.",
+                "soft",
+            )
+        )
         self.lblEnded = label("", "warn")
-        self.add(self.lblEnded)
-        self.pnlSign = SignInPanel(frmWindow, self._signed, self.refresh)
-        self.add(self.pnlSign)
+        layPane.addWidget(self.lblEnded)
+        self.pnlSign = SignInPanel(self.frmWindow, self._signed, self.refresh)
+        layPane.addWidget(self.pnlSign)
         self.pnlAccount = Standing("Your account", "Sign out", lambda: self._leave(SIGN_IN), self._ask_again)
-        self.add(self.pnlAccount)
+        layPane.addWidget(self.pnlAccount)
         self.pnlKey = Standing("Product key", "Take it off this computer", lambda: self._leave(KEY), self._ask_again)
-        self.add(self.pnlKey)
+        layPane.addWidget(self.pnlKey)
         self.pnlType = Card("Product key")
-        self.wgtType = KeyEntry(frmWindow, self.refresh, blnOpen=True)
+        self.wgtType = KeyEntry(self.frmWindow, self.refresh, blnOpen=True)
         self.pnlType.add(self.wgtType)
-        self.add(self.pnlType)
+        layPane.addWidget(self.pnlType)
         self.lblFile = label(
             "This computer has no password store, so the sign-in is kept in a file that only your user can read.", "soft"
         )
-        self.add(self.lblFile)
+        layPane.addWidget(self.lblFile)
 
         self.pnlForm = FeatureForm(self.objBridge, "remote", self._turned)
         self.lblState = label("")
@@ -103,7 +142,7 @@ class Remote(Page):
             chkOrder.toggled.connect(lambda blnOn, strOrder=strOrder: self._order(strOrder, blnOn))
             layGrid.addWidget(chkOrder, intIndex // 2, intIndex % 2)
         self.pnlForm.pnlInside.add(wgtOrders, blnJoined=True)
-        self.add(self.pnlForm)
+        layPane.addWidget(self.pnlForm)
 
         self.wgtAbout = Section("What the website can see and do")
         pnlLists = Panel()
@@ -116,7 +155,7 @@ class Remote(Page):
         pnlLists.add(wgtHolder)
         self.wgtAbout.layOuter.addSpacing(6)
         self.wgtAbout.add(pnlLists)
-        self.add(self.wgtAbout)
+        layPane.addWidget(self.wgtAbout)
 
         pnlOffline = Form(self.objBridge)
         pnlOffline.switch(
@@ -127,8 +166,7 @@ class Remote(Page):
             "blnOffline",
             fncAfter=self._offline,
         )
-        self.add(pnlOffline)
-        self.finish()
+        layPane.addWidget(pnlOffline)
 
     def _order(self, strOrder: str, blnOn: bool) -> None:
         """Allows or refuses one thing the website can ask for."""
@@ -138,6 +176,13 @@ class Remote(Page):
         self.objBridge.save_soon()
 
     def refresh(self) -> None:
+        """Shows how the open tab is doing."""
+        if self.pnlOwn is not None and self.wgtTabs.current == 1:
+            self.pnlOwn.refresh()
+        else:
+            self._show_website()
+
+    def _show_website(self) -> None:
         """Shows who is signed in, if a product key is used, and how remote control is doing."""
         blnSigned, blnKeyed = account.signed_in(self.objEngine), account.has_key(self.objEngine)
         blnOffline = self.objOptions.blnOffline

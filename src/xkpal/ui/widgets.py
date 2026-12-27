@@ -633,6 +633,13 @@ class Pane(QWidget):
         self.layColumn.setContentsMargins(0, 0, 0, 0)
         self.layColumn.setSpacing(12)
 
+    def heightForWidth(self, intWidth: int) -> int:
+        """The height it needs at a width. Nothing while another tab is open, or the tallest tab would stretch them all."""
+        wgtStack = self.parentWidget()
+        if isinstance(wgtStack, QStackedWidget) and wgtStack.currentWidget() is not self:
+            return 0
+        return super().heightForWidth(intWidth)
+
 
 class Panes(QStackedWidget):
     """The panes of several tabs. It is only as tall as the open one, so a short tab never scrolls."""

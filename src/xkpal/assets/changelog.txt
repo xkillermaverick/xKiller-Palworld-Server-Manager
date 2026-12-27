@@ -1,3 +1,21 @@
+Version 2.1.0
+
+New
+- Your own control site: a website this app opens on your computer, so you and the people you invite can look after the server from any browser, also on a phone. It is off until you turn it on, on the page Remote control.
+- On the site: how the server is doing, players, console, world settings, backups, mods, files, the event log and the people who may sign in. Each person sees only what their permission list allows, and you can hide whole pages.
+- Accounts with their own password, invitations by link, two-step codes, a list of the browsers that are signed in, and the password again before anything serious.
+- Files from anywhere: one folder of your choice, with separate switches for looking, uploading and removing. What is removed or replaced goes to a bin first. Files with passwords or keys are never shown.
+- Protection against bots and guessing: slower and slower tries, addresses that are kept out for a while, traps that only break-in tools walk into, and lists of addresses or countries you let in or keep out.
+- Encrypted from the start with a certificate the app makes, or with your own. Works behind Cloudflare Tunnel, Caddy and nginx.
+- Plug-ins that add pages to the site. Each runs closed off and can only do what its file names and the person who looks at it may do.
+- Your own name, color, picture and welcome words for the site.
+
+Better
+- Pages with several tabs are only as long as the tab that is open.
+
+Fixed
+- After you updated the server by hand, the app went on saying that an update was ready until its next check.
+
 Version 2.0.0
 
 Rewritten from the beginning. ARRCON and a separate SteamCMD are no longer needed.

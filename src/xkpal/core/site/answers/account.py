@@ -1,0 +1,113 @@
+"""Somebody's own account: the password, two-step sign-in, and where they are signed in."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from .. import codes, people
+from ..people import SiteError
+from . import Asked, Route, text_of
+
+if TYPE_CHECKING:
+    from ..host import Caller, Host
+
+
+def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
+    """Who is signed in, and what they may do."""
+    objMember = objCaller.objMember
+    blnMissing = objHost.options.strTwoStep == "needed" and not objMember.two_step
+    lstPlugins = [
+        {
+            "id": objPlugin.strId,
+            "name": objPlugin.strName,
+            "icon": objPlugin.strIcon,
+            "page": objPlugin.strPage,
+            "rights": [strRight for strRight in objPlugin.lstRights if objCaller.objPerson.may(strRight)],
+        }
+        for objPlugin in objHost.objPlugins.all()
+        if f"plugin:{objPlugin.strId}" not in objHost.options.lstHidden
+    ]
+    return {
+        "name": objMember.strName,
+        "role": objHost.role_name(objMember.strRole),
+        "rights": sorted(objCaller.objPerson.setRights),
+        "pages": [] if blnMissing else objHost.pages(objCaller.objPerson),
+        "plugins": [] if blnMissing else lstPlugins,
+        "two_step": objMember.two_step,
+        "needs_two_step": blnMissing,
+        "spares": len(objMember.lstSpares),
+        "upload": objHost.options.blnUpload,
+        "remove": objHost.options.blnRemove,
+        "largest": objHost.options.intFileMb,
+        "landscape": objHost.objEngine.settings.objInterface.strLandscape,
+    }
+
+
+def visits(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> list[dict[str, Any]]:
+    """Every browser that is signed in to this account."""
+    return [
+        {
+            "id": objVisit.strMark[:16],
+            "browser": objVisit.strBrowser,
+            "address": objVisit.strAddress,
+            "began": objVisit.dblBegan,
+            "seen": objVisit.dblSeen,
+            "here": objVisit.strMark == objCaller.objVisit.strMark,
+        }
+        for objVisit in objHost.objPeople.visits(objCaller.objMember.strId)
+    ]
+
+
+def end_visit(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Signs one browser out, or all others."""
+    strId = text_of(dicAsked, "id", 16)
+    if not strId:
+        objHost.objPeople.end_others(objCaller.objMember.strId, objCaller.objVisit.strMark)
+        return
+    for objVisit in objHost.objPeople.visits(objCaller.objMember.strId):
+        if objVisit.strMark[:16] == strId:
+            objHost.objPeople.sign_out(objVisit.strMark)
+
+
+def change_password(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Changes the password. A wrong one counts like a wrong sign-in."""
+    objMember = objCaller.objMember
+    strOld, strNew = text_of(dicAsked, "old", people.LONGEST + 1), text_of(dicAsked, "new", people.LONGEST + 1)
+    if not people.is_right(objMember.strProof, strOld):
+        objHost.objShield.wrong(objCaller.objAddress, objMember.strName)
+        raise SiteError("The current password is not right.")
+    objHost.objPeople.change_password(objMember.strId, strOld, strNew, objCaller.objVisit.strMark)
+    objHost.note(objCaller, f"{objMember.strName} changed their password for the control site")
+
+
+def begin_two_step(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, str]:
+    """A new key for an authenticator app."""
+    strKey = objHost.objPeople.begin_two_step(objCaller.objMember.strId)
+    strAddress = codes.address(strKey, objCaller.objMember.strName, objHost.title)
+    return {"key": strKey, "address": strAddress, "picture": codes.square(strAddress)}
+
+
+def confirm_two_step(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, list[str]]:
+    """The first code from the phone. Gives the spare codes."""
+    lstSpares = objHost.objPeople.confirm_two_step(objCaller.objMember.strId, text_of(dicAsked, "code", 20))
+    objHost.note(objCaller, f"{objCaller.objMember.strName} turned two-step sign-in on")
+    return {"spares": lstSpares}
+
+
+def end_two_step(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> None:
+    """Turns two-step sign-in off."""
+    if objHost.options.strTwoStep == "needed":
+        raise SiteError("This site needs two-step sign-in, so it stays on.")
+    objHost.objPeople.end_two_step(objCaller.objMember.strId)
+    objHost.note(objCaller, f"{objCaller.objMember.strName} turned two-step sign-in off")
+
+
+ROUTES = (
+    Route("GET", "/api/me", me),
+    Route("GET", "/api/me/visits", visits),
+    Route("POST", "/api/me/visits/end", end_visit),
+    Route("POST", "/api/me/password", change_password),
+    Route("POST", "/api/me/two-step/begin", begin_two_step, blnProof=True),
+    Route("POST", "/api/me/two-step/confirm", confirm_two_step, blnProof=True),
+    Route("POST", "/api/me/two-step/end", end_two_step, blnProof=True),
+)

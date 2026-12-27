@@ -1,0 +1,27 @@
+/* The page follows the light or dark mode of the device. */
+:root {
+  color-scheme: light dark;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+#buttons {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+button {
+  background: light-dark(#e4e4e9, #3a3a3c);
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  font: inherit;
+  min-height: 48px;
+  padding: 10px 16px;
+  text-align: left;
+}
+
+button:focus-visible {
+  outline: 3px solid #0a84ff;
+  outline-offset: 2px;
+}

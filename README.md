@@ -75,6 +75,14 @@ Every part can be turned off. A part that is off uses no memory.
 
 ## Remote control
 
+### Your own site
+
+The app can open a control site on your own computer. You and the people you invite sign in with a browser, also on a phone, and see only what you allow each of them. It is off until you turn it on under **Remote control**, **Your own site**, and reaches your own network first. To reach it from outside, use Cloudflare Tunnel, Caddy or nginx, or open the port in your router. Pages that others made can be added as [plug-ins](docs/plug-ins.md).
+
+![The first page of the control site, with the server, its numbers, who plays and what comes next](docs/control-site.png)
+
+### The xKiller Clan website
+
 The app works fully without an account. There are three ways to connect it with the xKiller Clan website, and one is enough:
 
 - **Sign in.** Your browser opens the website, you say yes there, and the app goes on by itself. It never sees your password.
