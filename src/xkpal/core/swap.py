@@ -43,8 +43,8 @@ def can_swap() -> bool:
     return True
 
 
-def unpack(pthPackage: Path, pthFolder: Path, strProgram: str) -> Path:
-    """Unpack an update and return the folder that holds the new program."""
+def unpack(pthPackage: Path, pthFolder: Path, tupNeeds: tuple[str, str]) -> Path:
+    """Unpack an update and return the folder that holds the new program: a file and a folder with these names."""
     shutil.rmtree(pthFolder, ignore_errors=True)
     pthFolder.mkdir(parents=True)
     try:
@@ -56,7 +56,7 @@ def unpack(pthPackage: Path, pthFolder: Path, strProgram: str) -> Path:
         shutil.rmtree(pthFolder, ignore_errors=True)
         raise DownloadError(f"The update could not be unpacked: {excError}") from excError
     for pthPlace in (pthFolder, *(pthItem for pthItem in pthFolder.iterdir() if pthItem.is_dir())):
-        if (pthPlace / strProgram).is_file() and (pthPlace / PARTS).is_dir():
+        if (pthPlace / tupNeeds[0]).is_file() and (pthPlace / tupNeeds[1]).is_dir():
             return pthPlace
     shutil.rmtree(pthFolder, ignore_errors=True)
     raise DownloadError("The update does not contain this app, so it was not used.")

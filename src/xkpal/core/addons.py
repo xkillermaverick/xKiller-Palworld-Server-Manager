@@ -174,7 +174,13 @@ class Addons:
             pthUnpacked = Path(strTemporary) / "files"
             lstNames = unpack(pthArchive, pthUnpacked)
             setKeep = _settings_files(objAddon)
+            dicBefore = self._all().get(objAddon.strId) or {}
+            # The save tools are a program of their own, so they cannot keep the server from starting.
+            blnServer = objAddon is not SAVE_TOOLS
+            blnSame = blnServer and dicBefore.get("folder") == str(pthFolder)
             with objPause or nullcontext():
+                if blnSame:
+                    self._keep_old(objAddon, pthFolder, dicBefore["files"])
                 for strName in lstNames:
                     pthTarget = pthFolder / strName
                     if pthTarget.exists() and strName.lower() in setKeep:
@@ -183,12 +189,88 @@ class Addons:
                     pthSpare = pthTarget.with_name(pthTarget.name + ".new")
                     shutil.copy2(pthUnpacked / strName, pthSpare)
                     replace_with_retry(pthSpare, pthTarget)
-        dicRecords = self._all()
-        strMain = objAddon.main(blnWindows).lower()
-        lstNames = sorted(lstNames, key=lambda strName: Path(strName).name.lower() != strMain)
-        dicRecords[objAddon.strId] = {"version": objRelease.strVersion, "folder": str(pthFolder), "files": lstNames}
-        write_json(self._pthRecords, dicRecords)
+                if blnSame:
+                    setNew = {strName.lower() for strName in lstNames} | setKeep
+                    _take_out(pthFolder, [strName for strName in dicBefore["files"] if strName.lower() not in setNew])
+                # Written before the server starts again, so that a version it does not start with can be undone.
+                dicRecords = self._all()
+                strMain = objAddon.main(blnWindows).lower()
+                lstNames = sorted(lstNames, key=lambda strName: Path(strName).name.lower() != strMain)
+                dicRecord = {
+                    "version": objRelease.strVersion,
+                    "folder": str(pthFolder),
+                    "files": lstNames,
+                    "trial": blnServer,
+                }
+                if blnSame:
+                    dicRecord["before"] = {"version": dicBefore.get("version", "?"), "files": dicBefore["files"]}
+                dicRecords[objAddon.strId] = dicRecord
+                write_json(self._pthRecords, dicRecords)
         return objRelease.strVersion
+
+    # Going back when the server does not start with a new version
+
+    def _old(self, objAddon: Addon) -> Path:
+        """Where the version before the last update is kept."""
+        return self._pthRecords.with_name("addons-before") / objAddon.strId
+
+    def _keep_old(self, objAddon: Addon, pthFolder: Path, lstFiles: Iterable[str]) -> None:
+        """Copies the files of the version in use, before a new one takes their place."""
+        pthOld = self._old(objAddon)
+        shutil.rmtree(pthOld, ignore_errors=True)
+        for strName in lstFiles:
+            pthFile = pthFolder / _safe(strName)
+            if pthFile.is_file():
+                (pthOld / _safe(strName)).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(pthFile, pthOld / _safe(strName))
+
+    def on_trial(self) -> list[Addon]:
+        """The add-ons that are new since the server last ran well."""
+        dicRecords = self._all()
+        return [objAddon for objAddon in ALL if (dicRecords.get(objAddon.strId) or {}).get("trial")]
+
+    def passed(self) -> None:
+        """The server runs well, so the new versions stay."""
+        if not self.on_trial():
+            return
+        dicRecords = self._all()
+        for dicRecord in dicRecords.values():
+            dicRecord.pop("trial", None)
+        write_json(self._pthRecords, dicRecords)
+
+    def go_back(self, objAddon: Addon, objLayout: ServerLayout) -> str:
+        """Puts the version from before the last update back, or takes a new add-on out. Says which version is there now."""
+        dicRecords = self._all()
+        dicRecord = dicRecords.get(objAddon.strId) or {}
+        pthFolder, pthOld = self.target(objAddon, objLayout), self._old(objAddon)
+        if dicRecord.get("folder") != str(pthFolder):
+            raise ValueError(f"{objAddon.strName} was not installed by this app, so it was left alone.")
+        dicBefore = dicRecord.get("before")
+        setKeep = _settings_files(objAddon) if dicBefore else set()
+        _take_out(pthFolder, [strName for strName in dicRecord["files"] if strName.lower() not in setKeep])
+        if not dicBefore:
+            del dicRecords[objAddon.strId]
+            write_json(self._pthRecords, dicRecords)
+            return ""
+        for strName in dicBefore["files"]:
+            pthTarget = pthFolder / _safe(strName)
+            if strName.lower() in setKeep or not (pthOld / _safe(strName)).is_file():
+                continue
+            pthTarget.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(pthOld / _safe(strName), pthTarget)
+        # The version that failed is remembered, so that it is not offered again.
+        dicRecords[objAddon.strId] = {
+            "version": dicBefore["version"],
+            "folder": str(pthFolder),
+            "files": dicBefore["files"],
+            "failed": dicRecord.get("version", ""),
+        }
+        write_json(self._pthRecords, dicRecords)
+        return str(dicBefore["version"])
+
+    def failed_version(self, objAddon: Addon) -> str:
+        """The version the server did not start with, or nothing."""
+        return str((self._all().get(objAddon.strId) or {}).get("failed") or "")
 
     def remove(self, objAddon: Addon, objLayout: ServerLayout | None) -> None:
         """Takes an add-on out again, but only the files this app put there."""

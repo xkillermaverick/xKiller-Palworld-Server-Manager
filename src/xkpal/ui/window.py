@@ -98,7 +98,7 @@ class TopBar(QWidget):
     It is tall on the dashboard and shrinks to a strip on the other pages, so there is never a second set.
     """
 
-    SMALL, TALL, JOB = 68, 232, 44
+    SMALL, TALL = 68, 232
 
     def __init__(self, frmWindow: Window) -> None:
         """Prepares the picture at the top, with the name, the state and the buttons."""
@@ -184,7 +184,9 @@ class TopBar(QWidget):
 
     def _fit(self) -> None:
         """Works out the height and puts the buttons in their place."""
-        intMore = self.JOB if not self.wgtJob.isHidden() else 0
+        # The button in this line is taller when the app is used with fingers.
+        intLine = max(34, self.wgtJob.sizeHint().height())
+        intMore = intLine + 10 if not self.wgtJob.isHidden() else 0
         intHigh = round(self.SMALL + (self.TALL - self.SMALL) * self._dblOpen) + intMore
         self.setFixedHeight(intHigh)
         sizWhole = self.wgtPower.sizeHint()
@@ -197,7 +199,7 @@ class TopBar(QWidget):
             round(intRight + (26 - intRight) * self._dblOpen), round(dblDown), sizWhole.width(), sizWhole.height()
         )
         intInset = round(20 + 6 * self._dblOpen)
-        self.wgtJob.setGeometry(intInset, intHigh - intMore - 2, max(0, self.width() - intInset * 2), 34)
+        self.wgtJob.setGeometry(intInset, intHigh - intMore - 2, max(0, self.width() - intInset * 2), intLine)
 
     def resizeEvent(self, evtQt: QResizeEvent) -> None:
         """Fits again after a change of size."""

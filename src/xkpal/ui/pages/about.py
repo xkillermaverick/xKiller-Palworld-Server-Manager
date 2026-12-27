@@ -6,13 +6,12 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QApplication, QLabel, QPlainTextEdit
+from PySide6.QtWidgets import QLabel, QPlainTextEdit
 
 from ... import APP_NAME, HOMEPAGE, __version__
-from ...core import text
 from ...core.paths import asset
 from .. import logo
-from ..widgets import EDGE, Ask, Card, Group, Page, Section, button, label, row
+from ..widgets import EDGE, Card, Group, Page, Section, button, label, row
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -105,11 +104,8 @@ class About(Page):
         wgtApp = Section(APP_NAME)
         wgtApp.add(label(f"Version {__version__}, by xKillerMaverick"))
         wgtApp.add(label("Completely free. No features will ever be behind a paywall.", "soft"))
-        self.lblNews = label("", "soft")
-        wgtApp.add(self.lblNews)
-        self.btnCheck = button("Check for updates", self._check)
         wgtApp.add_row(
-            self.btnCheck,
+            button("Updates", lambda: frmWindow.open("updates")),
             button("GitHub page", lambda: go(HOMEPAGE)),
             button("Report a bug", lambda: go(f"{HOMEPAGE}/issues")),
             1,
@@ -182,97 +178,6 @@ class About(Page):
         layLine.setContentsMargins(EDGE[0] - 11, 5, EDGE[2], 5)
         wgtHolder.setLayout(layLine)
         return wgtHolder
-
-    def refresh(self) -> None:
-        """Shows if there is a new version of the app."""
-        objUpdates = self.objEngine.objFeatures.get("app_updates")
-        if objUpdates is None:
-            self.lblNews.setText("Update checks are off. Turn them on under App settings.")
-            self.btnCheck.setVisible(False)
-            return
-        self.btnCheck.setVisible(True)
-        self.btnCheck.setEnabled(not self.frmWindow.blnUpdating)
-        if objUpdates.objRelease is not None:
-            self.lblNews.setText(f"Version {objUpdates.objRelease.strVersion} is out.")
-            self.btnCheck.setText("See what is new")
-        else:
-            self.btnCheck.setText("Check for updates")
-            if objUpdates.strProblem:
-                self.lblNews.setText(objUpdates.strProblem)
-            elif objUpdates.dblCheckedAt:
-                self.lblNews.setText(f"This is the newest version. Last checked {text.when(objUpdates.dblCheckedAt)}.")
-            else:
-                self.lblNews.setText("Not checked yet.")
-
-    def _check(self) -> None:
-        """Looks for a new version now, or shows the one that was found."""
-        objUpdates = self.objEngine.objFeatures.get("app_updates")
-        if objUpdates is None:
-            return
-        if objUpdates.objRelease is not None:
-            self._offer(objUpdates.objRelease)
-            return
-        self.btnCheck.setEnabled(False)
-
-        def done(objRelease) -> None:
-            """Shows what was found."""
-            self.refresh()
-            if objRelease is not None:
-                self._offer(objRelease)
-
-        self.objBridge.run(objUpdates.check, done, fncEnded=lambda: self.btnCheck.setEnabled(True))
-
-    def _offer(self, objRelease) -> None:
-        """Shows the notes of a new version and asks before anything is installed."""
-        from ...core.parts import updater
-
-        blnItself = updater.can_self_install(objRelease)
-        frmDialog = Ask(
-            self.frmWindow,
-            f"Version {objRelease.strVersion} is out",
-            "Your server keeps running while the app updates." if blnItself else "Get it from the download page.",
-            "Update" if blnItself else "Open the download page",
-        )
-        txtNotes = QPlainTextEdit(objRelease.strNotes or "No notes were written for this version.")
-        txtNotes.setReadOnly(True)
-        txtNotes.setMinimumSize(520, 260)
-        txtNotes.setAccessibleName("What is new")
-        frmDialog.layFields.addWidget(txtNotes)
-        frmDialog.btnBack.setText("Not now")
-        if not frmDialog.exec():
-            return
-        if not blnItself:
-            go(updater.RELEASES)
-            return
-        self._install(objRelease)
-
-    def _install(self, objRelease) -> None:
-        """Downloads the new version and shows how far it is."""
-        from ...core import swap
-        from ...core.parts import updater
-        from ...core.tasks import Task
-
-        # Kept by the window, because this page can be built again before the download ends.
-        self.frmWindow.blnUpdating = True
-        self.refresh()
-        self.frmWindow.say(f"Downloading version {objRelease.strVersion}.")
-
-        def ready(pthFolder) -> None:
-            """The download is checked: closes the app and lets the new version take over."""
-            self.frmWindow.save_now()
-            swap.hand_over(pthFolder, self.objEngine.objPaths.strProfile)
-            QApplication.quit()
-
-        def ended() -> None:
-            """The download ended, well or not."""
-            self.frmWindow.blnUpdating = False
-            self.frmWindow._refresh()
-
-        self.objBridge.run(
-            lambda: updater.fetch(objRelease, self.objEngine.objPaths.downloads, Task("Updating the app")),
-            ready,
-            fncEnded=ended,
-        )
 
 
 create = About

@@ -14,12 +14,13 @@ from urllib.parse import quote
 
 from ... import HOMEPAGE, REPOSITORY, __version__
 from ...services import UPDATE_CHECK, UPDATE_FILES
-from .. import logo, swap
+from .. import logo, pieces, swap
 from ..download import DownloadError, download, fetch_json
 from ..engine import Engine
 from ..events import Kind, Level
 from ..features import BaseRuntime
 from ..layout import WINDOWS
+from ..paths import is_frozen
 from ..tasks import Task
 
 logApp = logging.getLogger(__name__)
@@ -85,6 +86,11 @@ def from_website(varRaw: Any) -> Release:
     )
 
 
+def _fits(strFile: str) -> bool:
+    """Says if a package is for this kind of copy: the finished Windows program, or the one that runs with Python."""
+    return strFile.lower().endswith(".zip") and ("windows" in strFile.lower()) == is_frozen()
+
+
 def from_github(varRaw: Any) -> Release | None:
     """Reads GitHub's answer. Only a zip from our own releases counts."""
     if not isinstance(varRaw, dict) or not varRaw.get("tag_name"):
@@ -94,11 +100,7 @@ def from_github(varRaw: Any) -> Release | None:
         strName, strDigest, strUrl = (
             str(varItem.get(strKey) or "") for strKey in ("name", "digest", "browser_download_url")
         )
-        if (
-            strName.lower().endswith(".zip")
-            and strDigest.startswith("sha256:")
-            and strUrl.startswith(f"{HOMEPAGE}/releases/download/")
-        ):
+        if _fits(strName) and strDigest.startswith("sha256:") and strUrl.startswith(f"{HOMEPAGE}/releases/download/"):
             return _package(strVersion, strNotes, strUrl, varItem.get("size"), strDigest[7:])
     # Without a checked package it can still be announced, with a link to the download page.
     return Release(strVersion, strNotes)
@@ -115,8 +117,8 @@ def ask_website() -> Any:
 
 def latest_release(varAnswer: Any) -> Release | None:
     """Uses the website's answer, and asks GitHub if there is none."""
-    # The website offers the Windows package only.
-    if WINDOWS and varAnswer is not None:
+    # The finished program exists for Windows only. The package that runs with Python is the same everywhere.
+    if (WINDOWS or not is_frozen()) and varAnswer is not None:
         with contextlib.suppress(DownloadError):
             return from_website(varAnswer)
     return from_github(fetch_json(GITHUB, dicHeaders={"Accept": "application/vnd.github+json"}))
@@ -124,7 +126,17 @@ def latest_release(varAnswer: Any) -> Release | None:
 
 def can_self_install(objRelease: Release) -> bool:
     """Says if this update can be installed from inside the app."""
-    return bool(objRelease.strUrl) and swap.can_swap()
+    return bool(objRelease.strUrl) and (swap.can_swap() if is_frozen() else pieces.can_replace_app())
+
+
+def hand_over(pthNew: Path, strProfile: str = "") -> None:
+    """Lets the new version take over. Close the app right after."""
+    if is_frozen():
+        swap.hand_over(pthNew, strProfile)
+        return
+    pieces.leave_update(pthNew)
+    # New packages may have to be fetched first, so this shows what is happening.
+    pieces.restart(strProfile, blnShow=True)
 
 
 def fetch(objRelease: Release, pthDownloads: Path, objTask: Task) -> Path:
@@ -135,7 +147,8 @@ def fetch(objRelease: Release, pthDownloads: Path, objTask: Task) -> Path:
     try:
         download(objRelease.strUrl, pthPackage, objTask, strSha256=objRelease.strSha256, intSize=objRelease.intSize)
         objTask.update("Unpacking")
-        return swap.unpack(pthPackage, pthDownloads / "update", Path(sys.executable).name)
+        tupNeeds = (Path(sys.executable).name, swap.PARTS) if is_frozen() else (pieces.LAUNCHER, "src")
+        return swap.unpack(pthPackage, pthDownloads / "update", tupNeeds)
     finally:
         pthPackage.unlink(missing_ok=True)
 

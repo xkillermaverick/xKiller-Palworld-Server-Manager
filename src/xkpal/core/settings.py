@@ -142,6 +142,20 @@ class ServerUpdateSettings:
 
 
 @dataclass(slots=True)
+class AddonUpdateSettings:
+    """What to do with a new version of an add-on."""
+
+    blnInstall: bool = False
+
+
+@dataclass(slots=True)
+class PieceUpdateSettings:
+    """What to do with new versions of the packages this app uses."""
+
+    blnInstall: bool = False
+
+
+@dataclass(slots=True)
 class DiscordWebhookSettings:
     """Alerts to a Discord channel. The address itself is kept with the passwords."""
 
@@ -254,6 +268,8 @@ class AppSettings:
     objMessages: MessageSettings = field(default_factory=MessageSettings)
     objGuests: GuestSettings = field(default_factory=GuestSettings)
     objServerUpdate: ServerUpdateSettings = field(default_factory=ServerUpdateSettings)
+    objAddonUpdate: AddonUpdateSettings = field(default_factory=AddonUpdateSettings)
+    objPieceUpdate: PieceUpdateSettings = field(default_factory=PieceUpdateSettings)
     objNotifications: NotificationSettings = field(default_factory=NotificationSettings)
     objBot: BotSettings = field(default_factory=BotSettings)
     dicThemes: dict[str, str] = field(default_factory=dict)

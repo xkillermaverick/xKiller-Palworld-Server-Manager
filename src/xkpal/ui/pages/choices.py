@@ -15,7 +15,7 @@ from ...core import autostart, report, shell
 from ...core.layout import LINUX, SYSTEM, WINDOWS
 from ...core.paths import AppPaths, clean_profile, is_frozen, profiles
 from .. import sky, theme
-from ..forms import FeatureForm, Form
+from ..forms import Form
 from ..looks import OWN, Gallery, Swatches, paint_scene, paint_theme
 from ..widgets import Ask, Card, Group, Line, Page, Switch, button, label
 
@@ -87,7 +87,6 @@ class Choices(Page):
             "blnCloseToTray",
         )
         self.add(pnlBehave)
-        self.add(FeatureForm(self.objBridge, "app_updates"))
 
         pnlOthers = Group("More servers", "Each extra server opens in its own window, with its own settings.")
         strHere = self.objEngine.objPaths.strProfile

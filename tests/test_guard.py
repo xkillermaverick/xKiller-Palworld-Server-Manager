@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import contextlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -94,7 +95,8 @@ def test_the_key_is_private_and_narrow(objGuard: guard.Guard) -> None:
     dicToken = json.loads(objGuard.token_file.read_text())
     assert len(dicToken["Token"]) == 64
     assert "REST.*" not in dicToken["Permissions"]
-    assert objGuard.token_file.stat().st_mode & 0o077 == 0
+    # Windows has no such marks on a file. There, the server's folder decides who may read it.
+    assert os.name == "nt" or objGuard.token_file.stat().st_mode & 0o077 == 0
     objGuard.open_line()
     assert json.loads(objGuard.token_file.read_text()) == dicToken
 
@@ -247,3 +249,46 @@ def test_commands_in_base64(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(rcon, "_read", lambda _: lstAnswers.pop(0))
     assert rcon.run(1, "secret", "Broadcast Grüße", blnBase64=True) == "Grüße"
     assert base64.b64encode("Broadcast Grüße".encode()) in lstSent[1]
+
+
+def test_an_update_the_server_does_not_run_with_is_undone(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    objEngine = bench.objEngine
+    lstFiles = [{"PalDefender.so": "good"}]
+    lstVersions = ["1.0"]
+    monkeypatch.setattr(guard, "PORT", free_port())
+    monkeypatch.setattr(
+        addons, "latest", lambda *_: addons.AddonRelease(lstVersions[-1], "https://example.invalid", 1, "0" * 64)
+    )
+
+    def fetched(_strUrl: str, pthFile: Path, *_tupMore: object, **_dicMore: object) -> Path:
+        """Stands in for the download."""
+        import zipfile
+
+        with zipfile.ZipFile(pthFile, "w") as filZip:
+            for strName, strData in lstFiles[-1].items():
+                filZip.writestr(strName, strData)
+        return pthFile
+
+    monkeypatch.setattr(addons, "download", fetched)
+    idle(bench, objEngine.install_addon(addons.PALDEFENDER))
+    objEngine.objAddons.passed()
+    bench.enable("addon_updates")
+    until(lambda: objEngine.objFeatures.get("addon_updates") is not None)
+    objUpdates = objEngine.objFeatures.get("addon_updates")
+    # The stand-in closes itself when it finds a file with this name, like PalDefender does after a new Palworld.
+    lstVersions.append("2.0")
+    lstFiles.append({"PalDefender.so": "bad", "PalDefender/refuse": ""})
+    objUpdates.check()
+    assert objUpdates.newer() == [(addons.PALDEFENDER, "2.0")]
+    bench.up()
+    objEngine.install_addon(addons.PALDEFENDER)
+    until(lambda: objEngine.objAddons.failed_version(addons.PALDEFENDER) == "2.0", 40)
+    bench.ready()
+    assert objEngine.objAddons.version(addons.PALDEFENDER, objEngine.objLayout) == "1.0"
+    assert (objEngine.objLayout.binaries / "PalDefender.so").read_text() == "good"
+    assert "The server did not run with a new add-on" in bench.titles()
+    # It is not offered again, until there is a version after it.
+    assert objUpdates.newer() == []
+    lstVersions.append("2.1")
+    objUpdates.check()
+    assert objUpdates.newer() == [(addons.PALDEFENDER, "2.1")]

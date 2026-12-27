@@ -15,7 +15,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .. import APP_ID, APP_NAME, __version__
-from ..core import shell, swap
+from ..core import autostart, pieces, shell, swap
 from ..core.engine import Engine
 from ..core.files import read_json
 from ..core.layout import LINUX
@@ -24,6 +24,8 @@ from ..core.paths import AppPaths, clean_profile
 from . import logo, theme
 
 logApp = logging.getLogger(__name__)
+
+PROVEN = 15000
 
 
 def _catch_errors() -> None:
@@ -142,7 +144,12 @@ def run(objOptions: argparse.Namespace) -> int:
         begin(frmWindow)
     else:
         QTimer.singleShot(4000, lambda: objEngine.background(lambda: swap.tidy(objPaths.downloads), "tidy"))
+        # After this long without trouble, the launcher may trust this version and its packages.
+        QTimer.singleShot(PROVEN, pieces.prove)
+        QTimer.singleShot(PROVEN, lambda: objEngine.background(lambda: autostart.refresh(objPaths.strProfile), "autostart"))
     intCode = objApp.exec()
+    if not objOptions.self_test:
+        pieces.prove()
     objListener.close()
     frmWindow.finish()
     objEngine.close()

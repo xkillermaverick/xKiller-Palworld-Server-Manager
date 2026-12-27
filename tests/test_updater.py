@@ -21,7 +21,16 @@ PROGRAM = Path(sys.executable).name
 
 
 def package(bytMarker: bytes = b"new") -> bytes:
-    """A zip file like the one of a real release."""
+    """A zip file like the one of a real release: the version that runs with Python."""
+    filData = io.BytesIO()
+    with zipfile.ZipFile(filData, "w") as filArchive:
+        filArchive.writestr("xKiller Palworld Server Manager/launch.py", bytMarker)
+        filArchive.writestr("xKiller Palworld Server Manager/src/xkpal/__init__.py", bytMarker)
+    return filData.getvalue()
+
+
+def program_package(bytMarker: bytes = b"new") -> bytes:
+    """A zip file like the one of a real release: the finished Windows program."""
     filData = io.BytesIO()
     with zipfile.ZipFile(filData, "w") as filArchive:
         filArchive.writestr(f"xKiller Palworld Server Manager/{PROGRAM}", bytMarker)
@@ -74,14 +83,17 @@ def web(monkeypatch):
 
 
 def github(bytData: bytes, strVersion: str = "2.0.5") -> bytes:
-    """What GitHub answers when it is asked for the newest release."""
-    dicAsset = {
-        "name": f"xKiller-Palworld-Manager-{strVersion}.zip",
-        "size": len(bytData),
-        "digest": "sha256:" + hashlib.sha256(bytData).hexdigest(),
-        "browser_download_url": f"{HOMEPAGE}/releases/download/v{strVersion}/a.zip",
-    }
-    return json.dumps({"tag_name": f"v{strVersion}", "body": "From GitHub", "assets": [dicAsset]}).encode()
+    """What GitHub answers when it is asked for the newest release, with a package for each kind of copy."""
+    lstAssets = [
+        {
+            "name": f"xKiller-Palworld-Server-Manager-{strVersion}{strKind}.zip",
+            "size": len(bytData),
+            "digest": "sha256:" + hashlib.sha256(bytData).hexdigest(),
+            "browser_download_url": f"{HOMEPAGE}/releases/download/v{strVersion}/a{strKind}.zip",
+        }
+        for strKind in ("-windows", "")
+    ]
+    return json.dumps({"tag_name": f"v{strVersion}", "body": "From GitHub", "assets": lstAssets}).encode()
 
 
 def test_versions_compare_as_numbers():
@@ -101,12 +113,21 @@ def test_website_is_asked_first(web):
     assert web["asked"] == [services.UPDATE_CHECK]
 
 
-def test_linux_and_mac_update_from_github_only(web, monkeypatch):
+def test_a_finished_program_outside_windows_updates_from_github_only(web, monkeypatch):
     monkeypatch.setattr(updater, "WINDOWS", False)
+    monkeypatch.setattr(updater, "is_frozen", lambda: True)
     web[services.UPDATE_CHECK] = json.dumps(answer(package())).encode()
     web[updater.GITHUB] = github(package())
-    assert updater.latest_release(updater.ask_website()).strVersion == "2.0.5"
+    objRelease = updater.latest_release(updater.ask_website())
+    assert objRelease.strVersion == "2.0.5"
     assert web["asked"] == [services.UPDATE_CHECK, updater.GITHUB]
+
+
+@pytest.mark.parametrize(("frozen", "file"), [(True, "a-windows.zip"), (False, "a.zip")])
+def test_github_gives_the_package_for_this_kind_of_copy(web, monkeypatch, frozen, file):
+    monkeypatch.setattr(updater, "is_frozen", lambda: frozen)
+    web[updater.GITHUB] = github(package())
+    assert updater.latest_release(None).strUrl.endswith("/" + file)
 
 
 @pytest.mark.parametrize("reply", [None, b"<html>Coming soon</html>", b"[]", b'{"version": "soon"}'])
@@ -140,8 +161,20 @@ def test_package_is_checked_then_unpacked(web, tmp_path):
     objRelease = updater.from_website(answer(bytData))
     web[objRelease.strUrl] = bytData
     pthFolder = updater.fetch(objRelease, tmp_path, Task("Update"))
-    assert (pthFolder / PROGRAM).read_bytes() == b"new"
+    assert (pthFolder / "launch.py").read_bytes() == b"new"
     assert [varItem.name for varItem in tmp_path.iterdir()] == ["update"]
+
+
+def test_finished_program_wants_a_finished_program(web, tmp_path, monkeypatch):
+    monkeypatch.setattr(updater, "is_frozen", lambda: True)
+    for bytData, blnRight in ((program_package(), True), (package(), False)):
+        objRelease = updater.from_website(answer(bytData))
+        web[objRelease.strUrl] = bytData
+        if blnRight:
+            assert (updater.fetch(objRelease, tmp_path, Task("Update")) / PROGRAM).read_bytes() == b"new"
+        else:
+            with pytest.raises(DownloadError):
+                updater.fetch(objRelease, tmp_path, Task("Update"))
 
 
 @pytest.mark.parametrize("sent", [package(b"bad"), package()[:-5], package() + b"extra"])

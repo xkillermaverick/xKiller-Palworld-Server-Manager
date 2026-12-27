@@ -130,6 +130,21 @@ FEATURES: tuple[Feature, ...] = (
         "Looks for a new version when the app opens and once a day. It always asks first.",
         "updater",
     ),
+    Feature(
+        "addon_updates",
+        "Add-on updates",
+        "Looks once a day for new versions of the add-ons you installed. The old version is kept, "
+        "and comes back by itself when the server does not run with the new one.",
+        "addon_updates",
+        blnHere=True,
+    ),
+    Feature(
+        "piece_updates",
+        "Python and package updates",
+        "Looks once a day for newer versions of Python and of the packages this app is built with. "
+        "They are tried out beside the ones in use before anything changes.",
+        "piece_updates",
+    ),
 )
 
 BY_ID: Mapping[str, Feature] = {objFeature.strId: objFeature for objFeature in FEATURES}

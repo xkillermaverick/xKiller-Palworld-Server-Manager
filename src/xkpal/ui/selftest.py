@@ -12,6 +12,7 @@ from ..core import shell
 from ..core.layout import WINDOWS
 from . import logo
 from .pages import PAGES
+from .pages.trouble import Trouble
 from .window import Window
 
 
@@ -69,7 +70,11 @@ def begin(frmWindow: Window) -> None:
     def step() -> None:
         """Opens the next page, or reports the result after the last one."""
         if lstNames:
-            frmWindow.open(lstNames.pop(0))
+            strName = lstNames.pop(0)
+            frmWindow.open(strName)
+            # A page that fails is replaced by a message, which is good for the user and wrong for this test.
+            if isinstance(frmWindow.page, Trouble):
+                lstFailed.append(f"The page {strName} could not be built")
             QTimer.singleShot(250, step)
         else:
             for strWords in lstFailed:

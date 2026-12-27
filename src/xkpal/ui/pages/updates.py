@@ -1,0 +1,389 @@
+"""One place for every new version: the server, its add-ons, this app, Python and the packages the app uses."""
+
+from __future__ import annotations
+
+import subprocess
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QPlainTextEdit, QVBoxLayout, QWidget
+
+from ... import APP_NAME, __version__
+from ...core import addons, pieces, text
+from ...core.layout import LINUX
+from ...core.paths import is_frozen
+from ..forms import FeatureForm, Form
+from ..widgets import EDGE, Ask, Group, Page, Tile, button, label
+
+if TYPE_CHECKING:
+    from ..window import Window
+
+
+class Row(QWidget):
+    """One thing that can be updated: what is here, what is new, and the button for it."""
+
+    def __init__(self, strName: str, strIcon: str, strShade: str) -> None:
+        """Starts a row without a button. show_for fills it."""
+        super().__init__()
+        self._fncAction: Callable[[], object] | None = None
+        layAcross = QHBoxLayout(self)
+        layAcross.setContentsMargins(*EDGE)
+        layAcross.setSpacing(14)
+        layAcross.addWidget(Tile(strIcon, strShade))
+        layWords = QVBoxLayout()
+        layWords.setSpacing(1)
+        layWords.addWidget(label(strName, "name"))
+        self.lblState = label("", "soft")
+        layWords.addWidget(self.lblState)
+        layAcross.addLayout(layWords, 1)
+        self.btnAct = button("", self._act)
+        self.btnAct.setAccessibleDescription(strName)
+        layAcross.addWidget(self.btnAct)
+
+    def show_for(self, strWords: str, strAction: str = "", fncAction: Callable[[], object] | None = None) -> None:
+        """Shows the state, and a button only when there is something to do."""
+        self.lblState.setText(strWords)
+        self._fncAction = fncAction
+        self.btnAct.setVisible(fncAction is not None)
+        self.btnAct.setText(strAction)
+
+    def _act(self) -> None:
+        """Does what the button says."""
+        if self._fncAction is not None:
+            self._fncAction()
+
+
+class Updates(Page):
+    """The page with every version that is in use."""
+
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the page."""
+        super().__init__("Updates")
+        self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
+        self.btnCheck = button("Check now", self._check)
+        pnlAll = Group("What is in use", wgtSide=self.btnCheck)
+        blnHere = not self.objEngine.distant
+        if blnHere:
+            self.wgtServer = Row("Palworld server", "server", "orange")
+            pnlAll.add(self.wgtServer)
+            self.dicAddons = {
+                objAddon.strId: Row(objAddon.strName, "shield" if objAddon is addons.PALDEFENDER else "puzzle", "teal")
+                for objAddon in addons.ALL
+            }
+            for wgtItem in self.dicAddons.values():
+                pnlAll.add(wgtItem)
+        self.wgtApp = Row(APP_NAME, "house", "blue")
+        self.wgtPython = Row("Python", "square-terminal", "yellow")
+        self.wgtPieces = Row("Packages", "package", "purple")
+        for wgtItem in (self.wgtApp, self.wgtPython, self.wgtPieces):
+            pnlAll.add(wgtItem)
+        self.add(pnlAll)
+        # Close together, so what is off reads as one short list.
+        self.layChoices = QVBoxLayout()
+        self.layChoices.setSpacing(10)
+        self.layBody.addLayout(self.layChoices)
+        if blnHere:
+            self._server_choices()
+            self._choices("addon_updates").switch(
+                "Install by itself",
+                "Only when nobody is playing, because the server restarts for it.",
+                self.objEngine.settings.objAddonUpdate,
+                "blnInstall",
+            )
+        self._choices("app_updates")
+        if not is_frozen():
+            self._choices("piece_updates").switch(
+                "Get new packages by itself",
+                "They are used from the next time the app opens. If the app does not run with them, the old ones come back.",
+                self.objEngine.settings.objPieceUpdate,
+                "blnInstall",
+            )
+        self.finish()
+
+    def _choices(self, strFeatureId: str) -> Form:
+        """Starts the group of one kind of update, with its switch."""
+        pnlForm = FeatureForm(self.objBridge, strFeatureId, self._again)
+        self.layChoices.addWidget(pnlForm)
+        return pnlForm.pnlInside
+
+    def _server_choices(self) -> None:
+        """When to look for a new version of the server, and what to do with it."""
+        pnlForm, objOptions = self._choices("server_updates"), self.objEngine.settings.objServerUpdate
+        pnlForm.switch(
+            "Install by itself",
+            "When this is off, you are told about an update and choose when to install it.",
+            objOptions,
+            "blnInstall",
+        )
+        pnlForm.number("Check every", "", objOptions, "dblCheckHours", "hours")
+        pnlForm.number("Warn players", "", objOptions, "intWarnMinutes", "minutes before", strZero="No warning")
+        pnlForm.switch(
+            "Update PalDefender with it",
+            "A new Palworld usually needs a new PalDefender.",
+            objOptions,
+            "blnGuardToo",
+        )
+
+    def _again(self, _blnOn: bool) -> None:
+        """A kind of update was turned on or off."""
+        self.refresh()
+
+    # What the rows say
+
+    def refresh(self) -> None:
+        """Brings every row up to date."""
+        if not self.objEngine.distant:
+            self._show_server()
+            self._show_addons()
+        self._show_app()
+        self._show_python()
+        self._show_pieces()
+
+    @staticmethod
+    def _checked(objRuntime) -> str:
+        """Says that there is nothing newer, and when that was looked up. The switches below show what is off."""
+        if objRuntime is None:
+            return ""
+        if objRuntime.dblCheckedAt:
+            return f"This is the newest one. Checked {text.when(objRuntime.dblCheckedAt)}."
+        return getattr(objRuntime, "strProblem", "") or "Not checked yet."
+
+    def _show_server(self) -> None:
+        """Shows the build of the server."""
+        objLayout, objUpdates = self.objEngine.objLayout, self.objEngine.objFeatures.get("server_updates")
+        strBuild = objLayout.installed_build() if objLayout is not None and objLayout.installed else ""
+        if objLayout is None or not objLayout.installed:
+            self.wgtServer.show_for("Not installed.", "Server setup", lambda: self.frmWindow.open("server"))
+            return
+        objInfo = self.frmWindow.objLatest.objInfo
+        lstKnown = [f"Version {objInfo.strVersion.lstrip('v')}"] if objInfo else []
+        lstKnown += [f"build {strBuild}" if lstKnown else f"Build {strBuild}"] if strBuild else []
+        strHave = f"{', '.join(lstKnown)}." if lstKnown else "Its version shows here when the server runs."
+        if objUpdates is not None and objUpdates.strAvailable:
+            self.wgtServer.show_for(f"{strHave} Build {objUpdates.strAvailable} is out.", "Update", self._update_server)
+        else:
+            self.wgtServer.show_for(f"{strHave} {self._checked(objUpdates)}")
+
+    def _show_addons(self) -> None:
+        """Shows the add-ons that are installed, and leaves the others out."""
+        objUpdates = self.objEngine.objFeatures.get("addon_updates")
+        dicNewer = {objAddon.strId: strNewest for objAddon, strNewest in objUpdates.newer()} if objUpdates else {}
+        for objAddon in addons.ALL:
+            wgtItem = self.dicAddons[objAddon.strId]
+            strHave = self.objEngine.objAddons.version(objAddon, self.objEngine.objLayout)
+            wgtItem.setVisible(bool(strHave))
+            strFailed = self.objEngine.objAddons.failed_version(objAddon)
+            if objAddon.strId in dicNewer:
+                strWords = f"Version {strHave}. Version {dicNewer[objAddon.strId]} is out."
+                wgtItem.show_for(strWords, "Update", lambda objAddon=objAddon: self._update_addon(objAddon))
+            elif strFailed:
+                wgtItem.show_for(f"Version {strHave}. The server did not run with {strFailed}, so it stays on this one.")
+            else:
+                wgtItem.show_for(f"Version {strHave}. {self._checked(objUpdates)}")
+
+    def _show_app(self) -> None:
+        """Shows the version of this app."""
+        objUpdates, strHave = self.objEngine.objFeatures.get("app_updates"), f"Version {__version__}."
+        if objUpdates is not None and objUpdates.objRelease is not None:
+            objRelease = objUpdates.objRelease
+            self.wgtApp.show_for(
+                f"{strHave} Version {objRelease.strVersion} is out.", "See what is new", lambda: self._offer(objRelease)
+            )
+            self.wgtApp.btnAct.setEnabled(not self.frmWindow.blnUpdating)
+        else:
+            self.wgtApp.show_for(f"{strHave} {self._checked(objUpdates)}")
+
+    def _show_python(self) -> None:
+        """Shows the version of Python, and helps with a newer one where that is possible."""
+        import platform
+
+        strHave = f"Version {platform.python_version()}."
+        objUpdates = self.objEngine.objFeatures.get("piece_updates")
+        if is_frozen():
+            self.wgtPython.show_for(f"{strHave} It is part of this app, and comes with its updates.")
+        elif objUpdates is not None and objUpdates.strPython:
+            strNewest = objUpdates.strPython
+            strWords = f"{strHave} Version {strNewest} is out."
+            if pieces.python_command(strNewest):
+                self.wgtPython.show_for(strWords, "Update", lambda: self._update_python(strNewest))
+            elif LINUX:
+                self.wgtPython.show_for(f"{strWords} Your Linux brings it with its own updates.")
+            else:
+                self.wgtPython.show_for(strWords, "Get it", lambda: QDesktopServices.openUrl(QUrl(pieces.PYTHON_PAGE)))
+        else:
+            self.wgtPython.show_for(f"{strHave} {self._checked(objUpdates)}")
+
+    def _show_pieces(self) -> None:
+        """Shows the packages the app asks for, how many more those need, and what is new. Pointing at it lists all."""
+        objUpdates = self.objEngine.objFeatures.get("piece_updates")
+        lstPieces = (objUpdates.lstPieces if objUpdates else []) or pieces.installed()
+        lstMain = [f"{objPiece.strName} {objPiece.strHave}" for objPiece in lstPieces if objPiece.blnMain]
+        intMore = len(lstPieces) - len(lstMain)
+        strAll = ", ".join(lstMain) + (f", and {intMore} more that they need" if intMore else "")
+        self.wgtPieces.setToolTip("\n".join(f"{objPiece.strName} {objPiece.strHave}" for objPiece in lstPieces))
+        if is_frozen():
+            self.wgtPieces.show_for(f"{strAll}. They come with this app's updates.")
+            return
+        lstNewer = objUpdates.newer if objUpdates else []
+        if objUpdates is not None and objUpdates.strBusy:
+            self.wgtPieces.show_for(f"{objUpdates.strBusy}.")
+        elif pieces.waiting():
+            strWords = "Newer packages were tried out and are ready. They are used from the next start on."
+            self.wgtPieces.show_for(strWords, "Restart the app", self._restart)
+        elif lstNewer:
+            strNew = ", ".join(f"{objPiece.strName} {objPiece.strNewest}" for objPiece in lstNewer)
+            if pieces.refused(lstNewer):
+                self.wgtPieces.show_for(f"{strAll}. The app did not work with {strNew}, so it waits for the next version.")
+            elif pieces.home() is None:
+                strLine = "python -m pip install --upgrade --editable ."
+                self.wgtPieces.show_for(
+                    f"{strAll}. New: {strNew}. You set this copy up by hand, so update it with: {strLine}",
+                    "Copy the command",
+                    lambda: QGuiApplication.clipboard().setText(strLine),
+                )
+            else:
+                self.wgtPieces.show_for(f"{strAll}. New: {strNew}.", "Update", self._update_pieces)
+        else:
+            self.wgtPieces.show_for(f"{strAll}. {self._checked(objUpdates)}")
+
+    # What the buttons do
+
+    def _check(self) -> None:
+        """Looks for new versions of everything that is turned on."""
+        dicChecks = {
+            strId: getattr(objRuntime, "check_now", None) or objRuntime.check
+            for strId in ("server_updates", "addon_updates", "app_updates", "piece_updates")
+            if (objRuntime := self.objEngine.objFeatures.get(strId)) is not None
+        }
+        if not dicChecks:
+            self.frmWindow.say("Turn on at least one kind of update below first.")
+            return
+        self.btnCheck.setEnabled(False)
+        self.btnCheck.setText("Checking")
+
+        def work() -> None:
+            """Asks everyone, one after the other."""
+            for fncCheck in dicChecks.values():
+                fncCheck()
+
+        def ended() -> None:
+            """Every answer is in."""
+            self.btnCheck.setEnabled(True)
+            self.btnCheck.setText("Check now")
+            self.refresh()
+
+        self.objBridge.run(work, fncEnded=ended)
+
+    def _update_server(self) -> None:
+        """Installs the new server, after asking when people are playing."""
+        objMetrics = self.frmWindow.objLatest.objMetrics
+        intOnline = objMetrics.intPlayers if objMetrics else 0
+        intMinutes = self.objEngine.settings.objServerUpdate.intWarnMinutes
+        if intOnline and not Ask.sure(
+            self.frmWindow,
+            "Update the server now?",
+            f"{text.count(intOnline, 'player')} online. They get a warning {text.count(intMinutes, 'minute')} before it stops.",
+            "Update",
+        ):
+            return
+        self.objBridge.attempt(lambda: self.objEngine.install_server(intSeconds=intMinutes * 60 if intOnline else 0))
+
+    def _update_addon(self, objAddon: addons.Addon) -> None:
+        """Installs the new version of an add-on, after asking when the server has to restart."""
+        blnRestart = objAddon is not addons.SAVE_TOOLS and self.frmWindow.objLatest.running
+        if blnRestart and not Ask.sure(
+            self.frmWindow,
+            f"Update {objAddon.strName}?",
+            "The server restarts for it. If it does not run with the new version, the old one comes back by itself.",
+            "Update",
+        ):
+            return
+        self.objBridge.attempt(lambda: self.objEngine.install_addon(objAddon))
+
+    def _update_pieces(self) -> None:
+        """Gets the newest packages ready."""
+        objUpdates = self.objEngine.objFeatures.get("piece_updates")
+        if objUpdates is not None:
+            objUpdates.strBusy = "Downloading"
+            self.refresh()
+            self.objBridge.run(objUpdates.get_ready, fncEnded=self.refresh)
+
+    def _update_python(self, strVersion: str) -> None:
+        """Lets the system's own installer bring a newer Python."""
+        lstCommand = pieces.python_command(strVersion)
+        if not Ask.sure(
+            self.frmWindow,
+            f"Get Python {strVersion}?",
+            "The app closes, Python is updated by its own installer, and the app opens again. Your server keeps running, "
+            "but nothing looks after it for those minutes.",
+            "Close and update",
+        ):
+            return
+        self.frmWindow.save_now()
+        subprocess.Popen(lstCommand, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0), close_fds=True)
+        if "Launcher.cmd" in " ".join(lstCommand):
+            QApplication.quit()
+
+    def _restart(self) -> None:
+        """Closes the app and opens it again with the new packages."""
+        self.frmWindow.save_now()
+        pieces.restart(self.objEngine.objPaths.strProfile)
+        QApplication.quit()
+
+    # A new version of this app
+
+    def _offer(self, objRelease) -> None:
+        """Shows the notes of a new version and asks before anything is installed."""
+        from ...core.parts import updater
+
+        blnItself = updater.can_self_install(objRelease)
+        frmDialog = Ask(
+            self.frmWindow,
+            f"Version {objRelease.strVersion} is out",
+            "Your server keeps running while the app updates." if blnItself else "Get it from the download page.",
+            "Update" if blnItself else "Open the download page",
+        )
+        txtNotes = QPlainTextEdit(objRelease.strNotes or "No notes were written for this version.")
+        txtNotes.setReadOnly(True)
+        txtNotes.setMinimumSize(520, 260)
+        txtNotes.setAccessibleName("What is new")
+        frmDialog.layFields.addWidget(txtNotes)
+        frmDialog.btnBack.setText("Not now")
+        if not frmDialog.exec():
+            return
+        if not blnItself:
+            QDesktopServices.openUrl(QUrl(updater.RELEASES))
+            return
+        self._install(objRelease)
+
+    def _install(self, objRelease) -> None:
+        """Downloads the new version and lets it take over."""
+        from ...core.parts import updater
+        from ...core.tasks import Task
+
+        # Kept by the window, because this page can be built again before the download ends.
+        self.frmWindow.blnUpdating = True
+        self.refresh()
+        self.frmWindow.say(f"Downloading version {objRelease.strVersion}.")
+
+        def ready(pthFolder) -> None:
+            """The download is checked: closes the app and lets the new version take over."""
+            self.frmWindow.save_now()
+            updater.hand_over(pthFolder, self.objEngine.objPaths.strProfile)
+            QApplication.quit()
+
+        def ended() -> None:
+            """The download ended, well or not."""
+            self.frmWindow.blnUpdating = False
+            self.frmWindow._refresh()
+
+        self.objBridge.run(
+            lambda: updater.fetch(objRelease, self.objEngine.objPaths.downloads, Task("Updating the app")),
+            ready,
+            fncEnded=ended,
+        )
+
+
+create = Updates

@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import plistlib
 import subprocess
-import sys
 from pathlib import Path
 
 from .layout import MAC, WINDOWS
-from .paths import is_frozen
+from .pieces import start_command
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 NAME = "xKiller Palworld Server Manager"
@@ -16,10 +15,7 @@ NAME = "xKiller Palworld Server Manager"
 
 def command(strProfile: str = "") -> list[str]:
     """The command the computer runs when you sign in."""
-    lstMore = ["--minimized", *(["--profile", strProfile] if strProfile else [])]
-    if is_frozen():
-        return [sys.executable, *lstMore]
-    return [sys.executable.replace("python.exe", "pythonw.exe"), "-m", "xkpal", *lstMore]
+    return start_command("--minimized", *(["--profile", strProfile] if strProfile else []))
 
 
 def _name(strProfile: str) -> str:
@@ -76,6 +72,12 @@ def set_on(blnWanted: bool, strProfile: str = "") -> None:
                 winreg.DeleteValue(objKey, _name(strProfile))
             except FileNotFoundError:
                 return
+
+
+def refresh(strProfile: str = "") -> None:
+    """Writes the start entry again. After a Python update, the program it points to can be in another place."""
+    if is_on(strProfile):
+        set_on(True, strProfile)
 
 
 def _set_file(blnWanted: bool, strProfile: str) -> None:

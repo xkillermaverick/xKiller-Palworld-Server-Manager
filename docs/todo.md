@@ -56,7 +56,8 @@ Every job works on a copy and makes a backup first.
 - [ ] Notification center: a bell in the top bar with an unread count, and one list of everything that happened, newest first, grouped by day. Mark as read, and a button that opens the right page.
 - [ ] The app's own event log: everything the app did, when, and who asked for it (you, a schedule, Discord, Telegram or the website), and every setting that changed, without passwords. Search, filter by kind and by day, and save it as a file. The notification center reads from it.
 - [ ] Crash detective: after a crash, collect what the system knows and explain it in plain words. It reads Palworld's own crash folder and log, the Windows Event Log and error reports, the Linux journal and out-of-memory kills, and Mac crash reports.
-- [ ] Protection watch: informs, and never turns the server off. It looks for password guessing, strangers on the REST API and RCON ports, floods of connections, changed or unknown program files, programs started by the server, unknown mods, players with impossible values, and settings that leave the server open. A scan with Microsoft Defender or ClamAV when one is installed.
+- [ ] Protection watch: informs, and never turns the server off. It looks for password guessing, strangers on the REST API and RCON ports, floods of connections, changed or unknown program files, programs started by the server, unknown mods, players with impossible values, and settings that leave the server open.
+- [ ] Virus scanner: Microsoft Defender, ClamAV or both on Windows, and ClamAV on Linux and Mac. Each scanner has its own switch, so people use one, both or none. Shows which ones are installed, and helps to install ClamAV. When the two disagree about a file, it is held back and shows what each one said. Every mod, add-on, download and uploaded file is checked before it is used, and the server folder on request or on a schedule. Suspicious files are held back in a closed folder, never deleted without asking, and can be let through. Optional, with your own key: a look-up at VirusTotal by the file's fingerprint only, so the file itself is never sent. Off until you turn it on.
 
 - [ ] The app's own protection features for every system, without PalDefender: invited players only, name and word filter, chat limits, bans with an end time, one ID online twice, impossible levels, speed and Pals. It informs, and acts only where you allow it.
 
@@ -87,19 +88,22 @@ Every job works on a copy and makes a backup first.
 
 - [ ] A mod browser inside the app and on the site: search, pictures, what each mod needs, and whether it works on a server. Nexus Mods within its rules for apps, and Thunderstore, which allows direct downloads. Every source is off until you turn it on.
 - [ ] Sign in with Nexus Mods in the browser. Premium accounts then download inside the app. Free accounts press "Mod Manager Download" on the mod's page, and the link comes back to the app. Needs a registration email from xKillerMaverick to Nexus Mods; until then a personal key works for testing.
+- [ ] A download and upload manager: one list of every transfer (mods, updates, add-ons, worlds, files to and from a distant server), with progress, speed, pause, carry on after a lost connection, try again, cancel, a limit on speed and on how many run at once, and a history. Checksums are checked, and the app and the control site show the same list.
 - [ ] Put a downloaded mod in properly: see what kind it is, say what it still needs, put it in the right folder, keep what it replaces, and be able to undo it.
 
 ## 9. Updates and safety nets
 
-- [ ] Python packages the app uses are updated from inside the app, tested first, and put back when something breaks.
-- [ ] Say when a newer Python is out, and help to install it.
-- [ ] Add-ons (UE4SS, PalDefender, save tools) are updated too, with the old version kept. When the server does not start with the new one, the old one returns by itself.
-- [ ] A Palworld update that changes something never stops the app. Each part fails alone, says so, and the rest goes on.
+- [x] Python packages the app uses are updated from inside the app, tested first, and put back when something breaks.
+- [x] Say when a newer Python is out, and help to install it.
+- [x] Add-ons (UE4SS, PalDefender, save tools) are updated too, with the old version kept. When the server does not start with the new one, the old one returns by itself.
+- [x] A Palworld update that changes something never stops the app. Each part fails alone, says so, and the rest goes on.
 
 ## 10. How the app runs
 
 - [ ] Start with the computer, run as administrator, or run as a service: Windows service, systemd on Linux, launchd on a Mac, each with only the rights it needs.
 - [ ] The game server never gets administrator rights it does not need.
+- [ ] Linux permissions, checked and put right from the app: who owns the server's files, whether the server and SteamCMD may run, whether passwords, keys and saves are private, folders everybody may write to, a server that runs as root, and a shared group for people who look after it together. Every change is shown first and can be undone.
+- [ ] The same for a Mac, where the app looks after a server on another computer: private settings and keys, `Launcher.command` allowed to run and not held back by macOS, opening at sign-in, and permission to reach the local network.
 
 - [ ] AMP by CubeCoders: notice a server that AMP looks after, and start, stop, update and read it through AMP, so that the two never fight over it. Taking a server over from AMP, with its world and settings, is also possible.
 

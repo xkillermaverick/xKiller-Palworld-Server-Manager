@@ -112,6 +112,22 @@ def test_addons_install_update_and_leave_nothing(
     pthChoices.write_text("mine")
     (layout.binaries / "ue4ss" / "UE4SS.log").write_text("log")
     (layout.binaries / "Game.exe").write_text("game")
+    # The new version has a file less and a file more. When the server does not run with it, all of that is undone.
+    objKept.passed()
+    pthNext = zipped(
+        tmp_path / "v.zip", {"ue4ss/UE4SS.dll": "newer", "ue4ss/Mods/mods.txt": "default", "ue4ss/more.dll": "x"}
+    )
+    monkeypatch.setattr(addons, "latest", lambda *_: addons.AddonRelease("2.0", "https://example.invalid", 1, "0" * 64))
+    monkeypatch.setattr(addons, "download", lambda *_, **__: pthNext)
+    objKept.install(addons.UE4SS, layout, objTask)
+    assert objKept.on_trial() == [addons.UE4SS]
+    assert not (layout.binaries / "dwmapi.dll").exists()
+    assert objKept.go_back(addons.UE4SS, layout) == "1.0"
+    assert (layout.binaries / "ue4ss" / "UE4SS.dll").read_text() == "new"
+    assert (layout.binaries / "dwmapi.dll").exists()
+    assert not (layout.binaries / "ue4ss" / "more.dll").exists()
+    assert objKept.failed_version(addons.UE4SS) == "2.0"
+    assert objKept.on_trial() == []
     objKept.install(addons.UE4SS, layout, objTask)
     assert pthChoices.read_text() == "mine"
     objKept.remove(addons.UE4SS, layout)

@@ -18,10 +18,13 @@ New
 - Welcome messages, repeating messages and theme days.
 - Alerts by Discord, email, phone (ntfy) or any web address.
 - A Discord bot that can check and control the server.
-- One-button install of PalDefender, UE4SS and PalworldSaveTools on Windows, and a mods page.
+- PalDefender on Windows and Linux servers: one-button install, every setting with plain names, bans and invited players shared with it.
+- One-button install of UE4SS and PalworldSaveTools on Windows, and a mods page.
+- An Updates page for the server, its add-ons, this app, Python and the packages the app uses. New versions are tried out first, and what worked before comes back when they fail.
 - More than one server, each in its own window.
 - Optional remote control from the xKiller Clan website with a product key. Everything else works without one.
-- Dark and light themes, accent colors and sizes.
+- Dark and light themes, accent colors and sizes, your own logo, and a place in the Start or app menu.
+- Larger controls when the app is used by touch.
 
 Changed
 - Every part can be turned off, and a part that is off uses no memory.
@@ -32,6 +35,7 @@ Fixed
 - The window no longer freezes while the server starts, stops or updates.
 - Restarts, updates and backups can no longer run over each other.
 - A backup is never made from a world that is half written.
+- A page or a part that does not work no longer takes the rest of the app with it.
 
 Version 1.5.0 and earlier
 

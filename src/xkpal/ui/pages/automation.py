@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QTimeEdit, QVBoxLayout, QWidget
 
-from ...core import presets, text
+from ...core import presets
 from ...core.settings import WEEKDAYS
 from ..forms import Choice, FeatureForm, Form, Lines, NoWheel, to_time
 from ..widgets import Line, Page, button, label
@@ -86,7 +86,6 @@ class Automation(Page):
             self._crash,
             self._backups,
             self._restarts,
-            self._updates,
             self._memory,
             self._saves,
             self._sleep,
@@ -214,28 +213,6 @@ class Automation(Page):
         ]
         self.objBridge.save_soon()
 
-    def _updates(self) -> None:
-        """When to look for a new version of the server."""
-        pnlForm, objOptions = self._form("server_updates"), self.objEngine.settings.objServerUpdate
-        pnlForm.switch(
-            "Install by itself",
-            "When this is off, you are told about an update and choose when to install it.",
-            objOptions,
-            "blnInstall",
-        )
-        pnlForm.number("Check every", "", objOptions, "dblCheckHours", "hours")
-        pnlForm.number("Warn players", "", objOptions, "intWarnMinutes", "minutes before", strZero="No warning")
-        self.lblBuild = label("", "soft")
-        pnlForm.add_row(self.lblBuild, button("Check now", self._check), blnJoined=False)
-
-    def _check(self) -> None:
-        """Looks for a new version of the server now."""
-        objUpdates = self.objEngine.objFeatures.get("server_updates")
-        if objUpdates is None:
-            self.frmWindow.say("Still turning on. Try again in a moment.")
-            return
-        self.objBridge.run(objUpdates.check_now, lambda _: self.refresh(), strSaid="Asked Steam for the newest version.")
-
     def _memory(self) -> None:
         """When to restart because of memory use."""
         pnlForm, objOptions = self._form("memory_guard"), self.objEngine.settings.objMemory
@@ -323,19 +300,6 @@ class Automation(Page):
         else:
             self.objEngine.settings.dicThemes.pop(strDay, None)
         self.objBridge.save_soon()
-
-    def refresh(self) -> None:
-        """Shows what is known about the newest version of the server."""
-        if self.objEngine.distant:
-            return
-        objUpdates = self.objEngine.objFeatures.get("server_updates")
-        if objUpdates is None or objUpdates.dblCheckedAt is None:
-            strWords = "Not checked yet."
-        elif objUpdates.strAvailable:
-            strWords = f"Build {objUpdates.strAvailable} is out. You have not installed it yet."
-        else:
-            strWords = f"Up to date. Last checked {text.when(objUpdates.dblCheckedAt)}."
-        self.lblBuild.setText(strWords)
 
 
 create = Automation

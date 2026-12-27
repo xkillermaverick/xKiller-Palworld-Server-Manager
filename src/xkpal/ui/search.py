@@ -21,7 +21,10 @@ HOMES = {
     "discord_bot": "bot",
     "telegram_bot": "bot",
     "remote": "remote",
-    "app_updates": "choices",
+    "app_updates": "updates",
+    "server_updates": "updates",
+    "addon_updates": "updates",
+    "piece_updates": "updates",
 }
 # Words people use that are not on the page itself.
 ALSO = {
@@ -34,6 +37,7 @@ ALSO = {
     "bot": "telegram commands token",
     "choices": "theme dark light color startup",
     "server": "port folder install update password firewall",
+    "updates": "upgrade new version python packages steam build check",
     "about": "license credits version coffee",
     "console": "log command rcon",
 }

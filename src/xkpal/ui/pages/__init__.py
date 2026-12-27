@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import importlib
+import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from ..widgets import Page
     from ..window import Window
+
+logApp = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,10 +47,19 @@ PAGES: tuple[Entry | None, ...] = (
     Entry("console", "Console", "square-terminal", "black", True),
     Entry("server", "Server setup", "server", "gray"),
     Entry("choices", "App settings", "settings", "gray"),
+    Entry("updates", "Updates", "refresh-cw", "green"),
     Entry("about", "About", "info", "blue"),
 )
 
 
 def build(strPageId: str, frmWindow: Window) -> Page:
     """Builds a page. Its file is only loaded now, which keeps the start quick."""
-    return importlib.import_module(f"{__name__}.{strPageId}").create(frmWindow)
+    try:
+        return importlib.import_module(f"{__name__}.{strPageId}").create(frmWindow)
+    except Exception as excError:
+        # One page that does not work must not take the rest of the app with it.
+        logApp.exception("The page %s could not be built", strPageId)
+        from .trouble import Trouble
+
+        strTitle = next((objEntry.strTitle for objEntry in PAGES if objEntry and objEntry.strId == strPageId), strPageId)
+        return Trouble(frmWindow, strTitle, excError)

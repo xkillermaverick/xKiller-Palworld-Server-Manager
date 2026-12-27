@@ -14,7 +14,7 @@ from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
-from . import backup, doctor, duties, rcon, saves, text
+from . import addons, backup, doctor, duties, rcon, saves, text
 from .addons import PALDEFENDER, SAVE_TOOLS, Addon, Addons
 from .backup import Backup, BackupError
 from .download import DownloadError
@@ -39,6 +39,7 @@ from .worldconfig import WorldConfig
 
 logApp = logging.getLogger(__name__)
 
+TRIAL = 180  # Seconds a server has to run with a new add-on before it is trusted.
 PROBLEMS = (LaunchError, RestError, RconError, SteamError, BackupError, DownloadError, IniError, OSError, ValueError)
 
 
@@ -128,6 +129,7 @@ class Engine:
         self.objSnapshot = Snapshot()
         self.lckSteamLock = threading.Lock()
         self.objAddons = Addons(objPaths.pthRoot / "addons.json", objPaths.tools)
+        self._blnTrial = True  # An add-on is new since the server last ran well, as far as is known.
         self._dblLimitsAt = 0.0
         self._blnLimited = False
         self._dblPoll = dblPoll
@@ -384,6 +386,9 @@ class Engine:
             and self.objGuard.awake(dblStarted)
         ):
             self._keep_guard_settings(self.objGuard)
+        if self._blnTrial and enmLink is not Link.WAITING and time.time() - dblStarted > TRIAL:
+            self._blnTrial = False
+            self.objAddons.passed()
         blnReady = enmLink is not Link.WAITING or time.time() - dblStarted > 240
         enmState = self._enmTaskState or (State.RUNNING if blnReady else State.STARTING)
         self.objMetrics.add(
@@ -516,6 +521,10 @@ class Engine:
             strDetail += (
                 f" Exit code {intCode & 0xFFFFFFFF:#x}." if intCode < 0 or intCode > 255 else f" Exit code {intCode}."
             )
+        if self._undo_addons():
+            with contextlib.suppress(Busy):
+                self.start_server()
+            return
         if self.guard_refused():
             # Starting again would end the same way, so this waits for a person or for an update.
             self.announce_event(
@@ -528,6 +537,31 @@ class Engine:
         self.announce_event(Kind.CRASHED, "Server crashed", strDetail, Level.ERROR)
         if objRuntime is not None:
             objRuntime.server_crashed()
+
+    def _undo_addons(self) -> bool:
+        """Goes back to the add-ons from before, when the server does not run with the new ones. Says if it did."""
+        if not self._blnTrial or self.objLayout is None:
+            return False
+        self._blnTrial = False
+        lstSaid = []
+        for objAddon in self.objAddons.on_trial():
+            try:
+                strVersion = self.objAddons.go_back(objAddon, self.objLayout)
+            except (OSError, ValueError) as excError:
+                self.report_problem(f"{objAddon.strName} could not be put back", str(excError))
+                continue
+            strWords = f"version {strVersion} was put back" if strVersion else "it was taken out again"
+            lstSaid.append(f"{objAddon.strName}: {strWords}")
+        if not lstSaid:
+            return False
+        self.announce_event(
+            Kind.NOTE,
+            "The server did not run with a new add-on",
+            f"{', '.join(lstSaid)}. The server starts again without the new version.",
+            Level.WARNING,
+        )
+        self.objBus.publish(SettingsChanged())
+        return True
 
     def guard_refused(self) -> bool:
         """Says if PalDefender could not start the last time and took the server down with it."""
@@ -803,7 +837,10 @@ class Engine:
             else:
                 self._need()
                 objPause = self._pause(objTask, f"Server restarting for {objAddon.strName}", blnStartAnyway=True)
+                self._blnTrial = True
                 strVersion = self.objAddons.install(objAddon, self.objLayout, objTask, objPause)
+                if self.objAddons.version(objAddon, self.objLayout) != strVersion:
+                    raise LaunchError(f"The server does not run with {objAddon.strName} {strVersion}, so it was undone.")
             self.announce_event(Kind.UPDATED, f"{objAddon.strName} {strVersion} installed", "", Level.GOOD)
             self.objBus.publish(SettingsChanged())
 
@@ -828,10 +865,14 @@ class Engine:
         """A new Palworld usually needs a new PalDefender. Without one the server may refuse to start."""
         if self.objGuard is None or not self.settings.objServerUpdate.blnGuardToo:
             return
-        if not self.objAddons.version(PALDEFENDER, self.objLayout):
+        strHave = self.objAddons.version(PALDEFENDER, self.objLayout)
+        if not strHave or self.objLayout is None:
             return
         try:
+            if addons.latest(PALDEFENDER, self.objLayout.blnWindows).strVersion == strHave:
+                return
             strVersion = self.objAddons.install(PALDEFENDER, self.objLayout, objTask)
+            self._blnTrial = True
             self.announce_event(Kind.UPDATED, f"PalDefender {strVersion} is in place", "It was checked with the server.")
         except (DownloadError, OSError, ValueError) as excError:
             self.announce_event(Kind.TASK_FAILED, "PalDefender could not be updated", str(excError), Level.WARNING)
@@ -1038,6 +1079,9 @@ class Engine:
                 break
         if objProcess.find() is None:
             intCode = objProcess.exit_code()
+            if self._undo_addons():
+                self._bring_up(objTask, strTitle)
+                return
             if self.guard_refused():
                 raise LaunchError(
                     "PalDefender could not start and closed the server. The PalDefender page has two ways out."
