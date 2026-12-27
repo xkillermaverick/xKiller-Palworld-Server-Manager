@@ -5,6 +5,11 @@ on:
   push:
     paths: [tools/real_server.py, .github/workflows/real-server.yml]
   workflow_dispatch:
+    inputs:
+      arguments:
+        description: "--bans tries only the ban list"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -28,4 +33,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo dpkg --add-architecture i386 && sudo apt-get update && sudo apt-get install -y lib32gcc-s1 libcurl4
       - name: Install, start, back up, restart and stop a server
-        run: python tools/real_server.py realserver
+        run: python tools/real_server.py realserver $ARGUMENTS
+        shell: bash
+        env:
+          ARGUMENTS: ${{ inputs.arguments }}

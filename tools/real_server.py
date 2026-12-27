@@ -63,6 +63,36 @@ def try_guard() -> None:
     assert not objGuard.installed
 
 
+def try_bans() -> None:
+    """Bans two players who are not there, and shows what the server writes down about it."""
+    pthList = objEngine.objLayout.ban_list
+    tupIds = ("steam_76561198000000001", "gdk_2535400000000001")
+
+    def show(strWhen: str) -> str:
+        """The list as the server wrote it."""
+        time.sleep(3)
+        strText = pthList.read_text(encoding="utf-8", errors="replace") if pthList.is_file() else "(no file)"
+        print(f"Ban list {strWhen}: {strText!r}, the app reads {objEngine.banned()}")
+        return strText
+
+    show("at first")
+    for strId in tupIds:
+        objEngine.ban_id(strId, "Testing")
+    show("after two bans")
+    assert set(tupIds) <= set(objEngine.banned()), objEngine.banned()
+    objEngine.unban(tupIds[0])
+    show("after one was let in again")
+    assert tupIds[0] not in objEngine.banned(), objEngine.banned()
+    objBench.stop()
+    show("after the server closed")
+    # The app may one day write this list itself while the server is closed. Does the server take that over?
+    pthList.write_text(f"{tupIds[0]}\n", encoding="utf-8")
+    objBench.start("the server with a changed ban list")
+    show("after a start with a changed list")
+    objEngine.unban(tupIds[0])
+    show("after that one was let in again")
+
+
 try:
     objBench.install(objBench.pthFolder / "server")
     objBench.start()
@@ -77,6 +107,10 @@ try:
     intFirst = objEngine.objProcess.find().pid
     objEngine.restart_server()
     objBench.until("the restart", lambda: objBench.ready() and objEngine.objProcess.find().pid != intFirst, 10)
+    try_bans()
+    if "--bans" in sys.argv:
+        print("Only the bans were asked for.")
+        sys.exit(0)
     objBench.stop()
 
     # A line split in two and a wrong name are what people run into most. The server must end up using the values.
