@@ -22,13 +22,13 @@ import psutil
 
 from .. import packages
 from ..download import DownloadError, fetch_json
-from ..files import write_atomic
 from ..layout import LINUX, MAC, SERVER_APP, WINDOWS, ServerLayout
 from ..process import ServerProcess, Usage, build_arguments
 from ..programs import ProgramError, run_long
 from ..settings import LaunchSettings, WaySettings
 from ..steamcmd import SteamCmd, SteamError, check_space
 from ..tasks import Task
+from ..versions import write_record
 from .base import WayError, arm, ask, last_line, program
 
 IMAGE = "docker.io/thijsvanloef/palworld-server-docker:latest"
@@ -532,7 +532,7 @@ class SteamInside(SteamCmd):
         for pthProgram in (objLayout.console_binary, objLayout.launcher):
             pthProgram.chmod(pthProgram.stat().st_mode | 0o755)
         shutil.rmtree(objLayout.pthRoot / ".DepotDownloader", ignore_errors=True)
-        _write_record(objLayout, strBuild)
+        write_record(objLayout, strBuild)
 
     def latest_build(self, objTask: Task) -> str:
         """Asks Steam for the newest build number."""
@@ -553,17 +553,6 @@ class SteamInside(SteamCmd):
         if self.objServer is not None and self.objServer.objTool is not None:
             self.objServer.objTool.ask("rm", "--force", f"{self.objServer.strName}-steam", dblLimit=60)
         super()._end(prcSteam)
-
-
-def _write_record(objLayout: ServerLayout, strBuild: str) -> None:
-    """Writes down which build is installed, where SteamCMD would. DepotDownloader does not do that."""
-    pthRecord = objLayout.pthRoot / "steamapps" / f"appmanifest_{SERVER_APP}.acf"
-    pthRecord.parent.mkdir(parents=True, exist_ok=True)
-    dicFacts = {"appid": SERVER_APP, "name": "Palworld Dedicated Server", "StateFlags": 4, "installdir": "PalServer"}
-    if strBuild:
-        dicFacts["buildid"] = strBuild
-    strFacts = "".join(f'\t"{strName}"\t\t"{varValue}"\n' for strName, varValue in dicFacts.items())
-    write_atomic(pthRecord, f'"AppState"\n{{\n{strFacts}}}\n'.encode())
 
 
 def tidy_name(strName: str) -> str:

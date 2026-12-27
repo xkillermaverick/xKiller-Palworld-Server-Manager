@@ -1,6 +1,6 @@
 name: Real versions
 
-# Asks Steam for older servers, so it runs only when this test changes or when started by hand.
+# Downloads a server, so it runs only when this test changes or when started by hand.
 on:
   push:
     branches: [main]
@@ -31,6 +31,6 @@ jobs:
           python -m pip install --editable .
           if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -q; sudo apt-get install -yq lib32gcc-s1; fi
         shell: bash
-      - name: Older servers
+      - name: Keep a version and go back to it
         run: python tools/real_versions.py realversions
         shell: bash

@@ -1,57 +1,116 @@
-"""Asks the real Steam which older servers it still hands out, and to whom.
+"""Keeps the version of a real Palworld server, runs the server from that copy, goes forth again, and updates from it.
 
-Run it with: python tools/real_versions.py <folder to work in>. It needs the network, so it is run at GitHub.
+Run it with: python tools/real_versions.py <folder to work in>. It downloads about 6 GB and needs 12 more for the copies,
+so it is run at GitHub. Steam gives nobody a really old server without an account, so the copy only says it is older.
 """
 
 from __future__ import annotations
 
-import subprocess
+import shutil
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from xkpal.core.layout import SERVER_APP
-from xkpal.core.steamcmd import SteamCmd
+from realbench import RealBench
+
+from xkpal.core import text, versionlist, versions
+from xkpal.core.layout import ServerLayout
+from xkpal.core.steamcmd import SteamCmd, SteamError
 from xkpal.core.tasks import Task
 
-# From the newest that was replaced to the first ones.
-WINDOWS_OLD = ("1836396121091905196", "1255909640202740384", "4441848255153707890", "3449596732872655100")
-LINUX_OLD = ("1480973772525600530", "3392720560779800260", "3995671553375425471", "1354752814336157338")
+
+def show_left_out(objLayout: ServerLayout) -> None:
+    """Prints what is not part of a version, so that a person can see if a file of the game is among it."""
+    setGame = set(versions.game_files(objLayout))
+    lstLeft = [
+        pthFile.relative_to(objLayout.pthRoot)
+        for pthFile in objLayout.pthRoot.rglob("*")
+        if pthFile.is_file() and versions.FOLDER not in pthFile.parts and "Saved" not in pthFile.parts
+    ]
+    print(f"{len(setGame)} files belong to the game. Left out:")
+    for pthFile in lstLeft:
+        if pthFile not in setGame:
+            print(f"  {pthFile}")
 
 
-def ask(objSteam: SteamCmd, strDepot: str, strManifest: str) -> None:
-    """Asks for one old version, and ends the download as soon as it begins."""
-    print(f"== {strDepot} {strManifest}", flush=True)
-    prcSteam = subprocess.Popen(
-        objSteam._command(["+login", "anonymous", "+download_depot", str(SERVER_APP), strDepot, strManifest, "+quit"]),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        stdin=subprocess.DEVNULL,
-    )
-    dblEnd = time.monotonic() + 40
-    pthContent = objSteam.pthFolder
+def make_older(objLayout: ServerLayout) -> None:
+    """Lets the copy say that it is an older build."""
+    pthNow = versions.folder(objLayout) / objLayout.installed_build()
+    pthOlder = pthNow.rename(pthNow.with_name("100"))
+    versions.write_record(ServerLayout(pthOlder, objLayout.blnWindows), "100", "100")
+
+
+def refusal(objSteam: SteamCmd, objLayout: ServerLayout) -> None:
+    """Asks for an older version with an account that never signed in here."""
     try:
-        while prcSteam.poll() is None and time.monotonic() < dblEnd:
-            time.sleep(1)
-    finally:
-        objSteam._end(prcSteam)
-    assert prcSteam.stdout is not None
-    print(prcSteam.stdout.read().decode("utf-8", errors="replace")[-900:])
-    intBytes = sum(pthOne.stat().st_size for pthOne in pthContent.rglob("*") if pthOne.is_file() and strDepot in str(pthOne))
-    print(f"-- {intBytes / 1024**2:.0f} MB came", flush=True)
+        objSteam.fetch_older(
+            "xkpal_nobody_1",
+            versionlist.depot(objLayout.blnWindows),
+            "123",
+            Task("Fetch"),
+            lambda strLine: print("  |", strLine),
+        )
+    except SteamError as excError:
+        print(f"Steam's refusal in words: {excError}")
+        assert "Sign in first" in str(excError)
 
 
 def main() -> None:
-    """Asks for all of them."""
-    objSteam = SteamCmd(Path(sys.argv[1]).absolute() / "steamcmd")
-    objSteam.ensure(Task("probe"))
-    subprocess.run(objSteam._command(["+quit"]), check=False, stdin=subprocess.DEVNULL)
-    for strManifest in WINDOWS_OLD:
-        ask(objSteam, "2394011", strManifest)
-    for strManifest in LINUX_OLD:
-        ask(objSteam, "2394012", strManifest)
+    """The whole way."""
+    pthWork = Path(sys.argv[1])
+    objBench = RealBench(pthWork)
+    objEngine = objBench.objEngine
+    try:
+        objBench.install(pthWork / "server")
+        objLayout = objEngine.objLayout
+        assert objLayout is not None and objEngine.objWorld is not None
+        objEngine.change_world_settings(objEngine.objWorld.connection_changes())
+        objBench.start()
+        objBench.until("the version to be written down", objEngine.objVersions.rows, 2)
+        print(versions.identify(objLayout), objEngine.objVersions.rows())
+        objBench.stop()
+        strBuild = objLayout.installed_build()
+        # What an owner has between the files of the game.
+        lstOwn = [
+            objLayout.binaries / "UE4SS-settings.ini",
+            objLayout.paks / "LogicMods" / "Mine.pak",
+            objLayout.paks / "Mine_P.pak",
+        ]
+        for pthOwn in lstOwn:
+            pthOwn.parent.mkdir(exist_ok=True)
+            pthOwn.write_text("mine")
+        show_left_out(objLayout)
+
+        print(f"Free: {text.size(shutil.disk_usage(objLayout.pthRoot).free)}")
+        versions._SPARE = 1024**3
+        versions.keep(objLayout, Task("Keep"))
+        make_older(objLayout)
+        for pthOwn in lstOwn[1:]:
+            pthOwn.unlink()  # Not real packages, and the server would refuse them.
+        objBench.start("the server to run again")
+        objKept = versions.kept(objLayout, objEngine.objVersions)[0]
+        print("Kept", objKept)
+        objEngine.use_version(objKept)
+        objBench.until(
+            "the server to run from the copy", lambda: objBench.ready() and objLayout.installed_build() == "100", 10
+        )
+        assert objEngine.settings.objServerUpdate.blnStay and lstOwn[0].read_text() == "mine"
+        assert [objOne.pthFolder.name for objOne in versions.kept(objLayout, objEngine.objVersions)] == [strBuild]
+
+        print("Now Steam brings the newest one again, and the old one is kept")
+        objEngine.settings.objServerUpdate.blnStay = False
+        shutil.rmtree(versions.folder(objLayout) / strBuild)
+        objEngine.install_server()
+        objBench.until("the update", lambda: objBench.ready() and objLayout.installed_build() == strBuild, 40)
+        assert [objOne.pthFolder.name for objOne in versions.kept(objLayout, objEngine.objVersions)] == ["100"]
+        assert not versions.put_right(objLayout)
+        objBench.stop()
+        refusal(objEngine.steamcmd, objLayout)
+        print("Everything worked")
+    finally:
+        objBench.close()
 
 
 if __name__ == "__main__":

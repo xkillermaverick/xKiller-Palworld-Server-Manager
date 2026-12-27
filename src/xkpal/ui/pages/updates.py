@@ -15,10 +15,13 @@ from ...core import addons, pieces, text
 from ...core.layout import LINUX
 from ...core.paths import is_finished
 from ..forms import FeatureForm, Form
-from ..widgets import EDGE, Ask, Group, Page, Tile, button, label
+from ..olderversions import OlderVersions
+from ..widgets import EDGE, Ask, Group, Page, Pane, Panes, Tabs, Tile, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
+
+TABS = ("In use", "Palworld versions")
 
 
 class Row(QWidget):
@@ -62,6 +65,30 @@ class Updates(Page):
         """Builds the page."""
         super().__init__("Updates")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
+        self.pnlOlder: OlderVersions | None = None
+        if self.objEngine.distant:
+            wgtPane = Pane()
+            self._in_use(wgtPane)
+            self.layBody.addWidget(wgtPane, 1)
+        else:
+            self.wgtTabs = Tabs(TABS)
+            self.add(self.wgtTabs)
+            self.layBody.addWidget(Panes(self.wgtTabs, (self._in_use, self._older)), 1)
+            self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
+
+    def show_detail(self, strName: str) -> None:
+        """Opens the tab with this name."""
+        if not self.objEngine.distant:
+            self.wgtTabs.pick(TABS.index(strName) if strName in TABS else 0)
+
+    def _older(self, wgtPane: Pane) -> None:
+        """The tab with older versions of the server."""
+        self.pnlOlder = OlderVersions(self.frmWindow)
+        wgtPane.layColumn.addWidget(self.pnlOlder)
+
+    def _in_use(self, wgtPane: Pane) -> None:
+        """The tab with every version in use, and when to look for new ones."""
+        wgtPane.layColumn.setSpacing(26)
         self.btnCheck = button("Check now", self._check)
         pnlAll = Group("What is in use", wgtSide=self.btnCheck)
         blnHere = not self.objEngine.distant
@@ -82,11 +109,11 @@ class Updates(Page):
         self.wgtPieces = Row("Packages", "package", "purple")
         for wgtItem in (self.wgtApp, self.wgtPython, self.wgtPieces):
             pnlAll.add(wgtItem)
-        self.add(pnlAll)
+        wgtPane.layColumn.addWidget(pnlAll)
         # Close together, so what is off reads as one short list.
         self.layChoices = QVBoxLayout()
         self.layChoices.setSpacing(10)
-        self.layBody.addLayout(self.layChoices)
+        wgtPane.layColumn.addLayout(self.layChoices)
         if blnHere:
             self._server_choices()
             self._choices("addon_updates").switch(
@@ -102,7 +129,6 @@ class Updates(Page):
             self.objEngine.settings.objPieceUpdate,
             "blnInstall",
         )
-        self.finish()
 
     def _choices(self, strFeatureId: str) -> Form:
         """Starts the group of one kind of update, with its switch."""
@@ -136,6 +162,9 @@ class Updates(Page):
 
     def refresh(self) -> None:
         """Brings every row up to date."""
+        if self.pnlOlder is not None and self.wgtTabs.current == 1:
+            self.pnlOlder.refresh()
+            return
         if not self.objEngine.distant:
             self._show_server()
             self._show_addons()
@@ -164,7 +193,13 @@ class Updates(Page):
         lstKnown = [f"Version {objInfo.strVersion.lstrip('v')}"] if objInfo else []
         lstKnown += [f"build {strBuild}" if lstKnown else f"Build {strBuild}"] if strBuild else []
         strHave = f"{', '.join(lstKnown)}." if lstKnown else "Its version shows here when the server runs."
-        if objUpdates is not None and objUpdates.available:
+        if objUpdates is not None and objUpdates.available and self.objEngine.settings.objServerUpdate.blnStay:
+            self.wgtServer.show_for(
+                f"{strHave} Build {objUpdates.available} is out. You stay on this one.",
+                "Change",
+                lambda: self.show_detail(TABS[1]),
+            )
+        elif objUpdates is not None and objUpdates.available:
             self.wgtServer.show_for(f"{strHave} Build {objUpdates.available} is out.", "Update", self._update_server)
         else:
             self.wgtServer.show_for(f"{strHave} {self._checked(objUpdates)}")

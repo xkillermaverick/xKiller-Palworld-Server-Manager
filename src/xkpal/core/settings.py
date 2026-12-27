@@ -174,6 +174,12 @@ class ServerUpdateSettings:
     intWarnMinutes: int = 10
     # A new Palworld usually needs a new PalDefender, so they are updated together.
     blnGuardToo: bool = True
+    # No new version until this is turned off, not even by hand.
+    blnStay: bool = False
+    # How many older versions stay on the disk to go back to.
+    intKeepVersions: int = 1
+    # Steam gives older servers only to an account that owns the game. The password is never here.
+    strSteamAccount: str = ""
 
 
 @dataclass(slots=True)
@@ -584,6 +590,7 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (MessageSettings, "intCommandMinutes"): (1, 10080),
     (ServerUpdateSettings, "dblCheckHours"): (0.5, 168),
     (ServerUpdateSettings, "intWarnMinutes"): (0, 60),
+    (ServerUpdateSettings, "intKeepVersions"): (0, 9),
     (ScannerSettings, "intEngines"): (1, 70),
     (ScannerSettings, "intEveryDays"): (0, 60),
     (RuleSettings, "intMessages"): (0, 50),

@@ -38,14 +38,15 @@ class ServerUpdates(BaseRuntime):
     def tick(self, dblNow: float) -> None:
         """Looks when it is time and installs what was found."""
         objEngine = self.objEngine
-        if self.available and objEngine.settings.objServerUpdate.blnInstall and not objEngine.busy:
+        objOptions = objEngine.settings.objServerUpdate
+        if self.available and objOptions.blnInstall and not objOptions.blnStay and not objEngine.busy:
             self._install()
             return
         if dblNow < self._dblNextCheck or self._blnChecking or objEngine.busy or objEngine.objLayout is None:
             return
         if not objEngine.objLayout.installed:
             return
-        self._dblNextCheck = dblNow + objEngine.settings.objServerUpdate.dblCheckHours * 3600
+        self._dblNextCheck = dblNow + objOptions.dblCheckHours * 3600
         self._blnChecking = True
         objEngine.background(lambda: self._check(dblNow), "server-update-check")
 
@@ -67,7 +68,7 @@ class ServerUpdates(BaseRuntime):
                 objEngine.lckSteamLock.release()
             self.dblCheckedAt = dblNow
             self._strFound = strLatest
-            if self.available and self._strAnnounced != strLatest:
+            if self.available and self._strAnnounced != strLatest and not objEngine.settings.objServerUpdate.blnStay:
                 self._strAnnounced = strLatest
                 objEngine.announce_event(
                     Kind.UPDATE_AVAILABLE, "Palworld update available", f"Build {strLatest}", Level.WARNING

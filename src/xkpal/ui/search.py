@@ -63,6 +63,7 @@ ALSO = {
 PARTS = {
     "tuneup:This computer": "recommended recommend suggest hardware requirements ram memory cpu players how many people ssd disk "
     "size fit capacity strong weak",
+    "updates:Palworld versions": "older old previous go back downgrade rollback revert pin stay manifest depot steam sign in",
 }
 MOST = 24
 

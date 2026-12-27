@@ -389,7 +389,10 @@ def _update(objFacts: Facts) -> Answer | None:
     strNew = next((strChange for strChange in objFacts.lstChanges if strChange.startswith("Palworld ")), "")
     if not strNew or not (objFacts.strFolder or _fell(objFacts)):
         return None
-    lstSteps = [["Let Steam check the server's files with Update or repair.", "server"]]
+    lstSteps = [
+        ["Let Steam check the server's files with Update or repair.", "server"],
+        ["Go back to the version you had before.", "updates:Palworld versions"],
+    ]
     if objFacts.lstMods:
         lstSteps.insert(0, ["Turn your mods off until their authors updated them.", "mods"])
     return Answer(

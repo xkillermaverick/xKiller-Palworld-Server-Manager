@@ -99,8 +99,12 @@ class SteamCmd:
         dblIdleTimeout: float = 900,
         *,
         lstCommand: list[str] | None = None,
+        fncMoved: Callable[[], bool] | None = None,
     ) -> tuple[int, list[str]]:
-        """Runs SteamCMD, or another command, and passes on what it says. Ends it when it has been silent too long."""
+        """Runs SteamCMD, or another command, and passes on what it says. Ends it when it has been silent too long.
+
+        fncMoved is asked every few seconds if something happened that SteamCMD does not mention.
+        """
         lstCommand = lstCommand or self._command(lstArguments)
         intFlags = subprocess.CREATE_NO_WINDOW if WINDOWS else 0
         try:
@@ -140,6 +144,8 @@ class SteamCmd:
                     dblIdle = 0.0
                 else:
                     dblIdle += 0.25
+                    if fncMoved is not None and dblIdle % 3 == 0 and fncMoved():
+                        dblIdle = 0.0
                 if dblIdle > dblIdleTimeout:
                     raise SteamError("SteamCMD stopped responding, so it was closed. Try again.")
             return prcSteam.wait(timeout=30), lstLines
@@ -189,6 +195,51 @@ class SteamCmd:
             objTask.sleep(3)
         raise SteamError(f"SteamCMD did not finish the install: {strProblem}")
 
+    def sign_in_command(self, strAccount: str) -> list[str]:
+        """What opens SteamCMD so that somebody can sign in there. Steam then remembers this computer."""
+        return self._command(["+login", tidy_account(strAccount), "+quit"])
+
+    def fetch_older(self, strAccount: str, intDepot: int, strManifest: str, objTask: Task, fncLine: Line) -> Path:
+        """Downloads an older server with an account that signed in before, and says where it is."""
+        if not strManifest.isdecimal():
+            raise SteamError("The number of a version has digits only.")
+        self.ensure(objTask)
+        lstArguments = ["+login", tidy_account(strAccount), "+download_depot", str(SERVER_APP), str(intDepot)]
+        intTotal = intHere = 0
+
+        def follow(strText: str) -> None:
+            """Learns how large the download is."""
+            nonlocal intTotal
+            if mchSize := re.search(r"Downloading depot \d+ \((?:\d+ files, )?([\d.]+) MB", strText):
+                intTotal = int(float(mchSize[1]) * 1024**2)
+                objTask.update("Downloading the older version", 0.0)
+            fncLine(strText)
+
+        def moved() -> bool:
+            """SteamCMD says nothing while it downloads, so the files are measured."""
+            nonlocal intHere
+            intNow = 0
+            for pthPart in self.pthFolder.rglob(f"depot_{intDepot}*"):
+                intNow += sum(pthOne.stat().st_size for pthOne in pthPart.rglob("*") if pthOne.is_file())
+            if intTotal:
+                objTask.update("Downloading the older version", min(intNow * 100 / intTotal, 100.0))
+            blnGrown, intHere = intNow != intHere, intNow
+            return blnGrown
+
+        objTask.update("Signing in to Steam")
+        _, lstLines = self._run([*lstArguments, strManifest, "+quit"], objTask, follow, fncMoved=moved)
+        strAll = "\n".join(lstLines)
+        if mchDone := re.search(r'Depot download complete\s*:\s*"([^"]+)"', strAll):
+            return Path(mchDone[1])
+        if "missing license" in strAll or "No subscription" in strAll:
+            raise SteamError("This Steam account does not own Palworld, so Steam does not give it older servers.")
+        if re.search(
+            r"cached credentials|password:|Invalid Password|Login Failure|FAILED \(|Two-factor", strAll, re.IGNORECASE
+        ):
+            raise SteamError("Steam does not know this computer yet. Sign in first, then try again.")
+        strProblem = next((strLine for strLine in reversed(lstLines) if "fail" in strLine.lower()), "it said nothing useful")
+        raise SteamError(f"Steam did not send that version: {strProblem}")
+
     def _share_steam_library(self) -> None:
         """On Linux the server looks for Steam's library in the home folder, and does not bring its own."""
         pthSource, pthTarget = (
@@ -211,11 +262,19 @@ class SteamCmd:
         return ""
 
 
-def check_space(objLayout: ServerLayout) -> None:
-    """Makes the server's folder, and stops when a new server would not fit on the disk."""
+def tidy_account(strAccount: str) -> str:
+    """The name of a Steam account, or an error in words. It becomes part of a command, so nothing else passes."""
+    strAccount = strAccount.strip()
+    if not re.fullmatch(r"[A-Za-z0-9_]{2,64}", strAccount) or strAccount.lower() == "anonymous":
+        raise SteamError("Write the name you sign in to Steam with. It has letters, digits and underscores only.")
+    return strAccount
+
+
+def check_space(objLayout: ServerLayout, *, blnMore: bool = False) -> None:
+    """Makes the server's folder, and stops when a new server, or one more of them, would not fit on the disk."""
     pthServer = objLayout.pthRoot
     pthServer.mkdir(parents=True, exist_ok=True)
-    if not objLayout.installed and shutil.disk_usage(pthServer).free < MINIMUM_FREE:
+    if (blnMore or not objLayout.installed) and shutil.disk_usage(pthServer).free < MINIMUM_FREE:
         raise SteamError(f"The server needs about 8 GB of free space, and {pthServer.anchor or pthServer} has less.")
 
 

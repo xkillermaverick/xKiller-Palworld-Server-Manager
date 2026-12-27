@@ -6,6 +6,7 @@ import contextlib
 import functools
 import logging
 import re
+import shlex
 import socket
 import tempfile
 import threading
@@ -18,7 +19,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from . import addons, backup, doctor, duties, mods, power, rcon, saves, text, ways, whom
+from . import addons, backup, doctor, duties, mods, power, rcon, saves, text, versionlist, versions, ways, whom
 from .addons import PALDEFENDER, SAVE_TOOLS, Addon, Addons
 from .backup import Backup, BackupError
 from .catalog import SECRET_KEYS
@@ -29,7 +30,7 @@ from .features import FeatureHost
 from .guard import Guard, GuardClient, GuardError
 from .heldback import HeldFiles
 from .ini import IniError
-from .layout import WINDOWS, ServerLayout, carry_settings
+from .layout import MAC, WINDOWS, ServerLayout, carry_settings
 from .metrics import MetricHistory
 from .modstore.archive import ENDINGS
 from .modstore.goods import ModFile
@@ -38,17 +39,19 @@ from .modstore.shown import Shown, gather
 from .needs import NeedLog
 from .paths import AppPaths
 from .process import LaunchError, ServerProcess
+from .programs import open_console
 from .rcon import RconError
 from .rest import MESSAGE_LIMIT, Metrics, Player, RestClient, RestError, ServerInfo, WrongPassword
 from .rightsfix import FileCare, RightsError
 from .schedule import warning_marks
 from .secrets import SecretStore
 from .settings import SettingsStore, WaySettings
-from .steamcmd import SteamCmd, SteamError
+from .steamcmd import SteamCmd, SteamError, check_space
 from .tasks import Cancelled, Task
 from .transfers import Transfers
 from .tuning import NORMAL, EngineConfig, SpeedLog
 from .usage import Usage
+from .versions import VersionError, VersionLog
 from .website import Website
 from .worldconfig import WorldConfig
 from .worlds.savefile import SaveError
@@ -66,6 +69,7 @@ PROBLEMS = (
     RestError,
     RconError,
     SteamError,
+    VersionError,
     BackupError,
     DownloadError,
     IniError,
@@ -198,6 +202,7 @@ class Engine:
         self.objDeputy: Deputy | None = None
         self.objSpeeds = SpeedLog(objPaths.pthRoot / "speeds.json")
         self.objNeeds = NeedLog(objPaths.pthRoot / "needs.json")
+        self.objVersions = VersionLog(objPaths.pthRoot / "versions.json")
         self._dblAnswered = 0.0
         self._tupSpeedSince: tuple[float, int] = (0.0, NORMAL)
         self._bind_server()
@@ -250,6 +255,10 @@ class Engine:
             self.objWorld: WorldConfig | None = WorldConfig(self.objLayout, self.objPaths.pthRoot / "waiting-settings.json")
             self.objTuning: EngineConfig | None = EngineConfig(self.objLayout, self.objPaths.pthRoot / "waiting-engine.json")
             self.objGuard: Guard | None = Guard(self.objLayout, self.objPaths.pthRoot / "waiting-paldefender.json")
+            # The power can go while the version changes.
+            with contextlib.suppress(OSError):
+                if versions.put_right(self.objLayout):
+                    logApp.warning("A change of the Palworld version was not finished, so it was undone")
         else:
             self.objLayout = self.objProcess = self.objWorld = self.objTuning = self.objGuard = None
 
@@ -631,6 +640,8 @@ class Engine:
             objClient = self.client()
             objMetrics = objClient.metrics()
             objInfo = objKnown or objClient.info()
+            if self.objLayout is not None:
+                self.objVersions.note(self.objLayout, objInfo.strVersion, saves.active_world(self.objLayout))
             tupPlayers = tuple(objClient.players()) if self._setPlayerWatchers else None
         except WrongPassword:
             return Link.REFUSED, objKnown, None, None
@@ -919,6 +930,11 @@ class Engine:
         """Install, update or repair. A running server is stopped first and started again after."""
         if self.distant and pthFolder is None:
             return self._update_distant(intSeconds)
+        if self.settings.objServerUpdate.blnStay and pthFolder is None and self.objLayout and self.objLayout.installed:
+            strHave = self.objVersions.know(versions.identify(self.objLayout)).title
+            raise LaunchError(
+                f"The server stays on the one it has ({strHave}). Turn that off under Updates, Palworld versions."
+            )
         objWay = self.settings.objServer.objWay
         if not ways.can_host(objWay):
             raise LaunchError("Palworld has no server for a Mac. Choose a container on Server setup, How it runs.")
@@ -939,6 +955,8 @@ class Engine:
                 self._enmTaskState = State.INSTALLING
                 if not blnFresh and self.objLayout is not None and saves.list_worlds(self.objLayout):
                     self._backup_or_warn(objTask, "update")
+                if not blnFresh:
+                    self._keep_version(objTask)
                 with self.lckSteamLock:
                     objWorker.install(self.steamcmd, objTask, lambda strLine: self.objBus.publish(LogLine(strLine)))
                 if self.objLayout is not None and strBefore != self.objLayout.installed_build():
@@ -962,6 +980,113 @@ class Engine:
 
         strName = "Installing the server" if blnFresh else "Updating the server"
         return self._begin(strName, State.INSTALLING, work)
+
+    def _keep_version(self, objTask: Task) -> None:
+        """Keeps the installed version before a newer one takes its place. It is a help, so nothing waits for it."""
+        objLayout, intKeep = self.objLayout, self.settings.objServerUpdate.intKeepVersions
+        if objLayout is None or not intKeep or not self.can_keep_versions:
+            return
+        try:
+            objTask.update("Looking for the newest version")
+            with self.lckSteamLock:
+                strNewest = self.steamcmd.latest_build(objTask)
+            if strNewest in ("", objLayout.installed_build()):
+                return
+            objTask.update("Keeping the old version", 0.0)
+            versions.keep(objLayout, objTask)
+            versions.thin(objLayout, self.objVersions, intKeep)
+        except (VersionError, SteamError) as excError:
+            self.announce_event(Kind.NOTE, "The old version was not kept", str(excError), Level.WARNING)
+
+    @property
+    def can_keep_versions(self) -> bool:
+        """Says if older versions can be kept and used. AMP and the panels look after their servers' files themselves."""
+        return self.objLayout is not None and not self.distant and self.settings.objServer.objWay.strWay != "kept"
+
+    @property
+    def can_fetch_versions(self) -> bool:
+        """Says if Steam can be asked for older versions here. Its program does not run on a Mac or an ARM processor."""
+        return self.can_keep_versions and not MAC and not ways.arm()
+
+    def world_for(self, objKept: versions.Kept) -> tuple[bool, Backup | None]:
+        """Says if the world was played with a newer version than this one, and which backup is from before that."""
+        assert self.objLayout is not None
+        strWorldId, strName = saves.active_world(self.objLayout), objKept.objVersion.called
+        if not strName or not versions.newer(self.objVersions.played_with(strWorldId), strName):
+            return False, None
+        tupTurn = self.objVersions.played_until(strWorldId, strName)
+        if tupTurn is None:
+            return True, None
+        lstFit = [
+            objBackup
+            for objBackup in backup.list_backups(self.backup_folder)
+            if tupTurn[0] <= objBackup.dblMadeAt < tupTurn[1]
+        ]
+        return True, max(lstFit, key=lambda objBackup: objBackup.dblMadeAt, default=None)
+
+    def sign_in_to_steam(self) -> Task:
+        """Opens SteamCMD in a window of its own. The password is typed there, and this app never sees it."""
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            lstCommand = self.steamcmd.sign_in_command(self.settings.objServerUpdate.strSteamAccount)
+            self.steamcmd.ensure(objTask)
+            if not open_console(lstCommand, self.steamcmd.pthFolder):
+                raise SteamError(f"No window could be opened. Use this in a terminal: {shlex.join(lstCommand)}")
+
+        return self._begin("Opening Steam's sign-in", None, work)
+
+    def use_version(self, objKept: versions.Kept, objWorld: Backup | None = None) -> Task:
+        """Goes back to an older version, and to the world of that time when a backup is given."""
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            objLayout = self._need()[0]
+            strBefore = self.objVersions.know(versions.identify(objLayout)).title
+            with self._pause(objTask, "Palworld version changing", blnStartAnyway=True):
+                if saves.list_worlds(objLayout):
+                    # Without a backup there is no way back for the world, so this one has to work.
+                    # The older ones stay for now, because one of them may be wanted in a moment.
+                    backup.create(objLayout, self.backup_folder, "version", objTask)
+                objTask.update("Changing the version", blnCanCancel=False)
+                versions.swap(objLayout, objKept)
+                # The next look for updates would undo it at once.
+                self.settings.objServerUpdate.blnStay = True
+                self.objStore.save()
+                self.objBus.publish(SettingsChanged())
+                if objWorld is not None:
+                    backup.restore(objLayout, objWorld.pthLocation, objTask)
+            self.announce_event(
+                Kind.UPDATED,
+                "Palworld version changed",
+                f"{strBefore} was replaced by {objKept.objVersion.title}.",
+                Level.GOOD,
+            )
+
+        return self._begin("Changing the Palworld version", State.STOPPING, work)
+
+    def fetch_version(self, strManifest: str) -> Task:
+        """Gets an older version from Steam, with the account that signed in. It is only put beside the others."""
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            objLayout = self._need()[0]
+            check_space(objLayout, blnMore=True)
+            intDepot = versionlist.depot(objLayout.blnWindows)
+            with self.lckSteamLock:
+                pthCame = SteamCmd(self.steamcmd.pthFolder).fetch_older(
+                    self.settings.objServerUpdate.strSteamAccount,
+                    intDepot,
+                    strManifest,
+                    objTask,
+                    lambda strLine: self.objBus.publish(LogLine(strLine)),
+                )
+            objTask.update("Putting it beside the others", blnCanCancel=False)
+            versions.take_in(objLayout, pthCame, strManifest)
+            strTitle = versions.Version("", strManifest).title
+            self.announce_event(Kind.NOTE, "An older Palworld is here", f"{strTitle} can be used now.", Level.GOOD)
+
+        return self._begin("Getting an older Palworld", None, work)
 
     def back_up(self, strReason: str = "manual") -> Task:
         """Backs up the world."""

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
+import shutil
 import subprocess
 import tempfile
 import time
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 
 from .layout import WINDOWS
 from .power import quiet_process
@@ -15,6 +18,42 @@ from .tasks import Task
 
 class ProgramError(RuntimeError):
     """Another program could not do its job, in words the user can read."""
+
+
+# Programs that open a window with a command in it, and what they want before the command.
+_TERMINALS = (
+    ("x-terminal-emulator", "-e"),
+    ("gnome-terminal", "--"),
+    ("konsole", "-e"),
+    ("xfce4-terminal", "-x"),
+    ("ptyxis", "--"),
+    ("kitty",),
+    ("alacritty", "-e"),
+    ("foot",),
+    ("xterm", "-e"),
+)
+
+
+def open_console(lstCommand: Sequence[str], pthFolder: Path) -> bool:
+    """Opens a program in a text window of its own, where somebody can type. Says if there was a way to do that."""
+    if WINDOWS:
+        subprocess.Popen(list(lstCommand), cwd=pthFolder, creationflags=subprocess.CREATE_NEW_CONSOLE, close_fds=True)
+        return True
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return False
+    for strProgram, *lstWords in _TERMINALS:
+        if strFound := shutil.which(strProgram):
+            with contextlib.suppress(OSError):
+                subprocess.Popen(
+                    [strFound, *lstWords, *lstCommand],
+                    cwd=pthFolder,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                return True
+    return False
 
 
 def run_long(

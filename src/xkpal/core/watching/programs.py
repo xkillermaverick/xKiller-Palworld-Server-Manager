@@ -15,8 +15,8 @@ import psutil
 from ..files import fingerprint, from_row, read_json, to_row, write_json
 
 ENDINGS = (".exe", ".dll", ".so", ".sh", ".bat", ".cmd")
-# The server's own folder for worlds and settings, and what Steam puts beside a download.
-_SKIPPED = frozenset({"saved", "steamapps", "__pycache__"})
+# The server's own folder for worlds and settings, what Steam puts beside a download, and older versions that do not run.
+_SKIPPED = frozenset({"saved", "steamapps", "__pycache__", "kept-versions"})
 # Programs the server starts by itself: its console window, and what sends a crash report.
 _OWN = ("palserver", "crashreportclient", "conhost", "openconsole", "werfault", "wermgr", "crashpad_handler", "xdg-user-dir")
 CHANGED, NEW, GONE = "changed", "new", "gone"
