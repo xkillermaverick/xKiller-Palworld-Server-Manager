@@ -114,7 +114,7 @@ def add_from_website() -> list[Found]:
         enmFit = objDetails.objFound.enmFit
         print("Found", objFound.strName, objFound.strVersion, enmFit)
         if (
-            len(lstAdded) < 2
+            len(lstAdded) < 3
             and enmFit in (Fit.SERVER, Fit.UNKNOWN)
             and objDetails.lstFiles
             and objDetails.lstFiles[0].strAddress
