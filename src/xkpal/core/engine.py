@@ -809,6 +809,10 @@ class Engine:
             raise LaunchError("Choose or install a server first.")
         return self.objLayout, self.objProcess, self.objWorld
 
+    def _uses_files(self) -> bool:
+        """Says if the server runs at this very moment. The snapshot alone can be a few seconds old."""
+        return self.objSnapshot.running and self._need()[1].running()
+
     def need_server(self) -> tuple[ServerLayout, ServerProcess, WorldConfig]:
         """The same for other parts of the app."""
         return self._need()
@@ -1109,7 +1113,7 @@ class Engine:
         """Puts a mod in place inside a job. For a new version the server restarts."""
         objTask.update(f"Installing {objFrom.strName}", blnCanCancel=False)
         objPause = None
-        if strReplaces and self.objSnapshot.running:
+        if strReplaces and self._uses_files():
             objPause = self._pause(objTask, f"Server restarting to update {objFrom.strName}", blnStartAnyway=True)
         self._put_mod(pthFile, objFrom, strReplaces, objPause)
 
@@ -1139,7 +1143,7 @@ class Engine:
     def remove_mod(self, objMod: mods.Mod) -> str:
         """Takes a mod out of the server, with everything that came with it. Returns the name of what went."""
         objLayout = self._need()[0]
-        if self.objSnapshot.running:
+        if self._uses_files():
             raise ValueError("Stop the server first. It is using its mods.")
         objKept = self.objMods.holder(objLayout, objMod.pthLocation)
         if objKept is not None:
