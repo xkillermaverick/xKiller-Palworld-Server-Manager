@@ -14,7 +14,7 @@ from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
-from . import addons, backup, doctor, duties, rcon, saves, text
+from . import addons, backup, doctor, duties, mods, rcon, saves, text
 from .addons import PALDEFENDER, SAVE_TOOLS, Addon, Addons
 from .backup import Backup, BackupError
 from .download import DownloadError
@@ -28,19 +28,32 @@ from .paths import AppPaths
 from .process import LaunchError, ServerProcess
 from .rcon import RconError
 from .rest import Metrics, Player, RestClient, RestError, ServerInfo, WrongPassword
+from .rightsfix import FileCare, RightsError
 from .schedule import warning_marks
 from .secrets import SecretStore
 from .settings import SettingsStore
 from .signals import ask_to_close
 from .steamcmd import SteamCmd, SteamError
 from .tasks import Cancelled, Task
+from .transfers import Transfers
 from .tuning import NORMAL, EngineConfig, SpeedLog
 from .worldconfig import WorldConfig
 
 logApp = logging.getLogger(__name__)
 
 TRIAL = 180  # Seconds a server has to run with a new add-on before it is trusted.
-PROBLEMS = (LaunchError, RestError, RconError, SteamError, BackupError, DownloadError, IniError, OSError, ValueError)
+PROBLEMS = (
+    LaunchError,
+    RestError,
+    RconError,
+    SteamError,
+    BackupError,
+    DownloadError,
+    IniError,
+    RightsError,
+    OSError,
+    ValueError,
+)
 
 
 class State(StrEnum):
@@ -149,6 +162,9 @@ class Engine:
         self.objSpeeds = SpeedLog(objPaths.pthRoot / "speeds.json")
         self._tupSpeedSince: tuple[float, int] = (0.0, NORMAL)
         self._bind_server()
+        self.objFiles = FileCare(self)
+        self.objTransfers = Transfers(self)
+        self.objTransfers.dicThen["mod"] = self._mod_arrived
 
     # Setup
 
@@ -263,6 +279,7 @@ class Engine:
         objTask = self._objTask
         if objTask is not None:
             objTask.cancel()
+        self.objTransfers.close()
         if self._thrWorker is not None:
             self._thrWorker.join(timeout=10)
         self.objFeatures.stop_all()
@@ -618,6 +635,7 @@ class Engine:
             if self._objTask is not None:
                 raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
             objTask = Task(strName, self._task_changed, blnCanCancel=blnCanCancel)
+            objTask.objTransfers = self.objTransfers
             self._objTask = objTask
             self._enmTaskState = enmState
 
@@ -845,6 +863,13 @@ class Engine:
             self.objBus.publish(SettingsChanged())
 
         return self._begin(f"Installing {objAddon.strName}", None, work)
+
+    def _mod_arrived(self, pthFile: Path) -> None:
+        """Puts a downloaded mod in the server, where it loads at the next start."""
+        if self.objLayout is None:
+            raise DownloadError("There is no server to put the mod in. The file is kept.")
+        strNames = ", ".join(mods.add_file(self.objLayout, pthFile))
+        self.announce_event(Kind.NOTE, f"Added {strNames}", "It loads at the next restart.", Level.GOOD)
 
     def remove_addon(self, objAddon: Addon) -> Task:
         """Takes an add-on out again. A running server restarts without it."""

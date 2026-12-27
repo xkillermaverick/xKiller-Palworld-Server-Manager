@@ -6,11 +6,29 @@ import contextlib
 import json
 import os
 import re
+import stat
 import tempfile
 import time
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
+
+# What a new file may be used for: only by this user, or by the group the server is shared with too.
+# The mask is what the computer takes away from files that other programs make. None means it was not touched.
+_dicNewFile: dict[str, int | None] = {"mode": 0o600, "mask": None}
+
+
+def share_new_files(blnShared: bool) -> None:
+    """Lets a group use the files that are made from now on, or keeps them to this user."""
+    _dicNewFile["mode"] = 0o660 if blnShared else 0o600
+    if os.name != "posix":
+        return
+    # Also for what the server and SteamCMD make, because they take this over from the app.
+    if blnShared and _dicNewFile["mask"] is None:
+        _dicNewFile["mask"] = os.umask(0o007)
+    elif not blnShared and _dicNewFile["mask"] is not None:
+        os.umask(_dicNewFile["mask"])
+        _dicNewFile["mask"] = None
 
 
 def write_atomic(pthLocation: Path, bytData: bytes, *, blnPrivate: bool = False) -> None:
@@ -25,12 +43,21 @@ def write_atomic(pthLocation: Path, bytData: bytes, *, blnPrivate: bool = False)
             os.fsync(filStream.fileno())
         if not blnPrivate:
             with contextlib.suppress(OSError):
-                pthTemporary.chmod(0o644)
+                # A file that was there keeps its permissions. New ones can hold passwords, so they start closed.
+                pthTemporary.chmod(_mode_of(pthLocation) or _dicNewFile["mode"] or 0o600)
         replace_with_retry(pthTemporary, pthLocation)
     except BaseException:
         with contextlib.suppress(OSError):
             pthTemporary.unlink()
         raise
+
+
+def _mode_of(pthLocation: Path) -> int:
+    """What a file may be used for now, always with the right to change it. Zero when there is no such file."""
+    try:
+        return stat.S_IMODE(pthLocation.stat().st_mode) & 0o777 | 0o600
+    except OSError:
+        return 0
 
 
 def replace_with_retry(pthSource: Path, pthTarget: Path, intAttempts: int = 6) -> None:

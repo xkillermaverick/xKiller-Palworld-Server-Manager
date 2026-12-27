@@ -36,8 +36,10 @@ ALSO = {
     "alerts": "pushover telegram slack email ntfy webhook phone notification",
     "bot": "telegram commands token",
     "choices": "theme dark light color startup",
-    "server": "port folder install update password firewall",
+    "server": "port folder install update password firewall permissions chmod owner group root rights quarantine",
     "updates": "upgrade new version python packages steam build check",
+    "distant": "permissions address remote computer rights quarantine",
+    "transfers": "upload transfer queue speed limit bandwidth pause resume checksum sha256",
     "about": "license credits version coffee",
     "console": "log command rcon",
 }

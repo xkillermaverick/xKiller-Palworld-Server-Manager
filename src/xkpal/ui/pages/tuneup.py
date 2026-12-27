@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
 from typing import TYPE_CHECKING
-
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from ...core import doctor, presets, text, tuning
 from ...core.layout import WINDOWS
+from ..checks import Verdict
 from ..forms import Choice, Form
-from ..widgets import EDGE, Ask, Banner, Group, Line, Page, Panel, Switch, Table, Tile, button, label, row
+from ..widgets import Ask, Banner, Group, Line, Page, Panel, Switch, Table, button, row
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -22,41 +20,6 @@ def words_for(intRate: int) -> str:
     if intRate in (0, tuning.NORMAL):
         return f"{tuning.NORMAL} (the server's own)" if intRate == 0 else f"{intRate} (written down)"
     return str(intRate)
-
-
-class Verdict(QWidget):
-    """The answer in one line, with the button that deals with it."""
-
-    def __init__(self, fncFix: Callable[[], object], fncAgain: Callable[[], object]) -> None:
-        """Shows the outcome of the check with its buttons."""
-        super().__init__()
-        layAcross = QHBoxLayout(self)
-        layAcross.setContentsMargins(*EDGE)
-        layAcross.setSpacing(14)
-        self.wgtTile = Tile("search", "gray", 36)
-        layAcross.addWidget(self.wgtTile)
-        layWords = QVBoxLayout()
-        layWords.setSpacing(1)
-        self.lblTitle, self.lblHelp = label("Looking", "name"), label("", "soft")
-        layWords.addWidget(self.lblTitle)
-        layWords.addWidget(self.lblHelp)
-        layAcross.addLayout(layWords, 1)
-        layAcross.addWidget(button("Check again", fncAgain))
-        self.btnFix = button("Fix all", fncFix, "primary")
-        layAcross.addWidget(self.btnFix)
-
-    def show_for(self, intWrong: int, intAdvice: int) -> None:
-        """Shows how much there is to fix."""
-        # A single problem has its own button already.
-        self.btnFix.setVisible(intWrong > 1)
-        if intWrong:
-            self.wgtTile.show_as("circle-alert", "orange")
-            self.lblTitle.setText(f"{text.count(intWrong, 'thing')} to fix")
-            self.lblHelp.setText("Your old file is kept beside the new one.")
-        else:
-            self.wgtTile.show_as("circle-check", "green")
-            self.lblTitle.setText("The server can read all of your settings")
-            self.lblHelp.setText("There are suggestions below." if intAdvice else "There is nothing to fix.")
 
 
 class TuneUp(Page):
@@ -73,7 +36,12 @@ class TuneUp(Page):
         self.wgtBanner = Banner()
         self.add(self.wgtBanner)
         self.pnlCheck = Group("Settings check")
-        self.wgtVerdict = Verdict(self._fix_all, self._look)
+        self.wgtVerdict = Verdict(
+            self._fix_all,
+            self._look,
+            "The server can read all of your settings",
+            "Your old file is kept beside the new one.",
+        )
         self.pnlCheck.add(self.wgtVerdict)
         self.pnlWrong = Panel(blnPlain=True)
         self.pnlCheck.add(self.pnlWrong, blnJoined=True)

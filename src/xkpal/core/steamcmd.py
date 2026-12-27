@@ -64,7 +64,9 @@ class SteamCmd:
         objTask.update("Downloading SteamCMD from Valve")
         self.pthFolder.mkdir(parents=True, exist_ok=True)
         pthPackage = self.pthFolder / ("steamcmd.zip" if WINDOWS else "steamcmd_linux.tar.gz")
-        download(WINDOWS_PACKAGE if WINDOWS else LINUX_PACKAGE, pthPackage, objTask, intLimit=64 * 1024**2)
+        download(
+            WINDOWS_PACKAGE if WINDOWS else LINUX_PACKAGE, pthPackage, objTask, intLimit=64 * 1024**2, strName="SteamCMD"
+        )
         try:
             if WINDOWS:
                 with zipfile.ZipFile(pthPackage) as filArchive:

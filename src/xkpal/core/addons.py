@@ -169,6 +169,7 @@ class Addons:
                 strSha256=objRelease.strSha256,
                 intSize=objRelease.intSize,
                 intLimit=500 * 1024**2,
+                strName=objAddon.strName,
             )
             objTask.update(f"Installing {objAddon.strName}", blnCanCancel=False)
             pthUnpacked = Path(strTemporary) / "files"

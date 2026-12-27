@@ -59,6 +59,11 @@ class Answer(io.BytesIO):
         super().__init__(bytData)
         self.headers = {"Content-Length": str(len(bytData))}
 
+    @property
+    def status(self) -> int:
+        """All of it, not a part."""
+        return 200
+
 
 @pytest.fixture
 def web(monkeypatch):

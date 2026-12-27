@@ -145,7 +145,14 @@ def fetch(objRelease: Release, pthDownloads: Path, objTask: Task) -> Path:
         raise DownloadError("This version has no package the app can check, so it was not installed.")
     pthPackage = pthDownloads / "update.zip"
     try:
-        download(objRelease.strUrl, pthPackage, objTask, strSha256=objRelease.strSha256, intSize=objRelease.intSize)
+        download(
+            objRelease.strUrl,
+            pthPackage,
+            objTask,
+            strSha256=objRelease.strSha256,
+            intSize=objRelease.intSize,
+            strName=f"This app, version {objRelease.strVersion}",
+        )
         objTask.update("Unpacking")
         tupNeeds = (Path(sys.executable).name, swap.PARTS) if is_frozen() else (pieces.LAUNCHER, "src")
         return swap.unpack(pthPackage, pthDownloads / "update", tupNeeds)

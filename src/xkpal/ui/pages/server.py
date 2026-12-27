@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QMenu
 
 from ...core import addresses, firewall
 from ...core.layout import WINDOWS, ServerLayout
+from ..checks import FileCheck
 from ..forms import Form
 from ..widgets import Ask, Group, Line, Page, button, label
 
@@ -104,8 +105,14 @@ class Server(Page):
         )
         self.txtSteam.setPlaceholderText(str(objEngine.objPaths.default_steamcmd))
         self.add(pnlExtra)
+        self.pnlFiles = FileCheck(frmWindow)
+        self.add(self.pnlFiles)
         self.finish()
         self._intAskedPort = 0
+
+    def shown(self) -> None:
+        """The page is seen: checks the permissions."""
+        self.pnlFiles.look()
 
     def refresh(self) -> None:
         """Shows the installed version, the address and the start command."""

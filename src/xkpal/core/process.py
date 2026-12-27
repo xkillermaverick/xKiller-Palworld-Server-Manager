@@ -186,6 +186,10 @@ class ServerProcess:
                     self._prcChild = subprocess.Popen(  # type: ignore[call-overload]
                         lstCommand, stdout=filOutput, stderr=subprocess.STDOUT, **dicOptions
                     )
+        except PermissionError as excError:
+            raise LaunchError(
+                "This computer may not run the server's program. Server setup, Files and permissions shows why and fixes it."
+            ) from excError
         except OSError as excError:
             raise LaunchError(f"The server could not be started: {excError.strerror or excError}") from excError
 

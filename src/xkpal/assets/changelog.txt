@@ -20,6 +20,8 @@ New
 - A Discord bot that can check and control the server.
 - PalDefender on Windows and Linux servers: one-button install, every setting with plain names, bans and invited players shared with it.
 - One-button install of UE4SS and PalworldSaveTools on Windows, and a mods page.
+- Files and permissions: finds files that are locked, open to everybody or owned by somebody else on Linux and Mac, shows each change before making it, and can undo it. A Linux server can be shared with a group.
+- Downloads: one list of everything that is moving, with speed, pause, carry on after a lost connection or a restart of the app, a speed limit, checksums and a history.
 - An Updates page for the server, its add-ons, this app, Python and the packages the app uses. New versions are tried out first, and what worked before comes back when they fail.
 - More than one server, each in its own window.
 - Optional remote control from the xKiller Clan website with a product key. Everything else works without one.

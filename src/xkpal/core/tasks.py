@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .transfers import Transfers
 
 
 class Cancelled(Exception):
@@ -25,6 +29,8 @@ class Task:
         self._objStop = threading.Event()
         self.objFinished = threading.Event()
         self.strProblem = ""
+        # The app's list of transfers. Downloads of this job show themselves there.
+        self.objTransfers: Transfers | None = None
 
     def update(
         self, strDetail: str | None = None, dblPercent: float | None = None, *, blnCanCancel: bool | None = None

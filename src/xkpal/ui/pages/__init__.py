@@ -47,6 +47,7 @@ PAGES: tuple[Entry | None, ...] = (
     Entry("console", "Console", "square-terminal", "black", True),
     Entry("server", "Server setup", "server", "gray"),
     Entry("choices", "App settings", "settings", "gray"),
+    Entry("transfers", "Downloads", "download", "indigo"),
     Entry("updates", "Updates", "refresh-cw", "green"),
     Entry("about", "About", "info", "blue"),
 )

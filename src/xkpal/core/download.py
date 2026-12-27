@@ -4,16 +4,23 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import http.client
 import json
+import threading
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from .. import __version__
 from .files import replace_with_retry
-from .tasks import Task
+from .tasks import Cancelled, Task
 
+CHUNK = 256 * 1024
+TRIES = 5  # How often in a row nothing may arrive before a download is given up.
+PAUSE = 1.0  # Seconds before the first new try. Each next one waits twice as long.
 USER_AGENT = f"xKiller-Palworld-Server-Manager/{__version__}"
 
 
@@ -69,38 +76,196 @@ def fetch_json(
         raise DownloadError("The answer could not be read.") from excError
 
 
+class Meter:
+    """Counts the bytes of a download and can hold them back. This plain one only counts."""
+
+    def __init__(self) -> None:
+        """Starts without holding anything back."""
+        self.objGo = threading.Event()
+        self.objGo.set()
+
+    def begin(self, intDone: int, intTotal: int) -> None:
+        """The other side answered."""
+
+    def moved(self, intBytes: int) -> None:
+        """More bytes arrived."""
+
+    def checking(self) -> None:
+        """All bytes are here."""
+
+
+class _Broken(Exception):
+    """The connection was lost, or closed for a pause. What arrived stays, and the rest is asked for again."""
+
+
+class _Part:
+    """The piece of a file that is here already, with its checksum so far."""
+
+    def __init__(self, pthFile: Path, *, blnKeep: bool) -> None:
+        """Takes over what an earlier try left, when that is wanted."""
+        self.pthFile, self.strMark = pthFile, ""
+        self.start_over()
+        self._pthMark = pthFile.with_name(pthFile.name + ".mark")
+        if blnKeep and pthFile.is_file() and self._pthMark.is_file():
+            self.strMark = self._pthMark.read_text(encoding="utf-8")[:300]
+            with pthFile.open("rb") as filStream:
+                while bytChunk := filStream.read(CHUNK):
+                    self.objDigest.update(bytChunk)
+                    self.intHere += len(bytChunk)
+
+    def start_over(self) -> None:
+        """Counts from the beginning again."""
+        self.intHere, self.objDigest = 0, hashlib.sha256()
+
+    def remember(self, strMark: str) -> None:
+        """Keeps the name the other side gave this version of the file. Without one, a rest cannot be trusted to fit."""
+        self.strMark = strMark
+        if strMark:
+            self._pthMark.write_text(strMark, encoding="utf-8")
+
+
+def forget_part(pthTarget: Path) -> None:
+    """Deletes what an unfinished download left behind."""
+    for strEnd in (".part", ".part.mark"):
+        with contextlib.suppress(OSError):
+            pthTarget.with_name(pthTarget.name + strEnd).unlink()
+
+
+def _receive(
+    strUrl: str, objPart: _Part, objTask: Task, objMeter: Meter, intLimit: int, dicHeaders: dict[str, str] | None
+) -> None:
+    """Asks for what is still missing and adds it to the piece that is here."""
+    dicAsk = dict(dicHeaders or {})
+    if objPart.intHere and objPart.strMark:
+        # If-Range: the rest when it is still the same file, else all of it.
+        dicAsk |= {"Range": f"bytes={objPart.intHere}-", "If-Range": objPart.strMark}
+    try:
+        objResponse = _open(strUrl, dicHeaders=dicAsk)
+    except DownloadError as excError:
+        if isinstance(excError.__cause__, urllib.error.HTTPError) and excError.__cause__.code == 416:
+            objPart.start_over()
+            objPart.strMark = ""
+        elif isinstance(excError.__cause__, urllib.error.HTTPError) and excError.__cause__.code < 500:
+            raise
+        raise _Broken(str(excError)) from excError
+    with objResponse:
+        blnRest = objResponse.status == 206
+        if not blnRest:
+            objPart.start_over()
+            strMark = objResponse.headers.get("ETag") or ""
+            # A weak mark (W/) only says that a file is alike, which is not enough for putting two halves together.
+            objPart.remember("" if strMark.startswith("W/") else strMark)
+        intComing = int(objResponse.headers.get("Content-Length") or 0)
+        intExpected = objPart.intHere + intComing if intComing else 0
+        if intExpected > intLimit:
+            raise DownloadError("The download is larger than expected.")
+        objMeter.begin(objPart.intHere, intExpected)
+        with objPart.pthFile.open("ab" if blnRest else "wb") as filOutput:
+            while True:
+                objTask.check()
+                if not objMeter.objGo.is_set():
+                    raise _Broken("It is paused.")
+                try:
+                    bytChunk = objResponse.read(CHUNK)
+                except (OSError, http.client.HTTPException) as excError:
+                    raise _Broken("The download was interrupted.") from excError
+                if not bytChunk:
+                    break
+                objPart.intHere += len(bytChunk)
+                if objPart.intHere > intLimit:
+                    raise DownloadError("The download is larger than expected.")
+                objPart.objDigest.update(bytChunk)
+                filOutput.write(bytChunk)
+                objMeter.moved(len(bytChunk))
+                objTask.update(dblPercent=objPart.intHere * 100 / intExpected if intExpected else None)
+        if intExpected and objPart.intHere < intExpected:
+            raise _Broken("The download stopped early. Try again.")
+
+
+def _fetch_all(
+    strUrl: str, objPart: _Part, objTask: Task, objMeter: Meter, intLimit: int, dicHeaders: dict[str, str] | None
+) -> None:
+    """Receives the whole file. After a lost connection it carries on, unless nothing arrives any more."""
+    intTry = 0
+    while True:
+        while not objMeter.objGo.wait(0.5):
+            objTask.check()
+        intBefore = objPart.intHere
+        try:
+            _receive(strUrl, objPart, objTask, objMeter, intLimit, dicHeaders)
+            return
+        except _Broken as excError:
+            if not objMeter.objGo.is_set():
+                continue
+            intTry = 0 if objPart.intHere > intBefore else intTry + 1
+            if intTry >= TRIES:
+                raise DownloadError(str(excError)) from excError
+            objTask.sleep(PAUSE * 2**intTry)
+
+
 def download(
-    strUrl: str, pthTarget: Path, objTask: Task, *, strSha256: str = "", intSize: int = 0, intLimit: int = 1024**3
+    strUrl: str,
+    pthTarget: Path,
+    objTask: Task,
+    *,
+    strSha256: str = "",
+    intSize: int = 0,
+    intLimit: int = 1024**3,
+    dicHeaders: dict[str, str] | None = None,
+    objMeter: Meter | None = None,
+    blnKeepPart: bool = False,
+    fncInspect: Callable[[Path, str], None] | None = None,
+    strName: str = "",
 ) -> Path:
-    """Save to ``target`` only after the whole file arrived and its size and checksum matched."""
+    """Save to ``target`` only after the whole file arrived and its size and checksum matched.
+
+    A task of the engine shows its downloads in the list of transfers by itself. blnKeepPart leaves a
+    half-finished file for the next try, and fncInspect may refuse a file by raising DownloadError.
+    """
+    objList = objTask.objTransfers if objMeter is None else None
+    if objList is not None:
+        objItem = objList.watch(strName or objTask.strName, urlsplit(strUrl).hostname or "", objTask)
+        try:
+            pthDone = download(
+                strUrl,
+                pthTarget,
+                objTask,
+                strSha256=strSha256,
+                intSize=intSize,
+                intLimit=intLimit,
+                dicHeaders=dicHeaders,
+                objMeter=objItem,
+                fncInspect=fncInspect or objList.fncInspect,
+            )
+        except BaseException as excError:
+            objList.end(objItem, excError)
+            raise
+        objList.end(objItem)
+        return pthDone
+    objMeter = objMeter or Meter()
     intLimit = intSize or intLimit
     pthTarget.parent.mkdir(parents=True, exist_ok=True)
-    pthPartial = pthTarget.with_name(pthTarget.name + ".part")
-    objDigest = hashlib.sha256()
-    intReceived = 0
+    blnKeep = False
+    objPart = _Part(pthTarget.with_name(pthTarget.name + ".part"), blnKeep=blnKeepPart)
     try:
-        with _open(strUrl) as objResponse, pthPartial.open("wb") as filOutput:
-            intExpected = int(objResponse.headers.get("Content-Length") or 0)
-            if intExpected > intLimit:
-                raise DownloadError("The download is larger than expected.")
-            while bytChunk := objResponse.read(256 * 1024):
-                objTask.check()
-                intReceived += len(bytChunk)
-                if intReceived > intLimit:
-                    raise DownloadError("The download is larger than expected.")
-                objDigest.update(bytChunk)
-                filOutput.write(bytChunk)
-                objTask.update(dblPercent=intReceived * 100 / intExpected if intExpected else None)
-        if intExpected and intReceived != intExpected:
-            raise DownloadError("The download stopped early. Try again.")
-        if intSize and intReceived != intSize:
+        try:
+            _fetch_all(strUrl, objPart, objTask, objMeter, intLimit, dicHeaders)
+        except (Cancelled, DownloadError) as excError:
+            # After a lost connection the part that is here is fine, so the next try can go on from it.
+            blnFine = isinstance(excError, Cancelled) or isinstance(excError.__cause__, _Broken)
+            blnKeep = blnKeepPart and blnFine and bool(objPart.strMark)
+            raise
+        objMeter.checking()
+        if intSize and objPart.intHere != intSize:
             raise DownloadError("The download is not the size it should be, so it was deleted.")
-        if strSha256 and objDigest.hexdigest().lower() != strSha256.lower():
+        if strSha256 and objPart.objDigest.hexdigest().lower() != strSha256.lower():
             raise DownloadError("The download does not match its published checksum, so it was deleted.")
-        replace_with_retry(pthPartial, pthTarget)
+        if fncInspect is not None:
+            fncInspect(objPart.pthFile, pthTarget.name)
+        replace_with_retry(objPart.pthFile, pthTarget)
         return pthTarget
     except OSError as excError:
-        raise DownloadError("The download was interrupted.") from excError
+        raise DownloadError(f"The download could not be saved: {excError.strerror or excError}.") from excError
     finally:
-        with contextlib.suppress(OSError):
-            pthPartial.unlink()
+        if not blnKeep:
+            forget_part(pthTarget)

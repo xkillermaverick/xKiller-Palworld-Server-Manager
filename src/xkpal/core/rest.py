@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import base64
+import errno
 import http.client
 import json
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
+
+from .layout import MAC
 
 
 class RestError(RuntimeError):
@@ -116,7 +119,14 @@ class RestClient:
             intStatus = objResponse.status
         except (OSError, http.client.HTTPException) as excError:
             strPlace = f"port {self.intPort}" if self.strHost == "127.0.0.1" else f"{self.strHost}, port {self.intPort}"
-            raise RestError(f"The server is not answering on {strPlace}.") from excError
+            strHint = ""
+            if MAC and getattr(excError, "errno", 0) in (errno.EHOSTUNREACH, errno.ENETUNREACH):
+                # Since macOS 15 an app needs permission to reach other computers at home, and gets this error without it.
+                strHint = (
+                    " macOS may be holding this app back. Look in System Settings, Privacy & Security, Local Network, "
+                    "and allow Python or Terminal."
+                )
+            raise RestError(f"The server is not answering on {strPlace}.{strHint}") from excError
         finally:
             objConnection.close()
         if intStatus == 401:

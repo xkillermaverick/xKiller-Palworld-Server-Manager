@@ -105,7 +105,7 @@ def run(objOptions: argparse.Namespace) -> int:
         )
         return 1
 
-    set_up_logging(objPaths.logs)
+    set_up_logging(objPaths.logs, blnShow=bool(objOptions.self_test))
     _catch_errors()
     logApp.info("%s %s", APP_NAME, __version__)
     objEngine = Engine(objPaths)

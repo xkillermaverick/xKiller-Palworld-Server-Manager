@@ -379,8 +379,10 @@ class Updates(Page):
             self.frmWindow.blnUpdating = False
             self.frmWindow._refresh()
 
+        objTask = Task("Updating the app")
+        objTask.objTransfers = self.objEngine.objTransfers
         self.objBridge.run(
-            lambda: updater.fetch(objRelease, self.objEngine.objPaths.downloads, Task("Updating the app")),
+            lambda: updater.fetch(objRelease, self.objEngine.objPaths.downloads, objTask),
             ready,
             fncEnded=ended,
         )

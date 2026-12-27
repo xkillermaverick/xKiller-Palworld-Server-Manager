@@ -73,7 +73,8 @@ class AppPaths:
 
     def ensure(self) -> AppPaths:
         """Makes the folders that are always needed."""
-        self.pthRoot.mkdir(parents=True, exist_ok=True)
+        # Only for this user: it holds keys, players and backups.
+        self.pthRoot.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.logs.mkdir(exist_ok=True)
         return self
 

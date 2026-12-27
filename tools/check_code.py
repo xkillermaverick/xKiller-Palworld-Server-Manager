@@ -93,6 +93,8 @@ GIVEN = {
     # The prepared parts of the tests. pytest hands them over by name.
     "bench",
     "site",
+    # pytest reads this name to know which tests to leave out.
+    "pytestmark",
 }
 # In these places the names belong to something else.
 GIVEN_IN = {

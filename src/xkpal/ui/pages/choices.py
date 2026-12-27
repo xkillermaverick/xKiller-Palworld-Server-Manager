@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QDesktopServices, QPainter
 from PySide6.QtWidgets import QColorDialog, QFileDialog
 
 from ...core import autostart, report, shell
-from ...core.layout import LINUX, SYSTEM, WINDOWS
+from ...core.layout import LINUX, MAC, SYSTEM, WINDOWS
 from ...core.paths import AppPaths, clean_profile, is_frozen, profiles
 from .. import sky, theme
 from ..forms import Form
@@ -71,7 +71,8 @@ class Choices(Page):
         pnlBehave = Form(self.objBridge, "Opening and closing")
         chkStartup = Switch("Open when I sign in to this computer", autostart.is_on(self.objEngine.objPaths.strProfile))
         chkStartup.toggled.connect(self._startup)
-        pnlBehave.add(Line("Open when I sign in to this computer", "", chkStartup))
+        strWhere = "macOS lists it under System Settings, General, Login Items. It has to stay allowed there." if MAC else ""
+        pnlBehave.add(Line("Open when I sign in to this computer", strWhere, chkStartup))
         if WINDOWS or LINUX:
             strWhere = "Start menu" if WINDOWS else "app menu"
             chkMenu = Switch(f"Show in the {strWhere}", shell.in_menu(self.objEngine.objPaths.strProfile))

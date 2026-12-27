@@ -7,8 +7,8 @@ import logging.handlers
 from pathlib import Path
 
 
-def set_up_logging(pthFolder: Path) -> None:
-    """Writes what the app does to a file of at most three times 1 MB."""
+def set_up_logging(pthFolder: Path, *, blnShow: bool = False) -> None:
+    """Writes what the app does to a file of at most three times 1 MB, and shows it too when a test asks for that."""
     pthFolder.mkdir(parents=True, exist_ok=True)
     objHandler = logging.handlers.RotatingFileHandler(
         pthFolder / "app.log", maxBytes=1024 * 1024, backupCount=2, encoding="utf-8", delay=True
@@ -17,6 +17,8 @@ def set_up_logging(pthFolder: Path) -> None:
     logRoot = logging.getLogger()
     logRoot.setLevel(logging.INFO)
     logRoot.addHandler(objHandler)
+    if blnShow:
+        logRoot.addHandler(logging.StreamHandler())
 
 
 class LogTail:

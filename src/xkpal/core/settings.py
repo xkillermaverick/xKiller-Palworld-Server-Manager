@@ -47,6 +47,8 @@ class ServerSettings:
     strSteamcmdFolder: str = ""
     blnStartWithApp: bool = False
     intStopTimeout: int = 90
+    # On Linux: a group of people who look after the server's files together.
+    strGroup: str = ""
     objLaunch: LaunchSettings = field(default_factory=LaunchSettings)
 
 
@@ -146,6 +148,15 @@ class AddonUpdateSettings:
     """What to do with a new version of an add-on."""
 
     blnInstall: bool = False
+
+
+@dataclass(slots=True)
+class TransferSettings:
+    """How downloads and uploads are moved."""
+
+    strFolder: str = ""
+    intAtOnce: int = 3
+    intKbPerSecond: int = 0
 
 
 @dataclass(slots=True)
@@ -269,6 +280,7 @@ class AppSettings:
     objGuests: GuestSettings = field(default_factory=GuestSettings)
     objServerUpdate: ServerUpdateSettings = field(default_factory=ServerUpdateSettings)
     objAddonUpdate: AddonUpdateSettings = field(default_factory=AddonUpdateSettings)
+    objTransfers: TransferSettings = field(default_factory=TransferSettings)
     objPieceUpdate: PieceUpdateSettings = field(default_factory=PieceUpdateSettings)
     objNotifications: NotificationSettings = field(default_factory=NotificationSettings)
     objBot: BotSettings = field(default_factory=BotSettings)
@@ -301,6 +313,8 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (MessageSettings, "intCommandMinutes"): (1, 10080),
     (ServerUpdateSettings, "dblCheckHours"): (0.5, 168),
     (ServerUpdateSettings, "intWarnMinutes"): (0, 60),
+    (TransferSettings, "intAtOnce"): (1, 10),
+    (TransferSettings, "intKbPerSecond"): (0, 1024 * 1024),
     (EmailSettings, "intPort"): (1, 65535),
     (RemoteSettings, "intWarnMinutes"): (0, 60),
     (InterfaceSettings, "intScale"): (70, 200),

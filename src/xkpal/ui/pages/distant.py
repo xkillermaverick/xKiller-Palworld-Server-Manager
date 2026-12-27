@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QLineEdit
 
+from ..checks import FileCheck
 from ..forms import Form, Number
 from ..widgets import Ask, Card, Line, Page, Section, button, label
 
@@ -79,7 +80,13 @@ class Distant(Page):
         pnlLeave = Card("Stop using this server", "The server itself is not changed.")
         pnlLeave.add_row(button("Disconnect", self._leave, "danger"), 1)
         self.add(pnlLeave)
+        self.pnlFiles = FileCheck(frmWindow)
+        self.add(self.pnlFiles)
         self.finish()
+
+    def shown(self) -> None:
+        """The page is seen: checks this app's own files."""
+        self.pnlFiles.look()
 
     def _leave(self) -> None:
         """Stops looking after this server, after asking."""
