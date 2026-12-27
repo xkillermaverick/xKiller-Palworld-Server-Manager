@@ -8,7 +8,7 @@ The open jobs are in [todo.md](todo.md), in working order. Version 2.0.0 is on `
 
 - Remote control has been tested against a stand-in website only. The real one is not online yet.
 - Waking a sleeping server when someone joins has not been tried with a real player.
-- PalDefender and UE4SS have not been installed on a real Windows server from this app yet.
+- UE4SS has not been installed on a real Windows server from this app yet. PalDefender has, on Windows and on Linux.
 - The Discord bot, email and phone alerts have been tested with stand-ins, not with real accounts.
 
 ## Ideas that are not built

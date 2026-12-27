@@ -94,19 +94,19 @@ def test_versions_compare_as_numbers():
 def test_website_is_asked_first(web):
     bytData = package()
     web[services.UPDATE_CHECK] = json.dumps(answer(bytData)).encode()
-    objRelease = updater.latest_release()
+    objRelease = updater.latest_release(updater.ask_website())
     assert objRelease.strVersion == "2.1.0"
     assert objRelease.strNotes == "What is new"
     assert objRelease.strUrl == "https://xkillerclan.com/api/apps/file/xKiller-Palworld-Manager-2.1.0.zip"
     assert web["asked"] == [services.UPDATE_CHECK]
 
 
-def test_linux_and_mac_ask_github_only(web, monkeypatch):
+def test_linux_and_mac_update_from_github_only(web, monkeypatch):
     monkeypatch.setattr(updater, "WINDOWS", False)
     web[services.UPDATE_CHECK] = json.dumps(answer(package())).encode()
     web[updater.GITHUB] = github(package())
-    assert updater.latest_release().strVersion == "2.0.5"
-    assert web["asked"] == [updater.GITHUB]
+    assert updater.latest_release(updater.ask_website()).strVersion == "2.0.5"
+    assert web["asked"] == [services.UPDATE_CHECK, updater.GITHUB]
 
 
 @pytest.mark.parametrize("reply", [None, b"<html>Coming soon</html>", b"[]", b'{"version": "soon"}'])
@@ -114,7 +114,7 @@ def test_github_is_used_when_the_website_gives_no_answer(web, reply):
     if reply is not None:
         web[services.UPDATE_CHECK] = reply
     web[updater.GITHUB] = github(package())
-    objRelease = updater.latest_release()
+    objRelease = updater.latest_release(updater.ask_website())
     assert (objRelease.strVersion, objRelease.strNotes) == ("2.0.5", "From GitHub")
 
 

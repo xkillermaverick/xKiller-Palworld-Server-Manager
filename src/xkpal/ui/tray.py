@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from .. import APP_NAME
 from ..core import text
 from ..core.engine import Snapshot, State
 from ..core.events import Event, Level
-from ..core.paths import asset
+from . import logo
 
 if TYPE_CHECKING:
     from .window import Window
@@ -22,7 +21,7 @@ class Tray(QSystemTrayIcon):
 
     def __init__(self, frmWindow: Window) -> None:
         """Makes the icon and its menu."""
-        super().__init__(QIcon(str(asset("images", "app.ico"))), frmWindow)
+        super().__init__(logo.icon(), frmWindow)
         self.frmWindow = frmWindow
         objEngine, fncAttempt = frmWindow.objEngine, frmWindow.objBridge.attempt
         self.mnuChoices = QMenu()

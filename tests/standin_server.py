@@ -184,9 +184,12 @@ class Guard(BaseHTTPRequestHandler):
         pthLine.parent.mkdir(parents=True, exist_ok=True)
         if not pthLine.exists():
             pthLine.write_text(json.dumps({"Enabled": False, "Port": 17993}))
-        cls.dicSettings = {"version": "9.9", "MOTD": ["Hello"], "useWhitelist": False, "somethingNew": 3}
+        cls.dicSettings = {"MOTD": ["Hello"], "useWhitelist": False, "somethingNew": 3}
         if (cls.PLACE / "Config.json").exists():
             cls.dicSettings |= json.loads((cls.PLACE / "Config.json").read_text())
+        # The real one also resets the welcome messages in a file from another version.
+        if cls.dicSettings.get("version") != "9.9":
+            cls.dicSettings |= {"version": "9.9", "MOTD": ["Hello"]}
         (cls.PLACE / "Config.json").write_text(json.dumps(cls.dicSettings))
         if (cls.PLACE / "refuse").exists():
             print("PalDefender failed to run on this server.", flush=True)

@@ -5,10 +5,36 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
+from ..core import shell
+from ..core.layout import WINDOWS
+from . import logo
 from .pages import PAGES
 from .window import Window
+
+
+def check_logo(frmWindow: Window) -> list[str]:
+    """Finds places where the logo would be missing, each one said in words."""
+    lstMissing = []
+    for strPlace, icoShown in (("window", frmWindow.windowIcon()), ("clock", frmWindow.wgtTray.icon())):
+        lstMissing += [
+            f"The icon for the {strPlace} is empty at {intSize} dots"
+            for intSize in (16, 24, 32, 48, 256)
+            if logo.empty(icoShown.pixmap(intSize, intSize).toImage())
+        ]
+    pthIcon = shell.icon_file(frmWindow.objEngine.objPaths)
+    if logo.empty(QImage(str(pthIcon))):
+        lstMissing.append("The icon for the taskbar was not written")
+    if WINDOWS:
+        frmWindow.show()
+        shell.name_window(int(frmWindow.winId()), frmWindow.objEngine.objPaths)
+        pthLink = pthIcon.with_name("Self test.lnk")
+        shell.write_shortcut(pthLink, shell.start_command(""), pthIcon, "Self test")
+        if not pthLink.is_file():
+            lstMissing.append("The shortcut was not written")
+    return lstMissing
 
 
 def begin(frmWindow: Window) -> None:
@@ -16,7 +42,7 @@ def begin(frmWindow: Window) -> None:
     import discord  # noqa: F401
 
     from ..core import vault
-    from ..core.layout import MAC, WINDOWS
+    from ..core.layout import MAC
 
     lstFailed: list[str] = []
 
@@ -37,6 +63,7 @@ def begin(frmWindow: Window) -> None:
         vault.forget("self-test")
         if vault.get("self-test"):
             lstFailed.append(f"{vault.NAME} did not forget the test value")
+    lstFailed += check_logo(frmWindow)
     lstNames = [objEntry.strId for objEntry in PAGES if objEntry is not None]
 
     def step() -> None:

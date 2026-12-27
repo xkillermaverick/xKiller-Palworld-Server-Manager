@@ -6,7 +6,7 @@ import contextlib
 import time
 
 from PySide6.QtCore import Property as QtProperty
-from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, QRectF, QSettings, QSize, Qt, QTimer
+from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, QRectF, QSettings, Qt, QTimer
 from PySide6.QtGui import (
     QCloseEvent,
     QColor,
@@ -18,7 +18,6 @@ from PySide6.QtGui import (
     QPainterPath,
     QPaintEvent,
     QPen,
-    QPixmap,
     QResizeEvent,
     QShortcut,
     QShowEvent,
@@ -36,12 +35,11 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME
-from ..core import text
+from ..core import shell, text
 from ..core.engine import Engine, Link, Snapshot, State
 from ..core.events import Event, Level
 from ..core.layout import WINDOWS
-from ..core.paths import asset
-from . import pages, search, sky, theme
+from . import logo, pages, search, sky, theme
 from .bridge import Bridge
 from .pointer import Watcher
 from .tray import Tray
@@ -68,24 +66,16 @@ class Crest(QWidget):
     """The clan crest and the app's name."""
 
     def __init__(self) -> None:
-        """Loads the clan's mark."""
+        """Leaves room for the clan's mark."""
         super().__init__()
         self.setFixedHeight(62)
-        self._pixMark = QPixmap(str(asset("images", "mark.png")))
         self.setAccessibleName(APP_NAME)
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
         """Paints the mark and the name of the app."""
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        intSize, dblRatio = 40, self.devicePixelRatioF()
-        pixMark = self._pixMark.scaled(
-            QSize(round(intSize * dblRatio), round(intSize * dblRatio)),
-            Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
-        )
-        pixMark.setDevicePixelRatio(dblRatio)
-        pntCanvas.drawPixmap(6, 10, pixMark)
+        pntCanvas.drawPixmap(6, 10, logo.picture(40, self.devicePixelRatioF()))
         pntCanvas.setPen(theme.color("text"))
         pntCanvas.setFont(theme.display_font(17))
         pntCanvas.drawText(QRectF(56, 11, self.width() - 58, 21), Qt.AlignmentFlag.AlignVCenter, "xKiller Clan")
@@ -392,6 +382,7 @@ class Window(QMainWindow):
         self.objBridge.sigEvent.connect(self._new_event)
         self.objBridge.sigSettings.connect(self._refresh)
         self.objBridge.sigNotice.connect(self.say)
+        self.objBridge.sigLogo.connect(self.use_logo)
         self.wgtTray = Tray(self)
         self._place()
         self.tblNav.select("dashboard")
@@ -545,6 +536,8 @@ class Window(QMainWindow):
         super().showEvent(evtQt)
         if self._objWatcher is None and self.windowHandle() is not None:
             self._objWatcher = Watcher(self.windowHandle(), self._use_fingers)
+            with contextlib.suppress(OSError):
+                shell.name_window(int(self.winId()), self.objEngine.objPaths)
         self.wgtTop.show_snapshot(self.objLatest, self.server_name())
         if self.page is not None:
             self.page.shown()
@@ -624,6 +617,15 @@ class Window(QMainWindow):
         for wgtItem in self.findChildren(QWidget):
             wgtItem.updateGeometry()
             wgtItem.update()
+
+    def use_logo(self) -> None:
+        """Shows the logo everywhere it is used, after another one was saved."""
+        from .app import show_logo
+
+        show_logo(QApplication.instance(), self.objEngine.objPaths)
+        self.wgtTray.setIcon(logo.icon())
+        self.forget_pages("about")
+        self.update()
 
     def _use_fingers(self, blnFingers: bool) -> None:
         """The user changed to touch or back."""

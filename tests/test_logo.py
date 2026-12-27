@@ -1,0 +1,153 @@
+"""The logo: from the website, from the app, or painted, but never an empty spot."""
+
+import hashlib
+import os
+import sys
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtWidgets import QApplication
+
+from xkpal.core import logo as store
+from xkpal.core import shell
+from xkpal.core.download import DownloadError
+from xkpal.core.paths import AppPaths, asset
+from xkpal.ui import logo
+
+
+@pytest.fixture(autouse=True)
+def app():
+    """Pictures need a running Qt. Every test starts with the built-in logo."""
+    objApp = QApplication.instance() or QApplication([])
+    yield objApp
+    logo._pthSaved = None
+    logo._drawn.cache_clear()
+
+
+def picture(pthFile, intSize=128, strSecond="#00FF00"):
+    """Saves a picture with two colors, and gives its bytes."""
+    imgPicture = QImage(intSize, intSize, QImage.Format.Format_ARGB32)
+    imgPicture.fill(QColor("#112233"))
+    for intLeft in range(intSize // 2):
+        for intTop in range(intSize):
+            imgPicture.setPixelColor(intLeft, intTop, QColor(strSecond))
+    assert imgPicture.save(str(pthFile), "PNG")
+    return pthFile.read_bytes()
+
+
+def green(intSize=64):
+    """Says if the logo now in use is the green one of these tests."""
+    return logo.picture(intSize).toImage().pixelColor(4, intSize // 2).green() > 200
+
+
+@pytest.mark.parametrize("size", logo.SIZES)
+def test_no_size_is_empty(size):
+    assert not logo.empty(logo.icon().pixmap(size, size).toImage())
+    assert not logo.empty(logo.picture(size, 1.5, blnCrest=True).toImage())
+
+
+def test_letters_are_painted_when_every_picture_is_gone(monkeypatch, tmp_path):
+    monkeypatch.setattr(logo, "asset", lambda *_: tmp_path / "gone.png")
+    logo.use(tmp_path)
+    for intSize in logo.SIZES:
+        assert not logo.empty(logo.icon().pixmap(intSize, intSize).toImage())
+
+
+def test_saved_logo_is_used(tmp_path):
+    picture(tmp_path / store.NAME)
+    assert not green()
+    logo.use(tmp_path)
+    assert green()
+
+
+@pytest.mark.parametrize("kind", ["half", "blank", "text", "tiny"])
+def test_bad_saved_logo_is_not_used(tmp_path, kind):
+    pthLogo = tmp_path / store.NAME
+    bytGood = picture(pthLogo, 16 if kind == "tiny" else 128, "#112233" if kind == "blank" else "#00FF00")
+    if kind == "half":
+        pthLogo.write_bytes(bytGood[: len(bytGood) // 2])
+    elif kind == "text":
+        pthLogo.write_text("<html>Not found</html>")
+    logo.use(tmp_path)
+    assert logo._pthSaved is None and not logo.empty(logo.picture(32).toImage())
+
+
+def offered(objPatch, bytData):
+    """Lets the website offer this picture. Gives its answer and the addresses that were asked."""
+    lstAsked = []
+
+    def download(strUrl, pthTarget, _objTask, *, strSha256, intLimit):
+        """Stands in for the real download."""
+        lstAsked.append(strUrl)
+        assert intLimit == store.LARGEST
+        if hashlib.sha256(bytData).hexdigest() != strSha256:
+            raise DownloadError("wrong checksum")
+        pthTarget.write_bytes(bytData)
+
+    objPatch.setattr(store, "download", download)
+    return {"logo": "logo.png", "logo_sha256": hashlib.sha256(bytData).hexdigest()}, lstAsked
+
+
+def test_website_can_change_the_logo(monkeypatch, tmp_path):
+    bytData = picture(tmp_path / "source.png")
+    dicAnswer, lstAsked = offered(monkeypatch, bytData)
+    assert store.refresh(dicAnswer, tmp_path) is True
+    assert (tmp_path / store.NAME).read_bytes() == bytData
+    # The same one again is not downloaded a second time.
+    assert store.refresh(dicAnswer, tmp_path) is False
+    assert lstAsked == ["https://xkillerclan.com/api/apps/file/logo.png"]
+
+
+@pytest.mark.parametrize("name", ["", "../logo.png", "https://elsewhere.example/logo.png", "logo.svg", "a b.png"])
+def test_other_addresses_are_refused(monkeypatch, tmp_path, name):
+    dicAnswer, lstAsked = offered(monkeypatch, b"x")
+    assert store.refresh({**dicAnswer, "logo": name}, tmp_path) is False
+    assert not lstAsked
+
+
+def test_a_bad_picture_does_not_replace_the_old_one(monkeypatch, tmp_path):
+    bytOld = picture(tmp_path / store.NAME)
+    dicAnswer, _ = offered(monkeypatch, b"\x89PNG\r\n\x1a\n and then nothing")
+    with pytest.raises(DownloadError):
+        store.refresh(dicAnswer, tmp_path)
+    assert (tmp_path / store.NAME).read_bytes() == bytOld
+    assert sorted(pthFile.name for pthFile in tmp_path.iterdir()) == [store.NAME]
+
+
+def test_built_in_logo_passes_the_same_check():
+    assert store.usable(asset("images", "crest.png")) and store.usable(asset("images", "mark.png"))
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="only Linux has these files")
+def test_linux_finds_the_logo_of_the_window(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    objPaths = AppPaths(tmp_path / "data", "Hard mode")
+    shell.introduce(objPaths)
+    pthEntry = shell.menu_entry("Hard mode")
+    assert pthEntry.name == f"{shell.DESKTOP_NAME}.Hard-mode.desktop"
+    assert f"Icon={tmp_path / 'data' / 'app.png'}" in pthEntry.read_text()
+    assert not shell.in_menu("Hard mode")
+    shell.set_in_menu(True, objPaths)
+    assert shell.in_menu("Hard mode") and not shell.in_menu("")
+    # Opening the app again keeps the choice.
+    shell.introduce(objPaths)
+    assert shell.in_menu("Hard mode")
+    shell.set_in_menu(False, objPaths)
+    assert not shell.in_menu("Hard mode")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows has shortcuts")
+def test_windows_shortcut_has_the_logo(monkeypatch, tmp_path):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    objPaths = AppPaths(tmp_path / "data")
+    objPaths.pthRoot.mkdir()
+    assert logo.write_icon(shell.icon_file(objPaths))
+    shell.set_in_menu(True, objPaths)
+    bytLink = shell.menu_entry("").read_bytes()
+    assert str(shell.icon_file(objPaths)).encode("utf-16-le") in bytLink
+    assert shell.in_menu("")
+    shell.set_in_menu(False, objPaths)
+    assert not shell.in_menu("")

@@ -65,19 +65,58 @@ def _number(
     return Setting(strKey, enmType, str(dblDefault), strGroup, strLabel, strText, *tupLimits, strUnit=strUnit)
 
 
-def _words(strKey: str, strGroup: str, strLabel: str, strText: str) -> Setting:
+def _words(strKey: str, strGroup: str, strLabel: str, strText: str, strDefault: str = "") -> Setting:
     """Describes a sentence that players see."""
-    return Setting(strKey, Type.WORDS, '""', strGroup, strLabel, strText)
+    return Setting(strKey, Type.WORDS, json.dumps(strDefault), strGroup, strLabel, strText)
 
 
-def _lines(strKey: str, strGroup: str, strLabel: str, strText: str) -> Setting:
+def _lines(strKey: str, strGroup: str, strLabel: str, strText: str, *strDefault: str) -> Setting:
     """Describes a list."""
-    return Setting(strKey, Type.LINES, "[]", strGroup, strLabel, strText)
+    return Setting(strKey, Type.LINES, json.dumps(strDefault), strGroup, strLabel, strText)
 
 
 def _address(strName: str, strLabel: str, strText: str) -> Setting:
     """Describes a Discord webhook. Its address works like a password, so it is hidden like one."""
     return Setting(f"{INSIDE}webhookURL_{strName}", Type.SECRET, '""', "discord", strLabel, strText)
+
+
+# The commands PalDefender counts as cheating when nobody changed the list.
+CHEATS = [
+    "give",
+    "giveme",
+    "giveitems",
+    "give_exp",
+    "giveme_exp",
+    "givestats",
+    "givemestats",
+    "give_relic",
+    "giveme_relic",
+    "givebosstechpoints",
+    "givemebosstechpoints",
+    "givetechpoints",
+    "givemetechpoints",
+    "learntech",
+    "givepal",
+    "givemepal",
+    "givepal_j",
+    "givemepal_j",
+    "giveegg",
+    "givemeegg",
+    "giveegg_j",
+    "givemeegg_j",
+    "jetragon",
+    "catwaifu",
+    "tp",
+    "godmode",
+    "spawnpal",
+    "spawnpal_ex",
+    "spawnnpc",
+    "spawnpal_j",
+    "spawnpal_ex_j",
+    "resetoilrig",
+    "TeleportToPlayer",
+    "TeleportToMe",
+]
 
 
 SETTINGS: tuple[Setting, ...] = (
@@ -165,7 +204,13 @@ SETTINGS: tuple[Setting, ...] = (
     _flag("antiVacuumBlockRelicObtain", True, "pickup", "Check effigies"),
     _flag("antiVacuumBlockNoteObtain", True, "pickup", "Check notes"),
     _flag("antiVacuumShowBlockMessage", True, "pickup", "Tell the player why it was blocked"),
-    _words("antiVacuumBlockMessage", "pickup", "Message to the player", "Used when a pickup is blocked."),
+    _words(
+        "antiVacuumBlockMessage",
+        "pickup",
+        "Message to the player",
+        "Used when a pickup is blocked.",
+        "You are too far away to pick up this item.",
+    ),
     _number(
         "droppedPalPickupRange",
         99999,
@@ -182,9 +227,15 @@ SETTINGS: tuple[Setting, ...] = (
         "Invited players only",
         "Keeps strangers out before they are in the world. The list is on the Players page.",
     ),
-    _words("whitelistMessage", "access", "Message to everyone else", "Shown when someone who is not invited tries to join."),
+    _words(
+        "whitelistMessage",
+        "access",
+        "Message to everyone else",
+        "Shown when someone who is not invited tries to join.",
+        "You are not whitelisted. You can apply for whitelist at *insert your discord link or whatever here*",
+    ),
     _flag("steamidProtection", True, "access", "One account can be here only once"),
-    _lines("bannedNames", "access", "Names that may not join", "One name on each line."),
+    _lines("bannedNames", "access", "Names that may not join", "One name on each line.", "anquan666", "Goldberg"),
     # Admins
     _flag(
         "useAdminWhitelist",
@@ -193,7 +244,13 @@ SETTINGS: tuple[Setting, ...] = (
         "Admins only from known addresses",
         "Even with the admin password, nobody becomes admin in the game from another address.",
     ),
-    _lines("adminIPs", "admins", "Addresses of your admins", "One on each line. A star stands for any number: 192.168.1.*"),
+    _lines(
+        "adminIPs",
+        "admins",
+        "Addresses of your admins",
+        "One on each line. A star stands for any number: 192.168.1.*",
+        "127.0.0.1",
+    ),
     _flag("adminAutoLogin", False, "admins", "Make them admin when they join", "Without typing the password."),
     _flag("preventAdminPasswordInChat", True, "admins", "Keep the admin password out of the chat"),
     _flag("allowAdminCheats", False, "admins", "Let admins use cheat commands", "They also pass some of the checks."),
@@ -201,7 +258,14 @@ SETTINGS: tuple[Setting, ...] = (
     # Chat
     _flag("chatBypassWait", True, "chat", "No waiting between messages"),
     _number("chatMessageMaxLen", 128, "chat", "Longest message", "", (1, 4096), "letters"),
-    _lines("bannedChatWords", "chat", "Words that are not allowed", "One on each line. Capitals make no difference."),
+    _lines(
+        "bannedChatWords",
+        "chat",
+        "Words that are not allowed",
+        "One on each line. Capitals make no difference.",
+        "mmoexp",
+        "mm0exp",
+    ),
     _flag("disableRenaming", False, "chat", "Players keep their name"),
     _flag("disablePalRenaming", False, "chat", "Pals keep their name"),
     # News
@@ -210,6 +274,9 @@ SETTINGS: tuple[Setting, ...] = (
         "news",
         "Welcome messages",
         "Each line is one message. {PlayerName}, {ServerName}, {ExpRate} and {PalCaptureRate} are filled in.",
+        "Welcome {PlayerName} to {ServerName}!",
+        "GlobalPalboxImport: {AllowGlobalPalboxImport}",
+        "GlobalPalboxExport: {AllowGlobalPalboxExport}",
     ),
     _flag("announceConnections", False, "news", "Say who joins and leaves"),
     _flag("dontAnnounceAdminConnections", True, "news", "But not for admins"),
@@ -243,7 +310,15 @@ SETTINGS: tuple[Setting, ...] = (
     ),
     _number("OilrigGoalBoxLocktime", 300, "rules", "Wait before the oil rig chest opens", "", (0, 86_400), "s"),
     _number("palStatsMaxRank", -1, "rules", "Highest rank of a Pal", "-1 follows the game.", (-1, 1000)),
-    _lines("BannedCampWorker", "rules", "Pals that may not work at a base", "One ID on each line."),
+    _lines(
+        "BannedCampWorker",
+        "rules",
+        "Pals that may not work at a base",
+        "One ID on each line.",
+        "KingWhale",
+        "BOSS_KingWhale",
+        "BOSS_KingWhale_otomo",
+    ),
     _lines("bannedTechnologies", "rules", "Technology nobody may learn", "One ID on each line. It is taken away again."),
     # Log
     _flag(
@@ -285,7 +360,11 @@ SETTINGS: tuple[Setting, ...] = (
     _number("RCONTimeout", 31.0, "advanced", "Close a quiet console connection after", "", (1, 3600), "s"),
     _flag("RCONbase64", False, "advanced", "Send console commands in base64", "This app follows this setting by itself."),
     _lines(
-        "adminCheats", "advanced", "Commands that count as cheating", "Blocked for admins unless cheat commands are allowed."
+        "adminCheats",
+        "advanced",
+        "Commands that count as cheating",
+        "Blocked for admins unless cheat commands are allowed.",
+        *CHEATS,
     ),
 )
 

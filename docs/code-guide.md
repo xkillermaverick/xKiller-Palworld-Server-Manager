@@ -53,6 +53,7 @@ The engine works in the background and publishes what happens (`Event` in `core/
 - `sck` network connection
 - `rgx` text pattern
 - `mch` result of a text pattern
+- `ptr` pointer, only for talking to Windows
 
 In the window:
 
@@ -77,6 +78,8 @@ In the window:
 - `clr` color
 - `fnt` font
 - `pix` picture
+- `img` picture in memory
+- `ico` icon
 - `brs` brush or pen
 - `shp` shape
 - `pos` position

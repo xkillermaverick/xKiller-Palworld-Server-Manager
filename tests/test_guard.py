@@ -185,6 +185,36 @@ def test_both_lists_of_guests_stay_the_same(bench: Bench) -> None:
     assert set(objGuard.guests()) == set(objEngine.settings.objGuests.dicAllowed) == {"steam_1", "10.0.0.*"}
 
 
+def test_settings_that_paldefender_resets_are_put_back(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    objEngine, objGuard = bench.objEngine, bench.objEngine.objGuard
+    monkeypatch.setattr(guard, "PORT", free_port())
+    objGuard.program.write_text("not a real library")
+    objGuard.open_line()
+    # Chosen before the first start, so the file does not say which version it is for.
+    objEngine.change_guard_settings({"MOTD": '["Mine"]', "chatMessageMaxLen": "99"})
+    idle(bench, objEngine.start_server())
+    until(lambda: 'guard ["Mine"]' in said(bench))
+    assert objGuard.value("MOTD") == ["Mine"]
+    assert objGuard.value("chatMessageMaxLen") == 99
+    until(lambda: any("put back" in strTitle for strTitle in bench.titles()))
+    # The second start has nothing to put back.
+    intNotes = sum("put back" in strTitle for strTitle in bench.titles())
+    idle(bench, objEngine.restart_server())
+    bench.ready()
+    assert sum("put back" in strTitle for strTitle in bench.titles()) == intNotes
+
+
+def test_a_choice_made_during_the_start_wins(objGuard: guard.Guard) -> None:
+    put_in(objGuard, MOTD=["Old"], chatMessageMaxLen=50)
+    objGuard.remember()
+    objGuard.write({"chatMessageMaxLen": "60"})
+    # PalDefender resets both.
+    objGuard.config.write_text('{"version": "2", "MOTD": ["Hello"], "chatMessageMaxLen": 128}')
+    assert len(objGuard.put_back()) == 2
+    assert (objGuard.value("MOTD"), objGuard.value("chatMessageMaxLen")) == (["Old"], 60)
+    assert objGuard.put_back() == []
+
+
 def test_a_refusal_does_not_start_the_server_for_ever(bench: Bench) -> None:
     objEngine, objGuard = bench.objEngine, bench.objEngine.objGuard
     bench.enable("crash_restart")

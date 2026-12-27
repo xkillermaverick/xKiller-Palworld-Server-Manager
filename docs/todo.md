@@ -74,6 +74,14 @@ Every job works on a copy and makes a backup first.
 - [ ] Everything the app can do from elsewhere: state, players, console, chat, saves, settings, mods, schedules, events, graphs. Looks right on a phone.
 - [ ] Sign-in with accounts, permissions for each person, two-step codes, and a list of who is signed in.
 - [ ] Protections: slow-down after wrong passwords, strict browser rules, HTTPS, this network only at first, and a record of every action.
+- [ ] Protection engine for the site: tells people and bots apart, slows down and blocks password guessing and floods, traps that only bots fall into, allow or refuse by address or country, and a clear record of what was stopped.
+- [ ] Files from anywhere: browse, upload, replace, rename and remove files, with a recycle bin and a copy of what is replaced.
+- [ ] The host picks the folder that may be reached, and nothing outside it can be. No folder picked means no file access. Whole drives, system folders, the home folder and this app's own folder with its keys are refused, and so are links that lead out of the folder.
+- [ ] Separate switches for looking, uploading and removing, a size limit, and programs and scripts refused unless the host allows them.
+- [ ] Every part of the site has its own switch, starts off, and follows each person's permissions.
+- [ ] Permission lists people make themselves: ready-made ones to start from (viewer, moderator, admin, owner), each right on or off, and own names for them. The same lists count for the site, the bots and chat commands.
+- [ ] App to app: this app on your own computer connects to this app on the server's computer, and then has full control, also of the program itself. Without the app over there, only what the game allows from outside is shown, and force-closing, files, installing and updating are hidden.
+- [ ] Everything has its own choices: what is shown on the dashboard, wording of messages, limits and colors of the site.
 - [ ] Plug-ins that add pages or orders to the site.
 - [ ] Mods from the site: UE4SS and its Lua mods, PalDefender and pak files.
 
@@ -100,7 +108,7 @@ Every job works on a copy and makes a backup first.
 - [x] New look with landscapes, own artwork, accent colors, light and dark.
 - [x] Notices mouse, touch or keyboard and changes size by itself.
 - [ ] Check every page and pop-up in light mode, with touch sizes and in a small window.
-- [ ] The logo in the window and on the taskbar: the saved one from the website, else the built-in one, and never an empty picture.
+- [x] The logo in the window and on the taskbar: the saved one from the website, else the built-in one, and never an empty picture.
 - [ ] New pictures for the README.
 
 ## 12. The community's tools

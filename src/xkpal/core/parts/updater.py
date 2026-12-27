@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import logging
 import re
 import sys
 import threading
@@ -12,13 +14,15 @@ from urllib.parse import quote
 
 from ... import HOMEPAGE, REPOSITORY, __version__
 from ...services import UPDATE_CHECK, UPDATE_FILES
-from .. import swap
+from .. import logo, swap
 from ..download import DownloadError, download, fetch_json
 from ..engine import Engine
 from ..events import Kind, Level
 from ..features import BaseRuntime
 from ..layout import WINDOWS
 from ..tasks import Task
+
+logApp = logging.getLogger(__name__)
 
 DAY = 86400
 GITHUB = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
@@ -100,15 +104,22 @@ def from_github(varRaw: Any) -> Release | None:
     return Release(strVersion, strNotes)
 
 
-def latest_release() -> Release | None:
-    """Asks the website first and GitHub if that fails."""
-    # The website offers the Windows package only.
-    if not WINDOWS:
-        return from_github(fetch_json(GITHUB, dicHeaders={"Accept": "application/vnd.github+json"}))
+def ask_website() -> Any:
+    """The website's answer about the newest version, or nothing when it cannot be reached."""
     try:
-        return from_website(fetch_json(UPDATE_CHECK, intLimit=256 * 1024, dblTimeout=10))
-    except DownloadError:
-        return from_github(fetch_json(GITHUB, dicHeaders={"Accept": "application/vnd.github+json"}))
+        return fetch_json(UPDATE_CHECK, intLimit=256 * 1024, dblTimeout=10)
+    except DownloadError as excError:
+        logApp.info("The website did not answer: %s", excError)
+        return None
+
+
+def latest_release(varAnswer: Any) -> Release | None:
+    """Uses the website's answer, and asks GitHub if there is none."""
+    # The website offers the Windows package only.
+    if WINDOWS and varAnswer is not None:
+        with contextlib.suppress(DownloadError):
+            return from_website(varAnswer)
+    return from_github(fetch_json(GITHUB, dicHeaders={"Accept": "application/vnd.github+json"}))
 
 
 def can_self_install(objRelease: Release) -> bool:
@@ -153,8 +164,10 @@ class AppUpdates(BaseRuntime):
         import time
 
         with self._lckChecking:
+            varAnswer = ask_website()
+            self._refresh_logo(varAnswer)
             try:
-                objRelease = latest_release()
+                objRelease = latest_release(varAnswer)
             except DownloadError as excError:
                 self.strProblem = str(excError)
                 return self.objRelease
@@ -167,6 +180,14 @@ class AppUpdates(BaseRuntime):
                     Kind.APP_UPDATE, f"Version {objRelease.strVersion} of this app is out", "", Level.INFO
                 )
             return self.objRelease
+
+    def _refresh_logo(self, varAnswer: Any) -> None:
+        """Takes over a new logo from the website. The old one stays when anything is wrong with it."""
+        try:
+            if logo.refresh(varAnswer, self.objEngine.objPaths.pthRoot):
+                self.objEngine.objBus.publish(logo.LogoChanged())
+        except (DownloadError, OSError) as excError:
+            logApp.info("The logo was not changed: %s", excError)
 
 
 def create(objEngine: Engine) -> AppUpdates:

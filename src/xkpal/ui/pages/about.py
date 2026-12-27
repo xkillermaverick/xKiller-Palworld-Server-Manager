@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QPixmap
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QLabel, QPlainTextEdit
 
 from ... import APP_NAME, HOMEPAGE, __version__
 from ...core import text
 from ...core.paths import asset
+from .. import logo
 from ..widgets import EDGE, Ask, Card, Group, Page, Section, button, label, row
 
 if TYPE_CHECKING:
@@ -100,11 +101,7 @@ class About(Page):
         super().__init__("About")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         lblCrest = QLabel()
-        pixPicture = QPixmap(str(asset("images", "crest.png")))
-        dblRatio = self.devicePixelRatioF()
-        pixPicture = pixPicture.scaledToHeight(round(120 * dblRatio), Qt.TransformationMode.SmoothTransformation)
-        pixPicture.setDevicePixelRatio(dblRatio)
-        lblCrest.setPixmap(pixPicture)
+        lblCrest.setPixmap(logo.picture(120, self.devicePixelRatioF(), blnCrest=True))
         wgtApp = Section(APP_NAME)
         wgtApp.add(label(f"Version {__version__}, by xKillerMaverick"))
         wgtApp.add(label("Completely free. No features will ever be behind a paywall.", "soft"))

@@ -11,8 +11,8 @@ from PySide6.QtCore import QRectF, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPainter
 from PySide6.QtWidgets import QColorDialog, QFileDialog
 
-from ...core import autostart, report
-from ...core.layout import SYSTEM
+from ...core import autostart, report, shell
+from ...core.layout import LINUX, SYSTEM, WINDOWS
 from ...core.paths import AppPaths, clean_profile, is_frozen, profiles
 from .. import sky, theme
 from ..forms import FeatureForm, Form
@@ -72,6 +72,11 @@ class Choices(Page):
         chkStartup = Switch("Open when I sign in to this computer", autostart.is_on(self.objEngine.objPaths.strProfile))
         chkStartup.toggled.connect(self._startup)
         pnlBehave.add(Line("Open when I sign in to this computer", "", chkStartup))
+        if WINDOWS or LINUX:
+            strWhere = "Start menu" if WINDOWS else "app menu"
+            chkMenu = Switch(f"Show in the {strWhere}", shell.in_menu(self.objEngine.objPaths.strProfile))
+            chkMenu.toggled.connect(self._menu)
+            pnlBehave.add(Line(f"Show in the {strWhere}", "With the app's own logo and name.", chkMenu))
         pnlBehave.switch(
             "Start out of sight", "Opens as an icon next to the clock, without this window.", objOptions, "blnStartMinimized"
         )
@@ -162,6 +167,10 @@ class Choices(Page):
         if self.objBridge.attempt(lambda: autostart.set_on(blnOn, self.objEngine.objPaths.strProfile)):
             self.objEngine.settings.objInterface.blnStartWithWindows = blnOn
             self.objBridge.save_soon()
+
+    def _menu(self, blnOn: bool) -> None:
+        """Adds the app to the menu of the computer, or takes it out."""
+        self.objBridge.attempt(lambda: shell.set_in_menu(blnOn, self.objEngine.objPaths))
 
     def _open(self, strName: str) -> None:
         """Opens another copy of the app for one of the servers."""

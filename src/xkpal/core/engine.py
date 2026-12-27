@@ -377,6 +377,13 @@ class Engine:
         enmLink, objInfo, objMetrics, tupPlayers = self._ask_server(dblStarted)
         if enmLink is Link.READY and self.settings.dicTimedBans:
             self._lift_bans()
+        if (
+            enmLink is Link.READY
+            and self.objGuard is not None
+            and self.objGuard.remembers
+            and self.objGuard.awake(dblStarted)
+        ):
+            self._keep_guard_settings(self.objGuard)
         blnReady = enmLink is not Link.WAITING or time.time() - dblStarted > 240
         enmState = self._enmTaskState or (State.RUNNING if blnReady else State.STARTING)
         self.objMetrics.add(
@@ -408,6 +415,29 @@ class Engine:
                 intSettingsWaiting=self._count_waiting(),
             )
         )
+
+    def _keep_guard_settings(self, objGuard: Guard) -> None:
+        """Puts settings back that PalDefender reset while it started, and lets it read them again."""
+        try:
+            lstLost = objGuard.put_back()
+        except (GuardError, OSError) as excError:
+            logApp.warning("PalDefender's settings could not be compared: %s", excError)
+            return
+        if not lstLost:
+            return
+
+        def reload() -> None:
+            """Waits until PalDefender listens. If it never does, the settings count from the next start."""
+            for _ in range(15):
+                if (fncReload := self._way_to_reload()) is not None:
+                    fncReload()
+                    break
+                if self._objClosing.wait(2):
+                    return
+            strWhat = ", ".join(lstLost[:6]) + (" and more" if len(lstLost) > 6 else "")
+            self.announce_event(Kind.NOTE, "PalDefender reset some settings, and they were put back", strWhat, Level.INFO)
+
+        self.background(reload, "paldefender-settings")
 
     def _count_waiting(self) -> int:
         """Counts the changes that wait for the server to stop."""
@@ -1030,6 +1060,8 @@ class Engine:
         for objOther in (self.objTuning, self.objGuard):
             if objOther is not None:
                 objOther.apply_waiting()
+        if self.objGuard is not None and self.objGuard.installed:
+            self.objGuard.remember()
 
     def _bring_down(self, objTask: Task, intSeconds: int, strMessage: str) -> None:
         """Saves the world and stops the server, by force only if it does not answer."""

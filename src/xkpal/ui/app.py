@@ -11,17 +11,17 @@ import threading
 from pathlib import Path
 
 from PySide6.QtCore import QLockFile, QTimer
-from PySide6.QtGui import QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .. import APP_ID, APP_NAME, __version__
-from ..core import swap
+from ..core import shell, swap
 from ..core.engine import Engine
 from ..core.files import read_json
+from ..core.layout import LINUX
 from ..core.logs import set_up_logging
-from ..core.paths import AppPaths, asset, clean_profile
-from . import theme
+from ..core.paths import AppPaths, clean_profile
+from . import logo, theme
 
 logApp = logging.getLogger(__name__)
 
@@ -57,6 +57,17 @@ def _use_scale(objPaths: AppPaths) -> None:
         os.environ["QT_SCALE_FACTOR"] = f"{intScale / 100:.2f}"
 
 
+def show_logo(objApp: QApplication, objPaths: AppPaths) -> None:
+    """Puts the logo on every window and in the places the desktop looks for it."""
+    logo.use(objPaths.pthRoot)
+    objApp.setWindowIcon(logo.icon())
+    if not logo.write_icon(shell.icon_file(objPaths)):
+        logApp.warning("The logo could not be written for the taskbar")
+    # A test keeps its files in a folder of its own, which the desktop must not remember.
+    if objPaths == AppPaths.default(objPaths.strProfile):
+        shell.introduce(objPaths)
+
+
 def run(objOptions: argparse.Namespace) -> int:
     """Opens the window and stays here until the app closes."""
     if sys.platform == "win32":
@@ -71,13 +82,15 @@ def run(objOptions: argparse.Namespace) -> int:
     objApp = QApplication(sys.argv[:1])
     objApp.setApplicationName(APP_NAME)
     objApp.setApplicationVersion(__version__)
-    objApp.setWindowIcon(QIcon(str(asset("images", "app.ico"))))
+    objApp.setDesktopFileName(shell.menu_entry(objPaths.strProfile).stem if LINUX else APP_ID)
     objApp.setQuitOnLastWindowClosed(False)
     try:
         objPaths.ensure()
     except OSError as excError:
         QMessageBox.critical(None, APP_NAME, f"The app cannot write to its own folder.\n\n{objPaths.pthRoot}\n{excError}")
         return 1
+
+    show_logo(objApp, objPaths)
 
     strName = "xkpal-" + hashlib.sha256(str(objPaths.pthRoot).lower().encode()).hexdigest()[:24]
     objLock = QLockFile(str(objPaths.pthRoot / "app.lock"))

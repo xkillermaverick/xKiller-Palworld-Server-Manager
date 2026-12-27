@@ -96,6 +96,7 @@ class Guard:
         self.objLayout = objLayout
         self._pthWaitingFile = pthWaitingFile
         self.dicWaiting: dict[str, str] = {}
+        self._dicBefore: dict[str, str] = {}
         varStored = read_json(pthWaitingFile)
         if isinstance(varStored, dict) and varStored.get("server") == str(objLayout.pthRoot):
             varChanges = varStored.get("changes")
@@ -243,6 +244,9 @@ class Guard:
                 with contextlib.suppress(OSError):
                     self.config.with_name(self.config.name + strEnding).write_bytes(self.config.read_bytes())
         write_atomic(self.config, json.dumps(dicFile, indent=4, ensure_ascii=False).encode("utf-8"))
+        if self._dicBefore:
+            # The user changed something while the server was starting. That counts, not the older value.
+            self._dicBefore |= dicChanges
         self.dicWaiting = {}
         self._store_waiting()
 
@@ -265,6 +269,39 @@ class Guard:
         """Forgets the changes that were waiting."""
         self.dicWaiting = {}
         self._store_waiting()
+
+    def remember(self) -> None:
+        """Notes how every setting is just before the server starts."""
+        self._dicBefore = {}
+        with contextlib.suppress(GuardError):
+            setInFile = {strKey for strKey, _ in _flat(self.file())}
+            self._dicBefore = {
+                strKey: strRaw for strKey, strRaw in self.raw(blnIncludeWaiting=False).items() if strKey in setInFile
+            }
+
+    def put_back(self) -> list[str]:
+        """Gives the user's settings back when PalDefender set them to its own as it started.
+
+        It does that with some settings after an update, and with a file it did not write itself.
+        The answer is the names of the settings that were put back.
+        """
+        dicBefore, self._dicBefore = self._dicBefore, {}
+        dicNow = self.raw(blnIncludeWaiting=False)
+        dicLost = {
+            strKey: strRaw
+            for strKey, strRaw in dicBefore.items()
+            if strKey in dicNow
+            and strKey in guardlist.BY_KEY
+            and not catalog.same(guardlist.BY_KEY[strKey], dicNow[strKey], strRaw)
+        }
+        if dicLost:
+            self.write(dicLost)
+        return [guardlist.BY_KEY[strKey].strLabel for strKey in dicLost]
+
+    @property
+    def remembers(self) -> bool:
+        """Says if there is something to compare with after the start."""
+        return bool(self._dicBefore)
 
     def _store_waiting(self) -> None:
         """Keeps the waiting changes in a file, so that closing the app does not lose them."""

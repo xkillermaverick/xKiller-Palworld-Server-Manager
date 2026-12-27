@@ -42,6 +42,12 @@ def _quoted(strWord: str) -> str:
     return f'"{strWord}"'.replace("%", "%%")
 
 
+def desktop_entry(strName: str, lstCommand: list[str]) -> str:
+    """The first lines of a file that tells a Linux desktop how to open the app."""
+    strRun = " ".join(map(_quoted, lstCommand))
+    return f"[Desktop Entry]\nType=Application\nName={strName}\nExec={strRun}\n"
+
+
 def is_on(strProfile: str = "") -> bool:
     """Says if the app starts when you sign in."""
     if not WINDOWS:
@@ -84,5 +90,4 @@ def _set_file(blnWanted: bool, strProfile: str) -> None:
             plistlib.dumps({"Label": pthPlace.stem, "ProgramArguments": command(strProfile), "RunAtLoad": True})
         )
         return
-    strRun = " ".join(map(_quoted, command(strProfile)))
-    pthPlace.write_text(f"[Desktop Entry]\nType=Application\nName={_name(strProfile)}\nExec={strRun}\n", encoding="utf-8")
+    pthPlace.write_text(desktop_entry(_name(strProfile), command(strProfile)), encoding="utf-8")

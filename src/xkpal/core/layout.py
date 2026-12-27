@@ -10,6 +10,7 @@ from pathlib import Path
 SERVER_APP = 2394010
 WINDOWS = sys.platform == "win32"
 MAC = sys.platform == "darwin"
+LINUX = not WINDOWS and not MAC
 # Pocketpair makes the server for Windows and Linux only.
 CAN_HOST = not MAC
 SYSTEM = "Windows" if WINDOWS else "macOS" if MAC else "Linux"
