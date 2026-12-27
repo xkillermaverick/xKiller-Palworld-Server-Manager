@@ -60,9 +60,11 @@ jobs:
             if ($objDone.ExitCode) { throw "The installed program ended with $($objDone.ExitCode)." }
             & "$strPlace\python\python.exe" tools\try_app.py
             if ($LASTEXITCODE) { throw "The updates of the installed program do not work." }
-            Start-Process -Wait (Get-Item "$strPlace\unins*.exe").FullName "/VERYSILENT /SUPPRESSMSGBOXES"
+            # A program that starts itself again leaves a second copy, and nothing is uninstalled while one is open.
+            for ($intTry = 0; $intTry -lt 120 -and (Get-Process | Where-Object { $_.Path -like "$strPlace\*" }); $intTry++) { Start-Sleep -Milliseconds 500 }
+            Start-Process -Wait (Get-Item "$strPlace\unins*.exe").FullName "/VERYSILENT /SUPPRESSMSGBOXES /LOG=$env:RUNNER_TEMP\gone.log"
             for ($intTry = 0; $intTry -lt 40 -and (Test-Path $strPlace); $intTry++) { Start-Sleep -Milliseconds 500 }
-            if (Test-Path $strPlace) { Get-ChildItem -Recurse $strPlace | Select-Object -First 20; throw "Something stayed behind." }
+            if (Test-Path $strPlace) { Get-Content "$env:RUNNER_TEMP\gone.log" | Select-Object -Last 40; Get-ChildItem -Recurse $strPlace | Select-Object -First 20; throw "Something stayed behind." }
           }
       - name: Open the portable copy from another folder
         shell: pwsh
