@@ -1,0 +1,29 @@
+name: Real mods
+
+# Downloads the real server and real mods, so it runs only when this test changes or when started by hand.
+# Pocketpair supports mods on the Windows server only.
+on:
+  push:
+    paths: [tools/real_mods.py, .github/workflows/real-mods.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  run:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Install
+        run: python -m pip install --editable .
+      - name: Add loaders and mods, see them run, turn one off, take them out
+        run: python tools/real_mods.py realmods
+        shell: bash
