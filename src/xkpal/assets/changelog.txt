@@ -1,3 +1,19 @@
+Version 2.4.0
+
+New
+- Crash detective: when the server closes by itself, the app looks at Palworld's own reports and log and at what Windows, Linux or macOS wrote down, and says in plain words what happened and what helps. It knows memory that ran out, a full disk, mods that no longer fit, damaged files, restarts of the computer and more, and it shows what changed since the server last ran well. The tab is on the page Console.
+- It also notices a server that hangs: one that never gets ready, and on Windows one that waits at an error window nobody sees. It names the mod that complained.
+- Protection watch: tells you about guessed admin passwords, strangers at the control ports, floods, changed program files, programs the server starts and mods that appear. It only tells you and never turns the server off.
+- Open doors: settings that make it easy for a stranger to get in, each with a button to the place where you change it.
+- Player rules, also without PalDefender: names and words you do not want, too many messages, levels and speeds the game does not have, players from one connection, players who do not move, and one ID online twice. For each rule you choose: only tell me, warn, kick or ban for a time. Your team can be left alone.
+
+Better
+- The page Protection has three tabs: Watch, Player rules and Virus scanners.
+- The event log has a filter for everything about protection.
+
+Fixed
+- When the server crashed soon after a new add-on, UE4SS and PalSchema could be taken out although the server had already run with them.
+
 Version 2.3.0
 
 New

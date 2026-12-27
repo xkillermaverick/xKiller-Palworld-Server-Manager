@@ -163,6 +163,11 @@ class Addons:
             return ""
         return str(dicRecord.get("version") or "?")
 
+    def files(self, objAddon: Addon) -> list[Path]:
+        """The files this app installed for an add-on. Call this only when its version is known to be there."""
+        dicRecord = self._all().get(objAddon.strId) or {}
+        return [Path(str(dicRecord.get("folder", ""))) / strName for strName in dicRecord.get("files") or []]
+
     def install(
         self,
         objAddon: Addon,

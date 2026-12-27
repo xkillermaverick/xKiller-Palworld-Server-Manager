@@ -1,9 +1,16 @@
 """The house rules for the code itself, and the names in the saved files."""
 
+import dataclasses
+import importlib
+import inspect
 import json
+import pkgutil
 import sys
 from pathlib import Path
 
+from xkpal import core
+from xkpal.core.files import plain_name
+from xkpal.core.packages import Package
 from xkpal.core.settings import SettingsStore
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
@@ -31,3 +38,15 @@ def test_saved_settings_keep_plain_names(tmp_path: Path) -> None:
     dicSaved = json.loads((tmp_path / "settings.json").read_text(encoding="utf-8"))
     assert dicSaved["restart"]["warn_minutes"] == 7
     assert SettingsStore(tmp_path / "settings.json").objValue == objStore.objValue
+
+
+def test_no_two_fields_are_saved_under_one_name() -> None:
+    """A switch blnMods and a list lstMods would both be saved as "mods", and one of them would be lost."""
+    lstDouble = []
+    for objFound in pkgutil.walk_packages(core.__path__, "xkpal.core."):
+        for typOne in vars(importlib.import_module(objFound.name)).values():
+            if inspect.isclass(typOne) and dataclasses.is_dataclass(typOne) and typOne is not Package:
+                lstNames = [plain_name(objField.name) for objField in dataclasses.fields(typOne)]
+                if len(lstNames) != len(set(lstNames)):
+                    lstDouble.append(typOne.__name__)
+    assert lstDouble == []

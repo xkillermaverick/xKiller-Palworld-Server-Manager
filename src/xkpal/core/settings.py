@@ -208,6 +208,55 @@ class ScannerSettings:
 
 
 @dataclass(slots=True)
+class RuleSettings:
+    """The app's own rules for players, and what happens to somebody who breaks one.
+
+    What follows on a rule is "tell" (only the owner hears about it), "warn", "kick" or "ban".
+    """
+
+    lstNames: list[str] = field(default_factory=list)
+    strNamesThen: str = "kick"
+    lstWords: list[str] = field(default_factory=list)
+    strWordsThen: str = "warn"
+    # How many messages in how many seconds. Zero means as many as they like.
+    intMessages: int = 0
+    intSeconds: int = 10
+    strMessagesThen: str = "warn"
+    # Levels that the game does not have, and metres per second that nothing in it reaches.
+    blnValues: bool = True
+    intTopLevel: int = 80
+    intTopSpeed: int = 120
+    strValuesThen: str = "tell"
+    # How many players may share one address. Zero means any number.
+    intPerAddress: int = 0
+    strAddressThen: str = "tell"
+    # After this long without a step the place is given to somebody else. Zero means never.
+    intAwayMinutes: int = 0
+    blnAwayFull: bool = True
+    # How many warnings within an hour lead to a kick. Zero means that it stays with warnings.
+    intWarnings: int = 3
+    dblBanHours: float = 24.0
+    # Whoever has a permission list for the chat is one of the team.
+    blnSpareTeam: bool = True
+
+
+@dataclass(slots=True)
+class WatchSettings:
+    """What the protection watch looks at. It only informs."""
+
+    blnGuesses: bool = True
+    intWrong: int = 5
+    blnStrangers: bool = True
+    blnFloods: bool = True
+    intLinks: int = 30
+    blnPrograms: bool = True
+    blnStarted: bool = True
+    blnMods: bool = True
+    # Addresses of people and programs that may reach the control ports.
+    lstKnown: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
 class PieceUpdateSettings:
     """What to do with new versions of the packages this app uses."""
 
@@ -289,6 +338,8 @@ class NotificationSettings:
             "server.memory_high",
             "task.failed",
             "servers.unreachable",
+            "protection.watch",
+            "player.rule",
         ]
     )
     objDiscord: DiscordWebhookSettings = field(default_factory=DiscordWebhookSettings)
@@ -479,6 +530,8 @@ class AppSettings:
     objModStore: ModStoreSettings = field(default_factory=ModStoreSettings)
     objTransfers: TransferSettings = field(default_factory=TransferSettings)
     objScanner: ScannerSettings = field(default_factory=ScannerSettings)
+    objRules: RuleSettings = field(default_factory=RuleSettings)
+    objWatch: WatchSettings = field(default_factory=WatchSettings)
     objPieceUpdate: PieceUpdateSettings = field(default_factory=PieceUpdateSettings)
     objNotifications: NotificationSettings = field(default_factory=NotificationSettings)
     objAccess: AccessSettings = field(default_factory=AccessSettings)
@@ -518,6 +571,16 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (ServerUpdateSettings, "intWarnMinutes"): (0, 60),
     (ScannerSettings, "intEngines"): (1, 70),
     (ScannerSettings, "intEveryDays"): (0, 60),
+    (RuleSettings, "intMessages"): (0, 50),
+    (RuleSettings, "intSeconds"): (3, 120),
+    (RuleSettings, "intTopLevel"): (1, 999),
+    (RuleSettings, "intTopSpeed"): (30, 5000),
+    (RuleSettings, "intPerAddress"): (0, 32),
+    (RuleSettings, "intAwayMinutes"): (0, 720),
+    (RuleSettings, "intWarnings"): (0, 20),
+    (RuleSettings, "dblBanHours"): (0.5, 8760),
+    (WatchSettings, "intWrong"): (2, 100),
+    (WatchSettings, "intLinks"): (5, 1000),
     (TransferSettings, "intAtOnce"): (1, 10),
     (TransferSettings, "intKbPerSecond"): (0, 1024 * 1024),
     (EmailSettings, "intPort"): (1, 65535),
@@ -542,6 +605,10 @@ CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
     (EmailSettings, "strSecurity"): ("starttls", "tls", "none"),
     (SiteSettings, "strReach"): ("here", "home", "everywhere"),
     (SiteSettings, "strTwoStep"): ("offered", "needed"),
+    **{
+        (RuleSettings, strName): ("tell", "warn", "kick", "ban")
+        for strName in ("strNamesThen", "strWordsThen", "strMessagesThen", "strValuesThen", "strAddressThen")
+    },
     (UseSettings, "strUse"): ("personal", "business"),
     (InterfaceSettings, "strTheme"): ("dark", "light", "system"),
 }

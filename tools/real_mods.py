@@ -14,6 +14,7 @@ from pathlib import Path
 from realbench import RealBench
 
 from xkpal.core.addons import LOADERS, latest
+from xkpal.core.detective import Case
 from xkpal.core.modstore.goods import Found, Wish
 from xkpal.core.modstore.judge import Fit
 from xkpal.core.parts.modstore import ModStore
@@ -75,11 +76,20 @@ def show_windows() -> None:
     objUser.EnumWindows(typVisit(visit), None)
 
 
+def explained() -> Case | None:
+    """What the crash detective says about this start."""
+    objDetective = objEngine.objFeatures.get("crash_detective")
+    dblStarted = objEngine.objSnapshot.dblStartedAt or 0.0
+    return next((objCase for objCase in objDetective.cases() if objCase.dblAt >= dblStarted), None)
+
+
 def runs_with(strMod: str) -> bool:
-    """Starts the server and says if it answers with this mod in it."""
+    """Starts the server and says if it answers with this mod in it. If not, the crash detective has to name the mod."""
     dblAsked = time.monotonic()
     objEngine.start_server()
     while not objBench.ready() and time.monotonic() - dblAsked < 240 and not objBench.lstProblems:
+        if objEngine.objSnapshot.dblStartedAt and explained() is not None:
+            break
         time.sleep(1)
     blnRuns = objBench.ready()
     print(f"With {strMod}: {'it runs' if blnRuns else 'it does NOT run'} after {time.monotonic() - dblAsked:.0f} s")
@@ -88,17 +98,18 @@ def runs_with(strMod: str) -> bool:
         print("--- UE4SS.log\n", log_text()[-3000:])
         objBench.stop()
         return True
-    prcServer = objEngine.objProcess.find()
-    if prcServer is not None:
-        print("  Processor:", prcServer.cpu_percent(3), "Memory:", prcServer.memory_info().rss // 1024**2, "MB")
-    show_windows()
-    print("--- UE4SS.log\n", log_text()[-6000:])
-    objBench.show_log()
+    objCase = explained()
+    if objCase is None:
+        show_windows()
+        print("--- UE4SS.log\n", log_text()[-6000:])
+        objBench.show_log()
+        sys.exit(f"The server does not run with {strMod}, and the crash detective does not say why")
+    print(f"  The crash detective says: {objCase.strTitle}. {objCase.strWhy}", *objCase.lstSteps, sep="\n    ")
+    assert any(strMod in strStep for strStep, _ in objCase.lstSteps), f"It does not name {strMod}"
     objEngine.cancel()
-    if prcServer is not None:
-        objEngine.objProcess.kill()
-    objBench.until("the server to be ended", lambda: not objEngine.busy and not objEngine.objProcess.running(), 3)
-    time.sleep(5)
+    objBench.until("the start to be given up", lambda: not objEngine.busy, 5)
+    objTask = objEngine.stop_without_saving()
+    objBench.until("the server to be ended", lambda: objTask.objFinished.is_set() and not objEngine.objProcess.running(), 3)
     objBench.lstProblems.clear()
     return False
 
@@ -136,6 +147,8 @@ def add_from_website() -> list[Found]:
 
 try:
     objBench.install(objBench.pthFolder / "server")
+    objEngine.settings.dicFeatures["crash_detective"] = True
+    objEngine.save_settings()
     print("Loaders:", [(objAddon.strName, latest(objAddon, True).strVersion) for objAddon in LOADERS])
     objEngine.install_addon(*LOADERS)
     objBench.until("the loaders", lambda: not objEngine.busy, 5)

@@ -55,6 +55,8 @@ class Facts:
     lstLog: list[str] = field(default_factory=list)
     lstChanges: list[str] = field(default_factory=list)
     lstMods: list[str] = field(default_factory=list)
+    # Mods that reported an error at this start, by the name of their folder.
+    lstComplained: list[str] = field(default_factory=list)
     intMemory: int = 0
     intTotalMemory: int = 0
     intFreeDisk: int = -1

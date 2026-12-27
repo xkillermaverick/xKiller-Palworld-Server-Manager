@@ -13,6 +13,9 @@ One page for anyone who wants to change this app by hand. Two house rules, check
 - `src/xkpal/core/site` is the control site: who may come in, what it answers, and its protection. Its pages are in `src/xkpal/assets/site`.
 - `src/xkpal/core/linked` connects this manager to others: `line.py` keeps one connection open, `turns.py` does one job for several servers, `sharing.py` keeps their bans the same, `copying.py` copies settings. A linked manager asks the control site of the other one, with a key instead of a password.
 - `src/xkpal/core/modstore` finds mods on websites and puts them in the server: `nexus.py` and `thunder.py` each know one website, `placing.py` knows the folder for each kind of mod, `keeper.py` remembers what was put where so it can be undone. [nexus.md](nexus.md) has the rules of Nexus Mods.
+- `src/xkpal/core/detective` finds out why the server closed: `gameside.py` reads what Palworld wrote, `systemside.py` what the computer wrote, `windowside.py` an error window on the screen, `setup.py` what changed since the server last ran well, and `verdict.py` decides. Every cause is one function there, asked in the order of the list at the end.
+- `src/xkpal/core/watching` is what the protection watch looks at: `gates.py` who is connected to the control ports, `packets.py` floods, `programs.py` changed program files, `openings.py` settings that let strangers in. It only tells.
+- `src/xkpal/core/rules` has the rules for players. Each file knows one kind of rule, and `core/parts/rules.py` does what the user chose.
 - `src/xkpal/ui` is the window. `ui/pages` has one file for each page, `ui/widgets.py` the shared controls, `ui/theme.py` the colors and sizes.
 - `src/xkpal/core/catalog.py` lists every world setting with its name, limits and explanation.
 - `src/xkpal/services.py` has the website's addresses.

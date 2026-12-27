@@ -33,7 +33,9 @@ PLACES = {
     Kind.SAVE_STALLED: "backups",
     Kind.MEMORY_HIGH: "tuneup",
     Kind.PLAYER_MODERATED: "players",
-    Kind.THREAT: "protection",
+    Kind.PLAYER_RULE: "protection:Player rules",
+    Kind.THREAT: "protection:Virus scanners",
+    Kind.WATCH: "protection",
     Kind.UNREACHABLE: "servers",
 }
 

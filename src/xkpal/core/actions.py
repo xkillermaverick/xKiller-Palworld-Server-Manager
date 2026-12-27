@@ -15,7 +15,7 @@ from . import catalog, presets, text
 from .access import Person
 from .engine import PROBLEMS, Busy, Engine, Link, State
 from .features import BY_ID as FEATURES
-from .rest import Player
+from .rest import MESSAGE_LIMIT, Player
 from .tasks import Task
 from .whom import asked_by
 
@@ -27,7 +27,6 @@ LABELS = {
     State.STOPPED: "Offline",
     State.NO_SERVER: "Not set up",
 }
-MESSAGE_LIMIT = 200
 _BARS = "▁▂▃▄▅▆▇█"
 
 

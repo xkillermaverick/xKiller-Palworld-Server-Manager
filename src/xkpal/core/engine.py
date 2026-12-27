@@ -26,7 +26,7 @@ from .door import Door
 from .download import DownloadError, download
 from .events import Event, EventBus, History, Kind, Level
 from .features import FeatureHost
-from .guard import Guard, GuardError
+from .guard import Guard, GuardClient, GuardError
 from .heldback import HeldFiles
 from .ini import IniError
 from .layout import WINDOWS, ServerLayout, carry_settings
@@ -38,7 +38,7 @@ from .modstore.shown import Shown, gather
 from .paths import AppPaths
 from .process import LaunchError, ServerProcess
 from .rcon import RconError
-from .rest import Metrics, Player, RestClient, RestError, ServerInfo, WrongPassword
+from .rest import MESSAGE_LIMIT, Metrics, Player, RestClient, RestError, ServerInfo, WrongPassword
 from .rightsfix import FileCare, RightsError
 from .schedule import warning_marks
 from .secrets import SecretStore
@@ -1475,6 +1475,8 @@ class Engine:
         except RestError:
             objClient = None
         if objClient is not None:
+            # It answers, so it runs with its add-ons. What makes it crash later is something else.
+            self.objAddons.passed()
             self._count_down(objTask, objClient, intSeconds, strMessage)
             objTask.update("Saving the world", blnCanCancel=False)
             self._blnExpectExit = True
@@ -1635,6 +1637,20 @@ class Engine:
     def say(self, strMessage: str) -> None:
         """Sends a message to everyone in the game."""
         self.client().announce(strMessage)
+
+    def private_line(self) -> GuardClient | None:
+        """The way to write to one player alone. Only PalDefender has one."""
+        objGuard = self.guard_on_duty()
+        return objGuard.client() if objGuard is not None and objGuard.line_open() else None
+
+    def tell(self, objPlayer: Player, strText: str) -> None:
+        """Writes to one player alone when that is possible, otherwise everybody sees it."""
+        objLine = self.private_line()
+        if objLine is None:
+            self.say(" / ".join(strText.splitlines())[:MESSAGE_LIMIT])
+            return
+        for strLine in strText.splitlines()[:8]:
+            objLine.whisper(objPlayer.strUserId, strLine[:MESSAGE_LIMIT])
 
     def save_world(self) -> None:
         """Asks the server to save the world."""

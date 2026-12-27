@@ -154,6 +154,41 @@ def _missing_file(objFacts: Facts) -> Answer | None:
     return Answer("missing_file", "A file the server needs is missing", strWhy, lstSteps)
 
 
+def _window(objFacts: Facts) -> Answer | None:
+    """It waits at a window with an error that nobody clicks away."""
+    if "window" not in _marks(objFacts):
+        return None
+    strWhy = f'It says "{objFacts.strMessage}" and waits until somebody presses OK, so nobody can join.'
+    lstNew = [strChange for strChange in objFacts.lstChanges if strChange.startswith(("Mod ", "Add-on "))]
+    lstGuilty = [
+        strMod for strMod in objFacts.lstMods if any(strMod.startswith(strName) for strName in objFacts.lstComplained)
+    ]
+    if not objFacts.lstMods:
+        strWhy += " Files that are damaged or belong to another version cause this."
+        return Answer(
+            "window",
+            "The server waits at an error window",
+            strWhy,
+            [["Stop the server and let Steam check its files with Update or repair.", "server"]],
+        )
+    strWhy += " Mods that were made for another version of Palworld often cause this."
+    if lstGuilty:
+        strWhy += f" {lstGuilty[-1]} also reported an error at this start."
+    if lstNew:
+        strWhy += f" New since it last ran well: {'; '.join(lstNew[:4])}."
+    strFirst = lstGuilty[-1] if lstGuilty else "the newest mod" if lstNew else "your mods"
+    return Answer(
+        "window",
+        "The server waits at an error window",
+        strWhy,
+        [
+            [f"Stop the server and turn {strFirst} off first.", "mods"],
+            ["Look for newer versions of your mods.", "mods"],
+            ["If it still happens, let Steam check the server's files with Update or repair.", "server"],
+        ],
+    )
+
+
 def _stuck(objFacts: Facts) -> Answer | None:
     """It runs but never gets ready to play."""
     if "stuck" not in _marks(objFacts):
@@ -388,7 +423,7 @@ def _palworld(objFacts: Facts) -> Answer | None:
 
 
 _ASK: tuple[Callable[[Facts], Answer | None], ...] = (
-    *(_went_down, _disk_full, _memory, _stuck, _missing_file, _old_processor, _port_taken, _guard),
+    *(_went_down, _window, _disk_full, _memory, _stuck, _missing_file, _old_processor, _port_taken, _guard),
     *(_not_saved, _bad_world, _mod, _bad_files, _hardware, _closed, _hang, _update, _palworld),
 )
 

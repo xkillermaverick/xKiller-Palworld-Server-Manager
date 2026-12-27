@@ -202,8 +202,12 @@ jobs:
           path: dist
           compression-level: 0
 
+  # GitHub sometimes has no Mac free for hours. The page then goes up without that file, and running only the failed
+  # job again later adds it.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.windows.result == 'success' &&
+      needs.linux.result == 'success' && needs.elsewhere.result == 'success' && needs.package.result == 'success'
     needs: [windows, linux, elsewhere, mac, package]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -215,11 +219,15 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Put the files on the release page, as a draft
+      - name: Put the files on the release page, which starts as a draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
           sha256sum * > SHA256SUMS.txt
           python3 -c "import json; print(json.load(open('palworld-manager.json'))['any']['notes'])" > ../notes.md
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --clobber ./*
+            exit
+          fi
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$NAME ${GITHUB_REF_NAME#v}" --notes-file ../notes.md ./*

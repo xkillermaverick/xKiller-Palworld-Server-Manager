@@ -15,6 +15,7 @@ from ..detective.gameside import read_loader, read_log, read_report, reports
 from ..detective.setup import Setup, changes, look
 from ..detective.systemside import read_system, why_down
 from ..detective.verdict import judge
+from ..detective.windowside import message
 from ..engine import Engine, Link
 from ..events import Kind, Level
 from ..features import BaseRuntime
@@ -25,6 +26,8 @@ from ..layout import WINDOWS
 WELL = 10 * 60
 # A server that did not answer for this long since its start does not get ready any more. Big worlds need a while.
 STUCK = 8 * 60
+# How often the screen is asked for an error window while the server does not answer.
+_GLANCE = 10.0
 # Palworld writes its report beside the crash, and Windows its own a moment later.
 _PATIENCE = 12.0
 _WEEK = 7 * 86400
@@ -44,6 +47,9 @@ class CrashDetective(BaseRuntime):
         self._blnWellFor = False
         # The start of the server that answered already, or was told about because it never did.
         self._dblAnswered = 0.0
+        # The start that ended at an error window, and when the screen was looked at last.
+        self._dblWindowFor = 0.0
+        self._dblGlanced = 0.0
         self._pthUp = objEngine.objPaths.server_up
         self._dblTouched = 0.0
         self._objStop = threading.Event()
@@ -86,10 +92,27 @@ class CrashDetective(BaseRuntime):
         if self._dblNowFor != dblStarted:
             self._dblNowFor, self._blnWellFor = dblStarted, False
             self._objNow = self._look()
+        self._watch_window(dblNow, dblStarted)
         self._watch_start(dblNow, dblStarted)
         if not self._blnWellFor and self._objNow is not None and dblNow - dblStarted > WELL:
             self._blnWellFor, self._objWell = True, self._objNow
             write_json(self._pthWell, to_row(self._objNow))
+
+    def _watch_window(self, dblNow: float, dblStarted: float) -> None:
+        """Tells about a server that waits at an error window, whether it answered before or not."""
+        if (
+            self._dblWindowFor == dblStarted
+            or self.objEngine.objSnapshot.enmLink is not Link.WAITING
+            or dblNow - self._dblGlanced < _GLANCE
+        ):
+            return
+        self._dblGlanced = dblNow
+        objProcess = self.objEngine.objProcess
+        strSaid = message(objProcess.find()) if objProcess is not None else ""
+        if strSaid:
+            # That it does not answer is explained with this.
+            self._dblWindowFor = self._dblAnswered = dblStarted
+            self._begin(None, dblStarted, Note("A window of the server", strSaid, "window"), strMessage=strSaid)
 
     def _watch_start(self, dblNow: float, dblStarted: float) -> None:
         """Tells about a server that runs but never gets ready. A mod that does not fit often ends like this."""
@@ -117,7 +140,7 @@ class CrashDetective(BaseRuntime):
         """The engine calls this at once."""
         self._begin(intCode, dblStarted)
 
-    def _begin(self, intCode: int | None, dblStarted: float, *tupNotes: Note) -> None:
+    def _begin(self, intCode: int | None, dblStarted: float, *tupNotes: Note, strMessage: str = "") -> None:
         """Reads now what the next start would wipe away, and the rest beside it."""
         objEngine = self.objEngine
         objLayout, objProcess = objEngine.objLayout, objEngine.objProcess
@@ -131,6 +154,7 @@ class CrashDetective(BaseRuntime):
             intMemory=objEngine.objSnapshot.intMemory,
             intTotalMemory=psutil.virtual_memory().total,
             lstNotes=list(tupNotes),
+            strMessage=strMessage,
         )
         # A crash in the first seconds comes before the engine's next look, so nothing was remembered yet.
         objNow = self._objNow if self._dblNowFor == dblStarted else self._look()
@@ -152,7 +176,7 @@ class CrashDetective(BaseRuntime):
         if objFacts.dblStarted:
             dblSince = max(dblSince, objFacts.dblStarted)
         dblEnd = time.monotonic() + _PATIENCE
-        blnStuck = any(objNote.strMark == "stuck" for objNote in objFacts.lstNotes)
+        blnStuck = any(objNote.strMark in ("stuck", "window") for objNote in objFacts.lstNotes)
         lstReports = reports(objLayout, dblSince)
         while not lstReports and not blnStuck and time.monotonic() < dblEnd:
             if self._objStop.wait(1):

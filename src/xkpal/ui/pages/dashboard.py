@@ -26,6 +26,8 @@ SHOWN = {
     Kind.STOPPED,
     Kind.CRASHED,
     Kind.CRASH_REASON,
+    Kind.WATCH,
+    Kind.PLAYER_RULE,
     Kind.GAVE_UP,
     Kind.UPDATED,
     Kind.BACKUP_DONE,

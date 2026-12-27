@@ -136,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
         elif strOrder == "kick":
             self.lstPlayers[:] = [dicPlayer for dicPlayer in self.lstPlayers if dicPlayer["userId"] != dicBody["userid"]]
         elif strOrder in ("ban", "unban"):
+            if strOrder == "ban":
+                self.lstPlayers[:] = [dicPlayer for dicPlayer in self.lstPlayers if dicPlayer["userId"] != dicBody["userid"]]
             note(f"{strOrder} {dicBody['userid']}")
             # The real server writes its own number for the player after the ID.
             pthList = ROOT / "Pal" / "Saved" / "SaveGames" / "banlist.txt"

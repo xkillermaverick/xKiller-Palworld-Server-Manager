@@ -2,9 +2,9 @@
 
 ## Where the work stopped
 
-The open jobs are in [todo.md](todo.md), in working order. Versions 2.0.0, 2.1.0, 2.2.0 and 2.3.0 were published on December 27, 2026 for Windows and Linux. What comes next: the rest of linked managers and the business features (sections 5b and 5c), the crash detective and the app's own protection.
+The open jobs are in [todo.md](todo.md), in working order. Versions 2.0.0 to 2.4.0 were published on December 27, 2026 for Windows and Linux. What comes next: running without a window and as a service (section 10), the version of Palworld (section 3), and the rest of linked managers and the business features (sections 5b and 5c).
 
-The Mac files are missing on the release pages. GitHub cancelled their builds several times because it had no free Mac computer; both kinds of Mac had built and started the app in the hours before 2.0.0 (commits `2a4474f` and `a8699dc`). When the Mac jobs of the workflow run "Build" of a tag are through, put their files on that release page, add them to `SHA256SUMS.txt`, and take the Mac paragraph out of its notes.
+The release pages have a Mac file for Intel processors since 2.3.0. It also opens on a Mac with an M chip, through Rosetta. The file made for M chips is missing, because GitHub had no free Mac of that kind; when it does, run the job "mac (macos-latest)" of the workflow run "Build" of a tag again, and the file is added to the release page by itself (from 2.4.0 on).
 
 ## Needs the real thing
 
@@ -15,6 +15,8 @@ The Mac files are missing on the release pages. GitHub cancelled their builds se
 - Mods have been found on the real websites and put in a stand-in server. None has been loaded by a real Windows server from this app yet.
 - The control site has been used by automated browsers on this network only: not by a person, not on a real phone, and not from the internet through Cloudflare or a router.
 - Linked managers have only been tried between two copies of the app on one computer, not between two real ones and not over the internet.
+- The crash detective has read real crashes from the real Windows event log and names a real mod that stops a real server, but it has not seen a real server crash in the middle of a game.
+- The protection watch and the player rules have been tested with stand-ins for attackers and players. On Windows the server does not write down wrong passwords, so there they are only noticed by the number of connections. Connections into a container cannot be seen, and a Mac does not list connections without administrator rights.
 - The Discord bot, email and phone alerts have been tested with stand-ins, not with real accounts.
 
 ## Needs a word from the owner

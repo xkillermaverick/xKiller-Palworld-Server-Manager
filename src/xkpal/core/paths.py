@@ -141,6 +141,11 @@ class AppPaths:
         return self.pthRoot / "crashes.json"
 
     @property
+    def watched(self) -> Path:
+        """The fingerprints of the server's program files, for the protection watch."""
+        return self.pthRoot / "watched.json"
+
+    @property
     def last_good(self) -> Path:
         """What the server consisted of when it last ran well."""
         return self.pthRoot / "last-good.json"

@@ -1,4 +1,4 @@
-"""Talks to the server's official REST API ."""
+"""Talks to the server's official REST API."""
 
 from __future__ import annotations
 
@@ -11,6 +11,9 @@ from typing import Any
 from urllib.parse import quote
 
 from .layout import MAC
+
+# The longest message the game shows in one piece.
+MESSAGE_LIMIT = 200
 
 
 class RestError(RuntimeError):

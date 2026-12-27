@@ -19,6 +19,8 @@ HOMES = {
     "mods": "mods",
     "mod_store": "mods",
     "virus_scanner": "protection",
+    "protection_watch": "protection",
+    "player_rules": "protection",
     "notifications": "alerts",
     "discord_bot": "bot",
     "telegram_bot": "bot",
@@ -40,7 +42,8 @@ ALSO = {
     "60 120 performance threads priority cores optimize tweak",
     "world": "config configuration generator palworldsettings.ini paste copy file",
     "paldefender": "anti-cheat cheater hacker ban whitelist protection security",
-    "protection": "antivirus anti-virus defender clamav virustotal malware trojan threat scan quarantine held back security",
+    "protection": "attack attacker intruder ddos flood brute force password guessing open port firewall fingerprint tampered "
+    "changed files rules bad words name filter spam speed hack cheater level idle afk kick antivirus anti-virus defender clamav virustotal malware trojan threat scan quarantine held back security",
     "mods": "nexus nexusmods thunderstore ue4ss palschema lua pak script browser download addon add-on plug-in workshop loader",
     "alerts": "pushover telegram slack email ntfy webhook phone notification",
     "bot": "discord telegram chat commands token permission lists roles people rights in-game admin",

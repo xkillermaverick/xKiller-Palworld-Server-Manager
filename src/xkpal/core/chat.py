@@ -9,8 +9,13 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
+from .logs import LogTail
 from .rest import Player
+
+if TYPE_CHECKING:
+    from .engine import Engine
 
 # [2026-11-02 17:36:16] [CHAT] <Name> hello
 _SERVER = re.compile(r"\[[^\]]*\] \[CHAT\] (<.+)")
@@ -48,3 +53,31 @@ def from_guard(strLine: str, lstOnline: Sequence[Player]) -> Said | None:
         if objPlayer.strUserId == mchLine[2] and objPlayer.strName == mchLine[1]:
             return Said(objPlayer, mchLine[3].strip())
     return None
+
+
+class Ear:
+    """Hears what is written in the game from now on. What was said before is over and is left out."""
+
+    def __init__(self, objEngine: Engine) -> None:
+        """Starts without having read anything."""
+        self.objEngine = objEngine
+        self._objTail = LogTail()
+        self._blnFirst = True
+
+    def heard(self) -> list[Said]:
+        """Everything new, from PalDefender's log when it is there and from the server's own otherwise."""
+        from .engine import Link
+
+        objProcess, objGuard = self.objEngine.objProcess, self.objEngine.guard_on_duty()
+        if objProcess is None:
+            return []
+        if objProcess.blnKept:
+            objProcess.freshen_log()
+        blnFresh, lstLines = self._objTail.read((objGuard.newest_log() if objGuard else None) or objProcess.pthLogFile)
+        # What was written before the app looked must not be done again.
+        if self._blnFirst or (blnFresh and self.objEngine.objSnapshot.enmLink is Link.READY):
+            self._blnFirst = False
+            return []
+        lstOnline = self.objEngine.objSnapshot.tupPlayers or ()
+        lstSaid = [(from_guard if "[Chat::" in strLine else from_server)(strLine, lstOnline) for strLine in lstLines]
+        return [objSaid for objSaid in lstSaid if objSaid is not None]

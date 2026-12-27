@@ -93,7 +93,7 @@ class Host:
 
     def _blocked(self, strAddress: str, strWhy: str) -> None:
         """Writes down that an address is kept out."""
-        self.objEngine.announce_event(Kind.THREAT, f"{strAddress} is kept off the control site", strWhy, Level.WARNING)
+        self.objEngine.announce_event(Kind.WATCH, f"{strAddress} is kept off the control site", strWhy, Level.WARNING)
 
     # Who
 

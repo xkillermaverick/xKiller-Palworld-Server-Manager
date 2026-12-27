@@ -271,7 +271,11 @@ def test_an_update_the_server_does_not_run_with_is_undone(bench: Bench, monkeypa
 
     monkeypatch.setattr(addons, "download", fetched)
     idle(bench, objEngine.install_addon(addons.PALDEFENDER))
-    objEngine.objAddons.passed()
+    assert objEngine.objAddons.on_trial() == [addons.PALDEFENDER]
+    # A server that answers and is stopped by a person ran with it, however short that was.
+    bench.up()
+    idle(bench, objEngine.stop_server())
+    assert objEngine.objAddons.on_trial() == []
     bench.enable("addon_updates")
     until(lambda: objEngine.objFeatures.get("addon_updates") is not None)
     objUpdates = objEngine.objFeatures.get("addon_updates")

@@ -120,5 +120,6 @@ def read_loader(objFacts: Facts, objLayout: ServerLayout) -> None:
             if _MOD_ERROR.search(strLine) and (mchWhose := _WHOSE.search(strLine)):
                 dicSaid[mchWhose[1]] = _STAMP.sub("", strLine).strip()[-200:]
         for strMod, strLine in list(dicSaid.items())[-3:]:
+            objFacts.lstComplained.append(strMod)
             objFacts.lstNotes.append(Note("UE4SS's log", f"The mod {strMod} had an error: {strLine}"))
         return

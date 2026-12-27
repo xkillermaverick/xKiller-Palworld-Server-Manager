@@ -8,11 +8,9 @@ from dataclasses import dataclass
 
 from .. import access, actions, chat
 from ..access import Person
-from ..engine import PROBLEMS, Engine, Link
+from ..engine import PROBLEMS, Engine
 from ..events import Kind, Level
 from ..features import BaseRuntime
-from ..guard import GuardClient
-from ..logs import LogTail
 from ..rest import Player
 from ..tasks import Task
 
@@ -41,8 +39,7 @@ class ChatCommands(BaseRuntime):
     def __init__(self, objEngine: Engine) -> None:
         """Starts without having read anything."""
         super().__init__(objEngine)
-        self._objTail = LogTail()
-        self._blnFirst = True
+        self._objEar = chat.Ear(objEngine)
         self._dicLast: dict[str, float] = {}
         self._dicWaiting: dict[str, Waiting] = {}
 
@@ -55,25 +52,10 @@ class ChatCommands(BaseRuntime):
         self.objEngine.watch_players("chat", False)
 
     def tick(self, dblNow: float) -> None:
-        """Reads the new lines."""
-        objProcess = self.objEngine.objProcess
-        objGuard = self.objEngine.guard_on_duty()
-        if objProcess is None:
-            return
-        if objProcess.blnKept:
-            objProcess.freshen_log()
-        pthLog = (objGuard.newest_log() if objGuard else None) or objProcess.pthLogFile
-        blnFresh, lstLines = self._objTail.read(pthLog)
-        # What was written before the app looked is over. It must not be done again.
-        if self._blnFirst or (blnFresh and self.objEngine.objSnapshot.enmLink is Link.READY):
-            self._blnFirst = False
-            return
-        lstOnline = self.objEngine.objSnapshot.tupPlayers or ()
+        """Reads what is new."""
         strMark = self.objEngine.settings.objChat.strMark or "!"
-        for strLine in lstLines:
-            fncRead = chat.from_guard if "[Chat::" in strLine else chat.from_server
-            objSaid = fncRead(strLine, lstOnline)
-            if objSaid is not None and objSaid.strText.startswith(strMark):
+        for objSaid in self._objEar.heard():
+            if objSaid.strText.startswith(strMark):
                 self._heard(objSaid.objPlayer, objSaid.strText.removeprefix(strMark).strip(), dblNow)
 
     def person(self, objPlayer: Player) -> Person:
@@ -131,12 +113,7 @@ class ChatCommands(BaseRuntime):
 
     def _asks_twice(self) -> bool:
         """Says if a code can and should be asked for."""
-        return self.objEngine.settings.objChat.blnCheckTwice and self._line() is not None
-
-    def _line(self) -> GuardClient | None:
-        """The way to write to one player alone. Only PalDefender has one."""
-        objGuard = self.objEngine.guard_on_duty()
-        return objGuard.client() if objGuard is not None and objGuard.line_open() else None
+        return self.objEngine.settings.objChat.blnCheckTwice and self.objEngine.private_line() is not None
 
     def _later(self, objPlayer: Player, fncWork) -> None:
         """Does something on a thread of its own and tells the player how it went."""
@@ -148,20 +125,11 @@ class ChatCommands(BaseRuntime):
             except (*actions.TROUBLE, ValueError) as excError:
                 strAnswer = str(excError)
             try:
-                self._tell(objPlayer, strAnswer)
+                self.objEngine.tell(objPlayer, strAnswer)
             except PROBLEMS as excError:
                 logApp.info("Could not answer %s: %s", objPlayer.strUserId, excError)
 
         self.objEngine.background(run, "chat command")
-
-    def _tell(self, objPlayer: Player, strText: str) -> None:
-        """Answers the player alone when that is possible, otherwise everybody sees it."""
-        objLine = self._line()
-        if objLine is None:
-            self.objEngine.say(" / ".join(strText.splitlines())[: actions.MESSAGE_LIMIT])
-            return
-        for strLine in strText.splitlines()[:8]:
-            objLine.whisper(objPlayer.strUserId, strLine[: actions.MESSAGE_LIMIT])
 
 
 def create(objEngine: Engine) -> ChatCommands:

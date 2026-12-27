@@ -100,6 +100,7 @@ GIVEN = {
     "headers",
     # The prepared parts of the tests. pytest hands them over by name.
     "bench",
+    "monkeypatch",
     "site",
     # pytest reads this name to know which tests to leave out.
     "pytestmark",

@@ -18,7 +18,7 @@ Take the file for your computer from [the newest release](https://github.com/xki
 
 - **Installed:** Windows asks if the app is for you or for everybody on the computer. Settings and backups are kept in your own user folder, and stay when you uninstall it.
 - **Portable:** settings and backups are kept in the folder `data` beside the app. Unpack it anywhere and open it.
-- **Mac:** the Mac files are still waiting to be built and will be added to the release page. Until then, use the way below without an installer.
+- **Mac:** `.dmg`, or the portable version. The file for Intel processors also opens on a Mac with an M chip, through Rosetta. A file made for the M chips is added to the release page whenever GitHub has a free Mac to build it on.
 - **The first time you open it:** the files are not signed with a paid certificate, so Windows may say that it does not know the app. Choose More info, then Run anyway. On a Mac, open System Settings, Privacy & Security, and choose Open Anyway. `SHA256SUMS.txt` on the release page lets you check that a file arrived as it was built.
 - **Updates:** the app updates itself and its parts from inside. A new version is tried out first, and the one you installed is always there to come back to.
 
@@ -63,6 +63,8 @@ For a server on another computer you can see players and the map, send messages,
 - **Players:** kick, ban, bans that end by themselves, an invited players list, history and a live map.
 - **Backups:** on a timer and before restarts. Each one is checked, and can go to a second disk.
 - **Keeping it running:** restarts after a crash or freeze, scheduled restarts with a countdown, a memory limit, and updates when Palworld has one.
+- **Crash detective:** after a crash it reads what Palworld and the computer wrote down, and says what happened and what helps. It also notices a server that hangs, and names the mod that causes it.
+- **Protection:** tells you about guessed passwords, strangers at the control ports, floods and changed program files, and never turns the server off by itself. Rules for players for names, words, spam and impossible levels, each with the answer you choose. Virus scanners look at mods and downloads.
 - **Sleep when empty:** closes an empty server and wakes it when someone tries to join.
 - **Messages:** a welcome, repeating messages, and theme days that switch presets.
 - **Alerts:** Discord, email, phone through ntfy, or any web address.

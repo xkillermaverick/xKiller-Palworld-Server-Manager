@@ -12,15 +12,16 @@ import time
 import zipfile
 from pathlib import Path
 
+import psutil
 import pytest
 
 from conftest import Bench, spin, until, words
 from xkpal.core import report
-from xkpal.core.detective import Case, Casebook, Facts, Note, gameside, systemside
+from xkpal.core.detective import Case, Casebook, Facts, Note, gameside, systemside, windowside
 from xkpal.core.detective.setup import Setup, changes, look
 from xkpal.core.detective.verdict import judge
 from xkpal.core.events import Kind
-from xkpal.core.layout import ServerLayout
+from xkpal.core.layout import WINDOWS, ServerLayout
 from xkpal.core.mods import OWN, Mod
 from xkpal.core.modstore.shown import Shown
 from xkpal.core.parts import detective as part
@@ -485,6 +486,54 @@ def test_the_page_explains_a_crash(bench: Bench, window, answers) -> None:
     window.page.pnlCrashes._forget()
     assert objBook.all() == []
     assert "No crash was seen" in words(window.page.pnlCrashes)
+
+
+def test_a_server_that_waits_at_an_error_window() -> None:
+    """The mod that complained at this start is named. Without mods it is about the server's own files."""
+    objNote = Note("A window of the server", "Corrupt data found", "window")
+    objCase = judge(
+        facts(
+            strMessage="Corrupt data found",
+            lstNotes=[objNote],
+            lstMods=["Good", "Elements"],
+            lstComplained=["Elements"],
+            lstChanges=["Mod Elements was added"],
+        )
+    )
+    assert objCase.strCause == "window" and "Corrupt data found" in objCase.strWhy
+    assert "turn Elements off" in objCase.lstSteps[0][0] and objCase.lstSteps[0][1] == "mods"
+    objCase = judge(facts(strMessage="Corrupt data found", lstNotes=[objNote]))
+    assert objCase.lstSteps[0][1] == "server"
+
+
+def test_the_window_is_told_once_and_not_as_a_slow_start_too(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The server runs, does not answer, and has an error on the screen."""
+    from xkpal.core.parts import detective
+
+    monkeypatch.setattr(detective, "_GLANCE", 0.1)
+    monkeypatch.setattr(detective, "message", lambda _prcServer: "Message: Corrupt data found")
+    bench.up()
+    (bench.pthRoot / "frozen").touch()
+    bench.enable("crash_detective")
+    until(lambda: "The server waits at an error window" in bench.titles(), 60)
+    monkeypatch.setattr(detective, "STUCK", 0)
+    time.sleep(1.5)
+    assert bench.titles().count("The server waits at an error window") == 1
+    assert "The server started but never got ready" not in bench.titles()
+
+
+@pytest.mark.skipif(not WINDOWS, reason="Only Windows has these windows")
+def test_a_real_message_window_is_read() -> None:
+    """Another program shows a message, and only that program's message is read, without its button."""
+    strCode = "import ctypes; ctypes.windll.user32.MessageBoxW(None, 'Corrupt data found, please verify', 'Broken', 0)"
+    with subprocess.Popen([sys.executable, "-c", strCode]) as prcOther:
+        try:
+            until(lambda: windowside.message(psutil.Process(prcOther.pid)))
+            assert windowside.message(psutil.Process(prcOther.pid)) == "Broken: Corrupt data found, please verify"
+            assert windowside.message(psutil.Process()) in ("", "Broken: Corrupt data found, please verify")
+        finally:
+            for prcOne in [*psutil.Process(prcOther.pid).children(recursive=True), psutil.Process(prcOther.pid)]:
+                prcOne.kill()
 
 
 def test_look_leaves_out_what_is_off() -> None:

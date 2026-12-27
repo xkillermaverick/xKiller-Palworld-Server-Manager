@@ -133,6 +133,12 @@ FEATURES: tuple[Feature, ...] = (
         blnHere=True,
     ),
     Feature("guests", "Invited players only", "Removes anyone who is not on your list.", "guests"),
+    Feature(
+        "player_rules",
+        "Player rules",
+        "Notices names and words you do not want, too many messages, and levels or speeds the game does not have.",
+        "rules",
+    ),
     Feature("player_log", "Player history", "Remembers who has played, and for how long.", "playerlog"),
     Feature("world_map", "Live map", "Shows where players and bases are.", ""),
     Feature("mods", "Mods", "Shows installed mods, and adds them, turns them off or takes them out.", "", blnHere=True),
@@ -148,6 +154,14 @@ FEATURES: tuple[Feature, ...] = (
         "Virus scanner",
         "Looks at every download, upload and mod before it is used, and at the server folder when you want.",
         "scanner",
+    ),
+    Feature(
+        "protection_watch",
+        "Protection watch",
+        "Tells you about password guessing, strangers, floods and changed programs. It never turns the server off.",
+        "watch",
+        True,
+        blnHere=True,
     ),
     Feature(
         "notifications",
