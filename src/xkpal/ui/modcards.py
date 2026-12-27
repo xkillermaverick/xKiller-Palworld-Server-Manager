@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QAbstractButton, QSizePolicy, QWidget
 
 from ..core import text
 from ..core.download import DownloadError, fetch_bytes
+from ..core.language import shown
 from ..core.modstore.goods import Found
 from ..core.modstore.judge import Fit
 from . import theme
@@ -177,13 +178,13 @@ class ModCard(QAbstractButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         strAuthor = f" by {objFound.strAuthor}" if objFound.strAuthor else ""
-        self.setAccessibleName(f"{objFound.strName}{strAuthor}")
+        self.setAccessibleName(shown(f"{objFound.strName}{strAuthor}"))
         lstMore = [
             "Installed" if blnHave else FITS.get(objFound.enmFit, ("", ""))[0],
             text.count(objFound.intLikes, "like"),
             text.count(objFound.intDownloads, "download"),
         ]
-        self.setAccessibleDescription(f"{objFound.strSummary} {', '.join(filter(None, lstMore))}")
+        self.setAccessibleDescription(shown(f"{objFound.strSummary} {', '.join(filter(None, lstMore))}"))
         self.clicked.connect(lambda: fncOpen(objFound))
 
     def show_picture(self, imgPicture: QImage) -> None:
@@ -217,9 +218,10 @@ class ModCard(QAbstractButton):
         strWord, strShade = ("Installed", "ink") if self.blnHave else FITS.get(self.objFound.enmFit, ("", "soft"))
         dblRoom = recLine.right() - dblAt
         pntCanvas.setPen(theme.color(strShade))
-        strWord = objMetrics.elidedText(strWord, Qt.TextElideMode.ElideRight, dblRoom)
+        strWord = objMetrics.elidedText(shown(strWord), Qt.TextElideMode.ElideRight, dblRoom)
         pntCanvas.drawText(
-            QPointF(recLine.right() - objMetrics.horizontalAdvance(strWord), recLine.y() + objMetrics.ascent()), strWord
+            QPointF(recLine.right() - objMetrics.horizontalAdvance(strWord), recLine.y() + objMetrics.ascent()),
+            strWord,
         )
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:

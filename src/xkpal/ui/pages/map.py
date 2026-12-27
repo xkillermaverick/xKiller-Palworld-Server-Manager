@@ -13,6 +13,7 @@ from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen, QPixmap
 from PySide6.QtWidgets import QFileDialog, QWidget
 
 from ...core.engine import Link
+from ...core.language import shown
 from ...core.rest import Actor, map_position
 from .. import theme
 from ..forms import FeatureForm
@@ -43,7 +44,7 @@ class Chart(QWidget):
         super().__init__()
         self.setMinimumHeight(520)
         self.setMouseTracking(True)
-        self.setAccessibleName("Map")
+        self.setAccessibleName(shown("Map"))
         self.lstActors: list[Actor] = []
         self.pixPicture: QPixmap | None = None
         self._dblZoom = 1.0
@@ -158,7 +159,7 @@ class Chart(QWidget):
         pntCanvas.setBrush(theme.color("side", 215))
         pntCanvas.drawRoundedRect(recBox, 3, 3)
         pntCanvas.setPen(theme.color("text"))
-        pntCanvas.drawText(recBox, Qt.AlignmentFlag.AlignCenter, strWords)
+        pntCanvas.drawText(recBox, Qt.AlignmentFlag.AlignCenter, shown(strWords))
 
     def _grid(self, pntCanvas: QPainter) -> None:
         """Paints lines and numbers, as many as can be read."""
@@ -233,7 +234,7 @@ class Map(Page):
     def _choose(self) -> None:
         """Chooses a picture for behind the map."""
         strPath, _ = QFileDialog.getOpenFileName(
-            self.frmWindow, "Choose a picture of the whole map", "", "Pictures (*.png *.jpg *.jpeg *.webp)"
+            self.frmWindow, shown("Choose a picture of the whole map"), "", "Pictures (*.png *.jpg *.jpeg *.webp)"
         )
         if strPath:
             self._use(strPath)
@@ -278,7 +279,9 @@ class Map(Page):
         """Shows what the server answered."""
         self._blnAsking = False
         if lstActors is None:
-            self.lblWords.setText("The running server is not sharing its map. It starts doing that at its next restart.")
+            self.lblWords.setText(
+                shown("The running server is not sharing its map. It starts doing that at its next restart.")
+            )
             self.lblWords.show()
             return
         self.lblWords.hide()
@@ -289,7 +292,7 @@ class Map(Page):
     def refresh(self) -> None:
         """Empties the map when the server is not running."""
         if self.frmWindow.objLatest.enmLink is not Link.READY:
-            self.lblWords.setText("The map fills in while the server is running.")
+            self.lblWords.setText(shown("The map fills in while the server is running."))
             self.lblWords.show()
             self.wgtChart.lstActors = []
             self.wgtChart.update()

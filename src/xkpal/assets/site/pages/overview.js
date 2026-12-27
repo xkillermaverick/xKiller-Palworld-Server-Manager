@@ -5,6 +5,7 @@ import { get, post } from "/site/link.js";
 import { mood, sky } from "/site/sky.js";
 import { ago, lasting, number, size } from "/site/words.js";
 import { face } from "/site/pages/players.js";
+import { shown } from "/site/speech.js";
 
 const PATIENCE = 180; // Seconds without an answer after which a server counts as stuck.
 
@@ -132,8 +133,8 @@ export async function show(elmPage, objSite) {
     elmJob.hidden = !dicJob;
     if (dicJob) {
       const blnKnown = dicJob.percent !== null && dicJob.percent >= 0;
-      elmJobName.textContent = dicJob.name;
-      elmJobDetail.textContent = dicJob.detail || "Working";
+      elmJobName.textContent = shown(dicJob.name);
+      elmJobDetail.textContent = shown(dicJob.detail || "Working");
       elmJobDone.style.transform = `scaleX(${blnKnown ? Math.min(1, dicJob.percent / 100) : 1})`;
       elmJobFoot.hidden = !dicJob.cancel || !objSite.may("power");
     }

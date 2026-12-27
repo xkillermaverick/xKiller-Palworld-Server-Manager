@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QAbstractButton, QFrame, QScrollArea, QSizePolicy,
 
 from ..core import text
 from ..core.events import Event, Kind, Level
+from ..core.language import shown
 from . import theme
 from .widgets import button, clear, label, row, set_role
 
@@ -63,8 +64,8 @@ class Bell(QAbstractButton):
         lstNew = objEngine.objHistory.recent(dblSince=objEngine.settings.objInterface.dblReadAt + 0.001)
         self._intNew = sum(objEvent.worth_telling for objEvent in lstNew)
         strWords = f"Notifications, {self._intNew} new" if self._intNew else "Notifications"
-        self.setAccessibleName(strWords)
-        self.setToolTip(strWords)
+        self.setAccessibleName(shown(strWords))
+        self.setToolTip(shown(strWords))
         self.update()
 
     def _open(self) -> None:
@@ -93,7 +94,7 @@ class Bell(QAbstractButton):
         pntCanvas.drawRoundedRect(recSpot, 8, 8)
         pntCanvas.setPen(QColor("#FFFFFF"))
         pntCanvas.setFont(theme.body_font(11, theme.QFont.Weight.DemiBold))
-        pntCanvas.drawText(recSpot, Qt.AlignmentFlag.AlignCenter, strCount)
+        pntCanvas.drawText(recSpot, Qt.AlignmentFlag.AlignCenter, shown(strCount))
 
 
 class Story(QAbstractButton):
@@ -107,7 +108,7 @@ class Story(QAbstractButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
         strAt = text.when(objEvent.dblAt)
-        self.setAccessibleName(f"{objEvent.strTitle}. {objEvent.strDetail} {strAt}")
+        self.setAccessibleName(shown(f"{objEvent.strTitle}. {objEvent.strDetail} {strAt}"))
         layMain = QVBoxLayout(self)
         layMain.setContentsMargins(24, 8, 12, 9)
         layMain.setSpacing(2)

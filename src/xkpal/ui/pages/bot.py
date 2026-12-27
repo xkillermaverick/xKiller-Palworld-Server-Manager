@@ -10,6 +10,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
 
 from ...core import account, actions
+from ...core.language import shown
 from ..forms import FeatureForm, Steps
 from ..people import People, RoleLists
 from ..widgets import EDGE, Group, Page, Pane, Panes, Tabs, button, label, set_role
@@ -216,7 +217,7 @@ class Bot(Page):
             for strName in ("discord.status", "discord.commands")
             if not account.works(self.objEngine, strName)
         ]
-        self.lblFree.setText(f"Off until this app is activated, under Remote control: {', '.join(lstClosed)}.")
+        self.lblFree.setText(shown(f"Off until this app is activated, under Remote control: {', '.join(lstClosed)}."))
         self.lblFree.setVisible(bool(lstClosed))
         self._tell(self.lblDiscord, self.objEngine.objFeatures.get("discord_bot"), "Discord")
         self._tell(self.lblTelegram, self.objEngine.objFeatures.get("telegram_bot"), "Telegram")
@@ -225,7 +226,7 @@ class Bot(Page):
                 strWords = "PalDefender is running, so answers go only to the player who asked."
             else:
                 strWords = "Without PalDefender, everybody in the game sees the answers."
-            self.lblGame.setText(strWords)
+            self.lblGame.setText(shown(strWords))
         for pnlPeople in self._lstPeople:
             pnlPeople.show_people()
 
@@ -240,7 +241,7 @@ class Bot(Page):
             strWords, strRole = f"Connected to {strWhere}.", "good"
         else:
             strWords, strRole = f"Connecting to {strWhere}.", "soft"
-        lblState.setText(strWords)
+        lblState.setText(shown(strWords))
         set_role(lblState, strRole)
 
 

@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QVBoxLayout, QW
 from ..core import catalog, text
 from ..core.catalog import Setting, Type
 from ..core.engine import PROBLEMS
+from ..core.language import shown
 from .forms import Choice, Decimal, Lines, Number
 from .widgets import Group, Line, Nav, Page, SaveBar, Search, Switch, button, clear, label, set_role
 
@@ -68,7 +69,7 @@ def make_control(objSetting: Setting, strRaw: str, fncChanged: Callable[[Any], N
                 numItem.setSingleStep(0.1)
                 numItem.setRange(min(dblLow, varValue), max(dblHigh, varValue))
             if objSetting.strUnit:
-                numItem.setSuffix(f" {objSetting.strUnit}")
+                numItem.setSuffix(f" {shown(objSetting.strUnit)}")
             numItem.setKeyboardTracking(False)
             numItem.setValue(varValue)
             numItem.setFixedWidth(168)
@@ -77,9 +78,9 @@ def make_control(objSetting: Setting, strRaw: str, fncChanged: Callable[[Any], N
         case Type.CHOICE:
             cboBox = Choice()
             for strKey, strWords in objSetting.tupChoices:
-                cboBox.addItem(strWords, strKey)
+                cboBox.addItem(shown(strWords), strKey)
             if cboBox.findData(varValue) < 0:
-                cboBox.addItem(str(varValue), varValue)
+                cboBox.addItem(shown(str(varValue)), varValue)
             cboBox.setCurrentIndex(cboBox.findData(varValue))
             cboBox.setMinimumWidth(200)
             cboBox.currentIndexChanged.connect(lambda _: fncChanged(cboBox.currentData()))
@@ -92,7 +93,7 @@ def make_control(objSetting: Setting, strRaw: str, fncChanged: Callable[[Any], N
             lstNames = [*catalog.PLATFORMS, *(strName for strName in varValue if strName not in catalog.PLATFORMS)]
             lstBoxes = []
             for strName in lstNames:
-                chkTick = QCheckBox(strName)
+                chkTick = QCheckBox(shown(strName))
                 chkTick.setChecked(strName in varValue)
                 chkTick.toggled.connect(lambda _: fncChanged([wgtBox.text() for wgtBox in lstBoxes if wgtBox.isChecked()]))
                 lstBoxes.append(chkTick)
@@ -104,7 +105,7 @@ def make_control(objSetting: Setting, strRaw: str, fncChanged: Callable[[Any], N
     txtField = QLineEdit(", ".join(varValue) if isinstance(varValue, list) else str(varValue))
     txtField.setMaxLength(2000)
     if objSetting.enmType is Type.LIST:
-        txtField.setPlaceholderText("Technology IDs, with commas between them")
+        txtField.setPlaceholderText(shown("Technology IDs, with commas between them"))
         txtField.textEdited.connect(
             lambda strWords: fncChanged([strPart.strip() for strPart in strWords.split(",") if strPart.strip()])
         )
@@ -127,10 +128,10 @@ def make_control(objSetting: Setting, strRaw: str, fncChanged: Callable[[Any], N
         """Shows or hides the password."""
         blnHidden = txtField.echoMode() == QLineEdit.EchoMode.Password
         txtField.setEchoMode(QLineEdit.EchoMode.Normal if blnHidden else QLineEdit.EchoMode.Password)
-        btnShow.setText("Hide" if blnHidden else "Show")
+        btnShow.setText(shown("Hide" if blnHidden else "Show"))
 
     btnShow.clicked.connect(flip)
-    txtField.setAccessibleName(objSetting.strLabel)
+    txtField.setAccessibleName(shown(objSetting.strLabel))
     layMain.addWidget(txtField)
     layMain.addWidget(btnShow)
     return wgtHolder
@@ -178,7 +179,7 @@ class SettingsPage(Page):
         layAcross = QHBoxLayout()
         layAcross.setSpacing(18)
         self.tblGroups = Nav()
-        self.tblGroups.setAccessibleName("Groups of settings")
+        self.tblGroups.setAccessibleName(shown("Groups of settings"))
         self.tblGroups.setFixedWidth(178)
         self.tblGroups.sigChosen.connect(self._pick)
         layAcross.addWidget(self.tblGroups, 0, Qt.AlignmentFlag.AlignTop)
@@ -254,15 +255,13 @@ class SettingsPage(Page):
         dicTitles = dict(self.tupGroups)
         lstFound = []
         for strGroup, strTitle in self.tupGroups:
-            lstItems = [
-                objItem
-                for objItem in self.lstAll
-                if objItem.strGroup == strGroup
-                and all(
-                    strWord in f"{objItem.strLabel} {objItem.strHelp} {objItem.strKey} {dicTitles[strGroup]}".lower()
-                    for strWord in lstWords
-                )
-            ]
+            lstItems = []
+            for objItem in self.lstAll:
+                strWhole = "\n".join((objItem.strLabel, objItem.strHelp, objItem.strKey, dicTitles[strGroup]))
+                # A setting is found by its English name as well as by the one on the screen.
+                strBoth = f"{strWhole}\n{shown(strWhole)}".lower()
+                if objItem.strGroup == strGroup and all(strWord in strBoth for strWord in lstWords):
+                    lstItems.append(objItem)
             if lstItems:
                 lstFound.append((strTitle, lstItems))
         return lstFound
@@ -318,9 +317,9 @@ class SettingsPage(Page):
             lstWords.append(
                 f"Not saved. It was {show_value(objSetting, self.dicSaved.get(objSetting.strKey, objSetting.strDefault))}."
             )
-        wgtLine.lblHelp.setText(" ".join(lstWords))
+        wgtLine.lblHelp.setText(shown(" ".join(lstWords)))
         wgtLine.lblHelp.setVisible(bool(lstWords))
-        wgtLine.lblName.setText(objSetting.strLabel)
+        wgtLine.lblName.setText(shown(objSetting.strLabel))
         set_role(wgtLine.lblName, "changed" if objSetting.strKey in self.dicDraft else "name")
 
     def _change(self, objSetting: Setting, varValue: Any) -> None:

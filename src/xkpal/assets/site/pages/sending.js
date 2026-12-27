@@ -3,6 +3,7 @@
 import { button, card, make, say } from "/site/dom.js";
 import { send } from "/site/link.js";
 import { size } from "/site/words.js";
+import { shown } from "/site/speech.js";
 
 /** Sends files one after another and shows how far they are. `fncWhere` gives the address for a name. */
 export async function upload(elmPlace, lstFiles, fncWhere, fncDone) {
@@ -20,7 +21,7 @@ export async function upload(elmPlace, lstFiles, fncWhere, fncDone) {
         filOne,
         (intSent, intAll) => {
           elmDone.style.transform = `scaleX(${intAll ? intSent / intAll : 1})`;
-          elmWords.textContent = intSent < intAll ? `${size(intSent)} of ${size(intAll)}` : "Being checked";
+          elmWords.textContent = shown(intSent < intAll ? `${size(intSent)} of ${size(intAll)}` : "Being checked");
         },
         objStop.signal,
       );

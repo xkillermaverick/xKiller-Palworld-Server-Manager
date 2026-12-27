@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QWidget
 
 from ..core import text
 from ..core.heldback import Held
+from ..core.language import shown
 from ..core.layout import MAC, WINDOWS
 from ..core.scanners import Answer, ClamAv, Defender, clamav, virustotal
 from ..core.tasks import Task
@@ -197,7 +198,7 @@ class Scanners(Pane):
         else:
             strKind = "Set up by this app." if self.objClam.portable else "Installed on this computer."
             strWords = f"{strKind} Its list of viruses is from {self.objClam.signs_day()}."
-        self.wgtClam.lblHelp.setText(strWords)
+        self.wgtClam.lblHelp.setText(shown(strWords))
         self.wgtClam.lblHelp.setVisible(True)
         self.btnClam.setVisible(bool(strProblem) and self._objSetUp is None)
         self.btnClamGone.setVisible(self.objClam.portable and not self.chkClam.isChecked() and self._objSetUp is None)
@@ -221,7 +222,7 @@ class Scanners(Pane):
     def _look_up(strSha256: str) -> QWidget:
         """Opens what VirusTotal has about a file, in the browser."""
         btnOnline = button("More about it", lambda: QDesktopServices.openUrl(QUrl(virustotal.PAGE + strSha256)))
-        btnOnline.setToolTip("Opens its page at VirusTotal.")
+        btnOnline.setToolTip(shown("Opens its page at VirusTotal."))
         return btnOnline
 
     def _show_server(self, objTask: Task | None, lstFindings: list[Finding]) -> None:

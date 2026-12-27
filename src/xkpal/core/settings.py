@@ -13,6 +13,7 @@ from typing import Any, Union, get_args, get_origin, get_type_hints
 
 from .access import Role
 from .files import plain_name, read_json, write_json
+from .language import NAMES
 
 logApp = logging.getLogger(__name__)
 
@@ -510,6 +511,8 @@ class UseSettings:
 class InterfaceSettings:
     """How the app looks and behaves."""
 
+    # The language of the window. "auto" follows the computer.
+    strLanguage: str = "auto"
     strTheme: str = "dark"
     strAccent: str = "blue"
     # What the server is shown in: a landscape, or a picture of your own.
@@ -632,6 +635,7 @@ CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
         for strName in ("strNamesThen", "strWordsThen", "strMessagesThen", "strValuesThen", "strAddressThen")
     },
     (UseSettings, "strUse"): ("personal", "business"),
+    (InterfaceSettings, "strLanguage"): ("auto", *NAMES),
     (InterfaceSettings, "strTheme"): ("dark", "light", "system"),
 }
 

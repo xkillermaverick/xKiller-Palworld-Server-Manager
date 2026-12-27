@@ -8,6 +8,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QConicalGradient, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QAbstractButton, QButtonGroup, QHBoxLayout, QWidget
 
+from ..core.language import shown
 from . import sky, theme
 
 Paint = Callable[[QPainter, QRectF, str], None]
@@ -21,9 +22,9 @@ class Choice(QAbstractButton):
         """One choice that is shown as a picture."""
         super().__init__()
         self.strKey = strKey
-        self.setText(strName)
-        self.setAccessibleName(strName)
-        self.setToolTip(strName)
+        self.setText(shown(strName))
+        self.setAccessibleName(shown(strName))
+        self.setToolTip(shown(strName))
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -37,7 +38,7 @@ class Choices(QWidget):
     ) -> None:
         """Puts the choices in a row and marks the current one."""
         super().__init__()
-        self.setAccessibleName(strName)
+        self.setAccessibleName(shown(strName))
         self._dicItems = {cboItem.strKey: cboItem for cboItem in lstItems}
         self._wgtGroup = QButtonGroup(self)
         layRow = QHBoxLayout(self)

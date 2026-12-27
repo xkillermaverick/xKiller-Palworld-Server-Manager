@@ -10,6 +10,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QVBoxLayout, QWidget
 
 from ...core import addons, mods
+from ...core.language import shown
 from ...core.modstore.goods import ModFile
 from ...core.modstore.placing import schema_folder, script_folder
 from ...core.modstore.shown import Shown
@@ -39,7 +40,7 @@ class Tool(QWidget):
         layWords.addWidget(self.lblState)
         layAcross.addLayout(layWords, 1)
         btnSite = button("Website", lambda: QDesktopServices.openUrl(QUrl(objAddon.strPage)), "link")
-        btnSite.setAccessibleName(f"{objAddon.strName} website")
+        btnSite.setAccessibleName(shown(f"{objAddon.strName} website"))
         self.btnRemove = button("Remove", self._remove)
         self.btnInstall = button("Install", self._install)
         for btnItem in (btnSite, self.btnRemove, self.btnInstall):
@@ -52,12 +53,12 @@ class Tool(QWidget):
         strState = f"Version {strHave} is installed." if strHave else "Not installed."
         if not strHave and self._by_hand():
             strState = "It is on the server already, but this app did not install it, so it cannot tell the version."
-        self.lblState.setText(f"License: {self.objAddon.strLicense}. {strState}")
-        self.btnInstall.setText("Update" if strHave else "Install")
+        self.lblState.setText(shown(f"License: {self.objAddon.strLicense}. {strState}"))
+        self.btnInstall.setText(shown("Update" if strHave else "Install"))
         blnReady = blnIdle and objEngine.objLayout is not None
         if self.objAddon is addons.PALSCHEMA and blnReady and script_folder(objEngine.objLayout) is None:
             blnReady = False
-            self.lblState.setText(f"{self.lblState.text()} Install UE4SS first.")
+            self.lblState.setText(shown(f"{self.lblState.text()} Install UE4SS first."))
         self.btnInstall.setEnabled(blnReady)
         self.btnRemove.setVisible(bool(strHave))
         self.btnRemove.setEnabled(blnIdle)
@@ -263,10 +264,10 @@ class Mods(Page):
         self.btnUpdate.setVisible(objFile is not None)
         self.btnUpdate.setEnabled(blnIdle)
         self.btnFlip.setVisible(objShown.can_switch)
-        self.btnFlip.setText("Turn off" if objShown.on else "Turn on")
+        self.btnFlip.setText(shown("Turn off" if objShown.on else "Turn on"))
         dicBefore = objKept.dicBefore if objKept is not None else {}
         self.btnBefore.setVisible(bool(dicBefore))
-        self.btnBefore.setText(f"Go back to {dicBefore.get('version')}" if dicBefore.get("version") else "Go back")
+        self.btnBefore.setText(shown(f"Go back to {dicBefore.get('version')}" if dicBefore.get("version") else "Go back"))
         self.btnBefore.setEnabled(blnIdle)
         self.btnRemove.setVisible(objShown.can_switch)
 
@@ -314,7 +315,7 @@ class Mods(Page):
 
     def _add(self) -> None:
         """Adds a mod from a file."""
-        strPath, _ = QFileDialog.getOpenFileName(self.frmWindow, "Choose a mod", "", MOD_FILES)
+        strPath, _ = QFileDialog.getOpenFileName(self.frmWindow, shown("Choose a mod"), "", MOD_FILES)
         if strPath:
             self.objBridge.run(
                 lambda: self.objEngine.add_mod(Path(strPath)),

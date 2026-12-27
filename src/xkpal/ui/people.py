@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QCheckBox, QGridLayout, QLineEdit, QWidget
 from ..core import access
 from ..core.access import Role
 from ..core.events import Kind
+from ..core.language import shown
 from .forms import Choice
 from .widgets import Ask, Group, Line, button, label, row
 
@@ -27,12 +28,12 @@ def role_picker(frmWindow: Window, strNow: str) -> Choice:
     """A drop-down list with every permission list."""
     cboRole = Choice()
     for objRole in access.roles(frmWindow.objEngine.settings.objAccess.lstRoles):
-        cboRole.addItem(objRole.strName, objRole.strId)
+        cboRole.addItem(shown(objRole.strName), objRole.strId)
     if strNow and cboRole.findData(strNow) < 0:
         # Somebody has a list that was removed. It allows nothing until another one is chosen.
-        cboRole.addItem("Removed list", strNow)
+        cboRole.addItem(shown("Removed list"), strNow)
     cboRole.setCurrentIndex(max(0, cboRole.findData(strNow)))
-    cboRole.setAccessibleName("Permission list")
+    cboRole.setAccessibleName(shown("Permission list"))
     cboRole.setFixedWidth(172)
     return cboRole
 
@@ -131,7 +132,7 @@ class People(Group):
         """Asks who it is and what they may do."""
         objDialog = Ask(self.frmWindow, self.strAdd, "", "Add")
         txtId, txtName = QLineEdit(strId), QLineEdit(strName)
-        txtId.setPlaceholderText(self.strIdHint)
+        txtId.setPlaceholderText(shown(self.strIdHint))
         txtId.setReadOnly(bool(strId))
         txtId.setMaxLength(80)
         txtName.setMaxLength(60)
@@ -139,7 +140,7 @@ class People(Group):
         for strTitle, wgtField in ((_capital(self.strIdName), txtId), ("Name", txtName), ("Permission list", cboRole)):
             lblTitle = label(strTitle, "name")
             lblTitle.setBuddy(wgtField)
-            wgtField.setAccessibleName(strTitle)
+            wgtField.setAccessibleName(shown(strTitle))
             objDialog.layFields.addWidget(lblTitle)
             objDialog.layFields.addWidget(wgtField)
             objDialog.layFields.addSpacing(6)
@@ -149,7 +150,7 @@ class People(Group):
             if self.fncFits(txtId.text().strip()):
                 objDialog.accept()
                 return
-            objDialog.lblProblem.setText(self.strWrong or f"Enter the {self.strIdName}.")
+            objDialog.lblProblem.setText(shown(self.strWrong or f"Enter the {self.strIdName}."))
             objDialog.lblProblem.show()
 
         objDialog.btnGo.clicked.disconnect()
@@ -210,8 +211,8 @@ class RoleLists(Group):
         objDialog.setMinimumWidth(620)
         strStart = objFrom.strName if objOld or not objFrom.strName else f"{objFrom.strName} copy"
         txtName = QLineEdit(strStart)
-        txtName.setPlaceholderText("Name of the list")
-        txtName.setAccessibleName("Name of the list")
+        txtName.setPlaceholderText(shown("Name of the list"))
+        txtName.setAccessibleName(shown("Name of the list"))
         txtName.setMaxLength(40)
         objDialog.layFields.addWidget(txtName)
         dicBoxes: dict[str, QCheckBox] = {}
@@ -227,7 +228,7 @@ class RoleLists(Group):
                 layGrid.addWidget(label(strGroup, "name"), intRow, intColumn)
                 for objRight in (objOne for objOne in access.RIGHTS if objOne.strGroup == strGroup):
                     intRow += 1
-                    dicBoxes[objRight.strId] = chkRight = QCheckBox(objRight.strTitle)
+                    dicBoxes[objRight.strId] = chkRight = QCheckBox(shown(objRight.strTitle))
                     chkRight.setChecked(objRight.strId in objFrom.lstRights)
                     layGrid.addWidget(chkRight, intRow, intColumn)
                 intRow += 1
@@ -242,7 +243,9 @@ class RoleLists(Group):
             if strName and not blnTaken:
                 objDialog.accept()
                 return
-            objDialog.lblProblem.setText("There is already a list with that name." if strName else "Give the list a name.")
+            objDialog.lblProblem.setText(
+                shown("There is already a list with that name." if strName else "Give the list a name.")
+            )
             objDialog.lblProblem.show()
 
         objDialog.btnGo.clicked.disconnect()

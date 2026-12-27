@@ -43,7 +43,7 @@ export async function show(elmPage, objSite) {
 
   /** One file or folder. */
   function row(dicOne) {
-    const elmName = make("button", { type: "button", class: `name ${dicOne.folder ? "folder" : ""}` }, icon(dicOne.folder ? "folder" : "file"), dicOne.name);
+    const elmName = make("button", { type: "button", class: `name ${dicOne.folder ? "folder" : ""}`, translate: "no" }, icon(dicOne.folder ? "folder" : "file"), dicOne.name);
     elmName.addEventListener("click", () => (dicOne.folder ? open(inside(dicOne.name)).catch((objError) => say(objError.message, true)) : save(`/api/files/file?place=${encodeURIComponent(inside(dicOne.name))}`)));
     return [
       elmName,

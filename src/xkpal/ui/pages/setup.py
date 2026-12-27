@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QCheckBox, QFileDialog
 
 from ...core import migrate, ways
 from ...core.features import BY_ID
+from ...core.language import shown
 from ...core.layout import MAC, ServerLayout, find_installed_servers
 from ...core.paths import program_folder
 from ..ways import WayPicker
@@ -57,7 +58,7 @@ class Setup(Page):
         self.dicExtras: dict[str, QCheckBox] = {}
         for strFeatureId in ("backups", "crash_restart"):
             objFeature = BY_ID[strFeatureId]
-            chkBox = QCheckBox(f"{objFeature.strTitle}. {objFeature.strHelp}")
+            chkBox = QCheckBox(shown(f"{objFeature.strTitle}. {objFeature.strHelp}"))
             chkBox.setChecked(True)
             self.dicExtras[strFeatureId] = chkBox
             pnlExtras.add(chkBox)
@@ -93,14 +94,14 @@ class Setup(Page):
         objWay = self.objEngine.settings.objServer.objWay
         strTitle = next((objItem.strTitle for objItem in ways.WAYS if objItem.strId == objWay.strWay), "")
         if not ways.can_host(objWay):
-            self.lblWay.setText("On a Mac, choose how it runs first.")
+            self.lblWay.setText(shown("On a Mac, choose how it runs first."))
         else:
-            self.lblWay.setText(f"It will run this way: {strTitle.lower()}.")
+            self.lblWay.setText(shown(f"It will run this way: {strTitle.lower()}."))
         self.lblWay.setVisible(objWay.strWay != "direct" or not ways.can_host(objWay))
 
     def _show_found(self, lstFolders: list[Path]) -> None:
         """Shows the servers that were found in Steam."""
-        self.wgtPlaces.setText("" if lstFolders else "None was found in your Steam libraries.")
+        self.wgtPlaces.setText(shown("" if lstFolders else "None was found in your Steam libraries."))
         self.wgtPlaces.setVisible(not lstFolders)
         for pthFolder in lstFolders:
             lblWords = label(str(pthFolder))
@@ -114,7 +115,7 @@ class Setup(Page):
 
     def _choose(self) -> None:
         """Asks for the folder of a server."""
-        strFolder = QFileDialog.getExistingDirectory(self.frmWindow, f"Choose the folder with {PROGRAM} in it")
+        strFolder = QFileDialog.getExistingDirectory(self.frmWindow, shown(f"Choose the folder with {PROGRAM} in it"))
         if strFolder:
             self._use(Path(strFolder))
 
@@ -135,7 +136,7 @@ class Setup(Page):
             self._show_ways()
             self.frmWindow.say("On a Mac the server needs a container. Choose that first.")
             return
-        strFolder = QFileDialog.getExistingDirectory(self.frmWindow, "Choose where to install the server")
+        strFolder = QFileDialog.getExistingDirectory(self.frmWindow, shown("Choose where to install the server"))
         if not strFolder:
             return
         pthTarget = Path(strFolder)

@@ -1,18 +1,27 @@
 /* Numbers, times and sizes in words. */
 
-const objWhen = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const objHour = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
-const objNumber = new Intl.NumberFormat();
-const objAgo = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+import { chosen, current } from "/site/speech.js";
+
+const dicTools = {};
+
+/** One of the browser's tools for a language. Until somebody chooses one, numbers and times follow the browser. */
+function tool(strName, fncMake) {
+  const strCode = chosen() || strName === "ago" ? current() : undefined;
+  return (dicTools[`${strName} ${strCode}`] ||= fncMake(strCode));
+}
+const whenTool = () => tool("when", (strCode) => new Intl.DateTimeFormat(strCode, { dateStyle: "medium", timeStyle: "short" }));
+const hourTool = () => tool("hour", (strCode) => new Intl.DateTimeFormat(strCode, { timeStyle: "short" }));
+const numberTool = () => tool("number", (strCode) => new Intl.NumberFormat(strCode));
+const agoTool = () => tool("ago", (strCode) => new Intl.RelativeTimeFormat(strCode, { numeric: "auto" }));
 
 /** A number with its separators. */
-export const number = (dblValue) => objNumber.format(dblValue);
+export const number = (dblValue) => numberTool().format(dblValue);
 
 /** A day and a time. `dblAt` counts seconds. */
-export const when = (dblAt) => (dblAt ? objWhen.format(dblAt * 1000) : "Never");
+export const when = (dblAt) => (dblAt ? whenTool().format(dblAt * 1000) : "Never");
 
 /** Only the time. */
-export const hour = (dblAt) => objHour.format(dblAt * 1000);
+export const hour = (dblAt) => hourTool().format(dblAt * 1000);
 
 /** How long ago something was, or when it will be. */
 export function ago(dblAt) {
@@ -21,7 +30,7 @@ export function ago(dblAt) {
   const dblSize = Math.abs(dblFar);
   if (dblSize < 45) return dblFar > 0 ? "In a moment" : "Just now";
   const [intEach, strUnit] = [[2592000, "month"], [86400, "day"], [3600, "hour"], [60, "minute"]].find(([intOne]) => dblSize >= intOne * 0.95) || [60, "minute"];
-  const strSaid = objAgo.format(Math.round(dblFar / intEach), strUnit);
+  const strSaid = agoTool().format(Math.round(dblFar / intEach), strUnit);
   return strSaid[0].toUpperCase() + strSaid.slice(1);
 }
 

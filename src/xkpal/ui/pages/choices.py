@@ -9,13 +9,15 @@ from PySide6.QtCore import QRectF, QStandardPaths, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPainter
 from PySide6.QtWidgets import QColorDialog, QFileDialog
 
-from ...core import administrator, autostart, desktop, report
+from ...core import administrator, autostart, desktop, language, report
+from ...core.language import shown
 from ...core.layout import MAC, SYSTEM, WINDOWS
 from .. import sky, theme
 from ..forms import Form
+from ..languages import missing_letters
 from ..looks import OWN, Gallery, Swatches, paint_scene, paint_theme
 from ..unattended import Unattended
-from ..widgets import Card, Group, Line, Page, Switch, button
+from ..widgets import Card, Group, Line, Page, Switch, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -30,6 +32,7 @@ class Choices(Page):
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         objOptions = self.objEngine.settings.objInterface
 
+        self.add(self._languages())
         pnlLook = Form(self.objBridge, "Appearance")
         fncThemes = [
             ("light", "Light", paint_theme),
@@ -111,6 +114,35 @@ class Choices(Page):
         """Another program can change the service, so it is looked at each time the page opens."""
         self.pnlAlone.look()
 
+    def _languages(self) -> Form:
+        """The language of the window. The names are written as the people who speak them write them."""
+        pnlLanguage = Form(self.objBridge, "Language")
+        objOptions = self.objEngine.settings.objInterface
+        strOwn = language.NAMES[language.of_computer()]
+        pnlLanguage.choice(
+            "Language of this app",
+            "The log and the files the app writes stay in English, so that anybody can help you with them.",
+            objOptions,
+            "strLanguage",
+            [("auto", f"Same as this computer: {strOwn}"), *language.NAMES.items()],
+            # The page this list is on is made again, so that has to wait until the list is closed.
+            lambda _: QTimer.singleShot(0, self.frmWindow, self.frmWindow.use_language),
+        )
+        if strMissing := missing_letters():
+            pnlLanguage.add(label(strMissing, "warn"))
+        pnlLanguage.add_row(button("Put a translation right", self._correct), 1)
+        return pnlLanguage
+
+    def _correct(self) -> None:
+        """Opens a file for the user's own words, which count before the ones of the app."""
+        strCode = language.current()
+        if strCode == language.ENGLISH:
+            self.frmWindow.say("Choose another language first. English is what the others are made from.")
+            return
+        if self.objBridge.attempt(lambda: language.own_file(strCode, self.objEngine.objPaths.languages)):
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.objEngine.objPaths.languages)))
+            self.frmWindow.say(f"Write your own words in {strCode}.json. They are used when the app opens again.")
+
     def _places(self) -> Group:
         """Where the app can be opened from: the menu, the desktop and the taskbar."""
         objPaths = self.objEngine.objPaths
@@ -127,7 +159,7 @@ class Choices(Page):
         pnlPlaces.add(Line("On the desktop", "", chkDesktop))
         strTitle = f"On the {desktop.BAR}" if WINDOWS else f"In the {desktop.BAR}"
         self.btnPin = button("Pin it", self._pin)
-        self.btnPin.setAccessibleDescription(strTitle)
+        self.btnPin.setAccessibleDescription(shown(strTitle))
         blnCan = desktop.can_pin()
         pnlPlaces.add(Line(strTitle, desktop.HOW if blnCan else desktop.BY_HAND, self.btnPin if blnCan else None))
         return pnlPlaces
@@ -186,7 +218,7 @@ class Choices(Page):
         objOptions = self.objEngine.settings.objInterface
         if strValue == "own":
             strPath, _ = QFileDialog.getOpenFileName(
-                self.frmWindow, "Choose a picture", "", "Pictures (*.png *.jpg *.jpeg *.webp)"
+                self.frmWindow, shown("Choose a picture"), "", "Pictures (*.png *.jpg *.jpeg *.webp)"
             )
             if strPath:
                 objOptions.strPicture = strPath
@@ -218,7 +250,7 @@ class Choices(Page):
     def _report(self) -> None:
         """Saves a problem report where the user wants it."""
         strPath, _ = QFileDialog.getSaveFileName(
-            self.frmWindow, "Save a problem report", "Palworld manager report.zip", "Zip (*.zip)"
+            self.frmWindow, shown("Save a problem report"), "Palworld manager report.zip", "Zip (*.zip)"
         )
         if strPath:
             self.objBridge.run(lambda: report.save(self.objEngine, Path(strPath)), strSaid="Report saved.")

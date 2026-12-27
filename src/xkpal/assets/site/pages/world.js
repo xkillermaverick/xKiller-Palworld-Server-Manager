@@ -3,6 +3,7 @@
 import { busy, button, card, choice, empty, make, picture, say, sure, toggle } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { count } from "/site/words.js";
+import { shown } from "/site/speech.js";
 
 const same = (varOne, varOther) => JSON.stringify(varOne) === JSON.stringify(varOther);
 
@@ -22,7 +23,7 @@ export async function show(elmPage, objSite) {
     elmLine.classList.toggle("changed", dicOne.key in dicChanged);
     const intMany = Object.keys(dicChanged).length;
     elmSaving.hidden = !intMany;
-    elmWords.textContent = `${count(intMany, "change")} not saved yet`;
+    elmWords.textContent = shown(`${count(intMany, "change")} not saved yet`);
   }
 
   /** The control that fits a setting. Gives it, and a function that shows another value. */

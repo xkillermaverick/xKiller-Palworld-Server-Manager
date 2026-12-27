@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QFileDialog, QWidget
 
+from ..core.language import shown
 from ..core.worlds import check
 from ..core.worlds.links import Account, LinkedPlayer
 from ..core.worlds.people import Someone
@@ -36,7 +37,7 @@ class Repair(Tool):
         self.wgtWorld = WorldStep(
             self, self.title("Choose the world"), "A check only reads.", HERE, "No worlds yet. You can also choose a folder."
         )
-        self.wgtWorld.btnOpen.setText("Check it")
+        self.wgtWorld.btnOpen.setText(shown("Check it"))
         self.wgtWorld.fncUse = self._check
         self.wgtWorld.tblWorlds.sigPicked.connect(self._forget)
         self.add(self.wgtWorld)
@@ -52,7 +53,7 @@ class Repair(Tool):
             )
         )
         self.add(self.pnlGo)
-        self.btnGo.setText("Repair this world")
+        self.btnGo.setText(shown("Repair this world"))
         self.objResult: check.Result | None = None
         self._objChecked: Found | None = None
         self._forget()
@@ -71,12 +72,12 @@ class Repair(Tool):
             return
         btnCheck = self.wgtWorld.btnOpen
         btnCheck.setEnabled(False)
-        btnCheck.setText("Checking")
+        btnCheck.setText(shown("Checking"))
 
         def ended() -> None:
             """The button works again."""
             btnCheck.setEnabled(True)
-            btnCheck.setText("Check it")
+            btnCheck.setText(shown("Check it"))
 
         def show(objResult: check.Result) -> None:
             """Lists what was found."""
@@ -137,7 +138,7 @@ class HandOver(Tool):
         self.lblGo = label("", "soft")
         self.pnlGo.add(self.lblGo)
         self.add(self.pnlGo)
-        self.btnGo.setText("Give the character away")
+        self.btnGo.setText(shown("Give the character away"))
         self.wgtWorld.sigOpened.connect(self._opened)
         self.tblPeople.sigPicked.connect(self._picked)
         self.wgtTo.sigChanged.connect(self.refresh)
@@ -194,7 +195,7 @@ class HandOver(Tool):
             strText = "The server restarts for this. " if objOpened.objFound.blnActive else "Close Palworld first. "
             if objWho is not None and objOther is not None:
                 strText += f"The two accounts trade. {objOther.strShown} gets this character, and the other one goes the other way. "
-            self.lblGo.setText(strText + "A backup is made first.")
+            self.lblGo.setText(shown(strText + "A backup is made first."))
         super().refresh()
 
     def reset(self) -> None:
@@ -253,7 +254,7 @@ class Linked(Tool):
         self.wgtNow, self.wgtOther = AccountField(self, "Has the character now"), AccountField(self, "The other account")
         self.pnlNew.add(Line("Has the character now", "", self.wgtNow, blnStacked=True))
         self.pnlNew.add(Line("The other account", "", self.wgtOther, blnStacked=True))
-        self.btnGo.setText("Link them")
+        self.btnGo.setText(shown("Link them"))
         self.btnGo.clicked.disconnect()
         self.btnGo.clicked.connect(self._link)
         self.pnlNew.add_row(self.btnGo, 1)
@@ -361,10 +362,12 @@ class Convert(Tool):
 
     def _ask(self, strTitle: str, strFrom: str, strEnd: str, strTo: str) -> None:
         """Asks for both files and starts."""
-        strPath, _ = QFileDialog.getOpenFileName(self.frmWindow, strTitle, "", strFrom)
+        strPath, _ = QFileDialog.getOpenFileName(self.frmWindow, shown(strTitle), "", strFrom)
         if not strPath:
             return
-        strSave, _ = QFileDialog.getSaveFileName(self.frmWindow, "Save as", str(Path(strPath).with_suffix(strEnd)), strTo)
+        strSave, _ = QFileDialog.getSaveFileName(
+            self.frmWindow, shown("Save as"), str(Path(strPath).with_suffix(strEnd)), strTo
+        )
         if strSave:
             self._pthFrom, self._pthTo = Path(strPath), Path(strSave)
             self._press()

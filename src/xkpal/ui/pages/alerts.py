@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QCheckBox, QGridLayout, QVBoxLayout, QWidget
 
 from ...core import account
 from ...core.events import Kind
+from ...core.language import shown
 from ..forms import FeatureForm, Fold, Form
 from ..widgets import EDGE, Line, Page, Section, button, label
 
@@ -71,7 +72,7 @@ class Alerts(Page):
         layGrid.setVerticalSpacing(8)
         intHalf = (len(KINDS) + 1) // 2
         for intIndex, (enmKind, strWords) in enumerate(KINDS):
-            chkBox = QCheckBox(strWords)
+            chkBox = QCheckBox(shown(strWords))
             chkBox.setChecked(enmKind in objOptions.lstKinds)
             chkBox.toggled.connect(lambda blnOn, enmKind=enmKind: self._kind(enmKind, blnOn))
             layGrid.addWidget(chkBox, intIndex % intHalf, intIndex // intHalf)
@@ -146,7 +147,7 @@ class Alerts(Page):
         from PySide6.QtWidgets import QLineEdit
 
         txtTo = QLineEdit(", ".join(objTarget.lstRecipients))
-        txtTo.setPlaceholderText("you@example.com, friend@example.com")
+        txtTo.setPlaceholderText(shown("you@example.com, friend@example.com"))
 
         def keep() -> None:
             """Keeps the addresses, which are typed with commas between them."""
@@ -218,7 +219,7 @@ class Alerts(Page):
     def refresh(self) -> None:
         """Shows why the last alert was not sent, if that happened."""
         objRuntime = self.objEngine.objFeatures.get("notifications")
-        self.lblProblem.setText("\n".join(objRuntime.dicLastError.values()) if objRuntime else "")
+        self.lblProblem.setText(shown("\n".join(objRuntime.dicLastError.values()) if objRuntime else ""))
         self.lblProblem.setVisible(bool(self.lblProblem.text()))
 
 

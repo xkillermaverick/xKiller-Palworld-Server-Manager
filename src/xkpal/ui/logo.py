@@ -13,6 +13,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QImage, QImageReader, QPainter, QPixmap
 
 from ..core import logo
+from ..core.language import shown
 from ..core.paths import asset
 
 SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
@@ -69,7 +70,7 @@ def _painted(intSize: int) -> QImage:
     fntLetters.setBold(True)
     pntCanvas.setFont(fntLetters)
     pntCanvas.setPen(QColor("white"))
-    pntCanvas.drawText(recAll, Qt.AlignmentFlag.AlignCenter, "xK")
+    pntCanvas.drawText(recAll, Qt.AlignmentFlag.AlignCenter, shown("xK"))
     pntCanvas.end()
     return imgPicture
 

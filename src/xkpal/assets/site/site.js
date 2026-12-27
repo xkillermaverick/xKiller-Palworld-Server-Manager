@@ -1,8 +1,9 @@
 /* The frame of the site: signing in, the list of pages, and which one is open. */
 
-import { button, field, icon, make, say, sure } from "/site/dom.js";
+import { button, choice, field, icon, make, say, sure } from "/site/dom.js";
 import { News, get, post, whenSignedOut } from "/site/link.js";
 import { paint } from "/site/colors.js";
+import { NAMES, choose, chosen, learn, shown } from "/site/speech.js";
 
 // Every page of the site: its words, its picture and its file.
 const PAGES = {
@@ -29,6 +30,15 @@ function brand() {
   return make("div", { class: "brand" }, make("img", { src: dicHello.picture ? "/picture" : "/images/mark.png", alt: "", width: 36, height: 36 }), make("strong", { translate: "no" }, dicHello.title));
 }
 
+/** The list of languages. The page is loaded again after a choice, so that every word of it changes. */
+function languages() {
+  const lstChoices = [["", "Same as this browser"], ...Object.entries(NAMES)];
+  return choice(lstChoices, chosen(), "Language", (strCode) => {
+    choose(strCode);
+    location.reload();
+  });
+}
+
 /* Signing in */
 
 /** The screen for somebody who is not signed in. */
@@ -41,7 +51,7 @@ function outside(...lstInside) {
   const lstPublic = dicHello.public
     ? [make("p", { class: `pill ${dicHello.public.up ? "good" : ""}` }, dicHello.public.up ? `Online, ${dicHello.public.players} of ${dicHello.public.most} playing` : "Offline")]
     : [];
-  document.body.replaceChildren(make("main", { class: "outside" }, make("div", { class: "card door" }, brand(), ...lstPublic, ...lstInside)));
+  document.body.replaceChildren(make("main", { class: "outside" }, make("div", { class: "card door" }, brand(), ...lstPublic, ...lstInside, make("div", { class: "tongue" }, icon("globe"), languages()))));
   document.title = dicHello.title;
   document.querySelector("input")?.focus();
 }
@@ -72,7 +82,7 @@ function signIn(strWords = "") {
         await inside();
       }
     } catch (objError) {
-      elmWrong.textContent = objError.message;
+      elmWrong.textContent = shown(objError.message);
       (objCode.elmAll.hidden ? objPassword : objCode).elmInput.select();
     } finally {
       elmGo.disabled = false;
@@ -98,14 +108,14 @@ async function invitation(strInvite) {
   elmForm.addEventListener("submit", async (objEvent) => {
     objEvent.preventDefault();
     if (objPassword.elmInput.value !== objAgain.elmInput.value) {
-      elmWrong.textContent = "The two passwords are not the same.";
+      elmWrong.textContent = shown("The two passwords are not the same.");
       return;
     }
     try {
       await post("/api/accept", { invite: strInvite, password: objPassword.elmInput.value });
       await inside();
     } catch (objError) {
-      elmWrong.textContent = objError.message;
+      elmWrong.textContent = shown(objError.message);
     }
   });
   outside(make("h1", {}, `Welcome, ${strName}`), elmForm);
@@ -126,6 +136,7 @@ const objSite = {
   },
   may: (strRight) => dicMe.rights.includes(strRight),
   go: (strPage) => (location.hash = strPage),
+  languages,
   /** Reads again who is signed in, after something about the account changed. */
   async renew() {
     dicMe = await get("/api/me");
@@ -191,7 +202,7 @@ async function show() {
     return;
   }
   const dicPlugin = dicMe.plugins.find((dicOne) => strPage === `plug-in-${dicOne.id}`);
-  document.title = `${dicPlugin?.name || PAGES[strPage][0]}, ${dicHello.title}`;
+  document.title = `${dicPlugin?.name || shown(PAGES[strPage][0])}, ${dicHello.title}`;
   try {
     const objPage = await import(dicPlugin ? "/site/pages/plugin.js" : `/site/pages/${strPage}.js`);
     // Somebody may have gone on to another page while this one was fetched.
@@ -216,6 +227,7 @@ async function begin() {
   const strInvite = location.hash.startsWith("#invite=") ? location.hash.slice(8) : "";
   // The secret does not stay in the address or in the history.
   if (strInvite) history.replaceState(null, "", "/");
+  await learn();
   try {
     dicHello = await get("/api/hello");
   } catch (objError) {

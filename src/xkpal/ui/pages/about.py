@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QButtonGroup, QLabel, QPlainTextEdit
 
 from ... import APP_NAME, HOMEPAGE, __version__
 from ...core import usage
+from ...core.language import shown
 from ...core.paths import asset
 from .. import logo
 from ..widgets import EDGE, Card, Group, Option, Page, Section, button, label, row
@@ -240,7 +241,7 @@ class About(Page):
         txtLog = QPlainTextEdit()
         txtLog.setReadOnly(True)
         txtLog.setMinimumHeight(260)
-        txtLog.setAccessibleName("Changelog")
+        txtLog.setAccessibleName(shown("Changelog"))
         try:
             txtLog.setPlainText(asset("changelog.txt").read_text(encoding="utf-8"))
         except OSError:

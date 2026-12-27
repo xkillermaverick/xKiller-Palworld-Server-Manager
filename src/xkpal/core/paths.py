@@ -171,6 +171,11 @@ class AppPaths:
         return self.pthRoot / "presets"
 
     @property
+    def languages(self) -> Path:
+        """Translations somebody put right by hand. They are used before the ones that come with the app."""
+        return self.pthRoot / "languages"
+
+    @property
     def tools(self) -> Path:
         """The folder with extra tools."""
         return self.pthRoot / "tools"

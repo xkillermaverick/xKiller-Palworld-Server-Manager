@@ -10,6 +10,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QMenu, QPlainTextEdit, QWidget
 
 from ..core import addresses, text
+from ..core.language import shown
 from ..core.linked.code import LinkCode
 from .forms import Fold
 from .people import role_name, role_picker
@@ -89,11 +90,13 @@ class LinkedManagers(Fold):
         cboRole = role_picker(self.frmWindow, objOne.strRole)
         cboRole.currentIndexChanged.connect(lambda _intIndex: self._give(objHost, objOne, cboRole.currentData()))
         btnMore = button("More")
-        btnMore.setAccessibleName(f"More about {objOne.strName}")
+        btnMore.setAccessibleName(shown(f"More about {objOne.strName}"))
         mnuMore = QMenu(btnMore)
-        mnuMore.addAction("Let in again" if objOne.blnStopped else "Keep out for now", lambda: self._stop(objHost, objOne))
+        mnuMore.addAction(
+            shown("Let in again" if objOne.blnStopped else "Keep out for now"), lambda: self._stop(objHost, objOne)
+        )
         mnuMore.addSeparator()
-        mnuMore.addAction("End the link", lambda: self._remove(objHost, objOne))
+        mnuMore.addAction(shown("End the link"), lambda: self._remove(objHost, objOne))
         btnMore.setMenu(mnuMore)
         wgtBoth = QWidget()
         layBoth = row(cboRole, btnMore)
@@ -135,19 +138,19 @@ class LinkedManagers(Fold):
         )
         txtCode = QPlainTextEdit(strCode)
         txtCode.setReadOnly(True)
-        txtCode.setAccessibleName("Code")
+        txtCode.setAccessibleName(shown("Code"))
         txtCode.setFixedHeight(96)
         objDialog.layFields.addWidget(txtCode)
         lblWait = label("Waiting for the other manager.", "soft")
         objDialog.layFields.addWidget(lblWait)
-        objDialog.btnBack.setText("Close")
+        objDialog.btnBack.setText(shown("Close"))
         setBefore = {objOne.strId for objOne in objHost.objManagers.everyone()}
         tmrLook = QTimer(objDialog)
 
         def copy() -> None:
             """Copies the code. The question stays open, so it can say when it worked."""
             QGuiApplication.clipboard().setText(strCode)
-            objDialog.btnGo.setText("Copied")
+            objDialog.btnGo.setText(shown("Copied"))
 
         def look() -> None:
             """Looks if somebody used the code, or if it is too old now."""
@@ -159,7 +162,7 @@ class LinkedManagers(Fold):
                 tmrLook.stop()
                 txtCode.setEnabled(False)
                 objDialog.btnGo.setEnabled(False)
-                lblWait.setText("The code is too old now. Close this and make a new one.")
+                lblWait.setText(shown("The code is too old now. Close this and make a new one."))
 
         objDialog.btnGo.clicked.disconnect()
         objDialog.btnGo.clicked.connect(copy)

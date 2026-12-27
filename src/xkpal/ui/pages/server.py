@@ -11,6 +11,7 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QMenu
 
 from ...core import addresses, firewall, ways
+from ...core.language import shown
 from ...core.layout import WINDOWS
 from ..checks import FileCheck
 from ..forms import Form
@@ -127,14 +128,14 @@ class Server(Page):
         objLayout, objLaunch = self.objEngine.objLayout, self.objEngine.settings.objServer.objLaunch
         strBuild = objLayout.installed_build() if objLayout else ""
         self.lblBuild.setText(
-            f"Installed build {strBuild}." if strBuild else "Not installed yet, or Steam's record of it is missing."
+            shown(f"Installed build {strBuild}." if strBuild else "Not installed yet, or Steam's record of it is missing.")
         )
         self.txtFolder.setText(self.objEngine.settings.objServer.strFolder)
-        self.lblHome.setText(f"{addresses.home() or '127.0.0.1'}:{objLaunch.intPort}")
+        self.lblHome.setText(shown(f"{addresses.home() or '127.0.0.1'}:{objLaunch.intPort}"))
         objProcess = self.objEngine.objProcess
         blnKept = objProcess is not None and objProcess.blnKept
         self.lblKept.setVisible(blnKept)
-        self.lblKept.setText("Another program starts the server, so give it the same start options there.")
+        self.lblKept.setText(shown("Another program starts the server, so give it the same start options there."))
         self.wgtCommand.setVisible(not blnKept)
         self.btnCopy.setVisible(not blnKept)
         if self.objEngine.objProcess is not None and not blnKept:
@@ -151,7 +152,7 @@ class Server(Page):
         self.wgtWallLine.setVisible(blnIsOpen is not None)
         self.wgtWallLine.lblHelp.setVisible(True)
         self.wgtWallLine.lblHelp.setText(
-            "The game port is allowed." if blnIsOpen else "This app has not opened the game port yet."
+            shown("The game port is allowed." if blnIsOpen else "This app has not opened the game port yet.")
         )
         self.btnWall.setVisible(not blnIsOpen)
 
@@ -170,7 +171,7 @@ class Server(Page):
         def show(strAddress: str) -> None:
             """Shows and copies the address."""
             strWords = f"{strAddress}:{self.objEngine.settings.objServer.objLaunch.intPort}"
-            self.btnAway.setText("Look it up again")
+            self.btnAway.setText(shown("Look it up again"))
             QGuiApplication.clipboard().setText(strWords)
             self.frmWindow.say(
                 f"Your internet address is {strWords}. It was copied. Share it only with people you want on the server."
@@ -215,7 +216,7 @@ class Server(Page):
             if pthLocation.is_file():
                 self.mnuFiles.addAction(pthLocation.name, lambda pthLocation=pthLocation: self._open_file(pthLocation))
         if self.mnuFiles.isEmpty():
-            self.mnuFiles.addAction("None yet. The server makes them when it first runs.").setEnabled(False)
+            self.mnuFiles.addAction(shown("None yet. The server makes them when it first runs.")).setEnabled(False)
 
     def _open_file(self, pthLocation: Path) -> None:
         """Opens a settings file, with a warning when the server runs."""

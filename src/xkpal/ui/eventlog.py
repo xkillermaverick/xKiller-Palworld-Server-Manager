@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QFileDialog
 
 from ..core import text
 from ..core.events import Event, Kind, Level, save_as
+from ..core.language import shown
 from .forms import Choice
 from .widgets import Pane, Search, Table, button, label, row
 
@@ -47,12 +48,12 @@ class EventLog(Pane):
         self.txtFind.textChanged.connect(lambda _strText: self.show_events())
         self.cboKind, self.cboDays = Choice(), Choice()
         for intIndex, (strName, _) in enumerate(GROUPS):
-            self.cboKind.addItem(strName, intIndex)
+            self.cboKind.addItem(shown(strName), intIndex)
         for intDays, strName in DAYS:
-            self.cboDays.addItem(strName, intDays)
+            self.cboDays.addItem(shown(strName), intDays)
         self.cboDays.setCurrentIndex(1)
         for cboFilter, strName in ((self.cboKind, "Kind of event"), (self.cboDays, "Time")):
-            cboFilter.setAccessibleName(strName)
+            cboFilter.setAccessibleName(shown(strName))
             cboFilter.currentIndexChanged.connect(lambda _intIndex: self.show_events())
         layTop = row(self.txtFind, self.cboKind, self.cboDays, button("Save as a file", self._save), intSpacing=8)
         layTop.setStretch(0, 1)
@@ -104,11 +105,13 @@ class EventLog(Pane):
         objEvent = self.tblEvents.current
         self.lblMore.setVisible(objEvent is not None)
         if objEvent is not None:
-            self.lblMore.setText(f"{text.when(objEvent.dblAt)}. {self._words(objEvent)}")
+            self.lblMore.setText(shown(f"{text.when(objEvent.dblAt)}. {self._words(objEvent)}"))
 
     def _save(self) -> None:
         """Keeps the events that are shown as a file for a spreadsheet."""
-        strPath, _ = QFileDialog.getSaveFileName(self.frmWindow, "Save the events", "Palworld events.csv", "Table (*.csv)")
+        strPath, _ = QFileDialog.getSaveFileName(
+            self.frmWindow, shown("Save the events"), "Palworld events.csv", "Table (*.csv)"
+        )
         if strPath:
             lstEvents = self._chosen()
             self.frmWindow.objBridge.run(lambda: save_as(lstEvents, Path(strPath)), strSaid="Events saved.")

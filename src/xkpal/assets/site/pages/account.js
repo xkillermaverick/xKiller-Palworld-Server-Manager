@@ -3,6 +3,7 @@
 import { button, card, copy, field, form, icon, line, make, open, say, sure } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { ago } from "/site/words.js";
+import { shown } from "/site/speech.js";
 
 /** Shows the spare codes. They can only be seen now. */
 function spares(lstCodes) {
@@ -25,7 +26,7 @@ async function begin(objSite) {
       try {
         close((await post("/api/me/two-step/confirm", { code: elmInput.value })).spares);
       } catch (objError) {
-        elmWrong.textContent = objError.message;
+        elmWrong.textContent = shown(objError.message);
         elmInput.select();
       }
     });
@@ -99,6 +100,7 @@ export async function show(elmPage, objSite) {
       line("Password", "Yours alone. Nobody at the server can read it.", button("Change it", changePassword)),
       line("Two-step sign-in", strHelp, dicMe.two_step ? button("Turn it off", endTwoStep) : button("Turn it on", () => begin(objSite), "primary")),
     ),
+    card("Language", "", line("Language of this site", "Only for you, on this device.", objSite.languages())),
     card("Where you are signed in", "", elmVisits),
   );
   await readVisits();

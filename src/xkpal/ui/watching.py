@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from ..core import text
 from ..core.events import Event, Kind
+from ..core.language import shown
 from ..core.scanners import virustotal
 from ..core.watching import openings
 from ..core.watching.programs import CHANGED, GONE, NEW, Change, Programs
@@ -165,7 +166,7 @@ class Watching(Pane):
     def _buttons(self, strName: str, fncFine: Callable[[], None], lstMore: list[QWidget]) -> QWidget:
         """What can be done about one line."""
         btnFine = button("It is fine", lambda: self.objBridge.run(fncFine, lambda _: self.show_news()))
-        btnFine.setAccessibleDescription(strName)
+        btnFine.setAccessibleDescription(shown(strName))
         wgtButtons = QWidget()
         layButtons: QHBoxLayout = row(*lstMore, btnFine, intSpacing=10)
         layButtons.setContentsMargins(0, 0, 0, 0)
@@ -178,7 +179,7 @@ class Watching(Pane):
         if not objChange.strPrint:
             return []
         btnOnline = button("More about it", lambda: QDesktopServices.openUrl(QUrl(virustotal.PAGE + objChange.strPrint)))
-        btnOnline.setToolTip("Opens its page at VirusTotal.")
+        btnOnline.setToolTip(shown("Opens its page at VirusTotal."))
         return [btnOnline]
 
     def _all_fine(self) -> None:

@@ -24,6 +24,7 @@ from urllib.parse import quote, urlsplit
 
 from aiohttp import web
 
+from .. import language
 from ..access import NotAllowed
 from ..actions import TROUBLE
 from ..download import Arrival, HeldBack
@@ -273,6 +274,7 @@ class Server:
         objRouter.add_get("/fonts/{name}", self._shared)
         objRouter.add_get("/icons/{name}", self._shared)
         objRouter.add_get("/images/{name}", self._shared)
+        objRouter.add_get("/languages/{name}", self._words)
         objRouter.add_get("/picture", self._picture)
         objRouter.add_get("/site.webmanifest", self._manifest)
         objRouter.add_get("/robots.txt", self._robots)
@@ -766,6 +768,17 @@ class Server:
     async def _shared(self, objRequest: web.Request) -> web.StreamResponse:
         """Fonts, icons and pictures, which the app itself uses too."""
         return self._file(asset(objRequest.path.split("/")[1]), objRequest.match_info["name"], blnKeep=True)
+
+    async def _words(self, objRequest: web.Request) -> web.StreamResponse:
+        """The words of one language. What somebody on this computer put right by hand counts first."""
+        strCode = objRequest.match_info["name"].removesuffix(".json")
+        if strCode not in language.NAMES:
+            raise web.HTTPNotFound
+        dicTexts = await asyncio.to_thread(language.texts, strCode, self.objEngine.objPaths.languages)
+        objAnswer = web.json_response(dicTexts)
+        objAnswer.headers["Cache-Control"] = "no-cache"
+        objAnswer.enable_compression()
+        return objAnswer
 
     async def _picture(self, _objRequest: web.Request) -> web.StreamResponse:
         """The picture the user chose for the site."""

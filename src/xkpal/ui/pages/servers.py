@@ -10,6 +10,7 @@ from PySide6.QtGui import QDesktopServices, QResizeEvent
 from PySide6.QtWidgets import QBoxLayout, QCheckBox, QHBoxLayout, QMenu, QVBoxLayout, QWidget
 
 from ...core import text
+from ...core.language import shown
 from ...core.linked import neighbours
 from ...core.linked.line import Reach
 from ...core.linked.turns import BY_ID, JOBS
@@ -38,7 +39,7 @@ class ServersPage(Page):
         self._dicLines: dict[str, ServerLine] = {}
         self._varShape: Any = None
         self.add(FeatureForm(self.objBridge, "servers", lambda _blnOn: self._later()))
-        self.chkAll = QCheckBox("Pick all")
+        self.chkAll = QCheckBox(shown("Pick all"))
         self.lblPicked = label("", "soft")
         self.lstTools: list[QWidget] = []
         self.wgtTools = self._tools()
@@ -97,11 +98,11 @@ class ServersPage(Page):
             btnJob = button(BY_ID[strJob].strTitle, lambda strJob=strJob: self._begin(strJob, self._picked()))
             self.lstTools.append(btnJob)
         btnMore = button("More")
-        btnMore.setAccessibleName("More for the picked servers")
+        btnMore.setAccessibleName(shown("More for the picked servers"))
         mnuMore = QMenu(btnMore)
         for objJob in JOBS:
             if objJob.strId not in ON_TOP:
-                mnuMore.addAction(objJob.strTitle, lambda strJob=objJob.strId: self._begin(strJob, self._picked()))
+                mnuMore.addAction(shown(objJob.strTitle), lambda strJob=objJob.strId: self._begin(strJob, self._picked()))
         btnMore.setMenu(mnuMore)
         self.lstTools.append(btnMore)
         for btnOne in self.lstTools:
@@ -182,7 +183,7 @@ class ServersPage(Page):
         pnlHere = Group("On this computer")
         for strName in lstNames:
             btnOpen = button("Open", lambda strName=strName: self.objBridge.attempt(lambda: neighbours.open_window(strName)))
-            btnOpen.setAccessibleName(f"Open {strName or 'the first server'}")
+            btnOpen.setAccessibleName(shown(f"Open {strName or 'the first server'}"))
             blnThis = strName == self.objEngine.objPaths.strProfile
             btnOpen.setEnabled(not blnThis)
             strWhere = f"{strName or 'First server'}, this window" if blnThis else strName or "First server"
@@ -205,7 +206,7 @@ class ServersPage(Page):
             if strGroup:
                 lstIds = [objServer.strId for objServer in lstInside]
                 btnAll = button("Pick these", lambda lstIds=lstIds: self._pick_group(lstIds))
-                btnAll.setAccessibleName(f"Pick the servers of {strGroup}")
+                btnAll.setAccessibleName(shown(f"Pick the servers of {strGroup}"))
             strTitle = strGroup or ("Without a group" if len(lstGroups) > 1 else "")
             pnlGroup = Group(strTitle, "", btnAll)
             for objServer in lstInside:
@@ -227,16 +228,18 @@ class ServersPage(Page):
             return
         intCount = len(objRound.lstTurns)
         strWho = objRound.lstTurns[0].strName if intCount == 1 else text.count(intCount, "server")
-        self.lblDoing.setText(f"{objRound.objJob.strDoing}: {strWho}")
-        self.lblRound.setText(objRound.words)
-        self.btnRound.setText("Close" if objRound.over else "Stop after this")
+        self.lblDoing.setText(shown(f"{objRound.objJob.strDoing}: {strWho}"))
+        self.lblRound.setText(shown(objRound.words))
+        self.btnRound.setText(shown("Close" if objRound.over else "Stop after this"))
         self.btnRound.setEnabled(objRound.over or not objRound.blnStopped)
 
     def _show_picked(self) -> None:
         """Shows how many are picked, and the buttons only when there are some."""
         intPicked = len(self._setPicked)
         self.chkAll.setChecked(bool(intPicked) and intPicked == len(self._dicLines))
-        self.lblPicked.setText(f"{intPicked} picked" if intPicked else "Pick servers to do something with several at once.")
+        self.lblPicked.setText(
+            shown(f"{intPicked} picked" if intPicked else "Pick servers to do something with several at once.")
+        )
         blnFree = self.part is not None and not self.part.busy
         for btnOne in self.lstTools:
             btnOne.setVisible(bool(intPicked))
@@ -321,16 +324,16 @@ class ServersPage(Page):
         mnuMore = QMenu(self)
         for strJob in ("stop", "restart", "backup", "say") if blnRuns else ("start", "update", "backup"):
             objJob = BY_ID[strJob]
-            actJob = mnuMore.addAction(objJob.strTitle, lambda strJob=strJob: self._begin(strJob, [strId]))
+            actJob = mnuMore.addAction(shown(objJob.strTitle), lambda strJob=strJob: self._begin(strJob, [strId]))
             # A window here that is closed is opened first, and it always lets its own user do everything.
             actJob.setEnabled(blnFree and (blnClosed or objServer.may(objJob.strRight)))
         mnuMore.addSeparator()
-        mnuMore.addAction("Name and group", lambda: self._rename(strId))
-        actCopy = mnuMore.addAction("Copy its world settings", lambda: self._copy(strId))
+        mnuMore.addAction(shown("Name and group"), lambda: self._rename(strId))
+        actCopy = mnuMore.addAction(shown("Copy its world settings"), lambda: self._copy(strId))
         actCopy.setEnabled(objServer.enmReach is Reach.HERE and len(self._dicLines) > 1)
         if not objServer.blnHere:
             mnuMore.addSeparator()
-            mnuMore.addAction("End the link", lambda: self._unlink(strId))
+            mnuMore.addAction(shown("End the link"), lambda: self._unlink(strId))
         mnuMore.aboutToHide.connect(mnuMore.deleteLater)
         mnuMore.popup(wgtUnder.mapToGlobal(wgtUnder.rect().bottomLeft()))
 

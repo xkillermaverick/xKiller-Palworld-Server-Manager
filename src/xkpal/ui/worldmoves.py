@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QLineEdit
 
 from ..core import catalog
+from ..core.language import shown
 from ..core.worlds.people import HOST_ID
 from ..core.worlds.sources import Place
 from ..core.worlds.tools import Target
@@ -63,7 +64,7 @@ class BringIn(Tool):
         for txtItem in (self.txtName, self.txtPassword):
             txtItem.setFixedWidth(270)
             txtItem.setMaxLength(100)
-        self.txtPassword.setPlaceholderText("None, anybody can join")
+        self.txtPassword.setPlaceholderText(shown("None, anybody can join"))
         self.numPlayers.setRange(1, 128)
         self.numPlayers.setFixedWidth(172)
         self.pnlRules.add(Line("Name of the server", "", self.txtName))
@@ -81,7 +82,7 @@ class BringIn(Tool):
             )
         )
         self.add(self.pnlGo)
-        self.btnGo.setText("Move the world to this server")
+        self.btnGo.setText(shown("Move the world to this server"))
         self.chkRules.toggled.connect(lambda _blnOn: self._opened())
         self.wgtAccount.sigChanged.connect(self.refresh)
         self.wgtWorld.sigOpened.connect(self._fill)
@@ -93,15 +94,15 @@ class BringIn(Tool):
         if objOpened is not None:
             objHost = objOpened.objWorld.objHost
             if objHost is not None:
-                self.wgtHost.lblName.setText(f"Account of {objHost.strShown}")
-                self.wgtHost.lblHelp.setText(f"Level {objHost.intLevel}, with {objHost.intPals} Pals.")
+                self.wgtHost.lblName.setText(shown(f"Account of {objHost.strShown}"))
+                self.wgtHost.lblHelp.setText(shown(f"Level {objHost.intLevel}, with {objHost.intPals} Pals."))
                 self.wgtHost.lblHelp.show()
             self.wgtAccount.offer([])
             if objOpened.objFound.enmPlace is Place.STEAM:
                 self.wgtAccount.prefill(objOpened.objFound.strAccount)
             dicNow = self.objEngine.objWorld.raw() if self.objEngine.objWorld else {}
             for strKey, wgtField in (("ServerName", self.txtName), ("ServerPassword", self.txtPassword)):
-                wgtField.setText(str(catalog.to_python(catalog.BY_KEY[strKey], dicNow.get(strKey, '""'))))
+                wgtField.setText(shown(str(catalog.to_python(catalog.BY_KEY[strKey], dicNow.get(strKey, '""')))))
             objMost = catalog.BY_KEY["ServerPlayerMaxNum"]
             self.numPlayers.setValue(int(str(catalog.to_python(objMost, dicNow.get(objMost.strKey, "32")))))
         self._opened()
@@ -191,7 +192,7 @@ class TakeOut(Tool):
         self.pnlGo.add_row(self.btnGo, 1)
         self.pnlGo.add(label("Close Palworld first. It reads its list of worlds only when it starts.", "soft"))
         self.add(self.pnlGo)
-        self.btnGo.setText("Make the co-op world")
+        self.btnGo.setText(shown("Make the co-op world"))
         self.wgtWorld.sigOpened.connect(self._opened)
         self.tblPeople.sigPicked.connect(self.refresh)
         self.wgtTarget.sigChosen.connect(self.refresh)
@@ -259,7 +260,7 @@ class Across(Tool):
             )
         )
         self.add(self.pnlGo)
-        self.btnGo.setText("Copy the world there")
+        self.btnGo.setText(shown("Copy the world there"))
         self.wgtWorld.sigOpened.connect(self._opened)
         self.wgtTarget.sigChosen.connect(self.refresh)
         self._opened()

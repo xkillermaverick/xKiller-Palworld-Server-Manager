@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QCheckBox, QFileDialog, QGridLayout, QLineEdit, QM
 from ..core import text
 from ..core.access import BY_ID
 from ..core.events import Kind
+from ..core.language import shown
 from ..core.site.certificate import fingerprint
 from ..core.site.host import PAGES
 from ..core.site.people import SHORTEST, Member, SiteError, check_password
@@ -103,10 +104,10 @@ class OwnSite(QWidget):
         if not blnOn:
             return
         if blnOpen:
-            self.lblState.setText(f"Open at {self._address()}")
+            self.lblState.setText(shown(f"Open at {self._address()}"))
             set_role(self.lblState, "good")
         else:
-            self.lblState.setText((objSite.strProblem if objSite is not None else "") or "Opening the site.")
+            self.lblState.setText(shown((objSite.strProblem if objSite is not None else "") or "Opening the site."))
             set_role(self.lblState, "warn" if objSite is not None and objSite.strProblem else "soft")
         self._show_certificate()
         self._show_warnings()
@@ -189,8 +190,10 @@ class OwnSite(QWidget):
 
         pnlBehind = Group("Behind another program")
         wgtProxies = Lines(self.objOptions.lstProxies, "127.0.0.1", self._list("lstProxies"), "Add an address")
-        strText = "The address of a program that passes visitors on, such as Cloudflare Tunnel, Caddy or nginx. Only such a "
-        strText += "program may say who the visitor is, so blocking works for the visitor and not for the program."
+        strText = (
+            "The address of a program that passes visitors on, such as Cloudflare Tunnel, Caddy or nginx. "
+            "Only such a program may say who the visitor is, so blocking works for the visitor and not for the program."
+        )
         pnlBehind.add(Line("Passes visitors on", strText, wgtProxies, blnStacked=True))
         wgtPane.layColumn.addWidget(pnlBehind)
 
@@ -201,7 +204,7 @@ class OwnSite(QWidget):
 
     def _show_warnings(self) -> None:
         """Says what is dangerous about the choices, only when something is."""
-        self.lblEverywhere.setText(WARNINGS["everywhere"].format(port=self.objOptions.intPort))
+        self.lblEverywhere.setText(shown(WARNINGS["everywhere"].format(port=self.objOptions.intPort)))
         self.lblEverywhere.setVisible(self.objOptions.strReach == "everywhere")
         self.lblOpen.setVisible(not self.objOptions.blnSecure and self.objOptions.strReach != "here")
 
@@ -212,7 +215,7 @@ class OwnSite(QWidget):
         if objServer is not None and objServer.pthCertificate is not None and objServer.pthCertificate.is_file():
             strPrint = fingerprint(objServer.pthCertificate)
         # In two halves, because a line without a space cannot wrap.
-        self.lblPrint.setText(f"Fingerprint to compare with the browser's:\n{strPrint[:47]}\n{strPrint[48:]}")
+        self.lblPrint.setText(shown(f"Fingerprint to compare with the browser's:\n{strPrint[:47]}\n{strPrint[48:]}"))
         self.lblPrint.setVisible(bool(strPrint))
 
     def _files(self, wgtPane: Pane) -> None:
@@ -287,8 +290,8 @@ class OwnSite(QWidget):
             wgtLines = Lines(getattr(self.objOptions, strName), "203.0.113.9", self._addresses(strName), "Add an address")
             pnlLists.add(Line(strTitle, strText, wgtLines, blnStacked=True))
         txtCountries = QLineEdit(", ".join(self.objOptions.lstCountries))
-        txtCountries.setPlaceholderText("US, CA, MX")
-        txtCountries.setAccessibleName("Countries")
+        txtCountries.setPlaceholderText(shown("US, CA, MX"))
+        txtCountries.setAccessibleName(shown("Countries"))
         txtCountries.setMaxLength(300)
         txtCountries.setFixedWidth(270)
         txtCountries.editingFinished.connect(lambda: self._countries(txtCountries))
@@ -343,7 +346,7 @@ class OwnSite(QWidget):
         layGrid.setContentsMargins(EDGE[0], EDGE[1], EDGE[2], EDGE[3] + 2)
         layGrid.setVerticalSpacing(8)
         for intAt, (strPage, strTitle) in enumerate(PAGES):
-            chkPage = QCheckBox(strTitle)
+            chkPage = QCheckBox(shown(strTitle))
             chkPage.setChecked(strPage not in self.objOptions.lstHidden)
             chkPage.toggled.connect(lambda blnOn, strPage=strPage: self._page(strPage, blnOn))
             layGrid.addWidget(chkPage, intAt // 3, intAt % 3)
@@ -426,12 +429,12 @@ class Accounts(_Changing):
         cboRole = role_picker(self.frmWindow, objOne.strRole)
         cboRole.currentIndexChanged.connect(lambda _intIndex: self._give(objOne, cboRole.currentData()))
         btnMore = button("More")
-        btnMore.setAccessibleName(f"More about {objOne.strName}")
+        btnMore.setAccessibleName(shown(f"More about {objOne.strName}"))
         mnuMore = QMenu(btnMore)
-        mnuMore.addAction("New link for the password", lambda: self._again(objOne))
-        mnuMore.addAction("Let in again" if objOne.blnStopped else "Keep out for now", lambda: self._stop(objOne))
+        mnuMore.addAction(shown("New link for the password"), lambda: self._again(objOne))
+        mnuMore.addAction(shown("Let in again" if objOne.blnStopped else "Keep out for now"), lambda: self._stop(objOne))
         mnuMore.addSeparator()
-        mnuMore.addAction("Remove", lambda: self._remove(objOne))
+        mnuMore.addAction(shown("Remove"), lambda: self._remove(objOne))
         btnMore.setMenu(mnuMore)
         wgtBoth = QWidget()
         wgtBoth.setLayout(row(cboRole, btnMore))
@@ -445,14 +448,14 @@ class Accounts(_Changing):
         for strTitle, txtField in (("Name", txtName), ("Password", txtWord), ("The password again", txtAgain)):
             lblTitle = label(strTitle, "name")
             lblTitle.setBuddy(txtField)
-            txtField.setAccessibleName(strTitle)
+            txtField.setAccessibleName(shown(strTitle))
             txtField.setMaxLength(200)
             objDialog.layFields.addWidget(lblTitle)
             objDialog.layFields.addWidget(txtField)
             objDialog.layFields.addSpacing(6)
         for txtField in (txtWord, txtAgain):
             txtField.setEchoMode(QLineEdit.EchoMode.Password)
-        txtWord.setPlaceholderText(f"At least {SHORTEST} characters")
+        txtWord.setPlaceholderText(shown(f"At least {SHORTEST} characters"))
 
         def check() -> None:
             """Only closes when the account can be made."""
@@ -468,7 +471,7 @@ class Accounts(_Changing):
             if not strWrong:
                 objDialog.accept()
                 return
-            objDialog.lblProblem.setText(strWrong)
+            objDialog.lblProblem.setText(shown(strWrong))
             objDialog.lblProblem.show()
 
         objDialog.btnGo.clicked.disconnect()
@@ -489,7 +492,7 @@ class Accounts(_Changing):
         for strTitle, wgtField in (("Name", txtName), ("Permission list", cboRole)):
             lblTitle = label(strTitle, "name")
             lblTitle.setBuddy(wgtField)
-            wgtField.setAccessibleName(strTitle)
+            wgtField.setAccessibleName(shown(strTitle))
             objDialog.layFields.addWidget(lblTitle)
             objDialog.layFields.addWidget(wgtField)
             objDialog.layFields.addSpacing(6)
@@ -514,10 +517,10 @@ class Accounts(_Changing):
         )
         txtLink = QLineEdit(strLink)
         txtLink.setReadOnly(True)
-        txtLink.setAccessibleName("Link")
+        txtLink.setAccessibleName(shown("Link"))
         txtLink.setCursorPosition(0)
         objDialog.layFields.addWidget(txtLink)
-        objDialog.btnBack.setText("Close")
+        objDialog.btnBack.setText(shown("Close"))
         if objDialog.exec():
             QGuiApplication.clipboard().setText(strLink)
             self.frmWindow.say("The link was copied.", "good")
@@ -637,7 +640,9 @@ class PluginList(_Changing):
         """Asks for the file of a plug-in and adds it."""
         from pathlib import Path
 
-        strFile, _strKind = QFileDialog.getOpenFileName(self.frmWindow, "Add a plug-in", "", "Plug-ins (*.zip plugin.json)")
+        strFile, _strKind = QFileDialog.getOpenFileName(
+            self.frmWindow, shown("Add a plug-in"), "", "Plug-ins (*.zip plugin.json)"
+        )
         objHost = self.pnlSite.objHost
         if strFile and objHost is not None:
             self.objBridge.run(

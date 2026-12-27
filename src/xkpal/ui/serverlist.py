@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLineEdit, QScroll
 
 from ..core import text
 from ..core.engine import State
+from ..core.language import shown
 from ..core.linked.code import LinkError
 from ..core.linked.line import Reach
 from ..core.linked.turns import Job, Step, Turn
@@ -121,9 +122,9 @@ class Reading(QWidget):
 
     def tell(self, strValue: str, strName: str = "") -> None:
         """Shows a number. Without one its place stays empty, so the columns stay in line."""
-        self.lblValue.setText(strValue)
+        self.lblValue.setText(shown(strValue))
         if strName:
-            self.lblName.setText(strName)
+            self.lblName.setText(shown(strName))
         self.lblName.setVisible(bool(strValue))
 
 
@@ -182,7 +183,7 @@ class ServerLine(QWidget):
             strWords, strRole = strNote or STEP_WORDS[objTurn.enmStep], STEP_ROLES.get(objTurn.enmStep, "soft")
         else:
             strWords, strRole = words_of(objServer)
-        self.lblState.setText(strWords)
+        self.lblState.setText(shown(strWords))
         set_role(self.lblState, strRole)
         blnAnswers = bool(dicState.get("running")) and dicState.get("link") == "ready"
         self.dicReadings["players"].tell(f"{dicState['players']} of {dicState['most']}" if blnAnswers else "")
@@ -196,7 +197,7 @@ class ServerLine(QWidget):
         dblAt, strWhat = min(lstNext, default=(0.0, ""))
         self.dicReadings["next"].tell(text.when(dblAt) if dblAt else "", strWhat)
         for wgtControl, strWhy in ((self.chkPicked, "Pick"), (self.btnOpen, "Open"), (self.btnMore, "More about")):
-            wgtControl.setAccessibleName(f"{strWhy} {objServer.strTitle}")
+            wgtControl.setAccessibleName(shown(f"{strWhy} {objServer.strTitle}"))
         # This window is open already. Its button keeps its place, so that everything stays in line.
         self.btnOpen.setEnabled(not objServer.blnThis and (objServer.blnHere or objServer.enmReach is Reach.HERE))
 
@@ -224,7 +225,7 @@ def _field(objDialog: Ask, strTitle: str, wgtField: QWidget, strText: str = "") 
     """Adds a named field to a question."""
     lblTitle = label(strTitle, "name")
     lblTitle.setBuddy(wgtField)
-    wgtField.setAccessibleName(strTitle)
+    wgtField.setAccessibleName(shown(strTitle))
     objDialog.layFields.addWidget(lblTitle)
     objDialog.layFields.addWidget(wgtField)
     if strText:
@@ -244,7 +245,7 @@ def ask_round(wgtParent: QWidget, objJob: Job, lstNames: Sequence[str]) -> tuple
     txtMessage = QLineEdit()
     if objJob.strId == "say":
         txtMessage.setMaxLength(300)
-        txtMessage.setPlaceholderText("The server restarts in ten minutes")
+        txtMessage.setPlaceholderText(shown("The server restarts in ten minutes"))
         _field(objDialog, "Message", txtMessage)
         txtMessage.textChanged.connect(lambda strNow: objDialog.btnGo.setEnabled(bool(strNow.strip())))
         objDialog.btnGo.setEnabled(False)
@@ -252,15 +253,17 @@ def ask_round(wgtParent: QWidget, objJob: Job, lstNames: Sequence[str]) -> tuple
     cboWarn = Choice()
     if objJob.blnWarns:
         for intMinutes in WARNINGS:
-            cboWarn.addItem(f"{text.count(intMinutes, 'minute')} before" if intMinutes else "Do not warn them", intMinutes)
+            cboWarn.addItem(
+                shown(f"{text.count(intMinutes, 'minute')} before" if intMinutes else "Do not warn them"), intMinutes
+            )
         _field(objDialog, "Warn the players", cboWarn, "Only when somebody is playing.")
     cboPace, chkStop = Choice(), Switch("Stop when one goes wrong", True)
     if len(lstNames) > 1:
-        cboPace.addItem("One after the other", 1)
+        cboPace.addItem(shown("One after the other"), 1)
         for intCount in (2, 3, 5):
             if intCount < len(lstNames):
-                cboPace.addItem(f"{intCount} at a time", intCount)
-        cboPace.addItem("All at once", 0)
+                cboPace.addItem(shown(f"{intCount} at a time"), intCount)
+        cboPace.addItem(shown("All at once"), 0)
         # A message is there in a moment, so nobody has to wait for the others.
         cboPace.setCurrentIndex(cboPace.count() - 1 if objJob.strId in ("say", "save") else 0)
         strWhy = "Players can stay on the others meanwhile." if objJob.strId in ("restart", "update", "stop") else ""
@@ -287,14 +290,14 @@ def ask_name(wgtParent: QWidget, objServer: Server, lstGroups: Sequence[str]) ->
     txtName.setMaxLength(60)
     _field(objDialog, "Name", txtName, "Leave it empty to use the name from the game.")
     cboGroup, txtGroup = Choice(), QLineEdit()
-    cboGroup.addItem("None", "")
+    cboGroup.addItem(shown("None"), "")
     for strGroup in lstGroups:
-        cboGroup.addItem(strGroup, strGroup)
-    cboGroup.addItem("New group", None)
+        cboGroup.addItem(shown(strGroup), strGroup)
+    cboGroup.addItem(shown("New group"), None)
     cboGroup.setCurrentIndex(max(0, cboGroup.findData(objServer.strGroup)))
     txtGroup.setMaxLength(40)
-    txtGroup.setPlaceholderText("Name of the group")
-    txtGroup.setAccessibleName("Name of the group")
+    txtGroup.setPlaceholderText(shown("Name of the group"))
+    txtGroup.setAccessibleName(shown("Name of the group"))
     txtGroup.setVisible(cboGroup.currentData() is None)
 
     def picked() -> None:
@@ -395,7 +398,7 @@ def ask_link(frmWindow: Window, objPart: Servers) -> None:
         "Link it",
     )
     txtCode = QLineEdit()
-    txtCode.setPlaceholderText("palworld-link.")
+    txtCode.setPlaceholderText(shown("palworld-link."))
     _field(objDialog, "Code", txtCode, "It works once, for ten minutes.")
     txtCode.setFocus()
     objDialog.btnGo.setEnabled(False)
@@ -416,16 +419,16 @@ def ask_link(frmWindow: Window, objPart: Servers) -> None:
         strTyped = txtCode.text()
         objDialog.lblProblem.hide()
         objDialog.btnGo.setEnabled(False)
-        objDialog.btnGo.setText("Looking for it")
+        objDialog.btnGo.setText(shown("Looking for it"))
         frmWindow.objBridge.run(work, ended)
 
     def ended(tupSaid: tuple[str, str]) -> None:
         """Closes the question, or shows what was wrong."""
         strName, strProblem = tupSaid
         if strProblem:
-            objDialog.lblProblem.setText(strProblem)
+            objDialog.lblProblem.setText(shown(strProblem))
             objDialog.lblProblem.show()
-            objDialog.btnGo.setText("Link it")
+            objDialog.btnGo.setText(shown("Link it"))
             objDialog.btnGo.setEnabled(True)
             return
         objDialog.accept()

@@ -57,6 +57,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..core.language import shown
 from . import theme
 
 Index = QModelIndex | QPersistentModelIndex
@@ -68,7 +69,7 @@ ROUND = 12.0
 
 def label(strText: str = "", strRole: str = "", *, blnWrap: bool = True) -> QLabel:
     """Makes a text. The role decides how it looks."""
-    lblItem = QLabel(strText)
+    lblItem = QLabel(shown(strText))
     # Names and messages from elsewhere are only ever shown as text, never as a page with links and pictures.
     lblItem.setTextFormat(Qt.TextFormat.PlainText)
     if strRole:
@@ -90,7 +91,7 @@ def set_role(wgtItem: QWidget, strRole: str) -> None:
 
 def button(strText: str, fncAction: Callable[[], object] | None = None, strKind: str = "") -> QPushButton:
     """Makes a button. The kind decides how it looks."""
-    btnItem = QPushButton(strText)
+    btnItem = QPushButton(shown(strText))
     if strKind:
         btnItem.setProperty("kind", strKind)
     btnItem.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -140,7 +141,7 @@ class Switch(QAbstractButton):
         super().__init__()
         self.setCheckable(True)
         self.setChecked(blnOn)
-        self.setAccessibleName(strName)
+        self.setAccessibleName(shown(strName))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._dblPlace = 1.0 if blnOn else 0.0
@@ -228,9 +229,9 @@ class Line(QWidget):
         if wgtControl is not None:
             self.lblName.setBuddy(wgtControl)
             if not wgtControl.accessibleName():
-                wgtControl.setAccessibleName(strTitle)
+                wgtControl.setAccessibleName(shown(strTitle))
             if strText:
-                wgtControl.setAccessibleDescription(strText)
+                wgtControl.setAccessibleDescription(shown(strText))
 
 
 class Radio(QAbstractButton):
@@ -240,7 +241,7 @@ class Radio(QAbstractButton):
         """Makes a mark that can also be used from the keyboard."""
         super().__init__()
         self.setCheckable(True)
-        self.setAccessibleName(strName)
+        self.setAccessibleName(shown(strName))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
@@ -273,7 +274,7 @@ class Option(QWidget):
         """Puts the parts on one line."""
         super().__init__()
         self.chkMark = Radio(strTitle)
-        self.chkMark.setAccessibleDescription(strText)
+        self.chkMark.setAccessibleDescription(shown(strText))
         self.chkMark.clicked.connect(lambda: fncPicked())
         layWords = QVBoxLayout()
         layWords.setSpacing(1)
@@ -294,7 +295,7 @@ class Option(QWidget):
 
     def tell(self, strWord: str, strRole: str = "soft") -> None:
         """Shows a word about the choice, for example that it is in use."""
-        self.lblWord.setText(strWord)
+        self.lblWord.setText(shown(strWord))
         set_role(self.lblWord, strRole)
 
     def mouseReleaseEvent(self, evtQt: QMouseEvent) -> None:
@@ -342,8 +343,8 @@ class Door(QAbstractButton):
     def __init__(self, strIcon: str, strShade: str, strTitle: str, strText: str, fncOpen: Callable[[], object]) -> None:
         """Puts the parts on one line. The whole line can be pressed."""
         super().__init__()
-        self.setAccessibleName(strTitle)
-        self.setAccessibleDescription(strText)
+        self.setAccessibleName(shown(strTitle))
+        self.setAccessibleDescription(shown(strText))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         layWords = QVBoxLayout()
@@ -369,8 +370,8 @@ class Door(QAbstractButton):
 
     def tell(self, strText: str) -> None:
         """Changes the explanation, for example to say how something is now."""
-        self.lblHelp.setText(strText)
-        self.setAccessibleDescription(strText)
+        self.lblHelp.setText(shown(strText))
+        self.setAccessibleDescription(shown(strText))
 
     def sizeHint(self) -> QSize:
         """As large as what is in it."""
@@ -544,12 +545,12 @@ class Banner(QWidget):
 
     def show_for(self, strText: str, *tupActions: tuple[str, Callable[[], object]]) -> None:
         """Shows a message with the buttons that belong to it."""
-        self.lblWords.setText(strText)
+        self.lblWords.setText(shown(strText))
         self._lstActions = [fncAction for _, fncAction in tupActions]
         for btnItem, fncChoice in zip((self.btnFirst, self.btnSecond), (*tupActions, None, None), strict=False):
             btnItem.setVisible(fncChoice is not None)
             if fncChoice is not None:
-                btnItem.setText(fncChoice[0])
+                btnItem.setText(shown(fncChoice[0]))
         self.show()
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
@@ -598,7 +599,7 @@ class Page(QScrollArea):
 
     def set_text(self, strText: str) -> None:
         """Changes the sentence under the title."""
-        self.lblText.setText(strText)
+        self.lblText.setText(shown(strText))
         self.lblText.setVisible(bool(strText))
 
     def add(self, wgtItem: QWidget) -> QWidget:
@@ -622,7 +623,7 @@ class Page(QScrollArea):
     def show_detail(self, strName: str) -> None:
         """A search result was chosen, so bring that part of the page into view."""
         for wgtLine in self.findChildren(Line):
-            if wgtLine.lblName.text() == strName and wgtLine.isVisibleTo(self):
+            if wgtLine.lblName.text() == shown(strName) and wgtLine.isVisibleTo(self):
                 self.widget().layout().activate()
                 self.verticalScrollBar().setValue(max(0, wgtLine.mapTo(self.widget(), wgtLine.rect().topLeft()).y() - 40))
                 if wgtLine.wgtControl is not None:
@@ -726,7 +727,7 @@ class SaveBar(QWidget):
 
     def show_for(self, strText: str) -> None:
         """Shows the bar with these words, or hides it when there are none."""
-        self.lblWords.setText(strText)
+        self.lblWords.setText(shown(strText))
         self.setVisible(bool(strText))
         self._frmPage.setViewportMargins(0, 0, 0, self.HEIGHT + self.GAP * 2 if strText else 0)
         self._fit()
@@ -822,7 +823,7 @@ class Nav(QListWidget):
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setStyleSheet("QListWidget { background: transparent; border: none; }")
-        self.setAccessibleName("Pages")
+        self.setAccessibleName(shown("Pages"))
         self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         QScroller.grabGesture(self.viewport(), QScroller.ScrollerGestureType.TouchGesture)
         self.currentItemChanged.connect(self._changed)
@@ -832,11 +833,11 @@ class Nav(QListWidget):
         self.blockSignals(True)
         self.clear()
         for tupEntry in lstEntries:
-            objItem = QListWidgetItem(tupEntry[1] if tupEntry else "")
+            objItem = QListWidgetItem(shown(tupEntry[1] if tupEntry else ""))
             if tupEntry:
                 objItem.setData(Qt.ItemDataRole.UserRole, tupEntry[0])
                 for intRole, strValue in zip((ICON, SHADE, NOTE), tupEntry[2:], strict=False):
-                    objItem.setData(intRole, strValue)
+                    objItem.setData(intRole, shown(strValue) if intRole == NOTE else strValue)
             else:
                 objItem.setFlags(Qt.ItemFlag.NoItemFlags)
             self.addItem(objItem)
@@ -887,8 +888,8 @@ class Tabs(QWidget):
 
     def rename(self, intIndex: int, strName: str) -> None:
         """Gives a tab another name."""
-        if self._lstButtons[intIndex].text() != strName:
-            self._lstButtons[intIndex].setText(strName)
+        if self._lstButtons[intIndex].text() != shown(strName):
+            self._lstButtons[intIndex].setText(shown(strName))
             self._lstButtons[intIndex].updateGeometry()
 
     @property
@@ -911,7 +912,7 @@ class Tab(QAbstractButton):
     def __init__(self, strName: str) -> None:
         """Makes a tab that can also be used from the keyboard."""
         super().__init__()
-        self.setText(strName)
+        self.setText(shown(strName))
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -979,7 +980,7 @@ class Rows(QAbstractTableModel):
             return None
         _, fncText, fncOrder = self._lstColumns[objIndex.column()]
         if intRole == Qt.ItemDataRole.DisplayRole:
-            return str(fncText(self.lstItems[objIndex.row()]))
+            return shown(str(fncText(self.lstItems[objIndex.row()])))
         if intRole == Qt.ItemDataRole.UserRole:
             return (fncOrder or fncText)(self.lstItems[objIndex.row()])
         return None
@@ -987,7 +988,7 @@ class Rows(QAbstractTableModel):
     def headerData(self, intSection: int, objWay: Qt.Orientation, intRole: int = Qt.ItemDataRole.DisplayRole) -> Any:
         """Qt asks for the name of a column."""
         if objWay == Qt.Orientation.Horizontal and intRole == Qt.ItemDataRole.DisplayRole:
-            return self._lstColumns[intSection][0]
+            return shown(self._lstColumns[intSection][0])
         if objWay == Qt.Orientation.Horizontal and intRole == Qt.ItemDataRole.TextAlignmentRole:
             return Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         return None
@@ -1020,7 +1021,7 @@ class Table(QWidget):
         self.objSorted.setFilterKeyColumn(-1)
         self.tblView = QTableView()
         self.tblView.setModel(self.objSorted)
-        self.tblView.setAccessibleName(strName)
+        self.tblView.setAccessibleName(shown(strName))
         self.tblView.setSortingEnabled(True)
         self.tblView.horizontalHeader().setSortIndicatorClearable(True)
         self.tblView.sortByColumn(-1, Qt.SortOrder.AscendingOrder)
@@ -1104,7 +1105,7 @@ class Empty(QWidget):
 
     def setText(self, strText: str) -> None:
         """Shows another sentence."""
-        self._lblWords.setText(strText)
+        self._lblWords.setText(shown(strText))
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
         """Paints the card, unless this is already inside one."""
@@ -1148,8 +1149,8 @@ class Search(QLineEdit):
     def __init__(self, strHint: str) -> None:
         """Starts an empty search field."""
         super().__init__()
-        self.setPlaceholderText(strHint)
-        self.setAccessibleName(strHint)
+        self.setPlaceholderText(shown(strHint))
+        self.setAccessibleName(shown(strHint))
         self.setClearButtonEnabled(True)
 
     def keyPressEvent(self, evtQt: QKeyEvent) -> None:
@@ -1166,7 +1167,7 @@ class Ask(QDialog):
     def __init__(self, wgtParent: QWidget, strTitle: str, strText: str, strAction: str, *, blnDanger: bool = False) -> None:
         """Prepares a question with two buttons. The safe one is chosen when it is dangerous."""
         super().__init__(wgtParent)
-        self.setWindowTitle(strTitle)
+        self.setWindowTitle(shown(strTitle))
         self.setMinimumWidth(460)
         self.layBody = QVBoxLayout(self)
         self.layBody.setContentsMargins(26, 22, 26, 20)
@@ -1222,8 +1223,8 @@ class Ask(QDialog):
         """Ask for one line of text. None means the user backed out."""
         objDialog = cls(wgtParent, strTitle, strText, strAction, **varMore)
         txtField = QLineEdit(strStart)
-        txtField.setPlaceholderText(strHint)
-        txtField.setAccessibleName(strTitle)
+        txtField.setPlaceholderText(shown(strHint))
+        txtField.setAccessibleName(shown(strTitle))
         txtField.setMaxLength(300)
         objDialog.layFields.addWidget(txtField)
         txtField.setFocus()
@@ -1246,7 +1247,7 @@ class Chart(QWidget):
         self.setMinimumWidth(150)
         self.setMouseTracking(True)
         self._dblMouse: float | None = None
-        self.setAccessibleName(strTitle)
+        self.setAccessibleName(shown(strTitle))
 
     def show_values(
         self, lstPoints: Sequence[tuple[float, float]], strReading: str, dblTop: float, fncDescribe: Callable[[float], str]
@@ -1258,7 +1259,7 @@ class Chart(QWidget):
         if lstPoints and self._lstPoints[-1] != lstPoints[-1]:
             self._lstPoints.append(lstPoints[-1])
         self._strReading, self._dblTop, self._fncDescribe = strReading, max(dblTop, 1e-6), fncDescribe
-        self.setAccessibleDescription(strReading)
+        self.setAccessibleDescription(shown(strReading))
         self.update()
 
     def mouseMoveEvent(self, evtQt: Any) -> None:
@@ -1341,8 +1342,8 @@ class Chart(QWidget):
             from ..core.text import clock
 
             strHeading = clock(datetime.fromtimestamp(dblMoment))
-        pntCanvas.drawText(QRectF(dblLeft, 13, intWide - dblLeft - 10, 22), Qt.AlignmentFlag.AlignVCenter, strHeading)
-        strBig, _, strSmall = strReading.partition(" ")
+        pntCanvas.drawText(QRectF(dblLeft, 13, intWide - dblLeft - 10, 22), Qt.AlignmentFlag.AlignVCenter, shown(strHeading))
+        strBig, _, strSmall = shown(strReading).partition(" ")
         fntText = theme.display_font(26)
         pntCanvas.setFont(fntText)
         pntCanvas.setPen(theme.color("text"))

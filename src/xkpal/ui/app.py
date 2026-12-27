@@ -18,12 +18,14 @@ from .. import APP_ID, APP_NAME, __version__
 from ..core import administrator, autostart, desktop, pieces, power, unpack
 from ..core.engine import Engine
 from ..core.files import read_json
+from ..core.language import shown
 from ..core.layout import LINUX
 from ..core.logs import set_up_logging
 from ..core.paths import AppPaths, clean_profile
 from ..core.service.deputy import Deputy, alive
 from ..core.service.turn import Turn
 from . import logo, theme
+from .languages import speak
 from .takeover import take_over
 
 logApp = logging.getLogger(__name__)
@@ -128,7 +130,9 @@ def run(objOptions: argparse.Namespace) -> int:
     try:
         objPaths.ensure()
     except OSError as excError:
-        QMessageBox.critical(None, APP_NAME, f"The app cannot write to its own folder.\n\n{objPaths.pthRoot}\n{excError}")
+        QMessageBox.critical(
+            None, APP_NAME, shown(f"The app cannot write to its own folder.\n\n{objPaths.pthRoot}\n{excError}")
+        )
         return 1
 
     show_logo(objApp, objPaths)
@@ -150,7 +154,9 @@ def run(objOptions: argparse.Namespace) -> int:
                 return 0
         else:
             QMessageBox.warning(
-                None, APP_NAME, "The app is already open, but it is not answering. End it first, then try again."
+                None,
+                APP_NAME,
+                shown("The app is already open, but it is not answering. End it first, then try again."),
             )
             return 1
 
@@ -163,6 +169,7 @@ def run(objOptions: argparse.Namespace) -> int:
     theme.load_fonts()
     objApp.setStyle("Fusion")
     objChosen = objEngine.settings.objInterface
+    speak(objChosen, objPaths)
     theme.apply(objApp, objChosen.strTheme, objChosen.strAccent, objChosen.strTouch == "on")
 
     from .window import Window

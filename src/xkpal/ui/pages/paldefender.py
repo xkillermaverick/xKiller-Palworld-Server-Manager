@@ -12,6 +12,7 @@ from ...core import duties, guardlist
 from ...core.addons import PALDEFENDER
 from ...core.catalog import Setting
 from ...core.guard import GuardError
+from ...core.language import shown
 from ..settings_page import SettingsPage
 from ..widgets import Ask, Banner, Group, Line, Switch, button, label
 
@@ -73,7 +74,7 @@ class PalDefender(SettingsPage):
         blnHere = objGuard is not None and objGuard.installed
         blnIdle = objLatest.objTask is None
         strVersion = self._version()
-        self.btnInstall.setText("Update" if blnHere else "Install")
+        self.btnInstall.setText(shown("Update" if blnHere else "Install"))
         self.btnInstall.setEnabled(blnIdle and objGuard is not None)
         self.btnRemove.setVisible(bool(strVersion))
         self.btnRemove.setEnabled(blnIdle)

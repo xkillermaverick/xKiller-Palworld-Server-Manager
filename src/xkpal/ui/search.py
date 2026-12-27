@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from ..core import catalog, guardlist
 from ..core.features import FEATURES
+from ..core.language import shown
 
 if TYPE_CHECKING:
     from .pages import Entry
@@ -75,8 +76,9 @@ def find(
     dicEntries = {objPage.strId: objPage for objPage in lstPages}
 
     def fits(strText: str) -> bool:
-        """Says if every typed word is in the text."""
-        return all(strWord in strText.lower() for strWord in lstWords)
+        """Says if every typed word is in the text, in English or in the language of the window."""
+        strBoth = f"{strText}\n{shown(strText)}".lower()
+        return all(strWord in strBoth for strWord in lstWords)
 
     dicFound: dict[str, tuple[str, str, str, str, str]] = {}
 
@@ -89,14 +91,14 @@ def find(
             add(objPage.strId, objPage.strTitle, objPage, "Page")
     for objFeature in FEATURES:
         objPage = dicEntries.get(HOMES.get(objFeature.strId, "automation"))
-        if objPage is not None and fits(f"{objFeature.strTitle} {objFeature.strHelp}"):
+        if objPage is not None and fits(f"{objFeature.strTitle}\n{objFeature.strHelp}"):
             add(f"{objPage.strId}:{objFeature.strTitle}", objFeature.strTitle, objPage, objPage.strTitle)
     for objPage in lstPages:
-        if fits(f"{objPage.strTitle} {ALSO.get(objPage.strId, '')}"):
+        if fits(f"{objPage.strTitle}\n{ALSO.get(objPage.strId, '')}"):
             add(objPage.strId, objPage.strTitle, objPage, "Page")
     for strTarget, strWords in PARTS.items():
         strPage, _, strTab = strTarget.partition(":")
-        if strPage in dicEntries and fits(f"{strTab} {strWords}"):
+        if strPage in dicEntries and fits(f"{strTab}\n{strWords}"):
             add(strTarget, strTab, dicEntries[strPage], dicEntries[strPage].strTitle)
     lstLists = [("world", "World setting", catalog.SETTINGS)] if blnWorld else []
     lstLists += [("paldefender", "PalDefender", guardlist.SETTINGS)] if blnGuard else []
@@ -104,7 +106,7 @@ def find(
         for strPage, strNote, lstSettings in lstLists:
             for objSetting in lstSettings if strPage in dicEntries else ():
                 if fits(
-                    objSetting.strLabel if blnNamed else f"{objSetting.strLabel} {objSetting.strHelp} {objSetting.strKey}"
+                    objSetting.strLabel if blnNamed else f"{objSetting.strLabel}\n{objSetting.strHelp}\n{objSetting.strKey}"
                 ):
                     add(f"{strPage}:{objSetting.strLabel}", objSetting.strLabel, dicEntries[strPage], strNote)
     return list(dicFound.values())[:MOST]

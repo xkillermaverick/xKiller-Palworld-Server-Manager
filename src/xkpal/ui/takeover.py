@@ -10,6 +10,7 @@ from ..core.paths import AppPaths
 from ..core.service.turn import Turn
 from ..core.settings import SettingsStore
 from . import theme
+from .languages import speak
 from .widgets import button, label
 
 # Usually it takes a second. Only when it takes longer, a window says why.
@@ -47,6 +48,7 @@ def take_over(objTurn: Turn, objPaths: AppPaths) -> bool:
     if isinstance(objApp, QApplication):
         theme.load_fonts()
         objApp.setStyle("Fusion")
+        speak(objChosen, objPaths)
         theme.apply(objApp, objChosen.strTheme, objChosen.strAccent, objChosen.strTouch == "on")
     frmWait, objLoop = TakeOver(), QEventLoop()
     frmWait.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)

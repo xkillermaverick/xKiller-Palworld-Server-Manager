@@ -8,6 +8,7 @@ from PySide6.QtGui import QGuiApplication
 
 from ...core import text
 from ...core.engine import Link
+from ...core.language import shown
 from ..forms import Choice, FeatureForm
 from ..widgets import Ask, Page, Pane, Panes, Picked, Table, Tabs, button, label
 
@@ -154,11 +155,11 @@ class Players(Page):
             case 0:
                 self.tblOnline.fill(lstPlayers)
                 if objNow.enmLink is Link.READY:
-                    self.tblOnline.wgtEmpty.setText("Nobody is playing.")
+                    self.tblOnline.wgtEmpty.setText(shown("Nobody is playing."))
                 elif objNow.running:
-                    self.tblOnline.wgtEmpty.setText("The server is not answering yet.")
+                    self.tblOnline.wgtEmpty.setText(shown("The server is not answering yet."))
                 else:
-                    self.tblOnline.wgtEmpty.setText("The server is not running.")
+                    self.tblOnline.wgtEmpty.setText(shown("The server is not running."))
             case 1:
                 self.tblGuests.fill(
                     sorted(self.objEngine.settings.objGuests.dicAllowed.items(), key=lambda varItem: varItem[1].lower())
@@ -213,18 +214,18 @@ class Players(Page):
             self.frmWindow, strTitle, "They are removed and cannot join while the ban lasts.", "Ban", blnDanger=True
         )
         txtWho = QLineEdit(strUserId)
-        txtWho.setPlaceholderText("steam_76561198000000000")
-        txtWho.setAccessibleName("Player ID")
+        txtWho.setPlaceholderText(shown("steam_76561198000000000"))
+        txtWho.setAccessibleName(shown("Player ID"))
         if not strUserId:
             frmDialog.layFields.addWidget(label("Player ID", "name"))
             frmDialog.layFields.addWidget(txtWho)
         cboLength = Choice()
-        cboLength.setAccessibleName("How long")
+        cboLength.setAccessibleName(shown("How long"))
         for intHours, strWords in LENGTHS:
-            cboLength.addItem(strWords, intHours)
+            cboLength.addItem(shown(strWords), intHours)
         txtReason = QLineEdit()
         txtReason.setMaxLength(200)
-        txtReason.setAccessibleName("Reason")
+        txtReason.setAccessibleName(shown("Reason"))
         for strWords, wgtField in (("How long", cboLength), ("Reason, shown to them", txtReason)):
             frmDialog.layFields.addWidget(label(strWords, "name"))
             frmDialog.layFields.addWidget(wgtField)

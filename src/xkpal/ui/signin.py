@@ -13,6 +13,7 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication, QPainter, QPaintEve
 from PySide6.QtWidgets import QLineEdit, QVBoxLayout, QWidget
 
 from .. import services
+from ..core.language import shown
 from . import theme
 from .widgets import Card, button, label, row
 
@@ -39,7 +40,7 @@ class CodeView(QWidget):
     def show_code(self, strCode: str) -> None:
         """Shows another code. It is read out sign by sign."""
         self._strCode = strCode
-        self.setAccessibleName(f"Pair code {' '.join(strCode)}")
+        self.setAccessibleName(shown(f"Pair code {' '.join(strCode)}"))
         self.updateGeometry()
         self.update()
 
@@ -70,7 +71,7 @@ class CodeView(QWidget):
                 pntCanvas.setBrush(theme.color("field"))
                 pntCanvas.drawRoundedRect(recTile, 9, 9)
                 pntCanvas.setPen(theme.color("text"))
-                pntCanvas.drawText(recTile, Qt.AlignmentFlag.AlignCenter, strSign)
+                pntCanvas.drawText(recTile, Qt.AlignmentFlag.AlignCenter, shown(strSign))
             intLeft += self._step(strSign)
 
 
@@ -92,8 +93,8 @@ class KeyEntry(QWidget):
         layField.setContentsMargins(0, 0, 0, 0)
         layField.setSpacing(8)
         self.txtKey = QLineEdit()
-        self.txtKey.setPlaceholderText("Product key")
-        self.txtKey.setAccessibleName("Product key")
+        self.txtKey.setPlaceholderText(shown("Product key"))
+        self.txtKey.setAccessibleName(shown("Product key"))
         self.txtKey.setMaxLength(80)
         self.txtKey.setMaximumWidth(460)
         self.btnGo = button("Activate", self._use)
@@ -211,8 +212,8 @@ class SignInPanel(Card):
         self.btnSign.setEnabled(False)
         self.btnOther.setEnabled(False)
         strPlace = f"Go to {services.PAIR_WORDS} on any device and type this code."
-        self.lblWhere.setText(f"Or go to {services.PAIR_WORDS} and type this code." if blnHere else strPlace)
-        self.btnOpen.setText("Open the page again" if blnHere else "Open the page here")
+        self.lblWhere.setText(shown(f"Or go to {services.PAIR_WORDS} and type this code." if blnHere else strPlace))
+        self.btnOpen.setText(shown("Open the page again" if blnHere else "Open the page here"))
 
         def ready(varCode: Any) -> None:
             """The website is waiting, so its page can be opened."""

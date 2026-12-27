@@ -11,6 +11,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QLineEdit, QVBoxLayout, QWidget
 
 from ..core import saves, text
+from ..core.language import shown
 from ..core.worlds.links import known_accounts
 from ..core.worlds.people import Someone
 from ..core.worlds.sources import Found, Place, from_path
@@ -131,8 +132,8 @@ class Done(Card):
 
     def show_outcome(self, objOutcome: Outcome) -> None:
         """Shows the result of a job."""
-        self.lblTitle.setText(objOutcome.strTitle)
-        self.lblText.setText("\n".join(objOutcome.lstText))
+        self.lblTitle.setText(shown(objOutcome.strTitle))
+        self.lblText.setText(shown("\n".join(objOutcome.lstText)))
         self._pthPlace = objOutcome.pthWorld
         self.btnFolder.setVisible(self._pthPlace is not None)
         self.show()
@@ -206,12 +207,12 @@ class WorldStep(Section):
 
     def _folder(self) -> None:
         """Lets the user choose a folder."""
-        if strPath := QFileDialog.getExistingDirectory(self.window(), "Choose the folder with Level.sav in it"):
+        if strPath := QFileDialog.getExistingDirectory(self.window(), shown("Choose the folder with Level.sav in it")):
             self.use(Path(strPath))
 
     def _zip(self) -> None:
         """Lets the user choose a zip."""
-        strPath, _ = QFileDialog.getOpenFileName(self.window(), "Choose a zip with a world in it", "", "Zip (*.zip)")
+        strPath, _ = QFileDialog.getOpenFileName(self.window(), shown("Choose a zip with a world in it"), "", "Zip (*.zip)")
         if strPath:
             self.use(Path(strPath))
 
@@ -234,13 +235,13 @@ class WorldStep(Section):
             return
         self._blnOpening = True
         self.btnOpen.setEnabled(False)
-        self.btnOpen.setText("Reading it")
+        self.btnOpen.setText(shown("Reading it"))
 
         def ended() -> None:
             """The button works again."""
             self._blnOpening = False
             self.btnOpen.setEnabled(True)
-            self.btnOpen.setText("Use this world")
+            self.btnOpen.setText(shown("Use this world"))
 
         self._wgtTool.objBridge.run(lambda: self._wgtTool.objEngine.objWorlds.open(objFound), self._opened, fncEnded=ended)
 
@@ -250,7 +251,7 @@ class WorldStep(Section):
         objWorld = objOpened.objWorld
         lstFacts = [objOpened.objFound.strShown, f"day {objWorld.intDay}" if objWorld.intDay else ""]
         lstFacts += [text.count(len(objWorld.lstPeople), "player"), text.count(objWorld.intPals, "Pal")]
-        self.lblSummary.setText(", ".join(filter(None, lstFacts)))
+        self.lblSummary.setText(shown(", ".join(filter(None, lstFacts))))
         self.lblSummary.show()
         self.sigOpened.emit()
 
@@ -289,11 +290,11 @@ class AccountField(QWidget):
         """Starts empty. The list holds the players who joined while the app watched."""
         super().__init__()
         self.txtId = QLineEdit()
-        self.txtId.setPlaceholderText("Steam ID, or a link to the Steam profile")
-        self.txtId.setAccessibleName(strName)
+        self.txtId.setPlaceholderText(shown("Steam ID, or a link to the Steam profile"))
+        self.txtId.setAccessibleName(shown(strName))
         self.txtId.setMaxLength(200)
         self.cboKnown = Choice()
-        self.cboKnown.setAccessibleName(f"{strName}, from the players who joined before")
+        self.cboKnown.setAccessibleName(shown(f"{strName}, from the players who joined before"))
         self._wgtTool = wgtTool
         self.lblSaid = label("", "soft")
         layMain = QVBoxLayout(self)
@@ -313,9 +314,9 @@ class AccountField(QWidget):
             dicShown.setdefault(objOne.strId, f"{objOne.strName}, joined this server before")
         self.cboKnown.blockSignals(True)
         self.cboKnown.clear()
-        self.cboKnown.addItem("Or choose a player you know", "")
+        self.cboKnown.addItem(shown("Or choose a player you know"), "")
         for strId, strShown in dicShown.items():
-            self.cboKnown.addItem(strShown, strId)
+            self.cboKnown.addItem(shown(strShown), strId)
         self.cboKnown.blockSignals(False)
         self.cboKnown.setVisible(bool(dicShown))
 
@@ -338,13 +339,15 @@ class AccountField(QWidget):
         """Says what was understood."""
         strTyped = self.txtId.text().strip()
         if self.strId:
-            self.lblSaid.setText(f"The player's file is {self.strId[:8]}.")
+            self.lblSaid.setText(shown(f"The player's file is {self.strId[:8]}."))
         elif strTyped:
-            self.lblSaid.setText("This is not a Steam ID. It has 17 digits and starts with 7656119.")
+            self.lblSaid.setText(shown("This is not a Steam ID. It has 17 digits and starts with 7656119."))
         else:
             self.lblSaid.setText(
-                "A player from the Xbox app or a PlayStation has no Steam ID. They join the server once, "
-                "and are in the list then."
+                shown(
+                    "A player from the Xbox app or a PlayStation has no Steam ID. They join the server once, "
+                    "and are in the list then."
+                )
             )
         self.sigChanged.emit()
 
@@ -397,7 +400,7 @@ class TargetStep(Group):
     def _pick(self, objTarget: Target | None) -> None:
         """Uses this place. For a folder, asks which one."""
         if objTarget is None:
-            strPath = QFileDialog.getExistingDirectory(self.window(), "Choose where the world goes")
+            strPath = QFileDialog.getExistingDirectory(self.window(), shown("Choose where the world goes"))
             if strPath:
                 self.objTarget = Target(Place.FOLDER, Path(strPath))
         else:

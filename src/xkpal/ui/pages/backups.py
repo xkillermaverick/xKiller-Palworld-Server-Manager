@@ -10,6 +10,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog
 
 from ...core import addons, backup, saves, text
+from ...core.language import shown
 from ..forms import Form
 from ..widgets import Ask, Card, Page, Picked, Section, Table, button, label
 
@@ -71,7 +72,7 @@ class Backups(Page):
             objOptions.strCopyTo,
             self._copy_to,
         )
-        self.txtSecond.setPlaceholderText("Not used")
+        self.txtSecond.setPlaceholderText(shown("Not used"))
         self.btnForget = button("Stop making a second copy", lambda: self._copy_to(""))
         pnlPlaces.add_row(self.btnForget, 1)
         self.add(pnlPlaces)
@@ -132,10 +133,16 @@ class Backups(Page):
         self.btnMake.setEnabled(blnIdle and objEngine.objLayout is not None)
         blnReady = bool(objEngine.objAddons.version(addons.SAVE_TOOLS, objEngine.objLayout))
         self.btnEdit.setText(
-            "Stop the server and edit" if objNow.running else "Open the editor" if blnReady else "Install PalworldSaveTools"
+            shown(
+                "Stop the server and edit"
+                if objNow.running
+                else "Open the editor"
+                if blnReady
+                else "Install PalworldSaveTools"
+            )
         )
         if objNow.running and not blnReady:
-            self.btnEdit.setText("Install PalworldSaveTools")
+            self.btnEdit.setText(shown("Install PalworldSaveTools"))
         self.btnEdit.setEnabled(blnIdle and objEngine.objLayout is not None)
         self.btnForget.parentWidget().setVisible(bool(objEngine.settings.objBackup.strCopyTo))
         self._picked()
@@ -155,14 +162,16 @@ class Backups(Page):
         self.tblList.fill(lstMade)
         self.tblWorlds.fill(lstWorlds)
         self.lblTotal.setText(
-            f"{text.count(len(lstMade), 'backup')}, {text.size(sum(varItem.intSize for varItem in lstMade))} in total"
-            if lstMade
-            else ""
+            shown(
+                f"{text.count(len(lstMade), 'backup')}, {text.size(sum(varItem.intSize for varItem in lstMade))} in total"
+                if lstMade
+                else ""
+            )
         )
         self.lblTotal.setVisible(bool(lstMade))
         objActive = next((objWorld for objWorld in lstWorlds if objWorld.blnActive), None)
         self.lblWhere.setText(
-            f"When the editor asks for a file, choose {objActive.pthFolder / 'Level.sav'}" if objActive else ""
+            shown(f"When the editor asks for a file, choose {objActive.pthFolder / 'Level.sav'}" if objActive else "")
         )
         self.lblWhere.setVisible(objActive is not None)
 
@@ -243,7 +252,7 @@ class Backups(Page):
 
     def _add(self) -> None:
         """Copies a world from somewhere else and uses it."""
-        strPath = QFileDialog.getExistingDirectory(self.frmWindow, "Choose the world folder with Level.sav in it")
+        strPath = QFileDialog.getExistingDirectory(self.frmWindow, shown("Choose the world folder with Level.sav in it"))
         if strPath and Ask.sure(
             self.frmWindow,
             "Add this world and use it?",

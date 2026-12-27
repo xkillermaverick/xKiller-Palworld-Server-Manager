@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QPlainTextEdit, QVBoxLa
 
 from ... import APP_NAME, __version__
 from ...core import addons, pieces, text
+from ...core.language import shown
 from ...core.layout import LINUX
 from ...core.paths import is_finished
 from ..forms import FeatureForm, Form
@@ -42,15 +43,15 @@ class Row(QWidget):
         layWords.addWidget(self.lblState)
         layAcross.addLayout(layWords, 1)
         self.btnAct = button("", self._act)
-        self.btnAct.setAccessibleDescription(strName)
+        self.btnAct.setAccessibleDescription(shown(strName))
         layAcross.addWidget(self.btnAct)
 
     def show_for(self, strWords: str, strAction: str = "", fncAction: Callable[[], object] | None = None) -> None:
         """Shows the state, and a button only when there is something to do."""
-        self.lblState.setText(strWords)
+        self.lblState.setText(shown(strWords))
         self._fncAction = fncAction
         self.btnAct.setVisible(fncAction is not None)
-        self.btnAct.setText(strAction)
+        self.btnAct.setText(shown(strAction))
 
     def _act(self) -> None:
         """Does what the button says."""
@@ -277,7 +278,7 @@ class Updates(Page):
         lstMain = [f"{objPiece.strName} {objPiece.strHave}" for objPiece in lstPieces if objPiece.blnMain]
         intMore = len(lstPieces) - len(lstMain)
         strAll = ", ".join(lstMain) + (f", and {intMore} more that they need" if intMore else "")
-        self.wgtPieces.setToolTip("\n".join(f"{objPiece.strName} {objPiece.strHave}" for objPiece in lstPieces))
+        self.wgtPieces.setToolTip(shown("\n".join(f"{objPiece.strName} {objPiece.strHave}" for objPiece in lstPieces)))
         lstNewer = objUpdates.newer if objUpdates else []
         if objUpdates is not None and objUpdates.strBusy:
             self.wgtPieces.show_for(f"{objUpdates.strBusy}.")
@@ -313,7 +314,7 @@ class Updates(Page):
             self.frmWindow.say("Turn on at least one kind of update below first.")
             return
         self.btnCheck.setEnabled(False)
-        self.btnCheck.setText("Checking")
+        self.btnCheck.setText(shown("Checking"))
 
         def work() -> None:
             """Asks everyone, one after the other."""
@@ -323,7 +324,7 @@ class Updates(Page):
         def ended() -> None:
             """Every answer is in."""
             self.btnCheck.setEnabled(True)
-            self.btnCheck.setText("Check now")
+            self.btnCheck.setText(shown("Check now"))
             self.refresh()
 
         self.objBridge.run(work, fncEnded=ended)
@@ -400,9 +401,9 @@ class Updates(Page):
         txtNotes = QPlainTextEdit(objRelease.strNotes or "No notes were written for this version.")
         txtNotes.setReadOnly(True)
         txtNotes.setMinimumSize(520, 260)
-        txtNotes.setAccessibleName("What is new")
+        txtNotes.setAccessibleName(shown("What is new"))
         frmDialog.layFields.addWidget(txtNotes)
-        frmDialog.btnBack.setText("Not now")
+        frmDialog.btnBack.setText(shown("Not now"))
         if not frmDialog.exec():
             return
         if not blnItself:

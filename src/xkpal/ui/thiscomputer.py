@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from ..core import sizing, text
+from ..core.language import shown
 from ..core.sizing import Advice, Fit, gigabytes
 from .forms import Form
 from .widgets import EDGE, Ask, Empty, Group, Line, Pane, Panel, Tile, button, label
@@ -50,7 +51,7 @@ class Answer(QWidget):
         """Shows how much memory there is and how much is needed."""
         strIcon, strShade, strWords = _LOOKS[objFit.state]
         self.wgtTile.show_as(strIcon, strShade)
-        self.lblTitle.setText(strWords.format(text.count(intPeople, "person", "people")))
+        self.lblTitle.setText(shown(strWords.format(text.count(intPeople, "person", "people"))))
         strMore = (
             f" At most {text.count(objFit.intPeople, 'person', 'people')} would fit."
             if objFit.state == "short"
@@ -59,8 +60,10 @@ class Answer(QWidget):
             else ""
         )
         self.lblHelp.setText(
-            f"The server needs about {gigabytes(objFit.dblNeed)} of memory and up to {gigabytes(objFit.dblBusy)} at busy "
-            f"moments. There are about {gigabytes(objFit.dblRoom)} for it.{strMore}"
+            shown(
+                f"The server needs about {gigabytes(objFit.dblNeed)} of memory and up to {gigabytes(objFit.dblBusy)} at busy "
+                f"moments. There are about {gigabytes(objFit.dblRoom)} for it.{strMore}"
+            )
         )
         # A single recommendation has its own button already.
         self.btnUse.setVisible(sum(not objItem.strCare for objItem in objFit.lstAdvice) > 1)
@@ -138,17 +141,19 @@ class ThisComputer(Pane):
         if not (objFit.lstAdvice or objFit.lstNotes):
             self.pnlLines.add(Line("Your settings suit this computer", "There is nothing to change."))
         self.lblFrom.setText(
-            "The memory is worked out from what your own server used while people played."
-            if objFit.blnMeasured
-            else "These are rules of thumb from other people's servers. After ten minutes of play, your own server's numbers "
-            "take their place."
+            shown(
+                "The memory is worked out from what your own server used while people played."
+                if objFit.blnMeasured
+                else "These are rules of thumb from other people's servers. After ten minutes of play, your own server's numbers "
+                "take their place."
+            )
         )
 
     def _line(self, objItem: Advice) -> Line:
         """One recommendation with its reason and its button."""
         strDo = "Turn on" if objItem.strBest == "On" else f"Change to {objItem.strBest}"
         btnUse = button(strDo, lambda: self._use([objItem]))
-        btnUse.setAccessibleName(f"{strDo}: {objItem.strTitle}")
+        btnUse.setAccessibleName(shown(f"{strDo}: {objItem.strTitle}"))
         strWords = f"Now {objItem.strNow[:1].lower() + objItem.strNow[1:]}. {objItem.strWhy}"
         return Line(objItem.strTitle, f"{strWords} {objItem.strCare}".strip(), btnUse)
 

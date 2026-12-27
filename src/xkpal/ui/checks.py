@@ -9,6 +9,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from ..core import rights, text
+from ..core.language import shown
 from ..core.layout import LINUX, WINDOWS
 from ..core.rightsfix import can_ask, owner_command, typed
 from .forms import Choice
@@ -46,12 +47,12 @@ class Verdict(QWidget):
         self.btnFix.setVisible((intWrong if intFixable is None else intFixable) > 1)
         if intWrong:
             self.wgtTile.show_as("circle-alert", "orange")
-            self.lblTitle.setText(f"{text.count(intWrong, 'thing')} to fix")
-            self.lblHelp.setText(self._strFixed)
+            self.lblTitle.setText(shown(f"{text.count(intWrong, 'thing')} to fix"))
+            self.lblHelp.setText(shown(self._strFixed))
         else:
             self.wgtTile.show_as("circle-check", "green")
-            self.lblTitle.setText(self._strGood)
-            self.lblHelp.setText("There are suggestions below." if intAdvice else "There is nothing to fix.")
+            self.lblTitle.setText(shown(self._strGood))
+            self.lblHelp.setText(shown("There are suggestions below." if intAdvice else "There is nothing to fix."))
 
 
 class FileCheck(Group):
@@ -107,7 +108,7 @@ class FileCheck(Group):
             btnGo = None
             if objItem.fixable:
                 btnGo = button("Show and fix", lambda objItem=objItem: self._fix([objItem]))
-                btnGo.setAccessibleName(f"Show and fix: {objItem.strTitle}")
+                btnGo.setAccessibleName(shown(f"Show and fix: {objItem.strTitle}"))
             wgtLine = Line(objItem.strTitle, objItem.strText, btnGo)
             # Folder names and commands are there to be copied.
             wgtLine.lblHelp.setTextInteractionFlags(wgtLine.lblHelp.textInteractionFlags().TextSelectableByMouse)
@@ -124,14 +125,14 @@ class FileCheck(Group):
         # A group that you left stays in the list, so that sharing with it can be ended.
         lstGroups = sorted({*rights.groups(), strGroup} - {""})
         self.cboGroup.clear()
-        self.cboGroup.addItem("Nobody else", "")
+        self.cboGroup.addItem(shown("Nobody else"), "")
         for strName in lstGroups:
-            self.cboGroup.addItem(strName, strName)
+            self.cboGroup.addItem(shown(strName), strName)
         self.cboGroup.setCurrentIndex(self.cboGroup.findData(strGroup))
         self.wgtShare.setVisible(LINUX and bool(lstGroups) and self.objEngine.objLayout is not None)
         strLast = self.objEngine.objFiles.last()
         self.wgtUndo.setVisible(bool(strLast))
-        self.wgtUndo.lblHelp.setText(f"{strLast}. Undo puts back how it was.")
+        self.wgtUndo.lblHelp.setText(shown(f"{strLast}. Undo puts back how it was."))
         self.wgtUndo.lblHelp.setVisible(True)
 
     def _fix_all(self) -> None:
@@ -153,7 +154,7 @@ class FileCheck(Group):
                     Line(text.count(len(objItem.tupForeign), "file"), f"They become yours. {strHow}: {strCommand}")
                 )
                 if not can_ask() and len(lstFindings) == 1:
-                    objDialog.btnGo.setText("Copy the command")
+                    objDialog.btnGo.setText(shown("Copy the command"))
             for pthFile in objItem.tupHeld:
                 pnlChanges.add(Line(pthFile.name, "macOS no longer holds it back."))
         objDialog.layFields.addWidget(pnlChanges)

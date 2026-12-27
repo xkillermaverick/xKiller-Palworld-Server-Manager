@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QWidget
 
 from ..core import saves, text, versionlist, versions
 from ..core.backup import Backup
+from ..core.language import shown
 from ..core.steamcmd import SteamError, tidy_account
 from .forms import Choice, Form
 from .widgets import Ask, Group, Line, Pane, button, label
@@ -77,7 +78,7 @@ class OlderVersions(Pane):
         )
         self.pnlSteam.add(Line("Sign in", "Needed once on this computer.", button("Open Steam's sign-in", self._sign_in)))
         self.cboOlder = Choice()
-        self.cboOlder.setAccessibleName("Version")
+        self.cboOlder.setAccessibleName(shown("Version"))
         self.cboOlder.setMinimumWidth(270)
         self.pnlSteam.add(Line("Version", "Yours is not in the list? Type its number from Steam.", self.cboOlder))
         btnList = button("See all numbers", self._open_list, "link")
@@ -116,7 +117,7 @@ class OlderVersions(Pane):
             self._blnListed = objLayout.blnWindows
             self.cboOlder.clear()
             for strName, strManifest in versionlist.older(objLayout.blnWindows).items():
-                self.cboOlder.addItem(strName[0].upper() + strName[1:], strManifest)
+                self.cboOlder.addItem(shown(strName[0].upper() + strName[1:]), strManifest)
 
     def _show_now(self) -> None:
         """Says which version is in use and which one the world was played with."""
@@ -126,7 +127,7 @@ class OlderVersions(Pane):
         self.chkStay.setChecked(objEngine.settings.objServerUpdate.blnStay)
         self.chkStay.blockSignals(blnBefore)
         if objEngine.objLayout is None or not objEngine.objLayout.installed:
-            self.wgtNow.lblName.setText("There is no server on this computer yet")
+            self.wgtNow.lblName.setText(shown("There is no server on this computer yet"))
             self.wgtNow.lblHelp.hide()
             return
         objVersion = objEngine.objVersions.know(versions.identify(objEngine.objLayout))
@@ -136,8 +137,10 @@ class OlderVersions(Pane):
             lstWords.append(f"The world was last played with version {strWorld}.")
         if not objEngine.can_keep_versions:
             lstWords.append("Your panel looks after its files, so older versions are kept there and not here.")
-        self.wgtNow.lblName.setText(objVersion.title if objVersion.called else f"{objVersion.title}, never started here")
-        self.wgtNow.lblHelp.setText(" ".join(lstWords))
+        self.wgtNow.lblName.setText(
+            shown(objVersion.title if objVersion.called else f"{objVersion.title}, never started here")
+        )
+        self.wgtNow.lblHelp.setText(shown(" ".join(lstWords)))
         self.wgtNow.lblHelp.setVisible(bool(lstWords))
 
     def _show_kept(self) -> None:
@@ -193,7 +196,7 @@ class OlderVersions(Pane):
     @staticmethod
     def _world_choice(objWorld: Backup) -> QCheckBox:
         """The question if the world of that time comes back too."""
-        chkWorld = QCheckBox(f"Also put back the world from {text.when(objWorld.dblMadeAt)}")
+        chkWorld = QCheckBox(shown(f"Also put back the world from {text.when(objWorld.dblMadeAt)}"))
         chkWorld.setChecked(True)
         return chkWorld
 

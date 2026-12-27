@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QButtonGroup, QLineEdit, QVBoxLayout
 
 from ..core import packages, ways
+from ..core.language import shown
 from ..core.layout import LINUX, MAC, WINDOWS, ServerLayout
 from ..core.settings import WaySettings
 from ..core.tasks import Task
@@ -100,7 +101,7 @@ class KeeperForm(Form):
         self.txtPassword.setMaxLength(1000)
         self.txtPassword.setFixedWidth(270)
         if objSaved.strKeeper == self.objDraft.strKeeper and self.objBridge.objEngine.objSecrets.has("keeper_password"):
-            self.txtPassword.setPlaceholderText("Saved")
+            self.txtPassword.setPlaceholderText(shown("Saved"))
         self.txtPassword.returnPressed.connect(self._look)
         self.txtPassword.textChanged.connect(lambda _strText: self._tell())
         self.add(Line("Password" if blnUser else "API key", "", self.txtPassword))
@@ -138,7 +139,7 @@ class KeeperForm(Form):
         objAsked = replace(self.objDraft)
         strPassword = self.password or self.objBridge.objEngine.objSecrets.get("keeper_password")
         self.btnLook.setEnabled(False)
-        self.btnLook.setText("Looking")
+        self.btnLook.setText(shown("Looking"))
 
         def show(lstFound: list[Found]) -> None:
             """Lists the servers."""
@@ -152,7 +153,7 @@ class KeeperForm(Form):
         def ended() -> None:
             """Brings the button back."""
             self.btnLook.setEnabled(True)
-            self.btnLook.setText("Find my servers")
+            self.btnLook.setText(shown("Find my servers"))
 
         self.objBridge.run(lambda: ways.keeper(objAsked, strPassword).find(), show, fncEnded=ended)
 
@@ -184,7 +185,7 @@ class PanelLink(Section):
         blnOn = self.objEngine.can_start
         self.btnStop.setVisible(blnOn)
         self.btnUpdate.setVisible(blnOn)
-        self.lblState.setText("Connected. The start button is at the top." if blnOn else "")
+        self.lblState.setText(shown("Connected. The start button is at the top." if blnOn else ""))
 
     def _use(self) -> None:
         """Connects it, after asking the program about the server once."""
@@ -304,7 +305,7 @@ class WayPicker(Section):
             else:
                 wgtOption.tell(self.objSurvey.status(strId, self.objDraft.strTool))
         if self._objSetUp is not None:
-            self.lblState.setText(f"{self._objSetUp.strDetail or 'Starting'}. This can take a few minutes.")
+            self.lblState.setText(shown(f"{self._objSetUp.strDetail or 'Starting'}. This can take a few minutes."))
         else:
             self.lblState.setText("")
         blnTyped = self._frmKeeper is not None and self._frmKeeper.password is not None

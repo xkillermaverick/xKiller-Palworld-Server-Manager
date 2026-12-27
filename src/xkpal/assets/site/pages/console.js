@@ -14,7 +14,7 @@ export async function show(elmPage, objSite) {
   /** Adds lines at the end. Somebody who scrolled up to read stays where they are. */
   function add(lstLines, strLook = "") {
     const blnEnd = elmLog.scrollHeight - elmLog.scrollTop - elmLog.clientHeight < 40;
-    for (const strLine of lstLines) elmLog.append(make("div", { class: strLook || (/error|fatal|exception/i.test(strLine) ? "bad" : "") }, strLine));
+    for (const strLine of lstLines) elmLog.append(make("div", { class: strLook || (/error|fatal|exception/i.test(strLine) ? "bad" : ""), translate: "no" }, strLine));
     while (elmLog.childElementCount > MOST) elmLog.firstChild.remove();
     if (blnEnd) elmLog.scrollTop = elmLog.scrollHeight;
   }

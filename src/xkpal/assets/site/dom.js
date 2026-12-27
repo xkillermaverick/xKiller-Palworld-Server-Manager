@@ -7,19 +7,29 @@
  * other things, fnc functions, elm parts of the page.
  */
 
+import { shown } from "/site/speech.js";
+
 const SVG = "http://www.w3.org/2000/svg";
 
-/** Makes one element. `dicLook` holds its attributes, and what begins with "on" is called when that happens. */
+// Attributes that people read, or that are read out to them.
+const READ = new Set(["title", "aria-label", "placeholder", "data-head", "alt"]);
+
+/** Makes one element. `dicLook` holds its attributes, and what begins with "on" is called when that happens.
+ *
+ * Words are shown in the language of the reader. With `translate: "no"` they stay as they are, which is right for names
+ * and for what other people wrote.
+ */
 export function make(strTag, dicLook = {}, ...lstInside) {
   const elmNew = document.createElement(strTag);
+  const read = dicLook.translate === "no" || strTag === "pre" || strTag === "code" ? (varPart) => varPart : shown;
   for (const [strName, varValue] of Object.entries(dicLook)) {
     if (varValue === undefined || varValue === null || varValue === false) continue;
     if (strName.startsWith("on")) elmNew.addEventListener(strName.slice(2), varValue);
     else if (strName === "class") elmNew.className = varValue;
     else if (strName === "value") elmNew.value = varValue;
-    else elmNew.setAttribute(strName, varValue === true ? "" : varValue);
+    else elmNew.setAttribute(strName, varValue === true ? "" : READ.has(strName) ? read(varValue) : varValue);
   }
-  elmNew.append(...lstInside.flat(Infinity).filter((varPart) => varPart !== null && varPart !== undefined && varPart !== false));
+  elmNew.append(...lstInside.flat(Infinity).filter((varPart) => varPart !== null && varPart !== undefined && varPart !== false).map(read));
   return elmNew;
 }
 

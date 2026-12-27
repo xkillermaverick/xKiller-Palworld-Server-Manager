@@ -6,6 +6,7 @@ import os
 from typing import TYPE_CHECKING
 
 from ...core import doctor, presets, text, tuning
+from ...core.language import shown
 from ...core.layout import WINDOWS
 from ..checks import Verdict
 from ..forms import Choice, Form
@@ -176,7 +177,7 @@ class TuneUp(Page):
             lstItems = [objItem for objItem in lstFindings if objItem.blnAdvice is blnAdvice]
             for intIndex, objItem in enumerate(lstItems):
                 btnGo = button(strAction, lambda objItem=objItem: self._fix([objItem]))
-                btnGo.setAccessibleName(f"{strAction}: {objItem.strTitle}")
+                btnGo.setAccessibleName(shown(f"{strAction}: {objItem.strTitle}"))
                 pnlMain.add(Line(objItem.strTitle, objItem.strText, btnGo), blnJoined=blnAdvice and not intIndex)
             pnlMain.setVisible(bool(lstItems))
         intWrong = sum(not objItem.blnAdvice for objItem in lstFindings)
@@ -225,7 +226,7 @@ class TuneUp(Page):
         if [self.cboRate.itemData(intIndex) for intIndex in range(self.cboRate.count())] != lstRates:
             self.cboRate.clear()
             for intRate in lstRates:
-                self.cboRate.addItem(words_for(intRate), intRate)
+                self.cboRate.addItem(shown(words_for(intRate)), intRate)
         self.cboRate.setCurrentIndex(self.cboRate.findData(objWanted.intTickRate))
         self.chkData.setChecked(objWanted.blnRaisedData)
         self.chkData.dblPlace = float(objWanted.blnRaisedData)

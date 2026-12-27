@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLineEdit, QVBoxLayout, 
 from ...core import addresses, text
 from ...core.engine import Link, State
 from ...core.events import Event, Kind, Level
+from ...core.language import shown
 from ...core.rest import Player
 from .. import theme
 from ..widgets import Banner, Card, Chart, Page, button, clear, label, row, set_role
@@ -49,7 +50,7 @@ class Timeline(QWidget):
         super().__init__()
         self.setFixedHeight(84)
         self.setMouseTracking(True)
-        self.setAccessibleName("Timeline of the last and next twelve hours")
+        self.setAccessibleName(shown("Timeline of the last and next twelve hours"))
         self._lstPast: list[Event] = []
         self._lstPlans: list[tuple[float, str]] = []
         self._dblMouse: float | None = None
@@ -58,7 +59,7 @@ class Timeline(QWidget):
         """Shows what happened and what is planned."""
         self._lstPast, self._lstPlans = lstPast, lstPlans
         self.setAccessibleDescription(
-            ". ".join(f"{strWords} {text.when(dblAt)}" for dblAt, strWords in lstPlans) or "Nothing is planned"
+            shown(". ".join(f"{strWords} {text.when(dblAt)}" for dblAt, strWords in lstPlans) or "Nothing is planned")
         )
         self.update()
 
@@ -105,7 +106,9 @@ class Timeline(QWidget):
                 if 24 < dblSpot < intWidth - 24:
                     pntCanvas.setPen(theme.color("soft"))
                     strWords = dtmHour.strftime("%I %p").lstrip("0")
-                    pntCanvas.drawText(QRectF(dblSpot - 30, dblMiddle + 17, 60, 18), Qt.AlignmentFlag.AlignHCenter, strWords)
+                    pntCanvas.drawText(
+                        QRectF(dblSpot - 30, dblMiddle + 17, 60, 18), Qt.AlignmentFlag.AlignHCenter, shown(strWords)
+                    )
             dtmHour += timedelta(hours=1)
 
         lstMarks: list[tuple[float, str]] = []
@@ -135,7 +138,7 @@ class Timeline(QWidget):
         pntCanvas.setFont(theme.body_font(13, theme.QFont.Weight.DemiBold))
         intRoom = pntCanvas.fontMetrics().horizontalAdvance(strWords) + 6
         dblLeft = min(max(0.0, dblSpot - intRoom / 2), intWidth - intRoom)
-        pntCanvas.drawText(QRectF(dblLeft, 4, intRoom, 22), Qt.AlignmentFlag.AlignCenter, strWords)
+        pntCanvas.drawText(QRectF(dblLeft, 4, intRoom, 22), Qt.AlignmentFlag.AlignCenter, shown(strWords))
 
 
 class Face(QWidget):
@@ -203,9 +206,9 @@ class Dashboard(Page):
         pnlHere.layOuter.addLayout(self.layPlayers)
         pnlHere.layOuter.addStretch(1)
         self.txtWords = QLineEdit()
-        self.txtWords.setPlaceholderText("Message everyone in the game")
+        self.txtWords.setPlaceholderText(shown("Message everyone in the game"))
         self.txtWords.setMaxLength(200)
-        self.txtWords.setAccessibleName("Message to players")
+        self.txtWords.setAccessibleName(shown("Message to players"))
         self.txtWords.returnPressed.connect(self._say)
         self.btnSend = button("Send", self._say)
         self.btnSave = button("Save world", self._save)
@@ -289,8 +292,10 @@ class Dashboard(Page):
             lstPlans,
         )
         self.lblNext.setText(
-            " ".join(f"{strWords} {text.when(dblAt, blnInside=True)}." for dblAt, strWords in sorted(lstPlans))
-            or self._no_plans()
+            shown(
+                " ".join(f"{strWords} {text.when(dblAt, blnInside=True)}." for dblAt, strWords in sorted(lstPlans))
+                or self._no_plans()
+            )
         )
 
         lstSamples = objEngine.objMetrics.samples()

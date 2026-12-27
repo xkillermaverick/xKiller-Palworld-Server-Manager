@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QPlainTextEdit, QWidget
 
 from ..core import text
 from ..core.detective import Case
+from ..core.language import shown
 from .forms import FeatureForm
 from .widgets import Ask, Group, Line, Pane, Picked, Table, button
 
@@ -104,7 +105,7 @@ class Crashes(Pane):
         """The explanation of one crash."""
         wgtCase = Pane()
         btnCopy = button("Copy for help", lambda: self._copy(objCase))
-        btnCopy.setToolTip("Copies all of this, without addresses, player IDs and passwords.")
+        btnCopy.setToolTip(shown("Copies all of this, without addresses, player IDs and passwords."))
         strWhy = objCase.strWhy
         intTimes = self._objDetective.times(objCase) if self._objDetective is not None else 1
         if intTimes > 1:
@@ -129,7 +130,7 @@ class Crashes(Pane):
             txtLog = QPlainTextEdit("\n".join(objCase.lstLog))
             txtLog.setObjectName("log")
             txtLog.setReadOnly(True)
-            txtLog.setAccessibleName("The server's last lines")
+            txtLog.setAccessibleName(shown("The server's last lines"))
             txtLog.setFixedHeight(220)
             # The end tells the most. It only has a height, and so an end, once it is on the page.
             QTimer.singleShot(0, txtLog, lambda: txtLog.verticalScrollBar().setValue(txtLog.verticalScrollBar().maximum()))

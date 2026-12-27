@@ -1,6 +1,7 @@
 /* Talks to the server: questions, uploads and the news it sends by itself. */
 
 import { button, field, make, open } from "/site/dom.js";
+import { shown } from "/site/speech.js";
 
 /** Something the server refused, with its own words. `quiet` means the person already knows. */
 export class Refused extends Error {
@@ -58,7 +59,7 @@ function proveAgain() {
         await post("/api/prove", { password: elmInput.value });
         close(true);
       } catch (objError) {
-        elmWrong.textContent = objError.message;
+        elmWrong.textContent = shown(objError.message);
         elmInput.select();
       }
     });

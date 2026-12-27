@@ -8,6 +8,7 @@ from typing import Any
 from PySide6.QtCore import QTime
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLineEdit, QSpinBox, QVBoxLayout, QWidget
 
+from ..core.language import shown
 from ..core.settings import LIMITS
 from .bridge import Bridge
 from .widgets import Group, Line, Panel, Switch, button, label
@@ -109,12 +110,12 @@ class Form(Group):
 
             def name_unit(varNew: float) -> None:
                 """Writes the unit in the form that fits the number."""
-                numItem.setSuffix(f" {strSingle if varNew == 1 else strUnit}")
+                numItem.setSuffix(f" {shown(strSingle if varNew == 1 else strUnit)}")
 
             name_unit(varValue)
             numItem.valueChanged.connect(name_unit)
         if strZero:
-            numItem.setSpecialValueText(strZero)
+            numItem.setSpecialValueText(shown(strZero))
         numItem.setValue(varValue)
         numItem.setFixedWidth(172)
         numItem.setKeyboardTracking(False)
@@ -135,7 +136,7 @@ class Form(Group):
     ) -> QLineEdit:
         """Adds a text field for one setting."""
         txtItem = QLineEdit(str(getattr(objTarget, strName)))
-        txtItem.setPlaceholderText(strHint)
+        txtItem.setPlaceholderText(shown(strHint))
         txtItem.setMaxLength(intLimit)
         txtItem.editingFinished.connect(lambda: self._set(objTarget, strName, txtItem.text().strip(), None))
         if not blnWide:
@@ -155,7 +156,7 @@ class Form(Group):
         """Adds a drop-down list for one setting."""
         cboItem = Choice()
         for strValue, strWords in lstOptions:
-            cboItem.addItem(strWords, strValue)
+            cboItem.addItem(shown(strWords), strValue)
         cboItem.setCurrentIndex(max(0, cboItem.findData(getattr(objTarget, strName))))
         cboItem.setMinimumWidth(200)
         cboItem.currentIndexChanged.connect(lambda _intIndex: self._set(objTarget, strName, cboItem.currentData(), fncAfter))
@@ -172,13 +173,13 @@ class Form(Group):
         txtItem = QLineEdit()
         txtItem.setEchoMode(QLineEdit.EchoMode.Password)
         txtItem.setMaxLength(1000)
-        txtItem.setAccessibleName(strTitle)
+        txtItem.setAccessibleName(shown(strTitle))
         btnSave, btnRemove = button("Save"), button("Remove")
 
         def show() -> None:
             """Shows whether something is saved, but never what."""
             blnSaved = objSecrets.has(strName)
-            txtItem.setPlaceholderText("Saved. Paste a new one to replace it." if blnSaved else strHint)
+            txtItem.setPlaceholderText(shown("Saved. Paste a new one to replace it." if blnSaved else strHint))
             btnRemove.setVisible(blnSaved)
             btnSave.setEnabled(bool(txtItem.text().strip()))
 
@@ -211,11 +212,11 @@ class Form(Group):
         layMain.setSpacing(8)
         txtItem = QLineEdit(strShown)
         txtItem.setReadOnly(True)
-        txtItem.setAccessibleName(strTitle)
+        txtItem.setAccessibleName(shown(strTitle))
 
         def choose() -> None:
             """Asks for a folder and shows it."""
-            strFolder = QFileDialog.getExistingDirectory(self.window(), strTitle, txtItem.text())
+            strFolder = QFileDialog.getExistingDirectory(self.window(), shown(strTitle), txtItem.text())
             if strFolder:
                 txtItem.setText(strFolder)
                 fncPick(strFolder)
@@ -233,8 +234,8 @@ class Form(Group):
         layMain.setSpacing(8)
         txtItem = QLineEdit(str(getattr(objTarget, strName)))
         txtItem.setReadOnly(True)
-        txtItem.setPlaceholderText("None")
-        txtItem.setAccessibleName(strTitle)
+        txtItem.setPlaceholderText(shown("None"))
+        txtItem.setAccessibleName(shown(strTitle))
 
         def keep(strFile: str) -> None:
             """Shows the file and saves it."""
@@ -244,7 +245,7 @@ class Form(Group):
 
         def choose() -> None:
             """Asks for a file."""
-            strFile, _strKind = QFileDialog.getOpenFileName(self.window(), strTitle, txtItem.text(), strKinds)
+            strFile, _strKind = QFileDialog.getOpenFileName(self.window(), shown(strTitle), txtItem.text(), strKinds)
             if strFile:
                 keep(strFile)
 
@@ -267,7 +268,7 @@ class Fold(Panel):
         super().__init__()
         self.objBridge = objBridge
         self.chkPower = Switch(strTitle, blnOn)
-        self.chkPower.setAccessibleDescription(strText)
+        self.chkPower.setAccessibleDescription(shown(strText))
         wgtHead = Line(strTitle, strText, self.chkPower)
         wgtHead.lblName.setProperty("role", "fold")
         self.add(wgtHead)
@@ -361,8 +362,8 @@ class Lines(QWidget):
         layMain.setContentsMargins(0, 0, 0, 0)
         layMain.setSpacing(8)
         txtField = QLineEdit(strText)
-        txtField.setPlaceholderText(self._strHint)
-        txtField.setAccessibleName(self._strHint)
+        txtField.setPlaceholderText(shown(self._strHint))
+        txtField.setAccessibleName(shown(self._strHint))
         txtField.setMaxLength(300)
         txtField.editingFinished.connect(self._tell)
 

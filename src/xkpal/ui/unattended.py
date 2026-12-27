@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from ..core.language import shown
 from ..core.layout import MAC, WINDOWS
 from ..core.service import plan
 from .widgets import Group, Line, Switch, button
@@ -74,10 +75,10 @@ class Unattended(Group):
             objStatus.blnSetUp and not objStatus.strProblem and (objStatus.blnOld or not objStatus.blnRunning)
         )
         strName, strHelp = _MOVED if objStatus.blnOld else _STOPPED
-        self.wgtOld.lblName.setText(strName)
-        self.wgtOld.lblHelp.setText(strHelp)
+        self.wgtOld.lblName.setText(shown(strName))
+        self.wgtOld.lblHelp.setText(shown(strHelp))
         # Elsewhere the service is this user, who may change more than these folders.
-        self.wgtFolders.lblHelp.setText("\n".join(objPlan.lstWrite))
+        self.wgtFolders.lblHelp.setText(shown("\n".join(objPlan.lstWrite)))
         self.wgtFolders.lblHelp.show()
         self.wgtFolders.setVisible(WINDOWS and objStatus.blnSetUp)
         self._fncChanged(objStatus.blnSetUp)
@@ -91,8 +92,8 @@ class Unattended(Group):
 
     def _say(self, strWords: str) -> None:
         """Changes the explanation under the switch."""
-        self.wgtMain.lblHelp.setText(strWords)
-        self.chkMain.setAccessibleDescription(strWords)
+        self.wgtMain.lblHelp.setText(shown(strWords))
+        self.chkMain.setAccessibleDescription(shown(strWords))
 
     def _turn(self, blnOn: bool) -> None:
         """Sets the service up or removes it."""

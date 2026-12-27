@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QPushButton, QVBoxLayout
 
 from ..core import text
 from ..core.download import DownloadError
+from ..core.language import shown
 from ..core.modstore import placing
 from ..core.modstore.goods import PAGE, SORTS, Details, Found, ModFile, Wish
 from ..core.modstore.judge import Fit
@@ -89,7 +90,7 @@ class Arriving(Banner):
     def _pick(self) -> None:
         """Takes a file from another folder than the usual one."""
         strFile, _strKind = QFileDialog.getOpenFileName(
-            self.frmWindow, "Choose the downloaded file", str(downloads_folder()), MOD_FILES
+            self.frmWindow, shown("Choose the downloaded file"), str(downloads_folder()), MOD_FILES
         )
         if strFile and (objPart := self.part) is not None:
             self.objBridge.run(lambda: objPart.hand_over(Path(strFile)))
@@ -152,11 +153,11 @@ class ModView(QWidget):
         ]
         lstBy += [text.since_day("updated", objFound.dblUpdated) if objFound.dblUpdated else ""]
         lstBy += [text.count(objFound.intLikes, "like"), text.count(objFound.intDownloads, "download")]
-        self.lblBy.setText(", ".join(filter(None, lstBy)))
+        self.lblBy.setText(shown(", ".join(filter(None, lstBy))))
         self.lblSummary.setText(objFound.strSummary)
-        self.lblFit.setText(f"{objFound.enmFit}.")
+        self.lblFit.setText(shown(f"{objFound.enmFit}."))
         set_role(self.lblFit, {Fit.SERVER: "good", Fit.UNKNOWN: "soft"}.get(objFound.enmFit, "warn"))
-        self.lblState.setText("Reading its page")
+        self.lblState.setText(shown("Reading its page"))
         self.btnGet.hide()
         self.ask()
 
@@ -184,7 +185,7 @@ class ModView(QWidget):
             if objFound is not self.objFound:
                 return
             if isinstance(varFound, str):
-                self.lblState.setText(varFound)
+                self.lblState.setText(shown(varFound))
                 return
             blnFirst = self.objDetails is None
             self.objDetails, self.lstMissing, self.objKept = varFound
@@ -207,7 +208,7 @@ class ModView(QWidget):
             pnlNeeds = Group("What its author says it needs")
             for objNeed in lstNeeds:
                 btnOpen = button("Open its page", lambda strPage=objNeed.strPage: QDesktopServices.openUrl(QUrl(strPage)))
-                btnOpen.setAccessibleName(f"Open the page of {objNeed.strName}")
+                btnOpen.setAccessibleName(shown(f"Open the page of {objNeed.strName}"))
                 pnlNeeds.add(Line(objNeed.strName, objNeed.strNote, btnOpen if objNeed.strPage else None))
             self.layMore.addWidget(pnlNeeds)
         strWords = self.objDetails.strText
@@ -253,7 +254,7 @@ class ModView(QWidget):
             strName = f"{strName} {objFile.strVersion}"
         btnGet = button("Get it", lambda: self._get(objFile)) if blnFits else None
         if btnGet is not None:
-            btnGet.setAccessibleName(f"Get {strName}")
+            btnGet.setAccessibleName(shown(f"Get {strName}"))
             btnGet.setProperty("file", objFile.strId)
             self._lstGet.append(btnGet)
         return Line(strName, "\n".join(filter(None, (objFile.strText[:300], strFacts))), btnGet)
@@ -299,9 +300,9 @@ class ModView(QWidget):
             if len(lstFit) < len(self.lstMissing):
                 strState = f"It needs {strNames}, which only works with the Windows version of the server."
             strGet = f"Install {strNames}"
-        self.lblState.setText(strState)
+        self.lblState.setText(shown(strState))
         self.lblState.setVisible(bool(strState))
-        self.btnGet.setText(strGet)
+        self.btnGet.setText(shown(strGet))
         blnInstall = bool(self.lstMissing) and self.objKept is None
         self.btnGet.setVisible(
             bool(self._lstGet) and (len(lstFit) == len(self.lstMissing) if blnInstall else objBest is not None)
@@ -309,7 +310,7 @@ class ModView(QWidget):
         self.btnGet.setEnabled(blnIdle)
         for btnGet in self._lstGet:
             blnHere = self.objKept is not None and btnGet.property("file") == self.objKept.strFile
-            btnGet.setText("Installed" if blnHere else "Get it")
+            btnGet.setText(shown("Installed" if blnHere else "Get it"))
             btnGet.setEnabled(blnIdle and not blnHere and not blnInstall)
 
     @property
@@ -392,11 +393,11 @@ class FindMods(QWidget):
         layResults.setSpacing(14)
         self.txtSearch = Search("Search for mods")
         self.cboCategory, self.cboSort = Choice(), Choice()
-        self.cboCategory.addItem("All kinds", "")
-        self.cboCategory.setAccessibleName("Kind")
-        self.cboSort.setAccessibleName("Order")
+        self.cboCategory.addItem(shown("All kinds"), "")
+        self.cboCategory.setAccessibleName(shown("Kind"))
+        self.cboSort.setAccessibleName(shown("Order"))
         for strSort, strWords in SORTS.items():
-            self.cboSort.addItem(strWords, strSort)
+            self.cboSort.addItem(shown(strWords), strSort)
         self.btnSites = button("Websites", self._choose_sites)
         self._layTop = row(self.txtSearch, self.cboCategory, self.cboSort, self.btnSites, intSpacing=10)
         self._layTop.setStretch(0, 1)
@@ -444,7 +445,7 @@ class FindMods(QWidget):
             self._show_which()
         if not lstSources:
             self._blnChoosing = True  # They stay in view until "Done", also when the first website is on.
-        self.btnSites.setText("Done" if self._blnChoosing else "Websites")
+        self.btnSites.setText(shown("Done" if self._blnChoosing else "Websites"))
         blnOpen = self.wgtMod.isVisibleTo(self)
         self.pnlSetup.setVisible(not blnOpen and self._blnChoosing)
         self.wgtResults.setVisible(not blnOpen and bool(lstSources))
@@ -479,7 +480,7 @@ class FindMods(QWidget):
         self.strSource = self.lstSources[intIndex]
         self.cboCategory.blockSignals(True)
         self.cboCategory.clear()
-        self.cboCategory.addItem("All kinds", "")
+        self.cboCategory.addItem(shown("All kinds"), "")
         self.cboCategory.blockSignals(False)
         self.look()
 
@@ -504,7 +505,7 @@ class FindMods(QWidget):
         self.btnMore.setEnabled(False)
         if not blnMore:
             self.objPictures.forget()
-            self.lblCount.setText("Looking")
+            self.lblCount.setText(shown("Looking"))
 
         def work() -> Any:
             """Runs away from the window."""
@@ -521,9 +522,9 @@ class FindMods(QWidget):
         self.btnMore.setEnabled(True)
         if isinstance(varFound, str):
             self.lblCount.setText("")
-            self.btnMore.setText("Try again")
+            self.btnMore.setText(shown("Try again"))
             self.btnMore.show()
-            self.wgtNone.setText(varFound)
+            self.wgtNone.setText(shown(varFound))
             self.wgtNone.setVisible(not blnMore)
             if blnMore:
                 self._intPage -= 1
@@ -536,16 +537,16 @@ class FindMods(QWidget):
         if self.cboCategory.count() == 1:
             self.cboCategory.blockSignals(True)
             for strCategory in lstCategories:
-                self.cboCategory.addItem(strCategory, strCategory)
+                self.cboCategory.addItem(shown(strCategory), strCategory)
             self.cboCategory.blockSignals(False)
         lstCards = [ModCard(objFound, objFound.strId in setHave, self.open_mod) for objFound in lstFound]
         self.wgtGrid.show_cards(lstCards, blnMore=blnMore)
         for wgtCard in lstCards:
             self.objPictures.want(wgtCard.objFound.strPicture, wgtCard.show_picture)
-        self.lblCount.setText(text.count(intAll, "mod") if intAll else "")
-        self.wgtNone.setText("Nothing was found. Try other words, or all kinds.")
+        self.lblCount.setText(shown(text.count(intAll, "mod") if intAll else ""))
+        self.wgtNone.setText(shown("Nothing was found. Try other words, or all kinds."))
         self.wgtNone.setVisible(not intAll)
-        self.btnMore.setText("Show more")
+        self.btnMore.setText(shown("Show more"))
         self.btnMore.setVisible((self._intPage + 1) * PAGE < intAll)
 
     # One mod

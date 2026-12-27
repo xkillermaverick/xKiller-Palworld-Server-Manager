@@ -261,6 +261,8 @@ dialog[open], dialog form { display: flex; flex-direction: column; }
 .outside { display: grid; place-items: center; padding: 20px; }
 .door { width: min(400px, 100%); padding: 28px; display: flex; flex-direction: column; gap: 16px; }
 .door .brand { padding: 0; }
+.door .tongue { display: flex; align-items: center; gap: 10px; color: var(--soft); }
+.door .tongue .field { flex: 1; }
 .door form { display: flex; flex-direction: column; gap: 14px; }
 .door h1 { font-size: 24px; }
 

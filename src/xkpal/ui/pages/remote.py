@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QVBoxLayout, 
 
 from ...core import account
 from ...core.account import KEY, SIGN_IN
+from ...core.language import shown
 from ...core.settings import StandingSettings
 from ..forms import FeatureForm, Form
 from ..signin import KeyEntry, SignInPanel
@@ -137,7 +138,7 @@ class Remote(Page):
         layGrid.setContentsMargins(EDGE[0], 0, EDGE[2], EDGE[3])
         layGrid.setVerticalSpacing(8)
         for intIndex, (strOrder, strWords) in enumerate(ORDERS):
-            chkOrder = QCheckBox(strWords)
+            chkOrder = QCheckBox(shown(strWords))
             chkOrder.setChecked(strOrder not in self.objOptions.lstRefused)
             chkOrder.toggled.connect(lambda blnOn, strOrder=strOrder: self._order(strOrder, blnOn))
             layGrid.addWidget(chkOrder, intIndex // 2, intIndex % 2)
@@ -186,7 +187,7 @@ class Remote(Page):
         """Shows who is signed in, if a product key is used, and how remote control is doing."""
         blnSigned, blnKeyed = account.signed_in(self.objEngine), account.has_key(self.objEngine)
         blnOffline = self.objOptions.blnOffline
-        self.lblEnded.setText(self.objOptions.strEnded)
+        self.lblEnded.setText(shown(self.objOptions.strEnded))
         self.lblEnded.setVisible(bool(self.objOptions.strEnded))
         self.pnlSign.setVisible(not blnSigned)
         self.pnlSign.hold(blnOffline=blnOffline, blnKeyed=blnKeyed)
@@ -208,7 +209,7 @@ class Remote(Page):
             strWords, strRole = "Connected to the website.", "good"
         else:
             strWords, strRole = "Connecting to the website.", "soft"
-        self.lblState.setText(strWords)
+        self.lblState.setText(shown(strWords))
         set_role(self.lblState, strRole)
 
     def _signed(self, varSaid: Any) -> None:
@@ -300,7 +301,7 @@ class Standing(Card):
         self.lblName.setVisible(bool(objSaid.strAccount))
         self.btnAsk.setVisible(not blnOffline)
         strWords, strRole = account.describe(objSaid)
-        self.lblSays.setText(strWords)
+        self.lblSays.setText(shown(strWords))
         set_role(self.lblSays, strRole)
 
 

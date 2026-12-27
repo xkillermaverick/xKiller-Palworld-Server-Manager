@@ -10,6 +10,7 @@ from .. import APP_NAME
 from ..core import text
 from ..core.engine import Snapshot, State
 from ..core.events import Event, Level
+from ..core.language import shown
 from . import logo
 
 if TYPE_CHECKING:
@@ -23,20 +24,8 @@ class Tray(QSystemTrayIcon):
         """Makes the icon and its menu."""
         super().__init__(logo.icon(), frmWindow)
         self.frmWindow = frmWindow
-        objEngine, fncAttempt = frmWindow.objEngine, frmWindow.objBridge.attempt
         self.mnuChoices = QMenu()
-        self.mnuChoices.addAction("Open", frmWindow.bring_forward)
-        self.mnuChoices.addSeparator()
-        self.actStart = self.mnuChoices.addAction("Start server", lambda: fncAttempt(objEngine.start_server))
-        self.actRestart = self.mnuChoices.addAction(
-            "Restart after a 1 minute warning", lambda: fncAttempt(lambda: objEngine.restart_server(60))
-        )
-        self.actStop = self.mnuChoices.addAction(
-            "Stop after a 1 minute warning", lambda: fncAttempt(lambda: objEngine.stop_server(60))
-        )
-        self.actBackUp = self.mnuChoices.addAction("Back up now", lambda: fncAttempt(objEngine.back_up))
-        self.mnuChoices.addSeparator()
-        self.mnuChoices.addAction("Close the app", frmWindow.quit)
+        self.write()
         self.setContextMenu(self.mnuChoices)
         self.setToolTip(APP_NAME)
         self.activated.connect(self._clicked)
@@ -44,6 +33,24 @@ class Tray(QSystemTrayIcon):
         self.blnReady = QSystemTrayIcon.isSystemTrayAvailable()
         if self.blnReady:
             self.show()
+
+    def write(self) -> None:
+        """Fills the menu, in the language of the window."""
+        frmWindow = self.frmWindow
+        objEngine, fncAttempt = frmWindow.objEngine, frmWindow.objBridge.attempt
+        self.mnuChoices.clear()
+        self.mnuChoices.addAction(shown("Open"), frmWindow.bring_forward)
+        self.mnuChoices.addSeparator()
+        self.actStart = self.mnuChoices.addAction(shown("Start server"), lambda: fncAttempt(objEngine.start_server))
+        self.actRestart = self.mnuChoices.addAction(
+            shown("Restart after a 1 minute warning"), lambda: fncAttempt(lambda: objEngine.restart_server(60))
+        )
+        self.actStop = self.mnuChoices.addAction(
+            shown("Stop after a 1 minute warning"), lambda: fncAttempt(lambda: objEngine.stop_server(60))
+        )
+        self.actBackUp = self.mnuChoices.addAction(shown("Back up now"), lambda: fncAttempt(objEngine.back_up))
+        self.mnuChoices.addSeparator()
+        self.mnuChoices.addAction(shown("Close the app"), frmWindow.quit)
 
     def _clicked(self, objReason: QSystemTrayIcon.ActivationReason) -> None:
         """Shows the window after a click."""
@@ -71,9 +78,11 @@ class Tray(QSystemTrayIcon):
         )
         if objNow.running and objNow.objMetrics:
             strWords += f", {text.count(objNow.objMetrics.intPlayers, 'player')}"
-        self.setToolTip(f"{self.frmWindow.server_name()[:60]}\n{strWords}")
+        self.setToolTip(shown(f"{self.frmWindow.server_name()[:60]}\n{strWords}"))
 
     def tell(self, objEvent: Event) -> None:
         """Only problems are worth an interruption, and only when the window is out of sight."""
         if objEvent.strLevel in (Level.ERROR, Level.WARNING) and self.blnReady and not self.frmWindow.isActiveWindow():
-            self.showMessage(objEvent.strTitle, objEvent.strDetail or APP_NAME, QSystemTrayIcon.MessageIcon.Warning)
+            self.showMessage(
+                shown(objEvent.strTitle), shown(objEvent.strDetail) or APP_NAME, QSystemTrayIcon.MessageIcon.Warning
+            )

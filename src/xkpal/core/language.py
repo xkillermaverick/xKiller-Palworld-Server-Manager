@@ -1,0 +1,338 @@
+"""The app in other languages.
+
+The code is written in plain English and stays that way. A text is translated at the moment it is shown: ``shown("Stop the
+server")`` looks for that sentence in the language file and gives back what stands there. A sentence without a
+translation stays English, so a language can be used long before it is complete.
+
+A text with something in it is kept with the names of its gaps, such as ``Backed up {count} files``. The gaps are found
+again in the finished English sentence, and what was in them is put into the translation. This is why nothing in the
+rest of the code has to know about languages.
+
+What the app writes down, such as the log, stays English. That way a report from any country can be read by anybody.
+
+Each language is one file in ``assets/languages``. ``tools/texts.py`` finds the texts in the code and says what a
+language is missing. A file with the same name in the folder ``languages`` of the app's own data is read on top, so a
+wrong word can be put right without waiting for a new version.
+"""
+
+from __future__ import annotations
+
+import json
+import locale
+import logging
+import os
+import re
+import sys
+from collections import defaultdict
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .files import write_json
+
+logApp = logging.getLogger(__name__)
+
+FOLDER = Path(__file__).resolve().parent.parent / "assets" / "languages"
+ENGLISH = "en"
+# The languages of Palworld itself, each under the name its speakers use.
+NAMES = {
+    "en": "English",
+    "de": "Deutsch",
+    "es": "Español (España)",
+    "es-419": "Español (Latinoamérica)",
+    "fr": "Français",
+    "id": "Bahasa Indonesia",
+    "it": "Italiano",
+    "ja": "日本語",
+    "ko": "한국어",
+    "pl": "Polski",
+    "pt-BR": "Português (Brasil)",
+    "ru": "Русский",
+    "th": "ไทย",
+    "tr": "Türkçe",
+    "vi": "Tiếng Việt",
+    "zh-Hans": "简体中文",
+    "zh-Hant": "繁體中文",
+}
+# Where a language looks when it has no words of its own for something.
+_NEXT = {"es-419": "es", "es": "es-419"}
+_GAP = re.compile(r"\{([a-z][a-z0-9_]*)\}")
+_WORD = re.compile(r"[A-Za-z']+")
+# One text is made of several when they are joined by one of these.
+_JOINTS = re.compile(r"(\n+|(?<=[.:?])\s+| {2,}| · )")
+_COMMAS = re.compile(r"(, )")
+_ENDS = (".", ":", "?")
+_DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_CLOCK = r"(?P<hour>\d{1,2}):(?P<minute>\d\d) (?P<half>AM|PM)"
+_DATE = rf"(?:(?P<weekday>{'|'.join(_DAYS)}), )?(?P<month>{'|'.join(_MONTHS)}) (?P<day>\d{{1,2}})(?:, (?P<year>\d{{4}}))?"
+_NEAR = r"(?P<near>[Tt]oday|[Yy]esterday|[Tt]omorrow)"
+_MOMENTS = (re.compile(_CLOCK), re.compile(rf"(?:{_DATE}|{_NEAR})(?:,? {_CLOCK})?"))
+# A number with commas in it, or one with a unit after it. A bare 2.6 may be a version, so it is left alone.
+_NUMBER = re.compile(r"(?P<whole>\d{1,3}(?:,\d{3})+|\d+)(?:\.(?P<rest>\d+))?(?P<unit>%| (?:bytes|KB|MB|GB|TB))?")
+_UNITS = ("day", "hour", "minute", "second")
+_LENGTH = re.compile(rf"(\d+) ({'|'.join(_UNITS)})s?(?: (\d+) ({'|'.join(_UNITS)})s?)?")
+_SHORT_LENGTH = re.compile(r"(\d+)([dhms])(?: (\d+)([dhms]))?")
+# A sentence may be longer, but a pattern is not looked for in a whole page of text.
+_LONGEST = 900
+_REMEMBERED = 6000
+
+
+@dataclass(slots=True)
+class Pattern:
+    """A sentence with gaps: how to recognize it, and what it becomes."""
+
+    rgxEnglish: re.Pattern[str]
+    strShown: str
+    # Letters outside the gaps. The sentence that says most is tried first.
+    intFixed: int
+
+
+@dataclass(slots=True)
+class Language:
+    """The words of one language."""
+
+    strCode: str
+    dicTexts: dict[str, str] = field(default_factory=dict)
+    # Sentences with gaps, by one word that occurs in them.
+    dicPatterns: dict[str, list[Pattern]] = field(default_factory=dict)
+    _dicSeen: dict[str, str] = field(default_factory=dict)
+
+    @classmethod
+    def of(cls, strCode: str, dicTexts: dict[str, str]) -> Language:
+        """Gets a list of texts ready to be used."""
+        objLanguage = cls(strCode)
+        dicPatterns: dict[str, list[Pattern]] = defaultdict(list)
+        for strEnglish, strShown in dicTexts.items():
+            if not strShown:
+                continue
+            if _GAP.search(strEnglish):
+                objPattern, strWord = _pattern(strEnglish, strShown)
+                dicPatterns[strWord].append(objPattern)
+            else:
+                objLanguage.dicTexts[strEnglish] = strShown
+        for lstPatterns in dicPatterns.values():
+            lstPatterns.sort(key=lambda objPattern: -objPattern.intFixed)
+        objLanguage.dicPatterns = dict(dicPatterns)
+        return objLanguage
+
+    def shown(self, strText: str) -> str:
+        """The text in this language, or as it is when nobody has translated it."""
+        if not strText or not self.dicTexts:
+            return strText
+        strKnown = self._dicSeen.get(strText)
+        if strKnown is None:
+            strKnown = self._find(strText)
+            if len(self._dicSeen) >= _REMEMBERED:
+                self._dicSeen.clear()
+            self._dicSeen[strText] = strKnown
+        return strKnown
+
+    def _find(self, strText: str) -> str:
+        """Looks for the whole text first, then for its sentences, then for what stands between commas."""
+        if (strWhole := self._one(strText)) is not None:
+            return strWhole
+        lstParts = _JOINTS.split(strText)
+        # Every second part is what stood between two texts.
+        for intAt in range(0, len(lstParts), 2):
+            strPart = lstParts[intAt]
+            if strPart and (strNew := self._one(strPart) or self._listed(strPart)):
+                lstParts[intAt] = strNew
+                if intAt + 1 < len(lstParts) and lstParts[intAt + 1] == " ":
+                    lstParts[intAt + 1] = self.dicTexts.get("@space", " ")
+        return "".join(lstParts)
+
+    def _listed(self, strText: str) -> str | None:
+        """Several things with commas between them, when at least one of them is known."""
+        lstParts = _COMMAS.split(strText)
+        if len(lstParts) == 1:
+            return None
+        lstNew = [self._one(strPart) if intAt % 2 == 0 else None for intAt, strPart in enumerate(lstParts)]
+        if not any(lstNew):
+            return None
+        return "".join(strNew or strPart for strNew, strPart in zip(lstNew, lstParts, strict=True))
+
+    def _one(self, strText: str) -> str | None:
+        """One sentence, or None when it is not known. Its end and its first letter may differ from the known one."""
+        if (strFound := self._known(strText)) is not None:
+            return strFound
+        if strText.endswith(_ENDS) and (strFound := self._known(strText[:-1])) is not None:
+            return strFound + (self.dicTexts.get("@stop", ".") if strText.endswith(".") else strText[-1])
+        if strText[:1].islower() and (strFound := self.dicTexts.get(strText[0].upper() + strText[1:])) is not None:
+            # In German, the first word may be one that always has a capital.
+            return strFound if self.strCode == "de" else strFound[0].lower() + strFound[1:]
+        return None
+
+    def _known(self, strText: str) -> str | None:
+        """A sentence that stands in the file, with or without gaps, or a date, a time or a number."""
+        if (strFound := self.dicTexts.get(strText)) is not None:
+            return strFound
+        if (strText[-1:].isalnum() or strText.endswith("%")) and (
+            strFound := self._moment(strText) or self._length(strText) or self._number(strText)
+        ):
+            return strFound
+        if len(strText) > _LONGEST:
+            return None
+        lstFitting = [
+            objPattern for strWord in set(_WORD.findall(strText)) for objPattern in self.dicPatterns.get(strWord, ())
+        ]
+        for objPattern in sorted(lstFitting, key=lambda objPattern: -objPattern.intFixed):
+            if mchFound := objPattern.rgxEnglish.fullmatch(strText):
+                dicInside = {strName: self._inside(strValue) for strName, strValue in mchFound.groupdict().items()}
+                return _filled(objPattern.strShown, dicInside)
+        return None
+
+    def _inside(self, strValue: str) -> str:
+        """What stood in a gap. A single word with a capital is somebody's name and stays as it is."""
+        blnName = " " not in strValue and not strValue.islower() and not strValue[:1].isdigit()
+        return strValue if blnName or not strValue else self.shown(strValue)
+
+    def _moment(self, strText: str) -> str | None:
+        """A date or a time, the way people of this language write it."""
+        for rgxMoment in _MOMENTS:
+            if (mchFound := rgxMoment.fullmatch(strText)) is None:
+                continue
+            dicFound = mchFound.groupdict()
+            lstWords = []
+            if strNear := dicFound.get("near"):
+                strWord = self.dicTexts.get(strNear.capitalize(), strNear)
+                lstWords.append(strWord if strNear[0].isupper() else strWord[0].lower() + strWord[1:])
+            elif dicFound.get("month"):
+                strForm = "@year" if dicFound["year"] else "@weekday" if dicFound["weekday"] else "@day"
+                dicDate = {
+                    strName: self.dicTexts.get(strValue or "", strValue or "") for strName, strValue in dicFound.items()
+                }
+                lstWords.append(_filled(self.dicTexts.get(strForm, "{day} {month} {year}").strip(), dicDate))
+            if dicFound["hour"]:
+                intHour = int(dicFound["hour"]) % 12 + (12 if dicFound["half"] == "PM" else 0)
+                lstWords.append(f"{intHour:02}:{dicFound['minute']}")
+            return (" " if dicFound.get("near") else ", ").join(lstWords)
+        return None
+
+    def _length(self, strText: str) -> str | None:
+        """A length of time, such as 2 hours 5 minutes. The file has one short form for each unit, which fits every number."""
+        mchFound = _LENGTH.fullmatch(strText) or _SHORT_LENGTH.fullmatch(strText)
+        lstForms = self.dicTexts.get("@lengths", "").split("|")
+        if mchFound is None or len(lstForms) != len(_UNITS):
+            return None
+        lstUnits = [strUnit[0] for strUnit in _UNITS]
+        return " ".join(
+            lstForms[lstUnits.index(mchFound[intAt + 1][0])].replace("{n}", mchFound[intAt])
+            for intAt in (1, 3)
+            if mchFound[intAt]
+        )
+
+    def _number(self, strText: str) -> str | None:
+        """A number with the points and commas of this language."""
+        mchFound = _NUMBER.fullmatch(strText)
+        if mchFound is None or ("," not in strText and not mchFound["unit"]):
+            return None
+        strWhole = mchFound["whole"].replace(",", self.dicTexts.get("@thousands", ","))
+        strRest = self.dicTexts.get("@decimal", ".") + mchFound["rest"] if mchFound["rest"] else ""
+        strUnit = mchFound["unit"] or ""
+        return strWhole + strRest + strUnit.replace("bytes", self.dicTexts.get("bytes", "bytes"))
+
+
+def _filled(strShown: str, dicInside: Mapping[str, str]) -> str:
+    """Puts values into the gaps of a translation."""
+    return _GAP.sub(lambda mchGap: dicInside.get(mchGap[1], mchGap[0]), strShown)
+
+
+def _pattern(strEnglish: str, strShown: str) -> tuple[Pattern, str]:
+    """How to recognize a sentence with gaps, and the longest word in it, under which it is kept."""
+    lstParts = _GAP.split(strEnglish)
+    strRule, setNames = "", set()
+    for intAt, strPart in enumerate(lstParts):
+        if intAt % 2 == 0:
+            strRule += re.escape(strPart)
+        elif strPart in setNames:
+            strRule += f"(?P={strPart})"
+        else:
+            setNames.add(strPart)
+            strRule += f"(?P<{strPart}>.*?)"
+    strFixed = " ".join(lstParts[::2])
+    # A word that touches a gap may be longer in the finished sentence, so it is no good for finding it.
+    strLoose = _GAP.sub("\0", strEnglish)
+    lstWords = [mchWord[0] for mchWord in re.finditer(r"(?<![\0A-Za-z'])[A-Za-z']+(?![\0A-Za-z'])", strLoose)]
+    return Pattern(re.compile(strRule, re.DOTALL), strShown, len(strFixed)), max(lstWords, key=len, default="")
+
+
+def texts(strCode: str, pthOwn: Path | None = None) -> dict[str, str]:
+    """The words of a language from its files. A broken file is left out and mentioned in the log."""
+    dicTexts: dict[str, str] = {}
+    lstFiles = [FOLDER / f"{strCode}.json"]
+    if strCode in _NEXT:
+        lstFiles.insert(0, FOLDER / f"{_NEXT[strCode]}.json")
+    if pthOwn is not None:
+        lstFiles.append(pthOwn / f"{strCode}.json")
+    for pthFile in lstFiles:
+        try:
+            varRead = json.loads(pthFile.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError) as excError:
+            logApp.warning("The language file %s could not be read: %s", pthFile, excError)
+            continue
+        if isinstance(varRead, dict):
+            dicTexts.update(
+                {strKey: strValue for strKey, strValue in varRead.items() if isinstance(strValue, str) and strValue}
+            )
+    return dicTexts
+
+
+def own_file(strCode: str, pthOwn: Path) -> Path:
+    """The file for somebody's own words. A new one holds two examples from the app's own file."""
+    pthFile = pthOwn / f"{strCode}.json"
+    if not pthFile.exists():
+        dicTexts = json.loads((FOLDER / f"{strCode}.json").read_text(encoding="utf-8"))
+        dicStart = {strEnglish: dicTexts.get(strEnglish, strEnglish) for strEnglish in ("Start server", "Players")}
+        write_json(pthFile, dicStart)
+    return pthFile
+
+
+def fitting(strAsked: str) -> str:
+    """The language of the app that comes closest to a name such as de_AT, zh-TW or es_MX."""
+    strAsked = strAsked.replace("_", "-").partition(".")[0]
+    lstParts = strAsked.split("-")
+    strFirst = lstParts[0].lower()
+    if strFirst == "zh":
+        return "zh-Hant" if {strPart.upper() for strPart in lstParts} & {"HANT", "TW", "HK", "MO"} else "zh-Hans"
+    if strFirst == "es":
+        return "es" if len(lstParts) == 1 or lstParts[1].upper() == "ES" else "es-419"
+    if strFirst == "pt":
+        return "pt-BR"
+    return strFirst if strFirst in NAMES else ENGLISH
+
+
+def of_computer() -> str:
+    """The language this computer is set to."""
+    if sys.platform == "win32":
+        import ctypes
+
+        strAsked = locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(), "")
+    else:
+        strAsked = next(
+            (os.environ[strName] for strName in ("LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(strName)), ""
+        )
+    return fitting(strAsked)
+
+
+_objCurrent = Language(ENGLISH)
+
+
+def use(strCode: str, pthOwn: Path | None = None) -> str:
+    """Turns a language on for the window. "auto" takes the one of the computer. Gives back which one it is."""
+    global _objCurrent
+    strWanted = of_computer() if strCode in ("", "auto") else strCode
+    _objCurrent = Language(ENGLISH) if strWanted == ENGLISH else Language.of(strWanted, texts(strWanted, pthOwn))
+    return strWanted
+
+
+def current() -> str:
+    """The language the window speaks now."""
+    return _objCurrent.strCode
+
+
+def shown(strText: str) -> str:
+    """A text the way it is shown in the window."""
+    return _objCurrent.shown(strText)

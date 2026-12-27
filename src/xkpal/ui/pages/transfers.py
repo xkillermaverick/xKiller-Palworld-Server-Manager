@@ -11,6 +11,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QProgressBar, QVBoxLayout, QWidget
 
 from ...core import text
+from ...core.language import shown
 from ...core.layout import WINDOWS
 from ...core.transfers import Order, Record, Stage, Transfer, free_name
 from ..forms import Choice, Form
@@ -84,12 +85,12 @@ class Moving(QWidget):
         strWords = words_for(self.objItem)
         strFrom = f"{'To' if objRecord.blnUp else 'From'} {objRecord.strPlace}" if objRecord.strPlace else ""
         self._lblState.setText(
-            f"{strWords} {strFrom}".strip() if strWords.endswith(".") else f"{strWords}. {strFrom}".strip()
+            shown(f"{strWords} {strFrom}".strip() if strWords.endswith(".") else f"{strWords}. {strFrom}".strip())
         )
         blnFailed = enmStage == Stage.FAILED
-        self._btnMain.setText({Stage.PAUSED: "Carry on", Stage.FAILED: "Try again"}.get(Stage(enmStage), "Pause"))
+        self._btnMain.setText(shown({Stage.PAUSED: "Carry on", Stage.FAILED: "Try again"}.get(Stage(enmStage), "Pause")))
         self._btnMain.setVisible(enmStage != Stage.CHECKING)
-        self._btnCancel.setText("Remove" if blnFailed else "Cancel")
+        self._btnCancel.setText(shown("Remove" if blnFailed else "Cancel"))
         self._btnCancel.setVisible(self.objItem.objTask.blnCanCancel)
         self._wgtTile.show_as("circle-alert" if blnFailed else "send" if objRecord.blnUp else "download", self._shade())
 
@@ -213,11 +214,11 @@ class Transfers(Page):
         """Asks for an address and what to do with the file."""
         objDialog = Ask(self.frmWindow, "Add a download", "", "Download")
         txtAddress, txtDigest, cboThen = QLineEdit(), QLineEdit(), Choice()
-        txtAddress.setPlaceholderText("https://")
-        txtDigest.setPlaceholderText("Not needed")
-        cboThen.addItem("Keep it in the downloads folder", "")
+        txtAddress.setPlaceholderText(shown("https://"))
+        txtDigest.setPlaceholderText(shown("Not needed"))
+        cboThen.addItem(shown("Keep it in the downloads folder"), "")
         if WINDOWS and self.objEngine.objLayout is not None:
-            cboThen.addItem("Put it in the server as a mod", "mod")
+            cboThen.addItem(shown("Put it in the server as a mod"), "mod")
         for strTitle, strText, wgtField in (
             ("Address", "", txtAddress),
             ("SHA-256 checksum", "Many download pages show one. The file is only kept when it matches.", txtDigest),

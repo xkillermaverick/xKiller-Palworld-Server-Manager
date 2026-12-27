@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QTimeEdit, QVBoxLayout, QWidget
 
 from ...core import presets
+from ...core.language import shown
 from ...core.settings import WEEKDAYS
 from ..forms import Choice, FeatureForm, Form, Lines, NoWheel, to_time
 from ..widgets import Line, Page, button, label
@@ -43,15 +44,15 @@ class Times(QWidget):
         clear(self._layMain)
         for intIndex, varMoment in enumerate(self._objTarget.lstTimes):
             objField = Clock(to_time(varMoment))
-            objField.setDisplayFormat("h:mm AP")
+            objField.setDisplayFormat(shown("h:mm AP"))
             objField.setKeyboardTracking(False)
-            objField.setAccessibleName(f"Restart time {intIndex + 1}")
+            objField.setAccessibleName(shown(f"Restart time {intIndex + 1}"))
             objField.setFixedWidth(112)
             objField.timeChanged.connect(lambda varTime, intIndex=intIndex: self._set(intIndex, varTime.toString("HH:mm")))
             self._layMain.addWidget(objField)
             if len(self._objTarget.lstTimes) > 1:
                 btnRemove = button("Remove", lambda intIndex=intIndex: self._remove(intIndex), "link")
-                btnRemove.setAccessibleName(f"Remove restart time {intIndex + 1}")
+                btnRemove.setAccessibleName(shown(f"Remove restart time {intIndex + 1}"))
                 self._layMain.addWidget(btnRemove)
         if len(self._objTarget.lstTimes) < 4:
             self._layMain.addWidget(button("Add a time", self._add))
@@ -184,8 +185,8 @@ class Automation(Page):
         layMain.setContentsMargins(0, 0, 0, 0)
         layMain.setSpacing(14)
         for strDay in WEEKDAYS:
-            chkBox = QCheckBox(strDay)
-            chkBox.setAccessibleName(NAMES[WEEKDAYS.index(strDay)])
+            chkBox = QCheckBox(shown(strDay))
+            chkBox.setAccessibleName(shown(NAMES[WEEKDAYS.index(strDay)]))
             chkBox.setChecked(strDay in objOptions.lstDays)
             chkBox.toggled.connect(lambda blnOn, strDay=strDay: self._day(strDay, blnOn))
             layMain.addWidget(chkBox)
@@ -281,11 +282,11 @@ class Automation(Page):
         lstFound = [objItem.strName for objItem in (*presets.BUILT_IN, *presets.saved(self.objEngine.objPaths.presets))]
         for strDay, strName in zip(WEEKDAYS, NAMES, strict=True):
             cboBox = Choice()
-            cboBox.addItem(OFF, "")
+            cboBox.addItem(shown(OFF), "")
             for strPreset in lstFound:
-                cboBox.addItem(strPreset, strPreset)
+                cboBox.addItem(shown(strPreset), strPreset)
             if dicChosen.get(strDay) and dicChosen[strDay] not in lstFound:
-                cboBox.addItem(f"{dicChosen[strDay]} (deleted)", dicChosen[strDay])
+                cboBox.addItem(shown(f"{dicChosen[strDay]} (deleted)"), dicChosen[strDay])
             cboBox.setCurrentIndex(max(0, cboBox.findData(dicChosen.get(strDay, ""))))
             cboBox.setMinimumWidth(200)
             cboBox.currentIndexChanged.connect(

@@ -9,6 +9,7 @@ from PySide6.QtGui import QDesktopServices, QTextCursor
 from PySide6.QtWidgets import QLineEdit, QPlainTextEdit
 
 from ...core.engine import Link
+from ...core.language import shown
 from ...core.logs import LogTail
 from ..crashes import Crashes
 from ..eventlog import EventLog
@@ -51,14 +52,14 @@ class Console(Page):
         self.txtLog.setReadOnly(True)
         self.txtLog.setMaximumBlockCount(3000)
         self.txtLog.setMinimumHeight(260)
-        self.txtLog.setAccessibleName("Server log")
-        self.txtLog.setPlaceholderText("What the server prints appears here while it runs.")
+        self.txtLog.setAccessibleName(shown("Server log"))
+        self.txtLog.setPlaceholderText(shown("What the server prints appears here while it runs."))
         wgtPane.layColumn.addWidget(self.txtLog, 1000)
 
         wgtTyped = Section("Commands", wgtSide=button("Open log folder", self._open))
         self.txtLine = QLineEdit()
-        self.txtLine.setPlaceholderText("ShowPlayers")
-        self.txtLine.setAccessibleName("Command")
+        self.txtLine.setPlaceholderText(shown("ShowPlayers"))
+        self.txtLine.setAccessibleName(shown("Command"))
         self.txtLine.setMaxLength(1000)
         self.txtLine.returnPressed.connect(self._send)
         from PySide6.QtWidgets import QCompleter
@@ -151,12 +152,12 @@ class Console(Page):
         self.btnSend.setEnabled(blnReady)
         if not blnOn:
             self.lblHelp.setText(
-                "Typed commands need RCON. Turn it on under World settings, Network, then restart the server."
+                shown("Typed commands need RCON. Turn it on under World settings, Network, then restart the server.")
             )
         elif not blnReady:
-            self.lblHelp.setText("Commands work while the server is running.")
+            self.lblHelp.setText(shown("Commands work while the server is running."))
         else:
-            self.lblHelp.setText("PalDefender adds more commands. Its website lists them.")
+            self.lblHelp.setText(shown("PalDefender adds more commands. Its website lists them."))
 
     def _send(self) -> None:
         """Sends the typed command."""

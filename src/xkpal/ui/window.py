@@ -38,9 +38,11 @@ from .. import APP_NAME
 from ..core import account, desktop, text
 from ..core.engine import Engine, Link, Snapshot, State
 from ..core.events import Event, Level
+from ..core.language import shown
 from ..core.layout import WINDOWS
 from . import logo, pages, search, sky, theme
 from .bridge import Bridge
+from .languages import speak
 from .news import Bell
 from .pointer import Watcher
 from .tray import Tray
@@ -82,7 +84,7 @@ class Crest(QWidget):
         pntCanvas.drawText(QRectF(56, 11, self.width() - 58, 21), Qt.AlignmentFlag.AlignVCenter, "xKiller Clan")
         pntCanvas.setPen(theme.color("soft"))
         pntCanvas.setFont(theme.body_font(12))
-        pntCanvas.drawText(QRectF(56, 31, self.width() - 58, 18), Qt.AlignmentFlag.AlignVCenter, "Palworld servers")
+        pntCanvas.drawText(QRectF(56, 31, self.width() - 58, 18), Qt.AlignmentFlag.AlignVCenter, shown("Palworld servers"))
 
 
 class Side(QWidget):
@@ -117,7 +119,7 @@ class TopBar(QWidget):
         self.btnRestart = self._menu("Restart", objEngine.restart_server)
         self.btnStop = self._menu("Stop", objEngine.stop_server)
         self.btnStop.menu().addSeparator()
-        self.btnStop.menu().addAction("End without saving", self._end)
+        self.btnStop.menu().addAction(shown("End without saving"), self._end)
         self.wgtPower = QWidget(self)
         self.wgtPower.setLayout(row(self.btnStart, self.btnRestart, self.btnStop, intSpacing=8))
         self.wgtPower.layout().setContentsMargins(0, 0, 0, 0)
@@ -145,7 +147,8 @@ class TopBar(QWidget):
         mnuChoices = QMenu(btnItem)
         for intSeconds, strWords in WARNINGS:
             mnuChoices.addAction(
-                strWords, lambda intSeconds=intSeconds: self.frmWindow.objBridge.attempt(lambda: fncAction(intSeconds))
+                shown(strWords),
+                lambda intSeconds=intSeconds: self.frmWindow.objBridge.attempt(lambda: fncAction(intSeconds)),
             )
         btnItem.setMenu(mnuChoices)
         return btnItem
@@ -260,11 +263,11 @@ class TopBar(QWidget):
         pntCanvas.setBrush(QColor({"good": "#30D158", "warn": "#FFB340", "bad": "#FF6961"}.get(self._strRole, "#8E8E93")))
         pntCanvas.drawEllipse(QRectF(dblLeft + 1, recLine.center().y() - 4.5, 9, 9))
         pntCanvas.setPen(QColor("#FFFFFF"))
-        strWords = QFontMetrics(fntText).elidedText(self._strWords, Qt.TextElideMode.ElideRight, int(dblRoom - 18))
+        strWords = QFontMetrics(fntText).elidedText(shown(self._strWords), Qt.TextElideMode.ElideRight, int(dblRoom - 18))
         pntCanvas.drawText(recLine.adjusted(18, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, strWords)
         if dblShare > 0.3 and self._strFacts:
             pntCanvas.setOpacity((dblShare - 0.3) / 0.7)
-            strFacts = QFontMetrics(fntText).elidedText(self._strFacts, Qt.TextElideMode.ElideRight, int(dblRoom))
+            strFacts = QFontMetrics(fntText).elidedText(shown(self._strFacts), Qt.TextElideMode.ElideRight, int(dblRoom))
             pntCanvas.drawText(QRectF(dblLeft, 106, dblRoom, 26), Qt.AlignmentFlag.AlignVCenter, strFacts)
 
     # Readings
@@ -301,7 +304,7 @@ class TopBar(QWidget):
         )
         if tupView != (self._strName, self._strWords, self._strRole, self._strMood, self._strFacts, self._intPlayers):
             self._strName, self._strWords, self._strRole, self._strMood, self._strFacts, self._intPlayers = tupView
-            self.setAccessibleName(f"{strName}. {strWords}. {self._strFacts}")
+            self.setAccessibleName(shown(f"{strName}. {strWords}. {self._strFacts}"))
             self.update()
 
         blnIdle, blnUp = objNow.objTask is None or objNow.objTask.strName.startswith("Backing up"), objNow.running
@@ -314,7 +317,7 @@ class TopBar(QWidget):
         self.btnStop.setEnabled(blnIdle)
         self.wgtJob.setVisible(objNow.objTask is not None)
         if objNow.objTask is not None:
-            self.lblJobText.setText(objNow.objTask.strDetail or objNow.objTask.strName)
+            self.lblJobText.setText(shown(objNow.objTask.strDetail or objNow.objTask.strName))
             self.barBar.setRange(0, 0 if objNow.objTask.dblPercent is None else 100)
             if objNow.objTask.dblPercent is not None:
                 self.barBar.setValue(round(objNow.objTask.dblPercent))
@@ -342,6 +345,18 @@ class Window(QMainWindow):
         self.setWindowTitle(f"{APP_NAME}: {strProfile}" if strProfile else APP_NAME)
         self.setMinimumSize(900, 620)
 
+        self._build()
+        self.objBridge.sigSnapshot.connect(self._new_snapshot)
+        self.objBridge.sigEvent.connect(self._new_event)
+        self.objBridge.sigSettings.connect(self._refresh)
+        self.objBridge.sigNotice.connect(self.say)
+        self.objBridge.sigLogo.connect(self.use_logo)
+        self.wgtTray = Tray(self)
+        self._place()
+        self.tblNav.select("dashboard")
+
+    def _build(self) -> None:
+        """Puts everything in its place that stays while the pages change."""
         wgtHolder = QWidget()
         layAcross = QHBoxLayout(wgtHolder)
         layAcross.setContentsMargins(10, 10, 0, 0)
@@ -354,7 +369,7 @@ class Window(QMainWindow):
         layDown.addWidget(Crest())
         self.txtFind = Search("Search")
         self.txtFind.setObjectName("find")
-        self.txtFind.setToolTip("Finds pages, features and world settings")
+        self.txtFind.setToolTip(shown("Finds pages, features and world settings"))
         self.txtFind.textChanged.connect(lambda _: self.fill_nav())
         self.txtFind.returnPressed.connect(self._open_first)
         QShortcut(QKeySequence.StandardKey.Find, self, self.txtFind.setFocus)
@@ -389,14 +404,22 @@ class Window(QMainWindow):
 
         self.fill_nav()
         self.tblNav.sigChosen.connect(self.open)
-        self.objBridge.sigSnapshot.connect(self._new_snapshot)
-        self.objBridge.sigEvent.connect(self._new_event)
-        self.objBridge.sigSettings.connect(self._refresh)
-        self.objBridge.sigNotice.connect(self.say)
-        self.objBridge.sigLogo.connect(self.use_logo)
-        self.wgtTray = Tray(self)
-        self._place()
-        self.tblNav.select("dashboard")
+
+    def use_language(self) -> None:
+        """Shows the window in the chosen language. A page with changes that are not saved yet stays as it is."""
+        speak(self.objEngine.settings.objInterface, self.objEngine.objPaths)
+        self._leave()
+        self.forget_pages()
+        for frmPage in self._dicPages.values():
+            frmPage.setParent(None)
+        self._build()
+        for frmPage in self._dicPages.values():
+            self.wgtStack.addWidget(frmPage)
+        self.wgtTray.write()
+        self.wgtTray.show_snapshot(self.objLatest)
+        self.wgtTop.show_snapshot(self.objLatest, self.server_name())
+        self.tblNav.select(self.strCurrent)
+        self.open(self.strCurrent)
 
     # Pages
 
@@ -526,7 +549,7 @@ class Window(QMainWindow):
             return
         if not strWords:
             self.wgtStanding.hide()
-        elif strWords != self.wgtStanding.lblWords.text() or self.wgtStanding.isHidden():
+        elif shown(strWords) != self.wgtStanding.lblWords.text() or self.wgtStanding.isHidden():
             self.wgtStanding.show_for(strWords, ("Open Remote control", lambda: self.open("remote")))
         self.wgtStanding.btnFirst.setVisible(self.strCurrent != "remote")
 
@@ -538,7 +561,7 @@ class Window(QMainWindow):
             self.objEngine.objUsage.answer(blnBusiness=blnBusiness)
             self._refresh()
 
-        if strQuestion != self.wgtStanding.lblWords.text() or self.wgtStanding.isHidden():
+        if shown(strQuestion) != self.wgtStanding.lblWords.text() or self.wgtStanding.isHidden():
             self.wgtStanding.show_for(strQuestion, ("No", lambda: answer(False)), ("Yes", lambda: answer(True)))
         self.wgtStanding.btnFirst.show()
 
@@ -599,7 +622,7 @@ class Window(QMainWindow):
             self.forget_pages(self.strCurrent)
             if not self._blnToldAboutTray:
                 self._blnToldAboutTray = True
-                self.wgtTray.showMessage(APP_NAME, "Still looking after your server. Open it again from here.")
+                self.wgtTray.showMessage(APP_NAME, shown("Still looking after your server. Open it again from here."))
             return
         self.quit()
 
