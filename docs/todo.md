@@ -167,8 +167,8 @@ Events and schools
 
 ## 10. How the app runs
 
-- [ ] Start with the computer, run as administrator, or run as a service: Windows service, systemd on Linux, launchd on a Mac, each with only the rights it needs.
-- [ ] The game server never gets administrator rights it does not need.
+- [x] Start with the computer, run as administrator, or run as a service: Windows service, systemd on Linux, launchd on a Mac, each with only the rights it needs.
+- [x] The game server never gets administrator rights it does not need.
 - [x] Linux permissions, checked and put right from the app: who owns the server's files, whether the server and SteamCMD may run, whether passwords, keys and saves are private, folders everybody may write to, a server that runs as root, and a shared group for people who look after it together. Every change is shown first and can be undone.
 - [x] The same for a Mac, where the app looks after a server on another computer: private settings and keys, `Launcher.command` allowed to run and not held back by macOS, opening at sign-in, and permission to reach the local network.
 

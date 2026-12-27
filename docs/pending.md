@@ -2,7 +2,7 @@
 
 ## Where the work stopped
 
-The open jobs are in [todo.md](todo.md), in working order. Versions 2.0.0 to 2.4.0 were published on December 27, 2026 for Windows and Linux. What comes next: running without a window and as a service (section 10), the version of Palworld (section 3), and the rest of linked managers and the business features (sections 5b and 5c).
+The open jobs are in [todo.md](todo.md), in working order. Versions 2.0.0 to 2.5.0 were published on December 27, 2026 for Windows and Linux. What comes next: settings recommended for this computer (section 2), the version of Palworld (section 3), and the rest of linked managers and the business features (sections 5b and 5c).
 
 The release pages have a Mac file for Intel processors since 2.3.0. It also opens on a Mac with an M chip, through Rosetta. The file made for M chips is missing, because GitHub had no free Mac of that kind; when it does, run the job "mac (macos-latest)" of the workflow run "Build" of a tag again, and the file is added to the release page by itself (from 2.4.0 on).
 
@@ -11,8 +11,8 @@ The release pages have a Mac file for Intel processors since 2.3.0. It also open
 - Signing in, pair codes, product keys and remote control have been tested against a stand-in website only. The real one is not online yet, and its side of remote control is not built yet.
 - Waking a sleeping server when someone joins has not been tried with a real player.
 - The world tools have been tried on real worlds from Steam and from servers, but a moved world has not been opened in the real game yet, and the Xbox app's folders were built by hand for the tests.
-- UE4SS has not been installed on a real Windows server from this app yet. PalDefender has, on Windows and on Linux.
-- Mods have been found on the real websites and put in a stand-in server. None has been loaded by a real Windows server from this app yet.
+- The service has been set up, handed over and removed with the real server on Windows Server and Ubuntu at GitHub, but not on somebody's own Windows 10 or 11, and never on a Mac. Shutting down a real computer with it has not been tried.
+- Always open as administrator has only been tried by automatic tests.
 - The control site has been used by automated browsers on this network only: not by a person, not on a real phone, and not from the internet through Cloudflare or a router.
 - Linked managers have only been tried between two copies of the app on one computer, not between two real ones and not over the internet.
 - The crash detective has read real crashes from the real Windows event log and names a real mod that stops a real server, but it has not seen a real server crash in the middle of a game.

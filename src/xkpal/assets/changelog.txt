@@ -1,3 +1,16 @@
+Version 2.5.0
+
+New
+- Without this window: one switch under App settings lets the computer look after your server by itself, from the moment it starts, also when nobody is signed in. Backups, restarts, updates, alerts, player rules and the control site all go on. When you open the app, it takes over within seconds, and when you close it, the work goes on without it.
+- On Windows this is a real Windows service with an account of its own. It can use the folders of your server and the app, and nothing else on the computer. On Linux it is a service of your own user, and on a Mac a job of launchd.
+- When the computer shuts down, the service saves the world and closes the server first. A server that was running comes back after the restart.
+- For computers without a screen: --no-window looks after the server in a terminal, and --at-boot on, off and show set the service up, remove it and say how it is.
+- Always open as administrator, for people who need it. Palworld and everything it loads still start with normal rights.
+
+Better
+- Installing a new version pauses the service for a moment, and uninstalling the app removes it. The server is closed properly first.
+- A second window for the same settings folder is no longer possible. The app asks if you want to take over instead.
+
 Version 2.4.0
 
 New

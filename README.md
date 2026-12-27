@@ -48,6 +48,7 @@ On Debian and Ubuntu, run `sudo apt install python3-venv libxcb-cursor0 libegl1`
 | Run the Windows server with Wine or Proton | Not needed | Yes | Not tried on a real Mac yet |
 | Look after a server on another computer | Yes | Yes | Yes |
 | PalDefender | Yes | Yes, [on ordinary 64-bit computers](https://github.com/Zvendson/PalDefender/blob/main/docs/en/Installation.md) | No |
+| Look after the server without a window, as a service | Yes | Yes, with systemd | Not tried on a real Mac yet |
 | Mods, UE4SS, PalworldSaveTools | Yes | With Wine, not tried with real mods yet | No |
 
 [Pocketpair supports server mods on Windows only](https://docs.palworldgame.com/settings-and-operation/mod).
@@ -58,6 +59,7 @@ For a server on another computer you can see players and the map, send messages,
 
 - **Setup:** installs, updates and repairs the server with Valve's SteamCMD.
 - **How it runs:** by itself, in a container, with Wine or in a sandbox. If AMP, Pelican, Pterodactyl, LinuxGSM, systemd or a Windows service already runs your server, the app asks that program instead of working against it.
+- **Without a window:** a service that starts with the computer and does everything the app does, also when nobody is signed in. Opening the app takes over, closing it hands the work back. In a terminal, use `--no-window`, or `--at-boot on`.
 - **World tools:** bring a co-op world to the server, take the server's world into a co-op game, move worlds between Steam and the Xbox app, repair damaged ones, and give a character to another account. Every job works on a copy.
 - **World settings:** all 123 settings of Palworld 1.1 with search, plain names and presets.
 - **Players:** kick, ban, bans that end by themselves, an invited players list, history and a live map.

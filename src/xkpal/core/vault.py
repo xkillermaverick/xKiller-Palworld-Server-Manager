@@ -13,6 +13,14 @@ SERVICE = "xKiller Palworld Server Manager"
 NAME = "Windows Credential Manager" if WINDOWS else "Keychain" if MAC else "the system's password store"
 
 _varStore: Any = None
+_setSaid: set[str] = set()
+
+
+def _say_once(strWords: str, excError: Exception) -> None:
+    """Writes it down one time. A computer without a password store would fill the log otherwise."""
+    if strWords not in _setSaid:
+        _setSaid.add(strWords)
+        logApp.warning("%s: %s", strWords, excError)
 
 
 def _open() -> Any:
@@ -33,8 +41,8 @@ def usable() -> bool:
     """Some Linux systems have no password store at all."""
     try:
         _open().get_password(SERVICE, "check")
-    except Exception:
-        logApp.info("There is no password store that can be used", exc_info=True)
+    except Exception as excError:
+        _say_once("There is no password store that can be used", excError)
         return False
     return True
 
@@ -43,8 +51,8 @@ def get(strName: str) -> str:
     """Reads one password from the computer's password store."""
     try:
         return _open().get_password(SERVICE, strName) or ""
-    except Exception:
-        logApp.exception("The password store could not be read")
+    except Exception as excError:
+        _say_once("The password store could not be read", excError)
         return ""
 
 
@@ -65,5 +73,5 @@ def forget(strName: str) -> None:
         varStore = _open()
         if varStore.get_password(SERVICE, strName) is not None:
             varStore.delete_password(SERVICE, strName)
-    except Exception:
-        logApp.exception("It could not be removed from the password store")
+    except Exception as excError:
+        _say_once("It could not be removed from the password store", excError)
