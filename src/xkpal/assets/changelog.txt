@@ -1,3 +1,18 @@
+Version 2.6.0
+
+New
+- This computer, on the page Tune-up: say how many players you want, and the app looks at your processor, memory and disk and recommends the player limit, the tick rate, how many Pals work at a base, a memory limit and more, each with its reason. After ten minutes with players it uses what your server really needed instead of rules of thumb.
+- You choose which recommendations to take, and the settings from before come back with one button.
+- Palworld versions, on the page Updates: see which version the server has and which one your world was last played with.
+- Before an update, the version you have is kept. When the new one gives you trouble, one button goes back to it. The world is backed up first, and you can take the world from that time along.
+- Stay on this version: nothing updates the server until you say so, for example while your mods are not ready.
+- Older versions from Steam, for an account that owns Palworld. You sign in at Steam's own program, and this app never sees the password.
+
+Better
+- When the server crashes after an update of Palworld, the crash detective offers the way back.
+- A change of the version that breaks off, for example because the power went out, is put right the next time the app starts.
+- SteamCMD's messages about a download that ended without a server say what is missing.
+
 Version 2.5.0
 
 New

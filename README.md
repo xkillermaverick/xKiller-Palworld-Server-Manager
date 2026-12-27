@@ -64,6 +64,8 @@ For a server on another computer you can see players and the map, send messages,
 - **World settings:** all 123 settings of Palworld 1.1 with search, plain names and presets.
 - **Players:** kick, ban, bans that end by themselves, an invited players list, history and a live map.
 - **Backups:** on a timer and before restarts. Each one is checked, and can go to a second disk.
+- **Tune-up:** looks at your processor, memory and disk and recommends settings for the number of players you want, each with its reason. It also finds mistakes in the settings files.
+- **Palworld versions:** keeps the version before each update, so you can go back to it with the world of that time, or stay on the one you have.
 - **Keeping it running:** restarts after a crash or freeze, scheduled restarts with a countdown, a memory limit, and updates when Palworld has one.
 - **Crash detective:** after a crash it reads what Palworld and the computer wrote down, and says what happened and what helps. It also notices a server that hangs, and names the mod that causes it.
 - **Protection:** tells you about guessed passwords, strangers at the control ports, floods and changed program files, and never turns the server off by itself. Rules for players for names, words, spam and impossible levels, each with the answer you choose. Virus scanners look at mods and downloads.

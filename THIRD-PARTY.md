@@ -62,7 +62,7 @@ All of them are off until you turn them on.
 
 These projects showed what server owners need. Their ideas helped, and none of their code is used here.
 
-- [palworld-server-docker](https://github.com/thijsvanloef/palworld-server-docker) by thijsvanloef, MIT
+- [palworld-server-docker](https://github.com/thijsvanloef/palworld-server-docker) by thijsvanloef, MIT. Most of the numbers for older versions of the server come from [its guide](https://palworld-server-docker.loef.dev/guides/pinning-game-version).
 - [palworld-server-tool](https://github.com/zaigie/palworld-server-tool) by zaigie, Apache-2.0
 - [PalServerTools](https://github.com/HaitaoJin/PalServerTools) by HaitaoJin, Apache-2.0
 - [PalworldServerManager](https://github.com/tianyu-00/PalworldServerManager) by tianyu-00, MIT
@@ -93,7 +93,8 @@ These projects showed what server owners need. Their ideas helped, and none of t
 - [Pal Studio](https://github.com/oMaN-Rod/palstudio) by oMaN-Rod, GPL-3.0
 - [palworld-save-converter](https://github.com/dedimoa-dev/palworld-save-converter) by dedimoa-dev, GPL-3.0
 - [palworld-uid-swap](https://github.com/dowoge/palworld-uid-swap) by dowoge, GPL-3.0
-- [Takaro](https://takaro.io/games/palworld), a paid service
+- [Takaro](https://takaro.io/games/palworld), a paid service. Two of the numbers for older versions come from its connectors.
+- [SteamDB](https://steamdb.info/depot/2394011/manifests/), which knows on which day each version of the server appeared
 - [AMP](https://cubecoders.com/AMP) by CubeCoders, a paid product
 - [Pterodactyl](https://github.com/pterodactyl/panel), MIT
 - [Pelican](https://github.com/pelican/panel), AGPL-3.0
