@@ -2,7 +2,9 @@
 
 ## Where the work stopped
 
-The open jobs are in [todo.md](todo.md), in working order. Version 2.0.0 is on `main` but has not been published as a GitHub release.
+The open jobs are in [todo.md](todo.md), in working order. Version 2.0.0 was published on December 27, 2026 for Windows and Linux.
+
+The Mac files are missing on the release page. GitHub cancelled their build several times because it had no free Mac computer; both kinds of Mac had built and started it in the hours before the release (commits `2a4474f` and `a8699dc`). The build waits in the workflow run "Build" of the tag `v2.0.0`. When it is through, put its files on the release page, add them to `SHA256SUMS.txt`, and take the Mac paragraph out of the release notes.
 
 ## Needs the real thing
 

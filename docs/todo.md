@@ -200,8 +200,9 @@ Events and schools
 - [ ] A paid certificate for the Windows and Mac files, so that neither system asks when the app is opened for the first time. Needs xKillerMaverick.
 - [ ] Automatic checks green on Windows, Linux and macOS.
 - [ ] Write down the lowest supported systems. Windows 7 cannot run this version of the app.
-- [ ] Changelog, README and pending.md up to date.
-- [ ] Publish release 2.0.0.
+- [x] Changelog, README and pending.md up to date.
+- [x] Publish release 2.0.0 for Windows and Linux.
+- [ ] Add the Mac files to the release page. GitHub had no free Mac computer to build them on.
 
 ## Not for this release
 

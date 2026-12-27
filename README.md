@@ -18,6 +18,7 @@ Take the file for your computer from [the newest release](https://github.com/xki
 
 - **Installed:** Windows asks if the app is for you or for everybody on the computer. Settings and backups are kept in your own user folder, and stay when you uninstall it.
 - **Portable:** settings and backups are kept in the folder `data` beside the app. Unpack it anywhere and open it.
+- **Mac:** the Mac files of 2.0.0 are still waiting to be built and will be added to the release page. Until then, use the way below without an installer.
 - **The first time you open it:** the files are not signed with a paid certificate, so Windows may say that it does not know the app. Choose More info, then Run anyway. On a Mac, open System Settings, Privacy & Security, and choose Open Anyway. `SHA256SUMS.txt` on the release page lets you check that a file arrived as it was built.
 - **Updates:** the app updates itself and its parts from inside. A new version is tried out first, and the one you installed is always there to come back to.
 
