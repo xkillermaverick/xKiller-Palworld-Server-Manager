@@ -89,6 +89,7 @@ class Automation(Page):
             self._restarts,
             self._memory,
             self._saves,
+            self._world_check,
             self._sleep,
             self._messages,
             self._themes,
@@ -226,6 +227,14 @@ class Automation(Page):
         pnlForm, objOptions = self._form("save_watch"), self.objEngine.settings.objSaveWatch
         pnlForm.number("Tell me after", "", objOptions, "intMinutes", "minutes without a save")
         pnlForm.switch("Restart the server too", "Anything since the last good save is lost.", objOptions, "blnRestart")
+
+    def _world_check(self) -> None:
+        """Looking at the world before the server opens it."""
+        strText = (
+            "A start takes longer with a large world. If nothing helps, the server stays off, because Palworld would begin "
+            "a new world with nobody in it."
+        )
+        self._form("world_check").add(label(strText, "soft"))
 
     def _sleep(self) -> None:
         """When to stop an empty server."""

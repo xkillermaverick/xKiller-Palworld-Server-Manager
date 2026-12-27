@@ -184,6 +184,22 @@ class VirusScanner(BaseRuntime):
             lstSaid.append(self._ask_online(strSha256, objTask))
         return lstSaid
 
+    def look_into(self, pthFolder: Path) -> list[tuple[str, str, str]]:
+        """Asks the scanners on this computer about files the app unpacked: the file, the scanner, and what it says.
+
+        VirusTotal is not asked. It knows whole files that others have sent in, and an unpacked world is not one.
+        """
+        lstFound = []
+        for objScanner in self._lstChosen:
+            try:
+                with self._lckScan:
+                    lstThreats = objScanner.scan([pthFolder], Task("Looking at the saves"))
+            except ScannerError as excError:
+                logApp.info("%s could not look at the saves: %s", objScanner.strName, excError)
+                continue
+            lstFound += [(objThreat.pthFile.name, objScanner.strName, objThreat.strName) for objThreat in lstThreats]
+        return lstFound
+
     def _look(self, pthFile: Path, strName: str, objTask: Task) -> list[Said]:
         """Looks at a file and writes down the answers. Raises HeldBack when it may not be used."""
         try:

@@ -141,6 +141,32 @@ def test_a_damaged_world_is_repaired(bench: Bench, window, game: Path) -> None:
     assert look(game).lstPeople
 
 
+def test_a_world_goes_back_from_the_window(bench: Bench, window, game: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """After a check the older copies are listed, and the chosen one replaces the world after a question."""
+    from xkpal.ui import worldcare
+
+    bench.up()
+    pthCopy = game / "backup" / "world" / "2026.12.01-10.00.00"
+    pthCopy.mkdir(parents=True)
+    for pthFile in game.glob("*.sav"):
+        shutil.copy2(pthFile, pthCopy)
+    shutil.copytree(game / "Players", pthCopy / "Players")
+    window.open("worldtools:repair")
+    wgtTool = window.page.wgtTool
+    wgtTool.wgtWorld.use(game)
+    wait(lambda: wgtTool.tblOlder.objModel.lstItems)
+    assert wgtTool.objResult.blnGood and not wgtTool.pnlGo.isVisible()
+    wgtTool.tblOlder.tblView.selectRow(0)
+    monkeypatch.setattr(worldcare.Ask, "sure", lambda *_tupAny, **_dicAny: False)
+    wgtTool.btnReplace.click()
+    assert not wgtTool.busy
+    monkeypatch.setattr(worldcare.Ask, "sure", lambda *_tupAny, **_dicAny: True)
+    shutil.rmtree(game / "Players")
+    wgtTool.btnReplace.click()
+    wait(wgtTool.wgtResult.isVisible, 60)
+    assert look(game).lstPeople and list((game / "Players").glob("*.sav"))
+
+
 def test_two_accounts_are_linked(bench: Bench, window, monkeypatch: pytest.MonkeyPatch) -> None:
     """Linking needs two different accounts, and the list shows whose turn it is."""
     from xkpal.ui import worldcare

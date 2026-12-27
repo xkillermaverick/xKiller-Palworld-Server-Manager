@@ -111,6 +111,13 @@ FEATURES: tuple[Feature, ...] = (
     Feature("memory_guard", "Memory limit", "Restarts the server when it uses too much memory.", "memory", blnHere=True),
     Feature("save_watch", "Save check", "Tells you if the world stops being saved.", "savewatch", blnHere=True),
     Feature(
+        "world_check",
+        "World check at every start",
+        "Opens the world before the server starts. A damaged one is repaired, or brought back from the newest good copy.",
+        "worldcheck",
+        blnHere=True,
+    ),
+    Feature(
         "sleep", "Sleep when empty", "Closes an empty server and wakes it when someone tries to join.", "sleep", blnHere=True
     ),
     Feature(

@@ -10,6 +10,7 @@ import contextlib
 import shutil
 import tempfile
 import time
+import zipfile
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -18,7 +19,8 @@ from typing import TYPE_CHECKING
 
 from xkpal.core import backup, catalog, saves
 from xkpal.core.events import Kind, Level
-from xkpal.core.files import folder_size, replace_with_retry
+from xkpal.core.files import fingerprint, folder_size, replace_with_retry
+from xkpal.core.heldback import ScanChanged
 from xkpal.core.rest import RestError
 from xkpal.core.worlds import check, moves, options, sources, xbox
 from xkpal.core.worlds.moves import Report
@@ -63,6 +65,15 @@ class Target:
             Place.XBOX: f"Palworld from the Xbox app, account {strName[:8]}",
             Place.FOLDER: str(self.pthFolder),
         }[self.enmPlace]
+
+
+@dataclass(frozen=True, slots=True)
+class Older:
+    """An older copy of a world, with what helps to choose one."""
+
+    objCopy: check.Copy
+    intPlayers: int
+    intSize: int
 
 
 @dataclass(slots=True)
@@ -144,7 +155,53 @@ class WorldTools:
     def check(self, objFound: Found) -> check.Result:
         """Checks a world and changes nothing."""
         with self._copy_of(objFound) as pthCopy:
-            return check.check_world(pthCopy, blnServer=objFound.enmPlace is Place.SERVER)
+            objResult = self._look_over(objFound, pthCopy)
+            self._ask_scanners(pthCopy, objResult)
+        return objResult
+
+    def _look_over(
+        self,
+        objFound: Found,
+        pthCopy: Path,
+        fncShow: moves.Show = lambda _strWhat, _dblDone: None,
+        *,
+        blnRules: bool = True,
+    ) -> check.Result:
+        """Checks a copy of a world, and the folder it came from."""
+        objResult = check.check_world(pthCopy, blnServer=blnRules and objFound.enmPlace is Place.SERVER, fncShow=fncShow)
+        if objFound.enmPlace not in (Place.XBOX, Place.ZIP):
+            fncTrusted = self._objEngine.objHeld.trusted
+            for objOne in check.check_beside(objFound.pthFrom):
+                # What the user let back in from the closed folder stays.
+                with contextlib.suppress(OSError):
+                    if not fncTrusted(fingerprint(objFound.pthFrom / objOne.strFile)):
+                        objResult.lstFindings.append(objOne)
+        return objResult
+
+    def _ask_scanners(self, pthCopy: Path, objResult: check.Result) -> None:
+        """Has the chosen virus scanners look at the saves unpacked. Packed, they could not see what is in them.
+
+        A scanner may take a save for something it is not, and going back to an older world costs play time. So this only
+        tells what was said, and the user decides.
+        """
+        objScanner = self._objEngine.objFeatures.get("virus_scanner")
+        if objScanner is None:
+            return
+        with tempfile.TemporaryDirectory(prefix="xkpal-", ignore_cleanup_errors=True) as strFolder:
+            dicFiles: dict[str, str] = {}
+            for intAt, pthFile in enumerate(sorted(pthCopy.rglob("*.sav"))):
+                with contextlib.suppress(SaveError, OSError):
+                    objSave = open_file(pthFile)
+                    pthOpen = Path(strFolder, f"{intAt}.bin")
+                    _room_for(pthOpen.parent, len(objSave.bytData))
+                    pthOpen.write_bytes(objSave.bytData + objSave.bytAfter)
+                    dicFiles[pthOpen.name] = pthFile.relative_to(pthCopy).as_posix()
+            for strFile, strScanner, strThreat in objScanner.look_into(Path(strFolder)):
+                strText = (
+                    f"{strScanner} warns about what is in this save: {strThreat}. A save cannot run by itself, and scanners "
+                    "can be wrong about one. To be sure, go back to an older copy."
+                )
+                objResult.lstFindings.append(check.Finding(dicFiles.get(strFile, strFile), check.Health.BAD, strText))
 
     @contextlib.contextmanager
     def _copy_of(self, objFound: Found) -> Iterator[Path]:
@@ -283,23 +340,86 @@ class WorldTools:
 
         return self._in_place(objFound, "Handing characters over", work)
 
-    def repair(self, objFound: Found) -> Task:
-        """Repairs a world where it is."""
+    def repair(self, objFound: Found, objCopy: check.Copy | None = None) -> Task:
+        """Repairs a world where it is. With a copy, the world is replaced by that one first."""
 
         def work(objTask: Task, pthStaging: Path) -> tuple[str, list[str]]:
             """The job itself."""
-            blnServer = objFound.enmPlace is Place.SERVER
-            objResult = check.check_world(pthStaging, blnServer=blnServer, fncShow=progress(objTask, 15, 45))
-            objTask.update("Repairing", 50)
-            lstText = check.repair_world(pthStaging, objResult, self._older(objFound))
-            objAfter = check.check_world(pthStaging, blnServer=blnServer, fncShow=progress(objTask, 60, 85))
-            lstLeft = [objOne for objOne in objAfter.lstFindings if objOne.enmHealth is check.Health.BAD]
-            if any(objOne.strFile == LEVEL for objOne in lstLeft):
-                raise SaveError("The world could not be repaired, so it was left as it was.")
-            strTitle = "The world is repaired" if not lstLeft else "The world is partly repaired"
-            return strTitle, lstText or ["There was nothing to repair."]
+            return self._mend(objFound, objCopy, objTask, pthStaging)
 
-        return self._in_place(objFound, "Repairing the world", work)
+        def try_copy(objTask: Task) -> None:
+            """Opens the older copy while the server still runs. A damaged one is no reason to stop it."""
+            if objCopy is not None:
+                objTask.update("Looking at the older copy")
+                with tempfile.TemporaryDirectory(prefix="xkpal-", ignore_cleanup_errors=True) as strFolder:
+                    check.replace_world(Path(strFolder), objCopy)
+
+        strJob = "Repairing the world" if objCopy is None else "Replacing the world"
+        return self._in_place(objFound, strJob, work, try_copy)
+
+    def put_right(self, objTask: Task, pthWorld: Path) -> list[str]:
+        """Repairs the server's world inside a job that already runs, while the server is off. Says what was done.
+
+        A world that is fine is only read. Its co-op settings are left alone, because they are a choice and no damage.
+        """
+        objFound = sources.describe(pthWorld, Place.SERVER, blnActive=True)
+        objResult = check.check_world(pthWorld, fncShow=progress(objTask))
+        if objResult.blnGood or not objResult.blnFixable:
+            return []
+        return self._work_on(objTask, objFound, lambda *tupGiven: self._mend(objFound, None, *tupGiven, blnRules=False))[1]
+
+    def _mend(
+        self, objFound: Found, objCopy: check.Copy | None, objTask: Task, pthStaging: Path, *, blnRules: bool = True
+    ) -> tuple[str, list[str]]:
+        """Repairs a copied world, and says how it went. Without a whole world at the end, nothing may be swapped in."""
+        lstText: list[str] = []
+        if objCopy is not None:
+            objTask.update("Bringing the older copy in", 15)
+            lstText = check.replace_world(pthStaging, objCopy)
+        objResult = self._look_over(objFound, pthStaging, progress(objTask, 15, 45), blnRules=blnRules)
+        objTask.update("Repairing", 50)
+        lstOlder = self._older(objFound)
+        if objCopy is not None:
+            # What the copy lacks may only come from copies that are older still. Newer players would not fit to it.
+            lstOlder = [objOne for objOne in lstOlder if objOne.dblMadeAt <= objCopy.dblMadeAt]
+        lstText += check.repair_world(pthStaging, objResult, lstOlder)
+        lstText += self._put_away(objFound, objResult)
+        objAfter = self._look_over(objFound, pthStaging, progress(objTask, 60, 85), blnRules=blnRules)
+        lstLeft = [objOne for objOne in objAfter.lstFindings if objOne.enmHealth is check.Health.BAD]
+        if any(objOne.strFile == LEVEL for objOne in lstLeft):
+            raise SaveError("The world could not be repaired, so it was left as it was.")
+        strDone = "repaired" if objCopy is None else "replaced"
+        strTitle = f"The world is {strDone}" if not lstLeft else "The world is partly repaired"
+        return strTitle, lstText or ["There was nothing to repair."]
+
+    def _put_away(self, objFound: Found, objResult: check.Result) -> list[str]:
+        """Moves programs out of the world's folder into the closed folder. They can come back from there."""
+        lstText = []
+        for objOne in objResult.lstFindings:
+            if objOne.enmFix is not check.Fix.HOLD:
+                continue
+            pthFile = objFound.pthFrom / objOne.strFile
+            lstSaid = [["This app", "found", objOne.strText]]
+            try:
+                self._objEngine.objHeld.add(pthFile, pthFile.name, str(pthFile.parent), lstSaid, strTarget=str(pthFile))
+            except OSError as excWhy:
+                lstText.append(f"{pthFile.name} could not be moved away: {excWhy.strerror or excWhy}.")
+            else:
+                lstText.append(f"{pthFile.name} is in the closed folder now. The Protection page shows it.")
+        if lstText:
+            self._objEngine.objBus.publish(ScanChanged())
+        return lstText
+
+    def older(self, objFound: Found) -> list[Older]:
+        """The older copies of a world to choose from, the newest first. One that does not open is left out."""
+        lstOlder = []
+        for objCopy in self._older(objFound):
+            with contextlib.suppress(OSError, zipfile.BadZipFile):
+                intPlayers = sum("_dps" not in strFile for strFile in objCopy.players())
+                blnFolder = objCopy.pthFrom.is_dir()
+                intSize = folder_size(objCopy.pthFrom) if blnFolder else objCopy.pthFrom.stat().st_size
+                lstOlder.append(Older(objCopy, intPlayers, intSize))
+        return lstOlder
 
     def _older(self, objFound: Found) -> list[check.Copy]:
         """The older copies of a world: the game's own, and this app's backups of the same world."""
@@ -311,7 +431,13 @@ class WorldTools:
                         lstMade.append((objBackup.pthLocation, objBackup.dblMadeAt))
         return check.copies(objFound.pthFrom, lstMade)
 
-    def _in_place(self, objFound: Found, strJob: str, fncWork: Callable[[Task, Path], tuple[str, list[str]]]) -> Task:
+    def _in_place(
+        self,
+        objFound: Found,
+        strJob: str,
+        fncWork: Callable[[Task, Path], tuple[str, list[str]]],
+        fncBefore: Callable[[Task], None] = lambda _objTask: None,
+    ) -> Task:
         """Changes a world where it is: stop, back up, work on a copy, swap it in, start again."""
         if objFound.enmPlace in (Place.XBOX, Place.ZIP):
             raise SaveError("Move this world to the server or to a folder first. It can be changed there.")
@@ -321,6 +447,7 @@ class WorldTools:
 
         def work(objTask: Task) -> None:
             """The job itself."""
+            fncBefore(objTask)
             blnActive = objFound.enmPlace is Place.SERVER and objFound.blnActive
             with objEngine.pause(objTask, "Work on the world") if blnActive else contextlib.nullcontext():
                 strTitle, lstText = self._work_on(objTask, objFound, fncWork)
@@ -364,6 +491,12 @@ class WorldTools:
         pthKept = objEngine.backup_folder / "Other worlds" / f"{objFound.strShown[:40]} {datetime.now():%Y-%m-%d %H-%M-%S}"
         pthKept = pthKept.with_name("".join(strOne if strOne not in '<>:"/\\|?*' else "_" for strOne in pthKept.name))
         pthKept.parent.mkdir(parents=True, exist_ok=True)
+        strName = pthKept.name
+        for intTry in range(2, 100):
+            # Two jobs within one second would otherwise want the same folder.
+            if not pthKept.exists():
+                break
+            pthKept = pthKept.with_name(f"{strName} ({intTry})")
         _room_for(pthKept.parent, folder_size(objFound.pthFrom))
         objTask.update("Keeping a copy")
         shutil.copytree(objFound.pthFrom, pthKept)

@@ -39,6 +39,9 @@ Every job works on a copy and makes a backup first. All of it has been tried on 
 - [x] Convert player IDs, and hand a character over to another account.
 - [x] Link several accounts to one player, with a hand-over when nobody is online. One live character shared by two accounts is not possible.
 - [x] Repair a damaged world: check every file, fix what can be fixed, or bring back the newest good copy.
+- [x] Clean saves: what was added before or after the save is cut away, and the world stays the same to the last byte. A program beside the saves goes into the closed folder. A save cannot run by itself, so this is about what could be hidden in one, and about files other tools damaged.
+- [x] Go back to an older copy whole, from this app's backups or the ones the game makes. The copy is tried before the server is stopped.
+- [x] World check at every start, off until turned on: a damaged world is repaired first, and the server stays off when nothing helps, because Palworld would begin a new world.
 
 ## 5. Control from elsewhere
 

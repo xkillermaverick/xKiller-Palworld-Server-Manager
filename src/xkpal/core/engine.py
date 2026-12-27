@@ -1544,6 +1544,8 @@ class Engine:
         if objProcess.running():
             raise LaunchError("The server is already running.")
         self._write_settings(objWorld)
+        if (objCheck := self.objFeatures.get("world_check")) is not None:
+            objCheck.before_start(objTask)
         if self.objPaths.linked_players.is_file():
             self.objLinks.before_start(objTask)
         intPort = self.settings.objServer.objLaunch.intPort

@@ -37,6 +37,8 @@ class SaveFile:
 
     bytData: bytearray
     strPacking: str
+    # What the file holds after the packed save. The game ignores it, and it is never written again.
+    bytAfter: bytes = b""
 
     def packed(self, blnTwice: bool = False) -> bytes:
         """The file as the game reads it."""
@@ -46,20 +48,20 @@ class SaveFile:
 
     def write(self, pthFile: Path) -> None:
         """Writes the file, and reads it again before it counts as written."""
-        bytPacked = self.packed(pthFile.stem.lower() in _TWICE)
+        bytPacked = self.packed(pthFile.name.partition(".")[0].lower() in _TWICE)
         if open_bytes(bytPacked).bytData != self.bytData:
             raise SaveError("The save could not be written without a mistake.")
         pthFile.parent.mkdir(parents=True, exist_ok=True)
         write_atomic(pthFile, bytPacked)
 
 
-def _unzip(bytPacked: bytes, intSize: int) -> bytes:
-    """Unpacks zlib, and never makes more than what was promised."""
+def _unzip(bytPacked: bytes, intSize: int) -> tuple[bytes, bytes]:
+    """Unpacks zlib, and never makes more than what was promised. Also says what was after it."""
     objZip = zlib.decompressobj()
     bytOut = objZip.decompress(bytPacked, intSize + 1)
     if len(bytOut) != intSize or not objZip.eof:
         raise SaveError("The file ends too early or is damaged.")
-    return bytOut
+    return bytOut, objZip.unused_data
 
 
 def open_bytes(bytFile: bytes, fncShow: Callable[[float], None] | None = None) -> SaveFile:
@@ -80,13 +82,16 @@ def open_bytes(bytFile: bytes, fncShow: Callable[[float], None] | None = None) -
         raise SaveError("The file says it is larger than any world, so its beginning is damaged.")
     try:
         if strPacking == "PlZ1":
-            bytData: bytes | bytearray = _unzip(bytBody, intSize)
+            bytData: bytes | bytearray
+            bytData, bytAfter = _unzip(bytBody, intSize)
         elif strPacking == "PlZ2":
-            bytData = _unzip(_unzip(bytBody, intPacked), intSize)
+            bytOnce, bytAfter = _unzip(bytBody, intPacked)
+            bytData, bytBetween = _unzip(bytOnce, intSize)
+            bytAfter += bytBetween
         elif strPacking == "PlM1":
             if len(bytBody) < intPacked:
                 raise SaveError("The file ends too early.")
-            bytData = unpack(bytBody, intSize, fncShow)
+            bytData, bytAfter = unpack(bytBody, intSize, fncShow), bytBody[intPacked:]
         else:
             raise SaveError("The save is packed in a way this app does not know yet.")
     except zlib.error as excWhy:
@@ -95,7 +100,7 @@ def open_bytes(bytFile: bytes, fncShow: Callable[[float], None] | None = None) -
         raise SaveError(str(excWhy)) from excWhy
     if bytData[:4] != START:
         raise SaveError("The file opens, but there is no save in it.")
-    return SaveFile(bytearray(bytData), strPacking)
+    return SaveFile(bytearray(bytData), strPacking, bytAfter)
 
 
 def open_file(pthFile: Path, fncShow: Callable[[float], None] | None = None) -> SaveFile:

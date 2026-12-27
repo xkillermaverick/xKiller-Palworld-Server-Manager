@@ -9,15 +9,17 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QFileDialog, QWidget
 
 from ..core.language import Name, shown
+from ..core.text import size, when
 from ..core.worlds import check
 from ..core.worlds.links import Account, LinkedPlayer
 from ..core.worlds.people import Someone
 from ..core.worlds.sources import Found, Place
-from .widgets import Ask, Group, Line, Section, Switch, button, label, row
+from .widgets import Ask, Group, Line, Picked, Section, Switch, Table, button, label, row
 from .worldsteps import AccountField, Hint, PeopleTable, Tool, WorldStep
 
 if TYPE_CHECKING:
     from ..core.tasks import Task
+    from ..core.worlds.tools import Older
     from .window import Window
 
 HERE = {Place.SERVER, Place.STEAM, Place.FOLDER}
@@ -26,10 +28,21 @@ _WORDS = {
     check.Health.NOTE: ("Worth knowing", "soft"),
     check.Health.BAD: ("Damaged", "bad"),
 }
+# Some findings are no damage, although something has to be done about them.
+_OTHER_WORDS = {
+    check.Fix.CUT: ("Something was added", "warn"),
+    check.Fix.HOLD: ("Does not belong here", "warn"),
+    check.Fix.ASIDE: ("In the way", "warn"),
+}
+
+
+def _maker(objOlder: Older) -> str:
+    """Who made an older copy."""
+    return "The game" if objOlder.objCopy.pthFrom.is_dir() else "This app"
 
 
 class Repair(Tool):
-    """Checks every file of a world, and repairs what is broken."""
+    """Checks every file of a world, repairs what is broken, and goes back to an older copy when that is better."""
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the steps."""
@@ -54,16 +67,45 @@ class Repair(Tool):
         )
         self.add(self.pnlGo)
         self.btnGo.setText(shown("Repair this world"))
+        self._copies()
         self.objResult: check.Result | None = None
         self._objChecked: Found | None = None
+        # The copy to go back to, while the job starts. Without one the world is repaired.
+        self._objCopy: check.Copy | None = None
         self._forget()
+
+    def _copies(self) -> None:
+        """The older copies of the world, to go back to one of them whole."""
+        self.pnlOlder = Section(
+            self.title("Go back to an older copy"),
+            "For when a repair is not enough. The world and everybody in it are as they were then. "
+            "The world as it is now is kept.",
+        )
+        self.tblOlder = Table(
+            [
+                ("Made", lambda objOne: when(objOne.objCopy.dblMadeAt), lambda objOne: -objOne.objCopy.dblMadeAt),
+                ("From", _maker, _maker),
+                ("Players", lambda objOne: objOne.intPlayers, lambda objOne: objOne.intPlayers),
+                ("Size", lambda objOne: size(objOne.intSize), lambda objOne: objOne.intSize),
+            ],
+            "There is no older copy of this world yet.",
+            strIcon="archive",
+            intHeight=260,
+            strName="Older copies",
+        )
+        self.btnReplace = button("Replace with this copy", self._replace)
+        self.pnlOlder.layOuter.addSpacing(6)
+        self.pnlOlder.add(self.tblOlder)
+        self.pnlOlder.layOuter.addSpacing(6)
+        self.pnlOlder.add(Picked(self.tblOlder, "Choose a copy.", self.btnReplace))
+        self.add(self.pnlOlder)
 
     def _forget(self) -> None:
         """Another world was chosen, so the last check no longer counts."""
         if self.wgtWorld.tblWorlds.current is not self._objChecked or self._objChecked is None:
             self.objResult = self._objChecked = None
-            self.pnlFound.hide()
-            self.pnlGo.hide()
+            for pnlOne in (self.pnlFound, self.pnlGo, self.pnlOlder):
+                pnlOne.hide()
 
     def _check(self) -> None:
         """Checks the chosen world."""
@@ -86,11 +128,18 @@ class Repair(Tool):
             if not objResult.lstFindings:
                 self.pnlFound.add(label("Every file opens, and everything in them fits together.", "good"))
             for objOne in objResult.lstFindings:
-                strWord, strRole = _WORDS[objOne.enmHealth]
+                strWord, strRole = _OTHER_WORDS.get(objOne.enmFix, _WORDS[objOne.enmHealth])
                 self.pnlFound.add(Line(objOne.strFile, objOne.strText, label(strWord, strRole, blnWrap=False)))
             self.pnlFound.show()
             self.pnlGo.setVisible(objResult.blnFixable)
+            self.objBridge.run(lambda: self.objEngine.objWorlds.older(objFound), lambda lstOlder: list_copies(lstOlder))
             self.refresh()
+
+        def list_copies(lstOlder: list[Older]) -> None:
+            """Offers the older copies, unless another world was chosen meanwhile."""
+            if self._objChecked is objFound:
+                self.tblOlder.fill(lstOlder)
+                self.pnlOlder.show()
 
         self.objBridge.run(lambda: self.objEngine.objWorlds.check(objFound), show, fncEnded=ended)
 
@@ -104,10 +153,29 @@ class Repair(Tool):
         """There is something to repair."""
         return self.objResult is not None and self.objResult.blnFixable
 
+    def refresh(self) -> None:
+        """Notices when the job has ended. Going back to a copy also needs a free moment."""
+        super().refresh()
+        self.btnReplace.setEnabled(not self.busy)
+
+    def _replace(self) -> None:
+        """Goes back to the chosen copy, after asking."""
+        objOlder = self.tblOlder.current
+        if objOlder is None:
+            return
+        strText = (
+            f"The world is as it was {when(objOlder.objCopy.dblMadeAt, blnInside=True)}, for everybody. What was built and "
+            "caught after that is not in it. The world as it is now is kept, so you can change your mind."
+        )
+        if Ask.sure(self.frmWindow, "Replace the world?", strText, "Replace it", blnDanger=True):
+            self._objCopy = objOlder.objCopy
+            self._press()
+
     def go(self) -> Task:
-        """Repairs the world."""
+        """Repairs the world, or replaces it with the chosen copy."""
         assert self._objChecked is not None
-        return self.objEngine.objWorlds.repair(self._objChecked)
+        objCopy, self._objCopy = self._objCopy, None
+        return self.objEngine.objWorlds.repair(self._objChecked, objCopy)
 
 
 class HandOver(Tool):

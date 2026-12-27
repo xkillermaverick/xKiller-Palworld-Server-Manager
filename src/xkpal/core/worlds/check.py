@@ -1,12 +1,14 @@
 """Checks a world file by file, and repairs what can be repaired.
 
-What cannot be repaired is brought back from the newest good copy: the game keeps its own beside the world, and this
-app has its backups. Like every job here, a repair works on a copy.
+What does not belong in a save is cut away. What cannot be repaired is brought back from the newest good copy: the game
+keeps its own beside the world, and this app has its backups. Somebody can also choose a copy and go back to it whole.
+Like every job here, a repair works on a copy.
 """
 
 from __future__ import annotations
 
 import contextlib
+import re
 import shutil
 import zipfile
 import zlib
@@ -17,6 +19,7 @@ from pathlib import Path
 
 from xkpal.core.files import replace_with_retry
 from xkpal.core.text import when
+from xkpal.core.worlds import clean
 from xkpal.core.worlds.build import text as write_text
 from xkpal.core.worlds.ids import find_places
 from xkpal.core.worlds.moves import label_world
@@ -30,13 +33,15 @@ from xkpal.core.worlds.people import (
     player_files,
     read_people,
 )
-from xkpal.core.worlds.savefile import HEADER, LARGEST, START, SaveError, SaveFile, open_file
+from xkpal.core.worlds.savefile import HEADER, LARGEST, START, SaveError, SaveFile, open_bytes, open_file
 from xkpal.core.worlds.tags import HOST, TagError, id_at, id_bytes, id_text, inside, read_header, tag_map
 
 type Show = Callable[[str, float], None]
 
 _PLAYER_CLASS = "PalWorldPlayerSaveGame"
 _SCRIPT = "/Script/Pal."
+# What stands eight bytes after the start of a save.
+_MARKS = re.compile(rb"PlZ[12]|PlM1")
 _AGAIN = "The world was only half repaired, so nothing was changed. "
 
 
@@ -59,6 +64,10 @@ class Fix(StrEnum):
     OWN_ID = "own_id"
     LABEL = "label"
     ASIDE = "aside"
+    # Something was added after the end of a save, and can be cut away.
+    CUT = "cut"
+    # A program beside the saves, which goes into the closed folder.
+    HOLD = "hold"
     COPY = "copy"
 
 
@@ -92,7 +101,16 @@ class Result:
 
 
 def rescue(bytFile: bytes) -> SaveFile | None:
-    """Opens a save whose first bytes are damaged, by looking for the packed data itself."""
+    """Opens a save whose first bytes are damaged, or with something in front of it, by looking for the save itself."""
+    objSave = _without_beginning(bytFile) or _behind_something(bytFile)
+    if objSave is None or clean.inside(objSave):
+        return None
+    clean.cut(objSave)
+    return objSave
+
+
+def _without_beginning(bytFile: bytes) -> SaveFile | None:
+    """Unpacks what comes after a damaged header."""
     for intFrom in (HEADER, 2 * HEADER, 0):
         bytData = bytFile[intFrom:]
         for _ in range(2):
@@ -108,17 +126,37 @@ def rescue(bytFile: bytes) -> SaveFile | None:
     return None
 
 
+def _behind_something(bytFile: bytes) -> SaveFile | None:
+    """Looks for a whole save further back in the file. Some viruses put themselves in front of what they find."""
+    for mchMark, _ in zip(_MARKS.finditer(bytFile), range(9), strict=False):
+        with contextlib.suppress(SaveError):
+            return open_bytes(bytFile[max(mchMark.start() - 8, 0) :])
+    return None
+
+
 def _open(pthFile: Path, strFile: str, lstFindings: list[Finding]) -> SaveFile | None:
-    """Opens one file, and notes when it does not work."""
+    """Opens one file, and notes when it does not work or holds something that does not belong there."""
     try:
-        return open_file(pthFile)
+        objSave = open_file(pthFile)
     except SaveError as excWhy:
         blnRescue = False
         with contextlib.suppress(OSError):
             blnRescue = rescue(pthFile.read_bytes()) is not None
+        strWhat = clean.is_program(pthFile)
+        strWhy = f"This is {strWhat}, not a save." if strWhat else str(excWhy)
         strMore = " The rest of it is whole." if blnRescue else ""
-        lstFindings.append(Finding(strFile, Health.BAD, f"{excWhy}{strMore}", Fix.BEGINNING if blnRescue else Fix.COPY))
+        lstFindings.append(Finding(strFile, Health.BAD, strWhy + strMore, Fix.BEGINNING if blnRescue else Fix.COPY))
         return None
+    if strWhy := clean.inside(objSave):
+        lstFindings.append(Finding(strFile, Health.BAD, strWhy, Fix.COPY))
+    elif strWhy := clean.behind_end(objSave):
+        lstFindings.append(Finding(strFile, Health.BAD, strWhy, Fix.CUT))
+    return objSave
+
+
+def check_beside(pthWorld: Path) -> list[Finding]:
+    """Looks for programs in a world's own folder, with the game's old copies. Those are not part of the world."""
+    return [Finding(strFile, Health.BAD, strWhy, Fix.HOLD) for strFile, strWhy in clean.strangers(pthWorld)]
 
 
 def _check_player(objSave: SaveFile, strId: str) -> Finding | None:
@@ -191,7 +229,7 @@ def check_world(pthWorld: Path, *, blnServer: bool = False, fncShow: Show = lamb
 def _check_small(pthWorld: Path, blnServer: bool, lstFindings: list[Finding]) -> None:
     """The label, the settings and the host's map."""
     lstLabel: list[Finding] = []
-    if not (pthWorld / META).is_file() or not _open(pthWorld / META, META, lstLabel):
+    if not (pthWorld / META).is_file() or not _open(pthWorld / META, META, lstLabel) or lstLabel:
         lstFindings.append(
             Finding(META, Health.BAD, "The world's label for the game's menu is missing or damaged.", Fix.LABEL)
         )
@@ -287,6 +325,11 @@ def _bring_back(pthWorld: Path, strFile: str, lstCopies: list[Copy]) -> str:
             continue
         try:
             objSave = open_file(pthTrial)
+            if clean.inside(objSave):
+                raise SaveError("This copy is damaged too.")
+            if clean.behind_end(objSave):
+                clean.cut(objSave)
+                objSave.write(pthTrial)
             if strFile == LEVEL:
                 read_people(pthWorld, objSave)
             elif (
@@ -316,6 +359,17 @@ def _bring_world_back(pthWorld: Path, lstCopies: list[Copy]) -> str:
                 _bring_back(pthWorld, strFile, [objCopy])
             return strFrom
     return ""
+
+
+def replace_world(pthWorld: Path, objCopy: Copy) -> list[str]:
+    """Puts one older copy in place of a copied world, with everybody's files. The host's map and the rules stay."""
+    shutil.rmtree(pthWorld / PLAYERS, ignore_errors=True)
+    strFrom = _bring_world_back(pthWorld, [objCopy])
+    if not strFrom:
+        raise SaveError("This copy is damaged too, so nothing was changed. Choose another one.")
+    if not _bring_back(pthWorld, META, [objCopy]):
+        (pthWorld / META).unlink(missing_ok=True)
+    return [f"The world was replaced with {strFrom}. What happened after that is lost."]
 
 
 def file_name(strFile: str, objWorld: WorldInfo | None) -> str:
@@ -354,6 +408,11 @@ def repair_world(pthWorld: Path, objResult: Result, lstCopies: list[Copy]) -> li
                 raise SaveError(f"{_AGAIN}{strName} could not be opened.")
             objSave.write(pthFile)
             lstDone.append(f"{strName} opens again. Its beginning was damaged, and nothing was lost.")
+        elif objOne.enmFix is Fix.CUT:
+            objSave = open_file(pthFile)
+            clean.cut(objSave)
+            objSave.write(pthFile)
+            lstDone.append(f"{strName} is clean again. What was after its end is gone, and nothing was lost.")
         elif objOne.enmFix is Fix.KIND:
             _fix_kind(pthFile)
             lstDone.append(f"{strName} is recognized by the game again.")
