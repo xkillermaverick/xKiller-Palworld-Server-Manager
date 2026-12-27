@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -79,25 +78,6 @@ class Server(Page):
         start.switch("Start the server when this app opens", "", options, "start_with_app")
         start.number("Give the server time to close", "After this, it is ended.", options, "stop_timeout", "seconds")
         self.add(start)
-
-        speed = Form(self.bridge, "Performance")
-        speed.switch(
-            "Use the multithreading options",
-            "Pocketpair says these help up to about four cores and can slow the server down beyond that.",
-            launch,
-            "performance_flags",
-        )
-        speed.number("Worker threads", "", launch, "worker_threads", zero="Automatic")
-        if WINDOWS:
-            speed.choice(
-                "Priority",
-                "How much Windows favors the server over other programs.",
-                launch,
-                "priority",
-                (("normal", "Normal"), ("above", "Above normal"), ("high", "High")),
-            )
-        speed.number("Processor cores", f"This PC has {os.cpu_count()}.", launch, "cores", zero="All of them")
-        self.add(speed)
 
         extra = Form(self.bridge, "Advanced")
         if WINDOWS:

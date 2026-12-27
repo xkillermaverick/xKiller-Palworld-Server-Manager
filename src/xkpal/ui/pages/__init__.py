@@ -29,6 +29,7 @@ PAGES: tuple[Entry | None, ...] = (
     Entry("map", "Map", "map", "teal"),
     None,
     Entry("world", "World settings", "globe", "indigo", True),
+    Entry("tuneup", "Tune-up", "zap", "yellow", True),
     Entry("backups", "Backups and worlds", "archive", "orange", True),
     Entry("automation", "Automation", "timer", "purple"),
     Entry("mods", "Mods and tools", "puzzle", "pink", True, True),

@@ -26,6 +26,9 @@ HOMES = {
 # Words people use that are not on the page itself.
 ALSO = {
     "backups": "restore import convert xbox game pass steam save co-op transfer character",
+    "tuneup": "config configuration fixer repair settings file ini engine.ini tick rate ticks fps speed lag rubber banding "
+    "60 120 performance threads priority cores optimize tweak",
+    "world": "config configuration generator palworldsettings.ini paste copy file",
     "alerts": "pushover telegram slack email ntfy webhook phone notification",
     "bot": "telegram commands token",
     "choices": "theme dark light color startup",

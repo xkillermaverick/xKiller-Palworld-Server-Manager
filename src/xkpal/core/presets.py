@@ -98,6 +98,16 @@ BUILT_IN: tuple[Preset, ...] = (
             DeathPenalty="All",
         ),
     ),
+    Preset(
+        "Smoother",
+        "Fewer items left on the ground, Pals kept in sync over a shorter distance, and no second set of world copies.",
+        _values(
+            DropItemMaxNum=1500,
+            DropItemAliveMaxHours=0.5,
+            ServerReplicatePawnCullDistance=10000,
+            bIsUseBackupSaveData=False,
+        ),
+    ),
 )
 
 
@@ -142,7 +152,8 @@ def import_file(path: Path) -> dict[str, str]:
             raise ValueError("That file is not a settings preset.")
         values = known(raw["settings"])
     else:
-        values = known(ini.load(path))
+        text, _ = ini.read_text(path)
+        values = known(ini.understand(text, catalog.BY_KEY).values)
     if not values:
         raise ValueError("No Palworld settings were found in that file.")
     return values

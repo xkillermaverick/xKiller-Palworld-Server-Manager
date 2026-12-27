@@ -258,6 +258,10 @@ class Panel(QWidget):
         self._column.addWidget(item)
         return item
 
+    def empty(self) -> None:
+        self._joined.clear()
+        clear(self._column)
+
     def add_row(self, *items: QWidget | int, spacing: int = 8, joined: bool = True) -> QHBoxLayout:
         holder = QWidget()
         layout = row(*items, spacing=spacing)

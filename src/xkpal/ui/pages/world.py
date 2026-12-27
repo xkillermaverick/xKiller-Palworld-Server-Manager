@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QCheckBox,
     QFileDialog,
@@ -18,7 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...core import catalog, presets, saves, text
+from ...core import catalog, doctor, ini, presets, saves, text
 from ...core.catalog import Setting, Type
 from ...core.engine import PROBLEMS
 from ..forms import Choice, Decimal, Number
@@ -143,6 +144,15 @@ class World(Page):
         self.problems: dict[str, str] = {}
         self._lines: dict[str, Line] = {}
 
+        file_button = button("Copy and paste")
+        file_menu = QMenu(file_button)
+        file_menu.addAction("Paste settings", self._paste)
+        file_menu.addSeparator()
+        file_menu.addAction("Copy the finished file", lambda: self._copy(private=True))
+        file_menu.addAction("Copy it without passwords", lambda: self._copy(private=False))
+        file_menu.addAction("Save a copy", self._write)
+        file_button.setMenu(file_menu)
+        self.top.addWidget(file_button)
         menu_button = button("Presets")
         self.menu = QMenu(menu_button)
         self.menu.aboutToShow.connect(self._fill_menu)
@@ -207,7 +217,7 @@ class World(Page):
             self.saved = now
             self.draft = {key: raw for key, raw in self.draft.items() if not self._same(key, raw)}
             self._draw()
-        waiting = [self.by_key[key].label if key in self.by_key else key for key in world.waiting]
+        waiting = [self.by_key[key].label if key in self.by_key else key for key in world.pending()]
         if waiting and self.window_.latest.running:
             words = ", ".join(waiting[:4]) + (f" and {len(waiting) - 4} more" if len(waiting) > 4 else "")
             self.banner.show_for(
@@ -355,7 +365,36 @@ class World(Page):
 
         self.bridge.run(lambda: self.engine.change_world_settings(changes), saved)
 
+    # The file as text
+
+    def _finished(self, *, private: bool) -> str:
+        """The whole settings file with the changes on this page in it."""
+        values = {**self.saved, **self.draft}
+        if not private:
+            values |= {key: '""' for key in catalog.SECRET_KEYS if key in values}
+        return ini.render(values)
+
+    def _paste(self) -> None:
+        words = QGuiApplication.clipboard().text()[:200_000]
+        values = doctor.filled(words, self.saved)
+        if not values:
+            self.window_.say("Copy some Palworld settings first, from a website or another server's file.", "warn")
+            return
+        self._use(text.count(len(values), "pasted setting"), values)
+
+    def _copy(self, *, private: bool) -> None:
+        QGuiApplication.clipboard().setText(self._finished(private=private))
+        self.window_.say("Copied. Your passwords are in it, so do not share it." if private else "Copied.")
+
+    def _write(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(self.window_, "Save a copy", "PalWorldSettings.ini", "Settings (*.ini)")
+        if path and self.bridge.attempt(lambda: Path(path).write_text(self._finished(private=True), encoding="utf-8")):
+            self.window_.say("Saved. Your passwords are in it, so do not share it.", "good")
+
     # Presets
+
+    def use(self, preset: presets.Preset) -> None:
+        self._use(preset.name, preset.values)
 
     def _fill_menu(self) -> None:
         self.menu.clear()
@@ -382,7 +421,7 @@ class World(Page):
             else:
                 self.draft[key] = raw
         self._draw()
-        self.window_.say(f"{name} is filled in. Look it over, then save." if self.draft else f"{name} is already in use.")
+        self.window_.say(f"Filled in: {name}. Look it over, then save." if self.draft else f"Already in use: {name}.")
 
     def _keep(self) -> None:
         name = Ask.words(

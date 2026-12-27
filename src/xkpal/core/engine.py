@@ -8,13 +8,13 @@ import re
 import socket
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
-from . import backup, rcon, saves, text
+from . import backup, doctor, rcon, saves, text
 from .addons import SAVE_TOOLS, Addon, Addons
 from .backup import Backup, BackupError
 from .download import DownloadError
@@ -33,6 +33,7 @@ from .settings import SettingsStore
 from .signals import ask_to_close
 from .steamcmd import SteamCmd, SteamError
 from .tasks import Cancelled, Task
+from .tuning import NORMAL, EngineConfig, SpeedLog
 from .worldconfig import WorldConfig
 
 log = logging.getLogger(__name__)
@@ -128,6 +129,8 @@ class Engine:
         self._features_dirty = True
         self._start_requested = False
         self._misses = 0
+        self.speeds = SpeedLog(paths.root / "speeds.json")
+        self._speed_since: tuple[float, int] = (0.0, NORMAL)
         self._bind_server()
 
     # Setup
@@ -142,8 +145,9 @@ class Engine:
             self.layout: ServerLayout | None = ServerLayout(Path(folder))
             self.process: ServerProcess | None = ServerProcess(self.layout, self.paths.logs)
             self.world: WorldConfig | None = WorldConfig(self.layout, self.paths.root / "waiting-settings.json")
+            self.tuning: EngineConfig | None = EngineConfig(self.layout, self.paths.root / "waiting-engine.json")
         else:
-            self.layout = self.process = self.world = None
+            self.layout = self.process = self.world = self.tuning = None
 
     @property
     def distant(self) -> bool:
@@ -329,7 +333,7 @@ class Engine:
                 Snapshot(
                     state=self._task_state or State.STOPPED,
                     task=self._task_view(),
-                    settings_waiting=len(self.world.waiting) if self.world else 0,
+                    settings_waiting=self._count_waiting(),
                     asleep=bool(getattr(self.features.get("sleep"), "asleep", False)),
                 )
             )
@@ -343,6 +347,11 @@ class Engine:
         ready = link is not Link.WAITING or time.time() - started > 240
         state = self._task_state or (State.RUNNING if ready else State.STARTING)
         self.metrics.add(usage.cpu_percent, usage.memory, metrics.players if metrics else 0, metrics.fps if metrics else 0)
+        if metrics is not None and self.tuning is not None:
+            if self._speed_since[0] != started:
+                self._speed_since = (started, self.tuning.now().tick_rate or NORMAL)
+            if metrics.players:
+                self.speeds.note(started, self._speed_since[1], metrics.fps, usage.cpu_percent, metrics.players)
         self._publish(
             Snapshot(
                 state=state,
@@ -356,9 +365,14 @@ class Engine:
                 task=self._task_view(),
                 restart_at=self._due("scheduled_restart"),
                 backup_at=self._due("backups"),
-                settings_waiting=len(self.world.waiting) if self.world else 0,
+                settings_waiting=self._count_waiting(),
             )
         )
+
+    def _count_waiting(self) -> int:
+        if self.world is None or self.tuning is None:
+            return 0
+        return len(self.world.pending()) + len(self.tuning.waiting)
 
     def _apply_limits(self) -> None:
         launch, now = self.settings.server.launch, time.monotonic()
@@ -720,6 +734,36 @@ class Engine:
         self._wake.set()
         return True
 
+    def change_tuning(self, changes: Mapping[str, object]) -> bool:
+        """The server's speed, in Engine.ini. The answer means the same as for the world settings."""
+        process = self._need()[1]
+        if self._task is not None and self._task_state is not None:
+            raise Busy(f"Wait for this to finish first: {self._task.name}.")
+        assert self.tuning is not None
+        running = process.find() is not None
+        (self.tuning.hold if running else self.tuning.write)(changes)
+        self._wake.set()
+        return not running
+
+    def check_settings(self) -> list[doctor.Finding]:
+        layout, _, world = self._need()
+        assert self.tuning is not None
+        return doctor.check(layout, world, self.tuning, self.settings.server.launch)
+
+    def fix_settings(self, findings: Sequence[doctor.Finding]) -> bool:
+        """Put these right. Returns False when that waits for the next start."""
+        _, process, world = self._need()
+        if self._task is not None and self._task_state is not None:
+            raise Busy(f"Wait for this to finish first: {self._task.name}.")
+        assert self.tuning is not None
+        stopped = process.find() is None
+        doctor.fix(findings, world, self.tuning, self.settings.server.launch, now=stopped)
+        self.save_settings()
+        aside = next((item.world for item in findings if item.world is not None), None)
+        if aside is not None:
+            self.set_options_aside(aside)
+        return stopped or aside is not None
+
     # Steps shared by the jobs
 
     def _port_free(self, port: int, kind: socket.SocketKind) -> bool:
@@ -737,8 +781,7 @@ class Engine:
         task.update("Getting the world settings ready", can_cancel=True)
         if process.find() is not None:
             raise LaunchError("The server is already running.")
-        if not world.apply_waiting() and not world.layout.world_settings.is_file():
-            world.write({})
+        self._write_settings(world)
         port = self.settings.server.launch.port
         if (sleeper := self.features.get("sleep")) is not None:
             sleeper.release()
@@ -760,6 +803,19 @@ class Engine:
         self._was_running = True
         self._expect_exit = False
         self.announce_event(Kind.STARTED, title, f"Port {port}", Level.GOOD)
+
+    def _write_settings(self, world: WorldConfig) -> None:
+        """Everything that waited, and a file the server can read. It would drop a damaged one without a word."""
+        damage = [] if world.whole else world.found().damage
+        if damage:
+            world.write({})
+            words = "; ".join(damage)
+            detail = f"What was wrong: {words}. The old file is beside it, ending in .before-repair."
+            self.announce_event(Kind.NOTE, "The world settings file was repaired", detail, Level.GOOD)
+        elif not world.apply_waiting() and not world.layout.world_settings.is_file():
+            world.write({})
+        if self.tuning is not None:
+            self.tuning.apply_waiting()
 
     def _bring_down(self, task: Task, seconds: int, message: str) -> None:
         _, process, world = self._need()
@@ -819,6 +875,9 @@ class Engine:
     def _after_down(self, world: WorldConfig) -> None:
         self._was_running = False
         world.apply_waiting()
+        if self.tuning is not None:
+            self.tuning.apply_waiting()
+        self.speeds.keep()
 
     def _count_down(self, task: Task, client: RestClient, seconds: int, message: str) -> None:
         if seconds <= 0:

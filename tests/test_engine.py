@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from conftest import Bench, free_port, until
-from xkpal.core import backup, saves
+from xkpal.core import backup, ini, saves
 from xkpal.core.rcon import RconError
 from xkpal.core.rest import Player
 from xkpal.core.settings import WEEKDAYS, SettingsStore
@@ -215,3 +215,50 @@ def test_limits_are_reapplied(bench: Bench) -> None:
     bench.engine.settings.server.launch.cores = 0
     bench.engine._limits_at = 0
     until(lambda: len(process.cpu_affinity()) == psutil.cpu_count(), 40)
+
+
+def test_a_damaged_file_is_repaired_before_the_server_reads_it(bench: Bench) -> None:
+    engine = bench.engine
+    engine.change_world_settings({"ServerName": '"Still here"'})
+    file = engine.layout.world_settings
+    broken = file.read_text(encoding="utf-8").replace(",ServerName", ",\nServerName").rstrip().rstrip(")")
+    file.write_text(broken, encoding="utf-8")
+    assert "damage" in [item.id for item in engine.check_settings()]
+    bench.up()
+    assert engine.snapshot.info.name == "Still here"
+    assert "The world settings file was repaired" in bench.titles()
+    assert file.with_name(file.name + ".before-repair").read_text(encoding="utf-8") == broken
+    assert "damage" not in [item.id for item in engine.check_settings()]
+
+
+def test_speed_waits_for_the_restart(bench: Bench) -> None:
+    engine = bench.engine
+    bench.up()
+    assert engine.change_tuning({"tick_rate": 120}) is False
+    assert engine.tuning.now().tick_rate == 0
+    until(lambda: engine.snapshot.settings_waiting == 1)
+    idle(bench, engine.restart_server(0))
+    bench.ready()
+    assert engine.tuning.now().tick_rate == 120
+    until(lambda: engine.snapshot.settings_waiting == 0)
+
+    # Readings count towards the speed the server started with, not one that was chosen since.
+    engine.speeds.SETTLE, engine.speeds.STEP = 0.0, 0.0
+    engine.change_tuning({"tick_rate": 30})
+    until(engine.speeds.rows)
+    assert [row.tick_rate for row in engine.speeds.rows()] == [120]
+    idle(bench, engine.stop_server())
+    assert engine.tuning.now().tick_rate == 30
+
+
+def test_fixes_wait_while_the_server_runs(bench: Bench) -> None:
+    engine = bench.engine
+    engine.change_world_settings({"BaseCampWorkerMaxNum": "80"})
+    bench.up()
+    wrong = [item for item in engine.check_settings() if not item.advice]
+    assert wrong
+    assert engine.fix_settings(wrong) is False
+    assert not [item for item in engine.check_settings() if not item.advice]
+    assert ini.load(engine.layout.world_settings)["BaseCampWorkerMaxNum"] == "80"
+    idle(bench, engine.stop_server())
+    assert ini.load(engine.layout.world_settings)["BaseCampWorkerMaxNum"] == "50"

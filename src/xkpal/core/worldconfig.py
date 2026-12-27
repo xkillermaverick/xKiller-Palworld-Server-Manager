@@ -41,19 +41,46 @@ class WorldConfig:
         self._waiting_file = waiting_file
         stored = read_json(waiting_file)
         self.waiting: dict[str, str] = {}
+        # Set when the waiting values are the whole file, because the one on disk is damaged or has wrong names.
+        self.whole = False
         if isinstance(stored, dict) and stored.get("server") == str(layout.root):
             changes = stored.get("changes")
             if isinstance(changes, dict):
                 self.waiting = {str(key): str(value) for key, value in changes.items()}
+                self.whole = stored.get("whole") is True
         self._cache: tuple[tuple[int, int], Connection] | None = None
 
     def raw(self, *, include_waiting: bool = True) -> dict[str, str]:
         """Current values. Settings the file leaves out use the server's own defaults."""
         values = {setting.key: setting.default for setting in catalog.SETTINGS}
-        with contextlib.suppress(ini.IniError, OSError):
-            values |= ini.load(self.layout.default_world_settings)
-        values |= ini.load(self.layout.world_settings)
+        values |= self.defaults()
+        if include_waiting and self.whole:
+            return values | self.waiting
+        values |= self.found().values
         return values | self.waiting if include_waiting else values
+
+    def defaults(self) -> dict[str, str]:
+        """What the installed version of the server ships with. Newer settings appear here first."""
+        try:
+            return ini.load(self.layout.default_world_settings)
+        except (ini.IniError, OSError):
+            return {}
+
+    def found(self) -> ini.Rescue:
+        """What the file itself says, even when the server would not be able to read it."""
+        try:
+            text, _ = ini.read_text(self.layout.world_settings)
+        except FileNotFoundError:
+            return ini.Rescue()
+        return ini.understand(text, {*catalog.BY_KEY, *self.defaults()})
+
+    def replace_all(self, values: Mapping[str, str], *, now: bool) -> None:
+        """Make the file hold exactly these values. The old file is kept beside it."""
+        self.waiting, self.whole = dict(values), True
+        if now:
+            self.write({})
+        else:
+            self._store_waiting()
 
     def connection(self) -> Connection:
         path = self.layout.world_settings
@@ -63,6 +90,7 @@ class WorldConfig:
             return Connection(False, 8212, "")
         stamp = (details.st_mtime_ns, details.st_size)
         if self._cache is None or self._cache[0] != stamp:
+            # Read as the server reads it: a damaged file means the server runs without a connection.
             try:
                 values = ini.load(path)
             except (ini.IniError, OSError):
@@ -92,6 +120,9 @@ class WorldConfig:
     def hold(self, changes: Mapping[str, str]) -> None:
         """Keep changes for the next start."""
         self.waiting.update(changes)
+        if self.whole:
+            self._store_waiting()
+            return
         on_disk = self.raw(include_waiting=False)
         self.waiting = {key: value for key, value in self.waiting.items() if on_disk.get(key) != value}
         self._store_waiting()
@@ -99,18 +130,24 @@ class WorldConfig:
     def write(self, changes: Mapping[str, str]) -> None:
         """Write now. Only call this while the server is stopped."""
         path = self.layout.world_settings
-        current = ini.load(path)
-        if not current:
-            with contextlib.suppress(OSError):
-                current = ini.load(self.layout.default_world_settings)
+        found = self.found()
+        current = {} if self.whole else found.values or self.defaults()
         merged = {**current, **self.waiting, **changes}
         if path.is_file():
-            write_backup = path.with_name(path.name + ".previous")
-            with contextlib.suppress(OSError):
-                write_backup.write_bytes(path.read_bytes())
+            for ending in (".previous", *([".before-repair"] if found.damage or self.whole else [])):
+                with contextlib.suppress(OSError):
+                    path.with_name(path.name + ending).write_bytes(path.read_bytes())
         ini.save(path, merged)
-        self.waiting = {}
+        self.waiting, self.whole = {}, False
         self._store_waiting()
+
+    def pending(self) -> list[str]:
+        """The settings that will be different after the next start."""
+        if not self.whole:
+            return list(self.waiting)
+        now = self.found().values
+        changed = [key for key in {**now, **self.waiting} if now.get(key) != self.waiting.get(key)]
+        return changed or ["The settings file"]
 
     def apply_waiting(self) -> bool:
         if not self.waiting:
@@ -119,12 +156,13 @@ class WorldConfig:
         return True
 
     def discard_waiting(self) -> None:
-        self.waiting = {}
+        self.waiting, self.whole = {}, False
         self._store_waiting()
 
     def _store_waiting(self) -> None:
         if self.waiting:
-            write_json(self._waiting_file, {"server": str(self.layout.root), "changes": self.waiting}, private=True)
+            stored = {"server": str(self.layout.root), "changes": self.waiting, "whole": self.whole}
+            write_json(self._waiting_file, stored, private=True)
         else:
             with contextlib.suppress(OSError):
                 self._waiting_file.unlink()

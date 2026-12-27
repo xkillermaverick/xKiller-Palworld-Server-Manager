@@ -349,9 +349,9 @@ class Dashboard(Page):
             )
         elif now.settings_waiting and now.running:
             self.banner.show_for(
-                f"{text.count(now.settings_waiting, 'world setting')} will change at the next restart.",
+                f"{text.count(now.settings_waiting, 'setting')} will change at the next restart.",
                 ("Restart now", lambda: window.bridge.attempt(engine.restart_server)),
-                ("Review", lambda: window.open("world")),
+                ("Review", lambda: window.open("world" if engine.world.waiting else "tuneup")),
             )
         elif news is not None and news.available and now.state is not State.INSTALLING:
             self.banner.show_for(

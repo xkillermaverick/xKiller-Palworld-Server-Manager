@@ -291,7 +291,8 @@ SETTINGS: tuple[Setting, ...] = (
         "15",
         "bases",
         "Most Pals working at a base",
-        "Up to 50. Higher values slow the server down.",
+        "Up to 50. Higher values slow the server down. Move Pals to the Palbox before you lower this, "
+        "because the ones above the new limit can be lost.",
         1,
         50,
     ),
