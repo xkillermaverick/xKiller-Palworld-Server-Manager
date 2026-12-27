@@ -7,8 +7,8 @@ The translations were made by a machine and have not been read by native speaker
 ## Putting a word right on your own computer
 
 1. Choose your language under App settings.
-2. Press "Put a translation right". A folder opens with a file such as `de.json`. It has every text in it.
-3. Change the text on the right side of a line and save the file.
+2. Press "Put a translation right". A folder opens with a file such as `de.json`. It starts with two texts as an example.
+3. Add a line for each text you want to change: the English text on the left, your words on the right. Every text is in `src/xkpal/assets/languages`. Save the file.
 4. Open the app again.
 
 Your words count before the ones of the app, on the control site too, and no update touches them. You can delete every line you did not change. A file with a mistake in it is left out, and the log says so.

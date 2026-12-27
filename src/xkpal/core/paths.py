@@ -176,6 +176,11 @@ class AppPaths:
         return self.pthRoot / "languages"
 
     @property
+    def themes(self) -> Path:
+        """The folder with theme files that were added or made by hand."""
+        return self.pthRoot / "themes"
+
+    @property
     def tools(self) -> Path:
         """The folder with extra tools."""
         return self.pthRoot / "tools"

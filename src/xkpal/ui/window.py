@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME
-from ..core import account, desktop, text
+from ..core import account, desktop, text, themefile
 from ..core.engine import Engine, Link, Snapshot, State
 from ..core.events import Event, Level
 from ..core.language import shown
@@ -687,7 +687,8 @@ class Window(QMainWindow):
         """Gives every part of the window the chosen look."""
         objChosen = self.objEngine.settings.objInterface
         blnLarge = self.blnFingers if objChosen.strTouch == "auto" else objChosen.strTouch == "on"
-        theme.apply(QApplication.instance(), objChosen.strTheme, objChosen.strAccent, blnLarge)
+        objFile = themefile.find(objChosen.strThemeFile, self.objEngine.objPaths.themes)
+        theme.apply(QApplication.instance(), objChosen.strTheme, objChosen.strAccent, blnLarge, objFile)
         for wgtItem in self.findChildren(QWidget):
             wgtItem.updateGeometry()
             wgtItem.update()

@@ -2,7 +2,6 @@
 
 import { button, choice, field, icon, make, say, sure } from "/site/dom.js";
 import { News, get, post, whenSignedOut } from "/site/link.js";
-import { paint } from "/site/colors.js";
 import { mood, sky } from "/site/sky.js";
 import { NAMES, choose, chosen, learn, shown } from "/site/speech.js";
 
@@ -246,11 +245,18 @@ async function begin() {
     document.body.replaceChildren(make("main", { class: "outside" }, make("div", { class: "card door" }, make("h1", {}, "Not now"), make("p", { class: "soft" }, objError.message), button("Try again", begin, "primary"))));
     return;
   }
-  paint(dicHello.accent);
   if (strInvite) await invitation(strInvite);
   else if (dicHello.signed) await inside().catch(() => signIn());
   else signIn();
 }
+
+/** Gives the bar of the browser the color of the window behind the page, in light and in dark. */
+function tint() {
+  const strWindow = getComputedStyle(document.documentElement).getPropertyValue("--window").trim();
+  if (strWindow) document.querySelector("meta[name=theme-color]").content = strWindow;
+}
+tint();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", tint);
 
 whenSignedOut(() => {
   if (!dicMe) return;

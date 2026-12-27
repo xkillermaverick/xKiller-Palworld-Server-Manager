@@ -468,6 +468,8 @@ class SiteSettings:
     strTitle: str = ""
     strWelcome: str = ""
     strAccent: str = ""
+    # A theme file for the site alone. "none" means the standard colors, whatever the app uses.
+    strThemeFile: str = ""
     strPicture: str = ""
     # Pages nobody gets to see, whatever they may do.
     lstHidden: list[str] = field(default_factory=list)
@@ -515,6 +517,8 @@ class InterfaceSettings:
     # The language of the window. "auto" follows the computer.
     strLanguage: str = "auto"
     strTheme: str = "dark"
+    # The theme file with the colors. Empty means the ones of the app. The accent can be "theme", for the file's own.
+    strThemeFile: str = ""
     strAccent: str = "blue"
     # What the server is shown in: a landscape, or a picture of your own.
     strLandscape: str = "hills"

@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "name": "Midnight",
+  "by": "xKiller",
+  "light": {
+    "window": "#E9EEF7",
+    "side": "#F6F9FE",
+    "panel": "#FFFFFF",
+    "text": "#141B2B",
+    "accent": "#2F5BD0",
+    "pictures": {
+      "blue": "#2F6BE0",
+      "teal": "#2797B5",
+      "indigo": "#4B4FC4"
+    }
+  },
+  "dark": {
+    "window": "#0B1020",
+    "side": "#111830",
+    "panel": "#151D38",
+    "text": "#E8EDFB",
+    "soft": "#A2ADCB",
+    "accent": "#4C6FFF",
+    "good": "#4ADE9B",
+    "warn": "#FFC66B",
+    "bad": "#FF8A8A",
+    "pictures": {
+      "blue": "#3D73F5",
+      "teal": "#2FA8C9",
+      "indigo": "#6A6BEA",
+      "gray": "#6F7A99",
+      "black": "#2C3658"
+    }
+  }
+}

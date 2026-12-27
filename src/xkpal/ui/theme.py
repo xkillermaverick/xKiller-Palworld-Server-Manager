@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import sys
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
@@ -17,11 +17,14 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QLinearGradient, QPainte
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
-from ..core import language
+from ..core import colors, language
+from ..core.colors import DARK, Palette
 from ..core.paths import asset
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+
+    from ..core.themefile import ThemeFile
 
 # Apple's own font may only be used on Apple's systems, where it is the system font.
 MAC = sys.platform == "darwin"
@@ -40,111 +43,9 @@ SCRIPTS = {
 }
 
 
-@dataclass(frozen=True, slots=True)
-class Palette:
-    """Every color of one look, light or dark."""
-
-    dark: bool
-    window: str
-    side: str
-    edge: str
-    panel: str
-    field: str
-    raised: str
-    hover: str
-    line: str
-    hair: str
-    text: str
-    soft: str
-    faint: str
-    accent: str
-    accent_hover: str
-    on_accent: str
-    ink: str
-    good: str
-    warn: str
-    bad: str
-    danger: str
-    danger_hover: str
-
-
-DARK = Palette(
-    dark=True,
-    window="#18181A",
-    side="#242427",
-    edge="#3A3A3E",
-    panel="#262629",
-    field="#343438",
-    raised="#414146",
-    hover="#4D4D53",
-    line="#56565C",
-    hair="#38383C",
-    text="#F5F5F7",
-    soft="#ACACB2",
-    faint="#77777D",
-    accent="#0A6FE0",
-    accent_hover="#2283F0",
-    on_accent="#FFFFFF",
-    ink="#5CB0FF",
-    good="#30D158",
-    warn="#FFB340",
-    bad="#FF7A70",
-    danger="#D9291F",
-    danger_hover="#EA3D33",
-)
-
-LIGHT = Palette(
-    dark=False,
-    window="#F0F0F4",
-    side="#FBFBFD",
-    edge="#DCDCE1",
-    panel="#FFFFFF",
-    field="#F4F4F7",
-    raised="#E4E4E9",
-    hover="#D8D8DE",
-    line="#C9C9CF",
-    hair="#E8E8EC",
-    text="#1D1D1F",
-    soft="#66666B",
-    faint="#A0A0A6",
-    accent="#0071E3",
-    accent_hover="#0062C4",
-    on_accent="#FFFFFF",
-    ink="#0064CC",
-    good="#1A7F37",
-    warn="#965A00",
-    bad="#C9251B",
-    danger="#D9291F",
-    danger_hover="#B81F16",
-)
-
-ACCENTS = {
-    "blue": ("Blue", "#0071E3"),
-    "purple": ("Purple", "#8944AB"),
-    "pink": ("Pink", "#D30F63"),
-    "red": ("Clan red", "#C2202B"),
-    "orange": ("Orange", "#C04C00"),
-    "yellow": ("Yellow", "#F5C400"),
-    "green": ("Green", "#248A3D"),
-    "ice": ("Ice", "#BFE6FA"),
-}
-# Apple's system colors: the light one, then the dark one.
-SYSTEM = {
-    "red": ("#FF3B30", "#FF453A"),
-    "orange": ("#FF9500", "#FF9F0A"),
-    "yellow": ("#FFCC00", "#FFD60A"),
-    "green": ("#34C759", "#30D158"),
-    "teal": ("#30B0C7", "#40C8E0"),
-    "blue": ("#007AFF", "#0A84FF"),
-    "indigo": ("#5856D6", "#5E5CE6"),
-    "purple": ("#AF52DE", "#BF5AF2"),
-    "pink": ("#FF2D55", "#FF375F"),
-    "brown": ("#A2845E", "#AC8E68"),
-    "gray": ("#8E8E93", "#8E8E93"),
-    "black": ("#3A3A3C", "#48484A"),
-}
-
 objCurrent: Palette = DARK
+# The theme file the colors come from. None for the ones of the app.
+objFile: ThemeFile | None = None
 # Larger buttons and rows, for fingers.
 blnTouch = False
 
@@ -328,8 +229,8 @@ def body_font(dblPixels: float, objWeight: QFont.Weight = QFont.Weight.Normal) -
 def color(strName: str, intAlpha: int = 255) -> QColor:
     """A color of the palette, or one of Apple's system colors."""
     strShade = (
-        SYSTEM[strName][objCurrent.dark]
-        if strName in SYSTEM
+        colors.picture_color(objCurrent, strName)
+        if strName in colors.SYSTEM
         else getattr(objCurrent, strName)
         if hasattr(objCurrent, strName)
         else strName
@@ -385,47 +286,18 @@ def draw_tile(pntCanvas: QPainter, recBox: QRectF, strName: str, strShade: str) 
     pntCanvas.restore()
 
 
-def contrast(clrFirst: QColor, clrSecond: QColor) -> float:
-    """How well two colors can be told apart. Text needs at least 4.5."""
-
-    def light(clrShade: QColor) -> float:
-        """How light a color looks to the eye."""
-        lstParts = [
-            varValue / 12.92 if varValue <= 0.04045 else ((varValue + 0.055) / 1.055) ** 2.4
-            for varValue in clrShade.getRgbF()[:3]
-        ]
-        return 0.2126 * lstParts[0] + 0.7152 * lstParts[1] + 0.0722 * lstParts[2]
-
-    dblHigh, dblLow = sorted((light(clrFirst), light(clrSecond)), reverse=True)
-    return (dblHigh + 0.05) / (dblLow + 0.05)
-
-
-def _with_accent(objBase: Palette, strAccent: str) -> Palette:
-    """Any color works. As text it is made lighter or darker until it can be read on a card."""
-    clrShade = QColor(ACCENTS[strAccent][1] if strAccent in ACCENTS else strAccent)
-    if strAccent == "blue" or not clrShade.isValid():
-        return objBase
-    clrOn = max((QColor("#1D1D1F"), QColor("#FFFFFF")), key=lambda clrOne: contrast(clrOne, clrShade))
-    clrInk, clrPanel = QColor(clrShade), QColor(objBase.panel)
-    for _ in range(45):
-        if contrast(clrInk, clrPanel) >= 5:
-            break
-        dblHue, dblStrength, dblLight, _dblAlpha = clrInk.getHslF()
-        dblLight = dblLight + 0.02 if objBase.dark else dblLight - 0.02
-        clrInk = QColor.fromHslF(max(0.0, dblHue), dblStrength, min(1.0, max(0.0, dblLight)))
-    return replace(
-        objBase,
-        accent=clrShade.name(),
-        accent_hover=(clrShade.lighter(115) if objBase.dark else clrShade.darker(112)).name(),
-        on_accent=clrOn.name(),
-        ink=clrInk.name(),
-    )
-
-
-def apply(objApp: QApplication, strChoice: str, strAccent: str = "blue", blnLarge: bool = False) -> None:
-    """Gives the whole app its look, accent color and size."""
-    global objCurrent, blnTouch
-    blnTouch = blnLarge
+def apply(
+    objApp: QApplication,
+    strChoice: str,
+    strAccent: str = "blue",
+    blnLarge: bool = False,
+    objChosen: ThemeFile | None = None,
+) -> None:
+    """Gives the whole app its look, accent color and size. A theme file brings colors of its own."""
+    global objCurrent, objFile, blnTouch
+    blnTouch, objFile = blnLarge, objChosen
+    if objFile is not None:
+        strChoice = objFile.only or strChoice
     objHints = objApp.styleHints()
     # Also colors the window's own title bar.
     objScheme = {"dark": Qt.ColorScheme.Dark, "light": Qt.ColorScheme.Light}.get(strChoice, Qt.ColorScheme.Unknown)
@@ -433,7 +305,7 @@ def apply(objApp: QApplication, strChoice: str, strAccent: str = "blue", blnLarg
     blnDark = (
         objHints.colorScheme() is not Qt.ColorScheme.Light if objScheme is Qt.ColorScheme.Unknown else strChoice == "dark"
     )
-    objCurrent = _with_accent(DARK if blnDark else LIGHT, strAccent)
+    objCurrent = colors.look(blnDark, strAccent, objFile)
     strShade = "dark" if blnDark else "light"
     dicImages = {strName: asset("images", f"{strName}-{strShade}.svg").as_posix() for strName in ("up", "down", "both")}
     dicImages["check"] = asset(

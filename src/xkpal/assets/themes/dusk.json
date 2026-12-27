@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "name": "Dusk",
+  "by": "xKiller",
+  "light": {
+    "window": "#F7EEF0",
+    "side": "#FDF8F9",
+    "panel": "#FFFFFF",
+    "text": "#2B1C28",
+    "accent": "#A63D74",
+    "pictures": {
+      "blue": "#5B7BD0",
+      "indigo": "#6A59B8",
+      "orange": "#E07B3F",
+      "purple": "#9A55B5"
+    }
+  },
+  "dark": {
+    "window": "#1A1220",
+    "side": "#23192C",
+    "panel": "#2A1F35",
+    "text": "#F7EDF5",
+    "soft": "#BBA9BF",
+    "accent": "#C2528B",
+    "good": "#7ED9A6",
+    "warn": "#FFB570",
+    "bad": "#FF8791",
+    "pictures": {
+      "blue": "#6B8CE8",
+      "indigo": "#7F6CD6",
+      "orange": "#EE8A4C",
+      "purple": "#B06ACB",
+      "gray": "#85788C",
+      "black": "#43344F"
+    }
+  }
+}

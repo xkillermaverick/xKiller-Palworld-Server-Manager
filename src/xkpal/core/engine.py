@@ -48,6 +48,7 @@ from .secrets import SecretStore
 from .settings import SettingsStore, WaySettings
 from .steamcmd import SteamCmd, SteamError, check_space
 from .tasks import Cancelled, Task
+from .themefile import ThemeError
 from .transfers import Transfers
 from .tuning import NORMAL, EngineConfig, SpeedLog
 from .usage import Usage
@@ -69,6 +70,7 @@ PROBLEMS = (
     RestError,
     RconError,
     SteamError,
+    ThemeError,
     VersionError,
     BackupError,
     DownloadError,

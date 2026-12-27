@@ -5,17 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QRectF, QStandardPaths, QTimer, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QPainter
-from PySide6.QtWidgets import QColorDialog, QFileDialog
+from PySide6.QtCore import QStandardPaths, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QFileDialog
 
 from ...core import administrator, autostart, desktop, language, report
 from ...core.language import shown
-from ...core.layout import MAC, SYSTEM, WINDOWS
-from .. import sky, theme
+from ...core.layout import MAC, WINDOWS
+from ..appearance import Appearance
 from ..forms import Form
 from ..languages import missing_letters
-from ..looks import OWN, Gallery, Swatches, paint_scene, paint_theme
 from ..unattended import Unattended
 from ..widgets import Card, Group, Line, Page, Switch, button, label
 
@@ -33,41 +32,7 @@ class Choices(Page):
         objOptions = self.objEngine.settings.objInterface
 
         self.add(self._languages())
-        pnlLook = Form(self.objBridge, "Appearance")
-        fncThemes = [
-            ("light", "Light", paint_theme),
-            ("dark", "Dark", paint_theme),
-            ("system", f"Same as {SYSTEM}", paint_theme),
-        ]
-        pnlLook.add(Line("Theme", "", Gallery("Theme", fncThemes, objOptions.strTheme, self._theme), blnStacked=True))
-        self.wgtColors = Swatches(objOptions.strAccent, self._accent)
-        pnlLook.add(
-            Line("Accent color", "Used for what is chosen and for the main button.", self.wgtColors, blnStacked=True)
-        )
-        fncScenes = [(strKey, strName, paint_scene) for strKey, (strName, _, _) in sky.LANDSCAPES.items()]
-        self.wgtScenes = Gallery(
-            "Landscape", [*fncScenes, ("own", "Your picture", self._paint_own)], objOptions.strLandscape, self._scene
-        )
-        pnlLook.add(
-            Line(
-                "Landscape",
-                "The view behind the server's name. The sky always shows how the server is doing.",
-                self.wgtScenes,
-                blnStacked=True,
-            )
-        )
-        pnlLook.choice(
-            "Touch controls",
-            "Larger buttons and rows. Automatic follows what you use, also when you control this computer from a phone.",
-            objOptions,
-            "strTouch",
-            [("auto", "Automatic"), ("on", "Always"), ("off", "Never")],
-            lambda _: self.frmWindow.use_theme(),
-        )
-        pnlLook.number(
-            "Size", "Makes everything smaller or larger the next time the app opens.", objOptions, "intScale", "%"
-        )
-        self.add(pnlLook)
+        self.add(Appearance(frmWindow))
 
         pnlBehave = Form(self.objBridge, "Opening and closing")
         chkStartup = Switch("Open when I sign in to this computer", autostart.is_on(self.objEngine.objPaths.strProfile))
@@ -190,54 +155,6 @@ class Choices(Page):
 
         tmrLook.timeout.connect(look)
         tmrLook.start(400)
-
-    def _keep(self, strName: str, strValue: str) -> None:
-        """Keeps one choice about the look and uses it at once."""
-        setattr(self.objEngine.settings.objInterface, strName, strValue)
-        self.objBridge.save_soon()
-        self.frmWindow.use_theme()
-
-    def _theme(self, strValue: str) -> None:
-        """Uses another theme."""
-        self._keep("strTheme", strValue)
-
-    def _accent(self, strValue: str) -> None:
-        """Uses another accent color, or lets the user mix one."""
-        if strValue == OWN:
-            strStart = self.objEngine.settings.objInterface.strAccent
-            clrPicked = QColorDialog.getColor(
-                QColor(strStart if strStart.startswith("#") else "#0071E3"), self.frmWindow, "Accent color"
-            )
-            if not clrPicked.isValid():
-                self.wgtColors.choose(strStart)
-                return
-            strValue = clrPicked.name()
-        self.wgtColors.choose(strValue)
-        self._keep("strAccent", strValue)
-
-    def _scene(self, strValue: str) -> None:
-        """Uses another landscape, or a picture of the user's own."""
-        objOptions = self.objEngine.settings.objInterface
-        if strValue == "own":
-            strPath, _ = QFileDialog.getOpenFileName(
-                self.frmWindow, shown("Choose a picture"), "", "Pictures (*.png *.jpg *.jpeg *.webp)"
-            )
-            if strPath:
-                objOptions.strPicture = strPath
-            elif not objOptions.strPicture:
-                self.wgtScenes.choose(objOptions.strLandscape)
-                return
-        self._keep("strLandscape", strValue)
-
-    def _paint_own(self, pntCanvas: QPainter, recBox: QRectF, _strKey: str) -> None:
-        """Paints the user's own picture in the row of landscapes."""
-        strPath = self.objEngine.settings.objInterface.strPicture
-        if strPath:
-            tupSize = int(recBox.width()), int(recBox.height())
-            pntCanvas.drawPixmap(recBox.topLeft(), sky.picture("day", *tupSize, 0, 2.0, "own", strPath))
-        else:
-            pntCanvas.fillRect(recBox, theme.color("raised"))
-            theme.draw_tile(pntCanvas, QRectF(recBox.center().x() - 15, recBox.center().y() - 15, 30, 30), "image", "blue")
 
     def _startup(self, blnOn: bool) -> None:
         """Starts the app at sign-in, or no longer."""

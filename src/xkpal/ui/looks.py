@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QConicalGradient, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QAbstractButton, QButtonGroup, QWidget
 
+from ..core import colors
+from ..core.colors import DARK, LIGHT, THEME, Palette
 from ..core.language import shown
 from . import sky, theme
 from .flow import Flow
+
+if TYPE_CHECKING:
+    from ..core.themefile import ThemeFile
 
 Paint = Callable[[QPainter, QRectF, str], None]
 OWN = "own"
@@ -133,12 +139,8 @@ class Swatch(Choice):
             pntCanvas.setPen(QPen(theme.color("text" if self.isChecked() else "soft"), 2))
             pntCanvas.drawEllipse(posMiddle, 15, 15)
         if self.isChecked():
-            clrDark = QColor("#1D1D1F")
-            clrShade = QColor(self.strShade or "#8944AB")
-            blnLight = theme.contrast(QColor("#FFFFFF"), clrShade) >= theme.contrast(clrDark, clrShade)
-            pntCanvas.drawPixmap(
-                10, 10, theme.icon("check", "#FFFFFF" if blnLight else clrDark.name(), 14, self.devicePixelRatioF())
-            )
+            strMark = colors.words_on(self.strShade or "#8944AB")
+            pntCanvas.drawPixmap(10, 10, theme.icon("check", strMark, 14, self.devicePixelRatioF()))
 
 
 class Swatches(Choices):
@@ -146,14 +148,23 @@ class Swatches(Choices):
 
     def __init__(self, strCurrent: str, fncPicked: Callable[[str], None]) -> None:
         """Shows the ready colors and the user's own."""
-        lstItems = [Swatch(strKey, strName, strShade) for strKey, (strName, strShade) in theme.ACCENTS.items()]
+        lstItems = [Swatch(strKey, strName, strShade) for strKey, (strName, strShade) in colors.ACCENTS.items()]
+        self._cboTheme = Swatch(THEME, "The color of the theme", "")
         self._cboOwn = Swatch(OWN, "Your own color", "")
-        super().__init__("Accent color", [*lstItems, self._cboOwn], "blue", fncPicked, 4)
+        super().__init__("Accent color", [self._cboTheme, *lstItems, self._cboOwn], "blue", fncPicked, 4)
         self.choose(strCurrent)
+
+    def offer_theme(self, strShade: str) -> None:
+        """Shows the color a theme file brings as the first one. Without a theme file there is none."""
+        self._cboTheme.strShade = strShade
+        self._cboTheme.setVisible(bool(strShade))
+        self._cboTheme.update()
 
     def choose(self, strKey: str) -> None:
         """Marks a color, which can also be one the user made."""
         blnOwn = strKey.startswith("#")
+        if not blnOwn and (strKey not in self._dicItems or (strKey == THEME and not self._cboTheme.strShade)):
+            strKey = "blue"
         self._cboOwn.strShade = strKey if blnOwn else ""
         super().choose(OWN if blnOwn else strKey)
         self._cboOwn.update()
@@ -168,16 +179,38 @@ def paint_scene(pntCanvas: QPainter, recBox: QRectF, strKey: str) -> None:
 
 
 def paint_theme(pntCanvas: QPainter, recBox: QRectF, strKey: str) -> None:
-    """The app itself in light, dark, or half and half."""
-    _window(pntCanvas, recBox, theme.DARK if strKey == "dark" else theme.LIGHT)
+    """The app itself in light, dark, or half and half, with the colors in use."""
+    objLight, objDark = (
+        theme.objFile.look(blnDark) if theme.objFile is not None else DARK if blnDark else LIGHT for blnDark in (False, True)
+    )
+    strAccent = theme.objCurrent.accent
+    _window(pntCanvas, recBox, objDark if strKey == "dark" else objLight, strAccent)
     if strKey == "system":
-        shpHalf = QPainterPath()
-        shpHalf.addRect(QRectF(recBox.center().x(), recBox.top(), recBox.width() / 2, recBox.height()))
-        pntCanvas.setClipPath(shpHalf, Qt.ClipOperation.IntersectClip)
-        _window(pntCanvas, recBox, theme.DARK)
+        _other_half(pntCanvas, recBox, objDark, strAccent)
 
 
-def _window(pntCanvas: QPainter, recBox: QRectF, objLook: theme.Palette) -> None:
+def paint_look(objFile: ThemeFile | None) -> Paint:
+    """Paints the colors of a theme file, light on the left and dark on the right. None is the standard."""
+
+    def paint(pntCanvas: QPainter, recBox: QRectF, _strKey: str) -> None:
+        """Paints one theme."""
+        objLight, objDark = (objFile.look(False), objFile.look(True)) if objFile is not None else (LIGHT, DARK)
+        _window(pntCanvas, recBox, objLight, objLight.accent)
+        if objLight != objDark:
+            _other_half(pntCanvas, recBox, objDark, objDark.accent)
+
+    return paint
+
+
+def _other_half(pntCanvas: QPainter, recBox: QRectF, objLook: Palette, strAccent: str) -> None:
+    """Paints the right half of the tiny window in another look."""
+    shpHalf = QPainterPath()
+    shpHalf.addRect(QRectF(recBox.center().x(), recBox.top(), recBox.width() / 2, recBox.height()))
+    pntCanvas.setClipPath(shpHalf, Qt.ClipOperation.IntersectClip)
+    _window(pntCanvas, recBox, objLook, strAccent)
+
+
+def _window(pntCanvas: QPainter, recBox: QRectF, objLook: Palette, strAccent: str) -> None:
     """Paints a tiny window in one of the looks."""
     pntCanvas.fillRect(recBox, QColor(objLook.window))
     pntCanvas.setPen(Qt.PenStyle.NoPen)
@@ -188,7 +221,7 @@ def _window(pntCanvas: QPainter, recBox: QRectF, objLook: theme.Palette) -> None
         pntCanvas.drawRoundedRect(QRectF(recBox.left() + dblX, recBox.top() + dblY, dblWide, dblHigh), 3.5, 3.5)
 
     block(6, 6, 28, 62, objLook.side)
-    block(9, 11, 22, 7, theme.objCurrent.accent)
+    block(9, 11, 22, 7, strAccent)
     for intY in (22, 31, 40):
         block(9, intY, 18, 4, objLook.raised)
     block(39, 6, 79, 24, "#2A5DA8")

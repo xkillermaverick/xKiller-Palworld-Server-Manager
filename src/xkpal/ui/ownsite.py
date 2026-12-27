@@ -9,7 +9,7 @@ from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QGridLayout, QLineEdit, QMenu, QVBoxLayout, QWidget
 
-from ..core import text
+from ..core import colors, text, themefile
 from ..core.access import BY_ID
 from ..core.events import Kind
 from ..core.language import Name, shown
@@ -17,7 +17,6 @@ from ..core.site.certificate import fingerprint
 from ..core.site.host import PAGES
 from ..core.site.people import SHORTEST, Member, SiteError, check_password
 from ..core.site.shield import name, networks
-from . import theme
 from .forms import FeatureForm, Fold, Form, Lines
 from .managers import LinkedManagers
 from .people import role_name, role_picker
@@ -328,8 +327,21 @@ class OwnSite(QWidget):
         pnlLooks.text(
             "Words on the sign-in page", "", self.objOptions, "strWelcome", "Ask Maverick for an account", intLimit=200
         )
-        lstColors = [("", "Same as the app"), *((strId, strName) for strId, (strName, _strHex) in theme.ACCENTS.items())]
-        pnlLooks.choice("Color", "", self.objOptions, "strAccent", lstColors)
+        lstThemes, _dicWrong = themefile.available(self.objEngine.objPaths.themes)
+        lstFiles = [("", "Same as the app"), (themefile.NONE, "Standard")]
+        lstFiles += [(objTheme.strId, objTheme.strName) for objTheme in lstThemes]
+        pnlLooks.choice(
+            "Theme",
+            "Light or dark follows the phone or computer of each visitor.",
+            self.objOptions,
+            "strThemeFile",
+            lstFiles,
+        )
+        lstColors = [
+            ("", "Same as the app or the theme"),
+            *((strId, strName) for strId, (strName, _strHex) in colors.ACCENTS.items()),
+        ]
+        pnlLooks.choice("Accent color", "", self.objOptions, "strAccent", lstColors)
         pnlLooks.file(
             "Picture", "Behind the sign-in page.", self.objOptions, "strPicture", "Pictures (*.png *.jpg *.jpeg *.webp)"
         )

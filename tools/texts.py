@@ -77,8 +77,10 @@ _PIECED = (
     # What the event log says about a changed setting.
     "World setting {name}",
     "Feature",
-    # The colors, from ui/theme.py.
+    # The colors, from core/colors.py.
     *("Blue", "Purple", "Pink", "Clan red", "Orange", "Yellow", "Green", "Ice"),
+    # The names of the ready themes, from assets/themes.
+    *("Dusk", "Forest", "High contrast", "Midnight", "Paper"),
 )
 _WORDS = re.compile(r"[A-Za-z]{2,}")
 _ONE_WORD = re.compile(r"[A-Z][a-z]+(?:-[a-z]+)*[.:?]?")

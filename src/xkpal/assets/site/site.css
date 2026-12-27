@@ -1,5 +1,5 @@
-/* The looks of the control site. The colors are those of the app, light or dark as the device wants it.
- * The one accent color comes from colors.js. System colors only stand where they mean something. */
+/* The looks of the control site. Every color comes from /theme.css, which the server writes from the colors of the app or
+ * from a theme file, light or dark as the device wants it. System colors only stand where they mean something. */
 
 @font-face { font-family: Inter; src: url("/fonts/Inter-Regular.ttf"); font-weight: 400; font-display: swap; }
 @font-face { font-family: Inter; src: url("/fonts/Inter-Medium.ttf"); font-weight: 500; font-display: swap; }
@@ -7,27 +7,10 @@
 @font-face { font-family: "Inter Display"; src: url("/fonts/InterDisplay-Bold.ttf"); font-weight: 700; font-display: swap; }
 
 :root {
-  color-scheme: dark light;
-  --window: #18181a; --side: #242427; --edge: #3a3a3e; --panel: #262629; --field: #343438; --raised: #414146;
-  --hover: #4d4d53; --hair: #38383c; --text: #f5f5f7; --soft: #acacb2; --faint: #77777d;
-  --good: #30d158; --warn: #ffb340; --bad: #ff7a70; --danger: #d9291f; --ink: var(--ink-dark, #5cb0ff);
-  --accent: #0071e3; --accent-hover: #2283f0; --on-accent: #ffffff;
-  --blue: #0a84ff; --green: #30d158; --purple: #bf5af2; --orange: #ff9f0a;
-  --red: #ff453a; --indigo: #5e5ce6; --teal: #40c8e0; --gray: #8e8e93;
   --round: 16px;
   /* The letters for languages Inter does not have. See "Languages" below. */
   --others: system-ui; --size: 15px; --small: 13px; --high: 1.45; --high-title: 1.2; --close: -0.01em;
 }
-@media (prefers-color-scheme: light) {
-  :root {
-    --window: #f0f0f4; --side: #fbfbfd; --edge: #dcdce1; --panel: #ffffff; --field: #f4f4f7; --raised: #e4e4e9;
-    --hover: #d8d8de; --hair: #e8e8ec; --text: #1d1d1f; --soft: #66666b; --faint: #8a8a90;
-    --good: #1a7f37; --warn: #965a00; --bad: #c9251b; --ink: var(--ink-light, #0064cc);
-    --blue: #007aff; --green: #34c759; --purple: #af52de; --orange: #ff9500;
-    --red: #ff3b30; --indigo: #5856d6; --teal: #30b0c7;
-  }
-}
-
 /* Languages. Inter has Latin and Cyrillic letters only. Each device brings its own font for the others, and it has to be
  * named, or Japanese may get the Chinese forms of its characters. These scripts need more air between the lines, and
  * letters that are pulled together only suit Latin. */

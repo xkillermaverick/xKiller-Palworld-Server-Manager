@@ -24,9 +24,10 @@ from urllib.parse import quote, urlsplit
 
 from aiohttp import web
 
-from .. import language
+from .. import colors, language, themefile
 from ..access import NotAllowed
 from ..actions import TROUBLE
+from ..colors import Palette
 from ..download import Arrival, HeldBack
 from ..events import Kind, Level
 from ..files import PRIVATE
@@ -270,6 +271,7 @@ class Server:
             objRouter.add_route(objRoute.strWay, objRoute.strPath, self._answer(objRoute))
         objRouter.add_get("/", self._page)
         objRouter.add_get("/site/{name}", self._asset)
+        objRouter.add_get("/theme.css", self._theme)
         objRouter.add_get("/site/pages/{name}", self._asset)
         objRouter.add_get("/fonts/{name}", self._shared)
         objRouter.add_get("/icons/{name}", self._shared)
@@ -489,7 +491,6 @@ class Server:
         dicSaid: dict[str, Any] = {
             "title": self.objHost.title,
             "welcome": objOptions.strWelcome,
-            "accent": objOptions.strAccent or self.objEngine.settings.objInterface.strAccent,
             "landscape": self.objEngine.settings.objInterface.strLandscape,
             "picture": bool(objOptions.strPicture.strip()),
             "signed": await self._caller(objRequest) is not None,
@@ -766,6 +767,22 @@ class Server:
         pthFolder = self._pthPages / "pages" if objRequest.path.startswith("/site/pages/") else self._pthPages
         return self._file(pthFolder, objRequest.match_info["name"], blnKeep=False)
 
+    def _looks(self) -> tuple[Palette, Palette, str]:
+        """The colors for a device in light and in dark, and "light" or "dark" when the theme has only that one."""
+        objOptions, objApp = self.objHost.options, self.objEngine.settings.objInterface
+        objFile = themefile.find(objOptions.strThemeFile or objApp.strThemeFile, self.objEngine.objPaths.themes)
+        # A theme of its own brings its own color. Otherwise the site is as colorful as the app.
+        strAccent = objOptions.strAccent or (colors.THEME if objOptions.strThemeFile else objApp.strAccent)
+        objLight, objDark = (colors.look(blnDark, strAccent, objFile) for blnDark in (False, True))
+        return objLight, objDark, objFile.only if objFile is not None else ""
+
+    async def _theme(self, _objRequest: web.Request) -> web.Response:
+        """The colors of the page. They hold nothing but colors, whatever a theme file says."""
+        strSheet = themefile.style_sheet(*await asyncio.to_thread(self._looks))
+        objAnswer = web.Response(text=strSheet, content_type="text/css", charset="utf-8")
+        objAnswer.headers["Cache-Control"] = "no-cache"
+        return objAnswer
+
     async def _shared(self, objRequest: web.Request) -> web.StreamResponse:
         """Fonts, icons and pictures, which the app itself uses too."""
         return self._file(asset(objRequest.path.split("/")[1]), objRequest.match_info["name"], blnKeep=True)
@@ -793,13 +810,15 @@ class Server:
 
     async def _manifest(self, _objRequest: web.Request) -> web.Response:
         """Lets a phone keep the site as an app."""
+        objLight, objDark, strOnly = await asyncio.to_thread(self._looks)
+        strWindow = (objLight if strOnly == "light" else objDark).window
         dicAbout = {
             "name": self.objHost.title,
             "short_name": self.objHost.title[:12],
             "start_url": "/",
             "display": "standalone",
-            "background_color": "#18181A",
-            "theme_color": "#18181A",
+            "background_color": strWindow,
+            "theme_color": strWindow,
             "icons": [{"src": "/images/mark.png", "sizes": "any", "type": "image/png"}],
         }
         return web.json_response(dicAbout, content_type="application/manifest+json")

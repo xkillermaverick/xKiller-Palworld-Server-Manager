@@ -108,7 +108,7 @@ GIVEN = {
 # In these places the names belong to something else.
 GIVEN_IN = {
     # The colors of a look are filled in by name, and the style sheet uses the same words.
-    "src/xkpal/ui/theme.py": "Palette",
+    "src/xkpal/core/colors.py": "Palette",
 }
 
 

@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "name": "Paper",
+  "by": "xKiller",
+  "light": {
+    "window": "#F3ECDD",
+    "side": "#FAF5EA",
+    "panel": "#FFFBF2",
+    "text": "#2C2419",
+    "soft": "#6B5D48",
+    "accent": "#9A5B1E",
+    "pictures": {
+      "blue": "#4F7EA6",
+      "indigo": "#66679F",
+      "teal": "#4A9390",
+      "green": "#5D8F4E",
+      "purple": "#8F6A9E",
+      "red": "#C0503F"
+    }
+  },
+  "dark": {
+    "window": "#1C1812",
+    "side": "#262018",
+    "panel": "#2C261C",
+    "text": "#F3EAD8",
+    "soft": "#B9AB92",
+    "accent": "#B06F2C",
+    "good": "#9CCB7E",
+    "warn": "#F0BC62",
+    "bad": "#F28D77",
+    "pictures": {
+      "blue": "#6393BC",
+      "indigo": "#7C7DB8",
+      "teal": "#5AA6A2",
+      "green": "#6FA45E",
+      "purple": "#A57FB5",
+      "red": "#D0604E",
+      "gray": "#8C8270",
+      "black": "#474033"
+    }
+  }
+}

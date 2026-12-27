@@ -8,6 +8,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QWidget
 
+from ..core import colors
 from . import theme
 
 SHADES = ("blue", "purple", "pink", "orange", "teal", "indigo", "green", "red")
@@ -25,7 +26,7 @@ def paint(pntCanvas: QPainter, recSpot: QRectF, strName: str, strUserId: str) ->
     # The darker of the two system colors, so the white letters are easy to read.
     strShade = SHADES[sum(strUserId.encode()) % len(SHADES)]
     pntCanvas.setPen(Qt.PenStyle.NoPen)
-    pntCanvas.setBrush(QColor(theme.SYSTEM[strShade][0]).darker(135))
+    pntCanvas.setBrush(QColor(colors.SYSTEM[strShade][0]).darker(135))
     pntCanvas.drawEllipse(recSpot)
     pntCanvas.setPen(QColor("#FFFFFF"))
     pntCanvas.setFont(theme.body_font(recSpot.height() * 0.38, QFont.Weight.Bold))

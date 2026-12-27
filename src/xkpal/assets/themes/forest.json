@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "name": "Forest",
+  "by": "xKiller",
+  "light": {
+    "window": "#EDF2EA",
+    "side": "#F8FBF6",
+    "panel": "#FFFFFF",
+    "text": "#1A231B",
+    "accent": "#2F7A45",
+    "pictures": {
+      "blue": "#3C7FA8",
+      "indigo": "#5E6FA8",
+      "purple": "#8B6BAA",
+      "green": "#3F9A55"
+    }
+  },
+  "dark": {
+    "window": "#111712",
+    "side": "#19211A",
+    "panel": "#1E2820",
+    "text": "#EDF3EA",
+    "soft": "#A7B5A6",
+    "accent": "#3C8F55",
+    "good": "#7DDC8A",
+    "warn": "#F1C05C",
+    "bad": "#FF8D7A",
+    "pictures": {
+      "blue": "#4C93BD",
+      "indigo": "#7080C2",
+      "purple": "#A184C4",
+      "green": "#4FB069",
+      "gray": "#7C897C",
+      "black": "#344236"
+    }
+  }
+}

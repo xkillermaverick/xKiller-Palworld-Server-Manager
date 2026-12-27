@@ -18,7 +18,7 @@ from urllib.parse import quote, urlencode
 import pytest
 
 from conftest import Bench, free_port, until
-from xkpal.core import access
+from xkpal.core import access, colors
 from xkpal.core.download import HeldBack
 from xkpal.core.events import Kind
 from xkpal.core.site import codes, server
@@ -122,7 +122,7 @@ def test_a_visitor_learns_next_to_nothing(opened: Open) -> None:
     objBrowser = opened.browser()
     intStatus, dicSaid = objBrowser.ask("GET", "/api/hello")
     assert intStatus == 200
-    assert set(dicSaid) == {"title", "welcome", "accent", "landscape", "picture", "signed", "empty"}
+    assert set(dicSaid) == {"title", "welcome", "landscape", "picture", "signed", "empty"}
     assert not dicSaid["signed"]
     for objRoute in server.routes():
         intStatus, dicSaid = objBrowser.ask(objRoute.strWay, objRoute.strPath, {} if objRoute.strWay == "POST" else None)
@@ -583,3 +583,23 @@ def test_a_zip_without_a_plugin(opened: Open, tmp_path: Path) -> None:
     with pytest.raises(SiteError, match="no plug-in"):
         opened.host.objPlugins.add(pthZip)
     assert not opened.host.objPlugins.all()
+
+
+def test_the_site_brings_the_colors(opened: Open) -> None:
+    """The page gets the colors of the app, of its own theme, or the standard ones."""
+    objBrowser = opened.browser()
+    objSettings = opened.objEngine.settings
+
+    def sheet() -> str:
+        """The colors as a browser gets them."""
+        intStatus, bytSaid = objBrowser.ask("GET", "/theme.css")
+        assert intStatus == 200
+        return bytSaid.decode()
+
+    assert colors.LIGHT.window in sheet()
+    objSettings.objInterface.strThemeFile = "midnight"
+    assert "#0B1020" in sheet()
+    objSettings.objSite.strThemeFile = "none"
+    assert colors.LIGHT.window in sheet()
+    objSettings.objSite.strThemeFile = "forest"
+    assert "#111712" in sheet()
