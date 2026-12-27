@@ -196,166 +196,28 @@ class LowRights:
 
     def launch(self, lstCommand: list[str], pthFolder: Path, dicExtra: dict[str, str], filOutput: IO[bytes]) -> Child | None:
         """Opens the server's folder for it, makes a pass with fewer rights, and starts the server with that."""
-        mark_folder(self.pthServer, "low")
         objKernel32, objAdvapi32 = _libraries()
         ptrPass = _weak_pass(objKernel32, objAdvapi32)
         try:
-            _open_station(objKernel32, objAdvapi32, _user_of(objKernel32, objAdvapi32, ptrPass))
+            strUser = _user_of(objKernel32, objAdvapi32, ptrPass)
+            mark_folder(self.pthServer, "low", strUser)
+            _open_station(objKernel32, objAdvapi32, strUser)
             return _start(objKernel32, objAdvapi32, ptrPass, lstCommand, pthFolder, {**os.environ, **dicExtra}, filOutput)
         finally:
             objKernel32.CloseHandle(ptrPass)
 
 
-def mark_folder(pthFolder: Path, strLevel: str) -> None:
-    """Says from which trust level on a program may write in a folder: low for the sandbox, medium is normal."""
-    intCode, strOutput = ask(
-        ["icacls", str(pthFolder), "/setintegritylevel", f"(OI)(CI){strLevel}", "/T", "/C", "/Q"], dblLimit=300
-    )
-    if intCode:
-        raise WayError(f"Windows did not let the sandbox into the server's folder: {last_line(strOutput)}")
+def mark_folder(pthFolder: Path, strLevel: str, strUser: str = "") -> None:
+    """Says from which trust level on a program may write in a folder: low for the sandbox, medium is normal.
 
-
-def _weak_pass(objKernel32: Any, objAdvapi32: Any) -> ctypes.c_void_p:
-    """A copy of this app's own pass, without the administrator, without privileges and with the low level."""
-    ptrMine, ptrWeak = ctypes.c_void_p(), ctypes.c_void_p()
-    ptrAdmins, ptrLow = ctypes.c_void_p(), ctypes.c_void_p()
-    _check(
-        objAdvapi32.OpenProcessToken(objKernel32.GetCurrentProcess(), _TOKEN_RIGHTS, byref(ptrMine)), "read its own rights"
-    )
-    try:
-        _check(objAdvapi32.ConvertStringSidToSidW(_ADMINS, byref(ptrAdmins)), "find the administrators")
-        _check(objAdvapi32.ConvertStringSidToSidW(_LOW, byref(ptrLow)), "find the low level")
-        objAdmins = _SidAndAttributes(ptrAdmins, 0)
-        _check(
-            objAdvapi32.CreateRestrictedToken(
-                ptrMine, _DROP_PRIVILEGES, 1, byref(objAdmins), 0, None, 0, None, byref(ptrWeak)
-            ),
-            "give up rights",
-        )
-        objLevel = _SidAndAttributes(ptrLow, _INTEGRITY_GROUP)
-        intSize = sizeof(objLevel) + objAdvapi32.GetLengthSid(ptrLow)
-        _check(objAdvapi32.SetTokenInformation(ptrWeak, _INTEGRITY, byref(objLevel), intSize), "take the low level")
-        _own_things(objKernel32, objAdvapi32, ptrWeak)
-        return ptrWeak
-    except BaseException:
-        if ptrWeak:
-            objKernel32.CloseHandle(ptrWeak)
-        raise
-    finally:
-        objKernel32.CloseHandle(ptrMine)
-        for ptrSid in (ptrAdmins, ptrLow):
-            objKernel32.LocalFree(ptrSid)
-
-
-def _user_of(objKernel32: Any, objAdvapi32: Any, ptrPass: ctypes.c_void_p) -> str:
-    """The user a pass belongs to, in the form Windows writes in its rules."""
-    intSize = ctypes.c_uint32()
-    objAdvapi32.GetTokenInformation(ptrPass, _USER, None, 0, byref(intSize))
-    bytUser = ctypes.create_string_buffer(intSize.value)
-    _check(objAdvapi32.GetTokenInformation(ptrPass, _USER, bytUser, intSize, byref(intSize)), "find its own user")
-    ptrText = ctypes.c_void_p()
-    ptrSid = _SidAndAttributes.from_buffer(bytUser).ptrSid
-    _check(objAdvapi32.ConvertSidToStringSidW(ptrSid, byref(ptrText)), "read its own user")
-    try:
-        return ctypes.wstring_at(ptrText.value or 0)
-    finally:
-        objKernel32.LocalFree(ptrText)
-
-
-def _rules(objAdvapi32: Any, strRules: str) -> ctypes.c_void_p:
-    """Turns rules in Windows' short form into what its functions take. Free it with LocalFree."""
-    ptrRules = ctypes.c_void_p()
-    fncTurn = objAdvapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW
-    _check(fncTurn(strRules, 1, byref(ptrRules), None), "write the rules")
-    return ptrRules
-
-
-def _own_things(objKernel32: Any, objAdvapi32: Any, ptrPass: ctypes.c_void_p) -> None:
-    """Lets the program use what it makes itself.
-
-    An administrator's programs make things for the group of administrators. The weak pass is not in that group any
-    more, so without this the program would lock itself out, and Windows would end it before its first line.
+    With a user, the folder is given to that user as well. What an administrator made belongs to all administrators,
+    and the program in the sandbox is none of them.
     """
-    ptrRules = _rules(objAdvapi32, f"D:(A;;GA;;;SY)(A;;GA;;;{_user_of(objKernel32, objAdvapi32, ptrPass)})")
-    try:
-        objList, intThere, intNormal = _DefaultList(), ctypes.c_int(), ctypes.c_int()
-        ptrList = ctypes.c_void_p()
-        _check(
-            objAdvapi32.GetSecurityDescriptorDacl(ptrRules, byref(intThere), byref(ptrList), byref(intNormal)),
-            "read the rules",
-        )
-        objList.ptrList = ptrList
-        _check(
-            objAdvapi32.SetTokenInformation(ptrPass, _DEFAULT_LIST, byref(objList), sizeof(objList)), "keep its own things"
-        )
-    finally:
-        objKernel32.LocalFree(ptrRules)
-
-
-def _open_station(objKernel32: Any, objAdvapi32: Any, strUser: str) -> None:
-    """Lets the program into the place where windows live, when nobody is signed in there.
-
-    Every program needs that place to start, even one without windows. For someone who sits at the computer it is open
-    to weak programs already. The one of a Windows service is not.
-    """
-    objUser32: Any = ctypes.WinDLL("user32", use_last_error=True)  # type: ignore[attr-defined]
-    objUser32.GetProcessWindowStation.restype = objUser32.GetThreadDesktop.restype = ctypes.c_void_p
-    objUser32.GetUserObjectInformationW.argtypes = (
-        ctypes.c_void_p,
-        ctypes.c_int,
-        ctypes.c_void_p,
-        ctypes.c_uint32,
-        POINTER(ctypes.c_uint32),
-    )
-    objUser32.SetUserObjectSecurity.argtypes = (ctypes.c_void_p, POINTER(ctypes.c_uint32), ctypes.c_void_p)
-    ptrStation, ptrDesktop = (
-        objUser32.GetProcessWindowStation(),
-        objUser32.GetThreadDesktop(objKernel32.GetCurrentThreadId()),
-    )
-    strName, intSize = ctypes.create_unicode_buffer(256), ctypes.c_uint32()
-    objUser32.GetUserObjectInformationW(ptrStation, _STATION_NAME, strName, sizeof(strName), byref(intSize))
-    if strName.value.lower() == _SIGNED_IN:
-        return
-    ptrRules = _rules(objAdvapi32, f"D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;{strUser})S:(ML;;NW;;;LW)")
-    try:
-        for ptrPlace in (ptrStation, ptrDesktop):
-            if not objUser32.SetUserObjectSecurity(ptrPlace, byref(ctypes.c_uint32(_LIST_AND_LABEL)), ptrRules):
-                strWords = ctypes.FormatError(ctypes.get_last_error()).strip()  # type: ignore[attr-defined]
-                logApp.warning("The place for windows (%s) was not opened for the sandbox: %s", strName.value, strWords)
-    finally:
-        objKernel32.LocalFree(ptrRules)
-
-
-def _start(
-    objKernel32: Any,
-    objAdvapi32: Any,
-    ptrPass: ctypes.c_void_p,
-    lstCommand: list[str],
-    pthFolder: Path,
-    dicAll: dict[str, str],
-    filOutput: IO[bytes],
-) -> LowChild:
-    """Starts a program with another pass, without a window, and with its output going to a file."""
-    import msvcrt
-
-    objStart, objMade = _StartupInfo(), _ProcessInformation()
-    objStart.intSize, objStart.intFlags = sizeof(objStart), _USE_HANDLES
-    # Two names that differ only in capitals are one name to Windows, and the block has to be in order.
-    dicNames = {strName.upper(): f"{strName}={strValue}" for strName, strValue in dicAll.items()}
-    strBlock = "\0".join(dicNames[strName] for strName in sorted(dicNames)) + "\0\0"
-    strLine = ctypes.create_unicode_buffer(subprocess.list2cmdline(lstCommand))
-    intFlags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW | _UNICODE_ENVIRONMENT
-    with open(os.devnull, "rb") as filInput:  # noqa: PTH123
-        lstHandles = [msvcrt.get_osfhandle(filItem.fileno()) for filItem in (filInput, filOutput)]  # type: ignore[attr-defined]
-        for intHandle in lstHandles:
-            os.set_handle_inheritable(intHandle, True)  # type: ignore[attr-defined]
-        objStart.ptrInput, objStart.ptrOutput, objStart.ptrErrors = lstHandles[0], lstHandles[1], lstHandles[1]
-        try:
-            varWorked = objAdvapi32.CreateProcessAsUserW(
-                ptrPass, None, strLine, None, None, True, intFlags, strBlock, str(pthFolder), byref(objStart), byref(objMade)
-            )
-            _check(varWorked, "start the server")
-        finally:
-            os.set_handle_inheritable(lstHandles[1], False)  # type: ignore[attr-defined]
-    objKernel32.CloseHandle(objMade.ptrThread)
-    return LowChild(objKernel32, objMade.ptrProcess, objMade.intPid)
+    lstChange = ["/setintegritylevel", f"(OI)(CI){strLevel}"]
+    lstGive = ["/grant", f"*{strUser}:(OI)(CI)F"] if strUser else []
+    for lstWords in (lstGive, lstChange):
+        if not lstWords:
+            continue
+        intCode, strOutput = ask(["icacls", str(pthFolder), *lstWords, "/T", "/C", "/Q"], dblLimit=300)
+        if intCode:
+            raise WayError(f"Windows did not let the sandbox into the server's folder: {last_line(strOutput)}")

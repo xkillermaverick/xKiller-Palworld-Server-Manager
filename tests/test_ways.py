@@ -229,6 +229,7 @@ def test_an_arm_processor_downloads_with_the_other_tool(tmp_path: Path, monkeypa
     assert "--entrypoint=DepotDownloader" in lstAsked
     assert 50.0 in lstShares
     assert objLayout.installed_build() == objSteam.latest_build(objTask) == "123"
+    assert os.access(pthProgram, os.X_OK)
 
 
 # The sandbox
@@ -285,7 +286,7 @@ def test_few_rights_on_windows(tmp_path: Path) -> None:
     with pthLog.open("ab") as filLog:
         objChild = objFence.launch(lstCommand, pthServer, dicExtra, filLog)
     assert objChild is not None
-    assert objChild.wait(30) == 7
+    assert objChild.wait(30) == 7, pthLog.read_text()
     assert "inside True outside False temp True" in pthLog.read_text()
     sandbox.take_down(pthServer)
     with pthLog.open("ab") as filLog:

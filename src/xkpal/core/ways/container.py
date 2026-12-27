@@ -528,6 +528,9 @@ class SteamInside(SteamCmd):
         intCode, lstLines = self._run(lstWords, objTask, follow, lstCommand=self._inside(lstOptions, lstWords))
         if intCode or not objLayout.installed:
             raise SteamError(f"The download did not finish: {lstLines[-1] if lstLines else f'exit code {intCode}'}")
+        # Steam's list of files says nothing about which of them are programs, and this tool leaves it at that.
+        for pthProgram in (objLayout.console_binary, objLayout.launcher):
+            pthProgram.chmod(pthProgram.stat().st_mode | 0o755)
         shutil.rmtree(objLayout.pthRoot / ".DepotDownloader", ignore_errors=True)
         _write_record(objLayout, strBuild)
 
