@@ -1,6 +1,6 @@
 # xKiller Palworld Server Manager
 
-A free app that installs, runs, backs up and looks after a Palworld dedicated server. No account, no paid version and no key needed.
+A free app that installs, runs, backs up and looks after a Palworld dedicated server. It is free for everyone who plays for fun, with any number of friends, and needs no account.
 
 ![The dashboard, showing players, server speed, memory and the plan for the day](docs/dashboard.png)
 
@@ -111,6 +111,8 @@ It is built with [Python](https://www.python.org/), [Qt for Python](https://doc.
 
 ## License
 
-[MIT](LICENSE). Free for everyone, forever.
+Free for everyone who runs a server for fun: friends, clans, public communities of any size, schools and charities. Donations and memberships that help pay for the server are fine. Only a business needs a product key: renting out servers, running one for a company, or earning more than the server costs. [What counts as a business](COMMERCIAL-USE.md) says it in full.
+
+The legal text is the [PolyForm Noncommercial License 1.0.0](LICENSE). Copies published before December 27, 2026 were under the MIT License and stay under it.
 
 Not affiliated with or endorsed by Pocketpair. Palworld is their trademark.

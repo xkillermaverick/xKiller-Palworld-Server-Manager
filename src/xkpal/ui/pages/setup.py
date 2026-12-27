@@ -48,6 +48,7 @@ class Setup(Page):
         wgtAway = Section("Use a server on another computer", CONNECT_HELP)
         wgtAway.add(Connect(frmWindow))
         self.add(wgtAway)
+        self.add(label("The app is free for everyone who plays for fun. A business needs a product key.", "soft"))
         self.finish()
 
     def _add_local(self) -> None:

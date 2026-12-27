@@ -6,17 +6,19 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QLabel, QPlainTextEdit
+from PySide6.QtWidgets import QButtonGroup, QLabel, QPlainTextEdit
 
 from ... import APP_NAME, HOMEPAGE, __version__
+from ...core import usage
 from ...core.paths import asset
 from .. import logo
-from ..widgets import EDGE, Card, Group, Page, Section, button, label, row
+from ..widgets import EDGE, Card, Group, Option, Page, Section, button, label, row
 
 if TYPE_CHECKING:
     from ..window import Window
 
 ORIGINAL = "https://github.com/Andrew1175/Palworld-Dedicated-Server-Manager"
+USE_GUIDE = f"{HOMEPAGE}/blob/main/COMMERCIAL-USE.md"
 # Name, license, address and what it inspired. No code from any of these is in this app.
 PROJECTS = (
     (
@@ -91,6 +93,44 @@ def go(strAddress: str) -> None:
     QDesktopServices.openUrl(QUrl(strAddress))
 
 
+class Use(Group):
+    """How the app is used. It is free for fun, and a business needs a product key."""
+
+    def __init__(self, frmWindow: Window) -> None:
+        """Shows the two ways with what belongs to each."""
+        super().__init__("How you use it", "The number of players or servers never matters. This stays on your computer.")
+        self.objUsage = frmWindow.objEngine.objUsage
+        self.objMarks = QButtonGroup(self)
+        self.dicOptions: dict[str, Option] = {}
+        for strUse, strTitle, strHelp in (
+            (
+                usage.PERSONAL,
+                "For fun",
+                "Free. Friends, a clan, a public community, a school or a charity. Donations and memberships that help pay for "
+                "the server are fine.",
+            ),
+            (
+                usage.BUSINESS,
+                "For a business",
+                "Needs a product key. Renting out servers, running one for a company, or earning more than the server costs.",
+            ),
+        ):
+            wgtOption = Option(strTitle, strHelp, lambda strUse=strUse: self._pick(strUse))
+            self.objMarks.addButton(wgtOption.chkMark)
+            self.dicOptions[strUse] = wgtOption
+            self.add(wgtOption)
+        self.add_row(button("What counts as a business", lambda: go(USE_GUIDE)), 1, blnJoined=False)
+        self.refresh()
+
+    def _pick(self, strUse: str) -> None:
+        """Keeps the choice. A business without a key sees the message at the top of the window."""
+        self.objUsage.choose(strUse)
+
+    def refresh(self) -> None:
+        """Shows the choice, which the question at the top can change too."""
+        self.dicOptions[self.objUsage.options.strUse].chkMark.setChecked(True)
+
+
 class About(Page):
     """The page with the version, the credits and the licenses."""
 
@@ -102,7 +142,7 @@ class About(Page):
         lblCrest.setPixmap(logo.picture(120, self.devicePixelRatioF(), blnCrest=True))
         wgtApp = Section(APP_NAME)
         wgtApp.add(label(f"Version {__version__}, by xKillerMaverick"))
-        wgtApp.add(label("Completely free. No features will ever be behind a paywall.", "soft"))
+        wgtApp.add(label("Free for everyone who plays for fun, however many friends you have.", "soft"))
         wgtApp.add_row(
             button("Updates", lambda: frmWindow.open("updates")),
             button("GitHub page", lambda: go(HOMEPAGE)),
@@ -113,6 +153,9 @@ class About(Page):
         layLine = pnlTop.add_row(lblCrest, wgtApp, intSpacing=24)
         layLine.setStretch(1, 1)
         self.add(pnlTop)
+
+        self.wgtUse = Use(frmWindow)
+        self.add(self.wgtUse)
 
         pnlFirst = Card("Where it started")
         pnlFirst.add(
@@ -164,6 +207,10 @@ class About(Page):
         self.add(wgtChanges)
         self.add(label("Not affiliated with or endorsed by Pocketpair. Palworld is their trademark.", "soft"))
         self.finish()
+
+    def refresh(self) -> None:
+        """Keeps the choice of use the same as the answer to the question at the top."""
+        self.wgtUse.refresh()
 
     @staticmethod
     def _credit(strName: str, strText: str, strAddress: str):

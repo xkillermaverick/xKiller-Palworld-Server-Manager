@@ -305,6 +305,15 @@ class RemoteSettings:
 
 
 @dataclass(slots=True)
+class UseSettings:
+    """Whether the app is used for fun or for a business. It never leaves this computer."""
+
+    strUse: str = "personal"
+    # The signs the app already asked about, so that it never asks twice.
+    lstAnswered: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
 class InterfaceSettings:
     """How the app looks and behaves."""
 
@@ -347,6 +356,7 @@ class AppSettings:
     dicThemes: dict[str, str] = field(default_factory=dict)
     dicTimedBans: dict[str, float] = field(default_factory=dict)
     objRemote: RemoteSettings = field(default_factory=RemoteSettings)
+    objUse: UseSettings = field(default_factory=UseSettings)
     objInterface: InterfaceSettings = field(default_factory=InterfaceSettings)
 
 
@@ -389,6 +399,7 @@ CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
     (RestartSettings, "strMode"): ("daily", "interval"),
     (BackupSettings, "strKeep"): ("spread", "count"),
     (EmailSettings, "strSecurity"): ("starttls", "tls", "none"),
+    (UseSettings, "strUse"): ("personal", "business"),
     (InterfaceSettings, "strTheme"): ("dark", "light", "system"),
 }
 

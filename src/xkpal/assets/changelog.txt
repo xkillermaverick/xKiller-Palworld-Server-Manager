@@ -33,6 +33,9 @@ New
 - Keeps the computer awake while it looks after a server, and is not slowed down while its window is hidden.
 - Larger controls when the app is used by touch.
 
+License
+- Free for everyone who plays for fun, with any number of friends, players or servers. A business needs a product key. The app asks when something looks like a business, and never switches anything off because of it.
+
 Changed
 - Every part can be turned off, and a part that is off uses no memory.
 - Passwords and keys are encrypted, or kept in the system's own password store.

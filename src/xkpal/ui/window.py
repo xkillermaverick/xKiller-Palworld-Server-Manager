@@ -515,12 +515,28 @@ class Window(QMainWindow):
 
     def _show_standing(self) -> None:
         """Shows what has to be read about the account or the product key, on every page until it is over."""
-        strWords = "\n".join(account.notices(self.objEngine))
+        objUsage = self.objEngine.objUsage
+        strWords = "\n".join([*account.notices(self.objEngine), *objUsage.notices()])
+        if not strWords and not self.needs_setup and objUsage.question:
+            self._ask_use(objUsage.question)
+            return
         if not strWords:
             self.wgtStanding.hide()
         elif strWords != self.wgtStanding.lblWords.text() or self.wgtStanding.isHidden():
             self.wgtStanding.show_for(strWords, ("Open Remote control", lambda: self.open("remote")))
         self.wgtStanding.btnFirst.setVisible(self.strCurrent != "remote")
+
+    def _ask_use(self, strQuestion: str) -> None:
+        """Asks once if the server is a business, when something looks like it. Saying no is the easy answer."""
+
+        def answer(blnBusiness: bool) -> None:
+            """Keeps the answer and takes the question away."""
+            self.objEngine.objUsage.answer(blnBusiness=blnBusiness)
+            self._refresh()
+
+        if strQuestion != self.wgtStanding.lblWords.text() or self.wgtStanding.isHidden():
+            self.wgtStanding.show_for(strQuestion, ("No", lambda: answer(False)), ("Yes", lambda: answer(True)))
+        self.wgtStanding.btnFirst.show()
 
     def _new_event(self, objEvent: Event) -> None:
         """Something happened: shows it here and beside the clock."""

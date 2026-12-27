@@ -53,6 +53,62 @@ Every job works on a copy and makes a backup first.
 - [ ] A switch in the app for each of the seven orders, so the website can never do more than you allow on this computer, and the event log says who asked.
 - [x] A switch on the website for every optional feature, for apps that are not activated. All start as on, so nothing is limited.
 
+## 5b. Many servers and linked managers
+
+Free for everybody, also for somebody with ten servers of their own. Today each server has its own window.
+
+- [ ] A Servers page with every server this app knows, on this computer and on others: state, players, speed, memory, version and what is planned next.
+- [ ] Pick one, several or all of them, then start, stop, restart, update, back up or send a message. Groups with names of your own.
+- [ ] Link two managers with a pair code. The connection is direct and encrypted, off until both sides agree, and either side can end it.
+- [ ] Permissions for each link: what the other manager may see and do here. Forcing a program to close, and folders, stay with the computer the server runs on.
+- [ ] Take turns: restarts and updates one after the other, or in groups, and the next one waits until the last one is back and healthy.
+- [ ] Shared bans and invited players, for the servers you choose.
+- [ ] Copy world settings, engine settings and mods from one server to others, showing the differences first. Names, ports and passwords stay as they are.
+- [ ] Keep backups on another linked computer, and move a world from one to another.
+- [ ] When a computer goes silent, the others say so. Starting its world somewhere else from the newest backup is a choice for the user, because two living copies of one world would drift apart.
+- [ ] One place for the alerts and the event log of all of them.
+- [ ] People with their own rights for each server, which hosting for others needs.
+
+## 5c. Made for a business
+
+What makes a product key worth paying for. The ideas come from what [TCAdmin](https://www.tcadmin.com/features/), [AMP Enterprise](https://cubecoders.com/AMPNetworkEdition) and newer panels sell to hosting companies. Each part is a switch of its own, off until somebody turns it on, and has a name the website can use. Needs 5b and the control site first.
+
+Customers
+
+- [ ] Each customer signs in to the control site and sees only their own servers. They can invite friends and choose what those may do.
+- [ ] Limits for each server: players, memory, processor, disk space and number of backups.
+- [ ] Pause a customer in one step and bring everything back in one step. After a cancellation the last backup is kept for a number of days, and the customer can download it.
+- [ ] Staff can look at the site the way a customer sees it, to help them. The event log always says so.
+
+Selling
+
+- [ ] An interface for shops with its own keys: create, pause, resume, change and remove a server. Every call is written down, and the same order never makes two servers.
+- [ ] Signed messages to other systems when a server is ready, paused, down, or has a new backup.
+- [ ] A module for WHMCS. Paymenter, Blesta and WemX can use the same interface.
+- [ ] Templates: a finished server with settings, mods, limits and ports in one step. The app picks free ports and the computer with the most room.
+
+Running many
+
+- [ ] Download a game update once and give it to every server on the computer.
+- [ ] Try an update on one server first, and go on with the others only when it stayed healthy. Go back by itself when it did not.
+- [ ] Backups on S3 storage or over SFTP, with a rule for how long they stay and a test that they can be opened.
+- [ ] Move a server to another computer with one short stop.
+- [ ] Room left: how many more servers fit on each computer, measured from what the ones there really use.
+- [ ] Numbers for Prometheus and Grafana.
+
+Looking professional
+
+- [ ] Own name, logo, colors, address and email texts on the control site.
+- [ ] A public status page with planned maintenance.
+- [ ] A monthly report for each customer: time online, players, restarts, backups and what was done.
+- [ ] Sign in with the company's own accounts (OpenID Connect).
+- [ ] The event log as a file for an accountant or a dispute.
+
+Cafés, events and schools
+
+- [ ] Sessions: open a fresh world at a set time, close it when the time is up, and put the starting world back.
+- [ ] Set up many computers from one file, without a window.
+
 ## 6. Notifications, crashes and protection
 
 - [ ] Notification center: a bell in the top bar with an unread count, and one list of everything that happened, newest first, grouped by day. Mark as read, and a button that opens the right page.
@@ -131,7 +187,12 @@ Every job works on a copy and makes a backup first.
 - [ ] Go through the list once more for good ideas that are still missing here.
 - [ ] Check every license, and credit everyone whose work is used. Andrew1175's credit and his beer link stay.
 
-## 13. Release
+## 13. License
+
+- [x] PolyForm Noncommercial: free for everyone who plays for fun, and a business needs a product key. [COMMERCIAL-USE.md](../COMMERCIAL-USE.md) says what counts.
+- [x] Signs of a business make the app ask once. They never decide anything, nothing is switched off, and nothing is sent.
+
+## 14. Release
 
 - [ ] Automatic checks green on Windows, Linux and macOS.
 - [ ] Write down the lowest supported systems. Windows 7 cannot run this version of the app.
