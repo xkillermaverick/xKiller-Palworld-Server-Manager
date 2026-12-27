@@ -1,28 +1,102 @@
-# Palworld-Dedicated-Server-Manager
-This is a tool that will help you manage your dedicated server with ease (Windows Only)
--------------------------------------------------------------------
-Features:
-- Automated server restarts with countdown messages in-game
-- Monitors your server and brings it back online if it crashes
-- Email notifications if the server crashes
-- Discord channel messages if the server crashes (Webhooks)
-- Automated server updates
-- Automated Backups
-- Server Information (WIP)
-- More to come!
+# xKiller Palworld Server Manager
 
-Requirements:
-- Only Windows is supported at this time
-- ARRCON is required (Download it here: https://github.com/radj307/ARRCON)
-- Steamcmd and palworld already installed
+A free app that installs, runs, backs up and looks after a Palworld dedicated server. No account, no paid version and no key needed.
 
-Please report any issues using the Issues tab at the top.
+![The dashboard, showing players, server speed, memory and the plan for the day](docs/dashboard.png)
 
-If you have any questions, feedback, or feature requests join my Discord and let me know! https://discord.gg/bPp9kfWe5t
+## Start it
 
-Screenshots:
-![MainTab](https://github.com/Andrew1175/Palworld-Dedicated-Server-Manager/assets/60053428/603d322f-59fe-4dba-bca6-6f2a5ecdbae8)
+You need [Python](https://www.python.org/downloads/) 3.13 or newer. The newest version is best.
 
-![Server Config Tab](https://github.com/Andrew1175/Palworld-Dedicated-Server-Manager/assets/60053428/3fe51f45-b0a3-47ef-83ef-d76df54c89f9)
+1. On this page, choose Code, then Download ZIP, and unpack it.
+2. Open the file for your system:
+   - Windows: `Launcher.cmd`
+   - Linux: `Launcher.sh`
+   - Mac: `Launcher.command`. If macOS blocks it, open System Settings, Privacy & Security, and choose Open Anyway.
+3. The first start downloads the app's parts, which takes a minute or two.
+4. Choose a server you already have, or let the app install a new one from Steam.
 
-![Alerts Config Tab](https://github.com/Andrew1175/Palworld-Dedicated-Server-Manager/assets/60053428/9b0008de-0856-4ffc-80c9-59523e8f58bf)
+Everything the launcher downloads goes in a folder called `.venv` next to it. Settings and backups are kept in your own user folder.
+
+On Debian and Ubuntu, run `sudo apt install python3-venv libxcb-cursor0 libegl1` first. A new server on Linux also needs `lib32gcc-s1` for Valve's SteamCMD.
+
+## What works where
+
+| | Windows | Linux | Mac |
+|---|---|---|---|
+| Install and run a server | Yes | Yes | No, [Palworld has no Mac server](https://docs.palworldgame.com/getting-started/requirements/) |
+| Look after a server on another computer | Yes | Yes | Yes |
+| Mods, PalDefender, UE4SS, PalworldSaveTools | Yes | No | No |
+
+[Pocketpair supports server mods on Windows only](https://docs.palworldgame.com/settings-and-operation/mod).
+
+For a server on another computer you can see players and the map, send messages, save, stop, kick and ban. Use this at home or over a VPN. Pocketpair says [this connection should not be opened to the internet](https://docs.palworldgame.com/api/rest-api/palwold-rest-api/).
+
+## What it does
+
+- **Setup:** installs, updates and repairs the server with Valve's SteamCMD.
+- **World settings:** all 123 settings of Palworld 1.1 with search, plain names and presets.
+- **Players:** kick, ban, bans that end by themselves, an invited players list, history and a live map.
+- **Backups:** on a timer and before restarts. Each one is checked, and can go to a second disk.
+- **Keeping it running:** restarts after a crash or freeze, scheduled restarts with a countdown, a memory limit, and updates when Palworld has one.
+- **Sleep when empty:** closes an empty server and wakes it when someone tries to join.
+- **Messages:** a welcome, repeating messages, and theme days that switch presets.
+- **Alerts:** Discord, email, phone through ntfy, or any web address.
+- **Discord bot:** check and control the server from your own Discord.
+- **More than one server:** each opens in its own window.
+
+Every part can be turned off. A part that is off uses no memory.
+
+![World settings, with groups, search and plain names](docs/world-settings.png)
+
+## Remote control
+
+The app works fully without a product key. A key only links one computer to an xKiller Clan account, so that person can start, stop, restart, save, update, back up and message the server from the website. The app asks before it allows this, and you can turn it off at any time. The website is still being built, so this cannot be used yet.
+
+## Privacy
+
+- Passwords and keys are encrypted or kept in the system's own password store, never in the settings file.
+- The app sends nothing anywhere unless you turn on a part that needs it.
+- The website is never sent your admin password, players' addresses, folder names or settings file.
+
+## Problems
+
+Under App settings, choose Save a problem report. It leaves out passwords, addresses and player IDs. Then [open an issue](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/issues).
+
+[What changed](src/xkpal/assets/changelog.txt) and [what is still to do](docs/pending.md) are listed separately.
+
+## Credits
+
+**Andrew Rutherford ([Andrew1175](https://github.com/Andrew1175))** made the original [Palworld Dedicated Server Manager](https://github.com/Andrew1175/Palworld-Dedicated-Server-Manager). This project began as a fork of it and exists because of his work. If it helped you, [buy Andrew a beer](https://www.buymeacoffee.com/thewisestguy). His thanks to his supporters daisame.bsky.social and CBesty stay here too.
+
+Version 2 is made by [xKillerMaverick](https://www.buymeacoffee.com/xkillermaverick). It was written from the beginning and contains none of the original code.
+
+Many community projects showed what server owners need. Their ideas helped, and none of their code is used here:
+
+- [palworld-server-docker](https://github.com/thijsvanloef/palworld-server-docker) by thijsvanloef
+- [palworld-server-tool](https://github.com/zaigie/palworld-server-tool) by zaigie
+- [PalServerTools](https://github.com/HaitaoJin/PalServerTools) by HaitaoJin
+- [PalworldServerManager](https://github.com/tianyu-00/PalworldServerManager) by tianyu-00
+- [palworld-ds-gui](https://github.com/diogomartino/palworld-ds-gui) by diogomartino
+- [Dedicated Server Auto Start Stop](https://github.com/nomomo/PalWorld-Dedicated-Server-Auto-Start-Stop) by nomomo
+- [PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher) by SSyl
+- [PalworldServerTools](https://github.com/shupershuff/PalworldServerTools) by shupershuff
+- [palworld-server-manager](https://github.com/PrakashMandal-IV/palworld-server-manager) by PrakashMandal-IV
+- [palworld-server-dashboard](https://github.com/RNZ01/palworld-server-dashboard) by RNZ01
+- [AutoPalExpress](https://github.com/Kvitekvist/AutoPalExpress) by Kvitekvist
+- [MystTiq Palworld Server Manager](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager) by Wad3M
+- [palworld-admin](https://github.com/Lukium/palworld-admin) by Lukium
+- [palworld-server-manager](https://github.com/TRRabbit/palworld-server-manager) by TRRabbit
+- [palworld-coord](https://github.com/palworldlol/palworld-coord) by palworldlol
+- [palcenter](https://github.com/shanebionic/palcenter) by shanebionic
+- [Takaro](https://takaro.io/games/palworld)
+
+The app can download [PalDefender](https://github.com/Zvendson/PalDefender), [UE4SS for Palworld](https://github.com/Okaetsu/RE-UE4SS) and [PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools) from their own pages when you ask. They stay separate programs under their own licenses.
+
+It is built with [Python](https://www.python.org/), [Qt for Python](https://doc.qt.io/qtforpython-6/), [psutil](https://github.com/giampaolo/psutil), [discord.py](https://github.com/Rapptz/discord.py), [keyring](https://github.com/jaraco/keyring) and the [Barlow](https://github.com/jpt/barlow) typeface.
+
+## License
+
+[MIT](LICENSE). Free for everyone, forever.
+
+Not affiliated with or endorsed by Pocketpair. Palworld is their trademark.

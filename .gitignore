@@ -1,9 +1,10 @@
-.git/
-.github/
+__pycache__/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
 .vs/
 .vscode/
-assets/updates/
-assets/Settings.json
-__pycache__/
-venv/
 *.code-workspace

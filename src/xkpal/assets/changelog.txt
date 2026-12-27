@@ -1,0 +1,37 @@
+Version 2.0.0
+
+Rewritten from the beginning. ARRCON and a separate SteamCMD are no longer needed.
+
+New
+- Works on Windows and Linux, and looks after a server on another computer from Windows, Linux or a Mac.
+- Installs the server for you, and updates or repairs it.
+- All 123 world settings, with search, plain names and presets.
+- Player list with kick, ban, timed bans, an invited players list and history.
+- Live map of players and bases.
+- Backups that are checked after they are made, can be restored with one button, and can be copied to a second disk.
+- Several worlds on one server, and moving a world in from another computer or from co-op.
+- Restarts after a crash or a freeze, scheduled restarts with a countdown, and a memory limit.
+- A check that the world is still being saved.
+- Sleep when empty, which wakes the server when someone tries to join.
+- Welcome messages, repeating messages and theme days.
+- Alerts by Discord, email, phone (ntfy) or any web address.
+- A Discord bot that can check and control the server.
+- One-button install of PalDefender, UE4SS and PalworldSaveTools on Windows, and a mods page.
+- More than one server, each in its own window.
+- Optional remote control from the xKiller Clan website with a product key. Everything else works without one.
+- Dark and light themes, accent colors and sizes.
+
+Changed
+- Every part can be turned off, and a part that is off uses no memory.
+- Passwords and keys are encrypted, or kept in the system's own password store.
+- Settings from version 1 and from Andrew's original tool can be brought in on the first screen.
+
+Fixed
+- The window no longer freezes while the server starts, stops or updates.
+- Restarts, updates and backups can no longer run over each other.
+- A backup is never made from a world that is half written.
+
+Version 1.5.0 and earlier
+
+Versions up to 1.4.1 are Andrew Rutherford's Palworld Dedicated Server Manager. Version 1.5.0 was the start of this one.
+The code of both is in this project's history on GitHub.

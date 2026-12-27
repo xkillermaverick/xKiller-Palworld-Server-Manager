@@ -1,11 +1,2 @@
-psutil
-Requests
-schedule
-customtkinter
-gamercon-async
-palworld-api
-discord.py
-pywin32
-pystray
-pillow
-tqdm
+# The list itself is in pyproject.toml. The launchers install it for you.
+-e .

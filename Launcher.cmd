@@ -1,16 +1,13 @@
-:: Hide Command and Set Scope
 @echo off
-
-:: Customize Window
-title Palworld Dedicated Server Manager
-echo Setting up your environment...
-
-:: Create a virtual environment
-python -m venv venv
-
-:: Activate the environment
-call venv\Scripts\activate
-
-:: Install the required packages
-python -m pip install -r requirements.txt
-python Server-Manager.py
+setlocal
+title xKiller Palworld Server Manager
+for %%P in ("py -3" "python") do (
+  %%~P -c "" >nul 2>nul && (
+    %%~P "%~dp0launch.py" %*
+    exit /b
+  )
+)
+echo This app needs Python, and it was not found on this computer.
+echo The download page opens now. Install the newest version, then open this file again.
+start "" "https://www.python.org/downloads/"
+pause

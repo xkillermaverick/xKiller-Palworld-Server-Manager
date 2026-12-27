@@ -1,0 +1,74 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "xkiller-palworld-server-manager"
+dynamic = ["version"]
+description = "A free app for Windows, Linux and Mac that installs, runs, backs up and looks after a Palworld dedicated server."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "src/xkpal/assets/fonts/OFL.txt"]
+authors = [{ name = "xKillerMaverick" }]
+requires-python = ">=3.13"
+classifiers = [
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+]
+dependencies = [
+  "PySide6-Essentials>=6.12,<7",
+  "psutil>=7.2,<8",
+  "discord.py>=2.7,<3",
+  "keyring>=25.7,<27",
+]
+
+[project.gui-scripts]
+xkiller-palworld = "xkpal.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager"
+
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.17", "pyinstaller>=6.22"]
+
+[tool.hatch.version]
+path = "src/xkpal/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/xkpal"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py313"
+src = ["src", "tests"]
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF", "PTH", "PERF", "TRY"]
+ignore = [
+  "E501",   # the formatter wraps code; only sentences run over
+  "SIM108",
+  "S101",   # tests and type narrowing
+  "S310",   # addresses are checked before opening
+  "S603",   # commands are lists, never shell text
+  "S104",   # the port check binds on purpose
+  "TRY003", # messages are written where they are raised
+  "TRY300",
+  "TRY301",
+  "PTH105", # os.replace is the documented atomic swap
+  "SIM105",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"launch.py" = ["UP", "TRY"]  # has to run on an old Python far enough to say so
+"tools/*" = ["S"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
