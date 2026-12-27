@@ -547,10 +547,11 @@ class Accounts(_Changing):
     def _stop(self, objOne: Member) -> None:
         """Keeps somebody out for now, or lets them in again."""
         blnStopped = not objOne.blnStopped
-        strWords = "is kept out of" if blnStopped else "may use"
+        strName = objOne.strName
+        strWords = f"{strName} is kept out of the control site" if blnStopped else f"{strName} may use the control site"
         self._work(
             lambda objHost: objHost.objPeople.stop(objOne.strId, blnStopped),
-            lambda _varNone: self._done("", f"{objOne.strName} {strWords} the control site"),
+            lambda _varNone: self._done("", strWords),
         )
 
     def _remove(self, objOne: Member) -> None:

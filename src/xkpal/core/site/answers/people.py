@@ -96,8 +96,11 @@ def stop(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     """Keeps somebody out for now, or lets them in again."""
     objMember, blnStopped = _other(objHost, objCaller, dicAsked), dicAsked.get("stopped") is True
     objHost.objPeople.stop(objMember.strId, blnStopped)
-    strWords = "is kept out of" if blnStopped else "may use"
-    objHost.note(objCaller, f"{objMember.strName} {strWords} the control site")
+    strName = objMember.strName
+    objHost.note(
+        objCaller,
+        f"{strName} is kept out of the control site" if blnStopped else f"{strName} may use the control site",
+    )
 
 
 def remove(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:

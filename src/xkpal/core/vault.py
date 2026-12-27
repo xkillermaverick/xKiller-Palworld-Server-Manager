@@ -61,9 +61,10 @@ def put(strName: str, strValue: str) -> None:
     try:
         _open().set_password(SERVICE, strName, strValue)
     except Exception as excError:
-        objWords = f"{NAME[0].upper()}{NAME[1:]} did not accept it."
         raise OSError(
-            objWords if WINDOWS or MAC else f"{objWords} Install GNOME Keyring or KWallet, then try again."
+            "The password store did not accept it."
+            if WINDOWS or MAC
+            else "The password store did not accept it. Install GNOME Keyring or KWallet, then try again."
         ) from excError
 
 
