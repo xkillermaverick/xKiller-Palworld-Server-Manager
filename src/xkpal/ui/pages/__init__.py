@@ -35,6 +35,7 @@ PAGES: tuple[Entry | None, ...] = (
     Entry("backups", "Backups and worlds", "archive", "orange", True),
     Entry("automation", "Automation", "timer", "purple"),
     Entry("mods", "Mods and tools", "puzzle", "pink", True, True),
+    Entry("paldefender", "PalDefender", "shield", "teal", True),
     None,
     Entry("alerts", "Alerts", "bell", "red"),
     Entry("bot", "Discord bot", "bot", "indigo"),

@@ -266,10 +266,11 @@ class Players(Page):
 
     def _invite(self, strUserId: str, strName: str) -> None:
         """Puts a player on the list of guests."""
-        self.objEngine.settings.objGuests.dicAllowed[strUserId] = strName
-        self.objBridge.save_soon()
-        self.frmWindow.say(f"{strName or strUserId} is invited.", "good")
-        self.refresh()
+        self.objBridge.run(
+            lambda: self.objEngine.invite(strUserId, strName),
+            lambda _: self.refresh(),
+            strSaid=f"{strName or strUserId} is invited.",
+        )
 
     def _invite_online(self) -> None:
         """Puts the chosen player on the list of guests."""
@@ -289,9 +290,8 @@ class Players(Page):
 
     def _uninvite(self) -> None:
         """Takes the chosen player off the list of guests."""
-        self.objEngine.settings.objGuests.dicAllowed.pop(self.tblGuests.current[0], None)
-        self.objBridge.save_soon()
-        self.refresh()
+        strUserId = self.tblGuests.current[0]
+        self.objBridge.run(lambda: self.objEngine.uninvite(strUserId), lambda _: self.refresh())
 
 
 create = Players

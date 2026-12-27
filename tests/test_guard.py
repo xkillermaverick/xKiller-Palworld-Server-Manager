@@ -10,10 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from conftest import Bench, free_port
+from conftest import Bench, free_port, until
 from test_engine import idle, said
-from xkpal.core import addons, catalog, guard, guardlist, rcon
+from xkpal.core import addons, catalog, duties, guard, guardlist, rcon
+from xkpal.core.engine import State
 from xkpal.core.layout import ServerLayout
+from xkpal.core.settings import AppSettings
 
 
 @pytest.fixture
@@ -136,6 +138,65 @@ def test_a_whole_day_with_paldefender(bench: Bench, monkeypatch: pytest.MonkeyPa
     idle(bench, objEngine.remove_addon(addons.PALDEFENDER))
     assert not objGuard.installed
     assert objGuard.config.is_file()
+
+
+def put_in(objGuard: guard.Guard, **dicSettings: object) -> None:
+    """PalDefender as if it was installed, with these settings."""
+    objGuard.folder.mkdir(parents=True, exist_ok=True)
+    objGuard.program.touch()
+    objGuard.config.write_text(json.dumps(dicSettings))
+
+
+def test_nothing_is_done_twice(objGuard: guard.Guard) -> None:
+    objSettings = AppSettings()
+    objSettings.dicFeatures.update({"messages": True, "guests": True})
+    objSettings.objGuests.dicAllowed["steam_1"] = "Annie"
+    put_in(objGuard, MOTD=[], useAdminWhitelist=False)
+    dicFound = {objDuty.strId: objDuty for objDuty in duties.find(objGuard, objSettings)}
+    assert dicFound["greeting"].strWho == dicFound["guests"].strWho == duties.APP
+    # Taking the offer moves the job to PalDefender, with the greeting written its own way.
+    objGuard.write({**dicFound["greeting"].dicChanges, **dicFound["guests"].dicChanges})
+    objGuard.set_guests(objSettings.objGuests.dicAllowed)
+    assert objGuard.value("MOTD") == ["Welcome, {PlayerName}."]
+    dicFound = {objDuty.strId: objDuty for objDuty in duties.find(objGuard, objSettings)}
+    assert dicFound["greeting"].strWho == dicFound["guests"].strWho == duties.GUARD
+    assert not any(objDuty.blnWarning for objDuty in dicFound.values())
+
+
+def test_people_who_would_be_locked_out_are_pointed_out(objGuard: guard.Guard) -> None:
+    put_in(objGuard, useAdminWhitelist=True, adminIPs=["127.0.0.1"], useWhitelist=True)
+    lstFound = duties.find(objGuard, AppSettings())
+    assert [objDuty.strId for objDuty in lstFound if objDuty.blnWarning] == ["admins", "guests"]
+    objGuard.write(lstFound[0].dicChanges)
+    objGuard.write(lstFound[1].dicChanges)
+    assert not any(objDuty.blnWarning for objDuty in duties.find(objGuard, AppSettings()))
+
+
+def test_both_lists_of_guests_stay_the_same(bench: Bench) -> None:
+    objEngine, objGuard = bench.objEngine, bench.objEngine.objGuard
+    put_in(objGuard, useWhitelist=False)
+    objEngine.invite("steam_1", "Annie")
+    assert objGuard.guests() == []
+    # PalDefender starts to check, so its list gets everyone, and the app learns whom it did not know.
+    objGuard.set_guests(["steam_2", "10.0.0.*"])
+    objEngine.change_guard_settings({"useWhitelist": "True"})
+    assert set(objGuard.guests()) == set(objEngine.settings.objGuests.dicAllowed) == {"steam_1", "steam_2", "10.0.0.*"}
+    objEngine.uninvite("steam_2")
+    assert set(objGuard.guests()) == set(objEngine.settings.objGuests.dicAllowed) == {"steam_1", "10.0.0.*"}
+
+
+def test_a_refusal_does_not_start_the_server_for_ever(bench: Bench) -> None:
+    objEngine, objGuard = bench.objEngine, bench.objEngine.objGuard
+    bench.enable("crash_restart")
+    put_in(objGuard)
+    (objGuard.folder / "refuse").touch()
+    idle(bench, objEngine.start_server())
+    until(lambda: objEngine.objSnapshot.enmState is State.STOPPED)
+    assert objEngine.guard_refused()
+    assert "PalDefender could not start" in bench.titles()
+    idle(bench, objEngine.start_without_guard())
+    assert objEngine.objProcess.find() is not None
+    assert objEngine.guard_on_duty() is None
 
 
 def test_commands_in_base64(monkeypatch: pytest.MonkeyPatch) -> None:

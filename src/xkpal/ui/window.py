@@ -411,7 +411,13 @@ class Window(QMainWindow):
         ]
         strWords = self.txtFind.text().lower().split()
         if strWords:
-            lstListed = search.find(strWords, [objEntry for objEntry in lstShown if objEntry], blnWorld=not blnDistant)
+            objGuard = self.objEngine.objGuard
+            lstListed = search.find(
+                strWords,
+                [objEntry for objEntry in lstShown if objEntry],
+                blnWorld=not blnDistant,
+                blnGuard=objGuard is not None and objGuard.installed,
+            )
         self.tblNav.blockSignals(True)
         self.tblNav.fill(lstListed, "" if strWords else self.strCurrent)
         self.tblNav.blockSignals(False)

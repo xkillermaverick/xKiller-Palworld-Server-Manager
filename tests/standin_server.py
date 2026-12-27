@@ -188,7 +188,15 @@ class Guard(BaseHTTPRequestHandler):
         if (cls.PLACE / "Config.json").exists():
             cls.dicSettings |= json.loads((cls.PLACE / "Config.json").read_text())
         (cls.PLACE / "Config.json").write_text(json.dumps(cls.dicSettings))
+        if (cls.PLACE / "refuse").exists():
+            print("PalDefender failed to run on this server.", flush=True)
+            if cls.dicSettings.get("exitServerOnStartupFailure", True):
+                time.sleep(6)
+                os._exit(1)
+            return
         print("PalDefender Anti Cheat v9.9 loaded!", flush=True)
+        (cls.PLACE / "Logs").mkdir(exist_ok=True)
+        (cls.PLACE / "Logs" / "today.log").write_text("[10:00:00][info] loaded\n")
         dicLine = json.loads(pthLine.read_text())
         if dicLine["Enabled"]:
             objServer = ThreadingHTTPServer(("127.0.0.1", dicLine["Port"]), cls)
@@ -215,6 +223,8 @@ class Guard(BaseHTTPRequestHandler):
             return
         if strOrder == "ReloadConfig":
             self.read()
+            if (self.PLACE / "WhiteList.json").exists():
+                note(f"guests {(self.PLACE / 'WhiteList.json').read_text().split()}")
             note(f"guard {json.dumps(self.dicSettings['MOTD'])}")
         else:
             note(f"guard {strOrder} {json.dumps(dicBody)}")

@@ -137,6 +137,8 @@ class ServerUpdateSettings:
     dblCheckHours: float = 2.0
     blnInstall: bool = True
     intWarnMinutes: int = 10
+    # A new Palworld usually needs a new PalDefender, so they are updated together.
+    blnGuardToo: bool = True
 
 
 @dataclass(slots=True)

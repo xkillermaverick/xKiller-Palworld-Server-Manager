@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 
+from .. import duties
 from ..engine import PROBLEMS, Engine, Link
 from ..features import BaseRuntime
 from ..rest import RestError
@@ -87,8 +88,10 @@ class Messages(BaseRuntime):
             for objPlayer in self.objEngine.objSnapshot.tupPlayers or ()
             if objPlayer.intLevel
         }
-        if self._setKnown is not None and strMessage:
-            for strUserId in dicPresent.keys() - self._setKnown:
+        setNew = dicPresent.keys() - self._setKnown if self._setKnown is not None and strMessage else set()
+        # PalDefender greets the new player alone, so a second greeting for everyone would only be noise.
+        if setNew and not duties.guard_greets(self.objEngine.guard_on_duty()):
+            for strUserId in setNew:
                 self._say(strMessage.replace("{name}", dicPresent[strUserId]))
         self._setKnown = set(dicPresent)
 

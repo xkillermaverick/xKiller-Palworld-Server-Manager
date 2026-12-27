@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from ..core import catalog
+from ..core import catalog, guardlist
 from ..core.features import FEATURES
 
 if TYPE_CHECKING:
@@ -29,6 +29,7 @@ ALSO = {
     "tuneup": "config configuration fixer repair settings file ini engine.ini tick rate ticks fps speed lag rubber banding "
     "60 120 performance threads priority cores optimize tweak",
     "world": "config configuration generator palworldsettings.ini paste copy file",
+    "paldefender": "anti-cheat cheater hacker ban whitelist protection security",
     "alerts": "pushover telegram slack email ntfy webhook phone notification",
     "bot": "telegram commands token",
     "choices": "theme dark light color startup",
@@ -39,7 +40,9 @@ ALSO = {
 MOST = 24
 
 
-def find(lstWords: Sequence[str], lstPages: Sequence[Entry], *, blnWorld: bool) -> list[tuple[str, str, str, str, str]]:
+def find(
+    lstWords: Sequence[str], lstPages: Sequence[Entry], *, blnWorld: bool, blnGuard: bool = False
+) -> list[tuple[str, str, str, str, str]]:
     """Best matches first: names of pages, then features, then settings by name, then by explanation."""
     dicEntries = {objPage.strId: objPage for objPage in lstPages}
 
@@ -63,11 +66,13 @@ def find(lstWords: Sequence[str], lstPages: Sequence[Entry], *, blnWorld: bool) 
     for objPage in lstPages:
         if fits(f"{objPage.strTitle} {ALSO.get(objPage.strId, '')}"):
             add(objPage.strId, objPage.strTitle, objPage, "Page")
-    if blnWorld and "world" in dicEntries:
-        for blnNamed in (True, False):
-            for objSetting in catalog.SETTINGS:
+    lstLists = [("world", "World setting", catalog.SETTINGS)] if blnWorld else []
+    lstLists += [("paldefender", "PalDefender", guardlist.SETTINGS)] if blnGuard else []
+    for blnNamed in (True, False):
+        for strPage, strNote, lstSettings in lstLists:
+            for objSetting in lstSettings if strPage in dicEntries else ():
                 if fits(
                     objSetting.strLabel if blnNamed else f"{objSetting.strLabel} {objSetting.strHelp} {objSetting.strKey}"
                 ):
-                    add(f"world:{objSetting.strLabel}", objSetting.strLabel, dicEntries["world"], "World setting")
+                    add(f"{strPage}:{objSetting.strLabel}", objSetting.strLabel, dicEntries[strPage], strNote)
     return list(dicFound.values())[:MOST]

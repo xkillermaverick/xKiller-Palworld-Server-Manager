@@ -1,7 +1,7 @@
 """Works together with PalDefender, an anti-cheat that runs inside the Palworld server.
 
 PalDefender is a program of its own, by Zvendson. This file reads and writes its settings,
-opens a private line to it and finds places where it and this app would do the same job.
+and opens a private line to it. Who does which job is decided in duties.py.
 Everything here also works on Linux, for which PalDefender has its own version since 1.9.4.
 """
 
@@ -13,8 +13,7 @@ import json
 import re
 import secrets
 import string
-from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -25,6 +24,9 @@ from .files import read_json, write_atomic, write_json
 from .layout import ServerLayout
 
 PORT = 17993
+FAILED = "PalDefender failed to run"
+# How much of the end of the server's log is worth reading.
+LOG_END = 64 * 1024
 TOKEN_NAME = "xKiller-Server-Manager.json"  # noqa: S105
 # Only what this app uses. Deleting bases and reading players' bags is not among it.
 PERMISSIONS = (
@@ -50,17 +52,6 @@ PERMISSIONS = (
 
 class GuardError(ValueError):
     """PalDefender could not do something, in words the user can read."""
-
-
-@dataclass(frozen=True, slots=True)
-class Overlap:
-    """Something that would go wrong or happen twice with both programs on."""
-
-    strId: str
-    strTitle: str
-    strText: str
-    # The settings of PalDefender that solve it. Empty when it needs a person.
-    dicChanges: Mapping[str, str]
 
 
 def lenient(strText: str) -> dict[str, Any]:
@@ -163,6 +154,30 @@ class Guard:
                 lstLogs.append((pthLog.stat().st_mtime, pthLog))
         return max(lstLogs)[1] if lstLogs else None
 
+    def refused(self, pthServerLog: Path | None) -> bool:
+        """Says if this PalDefender wrote in the server's own log that it cannot run."""
+        if pthServerLog is None or not self.installed:
+            return False
+        try:
+            if pthServerLog.stat().st_mtime < self.program.stat().st_mtime:
+                return False
+            with pthServerLog.open("rb") as filLog:
+                filLog.seek(max(0, pthServerLog.stat().st_size - LOG_END))
+                strEnd = filLog.read().decode("utf-8", "replace")
+        except OSError:
+            return False
+        return bool(self.value("exitServerOnStartupFailure")) and FAILED in strEnd
+
+    def awake(self, dblStarted: float | None) -> bool:
+        """Says if the server that started then has loaded PalDefender. It writes its log from the first second."""
+        if dblStarted is None or not self.installed:
+            return False
+        pthLog = self.newest_log()
+        try:
+            return pthLog is not None and pthLog.stat().st_mtime >= dblStarted - 2
+        except OSError:
+            return False
+
     # Settings
 
     def file(self) -> dict[str, Any]:
@@ -260,6 +275,29 @@ class Guard:
         else:
             with contextlib.suppress(OSError):
                 self._pthWaitingFile.unlink()
+
+    # Invited players
+
+    @property
+    def guest_file(self) -> Path:
+        """The file with the players who may join when only invited players may."""
+        return self.folder / "WhiteList.json"
+
+    def guests(self) -> list[str]:
+        """Everyone on PalDefender's list: player IDs, and addresses when someone put those in."""
+        varFound = read_json(self.guest_file)
+        lstFound = varFound if isinstance(varFound, list) else []
+        return [strEntry.strip() for strEntry in lstFound if isinstance(strEntry, str) and strEntry.strip()]
+
+    def set_guests(self, setAdd: Iterable[str], setDrop: Iterable[str] = ()) -> bool:
+        """Adds and removes players, and leaves every other entry alone. Says if anything changed."""
+        lstBefore = self.guests()
+        setLeaving = set(setDrop)
+        lstAfter = [strEntry for strEntry in dict.fromkeys([*lstBefore, *setAdd]) if strEntry not in setLeaving]
+        if lstAfter == lstBefore:
+            return False
+        write_json(self.guest_file, lstAfter)
+        return True
 
     # The private line
 

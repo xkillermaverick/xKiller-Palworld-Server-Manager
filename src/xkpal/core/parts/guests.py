@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .. import duties
 from ..engine import Engine, Link
 from ..events import Kind
 from ..features import BaseRuntime
@@ -34,9 +35,15 @@ class Guests(BaseRuntime):
         # An empty list would remove everyone, including the owner, so it does nothing.
         if objSnapshot.enmLink is not Link.READY or not objSnapshot.tupPlayers or not objOptions.dicAllowed:
             return
-        for objPlayer in objSnapshot.tupPlayers:
-            if not objPlayer.strUserId or objPlayer.strUserId in objOptions.dicAllowed:
-                continue
+        lstStrangers = [
+            objPlayer
+            for objPlayer in objSnapshot.tupPlayers
+            if objPlayer.strUserId and objPlayer.strUserId not in objOptions.dicAllowed
+        ]
+        # PalDefender already checked them at the door. It may know them by address, which this list does not.
+        if not lstStrangers or duties.guard_checks_guests(self.objEngine.guard_on_duty()):
+            return
+        for objPlayer in lstStrangers:
             if dblNow - self._dicRemoved.get(objPlayer.strUserId, 0) < AGAIN:
                 continue
             try:

@@ -373,6 +373,10 @@ class Group(Section):
         """Adds several things beside each other to the panel."""
         return self.pnlMain.add_row(*varItems, intSpacing=intSpacing, blnJoined=blnJoined)
 
+    def empty(self) -> None:
+        """Takes every line out of the panel."""
+        self.pnlMain.empty()
+
 
 class Banner(QWidget):
     """One thing that needs attention, with the button that deals with it."""
@@ -440,14 +444,20 @@ class Page(QScrollArea):
         self.layTop.setSpacing(10)
         self.lblTitle = label(strTitle, "title", blnWrap=False)
         self.layTop.addWidget(self.lblTitle, 1)
+        self.lblText = label("", "soft")
+        self.set_text(strText)
         if strTitle:
             layWords = QVBoxLayout()
             layWords.setSpacing(3)
             layWords.addLayout(self.layTop)
-            if strText:
-                layWords.addWidget(label(strText, "soft"))
+            layWords.addWidget(self.lblText)
             self.layBody.addLayout(layWords)
         self.setWidget(wgtHolder)
+
+    def set_text(self, strText: str) -> None:
+        """Changes the sentence under the title."""
+        self.lblText.setText(strText)
+        self.lblText.setVisible(bool(strText))
 
     def add(self, wgtItem: QWidget) -> QWidget:
         """Adds a part under the last one."""

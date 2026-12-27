@@ -63,10 +63,10 @@ Every job works on a copy and makes a backup first.
 ## 7. PalDefender
 
 - [x] The core: install, update and remove on Windows and Linux, read and change all 107 settings, keep the ones the app does not know, repair a damaged file, and let changes work at once.
-- [ ] A page for its settings, like the ones for the server and the engine, with search.
-- [ ] Who does what: greeting, invited players only, chat, Discord messages and private answers are done by the app or by PalDefender, never by both.
-- [ ] Warnings for settings that would lock everyone out or work against each other.
-- [ ] Say before installing it what it sends to its makers.
+- [x] A page for its settings, like the ones for the server and the engine, with search.
+- [x] Who does what: greeting, invited players only, chat, Discord messages and private answers are done by the app or by PalDefender, never by both.
+- [x] Warnings for settings that would lock everyone out or work against each other.
+- [x] Say before installing it what it sends to its makers.
 
 ## 8. Your own control site
 
@@ -78,6 +78,8 @@ Every job works on a copy and makes a backup first.
 - [ ] Mods from the site: UE4SS and its Lua mods, PalDefender and pak files.
 
 - [ ] A mod browser inside the app and on the site: search, pictures, what each mod needs, and whether it works on a server. Nexus Mods within its rules for apps, and Thunderstore, which allows direct downloads. Every source is off until you turn it on.
+- [ ] Sign in with Nexus Mods in the browser. Premium accounts then download inside the app. Free accounts press "Mod Manager Download" on the mod's page, and the link comes back to the app. Needs a registration email from xKillerMaverick to Nexus Mods; until then a personal key works for testing.
+- [ ] Put a downloaded mod in properly: see what kind it is, say what it still needs, put it in the right folder, keep what it replaces, and be able to undo it.
 
 ## 9. Updates and safety nets
 
@@ -90,6 +92,8 @@ Every job works on a copy and makes a backup first.
 
 - [ ] Start with the computer, run as administrator, or run as a service: Windows service, systemd on Linux, launchd on a Mac, each with only the rights it needs.
 - [ ] The game server never gets administrator rights it does not need.
+
+- [ ] AMP by CubeCoders: notice a server that AMP looks after, and start, stop, update and read it through AMP, so that the two never fight over it. Taking a server over from AMP, with its world and settings, is also possible.
 
 ## 11. Looks
 

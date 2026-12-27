@@ -115,7 +115,7 @@ def _loaders(objLayout: ServerLayout) -> list[Mod]:
             lstFound.append(Mod("UE4SS", "Mod loader", pthScript.parent))
             lstFound += _lua(pthScript.parent / "Mods")
             break
-    pthGuard = objLayout.binaries / "PalDefender.dll"
+    pthGuard = objLayout.binaries / ("PalDefender.dll" if objLayout.blnWindows else "PalDefender.so")
     if pthGuard.is_file():
         lstFound.append(Mod("PalDefender", "Anti-cheat", pthGuard))
     pthOldGuard = objLayout.binaries / "PalGuard.dll"

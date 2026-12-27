@@ -14,7 +14,7 @@ from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
-from . import backup, doctor, rcon, saves, text
+from . import backup, doctor, duties, rcon, saves, text
 from .addons import PALDEFENDER, SAVE_TOOLS, Addon, Addons
 from .backup import Backup, BackupError
 from .download import DownloadError
@@ -486,9 +486,29 @@ class Engine:
             strDetail += (
                 f" Exit code {intCode & 0xFFFFFFFF:#x}." if intCode < 0 or intCode > 255 else f" Exit code {intCode}."
             )
+        if self.guard_refused():
+            # Starting again would end the same way, so this waits for a person or for an update.
+            self.announce_event(
+                Kind.GAVE_UP,
+                "PalDefender could not start",
+                "It closed the server to keep it protected. Open the PalDefender page to update it or to go on without it.",
+                Level.ERROR,
+            )
+            return
         self.announce_event(Kind.CRASHED, "Server crashed", strDetail, Level.ERROR)
         if objRuntime is not None:
             objRuntime.server_crashed()
+
+    def guard_refused(self) -> bool:
+        """Says if PalDefender could not start the last time and took the server down with it."""
+        if self.objGuard is None or self.objProcess is None or self.objProcess.find() is not None:
+            return False
+        return self.objGuard.refused(self.objProcess.pthLogFile)
+
+    def start_without_guard(self) -> Task:
+        """Lets the server run even when PalDefender cannot, and starts it."""
+        self.change_guard_settings({"exitServerOnStartupFailure": "False"})
+        return self.start_server()
 
     # Events
 
@@ -776,7 +796,9 @@ class Engine:
 
     def _renew_guard(self, objTask: Task) -> None:
         """A new Palworld usually needs a new PalDefender. Without one the server may refuse to start."""
-        if self.objGuard is None or not self.objAddons.version(PALDEFENDER, self.objLayout):
+        if self.objGuard is None or not self.settings.objServerUpdate.blnGuardToo:
+            return
+        if not self.objAddons.version(PALDEFENDER, self.objLayout):
             return
         try:
             strVersion = self.objAddons.install(PALDEFENDER, self.objLayout, objTask)
@@ -802,10 +824,48 @@ class Engine:
                 self._objWake.set()
                 return False
         self.objGuard.write(dicChanges)
+        self.share_guests()
         if fncReload is not None:
             fncReload()
         self._objWake.set()
         return True
+
+    def guard_on_duty(self) -> Guard | None:
+        """PalDefender, when the running server really loaded it.
+
+        Being installed is not enough. After a Palworld update it may fail to load, and then the app
+        has to do its own jobs again.
+        """
+        if self.objGuard is not None and self.objGuard.awake(self.objSnapshot.dblStartedAt):
+            return self.objGuard
+        return None
+
+    def invite(self, strUserId: str, strName: str = "") -> None:
+        """Puts a player on the list of invited players, and on PalDefender's list when it uses one."""
+        self.settings.objGuests.dicAllowed[strUserId] = strName
+        self.objStore.save()
+        self.share_guests()
+
+    def uninvite(self, strUserId: str) -> None:
+        """Takes a player off both lists."""
+        self.settings.objGuests.dicAllowed.pop(strUserId, None)
+        self.objStore.save()
+        self.share_guests(strUserId)
+
+    def share_guests(self, *strRemoved: str) -> None:
+        """Makes both lists of invited players the same. Does nothing while PalDefender lets everyone in."""
+        if not duties.guard_checks_guests(self.objGuard):
+            return
+        assert self.objGuard is not None
+        dicAllowed = self.settings.objGuests.dicAllowed
+        lstNew = [strUserId for strUserId in self.objGuard.guests() if strUserId not in {*dicAllowed, *strRemoved}]
+        if lstNew:
+            dicAllowed.update(dict.fromkeys(lstNew, ""))
+            self.objStore.save()
+        if self.objGuard.set_guests(dicAllowed, strRemoved) and self.objSnapshot.running:
+            fncReload = self._way_to_reload()
+            if fncReload is not None:
+                fncReload()
 
     def _way_to_reload(self) -> Callable[[], object] | None:
         """How PalDefender can be told to read its settings now: its own line, else the console."""
@@ -948,6 +1008,10 @@ class Engine:
                 break
         if objProcess.find() is None:
             intCode = objProcess.exit_code()
+            if self.guard_refused():
+                raise LaunchError(
+                    "PalDefender could not start and closed the server. The PalDefender page has two ways out."
+                )
             raise LaunchError(f"The server closed right after starting (exit code {intCode}). Open Console to see why.")
         self._blnWasRunning = True
         self._blnExpectExit = False
