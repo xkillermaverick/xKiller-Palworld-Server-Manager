@@ -1,0 +1,98 @@
+"""Where people open the app from: the menu, the desktop and the taskbar, on every system in the same way.
+
+Each system has its own file with the same functions in it. The rest of the app only uses the names below.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from ..layout import MAC, WINDOWS
+from ..paths import AppPaths
+from .common import DESKTOP_NAME, Later, icon_file, start_command
+
+if WINDOWS:
+    from .windows import (
+        BAR,
+        BY_HAND,
+        HOW,
+        MENU,
+        can_pin,
+        in_menu,
+        introduce,
+        menu_entry,
+        name_window,
+        pin,
+        put,
+        set_in_menu,
+        take,
+    )
+elif MAC:
+    from .mac import (
+        BAR,
+        BY_HAND,
+        HOW,
+        MENU,
+        can_pin,
+        in_menu,
+        introduce,
+        menu_entry,
+        name_window,
+        pin,
+        put,
+        set_in_menu,
+        take,
+    )
+else:
+    from .linux import (
+        BAR,
+        BY_HAND,
+        HOW,
+        MENU,
+        can_pin,
+        in_menu,
+        introduce,
+        menu_entry,
+        name_window,
+        pin,
+        put,
+        set_in_menu,
+        take,
+    )
+
+
+def on_desktop(pthDesktop: Path, strProfile: str) -> Path:
+    """What opens the app from the desktop."""
+    return pthDesktop / menu_entry(strProfile).name
+
+
+def set_on_desktop(blnWanted: bool, pthDesktop: Path, objPaths: AppPaths) -> None:
+    """Puts something to open the app with on the desktop, or takes it away."""
+    pthEntry = on_desktop(pthDesktop, objPaths.strProfile)
+    if blnWanted:
+        put(pthEntry, objPaths)
+    else:
+        take(pthEntry)
+
+
+__all__ = [
+    "BAR",
+    "BY_HAND",
+    "DESKTOP_NAME",
+    "HOW",
+    "MENU",
+    "Later",
+    "can_pin",
+    "icon_file",
+    "in_menu",
+    "introduce",
+    "menu_entry",
+    "name_window",
+    "on_desktop",
+    "pin",
+    "put",
+    "set_in_menu",
+    "set_on_desktop",
+    "start_command",
+    "take",
+]

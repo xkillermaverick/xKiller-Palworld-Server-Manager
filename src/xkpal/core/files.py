@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import contextlib
+import errno
+import hashlib
 import json
 import os
 import re
+import shutil
 import stat
 import tempfile
 import time
@@ -126,3 +129,28 @@ def folder_size(pthFolder: Path) -> int:
         except OSError:
             continue
     return intTotal
+
+
+def remove_tree(pthFolder: Path) -> None:
+    """Deletes a folder with everything in it. One that is not there is fine."""
+    if pthFolder.is_symlink():
+        pthFolder.unlink()
+    elif pthFolder.exists():
+        shutil.rmtree(pthFolder)
+
+
+def fingerprint(pthFile: Path) -> str:
+    """The SHA-256 of a file, which is the same everywhere for the same content."""
+    with pthFile.open("rb") as filStream:
+        return hashlib.file_digest(filStream, "sha256").hexdigest()
+
+
+def move_file(pthSource: Path, pthTarget: Path) -> None:
+    """Moves a file, also to another drive."""
+    pthTarget.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        pthSource.replace(pthTarget)
+    except OSError as excError:
+        if excError.errno != errno.EXDEV and getattr(excError, "winerror", 0) != 17:
+            raise
+        shutil.move(pthSource, pthTarget)

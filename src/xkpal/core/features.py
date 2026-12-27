@@ -99,6 +99,12 @@ FEATURES: tuple[Feature, ...] = (
         "sleep", "Sleep when empty", "Closes an empty server and wakes it when someone tries to join.", "sleep", blnHere=True
     ),
     Feature(
+        "stay_awake",
+        "Keep this computer awake",
+        "Stops it from going to sleep by itself while it looks after a server. The screen can still turn off.",
+        "awake",
+    ),
+    Feature(
         "messages",
         "In-game messages",
         "Welcomes players, repeats your announcements and runs commands on a timer.",
@@ -115,6 +121,12 @@ FEATURES: tuple[Feature, ...] = (
     Feature("player_log", "Player history", "Remembers who has played, and for how long.", "playerlog"),
     Feature("world_map", "Live map", "Shows where players and bases are.", ""),
     Feature("mods", "Mods", "Shows installed mods and switches Workshop mods on or off.", "", blnHere=True),
+    Feature(
+        "virus_scanner",
+        "Virus scanner",
+        "Looks at every download, upload and mod before it is used, and at the server folder when you want.",
+        "scanner",
+    ),
     Feature("notifications", "Alerts", "Sends messages to Discord, email, ntfy or a web address.", "notify"),
     Feature("discord_bot", "Discord bot", "Lets your Discord server check and control the game server.", "bot"),
     Feature(

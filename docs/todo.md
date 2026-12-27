@@ -57,7 +57,7 @@ Every job works on a copy and makes a backup first.
 - [ ] The app's own event log: everything the app did, when, and who asked for it (you, a schedule, Discord, Telegram or the website), and every setting that changed, without passwords. Search, filter by kind and by day, and save it as a file. The notification center reads from it.
 - [ ] Crash detective: after a crash, collect what the system knows and explain it in plain words. It reads Palworld's own crash folder and log, the Windows Event Log and error reports, the Linux journal and out-of-memory kills, and Mac crash reports.
 - [ ] Protection watch: informs, and never turns the server off. It looks for password guessing, strangers on the REST API and RCON ports, floods of connections, changed or unknown program files, programs started by the server, unknown mods, players with impossible values, and settings that leave the server open.
-- [ ] Virus scanner: Microsoft Defender, ClamAV or both on Windows, and ClamAV on Linux and Mac. ClamAV works as the portable version this app sets up by itself and as the installed one. Each scanner has its own switch, so people use one, both or none. Shows which ones are installed, and helps to install ClamAV. When the two disagree about a file, it is held back and shows what each one said. Every mod, add-on, download and uploaded file is checked before it is used, and the server folder on request or on a schedule. Suspicious files are held back in a closed folder, never deleted without asking, and can be let through. Optional, with your own key: a look-up at VirusTotal by the file's fingerprint only, so the file itself is never sent. Off until you turn it on.
+- [x] Virus scanner: Microsoft Defender, ClamAV or both on Windows, and ClamAV on Linux and Mac. ClamAV works as the portable version this app sets up by itself and as the installed one. Each scanner has its own switch, so people use one, both or none. Shows which ones are installed, and helps to install ClamAV. When the two disagree about a file, it is held back and shows what each one said. Every mod, add-on, download and uploaded file is checked before it is used, and the server folder on request or on a schedule. Suspicious files are held back in a closed folder, never deleted without asking, and can be let through. Optional, with your own key: a look-up at VirusTotal by the file's fingerprint only, so the file itself is never sent. Off until you turn it on.
 
 - [ ] The app's own protection features for every system, without PalDefender: invited players only, name and word filter, chat limits, bans with an end time, one ID online twice, impossible levels, speed and Pals. It informs, and acts only where you allow it.
 
@@ -105,6 +105,12 @@ Every job works on a copy and makes a backup first.
 - [x] Linux permissions, checked and put right from the app: who owns the server's files, whether the server and SteamCMD may run, whether passwords, keys and saves are private, folders everybody may write to, a server that runs as root, and a shared group for people who look after it together. Every change is shown first and can be undone.
 - [x] The same for a Mac, where the app looks after a server on another computer: private settings and keys, `Launcher.command` allowed to run and not held back by macOS, opening at sign-in, and permission to reach the local network.
 
+- [x] The same three places on every system to open the app from, with its own logo: the Start menu, app menu or Applications folder, the desktop, and pinned to the taskbar or Dock.
+- [x] Each system's own interfaces for speed: hidden windows do not slow the server or the app down (Windows, macOS), heavy work runs on the cores that use little power, copies of files are made at once where the disk can do that, and the computer stays awake while it looks after a server.
+- [ ] Docker and Podman: run the server in a container on Windows, Linux and a Mac, and look after one that already runs.
+- [ ] Wine and Proton: run the Windows server on Linux or a Mac, for UE4SS and other mods that only exist for Windows.
+- [ ] Sandbox: keep the server away from everything it does not need, with what each system has for that.
+- [ ] SteamCMD everywhere: the one this app sets up, one that is already installed, and the one inside a container.
 - [ ] AMP by CubeCoders: notice a server that AMP looks after, and start, stop, update and read it through AMP, so that the two never fight over it. Taking a server over from AMP, with its world and settings, is also possible.
 
 ## 11. Looks
@@ -131,5 +137,6 @@ Every job works on a copy and makes a backup first.
 
 ## Not for this release
 
-- An EXE for Windows, built so that antivirus programs have no reason to complain. Both as an installer and as a portable version that keeps its settings beside itself, so it can live on a USB stick.
+- A version for 32-bit Windows without a window of its own, used in the browser to look after a server on another computer. The library for the window (Qt) and the Palworld server itself only exist for 64-bit.
+- An EXE for 64-bit Windows (Intel, AMD and ARM), built so that antivirus programs have no reason to complain. Both as an installer and as a portable version that keeps its settings beside itself, so it can live on a USB stick.
 - A new version in C#. This is meant to be the last one in Python.

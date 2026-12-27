@@ -14,13 +14,14 @@ from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
-from . import addons, backup, doctor, duties, mods, rcon, saves, text
+from . import addons, backup, doctor, duties, mods, power, rcon, saves, text
 from .addons import PALDEFENDER, SAVE_TOOLS, Addon, Addons
 from .backup import Backup, BackupError
 from .download import DownloadError
 from .events import Event, EventBus, History, Kind, Level
 from .features import FeatureHost
 from .guard import Guard, GuardError
+from .heldback import HeldFiles
 from .ini import IniError
 from .layout import CAN_HOST, WINDOWS, ServerLayout
 from .metrics import MetricHistory
@@ -145,6 +146,7 @@ class Engine:
         self._blnTrial = True  # An add-on is new since the server last ran well, as far as is known.
         self._dblLimitsAt = 0.0
         self._blnLimited = False
+        self._intFastPid = 0
         self._dblPoll = dblPoll
         self._objWake = threading.Event()
         self._objClosing = threading.Event()
@@ -164,6 +166,9 @@ class Engine:
         self._bind_server()
         self.objFiles = FileCare(self)
         self.objTransfers = Transfers(self)
+        self.objHeld = HeldFiles(objPaths.pthRoot / "held back")
+        # Looks at a file the user picked, and raises DownloadError to refuse it. The virus scanner sets this.
+        self.fncCheckOwn: Callable[[Path], None] | None = None
         self.objTransfers.dicThen["mod"] = self._mod_arrived
 
     # Setup
@@ -393,6 +398,7 @@ class Engine:
         self._blnWasRunning = True
         dblStarted = objProcess.started_at() or time.time()
         self._apply_limits()
+        self._keep_fast()
         enmLink, objInfo, objMetrics, tupPlayers = self._ask_server(dblStarted)
         if enmLink is Link.READY and self.settings.dicTimedBans:
             self._lift_bans()
@@ -475,6 +481,13 @@ class Engine:
             self._dblLimitsAt = dblNow + 30
             self._blnLimited = blnWanted
             self.objProcess.apply_limits(objLaunch)
+
+    def _keep_fast(self) -> None:
+        """Tells the system once for each start that the server is not to be slowed down."""
+        prcServer = self.objProcess.find() if self.objProcess is not None else None
+        if prcServer is not None and prcServer.pid != self._intFastPid:
+            self._intFastPid = prcServer.pid
+            power.full_speed(prcServer.pid)
 
     def _lift_bans(self) -> None:
         """Removes bans whose time is up."""
@@ -604,11 +617,13 @@ class Engine:
         """Records that something went wrong."""
         self.announce_event(Kind.TASK_FAILED, strTitle, strDetail, Level.ERROR)
 
-    def background(self, fncWork: Callable[[], None], strName: str) -> threading.Thread:
-        """Runs a small piece of work beside everything else."""
+    def background(self, fncWork: Callable[[], None], strName: str, *, blnHeavy: bool = False) -> threading.Thread:
+        """Runs a small piece of work beside everything else. Heavy work gives way to the game."""
 
         def run() -> None:
             """Does the work and writes a failure to the log instead of losing it."""
+            if blnHeavy:
+                power.go_quiet()
             try:
                 fncWork()
             except Exception:
@@ -863,6 +878,12 @@ class Engine:
             self.objBus.publish(SettingsChanged())
 
         return self._begin(f"Installing {objAddon.strName}", None, work)
+
+    def add_mod(self, pthFile: Path) -> list[str]:
+        """Puts a mod from a file the user picked in the server. Returns what was added."""
+        if self.fncCheckOwn is not None:
+            self.fncCheckOwn(pthFile)
+        return mods.add_file(self._need()[0], pthFile)
 
     def _mod_arrived(self, pthFile: Path) -> None:
         """Puts a downloaded mod in the server, where it loads at the next start."""

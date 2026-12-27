@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from .download import DownloadError, Meter, download, forget_part
+from .download import Arrival, DownloadError, HeldBack, Meter, download, forget_part
 from .files import from_row, read_json, to_row, write_json
 from .tasks import Cancelled, Task
 
@@ -179,7 +179,7 @@ class Transfers:
         # What can happen with a finished file. Features add theirs here.
         self.dicThen: dict[str, Callable[[Path], None]] = {}
         # Looks at every file before it is used, and raises DownloadError to refuse it.
-        self.fncInspect: Callable[[Path, str], None] | None = None
+        self.fncInspect: Callable[[Arrival], None] | None = None
         self._load()
 
     @property
@@ -187,6 +187,11 @@ class Transfers:
         """Where downloads are kept."""
         strFolder = self._objEngine.settings.objTransfers.strFolder.strip()
         return Path(strFolder) if strFolder else self._objEngine.objPaths.downloads
+
+    def inspect(self, objArrival: Arrival) -> None:
+        """Has a file looked at before it is used, when a virus scanner is chosen."""
+        if self.fncInspect is not None:
+            self.fncInspect(objArrival)
 
     # Saving
 
@@ -271,8 +276,8 @@ class Transfers:
         # A file that was only needed for a moment is gone by now, so there is nothing to show.
         objRecord.strFile = str(pthFile) if pthFile is not None else ""
         with self._lckGuard:
-            # A failed order stays in the list, because it can be tried again.
-            blnOver = objItem.objOrder is None or enmStage is not Stage.FAILED
+            # A failed order stays in the list, because it can be tried again. One that was held back did arrive.
+            blnOver = objItem.objOrder is None or enmStage is not Stage.FAILED or isinstance(excProblem, HeldBack)
             if objItem in self.lstItems and blnOver:
                 self.lstItems.remove(objItem)
                 self.lstPast = [*self.lstPast, objRecord][-KEPT:]
@@ -365,7 +370,16 @@ class Transfers:
                 intLimit=20 * 1024**3,
                 objMeter=objItem,
                 blnKeepPart=True,
-                fncInspect=self.fncInspect,
+                fncInspect=lambda pthFile, _pthTarget: self.inspect(
+                    Arrival(
+                        pthFile,
+                        objOrder.strName,
+                        objItem.objRecord.strPlace,
+                        objOrder.strTarget,
+                        objOrder.strThen,
+                        objOrder.strBy,
+                    )
+                ),
             )
             fncThen = self.dicThen.get(objOrder.strThen)
             if fncThen is not None:

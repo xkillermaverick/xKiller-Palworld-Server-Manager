@@ -160,6 +160,21 @@ class TransferSettings:
 
 
 @dataclass(slots=True)
+class ScannerSettings:
+    """Which virus scanners look at files, and what happens with their answers."""
+
+    blnDefender: bool = False
+    blnClam: bool = False
+    blnLookUp: bool = False
+    blnDownloads: bool = True
+    # How many of the scanners at VirusTotal must agree. Single ones are wrong too often.
+    intEngines: int = 5
+    blnHoldUnsure: bool = False
+    # Zero means that the server folder is only looked at when asked.
+    intEveryDays: int = 0
+
+
+@dataclass(slots=True)
 class PieceUpdateSettings:
     """What to do with new versions of the packages this app uses."""
 
@@ -281,6 +296,7 @@ class AppSettings:
     objServerUpdate: ServerUpdateSettings = field(default_factory=ServerUpdateSettings)
     objAddonUpdate: AddonUpdateSettings = field(default_factory=AddonUpdateSettings)
     objTransfers: TransferSettings = field(default_factory=TransferSettings)
+    objScanner: ScannerSettings = field(default_factory=ScannerSettings)
     objPieceUpdate: PieceUpdateSettings = field(default_factory=PieceUpdateSettings)
     objNotifications: NotificationSettings = field(default_factory=NotificationSettings)
     objBot: BotSettings = field(default_factory=BotSettings)
@@ -313,6 +329,8 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (MessageSettings, "intCommandMinutes"): (1, 10080),
     (ServerUpdateSettings, "dblCheckHours"): (0.5, 168),
     (ServerUpdateSettings, "intWarnMinutes"): (0, 60),
+    (ScannerSettings, "intEngines"): (1, 70),
+    (ScannerSettings, "intEveryDays"): (0, 60),
     (TransferSettings, "intAtOnce"): (1, 10),
     (TransferSettings, "intKbPerSecond"): (0, 1024 * 1024),
     (EmailSettings, "intPort"): (1, 65535),

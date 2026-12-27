@@ -12,6 +12,7 @@ from pathlib import Path
 from . import addons, ini
 from .files import write_atomic
 from .layout import ServerLayout
+from .power import copy_file
 
 SECTION = "[PalModSettings]"
 _BASE_PAKS = ("pal-windows", "pal-linux", "pal-windowsserver", "pal-linuxserver", "global")
@@ -219,7 +220,7 @@ def add_file(objLayout: ServerLayout, pthSource: Path) -> list[str]:
         pthTarget = objLayout.paks / "~mods" / pthSource.name
         _new(pthTarget)
         pthTarget.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(pthSource, pthTarget)
+        copy_file(pthSource, pthTarget)
         return [pthSource.stem]
     with tempfile.TemporaryDirectory(prefix="xkpal-") as strTemporary:
         pthRoot = Path(strTemporary)

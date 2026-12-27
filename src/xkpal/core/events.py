@@ -44,6 +44,7 @@ class Kind(StrEnum):
     PLAYER_JOINED = "player.joined"
     PLAYER_LEFT = "player.left"
     PLAYER_MODERATED = "player.moderated"
+    THREAT = "protection.threat"
     APP_UPDATE = "app.update_available"
     TASK_FAILED = "task.failed"
     NOTE = "note"

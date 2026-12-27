@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .download import download
 from .layout import CAN_HOST, SERVER_APP, WINDOWS, ServerLayout
+from .power import copy_file
 from .tasks import Cancelled, Task
 
 WINDOWS_PACKAGE = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
@@ -182,7 +183,7 @@ class SteamCmd:
         if pthSource.is_file() and not pthTarget.exists():
             with contextlib.suppress(OSError):
                 pthTarget.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(pthSource, pthTarget)
+                copy_file(pthSource, pthTarget)
 
     def latest_build(self, objTask: Task) -> str:
         """Ask Steam for the newest public build number."""

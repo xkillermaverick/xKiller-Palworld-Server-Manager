@@ -33,7 +33,7 @@ def default_data_folder() -> Path:
     """The folder for the app's own files: chosen, beside the program, or the usual place."""
     strOverride = os.environ.get("XKPAL_DATA")
     if strOverride:
-        return Path(strOverride)
+        return Path(strOverride).expanduser().absolute()
     if is_frozen() and (program_folder() / PORTABLE_MARKER).is_file():
         return program_folder() / "data"
     if sys.platform == "win32":

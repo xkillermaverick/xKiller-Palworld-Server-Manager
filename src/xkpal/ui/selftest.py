@@ -8,8 +8,9 @@ from PySide6.QtCore import QTimer
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
-from ..core import shell
-from ..core.layout import WINDOWS
+from ..core import desktop, power
+from ..core.layout import MAC, WINDOWS
+from ..core.paths import AppPaths
 from . import logo
 from .pages import PAGES
 from .pages.trouble import Trouble
@@ -25,17 +26,39 @@ def check_logo(frmWindow: Window) -> list[str]:
             for intSize in (16, 24, 32, 48, 256)
             if logo.empty(icoShown.pixmap(intSize, intSize).toImage())
         ]
-    pthIcon = shell.icon_file(frmWindow.objEngine.objPaths)
+    pthIcon = desktop.icon_file(frmWindow.objEngine.objPaths)
     if logo.empty(QImage(str(pthIcon))):
         lstMissing.append("The icon for the taskbar was not written")
     if WINDOWS:
         frmWindow.show()
-        shell.name_window(int(frmWindow.winId()), frmWindow.objEngine.objPaths)
-        pthLink = pthIcon.with_name("Self test.lnk")
-        shell.write_shortcut(pthLink, shell.start_command(""), pthIcon, "Self test")
-        if not pthLink.is_file():
-            lstMissing.append("The shortcut was not written")
-    return lstMissing
+        desktop.name_window(int(frmWindow.winId()), frmWindow.objEngine.objPaths)
+    return lstMissing + check_places(frmWindow)
+
+
+def check_places(frmWindow: Window) -> list[str]:
+    """Puts the app in the menu and on a desktop, and takes it away again. Says what did not work."""
+    objPaths, lstProblems = frmWindow.objEngine.objPaths, []
+    # A name of its own, so that the real entry of a real installation is never touched.
+    objOwn = AppPaths(objPaths.pthRoot, "Self test")
+    desktop.set_in_menu(True, objOwn)
+    if not desktop.in_menu("Self test"):
+        lstProblems.append(f"The app is not in the {desktop.MENU}")
+    desktop.set_on_desktop(True, objPaths.pthRoot, objOwn)
+    pthEntry = desktop.on_desktop(objPaths.pthRoot, "Self test")
+    if not pthEntry.exists():
+        lstProblems.append("The app is not on the desktop")
+    desktop.set_on_desktop(False, objPaths.pthRoot, objOwn)
+    desktop.set_in_menu(False, objOwn)
+    if pthEntry.exists() or desktop.in_menu("Self test"):
+        lstProblems.append("The app stayed in the menu or on the desktop")
+    objAwake = power.Awake("Self test")
+    blnAwake, blnFast = objAwake.hold(), power.full_speed()
+    objAwake.let_go()
+    logging.getLogger(__name__).info("Kept awake: %s, full speed while hidden: %s", blnAwake, blnFast)
+    if (WINDOWS or MAC) and not (blnAwake and blnFast):
+        lstProblems.append("The system did not keep the computer awake or the app at full speed")
+    logging.getLogger(__name__).info("Pinning to the %s is possible: %s", desktop.BAR, desktop.can_pin())
+    return lstProblems
 
 
 def begin(frmWindow: Window) -> None:
@@ -43,7 +66,6 @@ def begin(frmWindow: Window) -> None:
     import discord  # noqa: F401
 
     from ..core import vault
-    from ..core.layout import MAC
 
     lstFailed: list[str] = []
 

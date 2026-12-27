@@ -11,8 +11,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication
 
+from xkpal.core import desktop
 from xkpal.core import logo as store
-from xkpal.core import shell
 from xkpal.core.download import DownloadError
 from xkpal.core.paths import AppPaths, asset
 from xkpal.ui import logo
@@ -125,18 +125,18 @@ def test_built_in_logo_passes_the_same_check():
 def test_linux_finds_the_logo_of_the_window(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
     objPaths = AppPaths(tmp_path / "data", "Hard mode")
-    shell.introduce(objPaths)
-    pthEntry = shell.menu_entry("Hard mode")
-    assert pthEntry.name == f"{shell.DESKTOP_NAME}.Hard-mode.desktop"
+    desktop.introduce(objPaths)
+    pthEntry = desktop.menu_entry("Hard mode")
+    assert pthEntry.name == f"{desktop.DESKTOP_NAME}.Hard-mode.desktop"
     assert f"Icon={tmp_path / 'data' / 'app.png'}" in pthEntry.read_text()
-    assert not shell.in_menu("Hard mode")
-    shell.set_in_menu(True, objPaths)
-    assert shell.in_menu("Hard mode") and not shell.in_menu("")
+    assert not desktop.in_menu("Hard mode")
+    desktop.set_in_menu(True, objPaths)
+    assert desktop.in_menu("Hard mode") and not desktop.in_menu("")
     # Opening the app again keeps the choice.
-    shell.introduce(objPaths)
-    assert shell.in_menu("Hard mode")
-    shell.set_in_menu(False, objPaths)
-    assert not shell.in_menu("Hard mode")
+    desktop.introduce(objPaths)
+    assert desktop.in_menu("Hard mode")
+    desktop.set_in_menu(False, objPaths)
+    assert not desktop.in_menu("Hard mode")
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="only Windows has shortcuts")
@@ -144,10 +144,10 @@ def test_windows_shortcut_has_the_logo(monkeypatch, tmp_path):
     monkeypatch.setenv("APPDATA", str(tmp_path))
     objPaths = AppPaths(tmp_path / "data")
     objPaths.pthRoot.mkdir()
-    assert logo.write_icon(shell.icon_file(objPaths))
-    shell.set_in_menu(True, objPaths)
-    bytLink = shell.menu_entry("").read_bytes()
-    assert str(shell.icon_file(objPaths)).encode("utf-16-le") in bytLink
-    assert shell.in_menu("")
-    shell.set_in_menu(False, objPaths)
-    assert not shell.in_menu("")
+    assert logo.write_icon(desktop.icon_file(objPaths))
+    desktop.set_in_menu(True, objPaths)
+    bytLink = desktop.menu_entry("").read_bytes()
+    assert str(desktop.icon_file(objPaths)).encode("utf-16-le") in bytLink
+    assert desktop.in_menu("")
+    desktop.set_in_menu(False, objPaths)
+    assert not desktop.in_menu("")

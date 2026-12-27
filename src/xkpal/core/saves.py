@@ -11,6 +11,7 @@ from pathlib import Path
 from . import ini
 from .files import folder_size, replace_with_retry
 from .layout import ServerLayout
+from .power import copy_file
 from .tasks import Task
 
 USER_SECTION = "/Script/Pal.PalGameLocalSettings"
@@ -94,7 +95,10 @@ def import_world(objLayout: ServerLayout, pthSource: Path, objTask: Task) -> str
     try:
         objTask.update("Copying the world")
         shutil.copytree(
-            pthSource, pthStaging, ignore=lambda strFolder, lstNames: ["backup"] if Path(strFolder) == pthSource else []
+            pthSource,
+            pthStaging,
+            ignore=lambda strFolder, lstNames: ["backup"] if Path(strFolder) == pthSource else [],
+            copy_function=copy_file,
         )
         replace_with_retry(pthStaging, objLayout.worlds / strWorldId)
     finally:

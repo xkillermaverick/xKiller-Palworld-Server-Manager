@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME
-from ..core import shell, text
+from ..core import desktop, text
 from ..core.engine import Engine, Link, Snapshot, State
 from ..core.events import Event, Level
 from ..core.layout import WINDOWS
@@ -539,7 +539,7 @@ class Window(QMainWindow):
         if self._objWatcher is None and self.windowHandle() is not None:
             self._objWatcher = Watcher(self.windowHandle(), self._use_fingers)
             with contextlib.suppress(OSError):
-                shell.name_window(int(self.winId()), self.objEngine.objPaths)
+                desktop.name_window(int(self.winId()), self.objEngine.objPaths)
         self.wgtTop.show_snapshot(self.objLatest, self.server_name())
         if self.page is not None:
             self.page.shown()

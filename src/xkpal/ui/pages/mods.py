@@ -197,7 +197,7 @@ class Mods(Page):
         strPath, _ = QFileDialog.getOpenFileName(self.frmWindow, "Choose a mod", "", "Mods (*.zip *.pak)")
         if strPath:
             self.objBridge.run(
-                lambda: mods.add_file(self.objEngine.objLayout, Path(strPath)),
+                lambda: self.objEngine.add_mod(Path(strPath)),
                 lambda strAdded: (
                     self.again(),
                     self.frmWindow.say(f"Added {', '.join(strAdded)}. It loads at the next restart.", "good"),

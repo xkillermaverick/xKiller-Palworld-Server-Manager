@@ -15,6 +15,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 
 from xkpal import services
+from xkpal.core import download as fetching
 from xkpal.core import remote, vault
 from xkpal.core.engine import Engine
 from xkpal.core.events import Event
@@ -129,3 +130,23 @@ def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator:
     monkeypatch.setattr(vault, "_varStore", MemoryStore())
     yield objMade
     objMade.close()
+
+
+@pytest.fixture
+def shop(monkeypatch: pytest.MonkeyPatch) -> Iterator:
+    """A web server on this computer, reached without a certificate."""
+    from shop_standin import Shop
+
+    fncOpen = fetching._objOpener.open
+
+    def plain(objRequest, timeout: float):
+        """Asks the same thing without encryption."""
+        objRequest.full_url = objRequest.full_url.replace("https://", "http://")
+        return fncOpen(objRequest, timeout=timeout)
+
+    monkeypatch.setattr(fetching._objOpener, "open", plain)
+    monkeypatch.setattr(fetching, "PAUSE", 0.01)
+    objMade = Shop()
+    yield objMade
+    objMade.objServer.shutdown()
+    objMade.objServer.server_close()

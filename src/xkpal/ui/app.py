@@ -15,7 +15,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .. import APP_ID, APP_NAME, __version__
-from ..core import autostart, pieces, shell, swap
+from ..core import autostart, desktop, pieces, power, swap
 from ..core.engine import Engine
 from ..core.files import read_json
 from ..core.layout import LINUX
@@ -63,11 +63,11 @@ def show_logo(objApp: QApplication, objPaths: AppPaths) -> None:
     """Puts the logo on every window and in the places the desktop looks for it."""
     logo.use(objPaths.pthRoot)
     objApp.setWindowIcon(logo.icon())
-    if not logo.write_icon(shell.icon_file(objPaths)):
+    if not logo.write_icon(desktop.icon_file(objPaths)):
         logApp.warning("The logo could not be written for the taskbar")
     # A test keeps its files in a folder of its own, which the desktop must not remember.
     if objPaths == AppPaths.default(objPaths.strProfile):
-        shell.introduce(objPaths)
+        desktop.introduce(objPaths)
 
 
 def run(objOptions: argparse.Namespace) -> int:
@@ -77,14 +77,14 @@ def run(objOptions: argparse.Namespace) -> int:
 
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     if objOptions.self_test:
-        objPaths = AppPaths(Path(objOptions.self_test))
+        objPaths = AppPaths(Path(objOptions.self_test).absolute())
     else:
         objPaths = AppPaths.default(clean_profile(objOptions.profile))
     _use_scale(objPaths)
     objApp = QApplication(sys.argv[:1])
     objApp.setApplicationName(APP_NAME)
     objApp.setApplicationVersion(__version__)
-    objApp.setDesktopFileName(shell.menu_entry(objPaths.strProfile).stem if LINUX else APP_ID)
+    objApp.setDesktopFileName(desktop.menu_entry(objPaths.strProfile).stem if LINUX else APP_ID)
     objApp.setQuitOnLastWindowClosed(False)
     try:
         objPaths.ensure()
@@ -132,6 +132,7 @@ def run(objOptions: argparse.Namespace) -> int:
     objApp.styleHints().colorSchemeChanged.connect(lambda _: frmWindow.follow_theme())
     objApp.commitDataRequest.connect(lambda _: frmWindow.save_now())
     objEngine.start()
+    power.full_speed()
     if not (objOptions.minimized or objEngine.settings.objInterface.blnStartMinimized) or not frmWindow.tray_ready:
         frmWindow.show()
     if objOptions.updated:

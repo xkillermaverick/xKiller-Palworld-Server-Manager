@@ -10,6 +10,7 @@ import threading
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -28,6 +29,10 @@ class DownloadError(RuntimeError):
     """A download that did not work, in words the user can read."""
 
     pass
+
+
+class HeldBack(DownloadError):
+    """A file that arrived but was put in the closed folder, because a virus scanner warns about it."""
 
 
 class _SecureRedirects(urllib.request.HTTPRedirectHandler):
@@ -74,6 +79,19 @@ def fetch_json(
         return json.loads(bytData)
     except ValueError as excError:
         raise DownloadError("The answer could not be read.") from excError
+
+
+@dataclass(frozen=True, slots=True)
+class Arrival:
+    """A file that just arrived, and what should happen with it when nothing is wrong with it."""
+
+    pthFile: Path
+    strName: str
+    strFrom: str = ""
+    # Nothing here means that a running job wants to use the file, and has to be started again later.
+    strTarget: str = ""
+    strThen: str = ""
+    strBy: str = ""
 
 
 class Meter:
@@ -214,7 +232,7 @@ def download(
     dicHeaders: dict[str, str] | None = None,
     objMeter: Meter | None = None,
     blnKeepPart: bool = False,
-    fncInspect: Callable[[Path, str], None] | None = None,
+    fncInspect: Callable[[Path, Path], None] | None = None,
     strName: str = "",
 ) -> Path:
     """Save to ``target`` only after the whole file arrived and its size and checksum matched.
@@ -224,7 +242,13 @@ def download(
     """
     objList = objTask.objTransfers if objMeter is None else None
     if objList is not None:
-        objItem = objList.watch(strName or objTask.strName, urlsplit(strUrl).hostname or "", objTask)
+        strPlace = urlsplit(strUrl).hostname or ""
+        objItem = objList.watch(strName or objTask.strName, strPlace, objTask)
+
+        def inspect(pthFile: Path, _pthTarget: Path) -> None:
+            """Has the file looked at under the name people know it by."""
+            objList.inspect(Arrival(pthFile, objItem.objRecord.strName, strPlace))
+
         try:
             pthDone = download(
                 strUrl,
@@ -235,7 +259,7 @@ def download(
                 intLimit=intLimit,
                 dicHeaders=dicHeaders,
                 objMeter=objItem,
-                fncInspect=fncInspect or objList.fncInspect,
+                fncInspect=fncInspect or inspect,
             )
         except BaseException as excError:
             objList.end(objItem, excError)
@@ -261,10 +285,12 @@ def download(
         if strSha256 and objPart.objDigest.hexdigest().lower() != strSha256.lower():
             raise DownloadError("The download does not match its published checksum, so it was deleted.")
         if fncInspect is not None:
-            fncInspect(objPart.pthFile, pthTarget.name)
+            fncInspect(objPart.pthFile, pthTarget)
         replace_with_retry(objPart.pthFile, pthTarget)
         return pthTarget
     except OSError as excError:
+        if getattr(excError, "winerror", 0) in (225, 226):
+            raise DownloadError("The antivirus of this computer took the file away. Its own window says why.") from excError
         raise DownloadError(f"The download could not be saved: {excError.strerror or excError}.") from excError
     finally:
         if not blnKeep:

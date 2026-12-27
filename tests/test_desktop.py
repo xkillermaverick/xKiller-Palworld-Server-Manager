@@ -1,0 +1,72 @@
+"""Where the app is opened from. The same three places on every system: the menu, the desktop and the taskbar."""
+
+from __future__ import annotations
+
+import plistlib
+import subprocess
+import sys
+
+import pytest
+
+from xkpal.core import desktop
+from xkpal.core.desktop import linux, mac
+from xkpal.core.paths import AppPaths
+
+
+@pytest.fixture
+def home(monkeypatch, tmp_path):
+    """A home folder of its own, so that the real one is never touched."""
+    for strName in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(strName, str(tmp_path))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    (tmp_path / "Desktop").mkdir()
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / desktop.icon_file(AppPaths(tmp_path)).name).write_bytes(b"picture")
+    return tmp_path
+
+
+def test_every_system_has_the_same_places(home):
+    objPaths, pthDesktop = AppPaths(home / "data", "Hard mode"), home / "Desktop"
+    assert not desktop.in_menu("Hard mode")
+    desktop.set_in_menu(True, objPaths)
+    assert desktop.in_menu("Hard mode") and not desktop.in_menu("")
+    desktop.set_on_desktop(True, pthDesktop, objPaths)
+    desktop.set_on_desktop(True, pthDesktop, objPaths)
+    assert desktop.on_desktop(pthDesktop, "Hard mode").exists()
+    desktop.set_on_desktop(False, pthDesktop, objPaths)
+    assert not list(pthDesktop.iterdir())
+    desktop.set_in_menu(False, objPaths)
+    desktop.set_in_menu(False, objPaths)
+    assert not desktop.in_menu("Hard mode")
+    assert isinstance(desktop.can_pin(), bool) and desktop.HOW and desktop.BY_HAND
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such programs")
+def test_the_mac_app_is_whole(home):
+    objPaths = AppPaths(home / "data")
+    mac.set_in_menu(True, objPaths)
+    pthApp = mac.menu_entry("")
+    dicAbout = plistlib.loads((pthApp / "Contents" / "Info.plist").read_bytes())
+    pthStart = pthApp / "Contents" / "MacOS" / dicAbout["CFBundleExecutable"]
+    assert pthStart.stat().st_mode & 0o111 and "xkpal" in pthStart.read_text()
+    subprocess.run(["/bin/sh", "-n", str(pthStart)], check=True)
+    if sys.platform == "darwin":
+        subprocess.run(["/usr/bin/plutil", "-lint", str(pthApp / "Contents" / "Info.plist")], check=True)
+    mac.set_in_menu(False, objPaths)
+    assert not pthApp.exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a shell script")
+def test_favorites_of_linux(home, monkeypatch):
+    # Stands in for the tool that reads and writes the desktop's choices.
+    pthTool, pthList = home / "gsettings", home / "favorites"
+    pthList.write_text("['firefox.desktop']")
+    pthTool.write_text(f'#!/bin/sh\nif [ "$1" = set ]; then printf %s "$4" > "{pthList}"; else cat "{pthList}"; fi\n')
+    pthTool.chmod(0o755)
+    monkeypatch.setattr(linux.shutil, "which", lambda _strName: str(pthTool))
+    objPaths = AppPaths(home / "data")
+    assert linux.can_pin()
+    assert linux.pin(objPaths)() is True
+    linux.pin(objPaths)
+    assert pthList.read_text() == f"['firefox.desktop', '{linux.DESKTOP_NAME}.desktop']"

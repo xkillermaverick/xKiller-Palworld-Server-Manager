@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from .download import DownloadError, download, fetch_json
 from .files import read_json, replace_with_retry, write_json
 from .layout import WINDOWS, ServerLayout
+from .power import copy_file
 from .tasks import Task
 
 MAX_UNPACKED = 4 * 1024**3
@@ -188,7 +189,7 @@ class Addons:
                         continue
                     pthTarget.parent.mkdir(parents=True, exist_ok=True)
                     pthSpare = pthTarget.with_name(pthTarget.name + ".new")
-                    shutil.copy2(pthUnpacked / strName, pthSpare)
+                    copy_file(pthUnpacked / strName, pthSpare)
                     replace_with_retry(pthSpare, pthTarget)
                 if blnSame:
                     setNew = {strName.lower() for strName in lstNames} | setKeep
@@ -223,7 +224,7 @@ class Addons:
             pthFile = pthFolder / _safe(strName)
             if pthFile.is_file():
                 (pthOld / _safe(strName)).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(pthFile, pthOld / _safe(strName))
+                copy_file(pthFile, pthOld / _safe(strName))
 
     def on_trial(self) -> list[Addon]:
         """The add-ons that are new since the server last ran well."""
@@ -258,7 +259,7 @@ class Addons:
             if strName.lower() in setKeep or not (pthOld / _safe(strName)).is_file():
                 continue
             pthTarget.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(pthOld / _safe(strName), pthTarget)
+            copy_file(pthOld / _safe(strName), pthTarget)
         # The version that failed is remembered, so that it is not offered again.
         dicRecords[objAddon.strId] = {
             "version": dicBefore["version"],

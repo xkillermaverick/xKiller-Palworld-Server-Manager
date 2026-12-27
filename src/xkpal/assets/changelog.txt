@@ -22,10 +22,13 @@ New
 - One-button install of UE4SS and PalworldSaveTools on Windows, and a mods page.
 - Files and permissions: finds files that are locked, open to everybody or owned by somebody else on Linux and Mac, shows each change before making it, and can undo it. A Linux server can be shared with a group.
 - Downloads: one list of everything that is moving, with speed, pause, carry on after a lost connection or a restart of the app, a speed limit, checksums and a history.
+- Virus scanners: Microsoft Defender, ClamAV and VirusTotal, one, several or none. Every download and mod is looked at before it is used, suspicious files are held back, and you have the last word.
 - An Updates page for the server, its add-ons, this app, Python and the packages the app uses. New versions are tried out first, and what worked before comes back when they fail.
 - More than one server, each in its own window.
 - Optional remote control from the xKiller Clan website with a product key. Everything else works without one.
-- Dark and light themes, accent colors and sizes, your own logo, and a place in the Start or app menu.
+- Dark and light themes, accent colors and sizes, and your own logo.
+- Opens from the Start menu, the app menu or the Applications folder, from the desktop, and pinned to the taskbar or Dock.
+- Keeps the computer awake while it looks after a server, and is not slowed down while its window is hidden.
 - Larger controls when the app is used by touch.
 
 Changed
