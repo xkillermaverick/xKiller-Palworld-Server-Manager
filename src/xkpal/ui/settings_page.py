@@ -116,13 +116,17 @@ def make_control(objSetting: Setting, strRaw: str, fncChanged: Callable[[Any], N
     if objSetting.enmType is not Type.SECRET:
         return txtField
     txtField.setEchoMode(QLineEdit.EchoMode.Password)
-    txtField.setFixedWidth(220)
+    txtField.setMinimumWidth(0)
+    txtField.setMaximumWidth(300)
+    # The field and its button together are as wide as any other field.
     wgtHolder = QWidget()
+    wgtHolder.setFixedWidth(300)
     layMain = QHBoxLayout(wgtHolder)
     layMain.setContentsMargins(0, 0, 0, 0)
     layMain.setSpacing(8)
     btnShow = button("Show")
-    btnShow.setFixedWidth(72)
+    # As wide as the longer of its two words, so nothing moves when it changes.
+    btnShow.setFixedWidth(max(72, *(button(strWord).sizeHint().width() for strWord in ("Show", "Hide"))))
 
     def flip() -> None:
         """Shows or hides the password."""
@@ -132,7 +136,7 @@ def make_control(objSetting: Setting, strRaw: str, fncChanged: Callable[[Any], N
 
     btnShow.clicked.connect(flip)
     txtField.setAccessibleName(shown(objSetting.strLabel))
-    layMain.addWidget(txtField)
+    layMain.addWidget(txtField, 1)
     layMain.addWidget(btnShow)
     return wgtHolder
 

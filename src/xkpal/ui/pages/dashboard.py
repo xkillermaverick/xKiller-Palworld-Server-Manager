@@ -59,9 +59,15 @@ class Timeline(QWidget):
         """Shows what happened and what is planned."""
         self._lstPast, self._lstPlans = lstPast, lstPlans
         self.setAccessibleDescription(
-            shown(". ".join(f"{strWords} {text.when(dblAt)}" for dblAt, strWords in lstPlans) or "Nothing is planned")
+            shown(" ".join(self.words(dblAt, strWords) for dblAt, strWords in lstPlans) or "Nothing is planned")
         )
         self.update()
+
+    @staticmethod
+    def words(dblAt: float, strWords: str) -> str:
+        """A plan as a sentence. The whole sentence stands here, because other languages put it together in another way."""
+        strWhen = text.when(dblAt, blnInside=True)
+        return f"Restart {strWhen}." if strWords == "Restart" else f"Backup {strWhen}."
 
     def mouseMoveEvent(self, evtQt) -> None:
         """Shows the words for the mark under the mouse."""
@@ -123,7 +129,7 @@ class Timeline(QWidget):
             dblSpot = place(dblAt)
             if dblSpot > intWidth:
                 continue
-            lstMarks.append((dblSpot, f"{strWords}, {text.clock(datetime.fromtimestamp(dblAt))}"))
+            lstMarks.append((dblSpot, self.words(dblAt, strWords)))
             # A ring is something that has not happened yet.
             pntCanvas.setPen(QPen(theme.color("ink"), 2.5))
             pntCanvas.setBrush(clrCard)
@@ -135,10 +141,11 @@ class Timeline(QWidget):
         if self._dblMouse is not None and lstMarks:
             dblMouse = self._dblMouse
             dblSpot, strWords = min(lstMarks, key=lambda tupMark: abs(tupMark[0] - dblMouse))
+        strWords = shown(strWords)
         pntCanvas.setFont(theme.body_font(13, theme.QFont.Weight.DemiBold))
         intRoom = pntCanvas.fontMetrics().horizontalAdvance(strWords) + 6
         dblLeft = min(max(0.0, dblSpot - intRoom / 2), intWidth - intRoom)
-        pntCanvas.drawText(QRectF(dblLeft, 4, intRoom, 22), Qt.AlignmentFlag.AlignCenter, shown(strWords))
+        pntCanvas.drawText(QRectF(dblLeft, 4, intRoom, 22), Qt.AlignmentFlag.AlignCenter, strWords)
 
 
 class Face(QWidget):
@@ -293,8 +300,7 @@ class Dashboard(Page):
         )
         self.lblNext.setText(
             shown(
-                " ".join(f"{strWords} {text.when(dblAt, blnInside=True)}." for dblAt, strWords in sorted(lstPlans))
-                or self._no_plans()
+                " ".join(self.wgtTimeline.words(dblAt, strWords) for dblAt, strWords in sorted(lstPlans)) or self._no_plans()
             )
         )
 

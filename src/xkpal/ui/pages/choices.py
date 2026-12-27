@@ -160,6 +160,10 @@ class Choices(Page):
         self.btnPin.setAccessibleDescription(shown(desktop.ON_BAR))
         blnCan = desktop.can_pin()
         pnlPlaces.add(Line(desktop.ON_BAR, desktop.HOW if blnCan else desktop.BY_HAND, self.btnPin if blnCan else None))
+        if not blnCan:
+            # It belongs to the page even when it is not shown, so it goes away with it.
+            self.btnPin.setParent(self)
+            self.btnPin.hide()
         return pnlPlaces
 
     def _pin(self) -> None:

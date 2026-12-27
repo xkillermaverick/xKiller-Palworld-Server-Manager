@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QCheckBox, QGridLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QVBoxLayout, QWidget
 
 from ...core import account
 from ...core.events import Kind
 from ...core.language import shown
+from ..flow import Columns
 from ..forms import FeatureForm, Fold, Form
 from ..widgets import EDGE, Line, Page, Section, button, label
 
@@ -67,15 +68,13 @@ class Alerts(Page):
         objOptions = self.objEngine.settings.objNotifications
         self.pnlForm.add(label("Tell me when", "name"))
         wgtHolder = QWidget()
-        layGrid = QGridLayout(wgtHolder)
+        layGrid = Columns(wgtHolder, 8)
         layGrid.setContentsMargins(EDGE[0], 0, EDGE[2], 4)
-        layGrid.setVerticalSpacing(8)
-        intHalf = (len(KINDS) + 1) // 2
-        for intIndex, (enmKind, strWords) in enumerate(KINDS):
+        for enmKind, strWords in KINDS:
             chkBox = QCheckBox(shown(strWords))
             chkBox.setChecked(enmKind in objOptions.lstKinds)
             chkBox.toggled.connect(lambda blnOn, enmKind=enmKind: self._kind(enmKind, blnOn))
-            layGrid.addWidget(chkBox, intIndex % intHalf, intIndex // intHalf)
+            layGrid.addWidget(chkBox)
         self.pnlForm.add(wgtHolder, blnJoined=True)
         self.pnlForm.add(
             label("Players joining and leaving also need Player history, under Players.", "soft"), blnJoined=True
@@ -143,7 +142,7 @@ class Alerts(Page):
         )
         pnlInside.text("User name", "", objTarget, "strUsername")
         pnlInside.secret("Password", "", "email_password")
-        pnlInside.text("From", "Leave it empty to use the user name.", objTarget, "strSender")
+        pnlInside.text("Sender", "Leave it empty to use the user name.", objTarget, "strSender")
         from PySide6.QtWidgets import QLineEdit
 
         txtTo = QLineEdit(", ".join(objTarget.lstRecipients))

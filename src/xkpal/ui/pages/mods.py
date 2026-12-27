@@ -125,7 +125,7 @@ class Mods(Page):
             [
                 ("Mod", lambda objShown: objShown.strName, lambda objShown: objShown.strName.lower()),
                 ("Kind", lambda objShown: objShown.strKind, lambda objShown: objShown.strKind),
-                ("From", lambda objShown: objShown.strFrom, lambda objShown: objShown.strFrom),
+                ("Source", lambda objShown: objShown.strFrom, lambda objShown: objShown.strFrom),
                 ("Version", self._version, None),
                 ("State", self._state, None),
             ],

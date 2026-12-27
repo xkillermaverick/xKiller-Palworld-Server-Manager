@@ -58,13 +58,15 @@ NAMES = {
 _NEXT = {"es-419": "es", "es": "es-419"}
 _GAP = re.compile(r"\{([a-z][a-z0-9_]*)\}")
 _WORD = re.compile(r"[A-Za-z']+")
+# What may stand in a gap with this name. Everything else may be any text.
+_FITS = {"duration": r"\d.*?", "when": r"[^.]*?"}
 # One text is made of several when they are joined by one of these.
 _JOINTS = re.compile(r"(\n+|(?<=[.:?])\s+| {2,}| · )")
 _COMMAS = re.compile(r"(, )")
 _ENDS = (".", ":", "?")
 _DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-_CLOCK = r"(?P<hour>\d{1,2}):(?P<minute>\d\d) (?P<half>AM|PM)"
+_CLOCK = r"(?P<hour>\d{1,2})(?::(?P<minute>\d\d))? (?P<half>AM|PM)"
 _DATE = rf"(?:(?P<weekday>{'|'.join(_DAYS)}), )?(?P<month>{'|'.join(_MONTHS)}) (?P<day>\d{{1,2}})(?:, (?P<year>\d{{4}}))?"
 _NEAR = r"(?P<near>[Tt]oday|[Yy]esterday|[Tt]omorrow)"
 _MOMENTS = (re.compile(_CLOCK), re.compile(rf"(?:{_DATE}|{_NEAR})(?:,? {_CLOCK})?"))
@@ -86,8 +88,8 @@ class Pattern:
     strShown: str
     # Letters outside the gaps. The sentence that says most is tried first.
     intFixed: int
-    # Whether it is a sentence and not only a title, and whether it goes over several lines.
-    blnSentence: bool
+    # Whether it is made of several texts itself, and whether it goes over several lines.
+    blnSeveral: bool
     blnLines: bool
 
 
@@ -157,7 +159,9 @@ class Language:
 
     def _one(self, strText: str, *, blnPieces: bool = False) -> str | None:
         """One sentence, or None when it is not known. Its end and its first letter may differ from the known one."""
-        if (strFound := self._known(strText, blnPieces=blnPieces)) is not None:
+        # A text that stands in the file without its full stop goes before a sentence with gaps that would fit too.
+        blnPlain = strText not in self.dicTexts and strText.endswith(_ENDS) and strText[:-1] in self.dicTexts
+        if not blnPlain and (strFound := self._known(strText, blnPieces=blnPieces)) is not None:
             return strFound
         if strText.endswith(_ENDS) and (strFound := self._known(strText[:-1], blnPieces=blnPieces)) is not None:
             return strFound + (self.dicTexts.get("@stop", ".") if strText.endswith(".") else strText[-1])
@@ -186,7 +190,7 @@ class Language:
             lstFitting = [
                 objPattern
                 for objPattern in lstFitting
-                if objPattern.blnSentence and (objPattern.blnLines or "\n" not in strText)
+                if objPattern.blnSeveral and (objPattern.blnLines or "\n" not in strText)
             ]
         for objPattern in sorted(lstFitting, key=lambda objPattern: -objPattern.intFixed):
             if mchFound := objPattern.rgxEnglish.fullmatch(strText):
@@ -217,7 +221,7 @@ class Language:
                 lstWords.append(_filled(self.dicTexts.get(strForm, "{day} {month} {year}").strip(), dicDate))
             if dicFound["hour"]:
                 intHour = int(dicFound["hour"]) % 12 + (12 if dicFound["half"] == "PM" else 0)
-                lstWords.append(f"{intHour:02}:{dicFound['minute']}")
+                lstWords.append(f"{intHour:02}:{dicFound['minute'] or '00'}")
             return (" " if dicFound.get("near") else ", ").join(lstWords)
         return None
 
@@ -262,7 +266,8 @@ def _pattern(strEnglish: str, strShown: str) -> tuple[Pattern, str]:
         else:
             setNames.add(strPart)
             # "{duration} left" is about time, and "{name} left" about a player: only a length begins with a number.
-            strRule += f"(?P<{strPart}>{r'\d' if strPart.startswith('duration') else ''}.*?)"
+            # A moment has no full stop in it, so two sentences with a moment in each are never taken for one.
+            strRule += f"(?P<{strPart}>{_FITS.get(strPart.rstrip('0123456789'), '.*?')})"
     # A gap for a length fits less than any other gap, so that sentence is tried before its twin.
     intFixed = len(" ".join(lstParts[::2])) + ("{duration}" in strEnglish)
     # A word that touches a gap may be longer in the finished sentence, so it is no good for finding it.
@@ -272,7 +277,7 @@ def _pattern(strEnglish: str, strShown: str) -> tuple[Pattern, str]:
         re.compile(strRule, re.DOTALL),
         strShown,
         intFixed,
-        strEnglish.endswith(_ENDS) or bool(_JOINTS.search(strEnglish)),
+        bool(_JOINTS.search(strEnglish)),
         "\n" in strEnglish,
     )
     return objPattern, max(lstWords, key=len, default="")

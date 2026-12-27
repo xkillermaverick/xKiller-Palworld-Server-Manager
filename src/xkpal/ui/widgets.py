@@ -32,15 +32,18 @@ from PySide6.QtGui import (
     QPainterPath,
     QPaintEvent,
     QPen,
+    QResizeEvent,
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractItemView,
+    QBoxLayout,
     QDialog,
     QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLayout,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -59,6 +62,7 @@ from PySide6.QtWidgets import (
 
 from ..core.language import shown
 from . import theme
+from .flow import Flow
 
 Index = QModelIndex | QPersistentModelIndex
 # Room around each row of a panel: left, top, right, bottom.
@@ -100,8 +104,13 @@ def button(strText: str, fncAction: Callable[[], object] | None = None, strKind:
     return btnItem
 
 
-def row(*varItems: QWidget | int, intSpacing: int = 8) -> QHBoxLayout:
-    """Widgets side by side. A number adds that much stretch."""
+def row(*varItems: QWidget | int, intSpacing: int = 8) -> QLayout:
+    """Widgets side by side. A number adds that much stretch. Buttons from the left go on in a second line without room."""
+    if len(varItems) > 2 and varItems[-1] == 1 and all(isinstance(varItem, QPushButton) for varItem in varItems[:-1]):
+        layWrapped = Flow(None, intSpacing)
+        for btnItem in varItems[:-1]:
+            layWrapped.addWidget(btnItem)
+        return layWrapped
     layMain = QHBoxLayout()
     layMain.setSpacing(intSpacing)
     for varItem in varItems:
@@ -198,14 +207,17 @@ class Switch(QAbstractButton):
 
 
 class Line(QWidget):
-    """A setting: its name and explanation on the left, its control on the right."""
+    """A setting: its name and explanation on the left, its control on the right, or below when it gets too narrow."""
+
+    # With less room than this beside the control, a name would be cut into single letters.
+    _ROOM = 130
 
     def __init__(
         self, strTitle: str, strText: str = "", wgtControl: QWidget | None = None, *, blnStacked: bool = False
     ) -> None:
         """Puts a name, an explanation and a control on one line."""
         super().__init__()
-        self.wgtControl = wgtControl
+        self.wgtControl, self._blnStacked = wgtControl, blnStacked
         layWords = QVBoxLayout()
         layWords.setSpacing(1)
         self.lblName = label(strTitle, "name")
@@ -224,7 +236,7 @@ class Line(QWidget):
             layOuter.setSpacing(24)
             layOuter.addLayout(layWords, 1)
             if wgtControl is not None:
-                layOuter.addWidget(wgtControl, 0, Qt.AlignmentFlag.AlignVCenter)
+                layOuter.addWidget(wgtControl, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         layOuter.setContentsMargins(*EDGE)
         if wgtControl is not None:
             self.lblName.setBuddy(wgtControl)
@@ -232,6 +244,18 @@ class Line(QWidget):
                 wgtControl.setAccessibleName(shown(strTitle))
             if strText:
                 wgtControl.setAccessibleDescription(shown(strText))
+
+    def resizeEvent(self, _evtQt: QResizeEvent) -> None:
+        """Puts the control under the words, or back beside them."""
+        if self._blnStacked or self.wgtControl is None:
+            return
+        intControl = max(self.wgtControl.minimumWidth(), self.wgtControl.sizeHint().width())
+        intControl = min(intControl, self.wgtControl.maximumWidth())
+        blnBelow = self.width() - EDGE[0] - EDGE[2] - 24 - intControl < self._ROOM
+        enmWay = QBoxLayout.Direction.TopToBottom if blnBelow else QBoxLayout.Direction.LeftToRight
+        if self.layout().direction() is not enmWay:
+            self.layout().setDirection(enmWay)
+            self.layout().setSpacing(7 if blnBelow else 24)
 
 
 class Radio(QAbstractButton):
@@ -424,7 +448,7 @@ class Panel(QWidget):
         self._setJoined.clear()
         clear(self._layColumn)
 
-    def add_row(self, *varItems: QWidget | int, intSpacing: int = 8, blnJoined: bool = True) -> QHBoxLayout:
+    def add_row(self, *varItems: QWidget | int, intSpacing: int = 8, blnJoined: bool = True) -> QLayout:
         """Adds several things beside each other."""
         wgtHolder = QWidget()
         layMain = row(*varItems, intSpacing=intSpacing)
@@ -473,7 +497,7 @@ class Section(QWidget):
         self.layOuter.addWidget(wgtItem)
         return wgtItem
 
-    def add_row(self, *varItems: QWidget | int, intSpacing: int = 8) -> QHBoxLayout:
+    def add_row(self, *varItems: QWidget | int, intSpacing: int = 8) -> QLayout:
         """Adds several things beside each other."""
         layMain = row(*varItems, intSpacing=intSpacing)
         layMain.setContentsMargins(0, 6, 0, 6)
@@ -512,7 +536,7 @@ class Group(Section):
         """Adds a line to the panel."""
         return self.pnlMain.add(wgtItem, blnJoined=blnJoined)
 
-    def add_row(self, *varItems: QWidget | int, intSpacing: int = 8, blnJoined: bool = True) -> QHBoxLayout:
+    def add_row(self, *varItems: QWidget | int, intSpacing: int = 8, blnJoined: bool = True) -> QLayout:
         """Adds several things beside each other to the panel."""
         return self.pnlMain.add_row(*varItems, intSpacing=intSpacing, blnJoined=blnJoined)
 
@@ -843,6 +867,12 @@ class Nav(QListWidget):
             self.addItem(objItem)
         self.blockSignals(False)
         self.select(strCurrent)
+
+    @staticmethod
+    def room(lstEntries: Sequence[tuple[str, ...] | None]) -> int:
+        """How wide the list has to be for the longest name, with its icon and the space around it."""
+        objLetters = QFontMetrics(theme.body_font(14, theme.QFont.Weight.DemiBold))
+        return 50 + max((objLetters.horizontalAdvance(shown(tupEntry[1])) for tupEntry in lstEntries if tupEntry), default=0)
 
     def select(self, strPageId: str) -> None:
         """Marks a page without a click."""

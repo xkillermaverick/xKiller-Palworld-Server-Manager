@@ -267,7 +267,7 @@ class TopBar(QWidget):
         pntCanvas.drawText(recLine.adjusted(18, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, strWords)
         if dblShare > 0.3 and self._strFacts:
             pntCanvas.setOpacity((dblShare - 0.3) / 0.7)
-            strFacts = QFontMetrics(fntText).elidedText(shown(self._strFacts), Qt.TextElideMode.ElideRight, int(dblRoom))
+            strFacts = QFontMetrics(fntText).elidedText(self._strFacts, Qt.TextElideMode.ElideRight, int(dblRoom))
             pntCanvas.drawText(QRectF(dblLeft, 106, dblRoom, 26), Qt.AlignmentFlag.AlignVCenter, strFacts)
 
     # Readings
@@ -299,12 +299,13 @@ class TopBar(QWidget):
             strWords,
             strRole,
             sky.mood(objNow.enmState, objNow.blnAsleep),
-            ", ".join(lstFacts),
+            # Each one alone, because "3 of 32 players, World day 41" also looks like one long "this of that".
+            ", ".join(map(shown, lstFacts)),
             objLive.intPlayers if objLive else 0,
         )
         if tupView != (self._strName, self._strWords, self._strRole, self._strMood, self._strFacts, self._intPlayers):
             self._strName, self._strWords, self._strRole, self._strMood, self._strFacts, self._intPlayers = tupView
-            self.setAccessibleName(shown(f"{strName}. {strWords}. {self._strFacts}"))
+            self.setAccessibleName(f"{strName}. {shown(strWords)}. {self._strFacts}")
             self.update()
 
         blnIdle, blnUp = objNow.objTask is None or objNow.objTask.strName.startswith("Backing up"), objNow.running
@@ -361,8 +362,7 @@ class Window(QMainWindow):
         layAcross = QHBoxLayout(wgtHolder)
         layAcross.setContentsMargins(10, 10, 0, 0)
         layAcross.setSpacing(0)
-        wgtSide = Side()
-        wgtSide.setFixedWidth(226)
+        self.wgtSide = wgtSide = Side()
         layDown = QVBoxLayout(wgtSide)
         layDown.setContentsMargins(10, 6, 10, 10)
         layDown.setSpacing(6)
@@ -372,7 +372,8 @@ class Window(QMainWindow):
         self.txtFind.setToolTip(shown("Finds pages, features and world settings"))
         self.txtFind.textChanged.connect(lambda _: self.fill_nav())
         self.txtFind.returnPressed.connect(self._open_first)
-        QShortcut(QKeySequence.StandardKey.Find, self, self.txtFind.setFocus)
+        # It belongs to what is built here, so there is never a second one with the same keys.
+        QShortcut(QKeySequence.StandardKey.Find, wgtHolder, self.txtFind.setFocus)
         layDown.addWidget(self.txtFind)
         self.tblNav = Nav()
         layDown.addWidget(self.tblNav, 1)
@@ -447,6 +448,9 @@ class Window(QMainWindow):
                 blnGuard=objGuard is not None and objGuard.installed,
             )
         self.tblNav.blockSignals(True)
+        if not strWords:
+            # The names are longer in some languages. A little more room is better than names that are cut off.
+            self.wgtSide.setFixedWidth(min(max(226, self.tblNav.room(lstListed) + 32), 256))
         self.tblNav.fill(lstListed, "" if strWords else self.strCurrent)
         self.tblNav.blockSignals(False)
 

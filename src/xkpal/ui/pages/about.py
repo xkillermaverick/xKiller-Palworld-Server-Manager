@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QButtonGroup, QLabel, QPlainTextEdit
 
@@ -27,80 +27,80 @@ PROJECTS = (
         "palworld-server-tool by zaigie",
         "Apache-2.0",
         "https://github.com/zaigie/palworld-server-tool",
-        "player history and invited players",
+        "Player history and invited players",
     ),
     (
         "PalServerTools by HaitaoJin",
         "Apache-2.0",
         "https://github.com/HaitaoJin/PalServerTools",
-        "memory limit and save checks",
+        "Memory limit and save checks",
     ),
     (
         "PalworldServerManager by tianyu-00",
         "MIT",
         "https://github.com/tianyu-00/PalworldServerManager",
-        "repeating messages",
+        "Repeating messages",
     ),
-    ("palworld-ds-gui by diogomartino", "MIT", "https://github.com/diogomartino/palworld-ds-gui", "easy setup"),
+    ("palworld-ds-gui by diogomartino", "MIT", "https://github.com/diogomartino/palworld-ds-gui", "Easy setup"),
     (
         "Auto Start Stop by nomomo",
         "MIT",
         "https://github.com/nomomo/PalWorld-Dedicated-Server-Auto-Start-Stop",
-        "sleeping when empty",
+        "Sleeping when empty",
     ),
-    ("PalworldServerLauncher by SSyl", "GPL-3.0", "https://github.com/SSyl/PalworldServerLauncher", "start options"),
-    ("PalworldServerTools by shupershuff", "GPL-3.0", "https://github.com/shupershuff/PalworldServerTools", "theme days"),
+    ("PalworldServerLauncher by SSyl", "GPL-3.0", "https://github.com/SSyl/PalworldServerLauncher", "Start options"),
+    ("PalworldServerTools by shupershuff", "GPL-3.0", "https://github.com/shupershuff/PalworldServerTools", "Theme days"),
     (
         "palworld-server-manager by PrakashMandal-IV",
         "GPL-3.0",
         "https://github.com/PrakashMandal-IV/palworld-server-manager",
-        "more than one server",
+        "More than one server",
     ),
-    ("palworld-server-dashboard by RNZ01", "MIT", "https://github.com/RNZ01/palworld-server-dashboard", "live charts"),
-    ("AutoPalExpress by Kvitekvist", "MIT", "https://github.com/Kvitekvist/AutoPalExpress", "moving worlds"),
-    ("MystTiq Server Manager by Wad3M", "MIT", "https://github.com/Wad3M/MystTiq-Palworld-Server-Manager", "backup checks"),
-    ("palworld-admin by Lukium", "No license", "https://github.com/Lukium/palworld-admin", "server controls"),
-    ("palworld-server-manager by TRRabbit", "No license", "https://github.com/TRRabbit/palworld-server-manager", "presets"),
-    ("palworld-coord by palworldlol", "MIT", "https://github.com/palworldlol/palworld-coord", "the map's numbers"),
-    ("palcenter by shanebionic", "MIT", "https://github.com/shanebionic/palcenter", "the map's edges"),
+    ("palworld-server-dashboard by RNZ01", "MIT", "https://github.com/RNZ01/palworld-server-dashboard", "Live charts"),
+    ("AutoPalExpress by Kvitekvist", "MIT", "https://github.com/Kvitekvist/AutoPalExpress", "Moving worlds"),
+    ("MystTiq Server Manager by Wad3M", "MIT", "https://github.com/Wad3M/MystTiq-Palworld-Server-Manager", "Backup checks"),
+    ("palworld-admin by Lukium", "No license", "https://github.com/Lukium/palworld-admin", "Server controls"),
+    ("palworld-server-manager by TRRabbit", "No license", "https://github.com/TRRabbit/palworld-server-manager", "Presets"),
+    ("palworld-coord by palworldlol", "MIT", "https://github.com/palworldlol/palworld-coord", "The map's numbers"),
+    ("palcenter by shanebionic", "MIT", "https://github.com/shanebionic/palcenter", "The map's edges"),
     (
         "kraken-decode by Maddison M",
         "MIT",
         "https://github.com/MaddisonM79/kraken-decode",
-        "how today's saves are packed",
+        "How today's saves are packed",
     ),
     (
         "palworld-coop-migrator by haggyroth",
         "MIT",
         "https://github.com/haggyroth/palworld-coop-migrator",
-        "moving a co-op host safely",
+        "Moving a co-op host safely",
     ),
     (
         "palworld-oodle-hostfix by CraftHell",
         "MIT",
         "https://github.com/CraftHell/palworld-oodle-hostfix",
-        "giving back a host's character",
+        "Giving back a host's character",
     ),
     (
         "palworld-save-tools by cheahjs",
         "MIT",
         "https://github.com/cheahjs/palworld-save-tools",
-        "saves as text, and the worlds our tests use",
+        "Saves as text, and the worlds our tests use",
     ),
-    ("palworld-save-repair by YDKK", "MIT", "https://github.com/YDKK/palworld-save-repair", "repairing damaged saves"),
-    ("XGP-save-extractor by Mark Mäkinen", "MIT", "https://github.com/Z1ni/XGP-save-extractor", "saves of the Xbox app"),
+    ("palworld-save-repair by YDKK", "MIT", "https://github.com/YDKK/palworld-save-repair", "Repairing damaged saves"),
+    ("XGP-save-extractor by Mark Mäkinen", "MIT", "https://github.com/Z1ni/XGP-save-extractor", "Saves of the Xbox app"),
     (
         "palworld-xgp-import by HarukaMa",
         "Public domain",
         "https://github.com/HarukaMa/palworld-xgp-import",
-        "bringing worlds into the Xbox app",
+        "Bringing worlds into the Xbox app",
     ),
-    ("CityHash by Google", "MIT", "https://github.com/google/cityhash", "player IDs from Steam IDs"),
-    ("Takaro", "A paid service", "https://takaro.io/games/palworld", "bans that end by themselves"),
-    ("AMP by CubeCoders", "A paid product", "https://cubecoders.com/AMP", "many servers in one place"),
-    ("Pterodactyl", "MIT", "https://github.com/pterodactyl/panel", "servers in containers"),
-    ("Pelican", "AGPL-3.0", "https://github.com/pelican/panel", "servers in containers"),
-    ("LinuxGSM by Daniel Gibbs", "MIT", "https://github.com/GameServerManagers/LinuxGSM", "servers on Linux"),
+    ("CityHash by Google", "MIT", "https://github.com/google/cityhash", "Player IDs from Steam IDs"),
+    ("Takaro", "A paid service", "https://takaro.io/games/palworld", "Bans that end by themselves"),
+    ("AMP by CubeCoders", "A paid product", "https://cubecoders.com/AMP", "Many servers in one place"),
+    ("Pterodactyl", "MIT", "https://github.com/pterodactyl/panel", "Servers in containers"),
+    ("Pelican", "AGPL-3.0", "https://github.com/pelican/panel", "Servers in containers"),
+    ("LinuxGSM by Daniel Gibbs", "MIT", "https://github.com/GameServerManagers/LinuxGSM", "Servers on Linux"),
 )
 TOOLS = (
     ("PalDefender by Zvendson", "MIT", "https://github.com/Zvendson/PalDefender"),
@@ -225,7 +225,7 @@ class About(Page):
             "These projects showed what server owners need. Their ideas helped. None of their code is used here.",
         )
         for strName, strLicense, strAddress, strIdea in PROJECTS:
-            pnlIdeas.add(self._credit(strName, f"{strIdea[0].upper()}{strIdea[1:]}. {strLicense}.", strAddress))
+            pnlIdeas.add(self._credit(strName, f"{strIdea}. {strLicense}.", strAddress))
         self.add(pnlIdeas)
         pnlTools = Group("Tools this app can install for you")
         for strName, strLicense, strAddress in TOOLS:
@@ -262,7 +262,10 @@ class About(Page):
 
         wgtHolder = QWidget()
         btnLink = button(strName, lambda: go(strAddress), "link")
-        layLine = row(btnLink, 1, label(strText, "soft", blnWrap=False), intSpacing=14)
+        lblText = label(strText, "soft")
+        lblText.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        layLine = row(btnLink, lblText, intSpacing=14)
+        layLine.setStretch(1, 1)
         # The link has its own space around the words, so they start where other rows do.
         layLine.setContentsMargins(EDGE[0] - 11, 5, EDGE[2], 5)
         wgtHolder.setLayout(layLine)

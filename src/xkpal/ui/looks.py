@@ -6,10 +6,11 @@ from collections.abc import Callable, Sequence
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QConicalGradient, QPainter, QPainterPath, QPaintEvent, QPen
-from PySide6.QtWidgets import QAbstractButton, QButtonGroup, QHBoxLayout, QWidget
+from PySide6.QtWidgets import QAbstractButton, QButtonGroup, QWidget
 
 from ..core.language import shown
 from . import sky, theme
+from .flow import Flow
 
 Paint = Callable[[QPainter, QRectF, str], None]
 OWN = "own"
@@ -41,14 +42,12 @@ class Choices(QWidget):
         self.setAccessibleName(shown(strName))
         self._dicItems = {cboItem.strKey: cboItem for cboItem in lstItems}
         self._wgtGroup = QButtonGroup(self)
-        layRow = QHBoxLayout(self)
+        layRow = Flow(self, intGap)
         layRow.setContentsMargins(0, 2, 0, 2)
-        layRow.setSpacing(intGap)
         for cboItem in lstItems:
             self._wgtGroup.addButton(cboItem)
             cboItem.clicked.connect(lambda _blnOn=False, strKey=cboItem.strKey: fncPicked(strKey))
             layRow.addWidget(cboItem)
-        layRow.addStretch(1)
         self.choose(strCurrent)
 
     def choose(self, strKey: str) -> None:

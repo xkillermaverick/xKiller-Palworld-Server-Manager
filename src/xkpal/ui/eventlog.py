@@ -54,6 +54,8 @@ class EventLog(Pane):
         self.cboDays.setCurrentIndex(1)
         for cboFilter, strName in ((self.cboKind, "Kind of event"), (self.cboDays, "Time")):
             cboFilter.setAccessibleName(shown(strName))
+            # It may get narrower than its longest choice, so that a small window has room for all of them.
+            cboFilter.setMinimumWidth(110)
             cboFilter.currentIndexChanged.connect(lambda _intIndex: self.show_events())
         layTop = row(self.txtFind, self.cboKind, self.cboDays, button("Save as a file", self._save), intSpacing=8)
         layTop.setStretch(0, 1)

@@ -28,6 +28,8 @@ export const NAMES = {
 const GAP = /\{([a-z][a-z0-9_]*)\}/g;
 const JOINTS = /(\n+|(?<=[.:?])\s+| {2,}| · )/;
 const LONGEST = 900;
+// What may stand in a gap with this name. Everything else may be any text.
+const FITS = { duration: "\\d.*?", when: "[^.]*?" };
 
 let strCode = "en";
 let dicTexts = {};
@@ -83,14 +85,15 @@ function use(dicRead) {
         if (setNames.has(strPart)) return `\\k<${strPart}>`;
         setNames.add(strPart);
         // "{duration} left" is about time, and "{name} left" about a player: only a length begins with a number.
-        return `(?<${strPart}>${strPart.startsWith("duration") ? "\\d" : ""}.*?)`;
+        // A moment has no full stop in it, so two sentences with a moment in each are never taken for one.
+        return `(?<${strPart}>${FITS[strPart.replace(/\d+$/, "")] ?? ".*?"})`;
       })
       .join("");
     const lstWords = strEnglish.replace(GAP, "\0").match(/(?<![\0A-Za-z'])[A-Za-z']+(?![\0A-Za-z'])/g) || [];
     const strWord = lstWords.reduce((strBest, strOne) => (strOne.length > strBest.length ? strOne : strBest), "");
     // A gap for a length fits less than any other gap, so that sentence is tried before its twin.
     const intFixed = lstParts.filter((_strPart, intAt) => intAt % 2 === 0).join(" ").length + (strEnglish.includes("{duration}") ? 1 : 0);
-    const dicKind = { blnSentence: /[.:?]$/.test(strEnglish) || JOINTS.test(strEnglish), blnLines: strEnglish.includes("\n") };
+    const dicKind = { blnSeveral: JOINTS.test(strEnglish), blnLines: strEnglish.includes("\n") };
     (dicPatterns[strWord] ||= []).push({ rgxEnglish: new RegExp(`^${strRule}$`, "s"), strShown, intFixed, ...dicKind });
   }
 }
@@ -131,10 +134,13 @@ function listed(strText) {
 
 /** One sentence, or null. Its end and its first letter may differ from the known one. */
 function one(strText, blnPieces = false) {
-  const strWhole = known(strText, blnPieces);
-  if (strWhole !== null) return strWhole;
   const strEnd = strText.slice(-1);
-  if (".:?".includes(strEnd)) {
+  const blnEnds = ".:?".includes(strEnd);
+  // A text that stands in the file without its full stop goes before a sentence with gaps that would fit too.
+  const blnPlain = blnEnds && !Object.hasOwn(dicTexts, strText) && Object.hasOwn(dicTexts, strText.slice(0, -1));
+  const strWhole = blnPlain ? null : known(strText, blnPieces);
+  if (strWhole !== null) return strWhole;
+  if (blnEnds) {
     const strFound = known(strText.slice(0, -1), blnPieces);
     if (strFound !== null) return strFound + (strEnd === "." ? (dicTexts["@stop"] ?? ".") : strEnd);
   }
@@ -152,7 +158,7 @@ function known(strText, blnPieces = false) {
   if (strText.length > LONGEST) return null;
   const lstFitting = [...new Set(strText.match(/[A-Za-z']+/g) || [])]
     .flatMap((strWord) => (Object.hasOwn(dicPatterns, strWord) ? dicPatterns[strWord] : []))
-    .filter(({ blnSentence, blnLines }) => !blnPieces || (blnSentence && (blnLines || !strText.includes("\n"))));
+    .filter(({ blnSeveral, blnLines }) => !blnPieces || (blnSeveral && (blnLines || !strText.includes("\n"))));
   for (const { rgxEnglish, strShown } of lstFitting.sort((objOne, objOther) => objOther.intFixed - objOne.intFixed)) {
     const mchFound = strText.match(rgxEnglish);
     if (mchFound) return strShown.replace(GAP, (strGap, strName) => (strName in mchFound.groups ? inside(mchFound.groups[strName]) : strGap));
