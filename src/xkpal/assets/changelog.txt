@@ -1,3 +1,21 @@
+Version 2.7.0
+
+New
+- Languages: the app and the control site now speak every language Palworld speaks. English, German, Spanish, Latin American Spanish, French, Indonesian, Italian, Japanese, Korean, Polish, Brazilian Portuguese, Russian, Thai, Turkish, Vietnamese, Simplified Chinese and Traditional Chinese.
+- The app starts in the language of your computer. Change it under App settings, Language. The whole window changes at once.
+- On the control site everybody chooses a language for themselves, on the sign-in page or under Your account.
+- Put a translation right: the translations were made by a machine, so some words will sound odd. One button opens a file where you write a better word. Yours counts first, and no update touches it.
+- Times, dates, durations and numbers are written the way each language writes them.
+- The right-click menu of a text field and the windows for choosing a file speak the language too.
+
+Better
+- In a small window, buttons and choices move to a second row and settings move below their names, so no words are cut off.
+- The search keys Ctrl+F always reach the one search field.
+- The list of events names changed settings the way the app does, for example World setting: Server name.
+
+Good to know
+- The log, problem reports, and messages sent into the game, to Discord, Telegram and phones stay in English for now.
+
 Version 2.6.0
 
 New

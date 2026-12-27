@@ -16,7 +16,6 @@ import ast
 import json
 import re
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -75,6 +74,9 @@ _PIECED = (
     *("minute without a save", "minutes without a save"),
     # Said to people who cannot see the screen, about one server of the list.
     *("Pick {title}", "Open {title}", "More about {title}"),
+    # What the event log says about a changed setting.
+    "World setting {name}",
+    "Feature",
     # The colors, from ui/theme.py.
     *("Blue", "Purple", "Pink", "Clan red", "Orange", "Yellow", "Green", "Ice"),
 )
@@ -231,20 +233,79 @@ def _numbered(strText: str) -> str:
     return re.sub(r"\{([a-z0-9_]+)\}", named, strText)
 
 
-def _site_texts(strCode: str) -> Iterator[str]:
-    """The texts of the control site's own code."""
-    strCode = re.sub(r"/\*.*?\*/|^\s*//.*$", "", strCode, flags=re.DOTALL | re.MULTILINE)
-    # How something looks, and lines of drawings, are for the browser.
-    strCode = re.sub(r'\b(?:class|d): (?:"[^"]*"|`[^`]*`)|"button primary"', "", strCode)
-    for mchText in re.finditer(r'"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`', strCode):
-        if mchText[1] is not None:
-            yield mchText[1].replace('\\"', '"')
-        elif "${" in mchText[2] and "<" not in mchText[2]:
-            strText = re.sub(
-                r"\$\{[^{}]*?([A-Za-z]+)\W*\}", lambda mchGap: "{" + gap_name(ast.Name(mchGap[1])) + "}", mchText[2]
-            )
-            if "${" not in strText:
-                yield _numbered(strText)
+# After one of these, a slash in JavaScript begins a pattern. Anywhere else it divides.
+_BEFORE_PATTERN = "(,=:[!&|?{};>"
+
+
+class SiteFinder:
+    """Finds the texts in the control site's own code. A text can have code in it, and that code has texts again."""
+
+    def __init__(self, strCode: str) -> None:
+        """Takes one file."""
+        # How something looks, and lines of drawings, are for the browser.
+        self.strCode = re.sub(r'\b(?:class|d): (?:"[^"]*"|`[^`]*`)|"button primary"', "", strCode)
+        self.intAt = 0
+        self.lstFound: list[str] = []
+
+    def read(self, strEnd: str = "") -> str:
+        """Reads code up to the end, or up to the bracket that closes it. Gives the code without its texts."""
+        lstCode: list[str] = []
+        intDeep = 0
+        while self.intAt < len(self.strCode):
+            strHere = self.strCode[self.intAt]
+            if strHere == strEnd and not intDeep:
+                break
+            if strHere in "\"'":
+                self._plain(strHere)
+                lstCode.append(" ")
+            elif strHere == "`":
+                self._pieced()
+                lstCode.append(" ")
+            elif self.strCode.startswith(("//", "/*"), self.intAt):
+                strStop = "\n" if self.strCode[self.intAt + 1] == "/" else "*/"
+                intStop = self.strCode.find(strStop, self.intAt)
+                self.intAt = len(self.strCode) if intStop < 0 else intStop + len(strStop)
+            elif strHere == "/" and ("".join(lstCode).rstrip() or "(")[-1] in _BEFORE_PATTERN:
+                self.intAt = re.compile(r"/(?:\\.|\[(?:\\.|[^\]])*\]|[^/\\\n])+/|/").match(self.strCode, self.intAt).end()
+                lstCode.append(" ")
+            else:
+                intDeep += (strHere == "{") - (strHere == "}")
+                lstCode.append(strHere)
+                self.intAt += 1
+        return "".join(lstCode)
+
+    def _plain(self, strMark: str) -> None:
+        """A text between two marks."""
+        mchText = re.compile(rf"{strMark}((?:[^{strMark}\\\n]|\\.)*){strMark}").match(self.strCode, self.intAt)
+        self.intAt = mchText.end()
+        self.lstFound.append(mchText[1].replace(f"\\{strMark}", strMark))
+
+    def _pieced(self) -> None:
+        """A text with code in it. The last name in the code becomes the name of the gap."""
+        lstPieces: list[str] = []
+        self.intAt += 1
+        intPlace = len(self.lstFound)
+        while self.strCode[self.intAt] != "`":
+            if self.strCode.startswith("${", self.intAt):
+                self.intAt += 2
+                lstNames = re.findall(r"[A-Za-z]+", self.read("}"))
+                self.intAt += 1
+                lstPieces.append(f"{{{gap_name(ast.Name(lstNames[-1] if lstNames else 'value'))}}}")
+            else:
+                intLong = 2 if self.strCode[self.intAt] == "\\" else 1
+                lstPieces.append(self.strCode[self.intAt : self.intAt + intLong])
+                self.intAt += intLong
+        self.intAt += 1
+        strText = "".join(lstPieces)
+        if "<" not in strText:
+            self.lstFound.insert(intPlace, _numbered(strText))
+
+
+def _site_texts(strCode: str) -> list[str]:
+    """The texts of one file of the control site."""
+    objFinder = SiteFinder(strCode)
+    objFinder.read()
+    return objFinder.lstFound
 
 
 def texts() -> dict[str, list[str]]:

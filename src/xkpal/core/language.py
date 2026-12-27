@@ -34,6 +34,8 @@ logApp = logging.getLogger(__name__)
 
 FOLDER = Path(__file__).resolve().parent.parent / "assets" / "languages"
 ENGLISH = "en"
+# Some languages write these two signs in another way. The file of the language says how.
+ENDS = {".": "@stop", ":": "@colon"}
 # The languages of Palworld itself, each under the name its speakers use.
 NAMES = {
     "en": "English",
@@ -164,7 +166,7 @@ class Language:
         if not blnPlain and (strFound := self._known(strText, blnPieces=blnPieces)) is not None:
             return strFound
         if strText.endswith(_ENDS) and (strFound := self._known(strText[:-1], blnPieces=blnPieces)) is not None:
-            return strFound + (self.dicTexts.get("@stop", ".") if strText.endswith(".") else strText[-1])
+            return strFound + self.dicTexts.get(ENDS.get(strText[-1], ""), strText[-1])
         if strText[:1].islower() and (strFound := self.dicTexts.get(strText[0].upper() + strText[1:])) is not None:
             # In German, the first word may be one that always has a capital.
             return strFound if self.strCode == "de" else strFound[0].lower() + strFound[1:]

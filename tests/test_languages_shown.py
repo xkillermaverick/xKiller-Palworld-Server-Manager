@@ -110,3 +110,28 @@ def test_the_site_hands_out_languages(bench: Bench) -> None:
     assert dicWords["Start server"] == language.texts("de")["Start server"]
     for strOther in ("xx.json", "..%2Fsettings.json", "%2e%2e%2fsettings", "de.json%00", "C:%5Csettings.json"):
         assert objBrowser.ask("GET", f"/languages/{strOther}")[0] in (400, 403, 404), strOther
+
+
+def test_qt_speaks_it_too(window: Any) -> None:
+    """The menu of a text field and Qt's own dialogs change with the rest."""
+    from PySide6.QtCore import QCoreApplication
+    from PySide6.QtWidgets import QLineEdit
+
+    def menu() -> str:
+        """What the right mouse button shows in a text field."""
+        txtField = QLineEdit()
+        mnuShown = txtField.createStandardContextMenu()
+        return " ".join(actOne.text() for actOne in mnuShown.actions())
+
+    assert "Paste" in menu()
+    for strCode in (*SOME, "th", "vi", "es-419"):
+        speak(window, strCode)
+        strMenu = menu()
+        assert language.shown("Paste") in strMenu
+        assert "Paste" not in strMenu
+        assert "Select" not in strMenu
+    speak(window, "de")
+    assert QCoreApplication.translate("QColorDialog", "Hu&e:") != "Hu&e:"
+    speak(window, "en")
+    assert "Paste" in menu()
+    assert QCoreApplication.translate("QColorDialog", "Hu&e:") == "Hu&e:"

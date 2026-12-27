@@ -75,6 +75,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Discord bot:** check and control the server from your own Discord.
 - **Mods:** search Nexus Mods and Thunderstore, see what works on a server and what each mod needs, and add, update, turn off or undo mods. Each one goes in its right folder.
 - **More than one server:** each has its own window, and the page Servers shows them all, also those on other computers. Start, stop, restart, update or back up several in one step, one after the other, and share their bans.
+- **Languages:** the app and the control site speak all 17 languages of Palworld. A machine made the translations, and [you can put a word right](docs/languages.md) without waiting for an update.
 
 Every part can be turned off. A part that is off uses no memory.
 

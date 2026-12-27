@@ -59,5 +59,10 @@
 "Whole words only. A star at the end stands for any ending.": "Solo palabras completas. Un asterisco al final equivale a cualquier terminación.",
 "Kick who does not move for": "Expulsar a quien no se mueva durante",
 "Warnings before a kick": "Avisos antes de expulsar",
-"Press Find my servers and choose one first.": "Presiona primero «Buscar mis servidores» y elige uno."
+"Press Find my servers and choose one first.": "Presiona primero «Buscar mis servidores» y elige uno.",
+"Press Ctrl+C, or hold the text on a phone": "Presiona Ctrl+C, o mantén presionado el texto en el celular",
+"What this manager may do here is decided in the app on the server's own computer.": "Lo que este gestor puede hacer aquí se decide en la app, en la computadora del servidor.",
+"After the password, the site asks for a code from your phone. A stolen password alone is not enough then.": "Después de la contraseña, el sitio pide un código de tu celular. Así una contraseña robada no basta por sí sola.",
+"Open the app on the server's computer, go to Remote control, and make the first account under Your own site.": "Abre la app en la computadora del servidor, ve a «Control remoto» y crea la primera cuenta en «Tu propio sitio».",
+"Code from your phone": "Código de tu celular"
 }

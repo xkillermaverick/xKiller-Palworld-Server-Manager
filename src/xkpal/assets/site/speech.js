@@ -28,6 +28,8 @@ export const NAMES = {
 const GAP = /\{([a-z][a-z0-9_]*)\}/g;
 const JOINTS = /(\n+|(?<=[.:?])\s+| {2,}| · )/;
 const LONGEST = 900;
+// Some languages write these two signs in another way. The file of the language says how.
+const ENDS = { ".": "@stop", ":": "@colon" };
 // What may stand in a gap with this name. Everything else may be any text.
 const FITS = { duration: "\\d.*?", when: "[^.]*?" };
 
@@ -142,7 +144,7 @@ function one(strText, blnPieces = false) {
   if (strWhole !== null) return strWhole;
   if (blnEnds) {
     const strFound = known(strText.slice(0, -1), blnPieces);
-    if (strFound !== null) return strFound + (strEnd === "." ? (dicTexts["@stop"] ?? ".") : strEnd);
+    if (strFound !== null) return strFound + (dicTexts[ENDS[strEnd]] ?? strEnd);
   }
   const strLarge = strText[0].toUpperCase() + strText.slice(1);
   if (strLarge !== strText && strLarge in dicTexts) return strCode === "de" ? dicTexts[strLarge] : dicTexts[strLarge][0].toLowerCase() + dicTexts[strLarge].slice(1);

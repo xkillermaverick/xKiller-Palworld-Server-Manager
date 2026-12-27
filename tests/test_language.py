@@ -195,3 +195,14 @@ def test_the_finder_reads_code(tmp_path: Path) -> None:
         )
     )
     assert objFinder.lstFound == ["Backed up {count} files"]
+
+
+def test_the_finder_reads_the_site() -> None:
+    """Texts inside the code of another text are found, and a pattern with a quote mark in it confuses nothing."""
+    objFinder = finder.SiteFinder(
+        "// It's a remark.\n"
+        'const strWord = strRaw.replace(/["`]/g, "");\n'
+        'say(`${strName}, ${blnHere ? "this browser" : `${intDays} days ago`}`, intAll / 2, "At the end");\n'
+    )
+    objFinder.read()
+    assert objFinder.lstFound == ["", "{name}, {here}", "this browser", "{days} days ago", "At the end"]

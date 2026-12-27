@@ -198,6 +198,14 @@ Events and schools
 - [x] Check every license, and thank everyone whose work or ideas are used: [THIRD-PARTY.md](../THIRD-PARTY.md). Andrew1175's credit and his beer link stay.
 - [x] Put the license of Python, Qt and every package inside the finished downloads.
 
+## 12b. Languages
+
+- [x] The app and the control site in the 17 languages of Palworld, with times, dates and numbers the way each one writes them.
+- [x] Everybody on the control site chooses for themselves, and anybody can put a word right without an update touching it.
+- [ ] A language of its own for the messages that go to Discord, Telegram, phones and into the game, because the players there may speak another one.
+- [ ] Languages that Palworld itself does not have, such as Ukrainian, Dutch and Czech.
+- [ ] A native speaker reads each translation.
+
 ## 13. License
 
 - [x] PolyForm Noncommercial: free for everyone who plays for fun, and a business needs a product key. [COMMERCIAL-USE.md](../COMMERCIAL-USE.md) says what counts.

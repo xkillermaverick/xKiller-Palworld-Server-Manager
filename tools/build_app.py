@@ -58,6 +58,9 @@ UNUSED_PYTHON = (
     "lib/python3.*/lib-dynload/_tkinter*", "lib/python3.*/lib-dynload/_test*",
     "bin/idle*", "bin/pip*", "bin/pydoc*", "bin/*-config",
 )  # fmt: skip
+QT_WORDS = {
+    f"qtbase_{strCode}" for strCode in ("de", "es", "fr", "it", "ja", "ko", "pl", "pt_BR", "ru", "tr", "zh_CN", "zh_TW")
+}
 UNUSED_QT_PARTS = (
     "Quick", "Qml", "Labs", "Designer", "Help", "Lottie", "Sql", "Test", "UiTools", "WaylandCompositor", "Concurrent",
     "PrintSupport", "EglFS", "EglFs", "Xml", "OpenGLWidgets", "SvgWidgets",
@@ -65,8 +68,8 @@ UNUSED_QT_PARTS = (
 UNUSED_QT = (
     "*.pyi", "*.exe", "assistant*", "designer*", "linguist*", "lrelease*", "lupdate*", "qml*", "svgtoqml*", "balsam*",
     "Assistant.app", "Designer.app", "Linguist.app",
-    "QtOpenGL.*", "doc", "glue", "include", "lib", "scripts", "typesystems", "metatypes", "resources", "translations", "opengl32sw.dll",
-    "libpyside6qml*", "pyside6qml*", "Qt/libexec", "Qt/metatypes", "Qt/qml", "Qt/translations",
+    "QtOpenGL.*", "doc", "glue", "include", "lib", "scripts", "typesystems", "metatypes", "resources", "opengl32sw.dll",
+    "libpyside6qml*", "pyside6qml*", "Qt/libexec", "Qt/metatypes", "Qt/qml",
     *(strFolder + strPlugin for strFolder in ("plugins/", "Qt/plugins/") for strPlugin in (
         "designer", "qmltooling", "qmllint", "qmlls", "sqldrivers", "printsupport", "vectorimageformats",
         "egldeviceintegrations", "wayland-graphics-integration-server", "assetimporters", "generic",
@@ -136,6 +139,10 @@ def make_small(pthPython: Path, pthPackages: Path) -> None:
     remove(pthPython, UNUSED_PYTHON)
     pthQt = pthPackages / "PySide6"
     remove(pthQt, UNUSED_QT)
+    # Qt's own dialogs speak many languages. Those of the app stay.
+    for pthWords in [*pthQt.glob("translations/*.qm"), *pthQt.glob("Qt/translations/*.qm")]:
+        if pthWords.stem not in QT_WORDS:
+            pthWords.unlink()
     for strPart in UNUSED_QT_PARTS:
         remove(pthQt, (f"Qt{strPart}*", f"Qt6{strPart}*", f"Qt/lib/libQt6{strPart}*", f"Qt/lib/Qt{strPart}*"))
 

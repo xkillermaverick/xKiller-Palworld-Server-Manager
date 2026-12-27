@@ -801,8 +801,17 @@ def _differences(strPath: str, varOld: Any, varNew: Any) -> list[tuple[str, str]
             for strKey in {**varOld, **varNew}
             for tupItem in _differences(f"{strPath}.{strKey}" if strPath else strKey, varOld.get(strKey), varNew.get(strKey))
         ]
-    strTitle = "Setting " + strPath.replace(".", ", ").replace("_", " ")
-    return [(strTitle, f"{_in_words(varOld)} to {_in_words(varNew)}"[:300])]
+    return [(_name_of(strPath), f"{_in_words(varOld)} to {_in_words(varNew)}"[:300])]
+
+
+def _name_of(strPath: str) -> str:
+    """A setting the way the event log names it. A feature has a name that people know."""
+    from .features import BY_ID
+
+    strGroup, _, strId = strPath.partition(".")
+    if strGroup == "features" and strId in BY_ID:
+        return f"Feature: {BY_ID[strId].strTitle}"
+    return "Setting " + strPath.replace(".", ", ").replace("_", " ")
 
 
 def _in_words(varValue: Any) -> str:

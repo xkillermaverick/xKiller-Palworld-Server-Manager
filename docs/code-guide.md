@@ -19,7 +19,8 @@ One page for anyone who wants to change this app by hand. Two house rules, check
 - `src/xkpal/core/sizing.py` recommends settings for this computer: `needs.py` is what a server with so many players needs, `disks.py` tells a fast disk from a slow one, and each piece of advice is one function.
 - `src/xkpal/core/versions.py` keeps older versions of the server and changes between them. It writes down each step first, so `put_right` can end or undo a change that broke off. `versionlist.py` has the known numbers.
 - `src/xkpal/core/service` looks after the server without a window. `runner.py` does the work, `turn.py` makes sure that only the window or the service does it, `deputy.py` carries what the window wants to the service, `plan.py` says what the service needs, and `onwindows.py`, `onlinux.py` and `onmac.py` put it in place.
-- `src/xkpal/ui` is the window. `ui/pages` has one file for each page, `ui/widgets.py` the shared controls, `ui/theme.py` the colors and sizes.
+- `src/xkpal/ui` is the window. `ui/pages` has one file for each page, `ui/widgets.py` the shared controls, `ui/theme.py` the colors and sizes, and `ui/flow.py` the rows that go on below when a window is narrow.
+- `src/xkpal/core/language.py` puts a finished sentence into the user's language, `src/xkpal/assets/languages` has the words, `ui/languages.py` changes the whole window, and `assets/site/speech.js` does the same in the browser. [languages.md](languages.md) says how it works.
 - `src/xkpal/core/catalog.py` lists every world setting with its name, limits and explanation.
 - `src/xkpal/services.py` has the website's addresses.
 - `tests` has the tests, with a stand-in server and a stand-in website, so nothing real is needed.
@@ -34,6 +35,8 @@ The engine works in the background and publishes what happens (`Event` in `core/
 - A feature: one file in `core/parts`, one line in `core/features.py`, its choices in `core/settings.py`, and a card on the Automation page.
 - A website with mods: one file in `core/modstore` with a class made from `Source` in `goods.py`, its switch in `core/settings.py` and in `ui/findmods.py`, and its name in `shown.py`.
 - Something the control site can answer: a function in `core/site/answers` and one line in its `ROUTES`, with the right it needs. A page there is one file in `assets/site/pages`.
+- A text: write it in English, in plain words, and show it with `shown(…)` when it is not put in one of the shared controls. `python tools/texts.py` says which languages do not have it yet.
+- A language: [languages.md](languages.md) has the steps.
 - A page: one file in `ui/pages` with a `create` function, and one line in `ui/pages/__init__.py`.
 
 ## Prefixes

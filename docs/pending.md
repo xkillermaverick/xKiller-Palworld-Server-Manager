@@ -2,7 +2,7 @@
 
 ## Where the work stopped
 
-The open jobs are in [todo.md](todo.md), in working order. Versions 2.0.0 to 2.6.0 were published on December 27, 2026 for Windows and Linux. What comes next: the rest of linked managers and the business features (sections 5b and 5c), and then what is open in the other sections.
+The open jobs are in [todo.md](todo.md), in working order. Versions 2.0.0 to 2.7.0 were published on December 27, 2026 for Windows and Linux. What comes next: the rest of linked managers and the business features (sections 5b and 5c), and then what is open in the other sections.
 
 Macs: 2.3.0 has files for Intel processors only, 2.4.0 has them for M chips too, and older versions have none. GitHub has few Macs to lend, so the job "mac (macos-latest)" of the workflow "Build" can wait for a long time. The release page can be published without it. When a Mac is free, its files are added to the page by themselves.
 
@@ -19,6 +19,7 @@ Macs: 2.3.0 has files for Intel processors only, 2.4.0 has them for M chips too,
 - The protection watch and the player rules have been tested with stand-ins for attackers and players. On Windows the server does not write down wrong passwords, so there they are only noticed by the number of connections. Connections into a container cannot be seen, and a Mac does not list connections without administrator rights.
 - Older servers from Steam have been fetched from a stand-in only, because it takes an account that owns Palworld. Keeping a version and going back to it has been done with the real server.
 - The settings recommended for this computer are rules of thumb until people have played for ten minutes. They have not been compared with a full server.
+- The translations were made by a machine, and no native speaker has read them yet. [languages.md](languages.md) says how to put a word right.
 - The Discord bot, email and phone alerts have been tested with stand-ins, not with real accounts.
 
 ## Needs a word from the owner
@@ -30,7 +31,8 @@ Macs: 2.3.0 has files for Intel processors only, 2.4.0 has them for M chips too,
 
 - An own editor for players and Pals. PalworldSaveTools does this today.
 - Passing chat between the game and Discord.
-- Other languages.
+- A language of its own for the messages that go to Discord, Telegram, phones and into the game.
+- Languages that Palworld itself does not have.
 - A check from outside that the game port is open.
 
 ## For the website

@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 from . import addons, backup, doctor, duties, mods, power, rcon, saves, text, versionlist, versions, ways, whom
 from .addons import PALDEFENDER, SAVE_TOOLS, Addon, Addons
 from .backup import Backup, BackupError
-from .catalog import SECRET_KEYS
+from .catalog import BY_KEY, SECRET_KEYS
 from .door import Door
 from .download import DownloadError, download
 from .events import Event, EventBus, History, Kind, Level
@@ -1456,7 +1456,8 @@ class Engine:
                 continue
             blnHide = strKey in setSecret or "password" in strKey.lower() or "token" in strKey.lower()
             strDetail = "The new value is not shown." if blnHide else f"{strOld or 'not set'} to {strNew or 'nothing'}"
-            self.announce_event(Kind.SETTING, f"{strWhat} {strKey}", strDetail[:300])
+            objKnown = BY_KEY.get(strKey)
+            self.announce_event(Kind.SETTING, f"{strWhat}: {objKnown.strLabel if objKnown else strKey}", strDetail[:300])
 
     def change_tuning(self, dicChanges: Mapping[str, object]) -> bool:
         """The server's speed, in Engine.ini. The answer means the same as for the world settings."""

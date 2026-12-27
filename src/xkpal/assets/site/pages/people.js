@@ -38,7 +38,7 @@ export async function show(elmPage) {
     };
     const remove = async () => (await sure(`Remove ${dicOne.name}?`, "They are signed out everywhere and cannot come back.", "Remove", true)) && change("/api/people/remove", { id: dicOne.id }, "Removed.");
     return [
-      make("div", { class: "who" }, face(dicOne.name), make("div", { class: "words" }, make("span", {}, dicOne.name + (dicOne.you ? " (you)" : "")), make("small", { class: "soft" }, strNote))),
+      make("div", { class: "who" }, face(dicOne.name), make("div", { class: "words" }, make("span", {}, dicOne.you ? `${dicOne.name} (you)` : dicOne.name), make("small", { class: "soft" }, strNote))),
       elmRole,
       ago(dicOne.seen),
       make("div", { class: "controls" }, ...(dicOne.you || !dicOne.mine ? [] : [button("New link", again), button(dicOne.stopped ? "Let in" : "Keep out", () => change("/api/people/stop", { id: dicOne.id, stopped: !dicOne.stopped }, "Saved.")), button("Remove", remove)])),
@@ -49,7 +49,7 @@ export async function show(elmPage) {
   function managers(lstAll) {
     const end = async (dicOne) => (await sure(`End the link to ${dicOne.name}?`, "It cannot see or do anything here any more. A new link needs a code from the app.", "End the link", true)) && change("/api/managers/remove", { id: dicOne.id }, "The link was ended.");
     const lstRows = lstAll.map((dicOne) => [
-      make("div", { class: "words" }, make("span", {}, dicOne.name + (dicOne.you ? " (you)" : "")), make("small", { class: "soft" }, dicOne.stopped ? "Kept out for now" : dicOne.address)),
+      make("div", { class: "words" }, make("span", {}, dicOne.you ? `${dicOne.name} (you)` : dicOne.name), make("small", { class: "soft" }, dicOne.stopped ? "Kept out for now" : dicOne.address)),
       dicOne.role_name,
       ago(dicOne.seen),
       make("div", { class: "controls" }, ...(dicOne.you || !dicOne.mine ? [] : [button(dicOne.stopped ? "Let in" : "Keep out", () => change("/api/managers/stop", { id: dicOne.id, stopped: !dicOne.stopped }, "Saved.")), button("End the link", () => end(dicOne))])),
@@ -69,7 +69,7 @@ export async function show(elmPage) {
     elmBody.replaceChildren(
       card("", "", table(["Name", "May do", "Last here", ""], dicAll.people.map((dicOne) => row(dicOne, lstRoles))), make("div", { class: "foot" }, button("Invite somebody", () => invite(lstRoles), "primary"))),
       managers(lstManagers),
-      card("What each list allows", "Your own lists are made in the app, under Remote control.", ...dicAll.roles.map((dicRole) => line(dicRole.name, dicRole.rights.join(", ")))),
+      card("What each list allows", "Your own lists are made in the app, under Remote control.", ...dicAll.roles.map((dicRole) => line(dicRole.name, dicRole.rights.join(" · ")))),
     );
   }
 
