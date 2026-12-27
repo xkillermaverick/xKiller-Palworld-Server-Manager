@@ -184,8 +184,10 @@ class LinkedManagers(Fold):
         """Keeps one out for now, or lets it in again."""
         blnStopped = not objOne.blnStopped
         if self.objBridge.attempt(lambda: objHost.objManagers.stop(objOne.strId, blnStopped)):
-            strWords = "is kept out for now" if blnStopped else "may use this manager again"
-            self.pnlSite.note(f"{objOne.strName} {strWords}")
+            if blnStopped:
+                self.pnlSite.note(f"{objOne.strName} is kept out for now")
+            else:
+                self.pnlSite.note(f"{objOne.strName} may use this manager again")
         self.show_managers()
 
     def _remove(self, objHost: Host, objOne: Manager) -> None:

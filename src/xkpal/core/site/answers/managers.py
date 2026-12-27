@@ -43,7 +43,10 @@ def stop(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     """Keeps one out for now, or lets it in again."""
     objManager, blnStopped = _other(objHost, objCaller, dicAsked), dicAsked.get("stopped") is True
     objHost.objManagers.stop(objManager.strId, blnStopped)
-    objHost.note(objCaller, f"{objManager.strName} {'is kept out for now' if blnStopped else 'may use this manager again'}")
+    if blnStopped:
+        objHost.note(objCaller, f"{objManager.strName} is kept out for now")
+    else:
+        objHost.note(objCaller, f"{objManager.strName} may use this manager again")
 
 
 def remove(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:

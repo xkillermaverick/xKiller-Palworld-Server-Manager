@@ -299,16 +299,17 @@ def test_changes_are_shown_in_words_and_all_of_them(house: House) -> None:
     ((strName, strWords),) = rights.describe(dicFound["open"].tupSteps)
     assert strName.startswith("6 files: ")
     assert strName.endswith("and 4 more")
-    assert strWords == "Everybody else can no longer change it. (rw-rw-rw- to rw-rw-r--)"
+    assert strWords == "No longer allowed for everybody else: change it. (rw-rw-rw- to rw-rw-r--)"
     ((strName, strWords),) = rights.describe(dicFound["private"].tupSteps)
-    assert (strName, strWords) == ("Saved", "Everybody else can no longer look inside. (rwxr-xr-x to rwxr-x---)")
+    assert (strName, strWords) == ("Saved", "No longer allowed for everybody else: look inside. (rwxr-xr-x to rwxr-x---)")
     # Two things wrong with one file are shown as the one change it gets.
     house.objLayout.console_binary.chmod(0o666)
     lstSteps = rights.together(house.found().values())
     (objStep,) = [objItem for objItem in lstSteps if objItem.pthFile == house.objLayout.console_binary]
     ((_, strWords),) = rights.describe([objStep])
     assert strWords == (
-        "You, the group and everybody else can now run it. Everybody else can no longer change it. (rw-rw-rw- to rwxrwxr-x)"
+        "Now allowed for you, the group, everybody else: run it. "
+        "No longer allowed for everybody else: change it. (rw-rw-rw- to rwxrwxr-x)"
     )
 
 

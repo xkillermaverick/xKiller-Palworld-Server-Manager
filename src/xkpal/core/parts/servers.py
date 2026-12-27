@@ -242,8 +242,10 @@ class Servers(BaseRuntime):
         if excError := objShare.exception():
             logApp.error("The bans could not be shared", exc_info=excError)
         elif intCount := objShare.result():
-            strCount = "One shared ban was" if intCount == 1 else f"{intCount} shared bans were"
-            self.objEngine.announce_event(Kind.PLAYER_MODERATED, f"{strCount} carried to the other servers")
+            strText = "One shared ban was carried to the other servers"
+            if intCount > 1:
+                strText = f"{intCount} shared bans were carried to the other servers"
+            self.objEngine.announce_event(Kind.PLAYER_MODERATED, strText)
 
     def _watch(self, dblNow: float) -> None:
         """Tells when a computer that was there has been gone for a while, and when it is back."""

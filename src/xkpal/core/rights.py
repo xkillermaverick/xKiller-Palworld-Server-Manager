@@ -591,12 +591,7 @@ def _names(lstSteps: Sequence[Step], intMost: int = 3) -> str:
     intMore = len(lstSteps) - len(lstNames)
     if intMore:
         return f"{', '.join(lstNames)} and {intMore} more"
-    return _listed(lstNames)
-
-
-def _listed(lstWords: Sequence[str]) -> str:
-    """Words as they are said: a, b and c."""
-    return " and ".join([", ".join(lstWords[:-1]), lstWords[-1]] if len(lstWords) > 1 else lstWords)
+    return ", ".join(lstNames)
 
 
 def _may(intBits: int, blnFolder: bool) -> str:
@@ -608,7 +603,7 @@ def _may(intBits: int, blnFolder: bool) -> str:
         lstWords.append("change it")
     if intBits & 1 and not blnFolder:
         lstWords.append("run it")
-    return _listed(lstWords)
+    return ", ".join(lstWords)
 
 
 def _letters(intMode: int, blnFolder: bool) -> str:
@@ -642,17 +637,17 @@ def describe(tupSteps: Sequence[Step]) -> list[tuple[str, str]]:
     lstResult = []
     for (blnFolder, intBefore, intAfter, intGroupBefore, intGroupAfter), lstSteps in dicSame.items():
         lstWords = []
-        # The same news for several people is one sentence.
-        dicNews: dict[str, list[str]] = {}
+        # The same news for several people is one sentence. Lists with commas keep it easy to translate.
+        dicGained: dict[str, list[str]] = {}
+        dicLost: dict[str, list[str]] = {}
         for strWho, intShift in (("you", 6), ("the group", 3), ("everybody else", 0)):
             intGained, intLost = (intFrom >> intShift & 7 for intFrom in (intAfter & ~intBefore, intBefore & ~intAfter))
             if strGained := _may(intGained, blnFolder):
-                dicNews.setdefault(f"can now {strGained}", []).append(strWho)
+                dicGained.setdefault(strGained, []).append(strWho)
             if strLost := _may(intLost, blnFolder):
-                dicNews.setdefault(f"can no longer {strLost}", []).append(strWho)
-        for strNews, lstWho in dicNews.items():
-            strSentence = f"{_listed(lstWho)} {strNews}."
-            lstWords.append(strSentence[0].upper() + strSentence[1:])
+                dicLost.setdefault(strLost, []).append(strWho)
+        lstWords += [f"Now allowed for {', '.join(lstWho)}: {strWhat}." for strWhat, lstWho in dicGained.items()]
+        lstWords += [f"No longer allowed for {', '.join(lstWho)}: {strWhat}." for strWhat, lstWho in dicLost.items()]
         if intGroupBefore != intGroupAfter:
             lstWords.append(f"Group: {group_name(intGroupBefore)} becomes {group_name(intGroupAfter)}.")
         if (intBefore ^ intAfter) & stat.S_ISGID:

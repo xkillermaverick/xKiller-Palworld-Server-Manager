@@ -25,7 +25,6 @@ HOUR, DAY = 3600.0, 86400.0
 # A stranger who only looks comes back once or twice. This many times as often as wrong passwords is trying.
 KNOCKS = 3
 _HARMLESS = "If that was you, say so on the Protection page."
-_WHAT = {CHANGED: "was changed", GONE: "is gone"}
 
 
 class ProtectionWatch(BaseRuntime):
@@ -131,7 +130,7 @@ class ProtectionWatch(BaseRuntime):
         objChoice = self._choice
         for strAddress in self._objGates.strangers(objChoice.lstKnown):
             objVisitor = self._objGates.dicVisitors[strAddress]
-            strPort = " and ".join(sorted({f"{dicPorts[intPort]} port {intPort}" for intPort, _ in objVisitor.dicSeen}))
+            strPort = ", ".join(sorted({f"{dicPorts[intPort]} port {intPort}" for intPort, _ in objVisitor.dicSeen}))
             intTimes = len(objVisitor.dicSeen)
             if objChoice.blnGuesses and intTimes >= objChoice.intWrong * KNOCKS:
                 self._tell(
@@ -260,11 +259,14 @@ class ProtectionWatch(BaseRuntime):
         """One message for all files that changed together."""
         objFirst = lstChanges[0]
         strName = objFirst.strFile.rpartition("/")[2]
-        strTitle = (
-            f"{strName} {_WHAT.get(objFirst.strWhat, 'is new in the server folder')}"
-            if len(lstChanges) == 1
-            else f"{len(lstChanges)} program files of the server are not what they were"
-        )
+        if len(lstChanges) > 1:
+            strTitle = f"{len(lstChanges)} program files of the server are not what they were"
+        elif objFirst.strWhat == CHANGED:
+            strTitle = f"{strName} was changed"
+        elif objFirst.strWhat == GONE:
+            strTitle = f"{strName} is gone"
+        else:
+            strTitle = f"{strName} is new in the server folder"
         strFiles = ", ".join(objChange.strFile for objChange in lstChanges[:4]) + ("…" if len(lstChanges) > 4 else "")
         self._tell(f"files:{dblNow}", 0, dblNow, strTitle, f"{strFiles}. Neither Steam nor this app did that. {_HARMLESS}")
 
