@@ -37,14 +37,14 @@ def test_a_strong_computer_only_gets_the_two_restarts() -> None:
 
 def test_a_small_computer_is_told_the_truth() -> None:
     """Too many people for the memory: fewer may join, and the limit never makes it restart all day."""
-    objFit = sizing.look(WEAK, Wish(8), Now(blnMemoryLimit=True, dblMemoryLimit=4.0))
+    objFit = sizing.look(WEAK, Wish(8), Now(blnMemoryGuard=True, dblMemoryLimit=4.0))
     assert objFit.state == "short"
     dicAdvice = named(objFit)
     assert dicAdvice["players"].dicWorld == {"ServerPlayerMaxNum": "5"}
     assert dicAdvice["memory"].dblMemoryLimit >= 6
     assert dicAdvice["distance"].dicWorld == {"ServerReplicatePawnCullDistance": "10000.000000"}
     # Once it was used, it is not recommended again and again.
-    objDone = Now(blnMemoryLimit=True, dblMemoryLimit=dicAdvice["memory"].dblMemoryLimit)
+    objDone = Now(blnMemoryGuard=True, dblMemoryLimit=dicAdvice["memory"].dblMemoryLimit)
     assert "memory" not in named(sizing.look(WEAK, Wish(8), objDone))
     assert [strTitle for strTitle, _ in objFit.lstNotes] == ["The processor", "The memory"]
 
@@ -210,7 +210,7 @@ def _after(objItem: Advice) -> dict[str, object]:
         case "players":
             return {"intMost": int(objItem.dicWorld["ServerPlayerMaxNum"])}
         case "memory":
-            return {"blnMemoryLimit": True, "dblMemoryLimit": objItem.dblMemoryLimit}
+            return {"blnMemoryGuard": True, "dblMemoryLimit": objItem.dblMemoryLimit}
         case "distance":
             return {"dblDistance": float(objItem.dicWorld["ServerReplicatePawnCullDistance"])}
         case "workers":

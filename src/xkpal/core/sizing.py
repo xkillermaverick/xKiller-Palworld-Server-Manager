@@ -77,7 +77,7 @@ class Now:
     dblDistance: float = _FAR
     intTickRate: int = 0
     strPriority: str = "normal"
-    blnMemoryLimit: bool = False
+    blnMemoryGuard: bool = False
     dblMemoryLimit: float = 12.0
     blnRestarts: bool = False
     blnSleeps: bool = False
@@ -205,13 +205,13 @@ def _memory(objComputer: Computer, objNow: Now, dblRoom: float, dblNeed: float, 
     """The amount of memory at which the server restarts. Below what it needs, it would restart all the time."""
     dblTop = max(dblRoom, min(dblNeed, objComputer.dblMemory - _SYSTEM_OTHER))
     dblBest = float(max(round(min(dblBusy * 1.25, dblTop)), 1))
-    if objNow.blnMemoryLimit and (dblNeed <= objNow.dblMemoryLimit <= dblTop or objNow.dblMemoryLimit == dblBest):
+    if objNow.blnMemoryGuard and (dblNeed <= objNow.dblMemoryLimit <= dblTop or objNow.dblMemoryLimit == dblBest):
         return None
     strMore = " There is no room for more, so a full server restarts often." if dblBest < dblBusy else ""
     return Advice(
         "memory",
         "Restart at a memory limit",
-        gigabytes(objNow.dblMemoryLimit) if objNow.blnMemoryLimit else "Off",
+        gigabytes(objNow.dblMemoryLimit) if objNow.blnMemoryGuard else "Off",
         gigabytes(dblBest),
         f"The server needs about {gigabytes(dblNeed)} and at busy moments up to {gigabytes(dblBusy)}. Above the limit it "
         f"warns the players, saves and restarts before the computer runs out of memory.{strMore}",
@@ -380,7 +380,7 @@ def now(objEngine: Engine) -> Now:
         dblDistance=number("ServerReplicatePawnCullDistance", _FAR),
         intTickRate=objTuning.wanted().intTickRate if objTuning is not None else 0,
         strPriority=objSettings.objServer.objLaunch.strPriority,
-        blnMemoryLimit=objEngine.objFeatures.is_on("memory_guard"),
+        blnMemoryGuard=objEngine.objFeatures.is_on("memory_guard"),
         dblMemoryLimit=objSettings.objMemory.dblLimitGb,
         blnRestarts=objEngine.objFeatures.is_on("scheduled_restart"),
         blnSleeps=objEngine.objFeatures.is_on("sleep"),

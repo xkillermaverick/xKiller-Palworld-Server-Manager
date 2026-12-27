@@ -59,7 +59,7 @@ def refusal(objSteam: SteamCmd, objLayout: ServerLayout) -> None:
 
 def main() -> None:
     """The whole way."""
-    pthWork = Path(sys.argv[1])
+    pthWork = Path(sys.argv[1]).resolve()
     objBench = RealBench(pthWork)
     objEngine = objBench.objEngine
     try:

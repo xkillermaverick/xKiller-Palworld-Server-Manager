@@ -356,3 +356,22 @@ def test_the_page_offers_the_old_world(bench, window, monkeypatch, answers):
     for _ in range(3):
         btnUse.click()
     assert lstUsed == [(objKept, objMade), (objKept, None)]
+
+
+def test_steam_gets_the_whole_path_and_a_finished_download_without_a_server_is_explained(tmp_path, monkeypatch):
+    """SteamCMD reads a short path from its own folder, so the server landed where nobody looked for it."""
+    monkeypatch.chdir(tmp_path)
+    lstSeen: list[list[str]] = []
+
+    def answer(_objSteam: SteamCmd, lstArguments: list[str], *_: object) -> tuple[int, list[str]]:
+        """Says that it worked, and writes nothing."""
+        lstSeen.append(lstArguments)
+        return 0, ["Success! App '2394010' fully installed."]
+
+    monkeypatch.setattr(SteamCmd, "ensure", lambda _objSelf, _objTask: None)
+    monkeypatch.setattr(SteamCmd, "_run", answer)
+    monkeypatch.setattr(Task, "sleep", lambda _objTask, _dblSeconds: None)
+    monkeypatch.setattr(steamcmd, "MINIMUM_FREE", 0)
+    with pytest.raises(SteamError, match="files of the server are missing"):
+        SteamCmd(tmp_path / "steam").install(ServerLayout(Path("server"), False), Task("Install"), lambda _strLine: None)
+    assert str(tmp_path / "server") in lstSeen[0]

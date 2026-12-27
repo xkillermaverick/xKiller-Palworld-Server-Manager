@@ -16,15 +16,16 @@ Everything xKillerMaverick asked for and that is still open, taken from the whol
 - [x] Find and fix damaged or misunderstood settings, and fill in the file for you.
 - [x] Set the tick rate (30, 60, 120) in `Engine.ini`, and compare what each did.
 - [x] Paste and copy settings, so no website is needed to make the file.
-- [ ] Recommended for this PC: player limit, tick rate, base limits and memory restart from the processor, memory and disk, each with its reason.
+- [x] Recommended for this computer: player limit, tick rate, base limits and memory restart from the processor, memory and disk, each with its reason. After ten minutes with players it uses what the server really needed.
 
 ## 3. Palworld versions
 
-- [ ] Detect the version of the installed server and of a world, and show both.
-- [ ] Offer only the settings, start options and save tools that version understands.
-- [ ] Stay on a version: no updates until you say so.
-- [ ] Install an older server version on purpose, with a backup first and a clear warning. Players need the same version to join.
-- [ ] Be ready for newer versions: unknown settings are shown, never thrown away.
+- [x] Detect the version of the installed server and the one a world was last played with, and show both.
+- [ ] Offer only the settings that version understands.
+- [x] Stay on a version: no updates until you say so.
+- [x] Keep the version before each update, and go back to it, with a backup first and the world of that time when you want it. A change that breaks off is undone.
+- [x] Older versions from Steam, which only gives them to an account that owns Palworld. The password is typed at Steam's own program. Not tried with a real account.
+- [x] Be ready for newer versions: unknown settings are shown, never thrown away.
 
 ## 4. World tools, a page of its own
 
@@ -211,7 +212,7 @@ Events and schools
 - [ ] Write down the lowest supported systems. Windows 7 cannot run this version of the app.
 - [x] Changelog, README and pending.md up to date.
 - [x] Publish release 2.0.0 for Windows and Linux.
-- [ ] Add the Mac files to the release page. GitHub had no free Mac computer to build them on.
+- [x] Mac files on the release page, for Intel since 2.3.0 and for M chips since 2.4.0.
 
 ## Not for this release
 

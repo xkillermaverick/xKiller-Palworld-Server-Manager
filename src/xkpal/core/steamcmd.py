@@ -166,7 +166,15 @@ class SteamCmd:
         pthServer = objLayout.pthRoot
         check_space(objLayout)
         lstArguments = [] if objLayout.blnWindows == WINDOWS and CAN_HOST else other_system(objLayout.blnWindows)
-        lstArguments += ["+force_install_dir", str(pthServer), "+login", "anonymous", "+app_update", str(SERVER_APP)]
+        # SteamCMD reads a short path from its own folder, so it always gets the whole one.
+        lstArguments += [
+            "+force_install_dir",
+            str(pthServer.absolute()),
+            "+login",
+            "anonymous",
+            "+app_update",
+            str(SERVER_APP),
+        ]
         if blnValidate:
             lstArguments.append("validate")
         lstArguments.append("+quit")
@@ -184,12 +192,14 @@ class SteamCmd:
         strProblem = ""
         for _ in range(3):
             intCode, lstLines = self._run(lstArguments, objTask, follow)
-            if any("Success! App" in strItem for strItem in lstLines) and objLayout.installed:
+            blnFinished = any("Success! App" in strItem for strItem in lstLines)
+            if blnFinished and objLayout.installed:
                 if LINUX and not objLayout.blnWindows:
                     self._share_steam_library()
                 return
             strProblem = next(
-                (strItem for strItem in reversed(lstLines) if "error" in strItem.lower()), f"exit code {intCode}"
+                (strItem for strItem in reversed(lstLines) if "error" in strItem.lower()),
+                f"files of the server are missing in {pthServer}" if blnFinished else f"exit code {intCode}",
             )
             objTask.update("Trying again")
             objTask.sleep(3)
