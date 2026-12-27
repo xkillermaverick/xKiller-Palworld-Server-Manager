@@ -169,7 +169,7 @@ class Map(Page):
         self.words = label("", "soft")
         form.inside.add(self.words)
         self.chart = Chart()
-        form.inside.add(self.chart)
+        form.inside.add_row(self.chart, joined=False)
         self.remove = button("Remove picture", lambda: self._use(""))
         form.inside.add_row(
             button("Show whole map", self.chart.whole), button("Use your own map picture", self._choose), self.remove, 1
@@ -180,12 +180,13 @@ class Map(Page):
                 ("Map position", lambda a: "{}, {}".format(*map_position(a.x, a.y)), None),
             ],
             "No bases to show.",
+            icon="map",
             height=280,
             name="Bases",
         )
         self.bases.picked.connect(lambda: self.bases.current and self.chart.center_on(self.bases.current))
         form.inside.add(label("Bases", "section"))
-        form.inside.add(self.bases)
+        form.inside.add(self.bases, joined=True)
         self.add(form)
         self.finish()
         self._timer = QTimer(self, interval=5000)

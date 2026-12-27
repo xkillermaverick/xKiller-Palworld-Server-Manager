@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QVBoxLayout, QWidget
 
 from ...core import addons, mods
 from ..forms import FeatureForm
-from ..widgets import Ask, Line, Page, Section, Switch, Table, button, label
+from ..widgets import EDGE, Ask, Group, Line, Page, Picked, Switch, Table, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -24,7 +24,7 @@ class Tool(QWidget):
         super().__init__()
         self.page, self.addon = page, addon
         across = QHBoxLayout(self)
-        across.setContentsMargins(0, 8, 0, 8)
+        across.setContentsMargins(*EDGE)
         across.setSpacing(10)
         words = QVBoxLayout()
         words.setSpacing(1)
@@ -74,7 +74,7 @@ class Mods(Page):
     def __init__(self, window: Window) -> None:
         super().__init__("Mods and tools")
         self.window_, self.engine, self.bridge = window, window.engine, window.bridge
-        tools = Section("Community tools", "Made by other people, and installed only when you ask for them.")
+        tools = Group("Community tools", "Made by other people, and installed only when you ask for them.")
         self.tools = [Tool(self, addon) for addon in addons.ALL]
         for tool in self.tools:
             tools.add(tool)
@@ -92,14 +92,24 @@ class Mods(Page):
                 ("State", self._state, None),
             ],
             "No mods found.",
+            icon="puzzle",
             height=300,
             name="Mods",
         )
         form.inside.add(self.table)
         self.flip = button("Turn on", self._flip)
         self.remove = button("Remove", self._remove, "danger")
-        self.show_file = button("Show in folder", self._show)
-        form.inside.add_row(self.flip, self.show_file, self.remove, 1, button("Add from a file", self._add))
+        form.inside.add(
+            Picked(
+                self.table,
+                "Choose a mod to turn it on or off, or to remove it.",
+                self.flip,
+                button("Show in folder", self._show),
+                self.remove,
+                always=[button("Add from a file", self._add)],
+            ),
+            joined=True,
+        )
         form.inside.add(
             label(
                 "Changes take effect at the next restart. Mods can break when Palworld updates, so make a backup first.",
@@ -145,7 +155,6 @@ class Mods(Page):
         mod = self.table.current
         self.flip.setEnabled(mod is not None and mod.can_switch)
         self.flip.setText("Turn off" if mod is not None and mod.enabled else "Turn on")
-        self.show_file.setEnabled(mod is not None)
         self.remove.setEnabled(mod is not None and mod.kind not in ("Mod loader", "Anti-cheat"))
 
     def _allow(self, on: bool) -> None:

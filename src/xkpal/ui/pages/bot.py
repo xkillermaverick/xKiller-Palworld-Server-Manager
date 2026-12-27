@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
-from ..forms import FeatureForm
-from ..widgets import Page, Section, button, label, set_role
+from ..forms import FeatureForm, Steps
+from ..widgets import Page, button, label, set_role
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -45,16 +45,14 @@ class Bot(Page):
         inside.add(label("After you turn the bot off, its memory is freed the next time the app opens.", "soft"))
         self.add(form)
 
-        steps = Section("Set it up once")
-        for number, words in enumerate(STEPS, 1):
-            steps.add(label(f"{number}. {words}"))
-        steps.outer.setSpacing(8)
+        steps = Steps("Set it up once", STEPS)
         steps.add_row(
             button(
                 "Open the Discord developer page",
                 lambda: QDesktopServices.openUrl(QUrl("https://discord.com/developers/applications")),
             ),
             1,
+            joined=False,
         )
         self.add(steps)
         self.finish()

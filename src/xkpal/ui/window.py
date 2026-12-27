@@ -181,6 +181,7 @@ class Window(QMainWindow):
         self._pages: dict[str, Page] = {}
         self._quitting = False
         self._told_about_tray = False
+        self.updating = False
         profile = engine.paths.profile
         self.setWindowTitle(f"{APP_NAME}: {profile}" if profile else APP_NAME)
         self.setMinimumSize(900, 620)
@@ -231,7 +232,7 @@ class Window(QMainWindow):
             if entry is None or not ((entry.here and distant) or (entry.windows and not WINDOWS))
         ]
         self.nav.blockSignals(True)
-        self.nav.fill([entry and (entry.id, entry.title) for entry in shown], "")
+        self.nav.fill([entry and (entry.id, entry.title, entry.icon) for entry in shown], "")
         self.nav.blockSignals(False)
 
     @property

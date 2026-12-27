@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "A free app for Windows, Linux and Mac that installs, runs, backs up and looks after a Palworld dedicated server."
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "src/xkpal/assets/fonts/OFL.txt"]
+license-files = ["LICENSE", "src/xkpal/assets/fonts/OFL.txt", "src/xkpal/assets/icons/LICENSE"]
 authors = [{ name = "xKillerMaverick" }]
 requires-python = ">=3.13"
 classifiers = [

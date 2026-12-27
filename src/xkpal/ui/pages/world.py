@@ -22,7 +22,7 @@ from ...core import catalog, presets, saves, text
 from ...core.catalog import Setting, Type
 from ...core.engine import PROBLEMS
 from ..forms import Choice, Decimal, Number
-from ..widgets import Ask, Banner, Line, Nav, Page, SaveBar, Search, Section, Switch, button, clear, label
+from ..widgets import Ask, Banner, Group, Line, Nav, Page, SaveBar, Search, Switch, button, clear, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -165,7 +165,7 @@ class World(Page):
         self.groups.chosen.connect(self._pick)
         across.addWidget(self.groups, 0, Qt.AlignmentFlag.AlignTop)
         self.list = QVBoxLayout()
-        self.list.setSpacing(2)
+        self.list.setSpacing(20)
         side = QWidget()
         side.setLayout(self.list)
         self.list.setContentsMargins(0, 0, 0, 0)
@@ -265,7 +265,7 @@ class World(Page):
         if not found:
             self.list.addWidget(label("No setting matches that.", "soft"))
         for title, items in found:
-            section = Section(title)
+            section = Group(title)
             for setting in items:
                 section.add(self._line(setting))
             self.list.addWidget(section)

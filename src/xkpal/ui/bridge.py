@@ -62,10 +62,23 @@ class Bridge(QObject):
         elif isinstance(message, LogLine):
             self.line.emit(message.text)
 
-    def run(self, work: Callable[[], Any], done: Callable[[Any], None] | None = None, *, said: str = "") -> None:
-        """Do slow work off the window's thread, then hand the result back to it."""
+    def run(
+        self,
+        work: Callable[[], Any],
+        done: Callable[[Any], None] | None = None,
+        *,
+        said: str = "",
+        ended: Callable[[], None] | None = None,
+    ) -> None:
+        """Do slow work off the window's thread, then hand the result back to it. ``ended`` runs even if it failed."""
 
-        def after(result: Any) -> None:
+        def after(result: Any, problem: str) -> None:
+            if problem:
+                self.notice.emit(problem, "bad")
+            if ended is not None:
+                ended()
+            if problem:
+                return
             if said:
                 self.notice.emit(said, "good")
             if done is not None:
@@ -74,12 +87,9 @@ class Bridge(QObject):
         self._pool.start(_Job(work, lambda result, problem: self._finished.emit(after, result, problem)))
 
     @Slot(object, object, str)
-    def _deliver(self, after: Callable[[Any], None], result: Any, problem: str) -> None:
-        if problem:
-            self.notice.emit(problem, "bad")
-            return
+    def _deliver(self, after: Callable[[Any, str], None], result: Any, problem: str) -> None:
         try:
-            after(result)
+            after(result, problem)
         except RuntimeError:
             # The page that asked was closed while the work ran.
             log.debug("A result arrived after its page closed")

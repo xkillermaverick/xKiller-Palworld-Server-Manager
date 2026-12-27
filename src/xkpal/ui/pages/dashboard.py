@@ -139,7 +139,12 @@ class Dashboard(Page):
             self.charts += [Chart("Memory"), Chart("Processor")]
         for index, chart in enumerate(self.charts):
             charts.addWidget(chart, index // 2, index % 2)
-        self.body.addLayout(charts)
+        readings = QVBoxLayout()
+        readings.setSpacing(10)
+        readings.addLayout(charts)
+        self.span = label("", "soft")
+        readings.addWidget(self.span)
+        self.body.addLayout(readings)
 
         plan = Section("Today")
         self.timeline = Timeline()
@@ -206,6 +211,8 @@ class Dashboard(Page):
         )
 
         samples = engine.metrics.samples()
+        self.span.setText(f"From {text.when(samples[0].at, inside=True)} until now." if len(samples) > 1 else "")
+        self.span.setVisible(len(samples) > 1)
         most = live.max_players if live else 32
         self.charts[0].show_values(
             [(s.at, s.players) for s in samples],

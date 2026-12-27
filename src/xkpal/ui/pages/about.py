@@ -83,6 +83,7 @@ PARTS = (
     ("discord.py", "MIT", "https://github.com/Rapptz/discord.py"),
     ("keyring", "MIT", "https://github.com/jaraco/keyring"),
     ("Barlow by Jeremy Tribby", "OFL-1.1", "https://github.com/jpt/barlow"),
+    ("Lucide icons", "ISC", "https://github.com/lucide-icons/lucide"),
 )
 
 
@@ -184,6 +185,7 @@ class About(Page):
             self.check.setVisible(False)
             return
         self.check.setVisible(True)
+        self.check.setEnabled(not self.window_.updating)
         if updates.release is not None:
             self.news.setText(f"Version {updates.release.version} is out.")
             self.check.setText("See what is new")
@@ -206,12 +208,11 @@ class About(Page):
         self.check.setEnabled(False)
 
         def done(release) -> None:
-            self.check.setEnabled(True)
             self.refresh()
             if release is not None:
                 self._offer(release)
 
-        self.bridge.run(updates.check, done)
+        self.bridge.run(updates.check, done, ended=lambda: self.check.setEnabled(True))
 
     def _offer(self, release) -> None:
         from ...core.parts import updater
@@ -241,7 +242,9 @@ class About(Page):
         from ...core.parts import updater
         from ...core.tasks import Task
 
-        self.check.setEnabled(False)
+        # Kept by the window, because this page can be built again before the download ends.
+        self.window_.updating = True
+        self.refresh()
         self.window_.say(f"Downloading version {release.version}.")
 
         def ready(folder) -> None:
@@ -249,14 +252,13 @@ class About(Page):
             swap.hand_over(folder, self.engine.paths.profile)
             QApplication.quit()
 
-        def work():
-            try:
-                return updater.fetch(release, self.engine.paths.downloads, Task("Updating the app"))
-            finally:
-                self.bridge.notice.emit("", "")
+        def ended() -> None:
+            self.window_.updating = False
+            self.window_._refresh()
 
-        self.bridge.run(work, ready)
-        self.check.setEnabled(True)
+        self.bridge.run(
+            lambda: updater.fetch(release, self.engine.paths.downloads, Task("Updating the app")), ready, ended=ended
+        )
 
 
 create = About

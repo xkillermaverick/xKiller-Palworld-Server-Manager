@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayou
 
 from ..core.settings import LIMITS
 from .bridge import Bridge
-from .widgets import Line, Section, Switch, button
+from .widgets import Group, Line, Panel, Switch, button, label
 
 
 class NoWheel:
@@ -38,11 +38,11 @@ class Choice(NoWheel, QComboBox):
     pass
 
 
-class Form(Section):
-    """A section whose rows save themselves."""
+class Form(Group):
+    """A group whose rows save themselves."""
 
-    def __init__(self, bridge: Bridge, title: str = "", text: str = "", side: QWidget | None = None) -> None:
-        super().__init__(title, text, side)
+    def __init__(self, bridge: Bridge, title: str = "", text: str = "", *, plain: bool = False) -> None:
+        super().__init__(title, text, plain=plain)
         self.bridge = bridge
 
     def _set(self, target: Any, name: str, value: Any, after: Callable[[Any], None] | None) -> None:
@@ -170,8 +170,30 @@ class Form(Section):
         return item
 
 
-class FeatureForm(Form):
-    """An optional part of the app: a switch, and its choices while it is on."""
+class Fold(Panel):
+    """Something that can be on or off: its switch, and its choices only while it is on."""
+
+    def __init__(self, bridge: Bridge, title: str, text: str, on: bool, changed: Callable[[bool], None]) -> None:
+        super().__init__()
+        self.power = Switch(title, on)
+        self.power.setAccessibleDescription(text)
+        head = Line(title, text, self.power)
+        head.name.setProperty("role", "fold")
+        self.add(head)
+        self.inside = Form(bridge, plain=True)
+        self.inside.setVisible(on)
+        self.add(self.inside, joined=True)
+
+        def flip(now: bool) -> None:
+            changed(now)
+            self.inside.setVisible(now)
+            bridge.save_soon()
+
+        self.power.toggled.connect(flip)
+
+
+class FeatureForm(Fold):
+    """An optional part of the app."""
 
     def __init__(
         self, bridge: Bridge, feature_id: str, after: Callable[[bool], None] | None = None, title: str = ""
@@ -180,22 +202,24 @@ class FeatureForm(Form):
 
         feature = BY_ID[feature_id]
         features = bridge.engine.settings.features
-        self.power = Switch(title or feature.title, bool(features.get(feature_id)))
-        super().__init__(bridge, title or feature.title, feature.help, self.power)
-        self.outer.setContentsMargins(0, 0, 0, 0)
-        self.inside = Form(bridge)
-        self.inside.outer.setContentsMargins(0, 6, 0, 0)
-        self.add(self.inside)
-        self.inside.setVisible(self.power.isChecked())
 
         def flip(on: bool) -> None:
             features[feature_id] = on
-            self.inside.setVisible(on)
-            bridge.save_soon()
             if after is not None:
                 after(on)
 
-        self.power.toggled.connect(flip)
+        super().__init__(bridge, title or feature.title, feature.help, bool(features.get(feature_id)), flip)
+
+
+class Steps(Group):
+    """Things to do in order."""
+
+    def __init__(self, title: str, steps: Sequence[str]) -> None:
+        super().__init__(title)
+        for number, words in enumerate(steps, 1):
+            count = label(str(number), "reading", wrap=False)
+            count.setFixedWidth(22)
+            self.add_row(count, label(words), spacing=10, joined=False).setStretch(1, 1)
 
 
 class Lines(QWidget):

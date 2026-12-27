@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QCheckBox, QGridLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QGridLayout, QVBoxLayout, QWidget
 
 from ...core.events import Kind
-from ..forms import FeatureForm, Form
-from ..widgets import Line, Page, Section, Switch, button, label
+from ..forms import FeatureForm, Fold, Form
+from ..widgets import EDGE, Line, Page, Section, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -37,29 +37,36 @@ class Alerts(Page):
     def __init__(self, window: Window) -> None:
         super().__init__("Alerts")
         self.window_, self.engine, self.bridge = window, window.engine, window.bridge
-        form = FeatureForm(self.bridge, "notifications", title="Send alerts")
+        form = FeatureForm(self.bridge, "notifications", lambda on: self.ways.setVisible(on), "Send alerts")
         self.form = form.inside
         self.add(form)
         self._kinds()
+        self.ways = Section("Where they go", "Use as many as you like.")
+        self.ways.setVisible(form.power.isChecked())
+        self.places = QVBoxLayout()
+        self.places.setSpacing(10)
+        self.places.setContentsMargins(0, 6, 0, 0)
+        self.ways.outer.addLayout(self.places)
+        self.add(self.ways)
         for build in (self._discord, self._email, self._ntfy, self._webhook):
             build()
         self.finish()
 
     def _kinds(self) -> None:
         options = self.engine.settings.notifications
-        section = Section("Tell me when", "Players joining and leaving also need Player history, under Players.")
+        self.form.add(label("Tell me when", "name"))
         holder = QWidget()
         grid = QGridLayout(holder)
-        grid.setContentsMargins(0, 6, 0, 0)
-        grid.setVerticalSpacing(10)
+        grid.setContentsMargins(EDGE[0], 0, EDGE[2], 4)
+        grid.setVerticalSpacing(8)
         half = (len(KINDS) + 1) // 2
         for index, (kind, words) in enumerate(KINDS):
             box = QCheckBox(words)
             box.setChecked(kind in options.kinds)
             box.toggled.connect(lambda on, kind=kind: self._kind(kind, on))
             grid.addWidget(box, index % half, index // half)
-        section.add(holder)
-        self.form.add(section)
+        self.form.add(holder, joined=True)
+        self.form.add(label("Players joining and leaving also need Player history, under Players.", "soft"), joined=True)
 
     def _kind(self, kind: str, on: bool) -> None:
         options = self.engine.settings.notifications
@@ -68,21 +75,9 @@ class Alerts(Page):
 
     def _way(self, title: str, text: str, target) -> Form:
         """A place alerts can go: its switch, and its details while it is on."""
-        power = Switch(title, target.enabled)
-        section = Form(self.bridge, title, text, power)
-        section.outer.setContentsMargins(0, 18, 0, 0)
-        inside = Form(self.bridge)
-        inside.setVisible(target.enabled)
-
-        def flip(on: bool) -> None:
-            target.enabled = on
-            inside.setVisible(on)
-            self.bridge.save_soon()
-
-        power.toggled.connect(flip)
-        section.add(inside)
-        self.form.add(section)
-        return inside
+        fold = Fold(self.bridge, title, text, target.enabled, lambda on: setattr(target, "enabled", on))
+        self.places.addWidget(fold)
+        return fold.inside
 
     def _test(self, inside: Form, name: str) -> None:
         from ...core.parts import notify
@@ -156,7 +151,7 @@ class Alerts(Page):
         inside.secret("Address", "", "webhook_url", "https://example.com/alerts")
         self._test(inside, "webhook")
         self.problem = label("", "bad")
-        self.form.add(self.problem)
+        self.places.addWidget(self.problem)
 
     def refresh(self) -> None:
         runtime = self.engine.features.get("notifications")

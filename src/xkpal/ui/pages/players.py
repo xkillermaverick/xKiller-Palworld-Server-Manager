@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 from ...core import text
 from ...core.engine import Link
 from ..forms import Choice, FeatureForm
-from ..widgets import Ask, Page, Table, Tabs, button, label, row
+from ..widgets import Ask, Page, Picked, Table, Tabs, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -52,18 +52,18 @@ class Players(Page):
                 ("Player ID", lambda p: p.user_id, None),
             ],
             "",
-            height=360,
+            icon="users",
+            height=440,
             name="Players online",
         )
         pane.column.addWidget(self.online)
-        self.actions = [
+        actions = [
             button("Kick", self._kick),
             button("Ban", self._ban, "danger"),
             button("Invite", self._invite_online),
             button("Copy ID", lambda: self._copy(self.online.current.user_id)),
         ]
-        pane.column.addLayout(row(*self.actions, 1))
-        self.online.picked.connect(self._picked)
+        pane.column.addWidget(Picked(self.online, "Choose a player to kick, ban or invite them.", *actions))
 
     def _invited(self, pane: Pane) -> None:
         form = FeatureForm(self.bridge, "guests", lambda _on: self.refresh())
@@ -71,13 +71,20 @@ class Players(Page):
         self.guests = Table(
             [("Name", lambda g: g[1] or "No name", None), ("Player ID", lambda g: g[0], None)],
             "Nobody is invited yet, so everyone would be removed. Invite people from Playing now, or add an ID.",
+            icon="users",
             height=280,
             name="Invited players",
         )
         form.inside.add(self.guests)
-        self.uninvite = button("Remove", self._uninvite)
-        self.guests.picked.connect(lambda: self.uninvite.setEnabled(self.guests.current is not None))
-        form.inside.add_row(button("Add by ID", self._invite_id), self.uninvite, 1)
+        form.inside.add(
+            Picked(
+                self.guests,
+                "Choose a player to take them off the list.",
+                button("Remove", self._uninvite),
+                always=[button("Add by ID", self._invite_id)],
+            ),
+            joined=True,
+        )
         form.inside.text("Message", "Shown to anyone who is removed.", guests, "message", wide=True, limit=200)
         pane.column.addWidget(form)
 
@@ -88,13 +95,13 @@ class Players(Page):
                 ("Ends", lambda b: text.when(b[1]) if b[1] else "When you remove it", None),
             ],
             "Nobody is banned.",
+            icon="users",
             name="Banned players",
         )
         pane.column.addWidget(self.bans)
         self.unban = button("Remove ban", self._unban)
-        self.bans.picked.connect(lambda: self.unban.setEnabled(self.bans.current is not None))
         self.ban_id = button("Ban by ID", lambda: self._ask_ban("", ""), "danger")
-        pane.column.addLayout(row(self.ban_id, self.unban, 1))
+        pane.column.addWidget(Picked(self.bans, "Choose a ban to remove it.", self.unban, always=[self.ban_id]))
         pane.column.addWidget(label("Bans with an end are lifted while the app is open and the server is running.", "soft"))
 
     def _history(self, pane: Pane) -> None:
@@ -109,17 +116,17 @@ class Players(Page):
                 ("Player ID", lambda v: v.user_id, None),
             ],
             "Nobody has played since this was turned on.",
+            icon="users",
             height=420,
             name="Player history",
         )
         form.inside.add(self.past)
-        self.past_actions = [
+        actions = [
             button("Invite", lambda: self._invite(self.past.current.user_id, self.past.current.name)),
             button("Ban", lambda: self._ask_ban(self.past.current.user_id, self.past.current.name), "danger"),
             button("Copy ID", lambda: self._copy(self.past.current.user_id)),
         ]
-        form.inside.add_row(*self.past_actions, 1)
-        self.past.picked.connect(lambda: [item.setEnabled(self.past.current is not None) for item in self.past_actions])
+        form.inside.add(Picked(self.past, "Choose a player to invite or ban them.", *actions), joined=True)
         pane.column.addWidget(form)
 
     # Showing
@@ -147,26 +154,18 @@ class Players(Page):
                     self.online.empty.setText("The server is not answering yet.")
                 else:
                     self.online.empty.setText("The server is not running.")
-                self._picked()
             case 1:
                 self.guests.fill(sorted(self.engine.settings.guests.allowed.items(), key=lambda item: item[1].lower()))
-                self.uninvite.setEnabled(self.guests.current is not None)
             case 2:
                 ends = self.engine.settings.timed_bans
                 known = [line.split(",")[0].strip() for line in self.engine.banned()]
                 self.bans.fill([(user_id, ends.get(user_id, 0.0)) for user_id in dict.fromkeys([*known, *ends])])
                 ready = now.link is Link.READY
                 self.ban_id.setEnabled(ready)
-                self.unban.setEnabled(ready and self.bans.current is not None)
+                self.unban.setEnabled(ready)
             case 3:
                 runtime = self.engine.features.get("player_log")
                 self.past.fill(sorted(runtime.visitors.values(), key=lambda v: -v.last_seen) if runtime else [])
-                for item in self.past_actions:
-                    item.setEnabled(self.past.current is not None)
-
-    def _picked(self) -> None:
-        for item in self.actions:
-            item.setEnabled(self.online.current is not None)
 
     # Doing
 

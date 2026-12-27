@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QMenu
 from ...core import addresses, firewall
 from ...core.layout import WINDOWS, ServerLayout
 from ..forms import Form
-from ..widgets import Ask, Line, Page, Section, button, label
+from ..widgets import Ask, Group, Line, Page, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -30,7 +30,7 @@ class Server(Page):
         place = Form(self.bridge, "Server")
         self.folder = place.folder("Folder", "", options.folder, self._use)
         self.build = label("", "soft")
-        place.add(self.build)
+        place.add(self.build, joined=True)
         files = button("Open a settings file")
         self.files = QMenu(files)
         self.files.aboutToShow.connect(self._fill_files)
@@ -43,7 +43,7 @@ class Server(Page):
         )
         self.add(place)
 
-        join = Section("How players join")
+        join = Group("How players join")
         self.home = label("")
         join.add(Line("In your home", "", self.home))
         self.away = button("Look it up", self._look)

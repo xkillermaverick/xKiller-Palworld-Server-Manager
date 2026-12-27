@@ -29,10 +29,11 @@ class Console(Page):
         self.log.setObjectName("log")
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(3000)
-        self.log.setMinimumHeight(430)
+        self.log.setMinimumHeight(260)
         self.log.setAccessibleName("Server log")
         self.log.setPlaceholderText("What the server prints appears here while it runs.")
-        self.add(self.log)
+        # Takes all the room the window has.
+        self.body.addWidget(self.log, 1)
 
         typed = Section("Commands")
         self.line = QLineEdit()
@@ -50,7 +51,6 @@ class Console(Page):
         self.help = label("", "soft")
         typed.add(self.help)
         self.add(typed)
-        self.finish()
         self._tail = LogTail()
         self._timer = QTimer(self, interval=1000)
         self._timer.timeout.connect(self._read)

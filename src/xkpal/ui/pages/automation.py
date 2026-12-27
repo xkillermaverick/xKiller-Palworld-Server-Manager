@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QTimeEdit, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QTimeEdit, QVBoxLayout, QWidget
 
 from ...core import presets, text
 from ...core.settings import WEEKDAYS
@@ -86,13 +86,17 @@ class Automation(Page):
         if self.engine.distant:
             builders = (self._messages,)
             self.add(label("Backups, restarts and updates have to be set up on the computer that runs the server.", "soft"))
+        # Close together, so what is off reads as one short list.
+        self.parts = QVBoxLayout()
+        self.parts.setSpacing(10)
+        self.body.addLayout(self.parts)
         for build in builders:
             build()
         self.finish()
 
     def _form(self, feature_id: str) -> Form:
         form = FeatureForm(self.bridge, feature_id)
-        self.add(form)
+        self.parts.addWidget(form)
         return form.inside
 
     def _crash(self) -> None:
@@ -191,7 +195,7 @@ class Automation(Page):
         form.number("Check every", "", options, "check_hours", "hours")
         form.number("Warn players", "", options, "warn_minutes", "minutes before", zero="No warning")
         self.build = label("", "soft")
-        form.add_row(self.build, button("Check now", self._check))
+        form.add_row(self.build, button("Check now", self._check), joined=False)
 
     def _check(self) -> None:
         updates = self.engine.features.get("server_updates")

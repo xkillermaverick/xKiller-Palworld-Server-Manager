@@ -4,13 +4,34 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QLineEdit
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 
 from ..forms import FeatureForm
-from ..widgets import Ask, Page, Section, button, label, row, set_role
+from ..widgets import EDGE, Ask, Group, Icon, Page, Panel, Section, button, label, row, set_role
 
 if TYPE_CHECKING:
     from ..window import Window
+
+
+CAN = (
+    "See the server's name, version, and whether it is running",
+    "See how many people are playing",
+    "Start, stop, restart, save, update and back up the server",
+    "Send players a message",
+)
+NEVER = ("Your admin password", "Players' addresses", "Folder names on this computer", "The settings file")
+
+
+def listed(title: str, icon: str, shade: str, items: tuple[str, ...]) -> QVBoxLayout:
+    column = QVBoxLayout()
+    column.setSpacing(9)
+    column.addWidget(label(title, "name"))
+    for words in items:
+        line = row(Icon(icon, shade, 17), label(words), spacing=10)
+        line.setStretch(1, 1)
+        column.addLayout(line)
+    column.addStretch(1)
+    return column
 
 
 class Remote(Page):
@@ -23,7 +44,7 @@ class Remote(Page):
         self.window_, self.engine, self.bridge = window, window.engine, window.bridge
         self.options = self.engine.settings.remote
 
-        self.enter = Section(
+        self.enter = Group(
             "Connect with a product key", "Get a key from your account on the website. One key is for one computer."
         )
         self.ended = label("", "warn")
@@ -36,7 +57,7 @@ class Remote(Page):
         self.key.returnPressed.connect(self._activate)
         self.go = button("Connect", self._activate, "primary")
         self.go.setEnabled(False)
-        self.enter.outer.addLayout(row(self.key, self.go))
+        self.enter.add_row(self.key, self.go, joined=False)
         self.add(self.enter)
 
         self.form = FeatureForm(self.bridge, "remote", lambda _on: self.refresh())
@@ -53,16 +74,16 @@ class Remote(Page):
         self.add(self.form)
 
         self.about = Section("What the website can see and do")
-        self.about.outer.setSpacing(8)
-        self.about.add(
-            label("It sees the server's name, whether it is running, its version, and how many people are playing.")
-        )
-        self.about.add(
-            label(
-                "It can start, stop, restart, save, update and back up the server, and send players a message. Nothing else."
-            )
-        )
-        self.about.add(label("It never gets your admin password, players' addresses, folder names or settings file."))
+        lists = Panel()
+        holder = QWidget()
+        across = QHBoxLayout(holder)
+        across.setSpacing(36)
+        across.addLayout(listed("It can", "check", "good", CAN), 3)
+        across.addLayout(listed("It never gets", "lock", "soft", NEVER), 2)
+        across.setContentsMargins(EDGE[0], EDGE[1] + 2, EDGE[2], EDGE[3] + 4)
+        lists.add(holder)
+        self.about.outer.addSpacing(6)
+        self.about.add(lists)
         self.add(self.about)
         self.leave = Section("Disconnect", "Takes the key off this computer, so it can be used on another one.")
         self.leave.add_row(button("Disconnect", self._leave, "danger"), 1)

@@ -47,6 +47,8 @@ from PySide6.QtWidgets import (
 from . import theme
 
 Index = QModelIndex | QPersistentModelIndex
+# Room around each row of a panel: left, top, right, bottom.
+EDGE = (18, 11, 18, 11)
 
 
 def label(text: str = "", role: str = "", *, wrap: bool = True) -> QLabel:
@@ -179,13 +181,73 @@ class Line(QWidget):
             outer.addLayout(words, 1)
             if control is not None:
                 outer.addWidget(control, 0, Qt.AlignmentFlag.AlignVCenter)
-        outer.setContentsMargins(0, 7, 0, 7)
+        outer.setContentsMargins(*EDGE)
         if control is not None:
             self.name.setBuddy(control)
             if not control.accessibleName():
                 control.setAccessibleName(title)
             if text:
                 control.setAccessibleDescription(text)
+
+
+class Icon(QLabel):
+    """A small drawing that follows the theme. Screen readers skip it, because the words beside it say the same."""
+
+    def __init__(self, name: str, shade: str = "soft", size: int = 20) -> None:
+        super().__init__()
+        self._name, self._shade, self._size = name, shade, size
+        self.setFixedSize(size, size)
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        QPainter(self).drawPixmap(0, 0, theme.icon(self._name, self._shade, self._size, self.devicePixelRatioF()))
+
+
+class Panel(QWidget):
+    """Rows that belong together, with a thin line between them. A plain one sits inside another panel."""
+
+    def __init__(self, *, plain: bool = False) -> None:
+        super().__init__()
+        self._plain = plain
+        self._column = QVBoxLayout(self)
+        self._column.setContentsMargins(0, 0, 0, 0) if plain else self._column.setContentsMargins(0, 3, 0, 3)
+        self._column.setSpacing(0)
+        self._joined: set[QWidget] = set()
+
+    def add(self, item: QWidget, *, joined: bool = False) -> QWidget:
+        """``joined`` leaves out the line above, for something that belongs to the row before it."""
+        if isinstance(item, QLabel):
+            item.setContentsMargins(EDGE[0], 0 if joined else EDGE[1], EDGE[2], EDGE[3])
+        elif isinstance(item, (Table, Picked)):
+            item.layout().setContentsMargins(EDGE[0], 0 if joined else EDGE[1], EDGE[2], EDGE[3])
+        if joined:
+            self._joined.add(item)
+        self._column.addWidget(item)
+        return item
+
+    def add_row(self, *items: QWidget | int, spacing: int = 8, joined: bool = True) -> QHBoxLayout:
+        holder = QWidget()
+        layout = row(*items, spacing=spacing)
+        layout.setContentsMargins(EDGE[0], 1 if joined else EDGE[1], EDGE[2], EDGE[3] + 2)
+        holder.setLayout(layout)
+        self.add(holder, joined=joined)
+        return layout
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        if not self._plain:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(theme.color("panel"))
+            painter.drawRoundedRect(QRectF(self.rect()), 6, 6)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setPen(QPen(theme.color("raised"), 1))
+        shown = [
+            item for index in range(self._column.count()) if not (item := self._column.itemAt(index).widget()).isHidden()
+        ]
+        # Inside another panel the first row also needs a line, to part it from the switch above.
+        for item in shown[0 if self._plain else 1 :]:
+            if item not in self._joined and item.height():
+                painter.drawLine(EDGE[0], item.y(), self.width() - EDGE[2], item.y())
 
 
 class Section(QWidget):
@@ -215,6 +277,23 @@ class Section(QWidget):
         layout.setContentsMargins(0, 6, 0, 6)
         self.outer.addLayout(layout)
         return layout
+
+
+class Group(Section):
+    """A heading with its rows in a panel."""
+
+    def __init__(self, title: str = "", text: str = "", side: QWidget | None = None, *, plain: bool = False) -> None:
+        super().__init__(title, text, side)
+        self.panel = Panel(plain=plain)
+        if title or text:
+            self.outer.addSpacing(6)
+        self.outer.addWidget(self.panel)
+
+    def add(self, item: QWidget, *, joined: bool = False) -> QWidget:
+        return self.panel.add(item, joined=joined)
+
+    def add_row(self, *items: QWidget | int, spacing: int = 8, joined: bool = True) -> QHBoxLayout:
+        return self.panel.add_row(*items, spacing=spacing, joined=joined)
 
 
 class Banner(QWidget):
@@ -335,6 +414,9 @@ class SaveBar(QWidget):
         return False
 
 
+ICON = Qt.ItemDataRole.UserRole + 1
+
+
 class NavDelegate(QStyledItemDelegate):
     """Draws the selected page as a blade: square at the left, slanted at the right."""
 
@@ -365,7 +447,13 @@ class NavDelegate(QStyledItemDelegate):
         font.setWeight(font.Weight.DemiBold if chosen else font.Weight.Medium)
         painter.setFont(font)
         painter.setPen(theme.color("on_ice" if chosen else "text"))
-        painter.drawText(box.adjusted(22, 0, -slant, 0), Qt.AlignmentFlag.AlignVCenter, str(text))
+        start = 22
+        if name := index.data(ICON):
+            size = 19
+            picture = theme.icon(name, "on_ice" if chosen else "soft", size, painter.device().devicePixelRatioF())
+            painter.drawPixmap(QPointF(box.left() + 19, box.center().y() - size / 2), picture)
+            start = 50
+        painter.drawText(box.adjusted(start, 0, -slant, 0), Qt.AlignmentFlag.AlignVCenter, str(text))
         painter.restore()
 
     def sizeHint(self, _option: QStyleOptionViewItem, index: Index) -> QSize:
@@ -395,13 +483,15 @@ class Nav(QListWidget):
         self.setAccessibleName("Pages")
         self.currentItemChanged.connect(self._changed)
 
-    def fill(self, entries: Sequence[tuple[str, str] | None], current: str) -> None:
+    def fill(self, entries: Sequence[tuple[str, ...] | None], current: str) -> None:
+        """Each entry is its id, its name and, if it has one, its icon."""
         self.blockSignals(True)
         self.clear()
         for entry in entries:
             item = QListWidgetItem(entry[1] if entry else "")
             if entry:
                 item.setData(Qt.ItemDataRole.UserRole, entry[0])
+                item.setData(ICON, entry[2] if len(entry) > 2 else None)
             else:
                 item.setFlags(Qt.ItemFlag.NoItemFlags)
             self.addItem(item)
@@ -540,12 +630,14 @@ class Rows(QAbstractTableModel):
 
 
 class Table(QWidget):
-    """A sortable list with a message in its place when it is empty."""
+    """A sortable list, as tall as its rows until it reaches ``height``. Empty, it says what to do instead."""
 
     picked = Signal()
+    ROW = 40
 
-    def __init__(self, columns: Sequence[Column], empty: str, *, height: int = 320, name: str = "") -> None:
+    def __init__(self, columns: Sequence[Column], empty: str, *, icon: str, height: int = 320, name: str = "") -> None:
         super().__init__()
+        self._most = height
         self.model = Rows(columns, self)
         self.sorted = QSortFilterProxyModel(self)
         self.sorted.setSourceModel(self.model)
@@ -565,14 +657,13 @@ class Table(QWidget):
         self.view.setTabKeyNavigation(False)
         self.view.setWordWrap(False)
         self.view.verticalHeader().hide()
-        self.view.verticalHeader().setDefaultSectionSize(40)
+        self.view.verticalHeader().setDefaultSectionSize(self.ROW)
         header = self.view.horizontalHeader()
         header.setHighlightSections(False)
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.view.setMinimumHeight(height)
-        self.view.setMaximumHeight(height)
-        self.empty = label(empty, "soft")
+        self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.empty = Empty(icon, empty)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.view)
@@ -583,6 +674,9 @@ class Table(QWidget):
     def fill(self, items: Sequence[Any]) -> None:
         kept = self.current
         self.model.replace(items)
+        self.view.setFixedHeight(
+            min(self._most, self.view.horizontalHeader().sizeHint().height() + self.ROW * len(items) + 2)
+        )
         self.view.setVisible(bool(items))
         self.empty.setVisible(not items)
         if kept is not None and self.current is None:
@@ -598,6 +692,58 @@ class Table(QWidget):
     def current(self) -> Any | None:
         rows = self.view.selectionModel().selectedRows()
         return self.model.items[self.sorted.mapToSource(rows[0]).row()] if rows else None
+
+
+class Empty(QWidget):
+    """Stands where a list would be, and says why there is nothing in it yet."""
+
+    def __init__(self, icon: str, text: str) -> None:
+        super().__init__()
+        column = QVBoxLayout(self)
+        column.setContentsMargins(24, 30, 24, 32)
+        column.setSpacing(10)
+        column.addWidget(Icon(icon, size=30), 0, Qt.AlignmentFlag.AlignHCenter)
+        self._words = label(text, "soft")
+        self._words.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        column.addWidget(self._words)
+
+    def setText(self, text: str) -> None:
+        self._words.setText(text)
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(theme.color("panel"))
+        painter.drawRoundedRect(QRectF(self.rect()), 6, 6)
+
+
+class Picked(QWidget):
+    """The buttons for the chosen row of a list. Until one is chosen, a sentence says what choosing one does."""
+
+    def __init__(self, table: Table, hint: str, *items: QWidget, always: Sequence[QWidget] = ()) -> None:
+        super().__init__()
+        self._table, self._items = table, items
+        layout = row(*items, spacing=8)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.setLayout(layout)
+        self._hint = label(hint, "soft", wrap=False)
+        layout.addWidget(self._hint)
+        layout.addStretch(1)
+        for item in always:
+            layout.addWidget(item)
+        # The height stays the same, so nothing under it jumps.
+        self.setMinimumHeight(36)
+        self._always = bool(always)
+        table.picked.connect(self.refresh)
+        self.refresh()
+
+    def refresh(self) -> None:
+        chosen, some = self._table.current is not None, bool(self._table.model.items)
+        for item in self._items:
+            item.setVisible(chosen)
+        self._hint.setVisible(some and not chosen)
+        self.setVisible(some or self._always)
 
 
 class Search(QLineEdit):

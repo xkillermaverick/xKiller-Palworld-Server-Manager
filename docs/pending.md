@@ -1,5 +1,12 @@
 # Still to do
 
+## Where the work stopped
+
+- The new look is in: icons in the menu, settings grouped in panels, and empty lists that say what to do next.
+- It was looked at in the dark theme. The light theme and the pop-up windows still need a look, and the two pictures in the README show the old look.
+- Version 2.0.0 is on `main` but has not been published as a GitHub release.
+- The automatic checks on macOS had not finished when this was written.
+
 ## Needs the real thing
 
 - Remote control has been tested against a stand-in website only. The real one is not online yet.

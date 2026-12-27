@@ -11,7 +11,7 @@ from ...core import migrate
 from ...core.features import BY_ID
 from ...core.layout import CAN_HOST, ServerLayout, find_installed_servers
 from ...core.paths import program_folder
-from ..widgets import Banner, Page, Section, button, label
+from ..widgets import Banner, Group, Page, Section, button, label
 from .distant import CONNECT_HELP, Connect
 
 if TYPE_CHECKING:
@@ -55,9 +55,8 @@ class Setup(Page):
             self.extras[feature_id] = box
             extras.add(box)
 
-        self.found = Section("Use a server on this computer")
+        self.found = Group("Use a server on this computer")
         self.places = self.found.add(label("Looking for servers.", "soft"))
-        self.found.add_row(button("Choose a folder", self._choose), 1)
         self.add(self.found)
 
         fresh = Section(
@@ -72,12 +71,13 @@ class Setup(Page):
     def _show_found(self, folders: list[Path]) -> None:
         self.places.setText("" if folders else "None was found in your Steam libraries.")
         self.places.setVisible(not folders)
-        for index, folder in enumerate(folders):
+        for folder in folders:
             words = label(str(folder))
-            line = self.found.add_row(words, button("Use this server", lambda folder=folder: self._use(folder), "primary"))
+            line = self.found.add_row(
+                words, button("Use this server", lambda folder=folder: self._use(folder), "primary"), joined=False
+            )
             line.setStretch(0, 1)
-            self.found.outer.removeItem(line)
-            self.found.outer.insertLayout(1 + index, line)
+        self.found.add_row(button("Choose a folder", self._choose), 1, joined=False)
 
     def _choose(self) -> None:
         folder = QFileDialog.getExistingDirectory(self.window_, f"Choose the folder with {PROGRAM} in it")

@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QFileDialog
 
 from ...core import addons, backup, saves, text
 from ..forms import Form
-from ..widgets import Ask, Page, Section, Table, button, label
+from ..widgets import Ask, Page, Picked, Section, Table, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -34,19 +34,24 @@ class Backups(Page):
                 ("Why", lambda b: b.label, lambda b: b.label),
                 ("Size", lambda b: text.size(b.size), lambda b: b.size),
             ],
-            "No backups yet.",
-            height=320,
+            "No backups yet. Make one now, or turn on scheduled backups under Automation.",
+            icon="archive",
+            height=360,
             name="Backups",
         )
         kept.add(self.table)
-        self.actions = [
-            button("Restore", self._restore, "primary"),
-            button("Check", self._check),
-            button("Delete", self._delete, "danger"),
-        ]
-        self.folder = button("Open folder", lambda: self._open(engine.backup_folder))
-        kept.add_row(*self.actions, 1, self.folder)
-        self.table.picked.connect(self._picked)
+        self.back = button("Restore", self._restore, "primary")
+        kept.outer.addSpacing(6)
+        kept.add(
+            Picked(
+                self.table,
+                "Choose a backup to restore, check or delete it.",
+                self.back,
+                button("Check", self._check),
+                button("Delete", self._delete, "danger"),
+                always=[button("Open folder", lambda: self._open(engine.backup_folder))],
+            )
+        )
         self.add(kept)
 
         places = Form(self.bridge, "Where backups go")
@@ -77,13 +82,22 @@ class Backups(Page):
                 ("Last saved", lambda w: text.when(w.saved_at), lambda w: w.saved_at),
             ],
             "No worlds yet. The server makes one the first time it runs.",
-            height=200,
+            icon="globe",
+            height=240,
             name="Worlds",
         )
         worlds.add(self.worlds)
         self.load = button("Use this world", self._load)
-        self.show_world = button("Open its folder", lambda: self._open(self.worlds.current.folder))
-        worlds.add_row(self.load, self.show_world, 1, button("Add a world", self._add))
+        worlds.outer.addSpacing(6)
+        worlds.add(
+            Picked(
+                self.worlds,
+                "Choose a world to use it or open its folder.",
+                self.load,
+                button("Open its folder", lambda: self._open(self.worlds.current.folder)),
+                always=[button("Add a world", self._add)],
+            )
+        )
         self.worlds.picked.connect(self._picked)
         self.add(worlds)
 
@@ -115,7 +129,7 @@ class Backups(Page):
         if now.running and not ready:
             self.edit.setText("Install PalworldSaveTools")
         self.edit.setEnabled(idle and engine.layout is not None)
-        self.forget.setVisible(bool(engine.settings.backup.copy_to))
+        self.forget.parentWidget().setVisible(bool(engine.settings.backup.copy_to))
         self._picked()
         state = (engine.backup_folder, engine.layout, idle, tuple(engine.history.recent(1)))
         if state != self._seen and not self._listing:
@@ -140,10 +154,8 @@ class Backups(Page):
 
     def _picked(self) -> None:
         idle = self.window_.latest.task is None
-        for item in self.actions:
-            item.setEnabled(self.table.current is not None and (idle or item is not self.actions[0]))
+        self.back.setEnabled(idle)
         world = self.worlds.current
-        self.show_world.setEnabled(world is not None)
         self.load.setEnabled(world is not None and not world.active and idle)
 
     def _open(self, folder: Path) -> None:

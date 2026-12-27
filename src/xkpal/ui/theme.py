@@ -7,9 +7,11 @@ sword for anything selected, and blood red only for the crest and destructive ac
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
+from functools import lru_cache
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
+from PySide6.QtCore import QByteArray, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPalette, QPixmap
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
 from ..core.paths import asset
@@ -23,6 +25,7 @@ class Palette:
     dark: bool
     window: str
     side: str
+    panel: str
     field: str
     raised: str
     line: str
@@ -43,6 +46,7 @@ DARK = Palette(
     dark=True,
     window="#0F2B3D",
     side="#0A2030",
+    panel="#133348",
     field="#1A3B50",
     raised="#24495F",
     line="#5F7F93",
@@ -63,6 +67,7 @@ LIGHT = Palette(
     dark=False,
     window="#EEF3F6",
     side="#DBE5EB",
+    panel="#F8FAFC",
     field="#FFFFFF",
     raised="#CFDCE4",
     line="#7C95A4",
@@ -97,6 +102,7 @@ QToolTip { background: %(raised)s; color: %(text)s; border: 1px solid %(line)s; 
 QLabel { background: transparent; }
 QLabel[role="title"] { font-family: "Barlow Condensed"; font-size: 32px; font-weight: 600; }
 QLabel[role="section"] { font-family: "Barlow Condensed"; font-size: 23px; font-weight: 600; }
+QLabel[role="fold"] { font-family: "Barlow Condensed"; font-size: 21px; font-weight: 600; }
 QLabel[role="reading"] { font-family: "Barlow Condensed"; font-size: 26px; font-weight: 500; }
 QLabel[role="name"] { font-weight: 600; }
 QLabel[role="changed"] { font-weight: 600; color: %(ice)s; }
@@ -128,8 +134,10 @@ QPushButton::menu-indicator { width: 0; }
 
 QLineEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QComboBox, QTimeEdit {
   background: %(field)s; border: 1px solid %(line)s; border-radius: 5px; padding: 6px 9px;
-  selection-background-color: %(ice)s; selection-color: %(on_ice)s; min-height: 20px;
+  selection-background-color: %(ice)s; selection-color: %(on_ice)s;
 }
+/* Not for the tall boxes: a height here wins over the one a page asks for. */
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QTimeEdit { min-height: 20px; }
 QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QTimeEdit:focus {
   border: 1px solid %(ice)s;
 }
@@ -208,6 +216,24 @@ def color(name: str, alpha: int = 255) -> QColor:
     value = QColor(getattr(current, name))
     value.setAlpha(alpha)
     return value
+
+
+@lru_cache(maxsize=64)
+def _drawn(name: str, shade: str, pixels: int) -> QPixmap:
+    drawing = asset("icons", f"{name}.svg").read_bytes().replace(b"currentColor", shade.encode())
+    picture = QPixmap(pixels, pixels)
+    picture.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(picture)
+    QSvgRenderer(QByteArray(drawing)).render(painter, QRectF(0, 0, pixels, pixels))
+    painter.end()
+    return picture
+
+
+def icon(name: str, shade: str, size: int, ratio: float = 1.0) -> QPixmap:
+    """A Lucide icon in one of the palette's colors, sharp at any screen size."""
+    picture = QPixmap(_drawn(name, getattr(current, shade), round(size * ratio)))
+    picture.setDevicePixelRatio(ratio)
+    return picture
 
 
 def _contrast(first: QColor, second: QColor) -> float:

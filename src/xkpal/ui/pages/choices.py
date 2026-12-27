@@ -15,7 +15,7 @@ from ...core import autostart, report
 from ...core.layout import SYSTEM
 from ...core.paths import AppPaths, clean_profile, is_frozen, profiles
 from ..forms import FeatureForm, Form
-from ..widgets import Ask, Line, Page, Section, Switch, button, label
+from ..widgets import Ask, Group, Line, Page, Section, Switch, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -60,13 +60,15 @@ class Choices(Page):
         self.add(behave)
         self.add(FeatureForm(self.bridge, "app_updates"))
 
-        others = Section("More servers", "Each extra server opens in its own window, with its own settings.")
+        others = Group("More servers", "Each extra server opens in its own window, with its own settings.")
         here = self.engine.paths.profile
         names = [name for name in ["", *profiles()] if name != here]
         for name in names:
-            line = others.add_row(label(name or "The first server"), button("Open", lambda name=name: self._open(name)))
+            line = others.add_row(
+                label(name or "The first server"), button("Open", lambda name=name: self._open(name)), joined=False
+            )
             line.setStretch(0, 1)
-        others.add_row(button("Add a server", self._add), 1)
+        others.add_row(button("Add a server", self._add), 1, joined=False)
         self.add(others)
 
         care = Section("Help", "The report leaves out passwords, addresses and player IDs, so it is safe to share.")
