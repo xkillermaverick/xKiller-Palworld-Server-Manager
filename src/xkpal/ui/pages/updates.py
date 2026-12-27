@@ -74,6 +74,9 @@ class Updates(Page):
             }
             for wgtItem in self.dicAddons.values():
                 pnlAll.add(wgtItem)
+            self.wgtMods = Row("Mods", "puzzle", "pink")
+            pnlAll.add(self.wgtMods)
+            self.objBridge.sigMods.connect(self._show_mods)
         self.wgtApp = Row(APP_NAME, "house", "blue")
         self.wgtPython = Row("Python", "square-terminal", "yellow")
         self.wgtPieces = Row("Packages", "package", "purple")
@@ -136,6 +139,7 @@ class Updates(Page):
         if not self.objEngine.distant:
             self._show_server()
             self._show_addons()
+            self._show_mods()
         self._show_app()
         self._show_python()
         self._show_pieces()
@@ -181,6 +185,23 @@ class Updates(Page):
                 wgtItem.show_for(f"Version {strHave}. The server did not run with {strFailed}, so it stays on this one.")
             else:
                 wgtItem.show_for(f"Version {strHave}. {self._checked(objUpdates)}")
+
+    def _show_mods(self) -> None:
+        """Shows how many mods came from a website and which of them have a newer version."""
+        objStore = self.objEngine.objFeatures.get("mod_store")
+        intKept = len(objStore.kept()) if objStore is not None else 0
+        self.wgtMods.setVisible(bool(intKept))
+        if objStore is None or not intKept:
+            return
+        strHave = f"{text.count(intKept, 'mod')} from a website."
+        lstNewer = objStore.newer()
+        if lstNewer:
+            strNew = ", ".join(f"{objKept.strName} {objFile.strVersion}".strip() for objKept, objFile in lstNewer)
+            self.wgtMods.show_for(f"{strHave} New: {strNew}.", "See them", lambda: self.frmWindow.open("mods:Installed"))
+        elif objStore.dblCheckedAt and not objStore.strProblem:
+            self.wgtMods.show_for(f"{strHave} Nothing newer. Checked {text.when(objStore.dblCheckedAt)}.")
+        else:
+            self.wgtMods.show_for(f"{strHave} {objStore.strProblem or 'Not checked yet.'}")
 
     def _show_app(self) -> None:
         """Shows the version of this app."""
@@ -250,7 +271,7 @@ class Updates(Page):
         """Looks for new versions of everything that is turned on."""
         dicChecks = {
             strId: getattr(objRuntime, "check_now", None) or objRuntime.check
-            for strId in ("server_updates", "addon_updates", "app_updates", "piece_updates")
+            for strId in ("server_updates", "addon_updates", "mod_store", "app_updates", "piece_updates")
             if (objRuntime := self.objEngine.objFeatures.get(strId)) is not None
         }
         if not dicChecks:

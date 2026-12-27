@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
 import pytest
 
-from conftest import Bench, Pair, until
+from conftest import Bench, Pair, spin, until, words
 from xkpal.core.linked import neighbours, turns
 from xkpal.core.linked.code import read_code
 from xkpal.core.linked.copying import Difference
@@ -94,26 +93,6 @@ class Fleet:
         return "Done"
 
 
-def spin(fncReady: Callable[[], object]) -> None:
-    """Waits while the window goes on working."""
-    from PySide6.QtWidgets import QApplication
-
-    def look() -> bool:
-        """Lets the window work, then looks."""
-        QApplication.processEvents()
-        return bool(fncReady())
-
-    until(look)
-
-
-def words(wgtInside: Any) -> str:
-    """Every text that can be read in a part of the page."""
-    from PySide6.QtWidgets import QAbstractButton, QLabel
-
-    lstAll = [*wgtInside.findChildren(QLabel), *wgtInside.findChildren(QAbstractButton)]
-    return "\n".join(wgtOne.text() for wgtOne in lstAll if wgtOne.isVisibleTo(wgtInside))
-
-
 @pytest.fixture
 def fleet(bench: Bench, window: Any, monkeypatch: pytest.MonkeyPatch) -> Fleet:
     """The page over made-up servers."""
@@ -122,16 +101,6 @@ def fleet(bench: Bench, window: Any, monkeypatch: pytest.MonkeyPatch) -> Fleet:
     monkeypatch.setattr(bench.objEngine.objFeatures, "get", lambda strId: objFleet if strId == "servers" else fncGet(strId))
     window.open("servers")
     return objFleet
-
-
-@pytest.fixture
-def answers(monkeypatch: pytest.MonkeyPatch) -> list[Callable[[Any], bool]]:
-    """Answers questions the way a person would: each entry deals with one of them."""
-    from xkpal.ui.widgets import Ask
-
-    lstAnswers: list[Callable[[Any], bool]] = []
-    monkeypatch.setattr(Ask, "exec", lambda objDialog: int(lstAnswers.pop(0)(objDialog)))
-    return lstAnswers
 
 
 def test_while_it_is_off(bench: Bench, window: Any, monkeypatch: pytest.MonkeyPatch) -> None:

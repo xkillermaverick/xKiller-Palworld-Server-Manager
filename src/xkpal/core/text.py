@@ -33,6 +33,14 @@ def count(intValue: int, strOne: str, strMany: str | None = None) -> str:
     return f"{intValue:,} {strOne if intValue == 1 else strMany or strOne + 's'}"
 
 
+def short(intValue: int) -> str:
+    """A large number in few letters, such as 12.4k."""
+    for intUnit, strUnit in ((1_000_000, "M"), (1000, "k")):
+        if intValue >= intUnit:
+            return f"{intValue / intUnit:.{0 if intValue >= 100 * intUnit else 1}f}".removesuffix(".0") + strUnit
+    return str(intValue)
+
+
 def clock(dtmMoment: datetime) -> str:
     """A time of day, such as 6:30 AM."""
     return dtmMoment.strftime("%I:%M %p").lstrip("0")
@@ -48,6 +56,12 @@ def day(dblTimestamp: float, *, dtmNow: datetime | None = None) -> str:
     if dtmMoment.year == dtmNow.year:
         return f"{dtmMoment.strftime('%A, %b')} {dtmMoment.day}"
     return f"{dtmMoment.strftime('%b')} {dtmMoment.day}, {dtmMoment.year}"
+
+
+def since_day(strWord: str, dblTimestamp: float) -> str:
+    """Puts a day inside a sentence: 'updated today', or 'updated on Thursday, Dec 3'."""
+    strDay = day(dblTimestamp)
+    return f"{strWord} {strDay.lower()}" if strDay in ("Today", "Yesterday") else f"{strWord} on {strDay}"
 
 
 def when(dblTimestamp: float, *, dtmNow: datetime | None = None, blnInside: bool = False) -> str:

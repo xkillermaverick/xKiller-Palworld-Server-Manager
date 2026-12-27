@@ -29,6 +29,7 @@ from ..actions import TROUBLE
 from ..download import Arrival, HeldBack
 from ..events import Kind, Level
 from ..linked.code import read_key_line
+from ..modstore import archive
 from ..paths import asset
 from ..tasks import Task
 from . import certificate, people
@@ -665,8 +666,8 @@ class Server:
         strName = Path(str(dicAsked.get("name", ""))).name[:200]
         pthTarget: Path | None = None
         if blnMod:
-            if Path(strName).suffix.lower() not in (".zip", ".pak") or intSize > 4 * 1024**3:
-                raise SiteError("A mod is a .zip or a .pak file of at most 4 GB.")
+            if Path(strName).suffix.lower() not in archive.ENDINGS or intSize > 4 * 1024**3:
+                raise SiteError("A mod is a .zip, .7z, .rar or .pak file of at most 4 GB.")
         else:
             pthTarget = await asyncio.to_thread(files.begin_upload, self.objHost, objCaller, dicAsked, intSize)
         pthPart = self.objHost.pthArriving / f"{uuid.uuid4().hex}{Path(strName).suffix.lower()[:10]}"

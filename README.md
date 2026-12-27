@@ -67,6 +67,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Messages:** a welcome, repeating messages, and theme days that switch presets.
 - **Alerts:** Discord, email, phone through ntfy, or any web address.
 - **Discord bot:** check and control the server from your own Discord.
+- **Mods:** search Nexus Mods and Thunderstore, see what works on a server and what each mod needs, and add, update, turn off or undo mods. Each one goes in its right folder.
 - **More than one server:** each has its own window, and the page Servers shows them all, also those on other computers. Start, stop, restart, update or back up several in one step, one after the other, and share their bans.
 
 Every part can be turned off. A part that is off uses no memory.

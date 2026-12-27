@@ -127,7 +127,14 @@ FEATURES: tuple[Feature, ...] = (
     Feature("guests", "Invited players only", "Removes anyone who is not on your list.", "guests"),
     Feature("player_log", "Player history", "Remembers who has played, and for how long.", "playerlog"),
     Feature("world_map", "Live map", "Shows where players and bases are.", ""),
-    Feature("mods", "Mods", "Shows installed mods and switches Workshop mods on or off.", "", blnHere=True),
+    Feature("mods", "Mods", "Shows installed mods, and adds them, turns them off or takes them out.", "", blnHere=True),
+    Feature(
+        "mod_store",
+        "Find mods",
+        "Looks for mods on the websites you choose, puts them in the right folder and tells you about new versions.",
+        "modstore",
+        blnHere=True,
+    ),
     Feature(
         "virus_scanner",
         "Virus scanner",

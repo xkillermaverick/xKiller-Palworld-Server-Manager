@@ -41,6 +41,7 @@ These are separate programs. They come from their own makers, are not part of ou
 | SteamCMD by Valve | [Steam Subscriber Agreement](https://store.steampowered.com/subscriber_agreement/) | Ask Valve first |
 | [PalDefender](https://github.com/Zvendson/PalDefender) by Zvendson | MIT | Yes |
 | [UE4SS for Palworld](https://github.com/Okaetsu/RE-UE4SS) by Okaetsu | MIT | Yes |
+| [PalSchema](https://github.com/Okaetsu/PalSchema) by Okaetsu | MIT | Yes |
 | [PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools) by Pylar and contributors | MIT, with GPL-3.0 parts | Yes |
 | [Container image](https://github.com/thijsvanloef/palworld-server-docker) by thijsvanloef | MIT | Yes |
 | [ClamAV](https://github.com/Cisco-Talos/clamav) by Cisco Talos | GPL-2.0 | Yes |
@@ -53,6 +54,8 @@ All of them are off until you turn them on.
 |---|---|
 | [VirusTotal](https://docs.virustotal.com/reference/public-vs-premium-api) | A free key is for private use only. A business needs a premium key. |
 | [Discord](https://discord.com/developers/docs/policies-and-agreements/developer-terms-of-service), email, [ntfy](https://ntfy.sh) | You use your own bot, account or topic, under their terms. |
+| [Nexus Mods](https://help.nexusmods.com/article/114-api-acceptable-use-policy) | Mods are listed here and downloaded on their website, with your own account. Each mod has its own author and terms. |
+| [Thunderstore](https://thunderstore.io/api/docs/) | Open to everybody. Each mod has its own author and license. |
 | [SteamCMD API](https://github.com/steamcmd/api) | Run by volunteers. It is only asked for the newest version of the server. |
 
 ## Thank you

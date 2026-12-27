@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 import time
@@ -11,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from xkpal.core import addons, backup, catalog, ini, mods
+from xkpal.core import addons, backup, catalog, ini
 from xkpal.core.layout import ServerLayout
 from xkpal.core.settings import BackupSettings, SettingsStore
 from xkpal.core.tasks import Task
@@ -69,31 +68,6 @@ def test_unsafe_zips_are_refused(tmp_path: Path, name: str) -> None:
     with pytest.raises(ValueError, match="unsafe"):
         addons.unpack(zipped(tmp_path / "bad.zip", {name: "x"}), tmp_path / "out")
     assert not list(tmp_path.rglob("evil*"))
-
-
-def test_adding_and_removing_mods(layout: ServerLayout, tmp_path: Path) -> None:
-    pthGame = layout.paks / "Pal-Windows.pak"
-    pthGame.write_text("game")
-    mods.add_file(layout, zipped(tmp_path / "a.zip", {"Cool/Cool_P.pak": "x", "Cool/Cool_P.ucas": "x", "readme.txt": "hi"}))
-    mods.add_file(layout, zipped(tmp_path / "b.zip", {"LogicMods/Thing.pak": "x"}))
-    strInfo = json.dumps({"PackageName": "BigMod", "ModName": "Big mod"})
-    mods.add_file(layout, zipped(tmp_path / "c.zip", {"Info.json": strInfo, "Paks/Big.pak": "x"}))
-    pthLua = zipped(tmp_path / "d.zip", {"Script/Scripts/main.lua": "print()"})
-    with pytest.raises(ValueError, match="UE4SS"):
-        mods.add_file(layout, pthLua)
-    with pytest.raises(ValueError, match="already"):
-        mods.add_file(layout, tmp_path / "a.zip")
-    with pytest.raises(ValueError, match="No Palworld mod"):
-        mods.add_file(layout, zipped(tmp_path / "e.zip", {"hello.txt": "x"}))
-    assert (layout.paks / "~mods" / "Cool_P.pak").exists()
-    assert (layout.paks / "LogicMods" / "Thing.pak").exists()
-    assert (layout.mods / "Workshop" / "BigMod" / "Paks" / "Big.pak").exists()
-    lstListed = mods.list_mods(layout)
-    assert pthGame not in [objMod.pthLocation for objMod in lstListed]
-    for objMod in lstListed:
-        mods.remove(layout, objMod)
-    assert not mods.list_mods(layout)
-    assert pthGame.exists()
 
 
 def test_addons_install_update_and_leave_nothing(

@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+# So that GitHub answers as often as the tests ask for the newest add-ons.
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+
 jobs:
   run:
     strategy:

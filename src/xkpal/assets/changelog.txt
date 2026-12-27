@@ -1,3 +1,19 @@
+Version 2.3.0
+
+New
+- Find mods: search Nexus Mods and Thunderstore inside the app, with pictures, what each mod is for, whether it works on a server, what it needs and what is in its files. Both websites are off until you turn them on.
+- Mods from Thunderstore are added with one click. For Nexus Mods the page opens in your browser, you download there with your own account, and the app takes the finished file from your downloads folder by itself.
+- Every kind of mod goes in its right folder: content mods, logic mods, script mods for UE4SS, mods for PalSchema and mods in the format of the Steam Workshop. Files that are not a mod for a server are refused, with the reason.
+- New versions of mods: shown in the list and on the page Updates, and installed by themselves if you want that, when nobody is playing. Settings files you changed stay as they are, and one button goes back to the version from before.
+- When a mod needs UE4SS or PalSchema, one button installs what is missing.
+- PalSchema joined the community tools.
+- Mods can also be .7z and .rar files, in the app and on the control site.
+
+Better
+- A mod with many files is one line in the list, with its version and where it came from.
+- The page with mods has three tabs: Installed, Find mods and Community tools.
+- When GitHub refuses downloads because too many came from your address, the app says so and for how long.
+
 Version 2.2.0
 
 New

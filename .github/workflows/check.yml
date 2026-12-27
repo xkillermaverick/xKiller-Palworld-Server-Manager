@@ -13,6 +13,10 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 
+# So that GitHub answers as often as the tests ask for the newest add-ons.
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+
 jobs:
   check:
     strategy:

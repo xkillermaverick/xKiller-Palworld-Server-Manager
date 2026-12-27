@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from ... import catalog, mods, presets
 from ...backup import Backup, list_backups
 from ...catalog import Setting
-from ...events import Kind, Level
+from ...events import Kind
 from ..people import SiteError
 from . import Asked, Route, text_of
 
@@ -205,8 +205,11 @@ def switch_mod(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, s
         return {"said": "Saved. It counts after the next restart."}
     objMod = _mod(objHost, dicAsked)
     if not objMod.can_switch:
-        raise SiteError("The game cannot switch this one.")
-    mods.set_enabled(objLayout, objMod.strPackage, blnOn)
+        raise SiteError("This one cannot be turned off here.")
+    try:
+        mods.switch(objLayout, objMod, blnOn)
+    except ValueError as excError:
+        raise SiteError(str(excError)) from excError
     objHost.note(objCaller, f"{objMod.strName} was turned {'on' if blnOn else 'off'}", strKind=Kind.SETTING)
     return {"said": "Saved. It counts after the next restart."}
 
@@ -214,24 +217,34 @@ def switch_mod(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, s
 def remove_mod(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
     """Takes a mod out."""
     objMod = _mod(objHost, dicAsked)
-    if objHost.objEngine.objSnapshot.running:
-        raise SiteError("Stop the server first. It is using its mods.")
-    mods.remove(_layout(objHost), objMod)
-    objHost.note(objCaller, f"{objMod.strName} was removed", strKind=Kind.NOTE)
-    return {"said": f"{objMod.strName} was removed."}
+    strName = ""
+
+    def work() -> None:
+        """Takes it out in the name of the caller."""
+        nonlocal strName
+        strName = objHost.objEngine.remove_mod(objMod)
+
+    try:
+        objHost.do(objCaller, work)
+    except ValueError as excError:
+        raise SiteError(str(excError)) from excError
+    return {"said": f"{strName} was removed."}
 
 
 def take_mod(objHost: Host, objCaller: Caller, pthFile: Path) -> dict[str, str]:
     """Puts an uploaded mod in the server. The scanner looked at it before."""
-    lstAdded = mods.add_file(_layout(objHost), pthFile)
-    strNames = ", ".join(lstAdded)
-    objHost.do(
-        objCaller,
-        lambda: objHost.objEngine.announce_event(
-            Kind.NOTE, f"Added {strNames}", "It loads at the next restart.", Level.GOOD
-        ),
-    )
-    return {"said": f"Added {strNames}. It loads at the next restart."}
+    strSaid = ""
+
+    def work() -> None:
+        """Adds it in the name of the caller."""
+        nonlocal strSaid
+        strSaid = objHost.objEngine.add_mod(pthFile)
+
+    try:
+        objHost.do(objCaller, work)
+    except ValueError as excError:
+        raise SiteError(str(excError)) from excError
+    return {"said": strSaid}
 
 
 ROUTES = (

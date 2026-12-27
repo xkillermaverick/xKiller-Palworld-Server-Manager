@@ -1,18 +1,17 @@
-"""Finds server mods and switches official Workshop mods on and off."""
+"""Finds the mods of a server and turns them on and off."""
 
 from __future__ import annotations
 
 import json
 import re
 import shutil
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import addons, ini
+from . import ini
 from .files import write_atomic
 from .layout import ServerLayout
-from .power import copy_file
+from .modstore.placing import OFF, PAK_ENDINGS, Home
 
 SECTION = "[PalModSettings]"
 _BASE_PAKS = ("pal-windows", "pal-linux", "pal-windowsserver", "pal-linuxserver", "global")
@@ -33,8 +32,8 @@ class Mod:
 
     @property
     def can_switch(self) -> bool:
-        """Says if the game itself can turn this mod on and off."""
-        return bool(self.strPackage)
+        """Says if this mod can be turned on and off. Loaders and anti-cheats are add-ons, which are installed or not."""
+        return self.strKind not in ("Mod loader", "Anti-cheat")
 
 
 def settings_file(objLayout: ServerLayout) -> Path:
@@ -92,7 +91,7 @@ def _workshop(objLayout: ServerLayout) -> list[Mod]:
                 strPackage,
                 Mod(
                     strName=str(varRaw.get("ModName") or strPackage),
-                    strKind="Workshop mod",
+                    strKind=Home.WORKSHOP,
                     pthLocation=pthInfo.parent,
                     blnEnabled=strPackage in lstActive,
                     strPackage=strPackage,
@@ -115,6 +114,7 @@ def _loaders(objLayout: ServerLayout) -> list[Mod]:
         if pthScript.is_file():
             lstFound.append(Mod("UE4SS", "Mod loader", pthScript.parent))
             lstFound += _lua(pthScript.parent / "Mods")
+            lstFound += _schema(pthScript.parent / "Mods" / "PalSchema")
             break
     pthGuard = objLayout.binaries / ("PalDefender.dll" if objLayout.blnWindows else "PalDefender.so")
     if pthGuard.is_file():
@@ -144,20 +144,32 @@ def _lua(pthFolder: Path) -> list[Mod]:
         if pthEntry.name.lower() == "shared" or not ((pthEntry / "Scripts").is_dir() or (pthEntry / "dlls").is_dir()):
             continue
         blnEnabled = (pthEntry / "enabled.txt").is_file() or dicSwitched.get(pthEntry.name.lower(), False)
-        lstFound.append(Mod(pthEntry.name, "UE4SS mod", pthEntry, blnEnabled))
+        strKind = "Mod loader" if pthEntry.name == "PalSchema" else Home.SCRIPT
+        lstFound.append(Mod(pthEntry.name, strKind, pthEntry, blnEnabled))
     return lstFound
+
+
+def _schema(pthFolder: Path) -> list[Mod]:
+    """Finds the mods of PalSchema. The ones that are off were moved to a folder beside the others."""
+    return [
+        Mod(pthEntry.name, Home.SCHEMA, pthEntry, blnOn)
+        for strPlace, blnOn in (("mods", True), ("mods-off", False))
+        for pthEntry in sorted((pthFolder / strPlace).glob("*"))
+        if pthEntry.is_dir()
+    ]
 
 
 def _paks(objLayout: ServerLayout) -> list[Mod]:
     """Finds content mods and leaves the game's own files out."""
     lstFound = []
-    for pthPak in sorted(objLayout.paks.rglob("*.pak")):
+    for pthPak in sorted([*objLayout.paks.rglob("*.pak"), *objLayout.paks.rglob(f"*.pak{OFF}")]):
         if pthPak.parent == objLayout.paks and pthPak.stem.lower().startswith(_BASE_PAKS):
             continue
         if "~WorkshopMods" in pthPak.parts:
             continue
-        strKind = "Logic mod" if "LogicMods" in pthPak.parts else "Content mod"
-        lstFound.append(Mod(pthPak.stem, strKind, pthPak))
+        strKind = Home.LOGIC if "LogicMods" in pthPak.parts else Home.CONTENT
+        blnOn = not pthPak.name.endswith(OFF)
+        lstFound.append(Mod(Path(pthPak.name.removesuffix(OFF)).stem, strKind, pthPak, blnOn))
     return lstFound
 
 
@@ -206,102 +218,54 @@ def _write(objLayout: ServerLayout, lstLines: list[str], lstActive: list[str], b
     write_atomic(settings_file(objLayout), ("\r\n".join(lstKept) + "\r\n").encode("utf-8"))
 
 
-def lua_folder(objLayout: ServerLayout) -> Path | None:
-    """Where script mods go, or nothing when UE4SS is missing."""
-    for objMod in _loaders(objLayout):
-        if objMod.strName == "UE4SS":
-            return objMod.pthLocation / "Mods"
-    return None
+def switch(objLayout: ServerLayout, objMod: Mod, blnEnabled: bool) -> None:
+    """Turns one mod on or off, in the way its kind wants it. Nothing is deleted."""
+    if objMod.strPackage:
+        set_enabled(objLayout, objMod.strPackage, blnEnabled)
+    elif objMod.strKind == Home.SCRIPT:
+        _switch_script(objMod.pthLocation, blnEnabled)
+    elif objMod.strKind == Home.SCHEMA:
+        pthTarget = objMod.pthLocation.parent.with_name("mods" if blnEnabled else "mods-off") / objMod.strName
+        pthTarget.parent.mkdir(exist_ok=True)
+        _rename(objMod.pthLocation, pthTarget)
+    elif objMod.can_switch:
+        strPak = objMod.pthLocation.name.removesuffix(OFF)
+        for strEnding in PAK_ENDINGS:
+            pthOn = objMod.pthLocation.with_name(Path(strPak).stem + strEnding)
+            pthOff = pthOn.with_name(pthOn.name + OFF)
+            pthFrom, pthTo = (pthOff, pthOn) if blnEnabled else (pthOn, pthOff)
+            if pthFrom.exists():
+                _rename(pthFrom, pthTo)
+    else:
+        raise ValueError("This one cannot be turned off here.")
 
 
-def add_file(objLayout: ServerLayout, pthSource: Path) -> list[str]:
-    """Put a mod from a zip or a .pak where the server looks for it. Returns what was added."""
-    if pthSource.suffix.lower() == ".pak":
-        pthTarget = objLayout.paks / "~mods" / pthSource.name
-        _new(pthTarget)
-        pthTarget.parent.mkdir(parents=True, exist_ok=True)
-        copy_file(pthSource, pthTarget)
-        return [pthSource.stem]
-    with tempfile.TemporaryDirectory(prefix="xkpal-") as strTemporary:
-        pthRoot = Path(strTemporary)
-        addons.unpack(pthSource, pthRoot)
-        lstMoves = [*_workshop_moves(objLayout, pthRoot), *_lua_moves(objLayout, pthRoot)]
-        lstMoves += _pak_moves(objLayout, pthRoot, [pthFolder for pthFolder, _ in lstMoves])
-        if not lstMoves:
-            raise ValueError("No Palworld mod was found in that file.")
-        for _, pthTarget in lstMoves:
-            _new(pthTarget)
-        for pthOrigin, pthTarget in lstMoves:
-            pthTarget.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(pthOrigin, pthTarget)
-            if (pthTarget / "Scripts").is_dir() and not (pthTarget / "Info.json").exists():
-                (pthTarget / "enabled.txt").touch()
-        return [
-            pthTarget.stem if pthTarget.suffix else pthTarget.name
-            for _, pthTarget in lstMoves
-            if pthTarget.suffix not in (".ucas", ".utoc")
-        ]
+def _rename(pthFrom: Path, pthTo: Path) -> None:
+    """Moves a mod aside or back. On Windows that is not possible while the server uses it."""
+    try:
+        pthFrom.rename(pthTo)
+    except PermissionError as excError:
+        raise ValueError("The server is using this mod. Stop the server first.") from excError
 
 
-def _new(pthTarget: Path) -> None:
-    """Refuses to write over a mod that is already there."""
-    if pthTarget.exists():
-        raise ValueError(f"{pthTarget.stem} is already installed. Remove the old copy first.")
-
-
-def _workshop_moves(objLayout: ServerLayout, pthRoot: Path) -> list[tuple[Path, Path]]:
-    """Works out where Workshop mods from a zip belong."""
-    lstMoves = []
-    for pthInfo in list(pthRoot.rglob("Info.json")):
-        try:
-            strPackage = str(json.loads(pthInfo.read_text(encoding="utf-8-sig")).get("PackageName") or "")
-        except (OSError, ValueError, AttributeError):
-            continue
-        if re.fullmatch(r"[\w.\- ]{1,100}", strPackage) and strPackage.strip(". "):
-            pthFolder = pthInfo.parent
-            if pthFolder == pthRoot:
-                pthFolder = pthRoot / "~package"
-                lstItems = list(pthRoot.iterdir())
-                pthFolder.mkdir()
-                for pthItem in lstItems:
-                    shutil.move(pthItem, pthFolder / pthItem.name)
-            lstMoves.append((pthFolder, objLayout.mods / "Workshop" / strPackage))
-    return lstMoves
-
-
-def _lua_moves(objLayout: ServerLayout, pthRoot: Path) -> list[tuple[Path, Path]]:
-    """Works out where script mods from a zip belong."""
-    lstMoves = []
-    for pthScript in pthRoot.rglob("main.lua"):
-        pthFolder = pthScript.parent.parent
-        if (
-            pthScript.parent.name.lower() != "scripts"
-            or pthFolder == pthRoot
-            or any((pthUp / "Info.json").exists() for pthUp in pthScript.parents)
-        ):
-            continue
-        pthTarget = lua_folder(objLayout)
-        if pthTarget is None:
-            raise ValueError("This is a script mod, which needs UE4SS. Install UE4SS first.")
-        lstMoves.append((pthFolder, pthTarget / pthFolder.name))
-    return lstMoves
-
-
-def _pak_moves(objLayout: ServerLayout, pthRoot: Path, lstTaken: list[Path]) -> list[tuple[Path, Path]]:
-    """Works out where content mods from a zip belong."""
-    lstMoves = []
-    for pthItem in pthRoot.rglob("*"):
-        if pthItem.suffix.lower() not in (".pak", ".ucas", ".utoc") or any(
-            pthFolder in pthItem.parents for pthFolder in lstTaken
-        ):
-            continue
-        blnLogic = any(strPart.lower() == "logicmods" for strPart in pthItem.relative_to(pthRoot).parts)
-        lstMoves.append((pthItem, objLayout.paks / ("LogicMods" if blnLogic else "~mods") / pthItem.name))
-    return lstMoves
+def _switch_script(pthMod: Path, blnEnabled: bool) -> None:
+    """Script mods are on when a file named enabled.txt is there, or when the list of UE4SS says so."""
+    if blnEnabled:
+        (pthMod / "enabled.txt").touch()
+        return
+    (pthMod / "enabled.txt").unlink(missing_ok=True)
+    pthList = pthMod.parent / "mods.txt"
+    try:
+        strText = pthList.read_text(encoding="utf-8-sig")
+    except OSError:
+        return
+    strFresh = re.sub(rf"(?im)^(\s*{re.escape(pthMod.name)}\s*:\s*)1\b", r"\g<1>0", strText)
+    if strFresh != strText:
+        write_atomic(pthList, strFresh.encode("utf-8"))
 
 
 def remove(objLayout: ServerLayout, objMod: Mod) -> None:
-    """Only mods this page can recognize, and never the loader or the game's own files."""
+    """Deletes a mod that somebody else put there, but never a loader or the game's own files."""
     if objMod.strKind in ("Mod loader", "Anti-cheat"):
         raise ValueError("Remove this one from the add-ons list.")
     if objMod.strPackage:
@@ -309,5 +273,7 @@ def remove(objLayout: ServerLayout, objMod: Mod) -> None:
     if objMod.pthLocation.is_dir():
         shutil.rmtree(objMod.pthLocation)
         return
-    for strEnding in (".pak", ".ucas", ".utoc"):
-        objMod.pthLocation.with_suffix(strEnding).unlink(missing_ok=True)
+    pthPak = objMod.pthLocation.with_name(objMod.pthLocation.name.removesuffix(OFF))
+    for strEnding in PAK_ENDINGS:
+        for strEnd in ("", OFF):
+            pthPak.with_name(pthPak.stem + strEnding + strEnd).unlink(missing_ok=True)

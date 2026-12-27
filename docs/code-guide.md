@@ -12,6 +12,7 @@ One page for anyone who wants to change this app by hand. Two house rules, check
 - `src/xkpal/core/parts` holds the optional features, one file each. A feature that is off is never loaded.
 - `src/xkpal/core/site` is the control site: who may come in, what it answers, and its protection. Its pages are in `src/xkpal/assets/site`.
 - `src/xkpal/core/linked` connects this manager to others: `line.py` keeps one connection open, `turns.py` does one job for several servers, `sharing.py` keeps their bans the same, `copying.py` copies settings. A linked manager asks the control site of the other one, with a key instead of a password.
+- `src/xkpal/core/modstore` finds mods on websites and puts them in the server: `nexus.py` and `thunder.py` each know one website, `placing.py` knows the folder for each kind of mod, `keeper.py` remembers what was put where so it can be undone. [nexus.md](nexus.md) has the rules of Nexus Mods.
 - `src/xkpal/ui` is the window. `ui/pages` has one file for each page, `ui/widgets.py` the shared controls, `ui/theme.py` the colors and sizes.
 - `src/xkpal/core/catalog.py` lists every world setting with its name, limits and explanation.
 - `src/xkpal/services.py` has the website's addresses.
@@ -25,6 +26,7 @@ The engine works in the background and publishes what happens (`Event` in `core/
 
 - A world setting: one entry in `catalog.py`. It then shows up on the World settings page and in the search by itself.
 - A feature: one file in `core/parts`, one line in `core/features.py`, its choices in `core/settings.py`, and a card on the Automation page.
+- A website with mods: one file in `core/modstore` with a class made from `Source` in `goods.py`, its switch in `core/settings.py` and in `ui/findmods.py`, and its name in `shown.py`.
 - Something the control site can answer: a function in `core/site/answers` and one line in its `ROUTES`, with the right it needs. A page there is one file in `assets/site/pages`.
 - A page: one file in `ui/pages` with a `create` function, and one line in `ui/pages/__init__.py`.
 

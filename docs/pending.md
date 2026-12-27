@@ -2,7 +2,7 @@
 
 ## Where the work stopped
 
-The open jobs are in [todo.md](todo.md), in working order. Versions 2.0.0, 2.1.0 and 2.2.0 were published on December 27, 2026 for Windows and Linux. What comes next: the rest of linked managers and the business features (sections 5b and 5c), the mod browser, then the crash detective and the app's own protection.
+The open jobs are in [todo.md](todo.md), in working order. Versions 2.0.0, 2.1.0, 2.2.0 and 2.3.0 were published on December 27, 2026 for Windows and Linux. What comes next: the rest of linked managers and the business features (sections 5b and 5c), the crash detective and the app's own protection.
 
 The Mac files are missing on the release pages. GitHub cancelled their builds several times because it had no free Mac computer; both kinds of Mac had built and started the app in the hours before 2.0.0 (commits `2a4474f` and `a8699dc`). When the Mac jobs of the workflow run "Build" of a tag are through, put their files on that release page, add them to `SHA256SUMS.txt`, and take the Mac paragraph out of its notes.
 
@@ -12,13 +12,14 @@ The Mac files are missing on the release pages. GitHub cancelled their builds se
 - Waking a sleeping server when someone joins has not been tried with a real player.
 - The world tools have been tried on real worlds from Steam and from servers, but a moved world has not been opened in the real game yet, and the Xbox app's folders were built by hand for the tests.
 - UE4SS has not been installed on a real Windows server from this app yet. PalDefender has, on Windows and on Linux.
+- Mods have been found on the real websites and put in a stand-in server. None has been loaded by a real Windows server from this app yet.
 - The control site has been used by automated browsers on this network only: not by a person, not on a real phone, and not from the internet through Cloudflare or a router.
 - Linked managers have only been tried between two copies of the app on one computer, not between two real ones and not over the internet.
 - The Discord bot, email and phone alerts have been tested with stand-ins, not with real accounts.
 
 ## Needs a word from the owner
 
-- Nexus Mods has to register the app before people can sign in there: a mail to support@nexusmods.com. Nexus [asks for open source](https://help.nexusmods.com/article/114-api-acceptable-use-policy) and may say no. The code is public, but a license that keeps businesses out is not open source in the strict sense, so the mail should explain it.
+- Nexus Mods has to register the app before people can sign in there from inside the app. The mail is ready in [nexus.md](nexus.md). They may say no. Until then everybody downloads with the browser, which works without registration.
 - Before product keys are sold, somebody who knows the law should read COMMERCIAL-USE.md. Palworld's and Steam's own agreements do not allow commercial use without asking them.
 
 ## Ideas that are not built

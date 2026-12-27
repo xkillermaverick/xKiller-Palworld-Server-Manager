@@ -6,7 +6,10 @@ import contextlib
 import hashlib
 import http.client
 import json
+import math
+import os
 import threading
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -59,33 +62,76 @@ def closed(strUrl: str) -> bool:
     return (urlsplit(strUrl).hostname or "") in setClosed
 
 
-def _open(strUrl: str, dblTimeout: float = 30, dicHeaders: dict[str, str] | None = None) -> Any:
+def _too_often(excError: urllib.error.HTTPError) -> str:
+    """Explains the answer of a website that got too many questions, or returns nothing when it is something else."""
+    dicAnswer = excError.headers or {}
+    if excError.code != 429 and not (excError.code == 403 and dicAnswer.get("X-RateLimit-Remaining") == "0"):
+        return ""
+    strWait = "later"
+    with contextlib.suppress(TypeError, ValueError):
+        strReset = dicAnswer.get("X-RateLimit-Reset")
+        dblSeconds = float(strReset) - time.time() if strReset else float(dicAnswer.get("Retry-After"))
+        intMinutes = max(1, math.ceil(dblSeconds / 60))
+        if intMinutes <= 24 * 60:
+            strWait = f"in {intMinutes} minute{'s' if intMinutes != 1 else ''}"
+    return f"{urlsplit(excError.url).hostname} got too many questions from your network. Try again {strWait}."
+
+
+def _open(
+    strUrl: str, dblTimeout: float = 30, dicHeaders: dict[str, str] | None = None, bytBody: bytes | None = None
+) -> Any:
     """Opens a secure address and turns every failure into plain words."""
     if not strUrl.lower().startswith("https://"):
         raise DownloadError("Downloads must use a secure https address.")
     if closed(strUrl):
         raise DownloadError("Offline mode is on, so the website is not contacted.")
-    objRequest = urllib.request.Request(strUrl, headers={"User-Agent": USER_AGENT, **(dicHeaders or {})})
+    objRequest = urllib.request.Request(strUrl, bytBody, {"User-Agent": USER_AGENT, **(dicHeaders or {})})
+    # GitHub answers a stranger only sixty times an hour. Many programs share this name for a key that lifts that.
+    if objRequest.host == "api.github.com" and (strKey := os.environ.get("GITHUB_TOKEN")):
+        objRequest.add_unredirected_header("Authorization", f"Bearer {strKey}")
     try:
         return _objOpener.open(objRequest, timeout=dblTimeout)
     except urllib.error.HTTPError as excError:
+        strWords = _too_often(excError) or f"{objRequest.host} answered with error {excError.code}."
         excError.close()
-        raise DownloadError(f"{objRequest.host} answered with error {excError.code}.") from excError
+        raise DownloadError(strWords) from excError
     except (OSError, ValueError) as excError:
         raise DownloadError(f"Could not reach {objRequest.host}. Check the internet connection.") from excError
 
 
-def fetch_json(
-    strUrl: str, *, intLimit: int = 4 * 1024 * 1024, dicHeaders: dict[str, str] | None = None, dblTimeout: float = 30
-) -> Any:
-    """Reads a JSON answer, up to a size limit."""
+def fetch_bytes(
+    strUrl: str,
+    *,
+    intLimit: int = 4 * 1024 * 1024,
+    dicHeaders: dict[str, str] | None = None,
+    dblTimeout: float = 30,
+    bytBody: bytes | None = None,
+) -> bytes:
+    """Reads a small answer into memory, up to a size limit."""
     try:
-        with _open(strUrl, dblTimeout, dicHeaders) as objResponse:
+        with _open(strUrl, dblTimeout, dicHeaders, bytBody) as objResponse:
             bytData = objResponse.read(intLimit + 1)
     except OSError as excError:
         raise DownloadError("The download was interrupted.") from excError
     if len(bytData) > intLimit:
         raise DownloadError("The answer was larger than expected.")
+    return bytData
+
+
+def fetch_json(
+    strUrl: str,
+    *,
+    intLimit: int = 4 * 1024 * 1024,
+    dicHeaders: dict[str, str] | None = None,
+    dblTimeout: float = 30,
+    varBody: Any = None,
+) -> Any:
+    """Reads a JSON answer, up to a size limit. varBody is sent along as JSON, for services that want a question."""
+    bytBody = None
+    if varBody is not None:
+        bytBody = json.dumps(varBody).encode("utf-8")
+        dicHeaders = {"Content-Type": "application/json", **(dicHeaders or {})}
+    bytData = fetch_bytes(strUrl, intLimit=intLimit, dicHeaders=dicHeaders, dblTimeout=dblTimeout, bytBody=bytBody)
     try:
         return json.loads(bytData)
     except ValueError as excError:

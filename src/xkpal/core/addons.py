@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from .download import DownloadError, download, fetch_json
 from .files import read_json, replace_with_retry, write_json
 from .layout import WINDOWS, ServerLayout
+from .modstore.placing import script_folder
 from .power import copy_file
 from .tasks import Task
 
@@ -72,6 +73,16 @@ UE4SS = Addon(
     "https://github.com/Okaetsu/RE-UE4SS",
     "UE4SS.dll",
 )
+PALSCHEMA = Addon(
+    "palschema",
+    "PalSchema",
+    "The loader for mods that change Pals, items, buildings and the like, by Okaetsu. It needs UE4SS.",
+    "Okaetsu/PalSchema",
+    r"PalSchema_[\d.]+\.zip",
+    "MIT",
+    "https://okaetsu.github.io/PalSchema/",
+    "main.dll",
+)
 SAVE_TOOLS = Addon(
     "savetools",
     "PalworldSaveTools",
@@ -82,7 +93,9 @@ SAVE_TOOLS = Addon(
     "https://github.com/deafdudecomputers/PalworldSaveTools",
     "PalworldSaveTools.exe",
 )
-ALL = (PALDEFENDER, UE4SS, SAVE_TOOLS)
+ALL = (PALDEFENDER, UE4SS, PALSCHEMA, SAVE_TOOLS)
+# What mods can ask for, in the order they have to be installed.
+LOADERS = (UE4SS, PALSCHEMA)
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +145,10 @@ class Addons:
             return self.pthTools / objAddon.strId
         if objLayout is None:
             raise ValueError("Choose or install a server first.")
+        if objAddon is PALSCHEMA:
+            if (pthScripts := script_folder(objLayout)) is None:
+                raise ValueError("PalSchema needs UE4SS. Install that first.")
+            return pthScripts
         return objLayout.binaries
 
     def version(self, objAddon: Addon, objLayout: ServerLayout | None) -> str:
@@ -227,9 +244,9 @@ class Addons:
                 copy_file(pthFile, pthOld / _safe(strName))
 
     def on_trial(self) -> list[Addon]:
-        """The add-ons that are new since the server last ran well."""
+        """The add-ons that are new since the server last ran well. One that needs another comes before it."""
         dicRecords = self._all()
-        return [objAddon for objAddon in ALL if (dicRecords.get(objAddon.strId) or {}).get("trial")]
+        return [objAddon for objAddon in reversed(ALL) if (dicRecords.get(objAddon.strId) or {}).get("trial")]
 
     def passed(self) -> None:
         """The server runs well, so the new versions stay."""

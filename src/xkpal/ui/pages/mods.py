@@ -1,4 +1,4 @@
-"""Mods on the server, and the community tools that go with them."""
+"""Mods on the server, mods to be found on websites, and the community tools that go with them."""
 
 from __future__ import annotations
 
@@ -10,8 +10,12 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QVBoxLayout, QWidget
 
 from ...core import addons, mods
+from ...core.modstore.goods import ModFile
+from ...core.modstore.placing import schema_folder, script_folder
+from ...core.modstore.shown import Shown
+from ..findmods import MOD_FILES, Arriving, FindMods, get_file
 from ..forms import FeatureForm
-from ..widgets import EDGE, Ask, Group, Line, Page, Picked, Switch, Table, button, label
+from ..widgets import EDGE, Ask, Group, Line, Page, Pane, Panes, Picked, Switch, Table, Tabs, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -45,13 +49,25 @@ class Tool(QWidget):
         """Shows which version is installed."""
         objEngine = self.frmPage.objEngine
         strHave = objEngine.objAddons.version(self.objAddon, objEngine.objLayout)
-        self.lblState.setText(
-            f"License: {self.objAddon.strLicense}. " + (f"Version {strHave} is installed." if strHave else "Not installed.")
-        )
+        strState = f"Version {strHave} is installed." if strHave else "Not installed."
+        if not strHave and self._by_hand():
+            strState = "It is on the server already, but this app did not install it, so it cannot tell the version."
+        self.lblState.setText(f"License: {self.objAddon.strLicense}. {strState}")
         self.btnInstall.setText("Update" if strHave else "Install")
-        self.btnInstall.setEnabled(blnIdle and objEngine.objLayout is not None)
+        blnReady = blnIdle and objEngine.objLayout is not None
+        if self.objAddon is addons.PALSCHEMA and blnReady and script_folder(objEngine.objLayout) is None:
+            blnReady = False
+            self.lblState.setText(f"{self.lblState.text()} Install UE4SS first.")
+        self.btnInstall.setEnabled(blnReady)
         self.btnRemove.setVisible(bool(strHave))
         self.btnRemove.setEnabled(blnIdle)
+
+    def _by_hand(self) -> bool:
+        """Says if somebody put this loader there without this app."""
+        objLayout = self.frmPage.objEngine.objLayout
+        if objLayout is None or self.objAddon not in (addons.UE4SS, addons.PALSCHEMA):
+            return False
+        return (script_folder if self.objAddon is addons.UE4SS else schema_folder)(objLayout) is not None
 
     def _install(self) -> None:
         """Installs or updates the add-on, after asking."""
@@ -78,79 +94,138 @@ class Tool(QWidget):
             self.frmPage.objBridge.attempt(lambda: self.frmPage.objEngine.remove_addon(self.objAddon))
 
 
+TABS = ("Installed", "Find mods", "Community tools")
+
+
 class Mods(Page):
-    """The page with add-ons and mods."""
+    """The page with mods and add-ons."""
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the page."""
         super().__init__("Mods and tools")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
-        pnlTools = Group("Community tools", "Made by other people, and installed only when you ask for them.")
-        self.lstTools = [Tool(self, objAddon) for objAddon in addons.ALL]
-        for wgtTool in self.lstTools:
-            pnlTools.add(wgtTool)
-        self.add(pnlTools)
+        self._varSeen: object = None
+        self._dicNewer: dict[str, ModFile] = {}
+        self.wgtTabs = Tabs(TABS)
+        self.add(self.wgtTabs)
+        self.wgtArriving = Arriving(frmWindow)
+        self.add(self.wgtArriving)
+        self.add(Panes(self.wgtTabs, (self._installed, self._find, self._tools)))
+        self.wgtTabs.sigChosen.connect(lambda _intIndex: self.again())
+        self.objBridge.sigMods.connect(self.again)
+        self.finish()
 
+    # The tabs
+
+    def _installed(self, wgtPane: Pane) -> None:
+        """What is on the server now."""
         pnlForm = FeatureForm(self.objBridge, "mods", lambda _blnOn: self.again())
-        self.chkAllowed = Switch("Load Workshop mods")
-        self.chkAllowed.toggled.connect(self._allow)
-        pnlForm.pnlInside.add(
-            Line("Load Workshop mods", "Palworld's own switch for mods from the Steam Workshop.", self.chkAllowed)
-        )
         self.tblList = Table(
             [
-                ("Mod", lambda objMod: objMod.strName, lambda objMod: objMod.strName.lower()),
-                ("Kind", lambda objMod: objMod.strKind, lambda objMod: objMod.strKind),
-                ("Version", lambda objMod: objMod.strVersion, None),
+                ("Mod", lambda objShown: objShown.strName, lambda objShown: objShown.strName.lower()),
+                ("Kind", lambda objShown: objShown.strKind, lambda objShown: objShown.strKind),
+                ("From", lambda objShown: objShown.strFrom, lambda objShown: objShown.strFrom),
+                ("Version", self._version, None),
                 ("State", self._state, None),
             ],
-            "No mods found.",
+            "No mods yet. Look for some under Find mods, or add one from a file.",
             strIcon="puzzle",
-            intHeight=300,
+            intHeight=460,
             strName="Mods",
         )
         pnlForm.pnlInside.add(self.tblList)
+        self.btnUpdate = button("Update", self._update, "primary")
         self.btnFlip = button("Turn on", self._flip)
+        self.btnBefore = button("Go back", self._go_back)
         self.btnRemove = button("Remove", self._remove, "danger")
         pnlForm.pnlInside.add(
             Picked(
                 self.tblList,
                 "Choose a mod to turn it on or off, or to remove it.",
+                self.btnUpdate,
                 self.btnFlip,
+                self.btnBefore,
                 button("Show in folder", self._show),
                 self.btnRemove,
                 lstAlways=[button("Add from a file", self._add)],
             ),
             blnJoined=True,
         )
+        self.tblList.sigPicked.connect(self._picked)
+        self.chkAllowed = Switch("Load Workshop mods")
+        self.chkAllowed.toggled.connect(self._allow)
+        pnlForm.pnlInside.add(
+            Line("Load Workshop mods", "Palworld's own switch for mods from the Steam Workshop.", self.chkAllowed)
+        )
         pnlForm.pnlInside.add(
             label(
-                "Changes take effect at the next restart. Mods can break when Palworld updates, so make a backup first.",
-                "soft",
+                "Changes count from the next restart. Mods can break when Palworld updates, so make a backup first.", "soft"
             )
         )
-        self.tblList.sigPicked.connect(self._picked)
-        self.add(pnlForm)
-        self.finish()
-        self._varSeen: object = None
+        wgtPane.layColumn.addWidget(pnlForm)
+
+    def _find(self, wgtPane: Pane) -> None:
+        """What is on the websites."""
+        self.wgtFind = FindMods(self.frmWindow)
+        wgtPane.layColumn.addWidget(self.wgtFind)
+
+    def _tools(self, wgtPane: Pane) -> None:
+        """What other people made to go with a server."""
+        pnlTools = Group("", "Made by other people, and installed only when you ask for them.")
+        self.lstTools = [Tool(self, objAddon) for objAddon in addons.ALL]
+        for wgtTool in self.lstTools:
+            pnlTools.add(wgtTool)
+        wgtPane.layColumn.addWidget(pnlTools)
+
+    def show_detail(self, strName: str) -> None:
+        """Opens the tab that a search result or another page asked for."""
+        if strName in (*TABS, "Mods"):
+            self.wgtTabs.pick(TABS.index(strName) if strName in TABS else 0)
+        elif strName in [objAddon.strName for objAddon in addons.ALL]:
+            self.wgtTabs.pick(2)
+        super().show_detail(strName)
+
+    # What is installed
+
+    def _version(self, objShown: Shown) -> str:
+        """The version, and the newer one when there is one."""
+        objFile = self._newer(objShown)
+        if objFile is None:
+            return objShown.strVersion
+        strNew = f"{objFile.strVersion} is out" if objFile.strVersion else "a newer one is out"
+        return f"{objShown.strVersion}, {strNew}" if objShown.strVersion else strNew.capitalize()
 
     @staticmethod
-    def _state(objMod: mods.Mod) -> str:
+    def _state(objShown: Shown) -> str:
         """Says in a word if a mod is on."""
-        if not objMod.blnServerReady:
+        if not objShown.for_server:
             return "Players only"
-        return "On" if objMod.blnEnabled else "Off"
+        return "On" if objShown.on else "Off"
+
+    def _newer(self, objShown: Shown) -> ModFile | None:
+        """The newer file for a mod, when a website has one."""
+        return self._dicNewer.get(objShown.objKept.strId) if objShown.objKept is not None else None
 
     def again(self) -> None:
         """Reads the mods again."""
         self._varSeen = None
         self.refresh()
 
+    def shown(self) -> None:
+        """The page came on screen, and a file may have arrived meanwhile."""
+        self.wgtArriving.look()
+        self.again()
+
     def refresh(self) -> None:
-        """Brings the page up to date."""
+        """Brings the open tab up to date."""
         blnIdle = self.frmWindow.objLatest.objTask is None
-        for wgtTool in self.lstTools:
-            wgtTool.refresh(blnIdle)
+        if self.wgtTabs.current == 1:
+            self.wgtFind.refresh()
+            return
+        if self.wgtTabs.current == 2:
+            for wgtTool in self.lstTools:
+                wgtTool.refresh(blnIdle)
+            return
         objLayout = self.objEngine.objLayout
         if not self.objEngine.objFeatures.is_on("mods") or objLayout is None:
             return
@@ -158,59 +233,101 @@ class Mods(Page):
         tupState = (objLayout, blnIdle)
         if tupState != self._varSeen:
             self._varSeen = tupState
-            self.objBridge.run(lambda: (mods.list_mods(objLayout), mods.mods_allowed(objLayout)), self._fill)
+            objPart = self.objEngine.objFeatures.get("mod_store")
 
-    def _fill(self, tupFound: tuple[list[mods.Mod], bool]) -> None:
+            def work() -> tuple[list[Shown], bool, dict[str, ModFile]]:
+                """Runs away from the window."""
+                lstNewer = objPart.newer() if objPart is not None else []
+                dicNewer = {objKept.strId: objFile for objKept, objFile in lstNewer}
+                return self.objEngine.shown_mods(), mods.mods_allowed(objLayout), dicNewer
+
+            self.objBridge.run(work, self._fill)
+
+    def _fill(self, tupFound: tuple[list[Shown], bool, dict[str, ModFile]]) -> None:
         """Shows the mods that were found."""
-        self.tblList.fill(tupFound[0])
+        lstShown, blnAllowed, self._dicNewer = tupFound
+        self.tblList.fill(lstShown)
         self.chkAllowed.blockSignals(True)
-        self.chkAllowed.setChecked(tupFound[1])
-        self.chkAllowed.dblPlace = float(tupFound[1])
+        self.chkAllowed.setChecked(blnAllowed)
+        self.chkAllowed.dblPlace = float(blnAllowed)
         self.chkAllowed.blockSignals(False)
+        self._picked()
 
     def _picked(self) -> None:
         """Lets only the buttons work that fit the chosen mod."""
-        objMod = self.tblList.current
-        self.btnFlip.setEnabled(objMod is not None and objMod.can_switch)
-        self.btnFlip.setText("Turn off" if objMod is not None and objMod.blnEnabled else "Turn on")
-        self.btnRemove.setEnabled(objMod is not None and objMod.strKind not in ("Mod loader", "Anti-cheat"))
+        objShown = self.tblList.current
+        if objShown is None:
+            return
+        blnIdle = self.frmWindow.objLatest.objTask is None
+        objFile, objKept = self._newer(objShown), objShown.objKept
+        self.btnUpdate.setVisible(objFile is not None)
+        self.btnUpdate.setEnabled(blnIdle)
+        self.btnFlip.setVisible(objShown.can_switch)
+        self.btnFlip.setText("Turn off" if objShown.on else "Turn on")
+        dicBefore = objKept.dicBefore if objKept is not None else {}
+        self.btnBefore.setVisible(bool(dicBefore))
+        self.btnBefore.setText(f"Go back to {dicBefore.get('version')}" if dicBefore.get("version") else "Go back")
+        self.btnBefore.setEnabled(blnIdle)
+        self.btnRemove.setVisible(objShown.can_switch)
 
     def _allow(self, blnOn: bool) -> None:
         """Turns the game's main switch for mods on or off."""
         self.objBridge.run(lambda: mods.set_mods_allowed(self.objEngine.objLayout, blnOn), lambda _: self.again())
 
+    def _update(self) -> None:
+        """Gets the newer version of the chosen mod."""
+        objShown, objPart = self.tblList.current, self.objEngine.objFeatures.get("mod_store")
+        objFile = self._newer(objShown)
+        if objPart is None or objFile is None:
+            return
+        objFound = objPart.as_found(objShown.objKept)
+        if objFile.strId:
+            get_file(self.frmWindow, objPart, objFound, objFile, objShown.objKept)
+        else:
+            # Several files are newer, so a person has to choose which one takes its place.
+            self.wgtTabs.pick(1)
+            self.wgtFind.open_mod(objFound)
+
     def _flip(self) -> None:
         """Turns the chosen mod on or off."""
-        objMod = self.tblList.current
+        objShown = self.tblList.current
         self.objBridge.run(
-            lambda: mods.set_enabled(self.objEngine.objLayout, objMod.strPackage, not objMod.blnEnabled),
-            lambda _: self.again(),
+            lambda: self.objEngine.switch_mod(objShown, not objShown.on), lambda _: self.again(), fncEnded=self.again
         )
+
+    def _go_back(self) -> None:
+        """Puts the version from before the last update back, after asking."""
+        objKept = self.tblList.current.objKept
+        strRestart = "The server restarts to load it. " if self.frmWindow.objLatest.running else ""
+        if Ask.sure(
+            self.frmWindow,
+            f"Go back to the older {objKept.strName}?",
+            f"{strRestart}Settings files you changed yourself stay as they are.",
+            "Go back",
+        ):
+            self.objBridge.attempt(lambda: self.objEngine.undo_mod(objKept))
 
     def _show(self) -> None:
         """Opens the folder of the chosen mod."""
-        pthPlace = self.tblList.current.pthLocation
+        pthPlace = self.tblList.current.tupMods[0].pthLocation
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(pthPlace if pthPlace.is_dir() else pthPlace.parent)))
 
     def _add(self) -> None:
         """Adds a mod from a file."""
-        strPath, _ = QFileDialog.getOpenFileName(self.frmWindow, "Choose a mod", "", "Mods (*.zip *.pak)")
+        strPath, _ = QFileDialog.getOpenFileName(self.frmWindow, "Choose a mod", "", MOD_FILES)
         if strPath:
             self.objBridge.run(
                 lambda: self.objEngine.add_mod(Path(strPath)),
-                lambda strAdded: (
-                    self.again(),
-                    self.frmWindow.say(f"Added {', '.join(strAdded)}. It loads at the next restart.", "good"),
-                ),
+                lambda strSaid: (self.again(), self.frmWindow.say(strSaid, "good")),
             )
 
     def _remove(self) -> None:
         """Deletes the chosen mod, after asking."""
-        objMod = self.tblList.current
+        objShown = self.tblList.current
         if Ask.sure(
-            self.frmWindow, f"Remove {objMod.strName}?", "Its files are deleted from the server.", "Remove", blnDanger=True
+            self.frmWindow, f"Remove {objShown.strName}?", "Its files are deleted from the server.", "Remove", blnDanger=True
         ):
-            self.objBridge.run(lambda: mods.remove(self.objEngine.objLayout, objMod), lambda _: self.again())
+            self.objBridge.run(lambda: self.objEngine.remove_mod(objShown.tupMods[0]), lambda _: self.again())
 
 
 create = Mods

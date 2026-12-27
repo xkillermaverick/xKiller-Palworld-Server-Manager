@@ -13,6 +13,7 @@ from ..core.events import Event
 from ..core.heldback import ScanChanged
 from ..core.linked import ServersChanged
 from ..core.logo import LogoChanged
+from ..core.modstore import ArrivalChanged
 from ..core.transfers import TransfersChanged
 from ..core.whom import YOU, asked_by
 
@@ -52,6 +53,7 @@ class Bridge(QObject):
     sigTransfers = Signal()
     sigScan = Signal()
     sigServers = Signal()
+    sigMods = Signal()
     sigLine = Signal(str)
     sigNotice = Signal(str, str)
     _sigFinished = Signal(object, object, str)
@@ -84,6 +86,8 @@ class Bridge(QObject):
             self.sigScan.emit()
         elif isinstance(varMessage, ServersChanged):
             self.sigServers.emit()
+        elif isinstance(varMessage, ArrivalChanged):
+            self.sigMods.emit()
         elif isinstance(varMessage, LogLine):
             self.sigLine.emit(varMessage.strText)
 

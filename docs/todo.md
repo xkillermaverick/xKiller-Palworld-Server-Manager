@@ -150,10 +150,12 @@ Events and schools
 - [x] Mods from the site: pak files, and Lua mods for UE4SS.
 - [ ] Install UE4SS and PalDefender themselves from the site.
 
-- [ ] A mod browser inside the app and on the site: search, pictures, what each mod needs, and whether it works on a server. Nexus Mods within its rules for apps, and Thunderstore, which allows direct downloads. Every source is off until you turn it on.
-- [ ] Sign in with Nexus Mods in the browser. Premium accounts then download inside the app. Free accounts press "Mod Manager Download" on the mod's page, and the link comes back to the app. Needs a registration email from xKillerMaverick to Nexus Mods; until then a personal key works for testing.
+- [x] A mod browser inside the app: search, pictures, what each mod needs, and whether it works on a server. Nexus Mods within its rules for apps, and Thunderstore, which allows direct downloads. Every source is off until you turn it on.
+- [ ] The same mod browser on the control site.
+- [x] New versions of mods are found, installed when nobody plays if that is wanted, and can be undone.
+- [ ] Sign in with Nexus Mods in the browser. Premium accounts then download inside the app. Free accounts press "Mod Manager Download" on the mod's page, and the link comes back to the app. Needs a registration email from xKillerMaverick to Nexus Mods, which is ready in nexus.md. Until then everybody downloads with the browser and the app takes the file from there.
 - [x] A download manager: one list of every transfer (mods, updates, add-ons, worlds, files to and from a distant server), with progress, speed, pause, carry on after a lost connection, try again, cancel, a limit on speed and on how many run at once, and a history. Checksums are checked. Uploads join the same list with the control site.
-- [ ] Put a downloaded mod in properly: see what kind it is, say what it still needs, put it in the right folder, keep what it replaces, and be able to undo it.
+- [x] Put a downloaded mod in properly: see what kind it is, say what it still needs, put it in the right folder, keep what it replaces, and be able to undo it.
 
 ## 9. Updates and safety nets
 

@@ -174,6 +174,16 @@ class AddonUpdateSettings:
 
 
 @dataclass(slots=True)
+class ModStoreSettings:
+    """Which websites with mods are used, and what happens with new versions. Each one is off until it is chosen."""
+
+    blnNexus: bool = False
+    blnThunder: bool = False
+    blnLook: bool = True
+    blnInstall: bool = False
+
+
+@dataclass(slots=True)
 class TransferSettings:
     """How downloads and uploads are moved."""
 
@@ -465,6 +475,7 @@ class AppSettings:
     objGuests: GuestSettings = field(default_factory=GuestSettings)
     objServerUpdate: ServerUpdateSettings = field(default_factory=ServerUpdateSettings)
     objAddonUpdate: AddonUpdateSettings = field(default_factory=AddonUpdateSettings)
+    objModStore: ModStoreSettings = field(default_factory=ModStoreSettings)
     objTransfers: TransferSettings = field(default_factory=TransferSettings)
     objScanner: ScannerSettings = field(default_factory=ScannerSettings)
     objPieceUpdate: PieceUpdateSettings = field(default_factory=PieceUpdateSettings)

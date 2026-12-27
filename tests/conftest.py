@@ -39,6 +39,26 @@ def until(fncCheck: Callable[[], object], dblSeconds: float = 25) -> None:
         time.sleep(0.05)
 
 
+def spin(fncReady: Callable[[], object]) -> None:
+    """Waits while the window goes on working."""
+    from PySide6.QtWidgets import QApplication
+
+    def look() -> bool:
+        """Lets the window work, then looks."""
+        QApplication.processEvents()
+        return bool(fncReady())
+
+    until(look)
+
+
+def words(wgtInside: Any) -> str:
+    """Every text that can be read in a part of the page."""
+    from PySide6.QtWidgets import QAbstractButton, QLabel
+
+    lstAll = [*wgtInside.findChildren(QLabel), *wgtInside.findChildren(QAbstractButton)]
+    return "\n".join(wgtOne.text() for wgtOne in lstAll if wgtOne.isVisibleTo(wgtInside))
+
+
 def free_port() -> int:
     """A port that nothing uses now."""
     with socket.socket() as sckOpened:
@@ -253,3 +273,13 @@ def window(bench: Bench):
     yield frmWindow
     frmWindow.finish()
     objApp.processEvents()
+
+
+@pytest.fixture
+def answers(monkeypatch: pytest.MonkeyPatch) -> list[Callable[[Any], bool]]:
+    """Answers questions the way a person would: each entry deals with one of them."""
+    from xkpal.ui.widgets import Ask
+
+    lstAnswers: list[Callable[[Any], bool]] = []
+    monkeypatch.setattr(Ask, "exec", lambda objDialog: int(lstAnswers.pop(0)(objDialog)))
+    return lstAnswers
