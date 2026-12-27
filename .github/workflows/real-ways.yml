@@ -48,7 +48,9 @@ jobs:
         if: contains(matrix.ways, 'sandbox') && runner.os == 'Linux'
         run: |
           sudo apt-get install -y bubblewrap apparmor-profiles
-          sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/ && sudo systemctl reload apparmor
+          strRule=/usr/share/apparmor/extra-profiles/bwrap-userns-restrict
+          if [ -f "$strRule" ]; then sudo cp "$strRule" /etc/apparmor.d/ && sudo systemctl reload apparmor; fi
+          bwrap --ro-bind / / --unshare-user true && echo "Bubblewrap works"
       - name: Wine
         if: startsWith(matrix.ways, 'wine')
         run: sudo apt-get install -y wine64 wine
