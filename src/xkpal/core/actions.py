@@ -121,9 +121,9 @@ def _due(objEngine: Engine) -> float | None:
 
 def _top(objEngine: Engine, _dicWith: dict[str, str | int]) -> str:
     """Who played the longest."""
-    objRuntime = objEngine.objFeatures.get("player_history")
+    objRuntime = objEngine.objFeatures.get("player_log")
     if objRuntime is None:
-        raise ActionError(f"This needs {FEATURES['player_history'].strTitle}, which is off.")
+        raise ActionError(f"This needs {FEATURES['player_log'].strTitle}, which is off.")
     lstBest = sorted(objRuntime.dicVisitors.values(), key=lambda objItem: objItem.dblSeconds, reverse=True)[:10]
     return (
         "\n".join(

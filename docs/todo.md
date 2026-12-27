@@ -41,16 +41,16 @@ Every job works on a copy and makes a backup first.
 
 ## 5. Control from elsewhere
 
-- [ ] More Discord bot commands, with new ideas: kick, ban, uptime, graph, leaderboard, world day, postpone a restart, change a preset, check settings.
-- [ ] Telegram with the same commands.
-- [ ] Alerts by Pushover, Slack and Telegram.
+- [x] More Discord bot commands, with new ideas: kick, ban, uptime, graph, leaderboard, world day, postpone a restart, change a preset, check settings.
+- [x] Telegram with the same commands.
+- [x] Alerts by Pushover, Slack and Telegram.
 - [x] Sign in with an xKiller account in the browser, or with a pair code on another device, without this app seeing the password.
 - [x] Product key that activates the app on one computer without an account.
 - [x] Licenses for good and with a limit, and an offline mode that never contacts the website.
 - [ ] More than one person on the website, each with their own permissions. The website decides who may do what; the notes for it are in [pending.md](pending.md).
 - [ ] Give players items, Pals or experience from the Players page, with a searchable list of names. Palworld has no command for this, so it needs PalDefender, which runs on Windows and Linux servers.
-- [ ] The app's own command module: approved players type `!restart 5`, `!backup` or `!save` in the game's chat. It reads the server's own log, so it needs no mod and works on every system. Each person has their own permissions.
-- [ ] A switch in the app for each of the seven orders, so the website can never do more than you allow on this computer, and the event log says who asked.
+- [x] The app's own command module: approved players type `!restart 5`, `!backup` or `!save` in the game's chat. It reads the server's own log, so it needs no mod and works on every system. Each person has their own permissions.
+- [x] A switch in the app for each of the seven orders, so the website can never do more than you allow on this computer, and the event log says who asked.
 - [x] A switch on the website for every optional feature, for apps that are not activated. All start as on, so nothing is limited.
 
 ## 5b. Many servers and linked managers
@@ -111,8 +111,8 @@ Events and schools
 
 ## 6. Notifications, crashes and protection
 
-- [ ] Notification center: a bell in the top bar with an unread count, and one list of everything that happened, newest first, grouped by day. Mark as read, and a button that opens the right page.
-- [ ] The app's own event log: everything the app did, when, and who asked for it (you, a schedule, Discord, Telegram or the website), and every setting that changed, without passwords. Search, filter by kind and by day, and save it as a file. The notification center reads from it.
+- [x] Notification center: a bell in the top bar with an unread count, and one list of everything that happened, newest first, grouped by day. Mark as read, and a button that opens the right page.
+- [x] The app's own event log: everything the app did, when, and who asked for it (you, a schedule, Discord, Telegram or the website), and every setting that changed, without passwords. Search, filter by kind and by day, and save it as a file. The notification center reads from it.
 - [ ] Crash detective: after a crash, collect what the system knows and explain it in plain words. It reads Palworld's own crash folder and log, the Windows Event Log and error reports, the Linux journal and out-of-memory kills, and Mac crash reports.
 - [ ] Protection watch: informs, and never turns the server off. It looks for password guessing, strangers on the REST API and RCON ports, floods of connections, changed or unknown program files, programs started by the server, unknown mods, players with impossible values, and settings that leave the server open.
 - [x] Virus scanner: Microsoft Defender, ClamAV or both on Windows, and ClamAV on Linux and Mac. ClamAV works as the portable version this app sets up by itself and as the installed one. Each scanner has its own switch, so people use one, both or none. Shows which ones are installed, and helps to install ClamAV. When the two disagree about a file, it is held back and shows what each one said. Every mod, add-on, download and uploaded file is checked before it is used, and the server folder on request or on a schedule. Suspicious files are held back in a closed folder, never deleted without asking, and can be let through. Optional, with your own key: a look-up at VirusTotal by the file's fingerprint only, so the file itself is never sent. Off until you turn it on.

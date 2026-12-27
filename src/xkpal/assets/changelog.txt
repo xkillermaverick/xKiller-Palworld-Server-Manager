@@ -18,8 +18,11 @@ New
 - A check that the world is still being saved.
 - Sleep when empty, which wakes the server when someone tries to join.
 - Welcome messages, repeating messages and theme days.
-- Alerts by Discord, email, phone (ntfy) or any web address.
-- A Discord bot that can check and control the server.
+- Alerts by Discord, email, phone (Pushover or ntfy), Telegram, Slack or any web address.
+- Bots for Discord and Telegram with 24 commands, buttons and a status message that keeps itself up to date.
+- Commands typed in the game's chat, without a mod. Serious ones ask for a code first.
+- Permission lists for each person: who may look, restart, kick, ban, change settings or type commands.
+- A bell with everything that happened while you were away, and an event log that says who asked for what. It can be searched and saved as a table.
 - PalDefender on Windows and Linux servers: one-button install, every setting with plain names, bans and invited players shared with it.
 - One-button install of UE4SS and PalworldSaveTools on Windows, and a mods page.
 - Files and permissions: finds files that are locked, open to everybody or owned by somebody else on Linux and Mac, shows each change before making it, and can undo it. A Linux server can be shared with a group.

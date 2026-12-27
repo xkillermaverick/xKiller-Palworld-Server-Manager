@@ -134,8 +134,21 @@ FEATURES: tuple[Feature, ...] = (
         "Looks at every download, upload and mod before it is used, and at the server folder when you want.",
         "scanner",
     ),
-    Feature("notifications", "Alerts", "Sends messages to Discord, email, ntfy or a web address.", "notify"),
+    Feature(
+        "notifications",
+        "Alerts",
+        "Sends messages to your phone, Discord, Slack, Telegram, email or a web address.",
+        "notify",
+    ),
     Feature("discord_bot", "Discord bot", "Lets your Discord server check and control the game server.", "bot"),
+    Feature("telegram_bot", "Telegram bot", "Lets people you allow check and control the server from Telegram.", "telegram"),
+    Feature(
+        "chat_commands",
+        "Commands in the game's chat",
+        "Players you allow type commands such as !restart 5 while they play. No mod is needed.",
+        "chat",
+        blnHere=True,
+    ),
     Feature(
         "remote",
         "Remote control",

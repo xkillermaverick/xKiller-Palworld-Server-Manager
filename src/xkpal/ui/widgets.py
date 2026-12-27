@@ -48,6 +48,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QScroller,
     QSizePolicy,
+    QStackedWidget,
     QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
@@ -570,6 +571,73 @@ class Page(QScrollArea):
                 return
 
 
+class Pane(QWidget):
+    """What belongs to one tab."""
+
+    def __init__(self) -> None:
+        """Starts empty."""
+        super().__init__()
+        self.layColumn = QVBoxLayout(self)
+        self.layColumn.setContentsMargins(0, 0, 0, 0)
+        self.layColumn.setSpacing(12)
+
+
+class Panes(QStackedWidget):
+    """The panes of several tabs. It is only as tall as the open one, so a short tab never scrolls."""
+
+    def __init__(self, wgtTabs: Tabs, lstBuild: Sequence[Callable[[Pane], None]]) -> None:
+        """Has every pane built, and follows the tabs."""
+        super().__init__()
+        for fncBuild in lstBuild:
+            wgtPane = Pane()
+            fncBuild(wgtPane)
+            wgtPane.layColumn.addStretch(1)
+            self.addWidget(wgtPane)
+        wgtTabs.sigChosen.connect(self.setCurrentIndex)
+        self.currentChanged.connect(self._follow)
+        self._follow(self.currentIndex())
+
+    def _follow(self, intCurrent: int) -> None:
+        """Lets only the open pane decide about the height, and starts at the top of it."""
+        for intIndex in range(self.count()):
+            enmRule = QSizePolicy.Policy.Preferred if intIndex == intCurrent else QSizePolicy.Policy.Ignored
+            self.widget(intIndex).setSizePolicy(QSizePolicy.Policy.Preferred, enmRule)
+        self.updateGeometry()
+        wgtAbove = self.parentWidget()
+        while wgtAbove is not None:
+            if isinstance(wgtAbove, Page):
+                wgtAbove.verticalScrollBar().setValue(0)
+                return
+            wgtAbove = wgtAbove.parentWidget()
+
+    def _measure(self, sizWhole: QSize) -> QSize:
+        """The width of the widest pane, with the height of the open one."""
+        wgtOpen = self.currentWidget()
+        return QSize(sizWhole.width(), wgtOpen.sizeHint().height()) if wgtOpen is not None else sizWhole
+
+    def sizeHint(self) -> QSize:
+        """How big it would like to be."""
+        return self._measure(super().sizeHint())
+
+    def minimumSizeHint(self) -> QSize:
+        """How small it can be."""
+        wgtOpen = self.currentWidget()
+        sizWhole = super().minimumSizeHint()
+        return QSize(sizWhole.width(), wgtOpen.minimumSizeHint().height()) if wgtOpen is not None else sizWhole
+
+    def hasHeightForWidth(self) -> bool:
+        """Texts wrap, so the height depends on the width."""
+        return True
+
+    def heightForWidth(self, intWidth: int) -> int:
+        """The height the open pane needs at a width."""
+        wgtOpen = self.currentWidget()
+        if wgtOpen is None:
+            return 0
+        intHigh = wgtOpen.heightForWidth(intWidth)
+        return intHigh if intHigh >= 0 else wgtOpen.sizeHint().height()
+
+
 class SaveBar(QWidget):
     """Stays at the bottom of a page while it has changes that are not saved."""
 
@@ -715,6 +783,9 @@ class Nav(QListWidget):
             if self.item(intIndex).data(Qt.ItemDataRole.UserRole) == strPageId:
                 self.setCurrentRow(intIndex)
                 return
+        # A result of the search that is not in the list any more still belongs to a page.
+        if ":" in strPageId:
+            self.select(strPageId.partition(":")[0])
 
     def _changed(self, objItem: QListWidgetItem | None, _varOld: object) -> None:
         """Passes on which page was chosen."""

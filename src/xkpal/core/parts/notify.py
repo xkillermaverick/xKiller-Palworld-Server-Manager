@@ -20,11 +20,13 @@ from ..download import USER_AGENT
 from ..engine import Engine
 from ..events import Event, Level
 from ..features import BaseRuntime
+from . import telegram
 
 logApp = logging.getLogger(__name__)
 
 COLORS = {Level.INFO: 0x4F86A6, Level.GOOD: 0x3E9B6E, Level.WARNING: 0xC98A1B, Level.ERROR: 0xB3202A}
 IDLE = 20
+PUSHOVER = "https://api.pushover.net/1/messages.json"
 
 
 class AlertError(RuntimeError):
@@ -130,6 +132,56 @@ def send_ntfy(objEngine: Engine, objEvent: Event) -> None:
     _post(objEngine.settings.objNotifications.objNtfy.strServer.rstrip("/"), json.dumps(dicBody).encode(), dicHeaders)
 
 
+def send_pushover(objEngine: Engine, objEvent: Event) -> None:
+    """Sends an alert to a phone through Pushover."""
+    objOptions = objEngine.settings.objNotifications.objPushover
+    strToken, strUser = objEngine.objSecrets.get("pushover_token"), objEngine.objSecrets.get("pushover_user")
+    if not strToken or not strUser:
+        raise AlertError("Enter your Pushover user key and an application token first.")
+    dicBody = {
+        "token": strToken,
+        "user": strUser,
+        "title": objEvent.strTitle[:250],
+        "message": (objEvent.strDetail or objEvent.strTitle)[:1024],
+        "priority": 1 if objOptions.blnLoud and objEvent.strLevel == Level.ERROR else 0,
+        "timestamp": round(objEvent.dblAt),
+    }
+    if objOptions.strDevice:
+        dicBody["device"] = objOptions.strDevice[:25]
+    _post(PUSHOVER, json.dumps(dicBody).encode(), {"Content-Type": "application/json"})
+
+
+def send_telegram(objEngine: Engine, objEvent: Event) -> None:
+    """Sends an alert through the Telegram bot, to one chat or to everybody the bot knows."""
+    strToken = objEngine.objSecrets.get("telegram_token")
+    strChat = objEngine.settings.objNotifications.objTelegram.strChat.strip()
+    lstChats = [strChat] if strChat else list(objEngine.settings.objTelegram.dicPeople)
+    if not strToken or not lstChats:
+        raise AlertError("Set up the Telegram bot under Bots and commands first, and allow yourself there.")
+    lstProblems = []
+    for strOne in lstChats:
+        try:
+            telegram.write(strToken, strOne, f"{objEvent.strTitle}\n{objEvent.strDetail}".strip())
+        except telegram.TelegramError as excError:
+            lstProblems.append(str(excError))
+    # Somebody who blocked the bot must not stop the alerts of the others.
+    if len(lstProblems) == len(lstChats):
+        raise AlertError(lstProblems[0])
+
+
+def send_slack(objEngine: Engine, objEvent: Event) -> None:
+    """Sends an alert to a Slack channel."""
+    strUrl = objEngine.objSecrets.get("slack_webhook")
+    if not strUrl.startswith("https://hooks.slack.com/"):
+        raise AlertError("Paste the webhook address from Slack first.")
+    # These three have a meaning in Slack. A player's name must not be able to call everybody.
+    strTitle, strDetail = (
+        strText.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        for strText in (objEvent.strTitle, objEvent.strDetail)
+    )
+    _post(strUrl, json.dumps({"text": f"*{strTitle}*\n{strDetail}"}).encode(), {"Content-Type": "application/json"})
+
+
 def send_webhook(objEngine: Engine, objEvent: Event) -> None:
     """Sends an alert as JSON to the user's own web address."""
     dicBody = {
@@ -138,6 +190,7 @@ def send_webhook(objEngine: Engine, objEvent: Event) -> None:
         "detail": objEvent.strDetail,
         "level": objEvent.strLevel,
         "at": objEvent.dblAt,
+        "by": objEvent.strBy,
     }
     _post(objEngine.objSecrets.get("webhook_url"), json.dumps(dicBody).encode(), {"Content-Type": "application/json"})
 
@@ -147,6 +200,9 @@ SENDERS: dict[str, tuple[str, Sender]] = {
     "discord": ("Discord", send_discord),
     "email": ("Email", send_email),
     "ntfy": ("ntfy", send_ntfy),
+    "pushover": ("Pushover", send_pushover),
+    "telegram": ("Telegram", send_telegram),
+    "slack": ("Slack", send_slack),
     "webhook": ("Web address", send_webhook),
 }
 
@@ -206,7 +262,7 @@ class Alerts(BaseRuntime):
             for strName, (strLabel, fncSender) in SENDERS.items():
                 if strName == "discord" and not account.works(self.objEngine, "discord.alerts"):
                     continue
-                if self.objEngine.settings.objNotifications.way(strName).blnEnabled:
+                if self.objEngine.settings.objNotifications.is_on(strName):
                     self._deliver(strName, strLabel, fncSender, objEvent)
 
     def _deliver(self, strName: str, strLabel: str, objSender: Sender, objEvent: Event) -> None:

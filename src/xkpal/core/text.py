@@ -38,6 +38,18 @@ def clock(dtmMoment: datetime) -> str:
     return dtmMoment.strftime("%I:%M %p").lstrip("0")
 
 
+def day(dblTimestamp: float, *, dtmNow: datetime | None = None) -> str:
+    """'Today', 'Yesterday', 'Thursday, Dec 3' or, in another year, 'Dec 3, 2025'."""
+    dtmMoment = datetime.fromtimestamp(dblTimestamp)
+    dtmNow = dtmNow or datetime.now()
+    intDays = (dtmNow.date() - dtmMoment.date()).days
+    if intDays in (0, 1):
+        return ("Today", "Yesterday")[intDays]
+    if dtmMoment.year == dtmNow.year:
+        return f"{dtmMoment.strftime('%A, %b')} {dtmMoment.day}"
+    return f"{dtmMoment.strftime('%b')} {dtmMoment.day}, {dtmMoment.year}"
+
+
 def when(dblTimestamp: float, *, dtmNow: datetime | None = None, blnInside: bool = False) -> str:
     """'Today 4:10 PM', 'Yesterday 9:00 AM' or 'Dec 3, 9:00 AM'."""
     dtmMoment = datetime.fromtimestamp(dblTimestamp)

@@ -53,7 +53,7 @@ class Alerts(Page):
         self.layPlaces.setContentsMargins(0, 6, 0, 0)
         self.wgtWays.layOuter.addLayout(self.layPlaces)
         self.add(self.wgtWays)
-        for fncBuild in (self._discord, self._email, self._ntfy, self._webhook):
+        for fncBuild in (self._discord, self._pushover, self._ntfy, self._telegram, self._slack, self._email, self._webhook):
             fncBuild()
         self.finish()
 
@@ -168,6 +168,39 @@ class Alerts(Page):
         pnlInside.text("Server", "Change this only if you run your own.", objTarget, "strServer")
         pnlInside.secret("Access token", "Only needed for a private topic.", "ntfy_token")
         self._test(pnlInside, "ntfy")
+
+    def _pushover(self) -> None:
+        """The fields for Pushover."""
+        objTarget = self.objEngine.settings.objNotifications.objPushover
+        pnlInside = self._way(
+            "Phone, through Pushover", "An app for iPhone and Android. It costs a few dollars once.", objTarget
+        )
+        pnlInside.secret("User key", "It is on the first page after you sign in at pushover.net.", "pushover_user")
+        pnlInside.secret("Application token", "Make an application at pushover.net and copy its token.", "pushover_token")
+        pnlInside.text("Device", "Leave it empty for all your devices.", objTarget, "strDevice", intLimit=25)
+        pnlInside.switch("Problems break through quiet hours", "A crash makes a sound even at night.", objTarget, "blnLoud")
+        self._test(pnlInside, "pushover")
+
+    def _telegram(self) -> None:
+        """The fields for Telegram."""
+        objTarget = self.objEngine.settings.objNotifications.objTelegram
+        pnlInside = self._way("Telegram", "Uses the bot you set up under Bots and commands.", objTarget)
+        pnlInside.text(
+            "Chat", "Leave it empty to write to everybody on the bot's list.", objTarget, "strChat", "-1001234567890"
+        )
+        self._test(pnlInside, "telegram")
+
+    def _slack(self) -> None:
+        """The fields for a Slack channel."""
+        objTarget = self.objEngine.settings.objNotifications.objSlack
+        pnlInside = self._way("Slack channel", "Posts through an incoming webhook.", objTarget)
+        pnlInside.secret(
+            "Webhook address",
+            "Make a Slack app and turn on Incoming Webhooks.",
+            "slack_webhook",
+            "https://hooks.slack.com/services/",
+        )
+        self._test(pnlInside, "slack")
 
     def _webhook(self) -> None:
         """The fields for any other web address."""

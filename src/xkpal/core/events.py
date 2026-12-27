@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import logging
 import threading
@@ -9,10 +11,12 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
 from .files import from_row, to_row, write_atomic
+from .whom import YOU
 
 logApp = logging.getLogger(__name__)
 
@@ -70,6 +74,14 @@ class Event:
     dblAt: float = field(default_factory=time.time)
     # Who asked for it. Empty when the app or the server did it by itself.
     strBy: str = ""
+
+    @property
+    def worth_telling(self) -> bool:
+        """Says if somebody should hear about it.
+
+        What they asked for here themselves is no news to them, and a backup every half hour is only noise.
+        """
+        return self.strKind not in QUIET and self.strKind != Kind.BACKUP_DONE and self.strBy != YOU
 
 
 Listener = Callable[[object], None]
@@ -156,3 +168,21 @@ class History:
         with self._lckGuard:
             lstEvents = [objEvent for objEvent in self._lstEvents if objEvent.dblAt >= dblSince]
         return lstEvents if intLimit is None else lstEvents[-intLimit:]
+
+
+def save_as(lstEvents: list[Event], pthTarget: Path) -> None:
+    """Writes events as a table that a spreadsheet can open."""
+
+    def cell(strText: str) -> str:
+        """A text no spreadsheet takes for a formula. Players choose their own names, so that has to be ruled out."""
+        return f"'{strText}" if strText[:1] in "=+-@\t\r" and strText else strText
+
+    filTable = io.StringIO()
+    objTable = csv.writer(filTable)
+    objTable.writerow(("Time", "Level", "Kind", "What happened", "Details", "Asked for by"))
+    for objEvent in lstEvents:
+        strAt = datetime.fromtimestamp(objEvent.dblAt).isoformat(" ", "seconds")
+        tupWords = objEvent.strTitle, objEvent.strDetail, objEvent.strBy
+        objTable.writerow((strAt, objEvent.strLevel, objEvent.strKind, *map(cell, tupWords)))
+    # The mark at the start tells Excel that the names are in UTF-8.
+    write_atomic(pthTarget, filTable.getvalue().encode("utf-8-sig"))

@@ -1,4 +1,4 @@
-"""What the server prints, and commands typed to it."""
+"""What the server prints, commands typed to it, and the app's own event log."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from PySide6.QtWidgets import QLineEdit, QPlainTextEdit
 
 from ...core.engine import Link
 from ...core.logs import LogTail
-from ..widgets import Page, Section, button, label
+from ..eventlog import EventLog
+from ..widgets import Page, Pane, Panes, Section, Tabs, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -27,7 +28,22 @@ class Console(Page):
         """Builds the page."""
         super().__init__("Console")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
-        self.layTop.addWidget(button("Open log folder", self._open))
+        self.wgtTabs = Tabs(["Server", "Events"])
+        self.add(self.wgtTabs)
+        # Takes all the room the window has.
+        self.layBody.addWidget(Panes(self.wgtTabs, (self._server, self._events)), 1)
+        self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
+        self._objTail = LogTail()
+        self._tmrWait = QTimer(self, interval=1000)
+        self._tmrWait.timeout.connect(self._read)
+        # Another program may keep the server's words. It is asked less often, because asking takes a moment.
+        self._tmrFetch = QTimer(self, interval=4000)
+        self._tmrFetch.timeout.connect(self._fetch)
+        self._blnFetching = False
+        self.objBridge.sigLine.connect(self._line)
+
+    def _server(self, wgtPane: Pane) -> None:
+        """What the server prints, with a line to type commands."""
         self.txtLog = QPlainTextEdit()
         self.txtLog.setObjectName("log")
         self.txtLog.setReadOnly(True)
@@ -35,10 +51,9 @@ class Console(Page):
         self.txtLog.setMinimumHeight(260)
         self.txtLog.setAccessibleName("Server log")
         self.txtLog.setPlaceholderText("What the server prints appears here while it runs.")
-        # Takes all the room the window has.
-        self.layBody.addWidget(self.txtLog, 1)
+        wgtPane.layColumn.addWidget(self.txtLog, 1000)
 
-        wgtTyped = Section("Commands")
+        wgtTyped = Section("Commands", wgtSide=button("Open log folder", self._open))
         self.txtLine = QLineEdit()
         self.txtLine.setPlaceholderText("ShowPlayers")
         self.txtLine.setAccessibleName("Command")
@@ -53,15 +68,17 @@ class Console(Page):
         wgtTyped.add_row(self.txtLine, self.btnSend)
         self.lblHelp = label("", "soft")
         wgtTyped.add(self.lblHelp)
-        self.add(wgtTyped)
-        self._objTail = LogTail()
-        self._tmrWait = QTimer(self, interval=1000)
-        self._tmrWait.timeout.connect(self._read)
-        # Another program may keep the server's words. It is asked less often, because asking takes a moment.
-        self._tmrFetch = QTimer(self, interval=4000)
-        self._tmrFetch.timeout.connect(self._fetch)
-        self._blnFetching = False
-        self.objBridge.sigLine.connect(self._line)
+        wgtPane.layColumn.addSpacing(8)
+        wgtPane.layColumn.addWidget(wgtTyped)
+
+    def _events(self, wgtPane: Pane) -> None:
+        """Everything the app wrote down."""
+        self.pnlEvents = EventLog(self.frmWindow)
+        wgtPane.layColumn.addWidget(self.pnlEvents)
+
+    def show_detail(self, strName: str) -> None:
+        """Opens the tab with this name."""
+        self.wgtTabs.pick(1 if strName == "Events" else 0)
 
     def shown(self) -> None:
         """The page is seen: reads the log every second."""
@@ -115,7 +132,9 @@ class Console(Page):
             barBar.setValue(barBar.maximum())
 
     def refresh(self) -> None:
-        """Lets commands be typed only when the server takes them."""
+        """Lets commands be typed only when the server takes them, and shows new events."""
+        if self.wgtTabs.current == 1:
+            self.pnlEvents.show_events()
         objWorld = self.objEngine.objWorld
         blnOn = objWorld is not None and objWorld.raw().get("RCONEnabled", "").strip().lower() == "true"
         blnReady = blnOn and self.frmWindow.objLatest.enmLink is Link.READY

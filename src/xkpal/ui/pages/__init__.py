@@ -42,7 +42,7 @@ PAGES: tuple[Entry | None, ...] = (
     Entry("protection", "Protection", "shield-check", "red"),
     None,
     Entry("alerts", "Alerts", "bell", "orange"),
-    Entry("bot", "Discord bot", "bot", "indigo"),
+    Entry("bot", "Bots and commands", "bot", "indigo"),
     Entry("remote", "Remote control", "radio-tower", "blue", True),
     None,
     Entry("console", "Console", "square-terminal", "black", True),

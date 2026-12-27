@@ -41,6 +41,7 @@ from ..core.events import Event, Level
 from ..core.layout import WINDOWS
 from . import logo, pages, search, sky, theme
 from .bridge import Bridge
+from .news import Bell
 from .pointer import Watcher
 from .tray import Tray
 from .widgets import Ask, Banner, Nav, Page, Search, button, label, paint_card, row, set_role
@@ -121,6 +122,8 @@ class TopBar(QWidget):
         self.wgtPower.setLayout(row(self.btnStart, self.btnRestart, self.btnStop, intSpacing=8))
         self.wgtPower.layout().setContentsMargins(0, 0, 0, 0)
 
+        self.btnBell = Bell(self, frmWindow)
+
         self.wgtJob = QWidget(self)
         self.lblJobText = label("", blnWrap=False)
         self.lblJobText.setStyleSheet("color: #FFFFFF; font-weight: 500;")
@@ -190,11 +193,12 @@ class TopBar(QWidget):
         intHigh = round(self.SMALL + (self.TALL - self.SMALL) * self._dblOpen) + intMore
         self.setFixedHeight(intHigh)
         sizWhole = self.wgtPower.sizeHint()
-        # In the strip the buttons are at the right. On the dashboard they are under the name.
+        # The bell stays in the corner. In the strip the buttons are beside it, on the dashboard under the name.
+        self.btnBell.move(self.width() - Bell.SIZE - 18, (self.SMALL - Bell.SIZE) // 2)
         dblDown = (self.SMALL - sizWhole.height()) / 2 + (
             self.TALL - 24 - sizWhole.height() - (self.SMALL - sizWhole.height()) / 2
         ) * self._dblOpen
-        intRight = self.width() - sizWhole.width() - 18
+        intRight = self.width() - sizWhole.width() - 18 - Bell.SIZE - 10
         self.wgtPower.setGeometry(
             round(intRight + (26 - intRight) * self._dblOpen), round(dblDown), sizWhole.width(), sizWhole.height()
         )
@@ -241,7 +245,7 @@ class TopBar(QWidget):
         """Paints the name, the state and the facts."""
         dblShare = self._dblOpen
         dblLeft = 20 + 6 * dblShare
-        dblRoom = self.width() - dblLeft - 20 - (0 if dblShare > 0.5 else self.wgtPower.width() + 16)
+        dblRoom = self.width() - dblLeft - 30 - Bell.SIZE - (0 if dblShare > 0.5 else self.wgtPower.width() + 16)
         fntText = theme.display_font(18 + 18 * dblShare)
         pntCanvas.setFont(fntText)
         pntCanvas.setPen(QColor("#FFFFFF"))
@@ -546,6 +550,7 @@ class Window(QMainWindow):
                 f"{objEvent.strTitle}. {objEvent.strDetail}" if objEvent.strDetail else f"{objEvent.strTitle}.",
                 dicRoles[objEvent.strLevel],
             )
+        self.wgtTop.btnBell.count()
         self.wgtTray.tell(objEvent)
         self._refresh()
 

@@ -5,28 +5,16 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 
 from ...core import text
 from ...core.engine import Link
 from ..forms import Choice, FeatureForm
-from ..widgets import Ask, Page, Picked, Table, Tabs, button, label
+from ..widgets import Ask, Page, Pane, Panes, Picked, Table, Tabs, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
 
 LENGTHS = ((0, "Until I remove it"), (1, "1 hour"), (24, "1 day"), (72, "3 days"), (168, "1 week"), (720, "30 days"))
-
-
-class Pane(QWidget):
-    """What belongs to one tab."""
-
-    def __init__(self) -> None:
-        """Starts empty."""
-        super().__init__()
-        self.layColumn = QVBoxLayout(self)
-        self.layColumn.setContentsMargins(0, 0, 0, 0)
-        self.layColumn.setSpacing(12)
 
 
 class Players(Page):
@@ -38,14 +26,8 @@ class Players(Page):
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.wgtTabs = Tabs(["Playing now", "Invited", "Banned", "History"])
         self.add(self.wgtTabs)
-        self.wgtPanes = QStackedWidget()
-        self.add(self.wgtPanes)
-        self.wgtTabs.sigChosen.connect(self._switch)
-        for fncBuild in (self._now, self._invited, self._banned, self._history):
-            wgtPane = Pane()
-            fncBuild(wgtPane)
-            wgtPane.layColumn.addStretch(1)
-            self.wgtPanes.addWidget(wgtPane)
+        self.add(Panes(self.wgtTabs, (self._now, self._invited, self._banned, self._history)))
+        self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
         self.finish()
 
     def _now(self, wgtPane: Pane) -> None:
@@ -162,11 +144,6 @@ class Players(Page):
     def hidden(self) -> None:
         """The page is hidden: the player list is no longer needed for it."""
         self.objEngine.watch_players("page", False)
-
-    def _switch(self, intIndex: int) -> None:
-        """Opens another tab."""
-        self.wgtPanes.setCurrentIndex(intIndex)
-        self.refresh()
 
     def refresh(self) -> None:
         """Fills the tab that is open."""

@@ -16,6 +16,7 @@ from ..features import BaseRuntime
 from ..files import read_json, write_json
 from ..remote import Order, RemoteError
 from ..tasks import Task
+from ..whom import asked_by
 
 logApp = logging.getLogger(__name__)
 
@@ -216,7 +217,8 @@ class Remote(BaseRuntime):
         self._keep()
         logApp.info("The website asked for %r on %r", objOrder.strOrder, objOrder.strServer)
         try:
-            objTask = self._do(objOrder)
+            with asked_by(f"{self.objEngine.settings.objRemote.strAllowed}, on the website"):
+                objTask = self._do(objOrder)
         except (Busy, RemoteError, *PROBLEMS) as excError:
             self._finish(objOrder, False, str(excError))
             return
@@ -230,6 +232,8 @@ class Remote(BaseRuntime):
         objEngine = self.objEngine
         if objOrder.strOrder not in DONE:
             raise RemoteError("This app does not do that.")
+        if objOrder.strOrder in objEngine.settings.objRemote.lstRefused:
+            raise RemoteError("That was switched off in the app on the server's computer.")
         if objOrder.strServer != self.server_id:
             raise RemoteError("There is no server with that name here.")
         intOnline = objEngine.objSnapshot.objMetrics.intPlayers if objEngine.objSnapshot.objMetrics else 0

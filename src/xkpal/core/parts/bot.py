@@ -4,29 +4,109 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
+from typing import Any
 
 import discord
 from discord import app_commands
 
-from .. import account, text
-from ..engine import Busy, Engine, State
+from .. import access, account, actions, presets, text
+from ..access import NotAllowed, Person
+from ..actions import LABELS, Action
+from ..catalog import SECRET_KEYS, SETTINGS
+from ..engine import Engine, State
 from ..features import BaseRuntime
-from ..rest import RestError
+from ..tasks import Task
 
 logApp = logging.getLogger(__name__)
 
-LABELS = {
-    State.RUNNING: "Online",
-    State.STARTING: "Starting",
-    State.STOPPING: "Closing",
-    State.INSTALLING: "Updating",
-    State.STOPPED: "Offline",
-    State.NO_SERVER: "Not set up",
-}
+GREEN, AMBER, GRAY = 0x3E9B6E, 0xC98A1B, 0x6B7280
+# The website's limit for one message is 2000 letters.
+LONGEST = 1900
+# An answer can be changed for 15 minutes. A job that takes longer is only started.
+WAIT_FOR_JOB = 14 * 60
+BUTTONS = (
+    ("start", "Start", discord.ButtonStyle.success),
+    ("restart", "Restart", discord.ButtonStyle.secondary),
+    ("stop", "Stop", discord.ButtonStyle.danger),
+    ("save", "Save", discord.ButtonStyle.secondary),
+    ("backup", "Back up", discord.ButtonStyle.secondary),
+)
+CLOSED = "The owner of this server has to activate the app for this."
+
+
+def describe(objEngine: Engine) -> discord.Embed:
+    """How the server is doing, as a card."""
+    objNow = objEngine.objSnapshot
+    intColor = GREEN if objNow.enmState is State.RUNNING else GRAY if objNow.enmState is State.STOPPED else AMBER
+    strName = objNow.objInfo.strName if objNow.objInfo else "Palworld server"
+    objCard = discord.Embed(
+        title=discord.utils.escape_markdown(strName)[:256], description=LABELS[objNow.enmState], color=intColor
+    )
+    if objNow.objMetrics:
+        objCard.add_field(name="Players", value=f"{objNow.objMetrics.intPlayers} of {objNow.objMetrics.intMaxPlayers}")
+        objCard.add_field(name="In-game day", value=str(objNow.objMetrics.intDays))
+        objCard.add_field(name="Frames each second", value=str(objNow.objMetrics.intFps))
+    if objNow.dblStartedAt:
+        objCard.add_field(name="Up for", value=text.duration(time.time() - objNow.dblStartedAt))
+    return objCard
+
+
+class _Buttons(discord.ui.View):
+    """The buttons under the message that keeps itself up to date. They still work after the app was closed."""
+
+    def __init__(self, objClient: _Client) -> None:
+        """Adds one button for each thing."""
+        super().__init__(timeout=None)
+        for strId, strTitle, enmStyle in BUTTONS:
+            btnOne: discord.ui.Button[_Buttons] = discord.ui.Button(
+                label=strTitle, style=enmStyle, custom_id=f"xkpal:{strId}"
+            )
+            btnOne.callback = self._pressed(objClient, strId)  # type: ignore[method-assign]
+            self.add_item(btnOne)
+
+    @staticmethod
+    def _pressed(objClient: _Client, strId: str) -> Callable[[discord.Interaction], Coroutine[Any, Any, None]]:
+        """What one button does."""
+
+        async def press(objInteraction: discord.Interaction) -> None:
+            """Asks once more before something the players would notice."""
+            if strId in ("stop", "restart") and objClient.objEngine.objSnapshot.running:
+                if not objClient.person(objInteraction).may("power"):
+                    await objInteraction.response.send_message("You do not have permission to do that.", ephemeral=True)
+                    return
+                objNow = objClient.objEngine.objSnapshot.objMetrics
+                strWho = text.count(objNow.intPlayers if objNow else 0, "player")
+                await objInteraction.response.send_message(
+                    f"{strId.capitalize()} the server with {strWho} online? They are warned one minute before.",
+                    view=_Sure(objClient, strId),
+                    ephemeral=True,
+                )
+                return
+            await objClient.answer(objInteraction, actions.BY_ID[strId], {}, blnQuiet=True)
+
+        return press
+
+
+class _Sure(discord.ui.View):
+    """One button that says yes. Doing nothing says no."""
+
+    def __init__(self, objClient: _Client, strId: str) -> None:
+        """Shows the button for a minute."""
+        super().__init__(timeout=60)
+        btnYes: discord.ui.Button[_Sure] = discord.ui.Button(label=f"Yes, {strId}", style=discord.ButtonStyle.danger)
+
+        async def press(objInteraction: discord.Interaction) -> None:
+            """Goes on. The permission is checked again."""
+            self.stop()
+            await objClient.answer(objInteraction, actions.BY_ID[strId], {}, blnQuiet=True)
+
+        btnYes.callback = press  # type: ignore[method-assign]
+        self.add_item(btnYes)
 
 
 class _Client(discord.Client):
@@ -45,131 +125,191 @@ class _Client(discord.Client):
         self.objTree = app_commands.CommandTree(self)
         self.objHome = discord.Object(int(objEngine.settings.objBot.strServerId))
         self._objPresence: asyncio.Task[None] | None = None
-        self._add_commands()
+        self._tupShown: tuple[object, ...] = ()
+        for objAction in actions.ACTIONS:
+            self.objTree.add_command(self._command(objAction), guild=self.objHome)
+        self._add_panel()
 
-    def _refusal(self, objInteraction: discord.Interaction, strPart: str) -> str:
-        """Why this person may not do this now, or nothing. ``strPart`` is a name from the website's switches."""
-        blnLook = strPart == "discord.status" and self.objEngine.settings.objBot.blnAnyoneCanView
-        if not blnLook and not self._may_control(objInteraction):
-            return "You do not have permission to do that."
-        return "" if account.works(self.objEngine, strPart) else "The owner of this server has to activate the app for this."
+    # Who may do what
 
-    def _may_control(self, objInteraction: discord.Interaction) -> bool:
-        """Says if this person may control the server."""
-        strRole = self.objEngine.settings.objBot.strControlRoleId.strip()
-        objUser = objInteraction.user
-        if not isinstance(objUser, discord.Member) or objInteraction.guild_id != self.objHome.id:
-            return False
-        if objUser.guild_permissions.manage_guild:
-            return True
-        return bool(strRole) and any(str(objItem.id) == strRole for objItem in objUser.roles)
+    def person(self, objInteraction: discord.Interaction) -> Person:
+        """Who this is, and what their Discord roles allow here."""
+        objOptions, objUser = self.objEngine.settings.objBot, objInteraction.user
+        setRights: frozenset[str] = frozenset({"view"}) if objOptions.blnAnyoneCanView else frozenset()
+        if isinstance(objUser, discord.Member) and objInteraction.guild_id == self.objHome.id:
+            lstOwn = self.objEngine.settings.objAccess.lstRoles
+            # Whoever manages the Discord server counts as an admin here too.
+            if objUser.guild_permissions.manage_guild:
+                setRights |= access.rights("admin", lstOwn)
+            for objRole in objUser.roles:
+                setRights |= access.rights(objOptions.dicRoles.get(str(objRole.id), ""), lstOwn)
+        return Person(f"{objUser.display_name}, on Discord", setRights)
 
-    def _add_commands(self) -> None:
-        """Describes every command the bot knows."""
-        objEngine = self.objEngine
-        objTree = self.objTree
+    # Commands
 
-        async def control(objInteraction: discord.Interaction, fncAction: Callable[[], None], strDone: str) -> None:
-            """Checks the person, does the action and answers in words."""
-            if strRefusal := self._refusal(objInteraction, "discord.commands"):
-                await objInteraction.response.send_message(strRefusal, ephemeral=True)
-                return
-            await objInteraction.response.defer()
-            try:
-                await asyncio.to_thread(fncAction)
-            except (Busy, RestError, OSError, ValueError, RuntimeError) as excError:
-                await objInteraction.followup.send(str(excError))
-                return
-            logApp.info(
-                "Discord user %s used /%s",
-                objInteraction.user,
-                objInteraction.command.name if objInteraction.command else "",
+    def _command(self, objAction: Action) -> app_commands.Command[Any, ..., None]:
+        """Turns one action into a command with its own fields."""
+
+        async def call(objInteraction: discord.Interaction, **dicWith: Any) -> None:
+            """Somebody used the command."""
+            await self.answer(objInteraction, objAction, dicWith)
+
+        lstFields = [
+            inspect.Parameter(
+                objAsk.strName,
+                inspect.Parameter.KEYWORD_ONLY,
+                default=inspect.Parameter.empty if objAsk.needed else objAsk.varUsual,
+                annotation=app_commands.Range[int, 0, objAsk.intMost]
+                if objAsk.strKind == "number"
+                else app_commands.Range[str, 1, objAsk.intMost or 500],
             )
-            await objInteraction.followup.send(strDone)
+            for objAsk in objAction.tupAsks
+        ]
+        objFirst = inspect.Parameter(
+            "objInteraction", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=discord.Interaction
+        )
+        call.__signature__ = inspect.Signature([objFirst, *lstFields])  # type: ignore[attr-defined]
+        if objAction.tupAsks:
+            app_commands.describe(**{objAsk.strName: objAsk.strHelp[:100] for objAsk in objAction.tupAsks})(call)
+        objCommand: app_commands.Command[Any, ..., None] = app_commands.Command(
+            name=objAction.strId, description=objAction.strHelp[:100], callback=call
+        )
+        for objAsk in objAction.tupAsks:
+            if fncHelp := self._helper(objAction, objAsk):
+                objCommand.autocomplete(objAsk.strName)(fncHelp)
+        return objCommand
 
-        @objTree.command(name="status", description="Show whether the Palworld server is up", guild=self.objHome)
-        async def status(objInteraction: discord.Interaction) -> None:
-            """Shows how the server is doing."""
-            if strRefusal := self._refusal(objInteraction, "discord.status"):
-                await objInteraction.response.send_message(strRefusal, ephemeral=True)
+    def _helper(self, objAction: Action, objAsk: actions.Ask) -> Any | None:
+        """Suggests players, presets and settings while somebody types."""
+        fncWords: Callable[[], list[str]]
+        if objAsk.strKind == "player":
+            fncWords = self._online
+        elif objAction.strId == "preset":
+            fncWords = self._presets
+        elif objAction.strId == "setting" and objAsk.strName == "name":
+            fncWords = self._settings
+        else:
+            return None
+
+        async def suggest(objInteraction: discord.Interaction, strTyped: str) -> list[app_commands.Choice[str]]:
+            """The words that fit what was typed so far, only for people who may use the command."""
+            if not self.person(objInteraction).may(objAction.strRight):
+                return []
+            strTyped = strTyped.casefold()
+            lstFits = [strWord for strWord in fncWords() if strTyped in strWord.casefold()]
+            return [app_commands.Choice(name=strWord[:100], value=strWord[:100]) for strWord in lstFits[:25]]
+
+        return suggest
+
+    def _online(self) -> list[str]:
+        """The names of who is playing."""
+        return [objItem.strName for objItem in self.objEngine.objSnapshot.tupPlayers or () if objItem.strName]
+
+    def _presets(self) -> list[str]:
+        """The names of the sets of settings."""
+        return [objItem.strName for objItem in (*presets.BUILT_IN, *presets.saved(self.objEngine.objPaths.presets))]
+
+    @staticmethod
+    def _settings() -> list[str]:
+        """The names of the settings that can be changed from here."""
+        setLeftOut = SECRET_KEYS | presets.PERSONAL
+        return [objItem.strLabel for objItem in SETTINGS if objItem.strKey not in setLeftOut]
+
+    async def answer(
+        self, objInteraction: discord.Interaction, objAction: Action, dicWith: dict[str, Any], *, blnQuiet: bool = False
+    ) -> None:
+        """Checks the person, does what they asked for and says how it went."""
+        objPerson = self.person(objInteraction)
+        strRefusal = "" if account.works(self.objEngine, objAction.strSwitch) else CLOSED
+        if not strRefusal and not objPerson.may(objAction.strRight):
+            strRefusal = "You do not have permission to do that."
+        if strRefusal:
+            await objInteraction.response.send_message(strRefusal, ephemeral=True)
+            return
+        if objAction.strId == "status":
+            await objInteraction.response.send_message(embed=describe(self.objEngine), ephemeral=blnQuiet)
+            return
+        # Typed commands can show things that are nobody else's business.
+        blnQuiet = blnQuiet or objAction.strRight in ("command", "settings")
+        await objInteraction.response.defer(ephemeral=blnQuiet, thinking=True)
+        try:
+            varResult = await asyncio.to_thread(actions.perform, self.objEngine, objPerson, objAction.strId, dicWith)
+        except (*actions.TROUBLE, NotAllowed) as excError:
+            await self._say(objInteraction, str(excError))
+            return
+        logApp.info("%s used /%s", objPerson.strName, objAction.strId)
+        strWords = actions.answer(objAction, varResult)
+        if objAction.strId == "graph":
+            strWords = f"```\n{strWords}\n```"
+        elif isinstance(varResult, str):
+            strWords = discord.utils.escape_markdown(strWords)
+        await self._say(objInteraction, strWords)
+        if isinstance(varResult, Task):
+            await self._say(objInteraction, await self._ended(varResult, strWords))
+
+    @staticmethod
+    async def _ended(objTask: Task, strBegun: str) -> str:
+        """Waits for a job and says how it ended."""
+        dblUntil = time.monotonic() + WAIT_FOR_JOB
+        while not objTask.objFinished.is_set() and time.monotonic() < dblUntil:
+            await asyncio.sleep(1)
+        if not objTask.objFinished.is_set():
+            return strBegun
+        return objTask.strProblem or f"{strBegun.rstrip('.')}: done."
+
+    @staticmethod
+    async def _say(objInteraction: discord.Interaction, strWords: str) -> None:
+        """Writes the answer, or changes the one that is there."""
+        with contextlib.suppress(discord.HTTPException):
+            await objInteraction.edit_original_response(content=strWords[:LONGEST])
+
+    # The message that keeps itself up to date
+
+    def _add_panel(self) -> None:
+        """Adds the command that posts the message with buttons."""
+
+        async def post(objInteraction: discord.Interaction) -> None:
+            """Posts it here. The earlier one is forgotten."""
+            if not self.person(objInteraction).may("power"):
+                await objInteraction.response.send_message("You do not have permission to do that.", ephemeral=True)
                 return
-            objSnapshot = objEngine.objSnapshot
-            objEmbed = discord.Embed(
-                title=objSnapshot.objInfo.strName if objSnapshot.objInfo else "Palworld server",
-                description=LABELS[objSnapshot.enmState],
-                color=0x3E9B6E if objSnapshot.enmState is State.RUNNING else 0xC98A1B,
-            )
-            if objSnapshot.objMetrics:
-                objEmbed.add_field(
-                    name="Players", value=f"{objSnapshot.objMetrics.intPlayers} of {objSnapshot.objMetrics.intMaxPlayers}"
-                )
-                objEmbed.add_field(name="In-game day", value=str(objSnapshot.objMetrics.intDays))
-            if objSnapshot.dblStartedAt:
-                objEmbed.add_field(name="Up for", value=text.duration(time.time() - objSnapshot.dblStartedAt))
-            await objInteraction.response.send_message(embed=objEmbed)
+            await objInteraction.response.send_message(embed=describe(self.objEngine), view=_Buttons(self))
+            objMessage = await objInteraction.original_response()
+            objOptions = self.objEngine.settings.objBot
+            objOptions.strPanelChannel, objOptions.strPanelMessage = str(objMessage.channel.id), str(objMessage.id)
+            await asyncio.to_thread(self.objEngine.objStore.save)
 
-        @objTree.command(name="players", description="List who is playing", guild=self.objHome)
-        async def players(objInteraction: discord.Interaction) -> None:
-            """Shows who is playing."""
-            if strRefusal := self._refusal(objInteraction, "discord.status"):
-                await objInteraction.response.send_message(strRefusal, ephemeral=True)
-                return
-            await objInteraction.response.defer()
-            try:
-                lstOnline = await asyncio.to_thread(lambda: objEngine.client().players())
-            except RestError as excError:
-                await objInteraction.followup.send(str(excError))
-                return
-            strNames = "\n".join(
-                f"{discord.utils.escape_markdown(objItem.strName)}, level {objItem.intLevel}" for objItem in lstOnline
-            )
-            await objInteraction.followup.send(strNames[:1900] or "Nobody is playing right now.")
+        self.objTree.add_command(
+            app_commands.Command(name="panel", description="Post a card with buttons that stays up to date", callback=post),
+            guild=self.objHome,
+        )
 
-        @objTree.command(name="start", description="Start the server", guild=self.objHome)
-        async def start(objInteraction: discord.Interaction) -> None:
-            """Starts the server."""
-            await control(objInteraction, objEngine.start_server, "Starting the server.")
+    async def _freshen_panel(self) -> None:
+        """Changes the card when something on it changed. A deleted card is forgotten."""
+        objOptions, objNow = self.objEngine.settings.objBot, self.objEngine.objSnapshot
+        if not objOptions.strPanelMessage.isdigit() or not objOptions.strPanelChannel.isdigit():
+            return
+        tupNow = (
+            objNow.enmState,
+            objNow.objMetrics and (objNow.objMetrics.intPlayers, objNow.objMetrics.intDays),
+            # The time it is up changes the card once in five minutes.
+            int((time.time() - objNow.dblStartedAt) // 300) if objNow.dblStartedAt else 0,
+        )
+        if tupNow == self._tupShown:
+            return
+        objChannel = self.get_partial_messageable(int(objOptions.strPanelChannel))
+        try:
+            await objChannel.get_partial_message(int(objOptions.strPanelMessage)).edit(embed=describe(self.objEngine))
+            self._tupShown = tupNow
+        except discord.NotFound:
+            objOptions.strPanelMessage = objOptions.strPanelChannel = ""
+            await asyncio.to_thread(self.objEngine.objStore.save)
 
-        @objTree.command(name="stop", description="Save the world and stop the server", guild=self.objHome)
-        @app_commands.rename(intMinutes="minutes")
-        @app_commands.describe(intMinutes="Warn players for this many minutes first")
-        async def stop(objInteraction: discord.Interaction, intMinutes: app_commands.Range[int, 0, 60] = 1) -> None:
-            """Stops the server after a warning."""
-            await control(
-                objInteraction,
-                lambda: objEngine.stop_server(intMinutes * 60, strReason="From Discord"),
-                "Stopping the server.",
-            )
-
-        @objTree.command(name="restart", description="Save the world and restart the server", guild=self.objHome)
-        @app_commands.rename(intMinutes="minutes")
-        @app_commands.describe(intMinutes="Warn players for this many minutes first")
-        async def restart(objInteraction: discord.Interaction, intMinutes: app_commands.Range[int, 0, 60] = 1) -> None:
-            """Restarts the server after a warning."""
-            await control(
-                objInteraction,
-                lambda: objEngine.restart_server(intMinutes * 60, strReason="From Discord"),
-                "Restarting the server.",
-            )
-
-        @objTree.command(name="save", description="Save the world now", guild=self.objHome)
-        async def save(objInteraction: discord.Interaction) -> None:
-            """Saves the world."""
-            await control(objInteraction, objEngine.save_world, "World saved.")
-
-        @objTree.command(name="backup", description="Back up the world now", guild=self.objHome)
-        async def make_backup(objInteraction: discord.Interaction) -> None:
-            """Backs up the world."""
-            await control(objInteraction, objEngine.back_up, "Backing up the world.")
-
-        @objTree.command(name="say", description="Send a message to everyone in the game", guild=self.objHome)
-        @app_commands.rename(strMessage="message")
-        async def say(objInteraction: discord.Interaction, strMessage: app_commands.Range[str, 1, 200]) -> None:
-            """Sends a message into the game."""
-            await control(objInteraction, lambda: objEngine.say(strMessage), "Message sent.")
+    # Being there
 
     async def setup_hook(self) -> None:
         """Tells Discord which commands there are."""
+        self.add_view(_Buttons(self))
         await self.objTree.sync(guild=self.objHome)
         self._objPresence = asyncio.create_task(self._keep_presence())
 
@@ -178,7 +318,7 @@ class _Client(discord.Client):
         self.fncReport("")
 
     async def _keep_presence(self) -> None:
-        """Shows the number of players under the bot's name."""
+        """Shows the number of players under the bot's name, and keeps the card up to date."""
         await self.wait_until_ready()
         strShown = ""
         while not self.is_closed():
@@ -186,12 +326,15 @@ class _Client(discord.Client):
             strLabel = LABELS[objSnapshot.enmState]
             if objSnapshot.objMetrics:
                 strLabel = f"{objSnapshot.objMetrics.intPlayers} of {objSnapshot.objMetrics.intMaxPlayers} playing"
-            if not account.works(self.objEngine, "discord.status"):
+            blnOpen = account.works(self.objEngine, "discord.status")
+            if not blnOpen:
                 strLabel = ""
-            if strLabel != strShown:
-                strShown = strLabel
-                with contextlib.suppress(discord.DiscordException, ConnectionError):
+            with contextlib.suppress(discord.DiscordException, OSError):
+                if strLabel != strShown:
                     await self.change_presence(activity=discord.CustomActivity(name=strLabel) if strLabel else None)
+                    strShown = strLabel
+                if blnOpen:
+                    await self._freshen_panel()
             await asyncio.sleep(30)
 
     async def close(self) -> None:

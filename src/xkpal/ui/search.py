@@ -21,6 +21,7 @@ HOMES = {
     "notifications": "alerts",
     "discord_bot": "bot",
     "telegram_bot": "bot",
+    "chat_commands": "bot",
     "remote": "remote",
     "app_updates": "updates",
     "server_updates": "updates",
@@ -36,7 +37,7 @@ ALSO = {
     "paldefender": "anti-cheat cheater hacker ban whitelist protection security",
     "protection": "antivirus anti-virus defender clamav virustotal malware trojan threat scan quarantine held back security",
     "alerts": "pushover telegram slack email ntfy webhook phone notification",
-    "bot": "telegram commands token",
+    "bot": "discord telegram chat commands token permission lists roles people rights in-game admin",
     "choices": "theme dark light color startup shortcut start menu desktop taskbar pin dock",
     "server": "port folder install update password firewall permissions chmod owner group root rights quarantine docker podman "
     "container wine proton sandbox bubblewrap amp cubecoders pelican pterodactyl linuxgsm systemd service panel steamcmd",
@@ -45,7 +46,7 @@ ALSO = {
     "remote": "sign in login account website product key license activate activation pair code offline mode",
     "transfers": "upload transfer queue speed limit bandwidth pause resume checksum sha256",
     "about": "license credits version coffee",
-    "console": "log command rcon",
+    "console": "log command rcon event events history record who did what csv export",
 }
 MOST = 24
 

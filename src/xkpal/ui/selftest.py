@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtCore import QTimer
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtWidgets import QApplication
 
 from ..core import desktop, power
@@ -29,7 +29,8 @@ def check_logo(frmWindow: Window) -> list[str]:
     pthIcon = desktop.icon_file(frmWindow.objEngine.objPaths)
     if logo.empty(QImage(str(pthIcon))):
         lstMissing.append("The icon for the taskbar was not written")
-    if WINDOWS:
+    # An update is tried out without a screen. Its window is not a real one, so Windows cannot give it a name.
+    if WINDOWS and QGuiApplication.platformName() == "windows":
         frmWindow.show()
         desktop.name_window(int(frmWindow.winId()), frmWindow.objEngine.objPaths)
     return lstMissing + check_places(frmWindow)

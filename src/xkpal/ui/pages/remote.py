@@ -6,7 +6,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 
 from ...core import account
 from ...core.account import KEY, SIGN_IN
@@ -24,6 +24,16 @@ CAN = (
     "See how many people are playing",
     "Start, stop, restart, save, update and back up the server",
     "Send players a message",
+)
+# The orders of the website, as they are called in core/parts/remote.py.
+ORDERS = (
+    ("start", "Start the server"),
+    ("stop", "Stop the server"),
+    ("restart", "Restart the server"),
+    ("save", "Save the world"),
+    ("backup", "Back up the world"),
+    ("update", "Update the server"),
+    ("announce", "Send players a message"),
 )
 NEVER = ("Your admin password", "Players' addresses", "Folder names on this computer", "The settings file")
 
@@ -82,6 +92,17 @@ class Remote(Page):
             "minutes before",
             strZero="No warning",
         )
+        self.pnlForm.pnlInside.add(label("What the website may ask for", "name"))
+        wgtOrders = QWidget()
+        layGrid = QGridLayout(wgtOrders)
+        layGrid.setContentsMargins(EDGE[0], 0, EDGE[2], EDGE[3])
+        layGrid.setVerticalSpacing(8)
+        for intIndex, (strOrder, strWords) in enumerate(ORDERS):
+            chkOrder = QCheckBox(strWords)
+            chkOrder.setChecked(strOrder not in self.objOptions.lstRefused)
+            chkOrder.toggled.connect(lambda blnOn, strOrder=strOrder: self._order(strOrder, blnOn))
+            layGrid.addWidget(chkOrder, intIndex // 2, intIndex % 2)
+        self.pnlForm.pnlInside.add(wgtOrders, blnJoined=True)
         self.add(self.pnlForm)
 
         self.wgtAbout = Section("What the website can see and do")
@@ -108,6 +129,13 @@ class Remote(Page):
         )
         self.add(pnlOffline)
         self.finish()
+
+    def _order(self, strOrder: str, blnOn: bool) -> None:
+        """Allows or refuses one thing the website can ask for."""
+        self.objOptions.lstRefused = [strOne for strOne in self.objOptions.lstRefused if strOne != strOrder] + (
+            [] if blnOn else [strOrder]
+        )
+        self.objBridge.save_soon()
 
     def refresh(self) -> None:
         """Shows who is signed in, if a product key is used, and how remote control is doing."""
