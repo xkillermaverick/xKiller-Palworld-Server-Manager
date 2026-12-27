@@ -152,12 +152,17 @@ def save(pthFolder: Path, strName: str, dicValues: Mapping[str, str]) -> Path:
 
 
 def import_file(pthLocation: Path) -> dict[str, str]:
-    """Read settings from a PalWorldSettings.ini or a preset file."""
+    """Reads settings from a server's settings file, from a preset, or from a co-op world's own rules."""
     if pthLocation.suffix.lower() == ".json":
         varRaw = read_json(pthLocation)
         if not isinstance(varRaw, dict) or not isinstance(varRaw.get("settings"), dict):
             raise ValueError("That file is not a settings preset.")
         dicValues = known(varRaw["settings"])
+    elif pthLocation.suffix.lower() == ".sav":
+        from .worlds.options import read_options
+        from .worlds.savefile import open_file
+
+        dicValues = known(read_options(open_file(pthLocation).bytData).dicWorld)
     else:
         strText, _ = ini.read_text(pthLocation)
         dicValues = known(ini.understand(strText, catalog.BY_KEY).dicValues)

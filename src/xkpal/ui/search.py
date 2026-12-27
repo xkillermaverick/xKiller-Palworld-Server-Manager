@@ -30,7 +30,9 @@ HOMES = {
 }
 # Words people use that are not on the page itself.
 ALSO = {
-    "backups": "restore import convert xbox game pass steam save co-op transfer character",
+    "backups": "restore import undo worlds folder",
+    "worldtools": "move import convert converter xbox game pass steam save co-op coop transfer character host fix repair "
+    "corrupt corrupted damaged broken level.sav json cross-save crossplay account link guid id worldoption player",
     "tuneup": "config configuration fixer repair settings file ini engine.ini tick rate ticks fps speed lag rubber banding "
     "60 120 performance threads priority cores optimize tweak",
     "world": "config configuration generator palworldsettings.ini paste copy file",

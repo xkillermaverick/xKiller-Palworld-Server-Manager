@@ -122,10 +122,26 @@ class World(SettingsPage):
 
     def _write(self) -> None:
         """Saves a copy of the finished file."""
-        strPath, _ = QFileDialog.getSaveFileName(self.frmWindow, "Save a copy", "PalWorldSettings.ini", "Settings (*.ini)")
-        if strPath and self.objBridge.attempt(
-            lambda: Path(strPath).write_text(self._finished(blnPrivate=True), encoding="utf-8")
-        ):
+        strRules = "Rules for a co-op world (*.sav)"
+        strPath, strKind = QFileDialog.getSaveFileName(
+            self.frmWindow, "Save a copy", "PalWorldSettings.ini", f"Settings (*.ini);;{strRules}"
+        )
+        if not strPath:
+            return
+        pthTo = Path(strPath)
+        if strKind == strRules or pthTo.suffix.lower() == ".sav":
+            pthTo = pthTo.with_name("WorldOption.sav") if pthTo.suffix.lower() == ".ini" else pthTo.with_suffix(".sav")
+            dicValues = {**self.dicSaved, **self.dicDraft}
+
+            def make() -> None:
+                """Makes the file beside the window, because it reads a part of the world."""
+                from ...core.worlds.tools import rules_file
+
+                rules_file(self.objEngine, dicValues, pthTo)
+
+            strDone = f"Saved as {pthTo.name}. Put it into the folder of a co-op world, beside Level.sav."
+            self.objBridge.run(make, strSaid=strDone)
+        elif self.objBridge.attempt(lambda: pthTo.write_text(self._finished(blnPrivate=True), encoding="utf-8")):
             self.frmWindow.say("Saved. Your passwords are in it, so do not share it.", "good")
 
     # Presets
@@ -146,7 +162,7 @@ class World(SettingsPage):
         self.mnuChoices.setToolTipsVisible(True)
         self.mnuChoices.addSeparator()
         self.mnuChoices.addAction("Save these settings as a preset", self._keep)
-        self.mnuChoices.addAction("Use a preset from a file", self._import)
+        self.mnuChoices.addAction("Use settings from a file", self._import)
         if lstMine:
             mnuExport, mnuRemove = self.mnuChoices.addMenu("Export a preset"), self.mnuChoices.addMenu("Delete a preset")
             for objItem in lstMine:
@@ -170,7 +186,7 @@ class World(SettingsPage):
     def _import(self) -> None:
         """Reads a preset from a file and fills it in."""
         strPath, _ = QFileDialog.getOpenFileName(
-            self.frmWindow, "Choose a preset", "", "Presets and settings (*.json *.ini)"
+            self.frmWindow, "Choose a file with settings", "", "Presets, settings and co-op rules (*.json *.ini *.sav)"
         )
         if strPath:
             self.objBridge.attempt(lambda: self.use_values(Path(strPath).stem, presets.import_file(Path(strPath))))

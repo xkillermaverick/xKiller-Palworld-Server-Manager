@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import functools
 import logging
 import re
 import socket
@@ -13,6 +14,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import addons, backup, doctor, duties, mods, power, rcon, saves, text, ways, whom
 from .addons import PALDEFENDER, SAVE_TOOLS, Addon, Addons
@@ -41,6 +43,11 @@ from .tuning import NORMAL, EngineConfig, SpeedLog
 from .usage import Usage
 from .website import Website
 from .worldconfig import WorldConfig
+from .worlds.savefile import SaveError
+
+if TYPE_CHECKING:
+    from .worlds.links import Links
+    from .worlds.tools import WorldTools
 
 logApp = logging.getLogger(__name__)
 
@@ -54,6 +61,7 @@ PROBLEMS = (
     DownloadError,
     IniError,
     RightsError,
+    SaveError,
     OSError,
     ValueError,
 )
@@ -181,6 +189,20 @@ class Engine:
     def settings(self):
         """The user's settings."""
         return self.objStore.objValue
+
+    @functools.cached_property
+    def objWorlds(self) -> WorldTools:
+        """The world tools. They are only loaded when somebody uses them."""
+        from .worlds.tools import WorldTools
+
+        return WorldTools(self)
+
+    @functools.cached_property
+    def objLinks(self) -> Links:
+        """Players with more than one account. Also only loaded when there are some."""
+        from .worlds.links import Links
+
+        return Links(self)
 
     def _bind_server(self) -> None:
         """Points the app at the chosen server folder, or at nothing."""
@@ -317,6 +339,8 @@ class Engine:
         """Starts looking after the server in the background."""
         if self._thrWorker is None:
             self._blnStartRequested = self.settings.objServer.blnStartWithApp
+            if self.objPaths.linked_players.is_file():
+                self.objLinks.watch()
             self._thrWorker = threading.Thread(target=self._loop, name="engine", daemon=True)
             self._thrWorker.start()
 
@@ -726,6 +750,10 @@ class Engine:
         self._objWake.set()
         return objTask
 
+    def begin(self, strName: str, fncWork: Callable[[Task], None]) -> Task:
+        """Starts a job of another part of the app."""
+        return self._begin(strName, None, fncWork)
+
     def _job_failed(self, strName: str, strDetail: str) -> None:
         """Records that a job failed, as a backup problem when it was a backup."""
         enmKind = Kind.BACKUP_FAILED if strName.startswith("Backing up") else Kind.TASK_FAILED
@@ -744,6 +772,10 @@ class Engine:
         if self.objLayout is None or self.objProcess is None or self.objWorld is None:
             raise LaunchError("Choose or install a server first.")
         return self.objLayout, self.objProcess, self.objWorld
+
+    def need_server(self) -> tuple[ServerLayout, ServerProcess, WorldConfig]:
+        """The same for other parts of the app."""
+        return self._need()
 
     def start_server(self) -> Task:
         """Starts the server."""
@@ -1170,6 +1202,18 @@ class Engine:
             if blnWasRunning and blnUsable and (blnDone or blnStartAnyway):
                 self._bring_up(objTask, "Server started")
 
+    @contextlib.contextmanager
+    def pause(self, objTask: Task, strMessage: str) -> Iterator[None]:
+        """Stops the server for a job of another part of the app, which must leave the world whole when it fails."""
+        with self._lckGuard:
+            enmBefore, self._enmTaskState = self._enmTaskState, State.STOPPING
+        try:
+            with self._pause(objTask, strMessage, blnStartAnyway=True):
+                yield
+        finally:
+            with self._lckGuard:
+                self._enmTaskState = enmBefore
+
     def _port_free(self, intPort: int, objKind: socket.SocketKind) -> bool:
         """Says if a port is free on this computer."""
         with socket.socket(socket.AF_INET, objKind) as sckProbe:
@@ -1188,6 +1232,8 @@ class Engine:
         if objProcess.running():
             raise LaunchError("The server is already running.")
         self._write_settings(objWorld)
+        if self.objPaths.linked_players.is_file():
+            self.objLinks.before_start(objTask)
         intPort = self.settings.objServer.objLaunch.intPort
         if (objSleeper := self.objFeatures.get("sleep")) is not None:
             objSleeper.release()

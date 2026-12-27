@@ -34,7 +34,7 @@ class Backups(Page):
         self.tblList = Table(
             [
                 ("Made", lambda objBackup: text.when(objBackup.dblMadeAt), lambda objBackup: objBackup.dblMadeAt),
-                ("Why", lambda objBackup: objBackup.strLabel, lambda objBackup: objBackup.strLabel),
+                ("Why", lambda objBackup: objBackup.label, lambda objBackup: objBackup.label),
                 ("Size", lambda objBackup: text.size(objBackup.intSize), lambda objBackup: objBackup.intSize),
             ],
             "No backups yet. Make one now, or turn on scheduled backups under Automation.",
@@ -247,8 +247,8 @@ class Backups(Page):
         if strPath and Ask.sure(
             self.frmWindow,
             "Add this world and use it?",
-            "It is copied, so the original is not touched. Someone who hosted it in co-op starts as a new character, "
-            "because the game saves the host differently. PalworldSaveTools can move their character.",
+            "It is copied, so the original is not touched. If it is from a co-op game, use World tools instead. They keep "
+            "the character of the player who hosted it.",
             "Add world",
         ):
             self.objBridge.attempt(lambda: self.objEngine.import_world(Path(strPath)))

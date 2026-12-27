@@ -356,24 +356,6 @@ def test_history_survives_a_restart(tmp_path) -> None:
 # The screens
 
 
-@pytest.fixture
-def window(bench: Bench):
-    """The app's window over the stand-in server."""
-    from PySide6.QtWidgets import QApplication
-
-    from xkpal.ui import theme
-    from xkpal.ui.window import Window
-
-    objApp = QApplication.instance() or QApplication([])
-    theme.apply(objApp, "dark", "blue")
-    frmWindow = Window(bench.objEngine)
-    frmWindow.resize(1240, 860)
-    frmWindow.show()
-    yield frmWindow
-    frmWindow.finish()
-    objApp.processEvents()
-
-
 def test_the_bell_counts_and_clears(bench: Bench, window) -> None:
     """New events are counted until the list was open."""
     btnBell = window.wgtTop.btnBell

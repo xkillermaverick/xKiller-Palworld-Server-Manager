@@ -8,6 +8,7 @@ The open jobs are in [todo.md](todo.md), in working order. Version 2.0.0 is on `
 
 - Signing in, pair codes, product keys and remote control have been tested against a stand-in website only. The real one is not online yet, and its side of remote control is not built yet.
 - Waking a sleeping server when someone joins has not been tried with a real player.
+- The world tools have been tried on real worlds from Steam and from servers, but a moved world has not been opened in the real game yet, and the Xbox app's folders were built by hand for the tests.
 - UE4SS has not been installed on a real Windows server from this app yet. PalDefender has, on Windows and on Linux.
 - The Discord bot, email and phone alerts have been tested with stand-ins, not with real accounts.
 

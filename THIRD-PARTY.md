@@ -74,6 +74,21 @@ These projects showed what server owners need. Their ideas helped, and none of t
 - [palworld-server-manager](https://github.com/TRRabbit/palworld-server-manager) by TRRabbit, no license
 - [palworld-coord](https://github.com/palworldlol/palworld-coord) by palworldlol, MIT
 - [palcenter](https://github.com/shanebionic/palcenter) by shanebionic, MIT
+- [kraken-decode](https://github.com/MaddisonM79/kraken-decode) by Maddison M, MIT. Its description of the format is what our unpacker for saves was written from.
+- [CityHash](https://github.com/google/cityhash) by Google, MIT. Palworld makes player IDs with it, and we follow its steps.
+- [palworld-coop-migrator](https://github.com/haggyroth/palworld-coop-migrator) by haggyroth, MIT
+- [palworld-oodle-hostfix](https://github.com/CraftHell/palworld-oodle-hostfix) by CraftHell and contributors, MIT
+- [palworld-hostfix-toolkit](https://github.com/quadrantbs/palworld-hostfix-toolkit) by quadrantbs, MIT
+- [palworld-save-relay](https://github.com/Aues6uen11Z/palworld-save-relay) by Aues6uen11Z and contributors, MIT
+- [Co-op to Dedicated Server Migration Tool](https://github.com/NFZ-441/Palworld-Co-op-to-Dedicated-Server-Migration-Tool) by NFZ-441, MIT
+- [palworld-save-tools](https://github.com/cheahjs/palworld-save-tools) by Jun Siang Cheah, MIT. The two small worlds in our tests come from there. They are not part of the app.
+- [palworld-save-repair](https://github.com/YDKK/palworld-save-repair) by YDKK, MIT
+- [XGP-save-extractor](https://github.com/Z1ni/XGP-save-extractor) by Mark Mäkinen, MIT
+- [palworld-xgp-import](https://github.com/HarukaMa/palworld-xgp-import) by HarukaMa, public domain
+- [palworld-save-sync](https://github.com/Danielsvox/palworld-save-sync) by Danielsvox, public domain
+- [Pal Studio](https://github.com/oMaN-Rod/palstudio) by oMaN-Rod, GPL-3.0
+- [palworld-save-converter](https://github.com/dedimoa-dev/palworld-save-converter) by dedimoa-dev, GPL-3.0
+- [palworld-uid-swap](https://github.com/dowoge/palworld-uid-swap) by dowoge, GPL-3.0
 - [Takaro](https://takaro.io/games/palworld), a paid service
 - [AMP](https://cubecoders.com/AMP) by CubeCoders, a paid product
 - [Pterodactyl](https://github.com/pterodactyl/panel), MIT

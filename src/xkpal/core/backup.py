@@ -23,7 +23,7 @@ from .tasks import Task
 logApp = logging.getLogger(__name__)
 
 MANIFEST = "backup.json"
-_NAME = re.compile(r"palworld-(\d{8}-\d{6})(?:-(\d+))?-(auto|manual|restart|update|restore|edit|import)\.zip")
+_NAME = re.compile(r"palworld-(\d{8}-\d{6})(?:-(\d+))?-(auto|manual|restart|update|restore|edit|import|tools)\.zip")
 REASONS = {
     "auto": "Scheduled",
     "manual": "Made by you",
@@ -32,6 +32,7 @@ REASONS = {
     "restore": "Before a restore",
     "edit": "Before editing",
     "import": "Before adding a world",
+    "tools": "Before World tools changed it",
 }
 MAX_RESTORE = 200 * 1024**3
 
@@ -101,10 +102,11 @@ def _add(filArchive: zipfile.ZipFile, pthSource: Path, strName: str) -> None:
     raise BackupError(f"{pthSource.name} keeps changing. Try the backup again in a moment.")
 
 
-def create(objLayout: ServerLayout, pthFolder: Path, strReason: str, objTask: Task) -> Backup:
-    """Makes one backup of the active world and checks it before it counts."""
-    strWorldId = saves.active_world(objLayout)
-    pthWorld = objLayout.worlds / strWorldId if strWorldId else None
+def create(objLayout: ServerLayout, pthFolder: Path, strReason: str, objTask: Task, pthWorld: Path | None = None) -> Backup:
+    """Makes one backup of a world and checks it before it counts. Without a folder it is the active world."""
+    strWorldId = pthWorld.name if pthWorld else saves.active_world(objLayout)
+    if pthWorld is None and strWorldId:
+        pthWorld = objLayout.worlds / strWorldId
     if pthWorld is None or not (pthWorld / "Level.sav").is_file():
         lstCandidates = saves.list_worlds(objLayout)
         if len(lstCandidates) != 1:
@@ -173,6 +175,15 @@ def check(pthLocation: Path) -> str:
     except (OSError, zipfile.BadZipFile, ValueError) as excError:
         raise BackupError("This backup cannot be opened.") from excError
     return str(dicDetails.get("world", ""))
+
+
+def world_in(pthLocation: Path) -> str:
+    """The ID of the world in a backup, without reading all of it."""
+    try:
+        with zipfile.ZipFile(pthLocation) as filArchive:
+            return str(json.loads(filArchive.read(MANIFEST)).get("world", ""))
+    except (OSError, zipfile.BadZipFile, KeyError, ValueError) as excError:
+        raise BackupError("This backup cannot be opened.") from excError
 
 
 def thin(pthFolder: Path, intKeepCount: int, intKeepDays: int) -> list[Path]:
@@ -251,7 +262,7 @@ def restore(objLayout: ServerLayout, pthBackup: Path, objTask: Task) -> str:
     pthStaging = objLayout.worlds / f".restoring-{strWorldId}"
     pthAside = objLayout.worlds / f".replaced-{strWorldId}"
     objLayout.worlds.mkdir(parents=True, exist_ok=True)
-    _recover(pthTarget, pthAside)
+    recover(pthTarget, pthAside)
     shutil.rmtree(pthStaging, ignore_errors=True)
     try:
         with zipfile.ZipFile(pthBackup) as filArchive:
@@ -277,7 +288,7 @@ def restore(objLayout: ServerLayout, pthBackup: Path, objTask: Task) -> str:
         try:
             replace_with_retry(pthStaging, pthTarget)
         except OSError:
-            _recover(pthTarget, pthAside)
+            recover(pthTarget, pthAside)
             raise
         saves.set_active_world(objLayout, strWorldId)
         # The game's own rolling backups live inside the world folder, so carry them over.
@@ -292,7 +303,7 @@ def restore(objLayout: ServerLayout, pthBackup: Path, objTask: Task) -> str:
     return strWorldId
 
 
-def _recover(pthTarget: Path, pthAside: Path) -> None:
+def recover(pthTarget: Path, pthAside: Path) -> None:
     """Put the original world back if an earlier swap was interrupted."""
     if not pthAside.exists():
         return

@@ -57,6 +57,7 @@ For a server on another computer you can see players and the map, send messages,
 
 - **Setup:** installs, updates and repairs the server with Valve's SteamCMD.
 - **How it runs:** by itself, in a container, with Wine or in a sandbox. If AMP, Pelican, Pterodactyl, LinuxGSM, systemd or a Windows service already runs your server, the app asks that program instead of working against it.
+- **World tools:** bring a co-op world to the server, take the server's world into a co-op game, move worlds between Steam and the Xbox app, repair damaged ones, and give a character to another account. Every job works on a copy.
 - **World settings:** all 123 settings of Palworld 1.1 with search, plain names and presets.
 - **Players:** kick, ban, bans that end by themselves, an invited players list, history and a live map.
 - **Backups:** on a timer and before restarts. Each one is checked, and can go to a second disk.

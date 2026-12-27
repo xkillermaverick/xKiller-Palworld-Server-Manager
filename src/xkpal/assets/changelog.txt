@@ -13,7 +13,10 @@ New
 - Player list with kick, ban, timed bans, an invited players list and history.
 - Live map of players and bases.
 - Backups that are checked after they are made, can be restored with one button, and can be copied to a second disk.
-- Several worlds on one server, and moving a world in from another computer or from co-op.
+- Several worlds on one server.
+- World tools: bring a co-op world to the server and the server's world into a co-op game, from and to Steam or the Xbox app. The host keeps the character, the Pals and the base.
+- World tools also check and repair damaged worlds, give a character to another account, let one player use two accounts, and turn a save into text and back. Every job works on a copy.
+- Co-op rules: read a WorldOption.sav, change it on the World settings page and save it again.
 - Restarts after a crash or a freeze, scheduled restarts with a countdown, and a memory limit.
 - A check that the world is still being saved.
 - Sleep when empty, which wakes the server when someone tries to join.

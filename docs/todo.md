@@ -28,16 +28,16 @@ Everything xKillerMaverick asked for and that is still open, taken from the whol
 
 ## 4. World tools, a page of its own
 
-Every job works on a copy and makes a backup first.
+Every job works on a copy and makes a backup first. All of it has been tried on real worlds, but not yet inside the real game or with a real Xbox app.
 
-- [ ] Bring in a co-op world with the choices in `WorldOption.sav`, then ask about the settings only a server has, and save the finished file.
-- [ ] Co-op to server, with the host's character, Pals, guild and bases.
-- [ ] Server back to four-player co-op.
-- [ ] Xbox and Game Pass to Steam co-op or a server, and back where possible.
-- [ ] Windows to Linux and back, or from any computer to another, with players' IDs repaired when they change.
-- [ ] Convert player IDs, and hand a character over to another account.
-- [ ] Link several accounts to one player, with a hand-over when nobody is online. One live character shared by two accounts is not possible.
-- [ ] Repair a damaged world: check every file, fix what can be fixed, or bring back the newest good copy.
+- [x] Bring in a co-op world with the choices in `WorldOption.sav`, then ask about the settings only a server has, and save the finished file.
+- [x] Co-op to server, with the host's character, Pals, guild and bases.
+- [x] Server back to four-player co-op.
+- [x] Xbox and Game Pass to Steam co-op or a server, and back where possible.
+- [x] Windows to Linux and back, or from any computer to another, with players' IDs repaired when they change.
+- [x] Convert player IDs, and hand a character over to another account.
+- [x] Link several accounts to one player, with a hand-over when nobody is online. One live character shared by two accounts is not possible.
+- [x] Repair a damaged world: check every file, fix what can be fixed, or bring back the newest good copy.
 
 ## 5. Control from elsewhere
 

@@ -129,7 +129,7 @@ def carry_settings(objFrom: ServerLayout, objTo: ServerLayout) -> list[str]:
     return lstDone
 
 
-def _steam_roots() -> list[Path]:
+def steam_libraries() -> list[Path]:
     """The folders where Steam may be installed."""
     lstRoots: list[Path] = []
     if WINDOWS:
@@ -146,7 +146,13 @@ def _steam_roots() -> list[Path]:
                 continue
         lstRoots.append(Path(r"C:\Program Files (x86)\Steam"))
     else:
-        lstRoots += [Path.home() / ".steam" / "steam", Path.home() / ".local" / "share" / "Steam"]
+        # From the system's own package, from Flatpak (as on many handhelds), and from Snap.
+        lstRoots += [
+            Path.home() / ".steam" / "steam",
+            Path.home() / ".local" / "share" / "Steam",
+            Path.home() / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam",
+            Path.home() / "snap" / "steam" / "common" / ".local" / "share" / "Steam",
+        ]
     lstLibraries: list[Path] = []
     for pthRoot in lstRoots:
         lstLibraries.append(pthRoot)
@@ -160,7 +166,7 @@ def _steam_roots() -> list[Path]:
 
 def find_installed_servers() -> list[Path]:
     """Look in the usual places only. Searching whole drives would be slow and rude."""
-    lstCandidates = [pthLibrary / "steamapps" / "common" / "PalServer" for pthLibrary in _steam_roots()]
+    lstCandidates = [pthLibrary / "steamapps" / "common" / "PalServer" for pthLibrary in steam_libraries()]
     if WINDOWS:
         lstCandidates += [
             Path(r"C:\steamcmd\steamapps\common\PalServer"),

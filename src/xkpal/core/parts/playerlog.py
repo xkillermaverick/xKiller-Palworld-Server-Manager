@@ -27,6 +27,8 @@ class Visitor:
     dblSeconds: float = 0.0
     intLevel: int = 0
     intVisits: int = 1
+    # The ID of the player's file in the world.
+    strPlayerId: str = ""
 
 
 class PlayerLog(BaseRuntime):
@@ -76,11 +78,8 @@ class PlayerLog(BaseRuntime):
             if strUserId in self.dicOnline:
                 objVisitor = self.dicVisitors[strUserId]
                 objVisitor.dblSeconds += max(0.0, min(dblNow - objVisitor.dblLastSeen, 60.0))
-                objVisitor.dblLastSeen, objVisitor.intLevel, objVisitor.strName = (
-                    dblNow,
-                    objPlayer.intLevel,
-                    objPlayer.strName,
-                )
+                objVisitor.dblLastSeen, objVisitor.intLevel = dblNow, objPlayer.intLevel
+                objVisitor.strName, objVisitor.strPlayerId = objPlayer.strName, objPlayer.strPlayerId
                 self._blnChanged = True
             else:
                 self._joined(objPlayer, dblNow)
@@ -96,7 +95,12 @@ class PlayerLog(BaseRuntime):
         objVisitor = self.dicVisitors.get(objPlayer.strUserId)
         if objVisitor is None:
             self.dicVisitors[objPlayer.strUserId] = Visitor(
-                objPlayer.strUserId, objPlayer.strName, dblNow, dblNow, intLevel=objPlayer.intLevel
+                objPlayer.strUserId,
+                objPlayer.strName,
+                dblNow,
+                dblNow,
+                intLevel=objPlayer.intLevel,
+                strPlayerId=objPlayer.strPlayerId,
             )
         else:
             objVisitor.dblLastSeen, objVisitor.intLevel, objVisitor.strName = dblNow, objPlayer.intLevel, objPlayer.strName

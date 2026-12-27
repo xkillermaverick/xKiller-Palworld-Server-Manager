@@ -336,6 +336,58 @@ class Tile(QWidget):
         self.update()
 
 
+class Door(QAbstractButton):
+    """A line that opens something: its picture, its name and explanation, and an arrow."""
+
+    def __init__(self, strIcon: str, strShade: str, strTitle: str, strText: str, fncOpen: Callable[[], object]) -> None:
+        """Puts the parts on one line. The whole line can be pressed."""
+        super().__init__()
+        self.setAccessibleName(strTitle)
+        self.setAccessibleDescription(strText)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        layWords = QVBoxLayout()
+        layWords.setSpacing(1)
+        self.lblName, lblHelp = label(strTitle, "name"), label(strText, "soft")
+        layWords.addWidget(self.lblName)
+        layWords.addWidget(lblHelp)
+        layOuter = QHBoxLayout(self)
+        layOuter.setSpacing(14)
+        layOuter.setContentsMargins(EDGE[0] - 2, EDGE[1] + 2, EDGE[2], EDGE[3] + 2)
+        layOuter.addWidget(Tile(strIcon, strShade, 34), 0, Qt.AlignmentFlag.AlignVCenter)
+        layOuter.addLayout(layWords, 1)
+        layOuter.addWidget(Icon("chevron-right", "faint", 18), 0, Qt.AlignmentFlag.AlignVCenter)
+        for wgtPart in self.findChildren(QWidget):
+            wgtPart.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        objRule = self.sizePolicy()
+        objRule.setHorizontalPolicy(QSizePolicy.Policy.Expanding)
+        objRule.setHeightForWidth(True)
+        self.setSizePolicy(objRule)
+        self.clicked.connect(lambda: fncOpen())
+
+    def sizeHint(self) -> QSize:
+        """As large as what is in it."""
+        return self.layout().sizeHint()
+
+    def hasHeightForWidth(self) -> bool:
+        """The explanation wraps, so the height depends on the width."""
+        return True
+
+    def heightForWidth(self, intWidth: int) -> int:
+        """The height at a width."""
+        return self.layout().heightForWidth(intWidth)
+
+    def paintEvent(self, _evtQt: QPaintEvent) -> None:
+        """Shows where the mouse or the keyboard is."""
+        if not (self.underMouse() or self.hasFocus() or self.isDown()):
+            return
+        pntCanvas = QPainter(self)
+        pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pntCanvas.setBrush(theme.color("raised"))
+        pntCanvas.setPen(QPen(theme.color("accent"), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+        pntCanvas.drawRoundedRect(QRectF(self.rect()).adjusted(5, 2, -5, -2), 9, 9)
+
+
 class Panel(QWidget):
     """Rows that belong together, with a thin line between them. A plain one sits inside another panel."""
 
@@ -927,6 +979,14 @@ class Rows(QAbstractTableModel):
         return None
 
 
+def _key(varItem: object) -> object:
+    """What makes a row the same one after its list was read again."""
+    for strName in ("strUserId", "pthLocation", "pthFrom", "strId"):
+        if varValue := getattr(varItem, strName, None):
+            return varValue
+    return None
+
+
 class Table(QWidget):
     """A sortable list, as tall as its rows until it reaches ``height``. Empty, it says what to do instead."""
 
@@ -1000,18 +1060,9 @@ class Table(QWidget):
         self.tblView.setVisible(bool(lstItems))
         self.wgtEmpty.setVisible(not lstItems)
         if varKept is not None and self.current is None:
-            strKey = (
-                getattr(varKept, "strUserId", None)
-                or getattr(varKept, "pthLocation", None)
-                or getattr(varKept, "strId", None)
-            )
+            strKey = _key(varKept)
             for intIndex, varItem in enumerate(self.objModel.lstItems):
-                varOther = (
-                    getattr(varItem, "strUserId", None)
-                    or getattr(varItem, "pthLocation", None)
-                    or getattr(varItem, "strId", None)
-                )
-                if strKey is not None and varOther == strKey:
+                if strKey is not None and _key(varItem) == strKey:
                     self.tblView.selectRow(self.objSorted.mapFromSource(self.objModel.index(intIndex, 0)).row())
                     return
         self.sigPicked.emit()

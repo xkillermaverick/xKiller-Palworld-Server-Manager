@@ -131,6 +131,11 @@ class AppPaths:
         return self.pthRoot / "players.json"
 
     @property
+    def linked_players(self) -> Path:
+        """Players with more than one account. Only there when somebody is linked."""
+        return self.pthRoot / "linked-players.json"
+
+    @property
     def state(self) -> Path:
         """Small things to remember between two starts."""
         return self.pthRoot / "state.json"

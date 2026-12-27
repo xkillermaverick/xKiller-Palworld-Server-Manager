@@ -153,3 +153,21 @@ def shop(monkeypatch: pytest.MonkeyPatch) -> Iterator:
     yield objMade
     objMade.objServer.shutdown()
     objMade.objServer.server_close()
+
+
+@pytest.fixture
+def window(bench: Bench):
+    """The app's window over the stand-in server."""
+    from PySide6.QtWidgets import QApplication
+
+    from xkpal.ui import theme
+    from xkpal.ui.window import Window
+
+    objApp = QApplication.instance() or QApplication([])
+    theme.apply(objApp, "dark", "blue")
+    frmWindow = Window(bench.objEngine)
+    frmWindow.resize(1240, 860)
+    frmWindow.show()
+    yield frmWindow
+    frmWindow.finish()
+    objApp.processEvents()
