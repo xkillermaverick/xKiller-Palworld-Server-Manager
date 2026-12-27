@@ -1,4 +1,8 @@
-"""Finds, starts and ends the Palworld server process."""
+"""Finds, starts and ends the Palworld server process.
+
+``ServerProcess`` runs the server as a plain program. The package ``ways`` builds on it for Wine, containers,
+the sandbox and other programs that look after a server. Everything they may change is under "What a way can change".
+"""
 
 from __future__ import annotations
 
@@ -7,15 +11,21 @@ import os
 import shlex
 import subprocess
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import psutil
 
-from .layout import WINDOWS, ServerLayout
+from .layout import CAN_HOST, WINDOWS, ServerLayout
 from .settings import LaunchSettings
+from .signals import ask_to_close
+
+if TYPE_CHECKING:
+    from .steamcmd import SteamCmd
+    from .tasks import Task
 
 
 class LaunchError(RuntimeError):
@@ -67,6 +77,9 @@ def build_arguments(objLaunch: LaunchSettings, *, blnMapData: bool = False) -> l
 class ServerProcess:
     """Tracks one server folder. Servers from other folders are never touched."""
 
+    # Another program starts the server and would bring it back, so that program has to be asked to stop it.
+    blnKept = False
+
     def __init__(self, objLayout: ServerLayout, pthLogFolder: Path) -> None:
         """Looks after the server program in one folder."""
         self.objLayout = objLayout
@@ -92,17 +105,44 @@ class ServerProcess:
         strRoot = os.path.normcase(str(_resolve(self.objLayout.pthRoot)))
         lstFound: list[psutil.Process] = []
         for prcServer in psutil.process_iter(["name"]):
-            strName = (prcServer.info["name"] or "").lower()
-            if not strName.startswith("palserver-"):
+            if not (prcServer.info["name"] or "").lower().startswith("palserver-"):
                 continue
             with contextlib.suppress(psutil.Error, OSError):
-                strLocation = os.path.normcase(str(_resolve(Path(prcServer.exe()))))
-                if strLocation.startswith(strRoot + os.sep) and prcServer.status() != psutil.STATUS_ZOMBIE:
+                if self._program_of(prcServer).startswith(strRoot + os.sep) and prcServer.status() != psutil.STATUS_ZOMBIE:
                     lstFound.append(prcServer)
         if lstFound:
             # The console build can start the real server as a child, so prefer the largest.
             self._prcServer = max(lstFound, key=_memory)
         return self._prcServer
+
+    # What a way can change
+
+    def problem(self) -> str:
+        """Why the server cannot run this way on this computer, or nothing."""
+        return "" if CAN_HOST else "Palworld's server runs on Windows and Linux only."
+
+    def get_ready(self, objTask: Task) -> None:
+        """Sets up what is needed before the first start."""
+
+    def install(self, objSteam: SteamCmd, objTask: Task, fncLine: Callable[[str], None]) -> None:
+        """Installs, updates or repairs the server's files."""
+        objSteam.install(self.objLayout, objTask, fncLine)
+
+    def close(self) -> None:
+        """Asks the server to close, when its control connection does not answer."""
+        prcServer = self.find()
+        if prcServer is not None:
+            ask_to_close(prcServer.pid)
+
+    def _arrange(self, lstCommand: list[str], dicExtra: dict[str, str]) -> tuple[list[str], dict[str, str]]:
+        """The command and the extra environment that really start the server."""
+        return lstCommand, dicExtra
+
+    def _program_of(self, prcServer: psutil.Process) -> str:
+        """Where the program of a process is, in the form that paths are compared in."""
+        return os.path.normcase(str(_resolve(Path(prcServer.exe()))))
+
+    # The same for every way
 
     def usage(self) -> Usage | None:
         """Measures the processor and memory use, or None when it does not run."""
@@ -162,10 +202,10 @@ class ServerProcess:
             raise LaunchError(f"There is no Palworld server in {self.objLayout.pthRoot}.")
         if self.find() is not None:
             raise LaunchError("The server is already running.")
-        lstCommand = self.command(objLaunch, blnMapData=blnMapData)
+        lstCommand, dicExtra = self._arrange(self.command(objLaunch, blnMapData=blnMapData), dict(dicEnvironment or {}))
         dicOptions: dict[str, object] = {"cwd": self.objLayout.pthRoot, "stdin": subprocess.DEVNULL, "close_fds": True}
-        if dicEnvironment:
-            dicOptions["env"] = {**os.environ, **dicEnvironment}
+        if dicExtra:
+            dicOptions["env"] = {**os.environ, **dicExtra}
         if WINDOWS:
             intGroup = subprocess.CREATE_NEW_PROCESS_GROUP
             intWindow = subprocess.CREATE_NEW_CONSOLE if objLaunch.blnShowConsole else subprocess.CREATE_NO_WINDOW

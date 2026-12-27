@@ -25,7 +25,7 @@ New
 - Virus scanners: Microsoft Defender, ClamAV and VirusTotal, one, several or none. Every download and mod is looked at before it is used, suspicious files are held back, and you have the last word.
 - An Updates page for the server, its add-ons, this app, Python and the packages the app uses. New versions are tried out first, and what worked before comes back when they fail.
 - More than one server, each in its own window.
-- Optional remote control from the xKiller Clan website with a product key. Everything else works without one.
+- Optional remote control from the xKiller Clan website by signing in with your xKiller account, or with a product key or a pair code. Everything else works without one.
 - Dark and light themes, accent colors and sizes, and your own logo.
 - Opens from the Start menu, the app menu or the Applications folder, from the desktop, and pinned to the taskbar or Dock.
 - Keeps the computer awake while it looks after a server, and is not slowed down while its window is hidden.

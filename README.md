@@ -52,7 +52,7 @@ Every part can be turned off. A part that is off uses no memory.
 
 ## Remote control
 
-The app works fully without a product key. A key only links one computer to an xKiller Clan account, so that person can start, stop, restart, save, update, back up and message the server from the website. The app asks before it allows this, and you can turn it off at any time. The website is still being built, so this cannot be used yet.
+The app works fully without an account. Signing in with an xKiller account, a product key or a pair code only links one computer to an xKiller Clan account, so that person can start, stop, restart, save, update, back up and message the server from the website. The app asks before it allows this, and you can turn it off at any time. The website is still being built, so this cannot be used yet.
 
 ## Privacy
 

@@ -8,7 +8,7 @@ import time
 import pytest
 
 from conftest import Bench, until
-from site_standin import KEY, TOKEN, Site
+from site_standin import CODE, SECRET, TOKEN, Site
 from xkpal import services
 from xkpal.core import remote as talk
 from xkpal.core import vault
@@ -16,8 +16,8 @@ from xkpal.core.parts import remote
 
 
 def connect(bench: Bench, site: Site) -> None:
-    """Activates a key and says yes to remote control."""
-    remote.allow(bench.objEngine, remote.activate(bench.objEngine, KEY))
+    """Enters a pair code and says yes to remote control."""
+    remote.allow(bench.objEngine, remote.pair(bench.objEngine, CODE))
     until(lambda: site.named("report"))
 
 
@@ -26,9 +26,42 @@ def results(site: Site) -> dict[int, dict]:
     return {varItem["id"]: varItem for dicBody in site.named("report") for varItem in dicBody["done"]}
 
 
-@pytest.mark.parametrize("typed", [KEY, KEY.lower(), KEY.replace("-", ""), " 7kq2m xh4pd 9rtwa c6vbn e3fgj "])
-def test_key_can_be_typed_loosely(typed: str) -> None:
-    assert talk.tidy_key(typed) == KEY
+@pytest.mark.parametrize("typed", [CODE, CODE.lower(), CODE.replace("-", ""), " 7kq2m xh4pd 9rtwa c6vbn e3fgj "])
+def test_code_can_be_typed_loosely(typed: str) -> None:
+    assert talk.tidy_code(typed) == CODE
+
+
+def test_a_pair_code_works_like_a_product_key(bench: Bench, site: Site) -> None:
+    remote.allow(bench.objEngine, remote.pair(bench.objEngine, "7kq2-mxh4"))
+    assert site.named("activate")[0]["key"] == "7KQ2MXH4"
+    with pytest.raises(talk.RemoteError, match="A pair code has 6 to 12"):
+        talk.tidy_code("7kq2")
+
+
+def test_signing_in_happens_on_the_website(bench: Bench, site: Site) -> None:
+    objSign = remote.ask_sign_in(bench.objEngine)
+    assert objSign.page == "https://xkillerclan.com/connect?code=7KQ2-MXH4"
+    assert SECRET not in repr(objSign)
+    assert talk.check_sign_in(objSign) is None
+    site.blnSaidYes = True
+    objMade = talk.check_sign_in(objSign)
+    assert objMade is not None
+    # Signed in, but this person did not allow remote control.
+    remote.allow(bench.objEngine, objMade, blnRemote=False)
+    time.sleep(1)
+    assert not site.named("report")
+    assert bench.objEngine.settings.objRemote.strAccount == "xKiller"
+    bench.objEngine.settings.dicFeatures["remote"] = True
+    bench.objEngine.save_settings()
+    until(lambda: site.named("report"))
+
+
+@pytest.mark.parametrize(("status", "words"), [(403, "refused"), (404, "no longer"), (410, "too long")])
+def test_a_sign_in_that_ends_says_why(bench: Bench, site: Site, status: int, words: str) -> None:
+    objSign = remote.ask_sign_in(bench.objEngine)
+    site.dicStatus["check"] = status
+    with pytest.raises(talk.RemoteError, match=words):
+        talk.check_sign_in(objSign)
 
 
 def test_addresses_are_the_agreed_ones() -> None:
@@ -44,18 +77,18 @@ def test_addresses_are_the_agreed_ones() -> None:
     ("status", "words"),
     [(404, "not right"), (409, "another computer"), (410, "taken back"), (429, "Wait a while"), (500, "500")],
 )
-def test_refused_keys_say_why(bench: Bench, site: Site, status: int, words: str) -> None:
+def test_refused_codes_say_why(bench: Bench, site: Site, status: int, words: str) -> None:
     site.dicStatus["activate"] = status
     with pytest.raises(talk.RemoteError, match=words):
-        remote.activate(bench.objEngine, KEY)
+        remote.pair(bench.objEngine, CODE)
 
 
 def test_nothing_is_sent_without_a_yes(bench: Bench, site: Site) -> None:
-    objMade = remote.activate(bench.objEngine, KEY)
+    objMade = remote.pair(bench.objEngine, CODE)
     assert TOKEN not in repr(objMade)
     dicSent = site.named("activate")[0]
     assert set(dicSent) == {"key", "machine", "computer", "version"}
-    assert dicSent["key"] == KEY
+    assert dicSent["key"] == CODE
     time.sleep(1)
     assert not site.named("report")
     remote.refuse(objMade)
@@ -127,7 +160,7 @@ def test_results_are_kept_until_the_website_has_them(bench: Bench, site: Site) -
     assert objRuntime._lstUnsent == []
 
 
-def test_a_removed_key_turns_it_off(bench: Bench, site: Site) -> None:
+def test_a_removed_code_turns_it_off(bench: Bench, site: Site) -> None:
     connect(bench, site)
     site.dicStatus["report"] = 401
     until(lambda: not bench.objEngine.settings.dicFeatures["remote"])
@@ -162,7 +195,7 @@ def test_secrets_never_leave_or_get_written(bench: Bench, site: Site) -> None:
         if pthLocation.is_file():
             bytData = pthLocation.read_bytes()
             assert TOKEN.encode() not in bytData, pthLocation
-            assert KEY.encode() not in bytData, pthLocation
+            assert CODE.encode() not in bytData, pthLocation
 
 
 @pytest.mark.parametrize(

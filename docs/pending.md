@@ -25,14 +25,14 @@ The open jobs are in [todo.md](todo.md), in working order. Version 2.0.0 is on `
 - The app ignores `sign` for now and checks `sha256` instead.
 - The website has to offer version 2.0.0 or later, or the app sees nothing new.
 - The Windows package needs the EXE build. Until then the app points to the download page.
-- Each extra server runs as its own window and needs its own key.
+- Each extra server runs as its own window and needs its own product key or pair code.
 - Drop orders that are more than a few minutes old, so a computer that was off does not carry them out later.
 
 ### More than one person for each server
 
 Wanted by xKillerMaverick, not built yet on either side. Nothing here breaks the current agreement, because the app ignores fields it does not know.
 
-- The owner of the product key invites other accounts to a server and gives each one its own permissions: see the server, and one tick for each of the seven orders (start, stop, restart, save, backup, update, announce). Only the owner can invite, change permissions or remove the key.
+- The owner of the product key or pair code invites other accounts to a server and gives each one its own permissions: see the server, and one tick for each of the seven orders (start, stop, restart, save, backup, update, announce). Only the owner can invite, change permissions or remove the key.
 - Useful extras: ready-made roles (Watcher, Helper, Admin), access that ends on a date, a limit on how often someone may restart, and a page that lists who did what.
 - The website checks the permission on its own server for every order. Hiding a button is not enough.
 - An order may carry an extra field `by` with the name of the person who asked, at most 60 characters, as plain text. The app writes it in its event log and shows it as text only.

@@ -37,6 +37,27 @@ class LaunchSettings:
 
 
 @dataclass(slots=True)
+class WaySettings:
+    """How the server runs: as a program of its own, in Wine, in a container, or looked after by another program."""
+
+    strWay: str = "direct"
+    # Keeps the server away from everything on the computer that it does not need.
+    blnSandbox: bool = False
+    # The Wine or Proton to use. Empty means the first one that is found.
+    strWine: str = ""
+    # The program for containers, the image, and the name of a container somebody else made. All can be empty.
+    strTool: str = ""
+    strImage: str = ""
+    strContainer: str = ""
+    # Who looks after the server, and what it is called there.
+    strKeeper: str = ""
+    strKept: str = ""
+    # Where AMP, Pelican or Pterodactyl is, and who signs in. The password is kept with the other secrets.
+    strUrl: str = ""
+    strUser: str = ""
+
+
+@dataclass(slots=True)
 class ServerSettings:
     """Which server to look after and how."""
 
@@ -50,6 +71,7 @@ class ServerSettings:
     # On Linux: a group of people who look after the server's files together.
     strGroup: str = ""
     objLaunch: LaunchSettings = field(default_factory=LaunchSettings)
+    objWay: WaySettings = field(default_factory=WaySettings)
 
 
 @dataclass(slots=True)
@@ -340,6 +362,8 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
 
 CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
     (LaunchSettings, "strPriority"): ("normal", "above", "high"),
+    (WaySettings, "strWay"): ("direct", "wine", "container", "kept"),
+    (WaySettings, "strKeeper"): ("", "systemd", "linuxgsm", "service", "amp", "panel"),
     (RestartSettings, "strMode"): ("daily", "interval"),
     (BackupSettings, "strKeep"): ("spread", "count"),
     (EmailSettings, "strSecurity"): ("starttls", "tls", "none"),

@@ -1,9 +1,10 @@
-"""Talks to the website for people who entered a product key. The app always calls out; nothing calls in."""
+"""Talks to the website for people who entered a product key or a pair code. The app always calls out; nothing calls in."""
 
 from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -14,12 +15,26 @@ from .download import USER_AGENT
 
 MAX_ANSWER = 256 * 1024
 
+# How many letters and numbers each has. The website gives out both, and both do the same.
+PRODUCT_KEY = 25
+PAIR_CODE = range(6, 13)
+
 _REASONS = {
-    404: "That key is not right.",
-    409: "This key is in use on another computer. Remove it there or on the website first.",
-    410: "This key was taken back.",
+    404: "That key or code is not right.",
+    409: "This key or code is in use on another computer. Remove it there or on the website first.",
+    410: "This key or code was taken back.",
     429: "Too many tries. Wait a while and try again.",
 }
+
+
+_SIGN_IN_REASONS = {
+    403: "The sign-in was refused on the website.",
+    404: "The website no longer knows this sign-in. Try again.",
+    410: "It took too long, so the sign-in was called off. Try again.",
+    429: "Too many tries. Wait a while and try again.",
+}
+
+_CODE = re.compile(r"[A-Z0-9]{4}-?[A-Z0-9]{4}")
 
 
 class RemoteError(RuntimeError):
@@ -32,8 +47,8 @@ class RemoteError(RuntimeError):
 
 
 @dataclass(frozen=True, slots=True)
-class Activation:
-    """What the website answers when a product key is accepted."""
+class Pairing:
+    """What the website answers when a product key or a pair code is accepted."""
 
     strToken: str = field(repr=False)
     strAccount: str
@@ -50,6 +65,22 @@ class Order:
     strText: str
 
 
+@dataclass(frozen=True, slots=True)
+class SignIn:
+    """A sign-in that waits for its person on the website."""
+
+    # Only this app and the website know this one. The code is for people, who compare it with the website's.
+    strSecret: str = field(repr=False)
+    strCode: str
+    dblEvery: float
+    dblUntil: float
+
+    @property
+    def page(self) -> str:
+        """Where the person signs in. It is built here, so the website cannot send anyone to another address."""
+        return f"{services.SIGN_IN_PAGE}?code={self.strCode}"
+
+
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
     """Following one could send the token to another address."""
 
@@ -61,12 +92,16 @@ class _NoRedirects(urllib.request.HTTPRedirectHandler):
 _objOpener = urllib.request.build_opener(_NoRedirects)
 
 
-def tidy_key(strText: str) -> str:
-    """Small letters, spaces and missing dashes are fine."""
+def tidy_code(strText: str) -> str:
+    """A product key in groups of five, or a pair code as it is. Small letters, spaces and dashes are fine in both."""
     strLetters = re.sub(r"[^A-Z0-9]", "", strText.upper())
-    if len(strLetters) != 25:
-        raise RemoteError("A product key has 25 letters and numbers, in five groups of five.")
-    return "-".join(strLetters[intStart : intStart + 5] for intStart in range(0, 25, 5))
+    if len(strLetters) in PAIR_CODE:
+        return strLetters
+    if len(strLetters) != PRODUCT_KEY:
+        raise RemoteError(
+            f"A product key has {PRODUCT_KEY} letters and numbers. A pair code has {PAIR_CODE[0]} to {PAIR_CODE[-1]}."
+        )
+    return "-".join(strLetters[intStart : intStart + 5] for intStart in range(0, PRODUCT_KEY, 5))
 
 
 def _post(strUrl: str, dicBody: dict[str, Any]) -> dict[str, Any]:
@@ -93,21 +128,20 @@ def _post(strUrl: str, dicBody: dict[str, Any]) -> dict[str, Any]:
     return dicAnswer
 
 
+def _number(varValue: Any, dblLow: float, dblHigh: float, dblElse: float) -> float:
+    """A number from the website, kept between two others."""
+    if isinstance(varValue, bool) or not isinstance(varValue, (int, float)) or varValue != varValue:
+        return dblElse
+    return float(min(dblHigh, max(dblLow, varValue)))
+
+
 def _every(dicAnswer: dict[str, Any]) -> float:
     """How often to report, kept between 5 seconds and 5 minutes."""
-    varValue = dicAnswer.get("every")
-    if isinstance(varValue, bool) or not isinstance(varValue, (int, float)):
-        return 20.0
-    return float(min(300, max(5, varValue)))
+    return _number(dicAnswer.get("every"), 5, 300, 20)
 
 
-def activate(strKey: str, strMachine: str, strComputer: str) -> Activation:
-    """Trades a product key for a token. The key is not kept."""
-    dicBody = {"key": tidy_key(strKey), "machine": strMachine, "computer": strComputer, "version": __version__}
-    try:
-        dicAnswer = _post(services.ACTIVATE, dicBody)
-    except RemoteError as excError:
-        raise RemoteError(_REASONS.get(excError.intStatus, str(excError)), excError.intStatus) from None
+def _pairing(dicAnswer: dict[str, Any]) -> Pairing:
+    """Reads the token and the account's name, and refuses anything that does not look like them."""
     strToken, strAccount = dicAnswer.get("token"), dicAnswer.get("account")
     # Windows Credential Manager holds at most 1280 characters.
     if (
@@ -117,7 +151,39 @@ def activate(strKey: str, strMachine: str, strComputer: str) -> Activation:
         or not strAccount.strip()
     ):
         raise RemoteError("The website sent an answer this app could not read.")
-    return Activation(strToken, " ".join(strAccount.split())[:60], _every(dicAnswer))
+    return Pairing(strToken, " ".join(strAccount.split())[:60], _every(dicAnswer))
+
+
+def pair(strCode: str, strMachine: str, strComputer: str) -> Pairing:
+    """Trades a product key or a pair code for a token. Neither is kept."""
+    # The website calls both of them "key" and the address "activate". Those names are part of the agreement with it.
+    dicBody = {"key": tidy_code(strCode), "machine": strMachine, "computer": strComputer, "version": __version__}
+    try:
+        dicAnswer = _post(services.ACTIVATE, dicBody)
+    except RemoteError as excError:
+        raise RemoteError(_REASONS.get(excError.intStatus, str(excError)), excError.intStatus) from None
+    return _pairing(dicAnswer)
+
+
+def ask_sign_in(strMachine: str, strComputer: str) -> SignIn:
+    """Asks the website to open a sign-in for this computer."""
+    dicAnswer = _post(services.SIGN_IN, {"machine": strMachine, "computer": strComputer, "version": __version__})
+    strSecret, strCode = dicAnswer.get("id"), str(dicAnswer.get("code") or "").upper()
+    if not isinstance(strSecret, str) or not 32 <= len(strSecret) <= 512 or not _CODE.fullmatch(strCode):
+        raise RemoteError("The website sent an answer this app could not read.")
+    dblUntil = time.monotonic() + _number(dicAnswer.get("expires"), 60, 1800, 600)
+    return SignIn(strSecret, strCode, _number(dicAnswer.get("every"), 2, 30, 5), dblUntil)
+
+
+def check_sign_in(objSign: SignIn) -> Pairing | None:
+    """The account once its person said yes on the website, or None while that has not happened."""
+    if time.monotonic() > objSign.dblUntil:
+        raise RemoteError("It took too long, so the sign-in was called off. Try again.", 410)
+    try:
+        dicAnswer = _post(services.SIGN_IN_CHECK, {"id": objSign.strSecret})
+    except RemoteError as excError:
+        raise RemoteError(_SIGN_IN_REASONS.get(excError.intStatus, str(excError)), excError.intStatus) from None
+    return None if dicAnswer.get("waiting") is True else _pairing(dicAnswer)
 
 
 def report(strToken: str, lstServers: list[dict[str, Any]], lstDone: list[dict[str, Any]]) -> tuple[float, list[Order]]:

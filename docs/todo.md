@@ -44,7 +44,8 @@ Every job works on a copy and makes a backup first.
 - [ ] More Discord bot commands, with new ideas: kick, ban, uptime, graph, leaderboard, world day, postpone a restart, change a preset, check settings.
 - [ ] Telegram with the same commands.
 - [ ] Alerts by Pushover, Slack and Telegram.
-- [x] Product key that links an account and switches on remote control from the website.
+- [x] Sign in with an xKiller account, on the website, without this app seeing the password. What the website must answer is in `docs/website-sign-in.md`.
+- [x] Product key or pair code that links an account and switches on remote control from the website.
 - [ ] More than one person on the website, each with their own permissions. The website decides who may do what; the notes for it are in [pending.md](pending.md).
 - [ ] Give players items, Pals or experience from the Players page, with a searchable list of names. Palworld has no command for this, so it needs PalDefender, which runs on Windows and Linux servers.
 - [ ] The app's own command module: approved players type `!restart 5`, `!backup` or `!save` in the game's chat. It reads the server's own log, so it needs no mod and works on every system. Each person has their own permissions.

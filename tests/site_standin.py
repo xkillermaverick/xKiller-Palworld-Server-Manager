@@ -1,4 +1,4 @@
-"""A stand-in for the website, over real HTTPS, that follows the agreement for the key and remote control."""
+"""A stand-in for the website, over real HTTPS, that follows the agreement for the pair code and remote control."""
 
 from __future__ import annotations
 
@@ -11,8 +11,9 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-KEY = "7KQ2M-XH4PD-9RTWA-C6VBN-E3FGJ"
+CODE = "7KQ2M-XH4PD-9RTWA-C6VBN-E3FGJ"
 TOKEN = "token-" + "x" * 40
+SECRET = "secret-" + "s" * 40
 
 
 class Site:
@@ -32,6 +33,7 @@ class Site:
         self.lstOrders: list[dict] = []
         self.dicStatus: dict[str, int] = {}
         self.intEvery = 5
+        self.blnSaidYes = False
         self.dicAnswer: dict | None = None
         objSite = self
 
@@ -47,6 +49,10 @@ class Site:
                 dicReply = {}
                 if intCode == 200 and strName == "activate":
                     dicReply = objSite.dicAnswer or {"token": TOKEN, "account": "xKiller", "every": objSite.intEvery}
+                elif intCode == 200 and strName == "sign-in":
+                    dicReply = {"id": SECRET, "code": "7KQ2-MXH4", "expires": 600, "every": 2}
+                elif intCode == 200 and strName == "check":
+                    dicReply = {"token": TOKEN, "account": "xKiller"} if objSite.blnSaidYes else {"waiting": True}
                 elif intCode == 200 and strName == "report":
                     if varBody["token"] != TOKEN:
                         intCode = 401

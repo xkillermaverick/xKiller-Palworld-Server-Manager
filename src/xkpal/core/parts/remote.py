@@ -17,7 +17,7 @@ from ..events import Kind, Level
 from ..features import BaseRuntime
 from ..files import read_json, write_json
 from ..layout import SYSTEM
-from ..remote import Activation, Order, RemoteError
+from ..remote import Order, Pairing, RemoteError, SignIn
 from ..tasks import Task
 
 logApp = logging.getLogger(__name__)
@@ -52,32 +52,42 @@ def machine(objEngine: Engine) -> str:
     return objOptions.strMachine
 
 
-def activate(objEngine: Engine, strKey: str) -> Activation:
-    """Swap a key for a token. Nothing is kept or reported until ``allow`` is called."""
-    return remote.activate(strKey, machine(objEngine), (platform.node() or f"{SYSTEM} PC")[:60])
+def pair(objEngine: Engine, strCode: str) -> Pairing:
+    """Swap a product key or a pair code for a token. Nothing is kept or reported until ``allow`` is called."""
+    return remote.pair(strCode, machine(objEngine), _computer())
 
 
-def allow(objEngine: Engine, objMade: Activation) -> None:
-    """The person at this computer said yes."""
+def ask_sign_in(objEngine: Engine) -> SignIn:
+    """Opens a sign-in on the website for this computer."""
+    return remote.ask_sign_in(machine(objEngine), _computer())
+
+
+def _computer() -> str:
+    """This computer's own name, so that its owner recognizes it on the website."""
+    return (platform.node() or f"{SYSTEM} PC")[:60]
+
+
+def allow(objEngine: Engine, objMade: Pairing, *, blnRemote: bool = True) -> None:
+    """The person at this computer said yes. An account can also be signed in with remote control left off."""
     vault.put(machine(objEngine), objMade.strToken)
-    # Order numbers belong to one key, so an earlier key's numbers no longer mean anything.
+    # Order numbers belong to one key or code, so an earlier one's numbers no longer mean anything.
     _memory(objEngine).unlink(missing_ok=True)
     objEngine.settings.objRemote.strAccount = objMade.strAccount
     objEngine.settings.objRemote.strEnded = ""
-    objEngine.settings.dicFeatures["remote"] = True
+    objEngine.settings.dicFeatures["remote"] = blnRemote
     objEngine.save_settings()
 
 
-def refuse(objMade: Activation) -> None:
-    """The person said no, so the key is given back."""
+def refuse(objMade: Pairing) -> None:
+    """The person said no, so the key or code is given back."""
     try:
         remote.leave(objMade.strToken)
     except RemoteError:
-        logApp.info("The website could not be told that the key was refused")
+        logApp.info("The website could not be told that the key or code was refused")
 
 
 def disconnect(objEngine: Engine) -> bool:
-    """Take the key off this computer. False when the website could not be told."""
+    """Take the key or code off this computer. False when the website could not be told."""
     strToken = vault.get(machine(objEngine))
     forget(objEngine)
     try:
@@ -124,7 +134,7 @@ class Remote(BaseRuntime):
     def start(self) -> None:
         """Starts reporting if there is a token."""
         if not self.objEngine.settings.objRemote.strAccount or not vault.get(machine(self.objEngine)):
-            self.strProblem = "Enter a product key to connect."
+            self.strProblem = "Sign in, or enter a product key or a pair code, to connect."
             return
         self._thrWorker = threading.Thread(target=self._run, name="remote", daemon=True)
         self._thrWorker.start()
@@ -172,7 +182,7 @@ class Remote(BaseRuntime):
 
     def _removed(self) -> None:
         """The website no longer accepts the token: turn off, delete it and say so."""
-        self.strProblem = "The key was removed on the website, so remote control was turned off."
+        self.strProblem = "The product key or pair code was removed on the website, so remote control was turned off."
         self.objEngine.settings.objRemote.strEnded = self.strProblem
         forget(self.objEngine)
         self.objEngine.announce_event(Kind.NOTE, "Remote control ended", self.strProblem, Level.WARNING)

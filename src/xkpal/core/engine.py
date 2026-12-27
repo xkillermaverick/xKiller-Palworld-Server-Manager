@@ -777,7 +777,9 @@ class Engine:
                 if not blnFresh and self.objLayout is not None and saves.list_worlds(self.objLayout):
                     self._backup_or_warn(objTask, "update")
                 with self.lckSteamLock:
-                    self.steamcmd.install(pthTarget, objTask, lambda strLine: self.objBus.publish(LogLine(strLine)))
+                    self.steamcmd.install(
+                        ServerLayout(pthTarget), objTask, lambda strLine: self.objBus.publish(LogLine(strLine))
+                    )
                 if self.objLayout is not None and strBefore != self.objLayout.installed_build():
                     self._renew_guard(objTask)
             if blnFresh:

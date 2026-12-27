@@ -13,12 +13,14 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .download import download
-from .layout import CAN_HOST, SERVER_APP, WINDOWS, ServerLayout
+from .layout import CAN_HOST, LINUX, MAC, SERVER_APP, WINDOWS, ServerLayout
 from .power import copy_file
 from .tasks import Cancelled, Task
 
 WINDOWS_PACKAGE = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
 LINUX_PACKAGE = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz"
+MAC_PACKAGE = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_osx.tar.gz"
+PACKAGE = WINDOWS_PACKAGE if WINDOWS else MAC_PACKAGE if MAC else LINUX_PACKAGE
 MINIMUM_FREE = 8 * 1024**3
 
 _PROGRESS = re.compile(r"Update state \(0x[0-9a-fA-F]+\) ([^,]+), progress: ([\d.]+)")
@@ -64,10 +66,8 @@ class SteamCmd:
             return
         objTask.update("Downloading SteamCMD from Valve")
         self.pthFolder.mkdir(parents=True, exist_ok=True)
-        pthPackage = self.pthFolder / ("steamcmd.zip" if WINDOWS else "steamcmd_linux.tar.gz")
-        download(
-            WINDOWS_PACKAGE if WINDOWS else LINUX_PACKAGE, pthPackage, objTask, intLimit=64 * 1024**2, strName="SteamCMD"
-        )
+        pthPackage = self.pthFolder / PACKAGE.rpartition("/")[2]
+        download(PACKAGE, pthPackage, objTask, intLimit=64 * 1024**2, strName="SteamCMD")
         try:
             if WINDOWS:
                 with zipfile.ZipFile(pthPackage) as filArchive:
@@ -136,16 +136,19 @@ class SteamCmd:
             if prcServer.stdout is not None and not thrReader.is_alive():
                 prcServer.stdout.close()
 
-    def install(self, pthServer: Path, objTask: Task, fncLine: Line, *, blnValidate: bool = True) -> None:
-        """Install or update. Existing worlds and settings are left alone by SteamCMD."""
-        if not CAN_HOST:
-            raise SteamError("Palworld's server does not run on a Mac.")
+    def install(self, objLayout: ServerLayout, objTask: Task, fncLine: Line, *, blnValidate: bool = True) -> None:
+        """Install or update. Existing worlds and settings are left alone by SteamCMD.
+
+        The layout says if the server for Windows or the one for Linux is wanted. Wine and containers can need the one
+        that is not made for this computer.
+        """
         self.ensure(objTask)
+        pthServer = objLayout.pthRoot
         pthServer.mkdir(parents=True, exist_ok=True)
-        objLayout = ServerLayout(pthServer)
         if not objLayout.installed and shutil.disk_usage(pthServer).free < MINIMUM_FREE:
             raise SteamError(f"The server needs about 8 GB of free space, and {pthServer.anchor or pthServer} has less.")
-        lstArguments = ["+force_install_dir", str(pthServer), "+login", "anonymous", "+app_update", str(SERVER_APP)]
+        lstArguments = [] if objLayout.blnWindows == WINDOWS and CAN_HOST else other_system(objLayout.blnWindows)
+        lstArguments += ["+force_install_dir", str(pthServer), "+login", "anonymous", "+app_update", str(SERVER_APP)]
         if blnValidate:
             lstArguments.append("validate")
         lstArguments.append("+quit")
@@ -164,7 +167,7 @@ class SteamCmd:
         for _ in range(3):
             intCode, lstLines = self._run(lstArguments, objTask, follow)
             if any("Success! App" in strItem for strItem in lstLines) and objLayout.installed:
-                if not WINDOWS:
+                if LINUX and not objLayout.blnWindows:
                     self._share_steam_library()
                 return
             strProblem = next(
@@ -194,6 +197,11 @@ class SteamCmd:
             if strBuild := public_build("\n".join(lstLines)):
                 return strBuild
         return ""
+
+
+def other_system(blnWindows: bool) -> list[str]:
+    """Tells SteamCMD to fetch the files for one system, whatever it runs on itself."""
+    return ["+@sSteamCmdForcePlatformType", "windows" if blnWindows else "linux"]
 
 
 def public_build(strText: str) -> str:
