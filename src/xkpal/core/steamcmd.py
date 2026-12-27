@@ -83,16 +83,24 @@ class SteamCmd:
         if not self.installed:
             raise SteamError("SteamCMD could not be set up.")
 
+    def _command(self, lstArguments: list[str]) -> list[str]:
+        """The full command that starts SteamCMD."""
+        return [str(executable(self.pthFolder)), *lstArguments]
+
+    def _end(self, prcSteam: subprocess.Popen[bytes]) -> None:
+        """Ends SteamCMD and everything it started."""
+        _end_tree(prcSteam)
+
     def _run(
         self, lstArguments: list[str], objTask: Task, fncLine: Line, dblIdleTimeout: float = 900
     ) -> tuple[int, list[str]]:
         """Runs SteamCMD and passes on what it says. Ends it when it has been silent too long."""
-        lstCommand = [str(executable(self.pthFolder)), *lstArguments]
+        lstCommand = self._command(lstArguments)
         intFlags = subprocess.CREATE_NO_WINDOW if WINDOWS else 0
         try:
-            prcServer = subprocess.Popen(
+            prcSteam = subprocess.Popen(
                 lstCommand,
-                cwd=self.pthFolder,
+                cwd=self.pthFolder if self.pthFolder.is_dir() else None,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -106,8 +114,8 @@ class SteamCmd:
 
         def read() -> None:
             """Reads what SteamCMD says until it ends."""
-            assert prcServer.stdout is not None
-            for varRaw in prcServer.stdout:
+            assert prcSteam.stdout is not None
+            for varRaw in prcSteam.stdout:
                 objActivity.set()
                 strText = re.sub(r"\x1b\[[0-9;]*m", "", varRaw.decode("utf-8", errors="replace")).strip()
                 if strText:
@@ -128,13 +136,13 @@ class SteamCmd:
                     dblIdle += 0.25
                 if dblIdle > dblIdleTimeout:
                     raise SteamError("SteamCMD stopped responding, so it was closed. Try again.")
-            return prcServer.wait(timeout=30), lstLines
+            return prcSteam.wait(timeout=30), lstLines
         except (Cancelled, SteamError, subprocess.TimeoutExpired):
-            _end_tree(prcServer)
+            self._end(prcSteam)
             raise
         finally:
-            if prcServer.stdout is not None and not thrReader.is_alive():
-                prcServer.stdout.close()
+            if prcSteam.stdout is not None and not thrReader.is_alive():
+                prcSteam.stdout.close()
 
     def install(self, objLayout: ServerLayout, objTask: Task, fncLine: Line, *, blnValidate: bool = True) -> None:
         """Install or update. Existing worlds and settings are left alone by SteamCMD.
@@ -210,16 +218,16 @@ def public_build(strText: str) -> str:
     return mchFound[1] if mchFound else ""
 
 
-def _end_tree(prcServer: subprocess.Popen[bytes]) -> None:
+def _end_tree(prcSteam: subprocess.Popen[bytes]) -> None:
     """Ends a program and everything it started."""
     import psutil
 
     with contextlib.suppress(psutil.Error):
-        prcParent = psutil.Process(prcServer.pid)
+        prcParent = psutil.Process(prcSteam.pid)
         for prcChild in prcParent.children(recursive=True):
             with contextlib.suppress(psutil.Error):
                 prcChild.kill()
     with contextlib.suppress(OSError):
-        prcServer.kill()
+        prcSteam.kill()
     with contextlib.suppress(subprocess.TimeoutExpired):
-        prcServer.wait(timeout=10)
+        prcSteam.wait(timeout=10)

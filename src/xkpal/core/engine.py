@@ -14,7 +14,7 @@ from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
-from . import addons, backup, doctor, duties, mods, power, rcon, saves, text
+from . import addons, backup, doctor, duties, mods, power, rcon, saves, text, ways
 from .addons import PALDEFENDER, SAVE_TOOLS, Addon, Addons
 from .backup import Backup, BackupError
 from .download import DownloadError
@@ -23,7 +23,7 @@ from .features import FeatureHost
 from .guard import Guard, GuardError
 from .heldback import HeldFiles
 from .ini import IniError
-from .layout import CAN_HOST, WINDOWS, ServerLayout
+from .layout import WINDOWS, ServerLayout, carry_settings
 from .metrics import MetricHistory
 from .paths import AppPaths
 from .process import LaunchError, ServerProcess
@@ -32,8 +32,7 @@ from .rest import Metrics, Player, RestClient, RestError, ServerInfo, WrongPassw
 from .rightsfix import FileCare, RightsError
 from .schedule import warning_marks
 from .secrets import SecretStore
-from .settings import SettingsStore
-from .signals import ask_to_close
+from .settings import SettingsStore, WaySettings
 from .steamcmd import SteamCmd, SteamError
 from .tasks import Cancelled, Task
 from .transfers import Transfers
@@ -180,10 +179,20 @@ class Engine:
 
     def _bind_server(self) -> None:
         """Points the app at the chosen server folder, or at nothing."""
-        strFolder = self.settings.objServer.strFolder.strip()
+        strFolder, objWay = self.settings.objServer.strFolder.strip(), self.settings.objServer.objWay
+        # The panel that starts and stops a server on another computer. The control connection alone can only stop it.
+        self.objHelper: ways.Keeper | None = None
+        if self.distant and objWay.strWay == "kept" and objWay.strKeeper in ("amp", "panel"):
+            self.objHelper = ways.keeper(objWay, self.objSecrets.get("keeper_password"))
         if strFolder and not self.distant:
-            self.objLayout: ServerLayout | None = ServerLayout(Path(strFolder))
-            self.objProcess: ServerProcess | None = ServerProcess(self.objLayout, self.objPaths.logs)
+            self.objLayout: ServerLayout | None = ways.layout(Path(strFolder), objWay)
+            self.objProcess: ServerProcess | None = ways.make(
+                self.objLayout,
+                objWay,
+                self.objPaths.pthRoot,
+                self.objPaths.logs,
+                self.objSecrets.get("keeper_password") if objWay.strWay == "kept" else "",
+            )
             self.objWorld: WorldConfig | None = WorldConfig(self.objLayout, self.objPaths.pthRoot / "waiting-settings.json")
             self.objTuning: EngineConfig | None = EngineConfig(self.objLayout, self.objPaths.pthRoot / "waiting-engine.json")
             self.objGuard: Guard | None = Guard(self.objLayout, self.objPaths.pthRoot / "waiting-paldefender.json")
@@ -199,7 +208,9 @@ class Engine:
     def steamcmd(self) -> SteamCmd:
         """Valve's download tool, from the folder the user chose or our own."""
         strFolder = self.settings.objServer.strSteamcmdFolder.strip()
-        return SteamCmd(Path(strFolder) if strFolder else self.objPaths.default_steamcmd)
+        return ways.steamcmd(
+            Path(strFolder) if strFolder else self.objPaths.default_steamcmd, self.settings.objServer.objWay
+        )
 
     @property
     def backup_folder(self) -> Path:
@@ -214,7 +225,30 @@ class Engine:
                 raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
             self.settings.objServer.strFolder = str(pthFolder)
             self.settings.objServer.strAddress = ""
+            # A folder can hold a server that this computer only runs with Wine or in a container.
+            if strFitting := ways.guess(pthFolder, self.settings.objServer.objWay):
+                self.settings.objServer.objWay.strWay = strFitting
             self._bind_server()
+            self._blnWasRunning = False
+        self.save_settings()
+
+    def use_way(self, objWay: WaySettings, strPassword: str | None = None) -> None:
+        """Changes how the server runs. Its folder, worlds and settings stay where they are."""
+        with self._lckGuard:
+            if self._objTask is not None:
+                raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
+            objLayout, objProcess = self.objLayout, self.objProcess
+            if objProcess is not None and objProcess.running() and (objProcess.ours or objWay.strWay != "kept"):
+                raise LaunchError("Stop the server first. Another way of running it can only take over while it is off.")
+            if strPassword is not None:
+                self.objSecrets.set("keeper_password", strPassword)
+            if self.settings.objServer.objWay.blnSandbox and not objWay.blnSandbox and self.objLayout is not None:
+                ways.leave_sandbox(self.objLayout.pthRoot)
+            self.settings.objServer.objWay = objWay
+            self._bind_server()
+            if objLayout is not None and self.objLayout is not None and objLayout.blnWindows != self.objLayout.blnWindows:
+                carry_settings(objLayout, self.objLayout)
+                self._bind_server()
             self._blnWasRunning = False
         self.save_settings()
 
@@ -595,7 +629,7 @@ class Engine:
 
     def guard_refused(self) -> bool:
         """Says if PalDefender could not start the last time and took the server down with it."""
-        if self.objGuard is None or self.objProcess is None or self.objProcess.find() is not None:
+        if self.objGuard is None or self.objProcess is None or self.objProcess.running():
             return False
         return self.objGuard.refused(self.objProcess.pthLogFile)
 
@@ -702,7 +736,13 @@ class Engine:
 
     def start_server(self) -> Task:
         """Starts the server."""
-        return self._begin("Starting the server", State.STARTING, lambda objTask: self._bring_up(objTask, "Server started"))
+        fncUp = self._bring_up_distant if self.distant else self._bring_up
+        return self._begin("Starting the server", State.STARTING, lambda objTask: fncUp(objTask, "Server started"))
+
+    @property
+    def can_start(self) -> bool:
+        """Says if there is a way to start the server from here."""
+        return not self.distant or self.objHelper is not None
 
     def stop_server(self, intSeconds: int = 0, *, strReason: str = "") -> Task:
         """Warns the players, saves the world and stops the server."""
@@ -727,13 +767,17 @@ class Engine:
             self._blnExpectExit = True
             objTask.update("Ending the server")
             if self.distant:
-                self.client(dblTimeout=10).stop()
+                if self.objHelper is not None:
+                    self.objHelper.kill()
+                else:
+                    self.client(dblTimeout=10).stop()
                 self.announce_event(Kind.STOPPED, "Server stopped without saving", "", Level.WARNING)
                 return
             _, objProcess, objWorld = self._need()
-            with contextlib.suppress(RestError):
-                self.client(dblTimeout=3).stop()
-            if not objProcess.wait_gone(5):
+            if not objProcess.blnKept:
+                with contextlib.suppress(RestError):
+                    self.client(dblTimeout=3).stop()
+            if objProcess.blnKept or not objProcess.wait_gone(5):
                 objProcess.kill()
             self._after_down(objWorld)
             self.announce_event(Kind.STOPPED, "Server stopped without saving", "", Level.WARNING)
@@ -753,6 +797,12 @@ class Engine:
         def work(objTask: Task) -> None:
             """The job itself."""
             self.announce_event(Kind.RESTARTING, "Restart in progress", strReason)
+            if self.distant:
+                if self.objHelper is None:
+                    self._need()
+                self._bring_down_distant(objTask, intSeconds, "Server restarting")
+                self._bring_up_distant(objTask, "Server restarted")
+                return
             self._bring_down(objTask, intSeconds, "Server restarting")
             if blnBackUp:
                 self._backup_or_warn(objTask, "restart")
@@ -762,12 +812,20 @@ class Engine:
 
     def install_server(self, pthFolder: Path | None = None, *, intSeconds: int = 0) -> Task:
         """Install, update or repair. A running server is stopped first and started again after."""
-        if not CAN_HOST:
-            raise LaunchError("Palworld's server does not run on a Mac.")
+        if self.distant and pthFolder is None:
+            return self._update_distant(intSeconds)
+        objWay = self.settings.objServer.objWay
+        if not ways.can_host(objWay):
+            raise LaunchError("Palworld has no server for a Mac. Choose a container on Server setup, How it runs.")
         pthTarget = pthFolder or (self.objLayout.pthRoot if self.objLayout else None)
         if pthTarget is None:
             raise LaunchError("Choose a folder for the server first.")
-        blnFresh = not ServerLayout(pthTarget).installed
+        objTarget = ways.layout(pthTarget, objWay)
+        blnFresh = not objTarget.installed
+        objWorker = ways.make(objTarget, objWay, self.objPaths.pthRoot, self.objPaths.logs) if blnFresh else self.objProcess
+        assert objWorker is not None
+        if strProblem := objWorker.problem():
+            raise LaunchError(strProblem)
 
         def work(objTask: Task) -> None:
             """The job itself: stop, back up, install, and start again if it was running."""
@@ -777,9 +835,7 @@ class Engine:
                 if not blnFresh and self.objLayout is not None and saves.list_worlds(self.objLayout):
                     self._backup_or_warn(objTask, "update")
                 with self.lckSteamLock:
-                    self.steamcmd.install(
-                        ServerLayout(pthTarget), objTask, lambda strLine: self.objBus.publish(LogLine(strLine))
-                    )
+                    objWorker.install(self.steamcmd, objTask, lambda strLine: self.objBus.publish(LogLine(strLine)))
                 if self.objLayout is not None and strBefore != self.objLayout.installed_build():
                     self._renew_guard(objTask)
             if blnFresh:
@@ -936,7 +992,7 @@ class Engine:
         if self._objTask is not None and self._enmTaskState is not None:
             raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
         fncReload: Callable[[], object] | None = None
-        if objProcess.find() is not None:
+        if objProcess.running():
             fncReload = self._way_to_reload()
             if fncReload is None:
                 self.objGuard.hold(dicChanges)
@@ -1028,7 +1084,7 @@ class Engine:
         _, objProcess, objWorld = self._need()
         if self._objTask is not None and self._enmTaskState is not None:
             raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
-        if objProcess.find() is not None:
+        if objProcess.running():
             objWorld.hold(dicChanges)
             self._objWake.set()
             return False
@@ -1042,7 +1098,7 @@ class Engine:
         if self._objTask is not None and self._enmTaskState is not None:
             raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
         assert self.objTuning is not None
-        blnRunning = objProcess.find() is not None
+        blnRunning = objProcess.running()
         (self.objTuning.hold if blnRunning else self.objTuning.write)(dicChanges)
         self._objWake.set()
         return not blnRunning
@@ -1059,7 +1115,7 @@ class Engine:
         if self._objTask is not None and self._enmTaskState is not None:
             raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
         assert self.objTuning is not None
-        blnStopped = objProcess.find() is None
+        blnStopped = not objProcess.running()
         doctor.fix(lstFindings, objWorld, self.objTuning, self.settings.objServer.objLaunch, blnNow=blnStopped)
         self.save_settings()
         pthAside = next((objItem.pthWorld for objItem in lstFindings if objItem.pthWorld is not None), None)
@@ -1076,7 +1132,7 @@ class Engine:
         When the work fails the server stays off, because its world may be half done. Work that
         does not touch the world says blnStartAnyway, so that players can always come back.
         """
-        blnWasRunning = self.objProcess is not None and self.objProcess.find() is not None
+        blnWasRunning = self.objProcess is not None and self.objProcess.running()
         if blnWasRunning:
             self._bring_down(objTask, intSeconds, strMessage)
         blnDone = False
@@ -1103,7 +1159,7 @@ class Engine:
         self._enmTaskState = State.STARTING
         self._blnExpectExit = True
         objTask.update("Getting the world settings ready", blnCanCancel=True)
-        if objProcess.find() is not None:
+        if objProcess.running():
             raise LaunchError("The server is already running.")
         self._write_settings(objWorld)
         intPort = self.settings.objServer.objLaunch.intPort
@@ -1115,17 +1171,27 @@ class Engine:
             objTask.sleep(1)
         else:
             raise LaunchError(f"Port {intPort} is already in use by another program.")
+        if strProblem := objProcess.problem():
+            raise LaunchError(strProblem)
+        objProcess.get_ready(objTask)
+        objProcess.tupInnerPorts = self._inner_ports(objWorld)
         objTask.update("Starting", blnCanCancel=False)
         objProcess.start(
             self.settings.objServer.objLaunch,
             blnMapData=bool(self.settings.dicFeatures.get("world_map")),
             dicEnvironment=self.objGuard.environment() if self.objGuard else None,
         )
-        for _ in range(20):
+        dblEnd, dblSeen = time.monotonic() + objProcess.dblPatience, 0.0
+        while time.monotonic() < dblEnd:
             objTask.sleep(0.25)
-            if objProcess.find() is None and objProcess.exit_code() is not None:
+            if objProcess.running():
+                # It is watched a little longer, because a bad mod ends the server in its first seconds.
+                dblSeen = dblSeen or time.monotonic()
+                if time.monotonic() - dblSeen > 4.5:
+                    break
+            elif objProcess.exit_code() is not None:
                 break
-        if objProcess.find() is None:
+        if not objProcess.running():
             intCode = objProcess.exit_code()
             if self._undo_addons():
                 self._bring_up(objTask, strTitle)
@@ -1138,6 +1204,15 @@ class Engine:
         self._blnWasRunning = True
         self._blnExpectExit = False
         self.announce_event(Kind.STARTED, strTitle, f"Port {intPort}", Level.GOOD)
+
+    def _inner_ports(self, objWorld: WorldConfig) -> tuple[int, ...]:
+        """The ports of the control connections, which only this computer may reach."""
+        dicValues = objWorld.raw()
+        lstWords = [dicValues.get(strName, "").strip() for strName in ("RESTAPIPort", "RCONPort")]
+        lstPorts = [int(strWord) for strWord in lstWords if strWord.isdecimal()]
+        if self.objGuard is not None and self.objGuard.installed:
+            lstPorts.append(self.objGuard.line_port())
+        return tuple(sorted({intPort for intPort in lstPorts if intPort}))
 
     def _write_settings(self, objWorld: WorldConfig) -> None:
         """Everything that waited, and a file the server can read. It would drop a damaged one without a word."""
@@ -1158,8 +1233,7 @@ class Engine:
     def _bring_down(self, objTask: Task, intSeconds: int, strMessage: str) -> None:
         """Saves the world and stops the server, by force only if it does not answer."""
         _, objProcess, objWorld = self._need()
-        prcRunning = objProcess.find()
-        if prcRunning is None:
+        if not objProcess.running():
             self._after_down(objWorld)
             return
         objClient: RestClient | None = None
@@ -1176,14 +1250,18 @@ class Engine:
                 objClient.save()
             objTask.update("Waiting for the server to close", blnCanCancel=False)
             try:
-                objClient.shutdown(1, strMessage)
+                # Whoever else keeps the server would start it again after a normal shutdown, so that program is asked.
+                if objProcess.blnKept:
+                    objProcess.close()
+                else:
+                    objClient.shutdown(1, strMessage)
             except RestError:
-                if objProcess.find() is not None:
-                    ask_to_close(prcRunning.pid)
+                if objProcess.running():
+                    objProcess.close()
         else:
             objTask.update("Asking the server to close", blnCanCancel=False)
             self._blnExpectExit = True
-            ask_to_close(prcRunning.pid)
+            objProcess.close()
         if not objProcess.wait_gone(self.settings.objServer.intStopTimeout):
             objProcess.kill()
             self.announce_event(
@@ -1194,6 +1272,59 @@ class Engine:
             )
         self._after_down(objWorld)
 
+    def _update_distant(self, intSeconds: int) -> Task:
+        """Lets the panel on the other computer update the server there."""
+
+        def work(objTask: Task) -> None:
+            """The job itself: stop, let the panel update it, and start it again if it was running."""
+            if self.objHelper is None:
+                self._need()
+            assert self.objHelper is not None
+            blnWasRunning = self._blnWasRunning
+            if blnWasRunning:
+                self._bring_down_distant(objTask, intSeconds, "Server updating")
+            objTask.update(f"{self.objHelper.strTitle} updates the server", blnCanCancel=True)
+            if not self.objHelper.update():
+                raise LaunchError(
+                    f"{self.objHelper.strTitle} updates the server when it starts, so there is no separate update."
+                )
+            objTask.sleep(5)
+            while self.objHelper.phase() is ways.Phase.WORKING:
+                objTask.sleep(3)
+            self.announce_event(Kind.UPDATED, "Server updated", f"By {self.objHelper.strTitle}", Level.GOOD)
+            if blnWasRunning:
+                self._bring_up_distant(objTask, "Server started")
+
+        return self._begin("Updating the server", State.INSTALLING, work)
+
+    def _bring_up_distant(self, objTask: Task, strTitle: str) -> None:
+        """Lets the panel on the other computer start the server, and waits until it answers."""
+        if self.objHelper is None:
+            raise LaunchError(
+                "This server runs on another computer. To start it from here, connect AMP or a panel on Server setup."
+            )
+        if strProblem := self.objHelper.problem():
+            raise LaunchError(strProblem)
+        objTask.update(f"Asking {self.objHelper.strTitle} to start the server", blnCanCancel=False)
+        self._blnExpectExit = True
+        self.objHelper.start()
+        objTask.update("Waiting for the server to answer", blnCanCancel=True)
+        dblEnd = time.monotonic() + 240
+        while True:
+            objTask.sleep(2)
+            try:
+                self.client(dblTimeout=3).metrics()
+                break
+            except WrongPassword:
+                raise
+            except RestError as excError:
+                if time.monotonic() > dblEnd:
+                    raise LaunchError(
+                        f"{self.objHelper.strTitle} started it, but the server does not answer yet."
+                    ) from excError
+        self._blnWasRunning, self._blnExpectExit = True, False
+        self.announce_event(Kind.STARTED, strTitle, f"By {self.objHelper.strTitle}", Level.GOOD)
+
     def _bring_down_distant(self, objTask: Task, intSeconds: int, strMessage: str) -> None:
         """The same for a server on another computer, which can only be asked."""
         objClient = self.client(dblTimeout=10)
@@ -1203,7 +1334,11 @@ class Engine:
         objClient.save()
         objTask.update("Waiting for the server to close", blnCanCancel=False)
         self._blnExpectExit = True
-        objClient.shutdown(1, strMessage)
+        # The panel would start the server again after a normal shutdown, so it is asked to stop it.
+        if self.objHelper is not None:
+            self.objHelper.stop()
+        else:
+            objClient.shutdown(1, strMessage)
         for _ in range(self.settings.objServer.intStopTimeout):
             objTask.sleep(1)
             try:
@@ -1238,7 +1373,7 @@ class Engine:
     def _backup(self, objTask: Task, strReason: str) -> Backup:
         """Makes a backup, tidies old ones and copies it to the second folder."""
         objLayout, objProcess, _ = self._need()
-        if objProcess.find() is not None:
+        if objProcess.running():
             with contextlib.suppress(RestError):
                 objTask.update("Saving the world")
                 self.client().save()

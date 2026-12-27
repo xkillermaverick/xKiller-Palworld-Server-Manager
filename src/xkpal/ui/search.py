@@ -38,9 +38,10 @@ ALSO = {
     "alerts": "pushover telegram slack email ntfy webhook phone notification",
     "bot": "telegram commands token",
     "choices": "theme dark light color startup shortcut start menu desktop taskbar pin dock",
-    "server": "port folder install update password firewall permissions chmod owner group root rights quarantine",
+    "server": "port folder install update password firewall permissions chmod owner group root rights quarantine docker podman "
+    "container wine proton sandbox bubblewrap amp cubecoders pelican pterodactyl linuxgsm systemd service panel steamcmd",
     "updates": "upgrade new version python packages steam build check",
-    "distant": "permissions address remote computer rights quarantine",
+    "distant": "permissions address remote computer rights quarantine amp cubecoders pelican pterodactyl panel",
     "transfers": "upload transfer queue speed limit bandwidth pause resume checksum sha256",
     "about": "license credits version coffee",
     "console": "log command rcon",

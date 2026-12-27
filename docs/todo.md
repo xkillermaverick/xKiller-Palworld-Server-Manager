@@ -108,11 +108,12 @@ Every job works on a copy and makes a backup first.
 
 - [x] The same three places on every system to open the app from, with its own logo: the Start menu, app menu or Applications folder, the desktop, and pinned to the taskbar or Dock.
 - [x] Each system's own interfaces for speed: hidden windows do not slow the server or the app down (Windows, macOS), heavy work runs on the cores that use little power, copies of files are made at once where the disk can do that, and the computer stays awake while it looks after a server.
-- [ ] Docker and Podman: run the server in a container on Windows, Linux and a Mac, and look after one that already runs.
-- [ ] Wine and Proton: run the Windows server on Linux or a Mac, for UE4SS and other mods that only exist for Windows.
-- [ ] Sandbox: keep the server away from everything it does not need, with what each system has for that.
-- [ ] SteamCMD everywhere: the one this app sets up, one that is already installed, and the one inside a container.
-- [ ] AMP by CubeCoders: notice a server that AMP looks after, and start, stop, update and read it through AMP, so that the two never fight over it. Taking a server over from AMP, with its world and settings, is also possible.
+- [x] Docker and Podman: run the server in a container on Windows, Linux and a Mac, and look after one that already runs.
+- [x] Wine and Proton: run the Windows server on Linux or a Mac, for UE4SS and other mods that only exist for Windows.
+- [x] Sandbox: keep the server away from everything it does not need, with what each system has for that.
+- [x] SteamCMD everywhere: the one this app sets up, one that is already installed, and the one inside a container.
+- [x] AMP by CubeCoders: notice a server that AMP looks after, and start, stop, update and read it through AMP, so that the two never fight over it. Taking a server over from AMP, with its world and settings, is also possible. The same for Pelican, Pterodactyl, LinuxGSM, systemd, Windows services and other containers.
+- [ ] Try all of that on the real thing: AMP, Pelican, a Windows service, Docker Desktop on Windows, and a Mac. So far AMP and the panels were only stand-ins.
 
 ## 11. Looks
 

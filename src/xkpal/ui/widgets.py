@@ -22,7 +22,17 @@ from PySide6.QtCore import (
     Qt,
     Signal,
 )
-from PySide6.QtGui import QColor, QFontMetrics, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPaintEvent, QPen
+from PySide6.QtGui import (
+    QColor,
+    QFontMetrics,
+    QKeyEvent,
+    QLinearGradient,
+    QMouseEvent,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+    QPen,
+)
 from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractItemView,
@@ -218,6 +228,76 @@ class Line(QWidget):
                 wgtControl.setAccessibleName(strTitle)
             if strText:
                 wgtControl.setAccessibleDescription(strText)
+
+
+class Radio(QAbstractButton):
+    """The round mark in front of one of several choices."""
+
+    def __init__(self, strName: str) -> None:
+        """Makes a mark that can also be used from the keyboard."""
+        super().__init__()
+        self.setCheckable(True)
+        self.setAccessibleName(strName)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def sizeHint(self) -> QSize:
+        """Room for the mark and the ring that shows the keyboard is here."""
+        return QSize(26, 26)
+
+    def paintEvent(self, _evtQt: QPaintEvent) -> None:
+        """Paints an empty ring, or a full one with a dot when it is chosen."""
+        pntCanvas = QPainter(self)
+        pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pntCanvas.setOpacity(1.0 if self.isEnabled() else 0.4)
+        posMiddle, blnOn = QPointF(13, 13), self.isChecked()
+        pntCanvas.setPen(Qt.PenStyle.NoPen if blnOn else QPen(theme.color("faint"), 1.5))
+        pntCanvas.setBrush(theme.color("accent" if blnOn else "raised"))
+        pntCanvas.drawEllipse(posMiddle, 9.5, 9.5)
+        if blnOn:
+            pntCanvas.setBrush(theme.color("on_accent"))
+            pntCanvas.drawEllipse(posMiddle, 3.8, 3.8)
+        if self.hasFocus():
+            pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
+            pntCanvas.setPen(QPen(theme.color("ink"), 2))
+            pntCanvas.drawEllipse(posMiddle, 12, 12)
+
+
+class Option(QWidget):
+    """One of several choices: its mark, its name and explanation, and a word about it. The whole line can be pressed."""
+
+    def __init__(self, strTitle: str, strText: str, fncPicked: Callable[[], object]) -> None:
+        """Puts the parts on one line."""
+        super().__init__()
+        self.chkMark = Radio(strTitle)
+        self.chkMark.setAccessibleDescription(strText)
+        self.chkMark.clicked.connect(lambda: fncPicked())
+        layWords = QVBoxLayout()
+        layWords.setSpacing(1)
+        self.lblName = label(strTitle, "name")
+        self.lblHelp = label(strText, "soft")
+        layWords.addWidget(self.lblName)
+        layWords.addWidget(self.lblHelp)
+        self.lblWord = label("", "soft")
+        self.lblWord.setWordWrap(False)
+        layOuter = QHBoxLayout(self)
+        layOuter.setSpacing(12)
+        layOuter.setContentsMargins(EDGE[0] - 4, *EDGE[1:])
+        layOuter.addWidget(self.chkMark, 0, Qt.AlignmentFlag.AlignVCenter)
+        layOuter.addLayout(layWords, 1)
+        layOuter.addSpacing(12)
+        layOuter.addWidget(self.lblWord, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def tell(self, strWord: str, strRole: str = "soft") -> None:
+        """Shows a word about the choice, for example that it is in use."""
+        self.lblWord.setText(strWord)
+        set_role(self.lblWord, strRole)
+
+    def mouseReleaseEvent(self, evtQt: QMouseEvent) -> None:
+        """Pressing anywhere on the line picks it."""
+        if evtQt.button() == Qt.MouseButton.LeftButton and self.rect().contains(evtQt.position().toPoint()):
+            self.chkMark.click()
 
 
 class Icon(QLabel):

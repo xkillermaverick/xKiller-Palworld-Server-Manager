@@ -1,0 +1,59 @@
+name: Real server in every way
+
+# Downloads the real server from Steam and runs it in a container, with Wine and in the sandbox.
+on:
+  push:
+    paths: [tools/real_ways.py, tools/realbench.py, "src/xkpal/core/ways/**", .github/workflows/real-ways.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Docker and the Linux sandbox
+            os: ubuntu-latest
+            ways: container sandbox
+          - name: Podman
+            os: ubuntu-latest
+            ways: container
+            podman: true
+          - name: Wine
+            os: ubuntu-latest
+            ways: wine wine-sandbox
+          - name: Docker on an ARM processor
+            os: ubuntu-24.04-arm
+            ways: container
+          - name: The Windows sandbox
+            os: windows-latest
+            ways: sandbox
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Install
+        run: python -m pip install --editable .
+      - name: Libraries SteamCMD needs on Linux
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo dpkg --add-architecture i386 && sudo apt-get update && sudo apt-get install -y lib32gcc-s1 libcurl4
+      - name: Bubblewrap
+        if: contains(matrix.ways, 'sandbox') && runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y bubblewrap apparmor-profiles
+          sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/ && sudo systemctl reload apparmor
+      - name: Wine
+        if: startsWith(matrix.ways, 'wine')
+        run: sudo apt-get install -y wine64 wine
+      - name: Only Podman
+        if: matrix.podman
+        run: sudo apt-get install -y podman && sudo rm -f "$(command -v docker)"
+      - name: Run it
+        run: python tools/real_ways.py realserver ${{ matrix.ways }}

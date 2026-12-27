@@ -4,6 +4,8 @@ Rewritten from the beginning. ARRCON and a separate SteamCMD are no longer neede
 
 New
 - Works on Windows and Linux, and looks after a server on another computer from Windows, Linux or a Mac.
+- Runs the server the way you like: by itself, in a container with Docker or Podman, with Wine or Proton on Linux and Mac, or in a sandbox that keeps it away from your files.
+- Works together with AMP, Pelican, Pterodactyl, LinuxGSM, systemd, Windows services and your own containers. It asks them to start and stop the server instead of working against them.
 - Installs the server for you, and updates or repairs it.
 - All 123 world settings, with search, plain names and presets.
 - Tune-up: finds and fixes damaged or misunderstood settings, sets the tick rate, and records what each speed did on your PC.

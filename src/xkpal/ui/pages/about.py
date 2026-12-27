@@ -20,12 +20,6 @@ ORIGINAL = "https://github.com/Andrew1175/Palworld-Dedicated-Server-Manager"
 # Name, license, address and what it inspired. No code from any of these is in this app.
 PROJECTS = (
     (
-        "palworld-server-docker by thijsvanloef",
-        "MIT",
-        "https://github.com/thijsvanloef/palworld-server-docker",
-        "how a server is best run",
-    ),
-    (
         "palworld-server-tool by zaigie",
         "Apache-2.0",
         "https://github.com/zaigie/palworld-server-tool",
@@ -74,6 +68,11 @@ TOOLS = (
         "PalworldSaveTools by Pylar and contributors",
         "MIT, with GPL-3.0 parts",
         "https://github.com/deafdudecomputers/PalworldSaveTools",
+    ),
+    (
+        "The container image by thijsvanloef",
+        "MIT",
+        "https://github.com/thijsvanloef/palworld-server-docker",
     ),
 )
 PARTS = (

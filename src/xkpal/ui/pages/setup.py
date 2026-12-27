@@ -7,10 +7,11 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QCheckBox, QFileDialog
 
-from ...core import migrate
+from ...core import migrate, ways
 from ...core.features import BY_ID
-from ...core.layout import CAN_HOST, ServerLayout, find_installed_servers
+from ...core.layout import MAC, ServerLayout, find_installed_servers
 from ...core.paths import program_folder
+from ..ways import WayPicker
 from ..widgets import Banner, Card, Group, Page, Section, button, label
 from .distant import CONNECT_HELP, Connect
 
@@ -20,8 +21,9 @@ if TYPE_CHECKING:
 
 PROGRAM = ServerLayout(Path()).launcher.name
 HOST = "Use a server you already have, or let the app download a new one from Steam."
-MAC_ONLY = (
-    "Palworld's server runs on Windows and Linux only. From this Mac you can look after one that runs on another computer."
+MAC_HOST = (
+    "Palworld has no server for the Mac. This Mac can look after one on another computer, or run the one for Linux in a "
+    "container."
 )
 
 
@@ -30,7 +32,7 @@ class Setup(Page):
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the page."""
-        super().__init__("Set up your server", HOST if CAN_HOST else MAC_ONLY)
+        super().__init__("Set up your server", MAC_HOST if MAC else HOST)
         self.frmWindow = frmWindow
         self.objEngine = frmWindow.objEngine
         self.tupOld = migrate.find_old_settings(program_folder())
@@ -42,8 +44,7 @@ class Setup(Page):
                 ("Bring them over", self._import),
             )
 
-        if CAN_HOST:
-            self._add_local()
+        self._add_local()
         wgtAway = Section("Use a server on another computer", CONNECT_HELP)
         wgtAway.add(Connect(frmWindow))
         self.add(wgtAway)
@@ -68,10 +69,33 @@ class Setup(Page):
             "Install a new server",
             "Needs about 5 GB. The app downloads Valve's SteamCMD and then the free Palworld server. No Steam account is needed.",
         )
-        pnlFresh.add_row(button("Choose where to install", self._install, "primary"), 1)
+        self.btnWays = button("Choose how it runs", self._show_ways)
+        pnlFresh.add_row(button("Choose where to install", self._install, "primary"), self.btnWays, 1)
+        self.lblWay = label("", "soft")
+        pnlFresh.add(self.lblWay)
         self.add(pnlFresh)
+        self.wgtWays = WayPicker(self.frmWindow, self._say_way)
+        self.wgtWays.setVisible(False)
+        self.add(self.wgtWays)
+        self._say_way()
         self.add(pnlExtras)
         self.frmWindow.objBridge.run(find_installed_servers, self._show_found)
+
+    def _show_ways(self) -> None:
+        """Opens the choices, which most people never need."""
+        self.btnWays.hide()
+        self.wgtWays.show()
+        self.wgtWays.look()
+
+    def _say_way(self) -> None:
+        """Says how a new server will run, when that is not the usual way."""
+        objWay = self.objEngine.settings.objServer.objWay
+        strTitle = next((objItem.strTitle for objItem in ways.WAYS if objItem.strId == objWay.strWay), "")
+        if not ways.can_host(objWay):
+            self.lblWay.setText("On a Mac, choose how it runs first.")
+        else:
+            self.lblWay.setText(f"It will run this way: {strTitle.lower()}.")
+        self.lblWay.setVisible(objWay.strWay != "direct" or not ways.can_host(objWay))
 
     def _show_found(self, lstFolders: list[Path]) -> None:
         """Shows the servers that were found in Steam."""
@@ -96,7 +120,7 @@ class Setup(Page):
     def _use(self, pthFolder: Path) -> None:
         """Uses a folder, and also understands the folder one or more levels up."""
         for pthPlace in (pthFolder, pthFolder / "PalServer", pthFolder / "steamapps" / "common" / "PalServer"):
-            if ServerLayout(pthPlace).installed:
+            if ways.guess(pthPlace, self.objEngine.settings.objServer.objWay):
                 break
         else:
             self.frmWindow.say(f"There is no Palworld server in that folder. Choose the one with {PROGRAM} in it.", "bad")
@@ -106,6 +130,10 @@ class Setup(Page):
 
     def _install(self) -> None:
         """Asks for an empty folder and installs a new server in it."""
+        if not ways.can_host(self.objEngine.settings.objServer.objWay):
+            self._show_ways()
+            self.frmWindow.say("On a Mac the server needs a container. Choose that first.")
+            return
         strFolder = QFileDialog.getExistingDirectory(self.frmWindow, "Choose where to install the server")
         if not strFolder:
             return

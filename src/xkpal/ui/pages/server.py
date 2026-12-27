@@ -10,10 +10,11 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QMenu
 
-from ...core import addresses, firewall
-from ...core.layout import WINDOWS, ServerLayout
+from ...core import addresses, firewall, ways
+from ...core.layout import WINDOWS
 from ..checks import FileCheck
 from ..forms import Form
+from ..ways import WayPicker
 from ..widgets import Ask, Group, Line, Page, button, label
 
 if TYPE_CHECKING:
@@ -49,6 +50,9 @@ class Server(Page):
         )
         self.add(pnlPlace)
 
+        self.wgtWays = WayPicker(frmWindow)
+        self.add(self.wgtWays)
+
         pnlJoin = Group("How players join")
         self.lblHome = label("")
         pnlJoin.add(Line("In your home", "", self.lblHome))
@@ -67,6 +71,8 @@ class Server(Page):
         self.add(pnlJoin)
 
         pnlStart = Form(self.objBridge, "Start options")
+        self.lblKept = label("", "soft")
+        pnlStart.add(self.lblKept)
         pnlStart.number("Game port", "", objLaunch, "intPort")
         pnlStart.switch(
             "Show in the community server list",
@@ -95,8 +101,9 @@ class Server(Page):
         pnlExtra.text("Extra start options", "Added to the end of the command.", objLaunch, "strExtra", blnWide=True)
         self.lblCommand = label("", "soft")
         self.lblCommand.setTextInteractionFlags(self.lblCommand.textInteractionFlags().TextSelectableByMouse)
-        pnlExtra.add(Line("The exact command", "", self.lblCommand, blnStacked=True))
-        pnlExtra.add_row(button("Copy command", self._copy), 1)
+        self.wgtCommand = pnlExtra.add(Line("The exact command", "", self.lblCommand, blnStacked=True))
+        self.btnCopy = button("Copy command", self._copy)
+        pnlExtra.add_row(self.btnCopy, 1)
         self.txtSteam = pnlExtra.folder(
             "SteamCMD folder",
             "Valve's downloader. The app gets its own copy when this is not set.",
@@ -111,8 +118,9 @@ class Server(Page):
         self._intAskedPort = 0
 
     def shown(self) -> None:
-        """The page is seen: checks the permissions."""
+        """The page is seen: checks the permissions, and which ways to run the server work here."""
         self.pnlFiles.look()
+        self.wgtWays.look()
 
     def refresh(self) -> None:
         """Shows the installed version, the address and the start command."""
@@ -123,7 +131,13 @@ class Server(Page):
         )
         self.txtFolder.setText(self.objEngine.settings.objServer.strFolder)
         self.lblHome.setText(f"{addresses.home() or '127.0.0.1'}:{objLaunch.intPort}")
-        if self.objEngine.objProcess is not None:
+        objProcess = self.objEngine.objProcess
+        blnKept = objProcess is not None and objProcess.blnKept
+        self.lblKept.setVisible(blnKept)
+        self.lblKept.setText("Another program starts the server, so give it the same start options there.")
+        self.wgtCommand.setVisible(not blnKept)
+        self.btnCopy.setVisible(not blnKept)
+        if self.objEngine.objProcess is not None and not blnKept:
             dicFeatures = self.objEngine.settings.dicFeatures
             lstCommand = self.objEngine.objProcess.command(objLaunch, blnMapData=bool(dicFeatures.get("world_map")))
             self.lblCommand.setText(subprocess.list2cmdline(lstCommand))
@@ -165,7 +179,7 @@ class Server(Page):
 
     def _use(self, strFolder: str) -> None:
         """Uses another server folder."""
-        if not ServerLayout(Path(strFolder)).installed:
+        if not ways.guess(Path(strFolder), self.objEngine.settings.objServer.objWay):
             self.frmWindow.say("There is no Palworld server in that folder.", "bad")
         elif self.objBridge.attempt(lambda: self.objEngine.use_server(Path(strFolder))):
             self.frmWindow.forget_pages("server")

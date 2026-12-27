@@ -57,7 +57,7 @@ class Tray(QSystemTrayIcon):
         self.actStart.setEnabled(blnIdle)
         blnDistant = self.frmWindow.objEngine.distant
         self.actStop.setVisible(objNow.running)
-        self.actRestart.setVisible(objNow.running and not blnDistant)
+        self.actRestart.setVisible(objNow.running and self.frmWindow.objEngine.can_start)
         self.actBackUp.setVisible(not blnDistant)
         for actEntry in (self.actRestart, self.actStop):
             actEntry.setEnabled(blnIdle)

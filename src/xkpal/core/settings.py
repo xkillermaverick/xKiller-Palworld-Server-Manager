@@ -363,7 +363,7 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
 CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
     (LaunchSettings, "strPriority"): ("normal", "above", "high"),
     (WaySettings, "strWay"): ("direct", "wine", "container", "kept"),
-    (WaySettings, "strKeeper"): ("", "systemd", "linuxgsm", "service", "amp", "panel"),
+    (WaySettings, "strKeeper"): ("", "systemd", "linuxgsm", "service", "container", "amp", "panel"),
     (RestartSettings, "strMode"): ("daily", "interval"),
     (BackupSettings, "strKeep"): ("spread", "count"),
     (EmailSettings, "strSecurity"): ("starttls", "tls", "none"),

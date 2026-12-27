@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QLineEdit
 
 from ..checks import FileCheck
 from ..forms import Form, Number
+from ..ways import PanelLink
 from ..widgets import Ask, Card, Line, Page, Section, button, label
 
 if TYPE_CHECKING:
@@ -70,11 +71,15 @@ class Distant(Page):
         wgtThere = Section("Server on another computer", CONNECT_HELP)
         wgtThere.add(Connect(frmWindow))
         self.add(wgtThere)
+        self.add(PanelLink(frmWindow))
         pnlLimits = Card("What works from here")
         pnlLimits.layOuter.setSpacing(8)
         pnlLimits.add(label("You can see players and the map, send messages, save, stop, kick and ban."))
         pnlLimits.add(
-            label("Starting, updating, backups, mods and world settings have to be done on the computer that runs it.")
+            label(
+                "Starting and updating need AMP or a panel, connected here. Backups, mods and world settings have to be done "
+                "on the computer that runs it."
+            )
         )
         self.add(pnlLimits)
         pnlLeave = Card("Stop using this server", "The server itself is not changed.")

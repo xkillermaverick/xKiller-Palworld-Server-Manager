@@ -15,7 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import IO, TYPE_CHECKING, Protocol
 
 import psutil
 
@@ -40,6 +40,39 @@ class Usage:
 
     dblCpuPercent: float
     intMemory: int
+
+
+class Child(Protocol):
+    """A program this app started. ``subprocess.Popen`` is one, and the fence on Windows makes its own."""
+
+    @property
+    def pid(self) -> int:
+        """Its number."""
+        ...
+
+    def poll(self) -> int | None:
+        """The code it ended with, or None while it runs."""
+        ...
+
+    def wait(self, timeout: float | None = None) -> int:
+        """Waits until it ended."""
+        ...
+
+
+class Fence(Protocol):
+    """Keeps the server away from the rest of the computer. See ``ways.sandbox``."""
+
+    def problem(self) -> str:
+        """Why it cannot be used here, or nothing."""
+        ...
+
+    def wrap(self, lstCommand: list[str], dicExtra: dict[str, str]) -> tuple[list[str], dict[str, str]]:
+        """The command and the extra environment that start the server inside the fence."""
+        ...
+
+    def launch(self, lstCommand: list[str], pthFolder: Path, dicExtra: dict[str, str], filOutput: IO[bytes]) -> Child | None:
+        """Starts it with the system's own fence. None means that the wrapped command does everything."""
+        ...
 
 
 def split_arguments(strText: str) -> list[str]:
@@ -79,13 +112,18 @@ class ServerProcess:
 
     # Another program starts the server and would bring it back, so that program has to be asked to stop it.
     blnKept = False
+    # How long a start may take until the server's program is there.
+    dblPatience = 5.0
 
     def __init__(self, objLayout: ServerLayout, pthLogFolder: Path) -> None:
         """Looks after the server program in one folder."""
         self.objLayout = objLayout
         self._pthLogs = pthLogFolder
         self._prcServer: psutil.Process | None = None
-        self._prcChild: subprocess.Popen[bytes] | None = None
+        self._prcChild: Child | None = None
+        self.objFence: Fence | None = None
+        # Ports only this computer needs, like the control connection. A container has to be told about them.
+        self.tupInnerPorts: tuple[int, ...] = ()
         self.pthLogFile: Path | None = self._newest_log()
 
     def _newest_log(self) -> Path | None:
@@ -107,7 +145,7 @@ class ServerProcess:
         for prcServer in psutil.process_iter(["name"]):
             if not (prcServer.info["name"] or "").lower().startswith("palserver-"):
                 continue
-            with contextlib.suppress(psutil.Error, OSError):
+            with contextlib.suppress(psutil.Error, OSError, IndexError):
                 if self._program_of(prcServer).startswith(strRoot + os.sep) and prcServer.status() != psutil.STATUS_ZOMBIE:
                     lstFound.append(prcServer)
         if lstFound:
@@ -116,6 +154,10 @@ class ServerProcess:
         return self._prcServer
 
     # What a way can change
+
+    def running(self) -> bool:
+        """Says if the server runs. A server in a container can run without a process that is visible here."""
+        return self.find() is not None
 
     def problem(self) -> str:
         """Why the server cannot run this way on this computer, or nothing."""
@@ -129,10 +171,18 @@ class ServerProcess:
         objSteam.install(self.objLayout, objTask, fncLine)
 
     def close(self) -> None:
-        """Asks the server to close, when its control connection does not answer."""
+        """Asks the server to close the way Ctrl+C does, when its control connection does not answer."""
         prcServer = self.find()
         if prcServer is not None:
             ask_to_close(prcServer.pid)
+
+    @property
+    def ours(self) -> bool:
+        """Says if this app started the server that runs now."""
+        return self._prcChild is not None and self._prcChild.poll() is None
+
+    def freshen_log(self) -> None:
+        """Fetches the newest lines, when the server's words do not reach the log file by themselves."""
 
     def _arrange(self, lstCommand: list[str], dicExtra: dict[str, str]) -> tuple[list[str], dict[str, str]]:
         """The command and the extra environment that really start the server."""
@@ -140,7 +190,12 @@ class ServerProcess:
 
     def _program_of(self, prcServer: psutil.Process) -> str:
         """Where the program of a process is, in the form that paths are compared in."""
-        return os.path.normcase(str(_resolve(Path(prcServer.exe()))))
+        try:
+            strProgram = prcServer.exe()
+        except psutil.AccessDenied:
+            strProgram = ""
+        # The program of another user cannot be looked up, but what it was started with can.
+        return os.path.normcase(str(_resolve(Path(strProgram or prcServer.cmdline()[0]))))
 
     # The same for every way
 
@@ -200,9 +255,11 @@ class ServerProcess:
         """Starts the server program and writes what it says to a log."""
         if not self.objLayout.installed:
             raise LaunchError(f"There is no Palworld server in {self.objLayout.pthRoot}.")
-        if self.find() is not None:
+        if self.running():
             raise LaunchError("The server is already running.")
         lstCommand, dicExtra = self._arrange(self.command(objLaunch, blnMapData=blnMapData), dict(dicEnvironment or {}))
+        if self.objFence is not None:
+            lstCommand, dicExtra = self.objFence.wrap(lstCommand, dicExtra)
         dicOptions: dict[str, object] = {"cwd": self.objLayout.pthRoot, "stdin": subprocess.DEVNULL, "close_fds": True}
         if dicExtra:
             dicOptions["env"] = {**os.environ, **dicExtra}
@@ -213,7 +270,7 @@ class ServerProcess:
         else:
             dicOptions["start_new_session"] = True
         try:
-            if objLaunch.blnShowConsole and WINDOWS:
+            if objLaunch.blnShowConsole and WINDOWS and self.objFence is None and not self.blnKept:
                 self.pthLogFile = None
                 dicOptions.pop("stdin")
                 self._prcChild = subprocess.Popen(lstCommand, **dicOptions)  # type: ignore[call-overload]
@@ -223,9 +280,13 @@ class ServerProcess:
                 self._pthLogs.mkdir(parents=True, exist_ok=True)
                 self.pthLogFile = self._pthLogs / f"server-{datetime.now():%Y%m%d-%H%M%S}.log"
                 with self.pthLogFile.open("ab") as filOutput:
-                    self._prcChild = subprocess.Popen(  # type: ignore[call-overload]
-                        lstCommand, stdout=filOutput, stderr=subprocess.STDOUT, **dicOptions
-                    )
+                    self._prcChild = None
+                    if self.objFence is not None:
+                        self._prcChild = self.objFence.launch(lstCommand, self.objLayout.pthRoot, dicExtra, filOutput)
+                    if self._prcChild is None:
+                        self._prcChild = subprocess.Popen(  # type: ignore[call-overload]
+                            lstCommand, stdout=filOutput, stderr=subprocess.STDOUT, **dicOptions
+                        )
         except PermissionError as excError:
             raise LaunchError(
                 "This computer may not run the server's program. Server setup, Files and permissions shows why and fixes it."
@@ -250,11 +311,11 @@ class ServerProcess:
         """Waits until the server is gone. Says False when it still runs."""
         dblDeadline = time.monotonic() + dblTimeout
         while time.monotonic() < dblDeadline:
-            if self.find() is None:
+            if not self.running():
                 self._reap()
                 return True
             time.sleep(0.25)
-        return self.find() is None
+        return not self.running()
 
     def _reap(self) -> None:
         """Collects the ended program, so that it does not stay in the process list."""

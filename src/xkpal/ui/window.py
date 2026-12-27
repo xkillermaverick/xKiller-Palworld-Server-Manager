@@ -303,7 +303,7 @@ class TopBar(QWidget):
         blnIdle, blnUp = objNow.objTask is None or objNow.objTask.strName.startswith("Backing up"), objNow.running
         self.btnStart.setVisible(not blnUp and objNow.enmState in (State.STOPPED, State.STARTING))
         self.btnStart.setEnabled(blnIdle)
-        self.btnRestart.setVisible(blnUp and not self.frmWindow.objEngine.distant)
+        self.btnRestart.setVisible(blnUp and self.frmWindow.objEngine.can_start)
         self.btnStop.setVisible(blnUp)
         self.btnRestart.setEnabled(blnIdle)
         # Ending a stuck server has to stay possible while a job waits for it.
@@ -351,7 +351,7 @@ class Window(QMainWindow):
         self.txtFind = Search("Search")
         self.txtFind.setObjectName("find")
         self.txtFind.setToolTip("Finds pages, features and world settings")
-        self.txtFind.textChanged.connect(lambda _: self._fill_nav())
+        self.txtFind.textChanged.connect(lambda _: self.fill_nav())
         self.txtFind.returnPressed.connect(self._open_first)
         QShortcut(QKeySequence.StandardKey.Find, self, self.txtFind.setFocus)
         layDown.addWidget(self.txtFind)
@@ -378,7 +378,7 @@ class Window(QMainWindow):
         layAcross.addLayout(layMain, 1)
         self.setCentralWidget(wgtHolder)
 
-        self._fill_nav()
+        self.fill_nav()
         self.tblNav.sigChosen.connect(self.open)
         self.objBridge.sigSnapshot.connect(self._new_snapshot)
         self.objBridge.sigEvent.connect(self._new_event)
@@ -391,13 +391,16 @@ class Window(QMainWindow):
 
     # Pages
 
-    def _fill_nav(self) -> None:
+    def fill_nav(self) -> None:
         """Fills the list at the side, or shows what the search found."""
         blnDistant = self.objEngine.distant
+        # Wine runs the server for Windows on other systems too, and a container the one for Linux on Windows.
+        objLayout = self.objEngine.objLayout
+        blnWindows = objLayout.blnWindows if objLayout is not None else WINDOWS
         lstShown = [
             objEntry
             for objEntry in pages.PAGES
-            if objEntry is None or not ((objEntry.blnHere and blnDistant) or (objEntry.blnWindows and not WINDOWS))
+            if objEntry is None or not ((objEntry.blnHere and blnDistant) or (objEntry.blnWindows and not blnWindows))
         ]
         lstListed = [
             objEntry and (objEntry.strId, objEntry.strTitle, objEntry.strIcon, objEntry.strShade) for objEntry in lstShown
@@ -475,7 +478,7 @@ class Window(QMainWindow):
         """Build the current page again, for example after a server was chosen."""
         self._leave()
         self.forget_pages()
-        self._fill_nav()
+        self.fill_nav()
         self.open(self.strCurrent)
 
     # News

@@ -24,10 +24,13 @@ On Debian and Ubuntu, run `sudo apt install python3-venv libxcb-cursor0 libegl1`
 
 | | Windows | Linux | Mac |
 |---|---|---|---|
-| Install and run a server | Yes | Yes | No, [Palworld has no Mac server](https://docs.palworldgame.com/getting-started/requirements/) |
+| Install and run a server | Yes | Yes | [Palworld has no Mac server](https://docs.palworldgame.com/getting-started/requirements/). In a container, not tried on a real Mac yet |
+| Run it in Docker or Podman | Yes, not tried on a real PC yet | Yes | Not tried on a real Mac yet |
+| Run it in a sandbox | Yes | Yes, with Bubblewrap | No |
+| Run the Windows server with Wine or Proton | Not needed | Yes | Not tried on a real Mac yet |
 | Look after a server on another computer | Yes | Yes | Yes |
 | PalDefender | Yes | Yes, [on ordinary 64-bit computers](https://github.com/Zvendson/PalDefender/blob/main/docs/en/Installation.md) | No |
-| Mods, UE4SS, PalworldSaveTools | Yes | No | No |
+| Mods, UE4SS, PalworldSaveTools | Yes | With Wine, not tried with real mods yet | No |
 
 [Pocketpair supports server mods on Windows only](https://docs.palworldgame.com/settings-and-operation/mod).
 
@@ -36,6 +39,7 @@ For a server on another computer you can see players and the map, send messages,
 ## What it does
 
 - **Setup:** installs, updates and repairs the server with Valve's SteamCMD.
+- **How it runs:** by itself, in a container, with Wine or in a sandbox. If AMP, Pelican, Pterodactyl, LinuxGSM, systemd or a Windows service already runs your server, the app asks that program instead of working against it.
 - **World settings:** all 123 settings of Palworld 1.1 with search, plain names and presets.
 - **Players:** kick, ban, bans that end by themselves, an invited players list, history and a live map.
 - **Backups:** on a timer and before restarts. Each one is checked, and can go to a second disk.

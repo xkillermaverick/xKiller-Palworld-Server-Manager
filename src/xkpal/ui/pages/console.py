@@ -57,16 +57,36 @@ class Console(Page):
         self._objTail = LogTail()
         self._tmrWait = QTimer(self, interval=1000)
         self._tmrWait.timeout.connect(self._read)
+        # Another program may keep the server's words. It is asked less often, because asking takes a moment.
+        self._tmrFetch = QTimer(self, interval=4000)
+        self._tmrFetch.timeout.connect(self._fetch)
+        self._blnFetching = False
         self.objBridge.sigLine.connect(self._line)
 
     def shown(self) -> None:
         """The page is seen: reads the log every second."""
         self._tmrWait.start()
+        self._tmrFetch.start()
+        self._fetch()
         self._read()
 
     def hidden(self) -> None:
         """The page is hidden: stops reading."""
         self._tmrWait.stop()
+        self._tmrFetch.stop()
+
+    def _fetch(self) -> None:
+        """Has the newest lines brought here when the server does not write them into a file itself."""
+        objProcess = self.objEngine.objProcess
+        if objProcess is None or self._blnFetching or not objProcess.blnKept:
+            return
+
+        def ended() -> None:
+            """The next question may be asked."""
+            self._blnFetching = False
+
+        self._blnFetching = True
+        self.objBridge.run(objProcess.freshen_log, fncEnded=ended)
 
     def _open(self) -> None:
         """Opens the folder with the logs."""

@@ -49,17 +49,32 @@ class Choice(NoWheel, QComboBox):
 class Form(Group):
     """A group whose rows save themselves."""
 
-    def __init__(self, objBridge: Bridge, strTitle: str = "", strText: str = "", *, blnPlain: bool = False) -> None:
-        """Starts an empty group whose fields save by themselves."""
+    def __init__(
+        self,
+        objBridge: Bridge,
+        strTitle: str = "",
+        strText: str = "",
+        *,
+        blnPlain: bool = False,
+        fncDraft: Callable[[], object] | None = None,
+    ) -> None:
+        """Starts an empty group whose fields save by themselves.
+
+        With ``fncDraft`` they only change the copy they were given. That function is told, and a button saves it later.
+        """
         super().__init__(strTitle, strText, blnPlain=blnPlain)
         self.objBridge = objBridge
+        self._fncDraft = fncDraft
 
     def _set(self, objTarget: Any, strName: str, varValue: Any, fncAfter: Callable[[Any], None] | None) -> None:
         """Keeps a changed setting and saves it."""
         if getattr(objTarget, strName) == varValue:
             return
         setattr(objTarget, strName, varValue)
-        self.objBridge.save_soon()
+        if self._fncDraft is not None:
+            self._fncDraft()
+        else:
+            self.objBridge.save_soon()
         if fncAfter is not None:
             fncAfter(varValue)
 

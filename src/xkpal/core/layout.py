@@ -110,6 +110,25 @@ class ServerLayout:
         return mchFound[1] if mchFound else ""
 
 
+def carry_settings(objFrom: ServerLayout, objTo: ServerLayout) -> list[str]:
+    """Copies the settings files between the server for Windows and the one for Linux, which keep them in two folders.
+
+    A file that was there before is kept beside the new one, with ``.before`` behind its name.
+    """
+    lstDone = []
+    for pthFrom in sorted(objFrom.config.glob("*.ini")):
+        pthTo = objTo.config / pthFrom.name
+        bytWords = pthFrom.read_bytes()
+        if pthTo.is_file():
+            if pthTo.read_bytes() == bytWords:
+                continue
+            pthTo.replace(pthTo.with_name(f"{pthTo.name}.before"))
+        pthTo.parent.mkdir(parents=True, exist_ok=True)
+        pthTo.write_bytes(bytWords)
+        lstDone.append(pthFrom.name)
+    return lstDone
+
+
 def _steam_roots() -> list[Path]:
     """The folders where Steam may be installed."""
     lstRoots: list[Path] = []

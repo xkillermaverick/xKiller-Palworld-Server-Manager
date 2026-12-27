@@ -16,9 +16,11 @@ from pathlib import Path
 
 import psutil
 
+from .. import packages
 from ..download import download, fetch_json
 from ..files import remove_tree, write_atomic
-from ..layout import LINUX, MAC, WINDOWS
+from ..layout import WINDOWS
+from ..programs import ProgramError
 from ..tasks import Task
 from .base import ScannerError, Threat, ask
 
@@ -40,14 +42,6 @@ _SIGN_PLACES = (
     "/usr/local/share/clamav",
     "/usr/local/clamav/share/clamav",
     "/opt/local/share/clamav",
-)
-# The names of the packages, for each kind of Linux.
-_PACKAGES = (
-    ("apt-get", ("apt-get", "install", "-y", "clamav", "clamav-freshclam")),
-    ("dnf", ("dnf", "install", "-y", "clamav", "clamav-update")),
-    ("pacman", ("pacman", "-S", "--noconfirm", "clamav")),
-    ("zypper", ("zypper", "--non-interactive", "install", "clamav")),
-    ("apk", ("apk", "add", "clamav")),
 )
 
 
@@ -197,35 +191,17 @@ class ClamAv:
     @staticmethod
     def install_command() -> tuple[str, ...]:
         """The command that installs it on this computer, or nothing when there is none this app knows."""
-        if MAC:
-            strBrew = shutil.which("brew") or next(
-                (strPath for strPath in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if Path(strPath).is_file()), ""
-            )
-            return (strBrew, "install", "clamav") if strBrew else ()
-        if LINUX:
-            for strProgram, tupCommand in _PACKAGES:
-                if shutil.which(strProgram):
-                    return tupCommand
-        return ()
+        return packages.CLAMAV.command()
 
     def install(self, objTask: Task) -> None:
         """Puts ClamAV on this computer: the portable one on Windows, and the system's own package elsewhere."""
         if WINDOWS:
             self._install_portable(objTask)
         else:
-            tupCommand = self.install_command()
-            if not tupCommand:
-                raise ScannerError("This app does not know how to install it here. Get it from the ClamAV page.")
-            if LINUX and os.geteuid():
-                strHelper = shutil.which("pkexec")
-                if strHelper is None:
-                    raise ScannerError(f"Open a terminal and run: sudo {' '.join(tupCommand)}")
-                tupCommand = (strHelper, *tupCommand)
-            objTask.update("Installing ClamAV")
-            intCode, strOutput = ask(tupCommand, objTask, dblLimit=1800)
-            if intCode:
-                strLast = next((strLine for strLine in reversed(strOutput.splitlines()) if strLine.strip()), "")
-                raise ScannerError(f"It was not installed. {strLast[:200]}".strip())
+            try:
+                packages.CLAMAV.install(objTask)
+            except ProgramError as excError:
+                raise ScannerError(str(excError)) from excError
         self.renew(objTask)
 
     def _install_portable(self, objTask: Task) -> None:
