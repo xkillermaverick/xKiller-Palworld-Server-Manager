@@ -116,6 +116,22 @@ Events and schools
 - [ ] Sessions: open a fresh world at a set time, close it when the time is up, and put the starting world back. Not for cafés: Palworld's own agreement rules them out.
 - [ ] Set up many computers from one file, without a window.
 
+Next level: things no other panel does
+
+This app already reads saved worlds, explains crashes and measures what a server needs. These build on that. What helps somebody with their own server stays free. The key pays for doing it for other people.
+
+- [ ] Test flight: before an update of Palworld or a mod, start a hidden copy of the world with it, on other ports, and say if it opens, how fast it runs and which mod breaks it. Free for your own server. The key does it for every customer's world and updates only the ones that passed.
+- [ ] Bring back one player: take one character with Pals and items out of an older copy, without setting anybody else back. Free by hand. The key lets customers do it themselves, within limits you set.
+- [ ] A help desk that answers first: a customer presses "Something is wrong", the app looks at the server, repairs what it knows and explains the rest in the customer's language. Only what is left becomes a ticket, with all the facts in it.
+- [ ] A spare computer: it always has a fresh copy of the worlds. When the first computer goes silent, the servers start there, and the first one is kept from starting them too.
+- [ ] Servers move by themselves to a computer with more room, at night and while nobody plays.
+- [ ] What each server costs and earns: electricity, memory and processor it really used, beside its price.
+- [ ] A promise that can be proven: time online for each customer, what broke it, and the credit you owe for it.
+- [ ] Two people for dangerous things: deleting a server or going back to an old world waits until a second person agrees.
+- [ ] An event log nobody can change afterwards, not even the owner. Every line is tied to the one before.
+- [ ] Seasons: a start and an end, a table of the best players and guilds taken from the world, and an archive of the old world to visit.
+- [ ] One look for each brand: several sites from one installation, each with its own name, address and design, and without a word about this app.
+
 ## 6. Notifications, crashes and protection
 
 - [x] Notification center: a bell in the top bar with an unread count, and one list of everything that happened, newest first, grouped by day. Mark as read, and a button that opens the right page.
@@ -161,6 +177,23 @@ Events and schools
 - [ ] Sign in with Nexus Mods in the browser. Premium accounts then download inside the app. Free accounts press "Mod Manager Download" on the mod's page, and the link comes back to the app. Needs a registration email from xKillerMaverick to Nexus Mods, which is ready in nexus.md. Until then everybody downloads with the browser and the app takes the file from there.
 - [x] A download manager: one list of every transfer (mods, updates, add-ons, worlds, files to and from a distant server), with progress, speed, pause, carry on after a lost connection, try again, cancel, a limit on speed and on how many run at once, and a history. Checksums are checked. Uploads join the same list with the control site.
 - [x] Put a downloaded mod in properly: see what kind it is, say what it still needs, put it in the right folder, keep what it replaces, and be able to undo it.
+
+## 8b. The site as your own website
+
+Asked for on December 27, 2026. No half measures.
+
+- [ ] A choice when the app starts for the first time, and later in Remote control: this app's own site (chosen already), xkillerclan.com, or both.
+- [ ] The own site is on from the start, but only for this computer. It opens to the network or the internet when somebody made an account with a strong password.
+- [ ] Theme engine: colors, fonts, corner shape, spacing, shadows, borders, background picture, video or landscape, light and dark, movement on or off. Changes show at once in a preview. Save a theme, share it as one file, and go back.
+- [ ] Own logo, name, picture for the browser tab, words, menu order, links and footer.
+- [ ] Page maker: add, copy, remove and order pages, drag elements to another place, change their width, and set each one apart for phone and computer. Undo, a draft that only the maker sees, and earlier versions.
+- [ ] Elements: text, picture, video, button, columns, cards, questions and answers, countdown, news, rules, staff, gallery, download, link to Discord, frame for another page.
+- [ ] Palworld elements that show the real server: state and join address, players online, live map, best players and guilds, world settings in plain words, day and time in the world, mods needed to play, next restart, backups, season.
+- [ ] Who sees a page or an element: everybody, people who signed in, or some permission lists.
+- [ ] Ready-made sites to start from: clan, community, role play, player against player, school, hosting company.
+- [ ] A loading screen with several looks, the own logo in it, and a switch. It never holds the page back longer than the page needs.
+- [ ] Own CSS for people who know it. Own scripts stay in the closed frame that plug-ins use, so a design cannot steal a sign-in.
+- [ ] Look at the theme engine and the loading screen of xKillerMaverick's own website and use what fits, once he sends it.
 
 ## 9. Updates and safety nets
 
