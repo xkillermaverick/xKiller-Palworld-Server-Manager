@@ -16,7 +16,7 @@ The size of your server never matters. Two friends or two thousand members, one 
 ## Needs a product key
 
 - Renting or selling servers to other people, or looking after their servers for money.
-- Running a server as part of a business, for example in a gaming café, at a paid event or to advertise something.
+- Running a server as part of a business, for example at a paid event, for paying guests or to advertise something.
 - Making a profit: keeping more from paid access, ranks, a shop or advertising than the server costs you.
 - Selling this app, or making it part of something you sell.
 
@@ -42,6 +42,12 @@ The app is under the [PolyForm Noncommercial License 1.0.0](LICENSE). In additio
 
 A product key from xKillerMaverick permits commercial use on the computer where it is used, for as long as the key is active. Keys come from xkillerclan.com, which is not online yet.
 
-Everything published here before December 27, 2026 was under the MIT License, and those copies stay under it.
+Copies of version 2 published here before that license was added, on December 27, 2026, were under the MIT License and stay under it. The older versions in the history were made by Andrew Rutherford, who keeps all rights to them.
 
-Palworld itself has [its own license](https://eula.pocketpair.jp/eula-pdf/common/eula_20250318_en.pdf), which allows personal, noncommercial use. A product key for this app does not change that, so a business also has to ask Pocketpair.
+A product key covers this app and nothing else. A business also has to look at these:
+
+- **Palworld:** [its agreement](https://eula.pocketpair.jp/eula-pdf/common/eula_20250318_en.pdf) allows personal, noncommercial use, and names internet cafés, gaming centers and renting out as not allowed. Ask Pocketpair first.
+- **Steam:** [its agreement](https://store.steampowered.com/subscriber_agreement/) is for personal, noncommercial use too. The server is downloaded with Valve's SteamCMD, so ask Valve as well.
+- **VirusTotal:** a free key is [for private use only](https://docs.virustotal.com/reference/public-vs-premium-api). A business needs a premium key, or another scanner.
+
+[The work of others](THIRD-PARTY.md) lists everything else, all of which a business may use.

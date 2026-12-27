@@ -11,6 +11,11 @@ The open jobs are in [todo.md](todo.md), in working order. Version 2.0.0 is on `
 - UE4SS has not been installed on a real Windows server from this app yet. PalDefender has, on Windows and on Linux.
 - The Discord bot, email and phone alerts have been tested with stand-ins, not with real accounts.
 
+## Needs a word from the owner
+
+- Nexus Mods has to register the app before people can sign in there: a mail to support@nexusmods.com. Nexus [asks for open source](https://help.nexusmods.com/article/114-api-acceptable-use-policy) and may say no. The code is public, but a license that keeps businesses out is not open source in the strict sense, so the mail should explain it.
+- Before product keys are sold, somebody who knows the law should read COMMERCIAL-USE.md. Palworld's and Steam's own agreements do not allow commercial use without asking them.
+
 ## Ideas that are not built
 
 - An EXE for Windows. An unsigned one can still show a SmartScreen warning.

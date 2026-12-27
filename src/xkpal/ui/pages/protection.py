@@ -81,7 +81,10 @@ class Protection(Page):
 
         self.pnlOnline = Form(self.objBridge, "VirusTotal")
         self.pnlOnline.secret(
-            "Your key", "Free with an account there. It allows 4 questions a minute, for private use.", KEY, "Paste your key"
+            "Your key",
+            "Free with an account there, for private use only. A business needs a premium key.",
+            KEY,
+            "Paste your key",
         )
         self.pnlOnline.number(
             "Hold back when", "Single scanners there are wrong too often.", objChoice, "intEngines", "or more warn"

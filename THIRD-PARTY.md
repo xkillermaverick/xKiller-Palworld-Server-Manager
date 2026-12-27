@@ -1,0 +1,79 @@
+# The work of others
+
+What this app is built with, what it can fetch for you, and who it learned from. Every license here was checked on December 27, 2026.
+
+Our own [license](LICENSE) covers our own code only. Everything below stays under the license its makers chose, and no rule of ours limits what theirs allow.
+
+Is your work here and something is wrong or missing? [Write to us](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/issues) and it will be put right.
+
+## Where it started
+
+[Palworld Dedicated Server Manager](https://github.com/Andrew1175/Palworld-Dedicated-Server-Manager) by Andrew Rutherford (Andrew1175) has no license, so its code belongs to him alone. This project began as a fork, which is why his versions are still in the history here. Version 2 was written from the beginning and contains none of his code. If the app helped you, [buy Andrew a beer](https://www.buymeacoffee.com/thewisestguy).
+
+## Part of the app
+
+| What | License | Business |
+|---|---|---|
+| [Python](https://docs.python.org/3/license.html) | PSF-2.0 | Yes |
+| [Qt and PySide6](https://www.qt.io/qt-for-python) | LGPL-3.0 | Yes |
+| [psutil](https://github.com/giampaolo/psutil) | BSD-3-Clause | Yes |
+| [discord.py](https://github.com/Rapptz/discord.py) | MIT | Yes |
+| [keyring](https://github.com/jaraco/keyring) | MIT | Yes |
+| [Inter](https://github.com/rsms/inter) typeface | [OFL-1.1](src/xkpal/assets/fonts/OFL.txt) | Yes |
+| [Lucide](https://github.com/lucide-icons/lucide) icons, some of them from Feather | [ISC and MIT](src/xkpal/assets/icons/LICENSE) | Yes |
+
+These bring smaller packages along, all under MIT, BSD, Apache-2.0 or PSF licenses. The license of each one is in its own folder next to it.
+
+Qt is used unchanged and stays in separate files, so you can replace it with your own build. Its source is at [download.qt.io](https://download.qt.io/official_releases/QtForPython/).
+
+## Fetched only when you ask
+
+These are separate programs. They come from their own makers, are not part of our download, and are not changed.
+
+| What | License | Business |
+|---|---|---|
+| Palworld's dedicated server | [Pocketpair's agreement](https://eula.pocketpair.jp/eula-pdf/common/eula_20250318_en.pdf) | Ask Pocketpair first |
+| SteamCMD by Valve | [Steam Subscriber Agreement](https://store.steampowered.com/subscriber_agreement/) | Ask Valve first |
+| [PalDefender](https://github.com/Zvendson/PalDefender) by Zvendson | MIT | Yes |
+| [UE4SS for Palworld](https://github.com/Okaetsu/RE-UE4SS) by Okaetsu | MIT | Yes |
+| [PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools) by Pylar and contributors | MIT, with GPL-3.0 parts | Yes |
+| [Container image](https://github.com/thijsvanloef/palworld-server-docker) by thijsvanloef | MIT | Yes |
+| [ClamAV](https://github.com/Cisco-Talos/clamav) by Cisco Talos | GPL-2.0 | Yes |
+
+## Services it can ask
+
+All of them are off until you turn them on.
+
+| What | Good to know |
+|---|---|
+| [VirusTotal](https://docs.virustotal.com/reference/public-vs-premium-api) | A free key is for private use only. A business needs a premium key. |
+| [Discord](https://discord.com/developers/docs/policies-and-agreements/developer-terms-of-service), email, [ntfy](https://ntfy.sh) | You use your own bot, account or topic, under their terms. |
+| [SteamCMD API](https://github.com/steamcmd/api) | Run by volunteers. It is only asked for the newest version of the server. |
+
+## Thank you
+
+These projects showed what server owners need. Their ideas helped, and none of their code is used here.
+
+- [palworld-server-docker](https://github.com/thijsvanloef/palworld-server-docker) by thijsvanloef, MIT
+- [palworld-server-tool](https://github.com/zaigie/palworld-server-tool) by zaigie, Apache-2.0
+- [PalServerTools](https://github.com/HaitaoJin/PalServerTools) by HaitaoJin, Apache-2.0
+- [PalworldServerManager](https://github.com/tianyu-00/PalworldServerManager) by tianyu-00, MIT
+- [palworld-ds-gui](https://github.com/diogomartino/palworld-ds-gui) by diogomartino, MIT
+- [Dedicated Server Auto Start Stop](https://github.com/nomomo/PalWorld-Dedicated-Server-Auto-Start-Stop) by nomomo, MIT
+- [PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher) by SSyl, GPL-3.0
+- [PalworldServerTools](https://github.com/shupershuff/PalworldServerTools) by shupershuff, GPL-3.0
+- [palworld-server-manager](https://github.com/PrakashMandal-IV/palworld-server-manager) by PrakashMandal-IV, GPL-3.0
+- [palworld-server-dashboard](https://github.com/RNZ01/palworld-server-dashboard) by RNZ01, MIT
+- [AutoPalExpress](https://github.com/Kvitekvist/AutoPalExpress) by Kvitekvist, MIT
+- [MystTiq Palworld Server Manager](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager) by Wad3M, MIT
+- [palworld-admin](https://github.com/Lukium/palworld-admin) by Lukium, no license
+- [palworld-server-manager](https://github.com/TRRabbit/palworld-server-manager) by TRRabbit, no license
+- [palworld-coord](https://github.com/palworldlol/palworld-coord) by palworldlol, MIT
+- [palcenter](https://github.com/shanebionic/palcenter) by shanebionic, MIT
+- [Takaro](https://takaro.io/games/palworld), a paid service
+- [AMP](https://cubecoders.com/AMP) by CubeCoders, a paid product
+- [Pterodactyl](https://github.com/pterodactyl/panel), MIT
+- [Pelican](https://github.com/pelican/panel), AGPL-3.0
+- [LinuxGSM](https://github.com/GameServerManagers/LinuxGSM) by Daniel Gibbs, MIT
+
+Palworld is a trademark of Pocketpair. This app is not affiliated with Pocketpair, Valve or anyone else named here, and none of them endorse it.

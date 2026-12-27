@@ -34,6 +34,7 @@ New
 - Larger controls when the app is used by touch.
 
 License
+- Every part, tool and service with its license, and a thank-you to everyone whose ideas helped, in one file.
 - Free for everyone who plays for fun, with any number of friends, players or servers. A business needs a product key. The app asks when something looks like a business, and never switches anything off because of it.
 
 Changed

@@ -104,9 +104,9 @@ Looking professional
 - [ ] Sign in with the company's own accounts (OpenID Connect).
 - [ ] The event log as a file for an accountant or a dispute.
 
-Cafés, events and schools
+Events and schools
 
-- [ ] Sessions: open a fresh world at a set time, close it when the time is up, and put the starting world back.
+- [ ] Sessions: open a fresh world at a set time, close it when the time is up, and put the starting world back. Not for cafés: Palworld's own agreement rules them out.
 - [ ] Set up many computers from one file, without a window.
 
 ## 6. Notifications, crashes and protection
@@ -185,7 +185,8 @@ Cafés, events and schools
 - [ ] A report on each tool: what it does, the Palworld version it was built for, whether it is alive, who took it over, and what this app uses from it. Old and abandoned tools are included for their ideas.
 - [ ] Include xKillerMaverick's own archived PalworldSaveUtilities.
 - [ ] Go through the list once more for good ideas that are still missing here.
-- [ ] Check every license, and credit everyone whose work is used. Andrew1175's credit and his beer link stay.
+- [x] Check every license, and thank everyone whose work or ideas are used: [THIRD-PARTY.md](../THIRD-PARTY.md). Andrew1175's credit and his beer link stay.
+- [ ] Put the license of Python, Qt and every package inside the finished downloads.
 
 ## 13. License
 

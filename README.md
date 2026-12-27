@@ -85,34 +85,14 @@ Under App settings, choose Save a problem report. It leaves out passwords, addre
 
 Version 2 is made by [xKillerMaverick](https://www.buymeacoffee.com/xkillermaverick). It was written from the beginning and contains none of the original code.
 
-Many community projects showed what server owners need. Their ideas helped, and none of their code is used here:
+Thank you to everyone whose projects showed what server owners need: thijsvanloef, zaigie, HaitaoJin, tianyu-00, diogomartino, nomomo, SSyl, shupershuff, PrakashMandal-IV, RNZ01, Kvitekvist, Wad3M, Lukium, TRRabbit, palworldlol, shanebionic, Takaro, CubeCoders, Pterodactyl, Pelican and LinuxGSM. Their ideas helped, and none of their code is used here.
 
-- [palworld-server-docker](https://github.com/thijsvanloef/palworld-server-docker) by thijsvanloef
-- [palworld-server-tool](https://github.com/zaigie/palworld-server-tool) by zaigie
-- [PalServerTools](https://github.com/HaitaoJin/PalServerTools) by HaitaoJin
-- [PalworldServerManager](https://github.com/tianyu-00/PalworldServerManager) by tianyu-00
-- [palworld-ds-gui](https://github.com/diogomartino/palworld-ds-gui) by diogomartino
-- [Dedicated Server Auto Start Stop](https://github.com/nomomo/PalWorld-Dedicated-Server-Auto-Start-Stop) by nomomo
-- [PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher) by SSyl
-- [PalworldServerTools](https://github.com/shupershuff/PalworldServerTools) by shupershuff
-- [palworld-server-manager](https://github.com/PrakashMandal-IV/palworld-server-manager) by PrakashMandal-IV
-- [palworld-server-dashboard](https://github.com/RNZ01/palworld-server-dashboard) by RNZ01
-- [AutoPalExpress](https://github.com/Kvitekvist/AutoPalExpress) by Kvitekvist
-- [MystTiq Palworld Server Manager](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager) by Wad3M
-- [palworld-admin](https://github.com/Lukium/palworld-admin) by Lukium
-- [palworld-server-manager](https://github.com/TRRabbit/palworld-server-manager) by TRRabbit
-- [palworld-coord](https://github.com/palworldlol/palworld-coord) by palworldlol
-- [palcenter](https://github.com/shanebionic/palcenter) by shanebionic
-- [Takaro](https://takaro.io/games/palworld)
-
-The app can download [PalDefender](https://github.com/Zvendson/PalDefender), [UE4SS for Palworld](https://github.com/Okaetsu/RE-UE4SS) and [PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools) from their own pages when you ask. They stay separate programs under their own licenses.
-
-It is built with [Python](https://www.python.org/), [Qt for Python](https://doc.qt.io/qtforpython-6/), [psutil](https://github.com/giampaolo/psutil), [discord.py](https://github.com/Rapptz/discord.py), [keyring](https://github.com/jaraco/keyring), the [Inter](https://github.com/rsms/inter) typeface and [Lucide](https://github.com/lucide-icons/lucide) icons.
+[The work of others](THIRD-PARTY.md) links to each of them, and lists every part, tool and service with its license.
 
 ## License
 
 Free for everyone who runs a server for fun: friends, clans, public communities of any size, schools and charities. Donations and memberships that help pay for the server are fine. Only a business needs a product key: renting out servers, running one for a company, or earning more than the server costs. [What counts as a business](COMMERCIAL-USE.md) says it in full.
 
-The legal text is the [PolyForm Noncommercial License 1.0.0](LICENSE). Copies published before December 27, 2026 were under the MIT License and stay under it.
+The legal text is the [PolyForm Noncommercial License 1.0.0](LICENSE). Copies of version 2 published here before that license was added, on December 27, 2026, were under the MIT License and stay under it.
 
 Not affiliated with or endorsed by Pocketpair. Palworld is their trademark.

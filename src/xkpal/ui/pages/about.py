@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 ORIGINAL = "https://github.com/Andrew1175/Palworld-Dedicated-Server-Manager"
 USE_GUIDE = f"{HOMEPAGE}/blob/main/COMMERCIAL-USE.md"
+LICENSES = f"{HOMEPAGE}/blob/main/THIRD-PARTY.md"
 # Name, license, address and what it inspired. No code from any of these is in this app.
 PROJECTS = (
     (
@@ -60,8 +61,12 @@ PROJECTS = (
     ("palworld-admin by Lukium", "No license", "https://github.com/Lukium/palworld-admin", "server controls"),
     ("palworld-server-manager by TRRabbit", "No license", "https://github.com/TRRabbit/palworld-server-manager", "presets"),
     ("palworld-coord by palworldlol", "MIT", "https://github.com/palworldlol/palworld-coord", "the map's numbers"),
-    ("palcenter by shanebionic", "Its own license", "https://github.com/shanebionic/palcenter", "the map's edges"),
+    ("palcenter by shanebionic", "MIT", "https://github.com/shanebionic/palcenter", "the map's edges"),
     ("Takaro", "A paid service", "https://takaro.io/games/palworld", "bans that end by themselves"),
+    ("AMP by CubeCoders", "A paid product", "https://cubecoders.com/AMP", "many servers in one place"),
+    ("Pterodactyl", "MIT", "https://github.com/pterodactyl/panel", "servers in containers"),
+    ("Pelican", "AGPL-3.0", "https://github.com/pelican/panel", "servers in containers"),
+    ("LinuxGSM by Daniel Gibbs", "MIT", "https://github.com/GameServerManagers/LinuxGSM", "servers on Linux"),
 )
 TOOLS = (
     ("PalDefender by Zvendson", "MIT", "https://github.com/Zvendson/PalDefender"),
@@ -179,7 +184,7 @@ class About(Page):
         self.add(pnlMine)
 
         pnlIdeas = Group(
-            "The community",
+            "Thank you",
             "These projects showed what server owners need. Their ideas helped. None of their code is used here.",
         )
         for strName, strLicense, strAddress, strIdea in PROJECTS:
@@ -192,6 +197,7 @@ class About(Page):
         pnlParts = Group("Built with")
         for strName, strLicense, strAddress in PARTS:
             pnlParts.add(self._credit(strName, strLicense, strAddress))
+        pnlParts.add_row(button("All licenses", lambda: go(LICENSES)), 1, blnJoined=False)
         self.add(pnlParts)
 
         wgtChanges = Section("What changed")
