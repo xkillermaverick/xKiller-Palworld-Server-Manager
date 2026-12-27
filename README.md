@@ -63,7 +63,7 @@ The app works fully without a product key. A key only links one computer to an x
 
 Under App settings, choose Save a problem report. It leaves out passwords, addresses and player IDs. Then [open an issue](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/issues).
 
-[What changed](src/xkpal/assets/changelog.txt) and [what is still to do](docs/pending.md) are listed separately.
+[What changed](src/xkpal/assets/changelog.txt) and [what is still to do](docs/todo.md) are listed separately.
 
 ## Credits
 
