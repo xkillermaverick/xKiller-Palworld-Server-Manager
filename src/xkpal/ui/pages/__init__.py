@@ -16,6 +16,7 @@ class Entry:
     id: str
     title: str
     icon: str
+    shade: str
     # Needs the server's files, so it is left out when the server is on another computer.
     here: bool = False
     # Pocketpair supports mods on the Windows server only.
@@ -23,23 +24,23 @@ class Entry:
 
 
 PAGES: tuple[Entry | None, ...] = (
-    Entry("dashboard", "Dashboard", "gauge"),
-    Entry("players", "Players", "users"),
-    Entry("map", "Map", "map"),
+    Entry("dashboard", "Dashboard", "gauge", "blue"),
+    Entry("players", "Players", "users", "green"),
+    Entry("map", "Map", "map", "teal"),
     None,
-    Entry("world", "World settings", "globe", True),
-    Entry("backups", "Backups and worlds", "archive", True),
-    Entry("automation", "Automation", "timer"),
-    Entry("mods", "Mods and tools", "puzzle", True, True),
+    Entry("world", "World settings", "globe", "indigo", True),
+    Entry("backups", "Backups and worlds", "archive", "orange", True),
+    Entry("automation", "Automation", "timer", "purple"),
+    Entry("mods", "Mods and tools", "puzzle", "pink", True, True),
     None,
-    Entry("alerts", "Alerts", "bell"),
-    Entry("bot", "Discord bot", "bot"),
-    Entry("remote", "Remote control", "radio-tower", True),
+    Entry("alerts", "Alerts", "bell", "red"),
+    Entry("bot", "Discord bot", "bot", "indigo"),
+    Entry("remote", "Remote control", "radio-tower", "blue", True),
     None,
-    Entry("console", "Console", "square-terminal", True),
-    Entry("server", "Server setup", "server"),
-    Entry("choices", "App settings", "settings"),
-    Entry("about", "About", "info"),
+    Entry("console", "Console", "square-terminal", "black", True),
+    Entry("server", "Server setup", "server", "gray"),
+    Entry("choices", "App settings", "settings", "gray"),
+    Entry("about", "About", "info", "blue"),
 )
 
 

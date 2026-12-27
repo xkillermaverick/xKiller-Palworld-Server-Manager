@@ -5,8 +5,24 @@ from __future__ import annotations
 import contextlib
 import time
 
-from PySide6.QtCore import QRectF, QSettings, QSize, Qt, QTimer
-from PySide6.QtGui import QCloseEvent, QGuiApplication, QHideEvent, QPainter, QPaintEvent, QPixmap, QShowEvent
+from PySide6.QtCore import Property as QtProperty
+from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, QRectF, QSettings, QSize, Qt, QTimer
+from PySide6.QtGui import (
+    QCloseEvent,
+    QColor,
+    QFontMetrics,
+    QGuiApplication,
+    QHideEvent,
+    QKeySequence,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+    QPen,
+    QPixmap,
+    QResizeEvent,
+    QShortcut,
+    QShowEvent,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -25,19 +41,20 @@ from ..core.engine import Engine, Link, Snapshot, State
 from ..core.events import Event, Level
 from ..core.layout import WINDOWS
 from ..core.paths import asset
-from . import pages, theme
+from . import pages, search, sky, theme
 from .bridge import Bridge
+from .pointer import Watcher
 from .tray import Tray
-from .widgets import Ask, Banner, Nav, Page, button, label, set_role
+from .widgets import Ask, Banner, Nav, Page, Search, button, label, paint_card, row, set_role
 
 WORDS = {
-    State.NO_SERVER: ("No server yet", "soft"),
-    State.STOPPED: ("Stopped", "soft"),
+    State.NO_SERVER: ("No server yet", "faint"),
+    State.STOPPED: ("Stopped", "faint"),
     State.STARTING: ("Starting", "warn"),
     State.RUNNING: ("Running", "good"),
     State.STOPPING: ("Stopping", "warn"),
     State.INSTALLING: ("Installing", "warn"),
-    State.AWAY: ("Not answering", "warn"),
+    State.AWAY: ("Not answering", "bad"),
 }
 WARNINGS = (
     (0, "Now"),
@@ -52,77 +69,81 @@ class Crest(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setFixedHeight(92)
+        self.setFixedHeight(62)
         self._mark = QPixmap(str(asset("images", "mark.png")))
         self.setAccessibleName(APP_NAME)
 
     def paintEvent(self, _event: QPaintEvent) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        size = 52
-        ratio = self.devicePixelRatioF()
+        size, ratio = 40, self.devicePixelRatioF()
         mark = self._mark.scaled(
             QSize(round(size * ratio), round(size * ratio)),
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
         )
         mark.setDevicePixelRatio(ratio)
-        painter.drawPixmap(16, 20, mark)
+        painter.drawPixmap(6, 10, mark)
         painter.setPen(theme.color("text"))
-        painter.setFont(theme.display_font(23))
-        painter.drawText(QRectF(80, 20, 140, 28), Qt.AlignmentFlag.AlignVCenter, "xKiller Clan")
+        painter.setFont(theme.display_font(17))
+        painter.drawText(QRectF(56, 11, self.width() - 58, 21), Qt.AlignmentFlag.AlignVCenter, "xKiller Clan")
         painter.setPen(theme.color("soft"))
-        painter.setFont(theme.body_font(14))
-        painter.drawText(QRectF(80, 46, 140, 22), Qt.AlignmentFlag.AlignVCenter, "Palworld servers")
+        painter.setFont(theme.body_font(12))
+        painter.drawText(QRectF(56, 31, self.width() - 58, 18), Qt.AlignmentFlag.AlignVCenter, "Palworld servers")
+
+
+class Side(QWidget):
+    """The sidebar. It floats on the window, as on the Mac."""
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        paint_card(self, 16, "side")
 
 
 class TopBar(QWidget):
-    """The only place with power buttons, so there is never a second one to look for."""
+    """The server's name, how it is doing and the only power buttons.
+
+    It is tall on the dashboard and shrinks to a strip on the other pages, so there is never a second set.
+    """
+
+    SMALL, TALL, JOB = 68, 232, 44
 
     def __init__(self, window: Window) -> None:
         super().__init__()
-        self.setObjectName("topbar")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.window_ = window
         engine = window.engine
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(36, 14, 28, 14)
-        outer.setSpacing(10)
-        line = QHBoxLayout()
-        line.setSpacing(10)
-        self.name = label("", "server", wrap=False)
-        self.name.setMinimumWidth(80)
-        self.state = label("", "soft", wrap=False)
-        words = QVBoxLayout()
-        words.setSpacing(0)
-        words.addWidget(self.name)
-        words.addWidget(self.state)
-        line.addLayout(words, 1)
-        self.start = button("Start server", lambda: window.bridge.attempt(engine.start_server), "primary")
+        self._name, self._words, self._role, self._mood = "", "", "faint", "asleep"
+        self._facts, self._players = "", 0
+        self._open = 1.0
+        self._move = QPropertyAnimation(self, b"openness", self)
+        self._move.setDuration(260)
+        self._move.setEasingCurve(QEasingCurve.Type.InOutCubic)
+
+        self.start = button("Start server", lambda: window.bridge.attempt(engine.start_server), "sun")
         self.restart = self._menu("Restart", engine.restart_server)
         self.stop = self._menu("Stop", engine.stop_server)
         self.stop.menu().addSeparator()
         self.stop.menu().addAction("End without saving", self._end)
-        for item in (self.restart, self.stop, self.start):
-            line.addWidget(item)
-        outer.addLayout(line)
-        self.job = QWidget()
-        job = QHBoxLayout(self.job)
-        job.setContentsMargins(0, 0, 0, 0)
-        job.setSpacing(12)
+        self.power = QWidget(self)
+        self.power.setLayout(row(self.start, self.restart, self.stop, spacing=8))
+        self.power.layout().setContentsMargins(0, 0, 0, 0)
+
+        self.job = QWidget(self)
         self.job_text = label("", wrap=False)
+        self.job_text.setStyleSheet("color: #FFFFFF; font-weight: 500;")
         self.bar = QProgressBar()
+        self.bar.setObjectName("sky")
         self.bar.setTextVisible(False)
         self.bar.setFixedWidth(200)
-        self.cancel = button("Cancel", engine.cancel)
-        job.addWidget(self.job_text, 1)
-        job.addWidget(self.bar)
-        job.addWidget(self.cancel)
-        outer.addWidget(self.job)
+        self.cancel = button("Cancel", engine.cancel, "sky")
+        across = row(self.job_text, self.bar, self.cancel, spacing=14)
+        across.setStretch(0, 1)
+        across.setContentsMargins(0, 0, 0, 0)
+        self.job.setLayout(across)
         self.job.hide()
+        self._fit()
 
     def _menu(self, name: str, action) -> QPushButton:
-        item = button(name)
+        item = button(name, kind="sky")
         menu = QMenu(item)
         for seconds, words in WARNINGS:
             menu.addAction(words, lambda seconds=seconds: self.window_.bridge.attempt(lambda: action(seconds)))
@@ -139,8 +160,98 @@ class TopBar(QWidget):
         ):
             self.window_.bridge.attempt(self.window_.engine.stop_without_saving)
 
+    # Size
+
+    def spread(self, tall: bool) -> None:
+        end = 1.0 if tall else 0.0
+        self._move.stop()
+        if not self.isVisible() or theme.calm():
+            self.openness = end
+        elif self._open != end:
+            self._move.setEndValue(end)
+            self._move.start()
+
+    def _get_open(self) -> float:
+        return self._open
+
+    def _set_open(self, value: float) -> None:
+        self._open = value
+        self._fit()
+        self.update()
+
+    openness = QtProperty(float, _get_open, _set_open)
+
+    def _fit(self) -> None:
+        more = self.JOB if not self.job.isHidden() else 0
+        high = round(self.SMALL + (self.TALL - self.SMALL) * self._open) + more
+        self.setFixedHeight(high)
+        size = self.power.sizeHint()
+        # In the strip the buttons are at the right. On the dashboard they are under the name.
+        down = (self.SMALL - size.height()) / 2 + (
+            self.TALL - 24 - size.height() - (self.SMALL - size.height()) / 2
+        ) * self._open
+        right = self.width() - size.width() - 18
+        self.power.setGeometry(round(right + (26 - right) * self._open), round(down), size.width(), size.height())
+        inset = round(20 + 6 * self._open)
+        self.job.setGeometry(inset, high - more - 2, max(0, self.width() - inset * 2), 34)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.StyleChange:
+            # The buttons may have a new size, which they only know once every one of them has the new style.
+            QTimer.singleShot(0, self, self._fit)
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        shape = QPainterPath()
+        shape.addRoundedRect(QRectF(self.rect()), 16, 16)
+        painter.setClipPath(shape)
+        ratio = self.devicePixelRatioF()
+        chosen = self.window_.engine.settings.interface
+        look = chosen.landscape, chosen.picture
+        # The two pictures are blended while the size changes, so nothing has to be drawn again for each step.
+        extra = self.height() - round(self.SMALL + (self.TALL - self.SMALL) * self._open)
+        for tall, share in ((False, 1.0), (True, self._open)):
+            if share <= 0 or (not tall and self._open >= 1):
+                continue
+            high = (self.TALL if tall else self.SMALL) + extra
+            scene = sky.picture(self._mood, max(1, self.width()), high, self._players if tall else 0, ratio, *look)
+            painter.setOpacity(share)
+            painter.drawPixmap(0, self.height() - high, scene)
+        painter.setOpacity(1.0)
+        self._write(painter)
+
+    def _write(self, painter: QPainter) -> None:
+        share = self._open
+        left = 20 + 6 * share
+        room = self.width() - left - 20 - (0 if share > 0.5 else self.power.width() + 16)
+        font = theme.display_font(18 + 18 * share)
+        painter.setFont(font)
+        painter.setPen(QColor("#FFFFFF"))
+        name = QFontMetrics(font).elidedText(self._name, Qt.TextElideMode.ElideRight, int(room))
+        painter.drawText(QRectF(left, 11 + 45 * share, room, 24 + 22 * share), Qt.AlignmentFlag.AlignVCenter, name)
+        font = theme.body_font(13 + 2 * share, theme.QFont.Weight.Medium)
+        painter.setFont(font)
+        line = QRectF(left, 35 - 9 * share, room, 20 + 4 * share)
+        painter.setPen(QPen(QColor(255, 255, 255, 210), 1.5))
+        painter.setBrush(QColor({"good": "#30D158", "warn": "#FFB340", "bad": "#FF6961"}.get(self._role, "#8E8E93")))
+        painter.drawEllipse(QRectF(left + 1, line.center().y() - 4.5, 9, 9))
+        painter.setPen(QColor("#FFFFFF"))
+        words = QFontMetrics(font).elidedText(self._words, Qt.TextElideMode.ElideRight, int(room - 18))
+        painter.drawText(line.adjusted(18, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, words)
+        if share > 0.3 and self._facts:
+            painter.setOpacity((share - 0.3) / 0.7)
+            facts = QFontMetrics(font).elidedText(self._facts, Qt.TextElideMode.ElideRight, int(room))
+            painter.drawText(QRectF(left, 106, room, 26), Qt.AlignmentFlag.AlignVCenter, facts)
+
+    # Readings
+
     def show_snapshot(self, now: Snapshot, name: str) -> None:
-        self.name.setText(self.name.fontMetrics().elidedText(name, Qt.TextElideMode.ElideRight, max(120, self.name.width())))
         words, role = WORDS[now.state]
         if now.asleep:
             words = "Asleep until someone joins"
@@ -152,8 +263,18 @@ class TopBar(QWidget):
                 words, role = "Running, but not answering", "warn"
             elif now.link is Link.REFUSED:
                 words, role = "Running, but it refused the admin password", "warn"
-        self.state.setText(words)
-        set_role(self.state, role)
+        live = now.metrics
+        facts = []
+        if live is not None:
+            facts = [f"{live.players} of {text.count(live.max_players, 'player')}", f"World day {live.days:,}"]
+        if now.info is not None and now.info.version:
+            facts.append(f"Palworld {now.info.version.removeprefix('v')}")
+        view = (name, words, role, sky.mood(now.state, now.asleep), ", ".join(facts), live.players if live else 0)
+        if view != (self._name, self._words, self._role, self._mood, self._facts, self._players):
+            self._name, self._words, self._role, self._mood, self._facts, self._players = view
+            self.setAccessibleName(f"{name}. {words}. {self._facts}")
+            self.update()
+
         idle, up = now.task is None or now.task.name.startswith("Backing up"), now.running
         self.start.setVisible(not up and now.state in (State.STOPPED, State.STARTING))
         self.start.setEnabled(idle)
@@ -169,6 +290,7 @@ class TopBar(QWidget):
             if now.task.percent is not None:
                 self.bar.setValue(round(now.task.percent))
             self.cancel.setVisible(now.task.can_cancel)
+        self._fit()
 
 
 class Window(QMainWindow):
@@ -179,6 +301,8 @@ class Window(QMainWindow):
         self.latest = engine.snapshot
         self.current = ""
         self._pages: dict[str, Page] = {}
+        self.fingers = False
+        self._watcher: Watcher | None = None
         self._quitting = False
         self._told_about_tray = False
         self.updating = False
@@ -188,27 +312,41 @@ class Window(QMainWindow):
 
         holder = QWidget()
         across = QHBoxLayout(holder)
-        across.setContentsMargins(0, 0, 0, 0)
+        across.setContentsMargins(10, 10, 0, 0)
         across.setSpacing(0)
-        side = QWidget()
-        side.setObjectName("side")
-        side.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        side.setFixedWidth(224)
+        side = Side()
+        side.setFixedWidth(226)
         down = QVBoxLayout(side)
-        down.setContentsMargins(0, 0, 0, 12)
-        down.setSpacing(0)
+        down.setContentsMargins(10, 6, 10, 10)
+        down.setSpacing(6)
         down.addWidget(Crest())
+        self.find = Search("Search")
+        self.find.setObjectName("find")
+        self.find.setToolTip("Finds pages, features and world settings")
+        self.find.textChanged.connect(lambda _: self._fill_nav())
+        self.find.returnPressed.connect(self._open_first)
+        QShortcut(QKeySequence.StandardKey.Find, self, self.find.setFocus)
+        down.addWidget(self.find)
         self.nav = Nav()
         down.addWidget(self.nav, 1)
-        across.addWidget(side)
+        left = QVBoxLayout()
+        left.setContentsMargins(0, 0, 0, 10)
+        left.addWidget(side)
+        across.addLayout(left)
         main = QVBoxLayout()
         main.setSpacing(0)
         self.top = TopBar(self)
-        main.addWidget(self.top)
+        above = QVBoxLayout()
+        above.setContentsMargins(10, 0, 10, 0)
+        above.addWidget(self.top)
+        main.addLayout(above)
         self.stack = QStackedWidget()
         main.addWidget(self.stack, 1)
         self.notice = Notice()
-        main.addWidget(self.notice)
+        below = QVBoxLayout()
+        below.setContentsMargins(10, 0, 10, 10)
+        below.addWidget(self.notice)
+        main.addLayout(below)
         across.addLayout(main, 1)
         self.setCentralWidget(holder)
 
@@ -231,9 +369,17 @@ class Window(QMainWindow):
             for entry in pages.PAGES
             if entry is None or not ((entry.here and distant) or (entry.windows and not WINDOWS))
         ]
+        listed = [entry and (entry.id, entry.title, entry.icon, entry.shade) for entry in shown]
+        words = self.find.text().lower().split()
+        if words:
+            listed = search.find(words, [entry for entry in shown if entry], world=not distant)
         self.nav.blockSignals(True)
-        self.nav.fill([entry and (entry.id, entry.title, entry.icon) for entry in shown], "")
+        self.nav.fill(listed, "" if words else self.current)
         self.nav.blockSignals(False)
+
+    def _open_first(self) -> None:
+        if self.nav.count() and (target := self.nav.item(0).data(Qt.ItemDataRole.UserRole)):
+            self.open(target)
 
     @property
     def needs_setup(self) -> bool:
@@ -242,11 +388,14 @@ class Window(QMainWindow):
         layout = self.engine.layout
         return layout is None or not layout.installed
 
-    def open(self, page_id: str) -> None:
+    def open(self, target: str) -> None:
+        """Open a page. A search result also says which setting to show there, after a colon."""
+        page_id, _, detail = target.partition(":")
         self.current = page_id
         self.nav.blockSignals(True)
-        self.nav.select(page_id)
+        self.nav.select(target)
         self.nav.blockSignals(False)
+        self.top.spread(page_id == "dashboard")
         actual = "setup" if page_id == "dashboard" and self.needs_setup else page_id
         if page_id == "server" and self.engine.distant:
             actual = "distant"
@@ -259,6 +408,8 @@ class Window(QMainWindow):
         if self.isVisible():
             page.shown()
             page.refresh()
+        if detail:
+            page.show_detail(detail)
 
     @property
     def page(self) -> Page | None:
@@ -330,6 +481,8 @@ class Window(QMainWindow):
 
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
+        if self._watcher is None and self.windowHandle() is not None:
+            self._watcher = Watcher(self.windowHandle(), self._use_fingers)
         self.top.show_snapshot(self.latest, self.server_name())
         if self.page is not None:
             self.page.shown()
@@ -390,9 +543,24 @@ class Window(QMainWindow):
 
     def use_theme(self) -> None:
         chosen = self.engine.settings.interface
-        theme.apply(QApplication.instance(), chosen.theme, chosen.accent)
+        large = self.fingers if chosen.touch == "auto" else chosen.touch == "on"
+        theme.apply(QApplication.instance(), chosen.theme, chosen.accent, large)
         for item in self.findChildren(QWidget):
+            item.updateGeometry()
             item.update()
+
+    def _use_fingers(self, fingers: bool) -> None:
+        self.fingers = fingers
+        if self.engine.settings.interface.touch == "auto":
+            self.use_theme()
+
+
+NOTICES = {
+    "": ("info", "blue"),
+    "good": ("check", "green"),
+    "warn": ("circle-alert", "orange"),
+    "bad": ("circle-alert", "red"),
+}
 
 
 class Notice(Banner):
@@ -400,12 +568,11 @@ class Notice(Banner):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setObjectName("footer")
         self._timer = QTimer(self, singleShot=True)
         self._timer.timeout.connect(self.hide)
 
     def say(self, words: str, role: str) -> None:
         self.show_for(words, ("Dismiss", self.hide))
         set_role(self.words, role)
-        set_role(self.first, "")
+        self.icon.show_as(*NOTICES.get(role, NOTICES[""]))
         self._timer.start(30000 if role == "bad" else 7000)

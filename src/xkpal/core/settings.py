@@ -183,7 +183,12 @@ class RemoteSettings:
 @dataclass(slots=True)
 class InterfaceSettings:
     theme: str = "dark"
-    accent: str = "ice"
+    accent: str = "blue"
+    # What the server is shown in: a landscape, or a picture of your own.
+    landscape: str = "hills"
+    picture: str = ""
+    # Larger controls for fingers: "auto" follows what is in use, "on" and "off" stay that way.
+    touch: str = "auto"
     scale: int = 100
     close_to_tray: bool = True
     start_minimized: bool = False

@@ -93,7 +93,8 @@ def run(options: argparse.Namespace) -> int:
     engine = Engine(paths)
     theme.load_fonts()
     app.setStyle("Fusion")
-    theme.apply(app, engine.settings.interface.theme, engine.settings.interface.accent)
+    chosen = engine.settings.interface
+    theme.apply(app, chosen.theme, chosen.accent, chosen.touch == "on")
 
     from .window import Window
 

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 
 from ..forms import FeatureForm
-from ..widgets import EDGE, Ask, Group, Icon, Page, Panel, Section, button, label, row, set_role
+from ..widgets import EDGE, Ask, Card, Group, Icon, Page, Panel, Section, button, label, row, set_role
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -85,7 +85,7 @@ class Remote(Page):
         self.about.outer.addSpacing(6)
         self.about.add(lists)
         self.add(self.about)
-        self.leave = Section("Disconnect", "Takes the key off this computer, so it can be used on another one.")
+        self.leave = Card("Disconnect", "Takes the key off this computer, so it can be used on another one.")
         self.leave.add_row(button("Disconnect", self._leave, "danger"), 1)
         self.add(self.leave)
         self.finish()

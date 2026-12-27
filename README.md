@@ -93,7 +93,7 @@ Many community projects showed what server owners need. Their ideas helped, and 
 
 The app can download [PalDefender](https://github.com/Zvendson/PalDefender), [UE4SS for Palworld](https://github.com/Okaetsu/RE-UE4SS) and [PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools) from their own pages when you ask. They stay separate programs under their own licenses.
 
-It is built with [Python](https://www.python.org/), [Qt for Python](https://doc.qt.io/qtforpython-6/), [psutil](https://github.com/giampaolo/psutil), [discord.py](https://github.com/Rapptz/discord.py), [keyring](https://github.com/jaraco/keyring), the [Barlow](https://github.com/jpt/barlow) typeface and [Lucide](https://github.com/lucide-icons/lucide) icons.
+It is built with [Python](https://www.python.org/), [Qt for Python](https://doc.qt.io/qtforpython-6/), [psutil](https://github.com/giampaolo/psutil), [discord.py](https://github.com/Rapptz/discord.py), [keyring](https://github.com/jaraco/keyring), the [Inter](https://github.com/rsms/inter) typeface and [Lucide](https://github.com/lucide-icons/lucide) icons.
 
 ## License
 

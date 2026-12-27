@@ -158,10 +158,10 @@ class World(Page):
         self.add(self.search)
 
         across = QHBoxLayout()
-        across.setSpacing(30)
+        across.setSpacing(18)
         self.groups = Nav()
         self.groups.setAccessibleName("Groups of settings")
-        self.groups.setFixedWidth(200)
+        self.groups.setFixedWidth(178)
         self.groups.chosen.connect(self._pick)
         across.addWidget(self.groups, 0, Qt.AlignmentFlag.AlignTop)
         self.list = QVBoxLayout()
@@ -230,6 +230,13 @@ class World(Page):
     def _drop(self) -> None:
         self.engine.world.discard_waiting()
         self.refresh()
+
+    def show_detail(self, name: str) -> None:
+        setting = next((item for item in getattr(self, "all", ()) if item.label == name), None)
+        if setting is not None:
+            self.search.clear()
+            self.groups.select(setting.group)
+            super().show_detail(name)
 
     # Drawing
 

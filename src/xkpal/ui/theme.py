@@ -1,23 +1,26 @@
 """Colors, fonts and the style sheet.
 
-The palette comes from the clan artwork: a storm-navy sky, the pale blue of the energy
-sword for anything selected, and blood red only for the crest and destructive actions.
+The layout follows Apple's guidelines for the Mac: gray canvas, grouped cards one step
+lighter, one accent for whatever is chosen, and system colors only where they mean something.
 """
 
 from __future__ import annotations
 
+import sys
 from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 
 from PySide6.QtCore import QByteArray, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPalette, QPixmap
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QLinearGradient, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
 from ..core.paths import asset
 
-BODY = "Barlow"
-DISPLAY = "Barlow Condensed"
+# Apple's own font may only be used on Apple's systems, where it is the system font.
+MAC = sys.platform == "darwin"
+BODY = ".AppleSystemUIFont" if MAC else "Inter"
+DISPLAY = ".AppleSystemUIFont" if MAC else "Inter Display"
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,166 +28,226 @@ class Palette:
     dark: bool
     window: str
     side: str
+    edge: str
     panel: str
     field: str
     raised: str
+    hover: str
     line: str
+    hair: str
     text: str
     soft: str
-    ice: str
-    ice_hover: str
-    on_ice: str
-    band: str
+    faint: str
+    accent: str
+    accent_hover: str
+    on_accent: str
+    ink: str
     good: str
     warn: str
     bad: str
-    blood: str
-    blood_hover: str
+    danger: str
+    danger_hover: str
 
 
 DARK = Palette(
     dark=True,
-    window="#0F2B3D",
-    side="#0A2030",
-    panel="#133348",
-    field="#1A3B50",
-    raised="#24495F",
-    line="#5F7F93",
-    text="#EDF4F8",
-    soft="#AFC5D3",
-    ice="#BFE6FA",
-    ice_hover="#DDF3FD",
-    on_ice="#0A2030",
-    band="#6FB4D6",
-    good="#7ED6A7",
-    warn="#F2BC66",
-    bad="#FF8E8E",
-    blood="#A51420",
-    blood_hover="#C21D2B",
+    window="#18181A",
+    side="#242427",
+    edge="#3A3A3E",
+    panel="#262629",
+    field="#343438",
+    raised="#414146",
+    hover="#4D4D53",
+    line="#56565C",
+    hair="#38383C",
+    text="#F5F5F7",
+    soft="#ACACB2",
+    faint="#77777D",
+    accent="#0A6FE0",
+    accent_hover="#2283F0",
+    on_accent="#FFFFFF",
+    ink="#5CB0FF",
+    good="#30D158",
+    warn="#FFB340",
+    bad="#FF7A70",
+    danger="#D9291F",
+    danger_hover="#EA3D33",
 )
 
 LIGHT = Palette(
     dark=False,
-    window="#EEF3F6",
-    side="#DBE5EB",
-    panel="#F8FAFC",
-    field="#FFFFFF",
-    raised="#CFDCE4",
-    line="#7C95A4",
-    text="#0B2536",
-    soft="#435C6B",
-    ice="#1B5C82",
-    ice_hover="#124766",
-    on_ice="#FFFFFF",
-    band="#5C9CBF",
-    good="#1B7048",
-    warn="#875200",
-    bad="#A51420",
-    blood="#A51420",
-    blood_hover="#840202",
+    window="#F0F0F4",
+    side="#FBFBFD",
+    edge="#DCDCE1",
+    panel="#FFFFFF",
+    field="#F4F4F7",
+    raised="#E4E4E9",
+    hover="#D8D8DE",
+    line="#C9C9CF",
+    hair="#E8E8EC",
+    text="#1D1D1F",
+    soft="#66666B",
+    faint="#A0A0A6",
+    accent="#0071E3",
+    accent_hover="#0062C4",
+    on_accent="#FFFFFF",
+    ink="#0064CC",
+    good="#1A7F37",
+    warn="#965A00",
+    bad="#C9251B",
+    danger="#D9291F",
+    danger_hover="#B81F16",
 )
 
-ACCENTS = {"ice": "#BFE6FA", "blue": "#3B8ED0", "green": "#2CC985"}
+ACCENTS = {
+    "blue": ("Blue", "#0071E3"),
+    "purple": ("Purple", "#8944AB"),
+    "pink": ("Pink", "#D30F63"),
+    "red": ("Clan red", "#C2202B"),
+    "orange": ("Orange", "#C04C00"),
+    "yellow": ("Yellow", "#F5C400"),
+    "green": ("Green", "#248A3D"),
+    "ice": ("Ice", "#BFE6FA"),
+}
+# Apple's system colors: the light one, then the dark one.
+SYSTEM = {
+    "red": ("#FF3B30", "#FF453A"),
+    "orange": ("#FF9500", "#FF9F0A"),
+    "yellow": ("#FFCC00", "#FFD60A"),
+    "green": ("#34C759", "#30D158"),
+    "teal": ("#30B0C7", "#40C8E0"),
+    "blue": ("#007AFF", "#0A84FF"),
+    "indigo": ("#5856D6", "#5E5CE6"),
+    "purple": ("#AF52DE", "#BF5AF2"),
+    "pink": ("#FF2D55", "#FF375F"),
+    "brown": ("#A2845E", "#AC8E68"),
+    "gray": ("#8E8E93", "#8E8E93"),
+    "black": ("#3A3A3C", "#48484A"),
+}
 
 current: Palette = DARK
+# Larger buttons and rows, for fingers.
+touch = False
+
+# A capsule is as high as its words, plus 12 for the edges. Its corner is half of that.
+SIZES = {"pill": 18, "round": 15, "spin": 20, "tick": 16, "tick_row": 26, "menu": 6}
 
 SHEET = """
 * { outline: none; }
-QWidget { color: %(text)s; font-family: "Barlow", "Segoe UI"; font-size: 15px; }
+QWidget { color: %(text)s; font-family: "%(body)s"; font-size: 14px; }
 QDialogButtonBox { dialogbuttonbox-buttons-have-icons: 0; }
 QMainWindow, QDialog, QWidget#page, QWidget#content, QScrollArea, QStackedWidget { background: %(window)s; border: none; }
-QWidget#side { background: %(side)s; }
-QWidget#topbar { background: %(window)s; border-bottom: 1px solid %(raised)s; }
-QWidget#strip { background: %(field)s; border-radius: 6px; }
-QWidget#footer { background: %(side)s; }
-QToolTip { background: %(raised)s; color: %(text)s; border: 1px solid %(line)s; padding: 6px 8px; font-size: 14px; }
+QToolTip { background: %(raised)s; color: %(text)s; border: 1px solid %(line)s; padding: 5px 8px; font-size: 13px; }
 
 QLabel { background: transparent; }
-QLabel[role="title"] { font-family: "Barlow Condensed"; font-size: 32px; font-weight: 600; }
-QLabel[role="section"] { font-family: "Barlow Condensed"; font-size: 23px; font-weight: 600; }
-QLabel[role="fold"] { font-family: "Barlow Condensed"; font-size: 21px; font-weight: 600; }
-QLabel[role="reading"] { font-family: "Barlow Condensed"; font-size: 26px; font-weight: 500; }
-QLabel[role="name"] { font-weight: 600; }
-QLabel[role="changed"] { font-weight: 600; color: %(ice)s; }
-QLabel[role="soft"] { color: %(soft)s; }
+QLabel[role="title"] { font-family: "%(display)s"; font-size: 28px; font-weight: 700; }
+QLabel[role="section"] { font-family: "%(display)s"; font-size: 18px; font-weight: 700; }
+QLabel[role="fold"] { font-size: 15px; font-weight: 600; }
+QLabel[role="reading"] { font-family: "%(display)s"; font-size: 24px; font-weight: 600; }
+QLabel[role="name"] { font-weight: 500; }
+QLabel[role="changed"] { font-weight: 600; color: %(ink)s; }
+QLabel[role="soft"] { color: %(soft)s; font-size: 13px; }
 QLabel[role="good"] { color: %(good)s; }
 QLabel[role="warn"] { color: %(warn)s; }
 QLabel[role="bad"] { color: %(bad)s; }
-QLabel[role="server"] { font-family: "Barlow Condensed"; font-size: 24px; font-weight: 600; }
 
+/* Capsules: the corner is exactly half of the height, because Qt draws a square when it is more. */
 QPushButton, QToolButton {
-  background: %(raised)s; border: 1px solid transparent; border-radius: 5px;
-  padding: 7px 16px; min-height: 20px; font-weight: 500;
+  background: %(raised)s; border: 2px solid transparent; border-radius: %(round)spx;
+  padding: 4px 15px; min-height: %(pill)spx; max-height: %(pill)spx; font-weight: 500;
 }
-QPushButton:hover, QToolButton:hover { border-color: %(line)s; }
-QPushButton:focus, QToolButton:focus { border: 1px solid %(ice)s; }
+QPushButton:hover, QToolButton:hover { background: %(hover)s; }
+QPushButton:focus, QToolButton:focus { border-color: %(ink)s; }
 QPushButton:pressed, QToolButton:pressed { background: %(field)s; }
-QPushButton:disabled, QToolButton:disabled { color: %(line)s; background: %(field)s; }
-QPushButton[kind="primary"] { background: %(ice)s; color: %(on_ice)s; font-weight: 600; }
-QPushButton[kind="primary"]:hover { background: %(ice_hover)s; }
-QPushButton[kind="primary"]:focus { border: 2px solid %(text)s; padding: 6px 15px; }
-QPushButton[kind="primary"]:disabled { background: %(field)s; color: %(line)s; }
-QPushButton[kind="danger"] { background: %(blood)s; color: #FFFFFF; font-weight: 600; }
-QPushButton[kind="danger"]:disabled { background: %(field)s; color: %(line)s; }
-QPushButton[kind="danger"]:hover:enabled { background: %(blood_hover)s; }
-QPushButton[kind="link"] { background: transparent; color: %(ice)s; padding: 4px 2px; text-align: left; }
-QPushButton[kind="link"]:hover { border-color: transparent; text-decoration: underline; }
-QPushButton[kind="link"]:focus { border: 1px solid %(ice)s; }
-QPushButton::menu-indicator { width: 0; }
+QPushButton:disabled, QToolButton:disabled { color: %(faint)s; background: %(field)s; }
+QPushButton[kind="primary"] { background: %(accent)s; color: %(on_accent)s; font-weight: 600; }
+QPushButton[kind="primary"]:hover { background: %(accent_hover)s; }
+QPushButton[kind="primary"]:focus { border-color: %(text)s; }
+QPushButton[kind="primary"]:disabled { background: %(field)s; color: %(faint)s; }
+QPushButton[kind="danger"] { background: transparent; border-color: %(raised)s; color: %(bad)s; font-weight: 600; }
+QPushButton[kind="danger"]:disabled { border-color: %(field)s; color: %(faint)s; }
+QPushButton[kind="danger"]:hover:enabled { background: %(danger)s; border-color: %(danger)s; color: #FFFFFF; }
+QPushButton[kind="danger"]:focus { border-color: %(bad)s; }
+QPushButton[kind="destroy"] { background: %(danger)s; color: #FFFFFF; font-weight: 600; }
+QPushButton[kind="destroy"]:hover { background: %(danger_hover)s; }
+QPushButton[kind="destroy"]:focus { border-color: %(text)s; }
+QPushButton[kind="link"] { background: transparent; color: %(ink)s; padding: 4px 6px; text-align: left; }
+QPushButton[kind="link"]:hover { text-decoration: underline; }
+QPushButton[kind="sky"] { background: rgba(14, 18, 30, 120); color: #FFFFFF; font-weight: 600; }
+QPushButton[kind="sky"]:hover { background: rgba(14, 18, 30, 170); }
+QPushButton[kind="sky"]:pressed { background: rgba(14, 18, 30, 205); }
+QPushButton[kind="sky"]:focus { border-color: #FFFFFF; }
+QPushButton[kind="sky"]:disabled { background: rgba(14, 18, 30, 70); color: rgba(255, 255, 255, 130); }
+QPushButton[kind="sun"] { background: #FFFFFF; color: #10131A; font-weight: 600; padding: 4px 20px; }
+QPushButton[kind="sun"]:hover { background: #E6ECF5; }
+QPushButton[kind="sun"]:focus { border-color: %(accent)s; }
+QPushButton[kind="sun"]:disabled { background: rgba(255, 255, 255, 60); color: rgba(255, 255, 255, 170); }
+QPushButton::menu-indicator { width: 0; image: none; }
 
 QLineEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QComboBox, QTimeEdit {
-  background: %(field)s; border: 1px solid %(line)s; border-radius: 5px; padding: 6px 9px;
-  selection-background-color: %(ice)s; selection-color: %(on_ice)s;
+  background: %(field)s; border: 1px solid %(line)s; border-radius: 8px; padding: 5px 9px;
+  selection-background-color: %(accent)s; selection-color: %(on_accent)s;
 }
 /* Not for the tall boxes: a height here wins over the one a page asks for. */
-QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QTimeEdit { min-height: 20px; }
+QLineEdit, QComboBox { min-height: %(pill)spx; }
+QSpinBox, QDoubleSpinBox, QTimeEdit { min-height: %(spin)spx; padding: 4px 9px; }
 QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QTimeEdit:focus {
-  border: 1px solid %(ice)s;
+  border: 2px solid %(ink)s; padding: 4px 8px;
 }
-QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled { color: %(line)s; border-color: %(raised)s; }
+QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled { color: %(faint)s; border-color: %(hair)s; }
+QLineEdit#find { border-radius: 9px; border-color: transparent; background: %(field)s; }
+QLineEdit#find:focus { border-color: %(ink)s; }
 QSpinBox::up-button, QDoubleSpinBox::up-button, QTimeEdit::up-button,
 QSpinBox::down-button, QDoubleSpinBox::down-button, QTimeEdit::down-button {
   width: 22px; border: none; background: transparent;
 }
 QSpinBox::up-arrow, QDoubleSpinBox::up-arrow, QTimeEdit::up-arrow { image: url("%(up)s"); width: 10px; height: 6px; }
-QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QTimeEdit::down-arrow, QComboBox::down-arrow {
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QTimeEdit::down-arrow {
   image: url("%(down)s"); width: 10px; height: 6px;
 }
+QComboBox { background: %(raised)s; border-color: transparent; }
+QComboBox:hover { background: %(hover)s; }
 QComboBox::drop-down { border: none; width: 26px; }
+QComboBox::down-arrow { image: url("%(both)s"); width: 10px; height: 14px; }
 QComboBox QAbstractItemView {
-  background: %(field)s; border: 1px solid %(line)s; selection-background-color: %(ice)s;
-  selection-color: %(on_ice)s; padding: 4px;
+  background: %(panel)s; border: 1px solid %(line)s; selection-background-color: %(accent)s;
+  selection-color: %(on_accent)s; padding: 4px;
 }
-QPlainTextEdit#log { font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace;
-  font-size: 13px; border-color: %(raised)s; }
+QPlainTextEdit { background: %(panel)s; border-color: %(hair)s; border-radius: 12px; padding: 8px 10px; }
+QPlainTextEdit:focus { padding: 7px 9px; }
+QPlainTextEdit#log { font-family: "SF Mono", "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace; font-size: 13px; }
 
-QCheckBox { spacing: 9px; min-height: 26px; }
-QCheckBox::indicator { width: 18px; height: 18px; border: 1px solid %(line)s; border-radius: 4px; background: %(field)s; }
-QCheckBox::indicator:checked { background: %(ice)s; border-color: %(ice)s; image: url("%(check)s"); }
-QCheckBox::indicator:focus { border: 2px solid %(ice)s; }
+QCheckBox { spacing: 9px; min-height: %(tick_row)spx; }
+QCheckBox::indicator { width: %(tick)spx; height: %(tick)spx; border: 1px solid %(line)s; border-radius: 5px; background: %(field)s; }
+QCheckBox::indicator:checked { background: %(accent)s; border-color: %(accent)s; image: url("%(check)s"); }
+QCheckBox::indicator:focus { border: 2px solid %(ink)s; }
 
-QMenu { background: %(field)s; border: 1px solid %(line)s; padding: 5px; }
-QMenu::item { padding: 8px 26px 8px 14px; border-radius: 4px; }
-QMenu::item:selected { background: %(ice)s; color: %(on_ice)s; }
-QMenu::item:disabled { color: %(line)s; }
-QMenu::separator { height: 1px; background: %(raised)s; margin: 5px 8px; }
+QMenu { background: %(panel)s; border: 1px solid %(line)s; padding: 5px; }
+QMenu::item { padding: %(menu)spx 26px %(menu)spx 12px; border-radius: 6px; }
+QMenu::item:selected { background: %(accent)s; color: %(on_accent)s; }
+QMenu::item:disabled { color: %(faint)s; }
+QMenu::separator { height: 1px; background: %(hair)s; margin: 5px 10px; }
 
 QTableView {
-  background: %(window)s; border: 1px solid %(raised)s; border-radius: 6px; gridline-color: transparent;
-  selection-background-color: %(ice)s; selection-color: %(on_ice)s; alternate-background-color: %(window)s;
+  background: %(panel)s; border: none; border-radius: 12px; gridline-color: transparent;
+  selection-background-color: %(accent)s; selection-color: %(on_accent)s; alternate-background-color: %(panel)s;
 }
-QTableView::item { padding: 7px 10px; border-bottom: 1px solid %(field)s; }
-QTableView::item:selected { background: %(ice)s; color: %(on_ice)s; }
-QTableView:focus { border-color: %(line)s; }
-QHeaderView, QHeaderView::section { background: %(field)s; color: %(soft)s; border: none; font-weight: 500; }
-QHeaderView::section { padding: 8px 10px; }
+QTableView::item { padding: 6px 10px; border-bottom: 1px solid %(hair)s; }
+QTableView::item:selected { background: %(accent)s; color: %(on_accent)s; border-bottom-color: %(accent)s; }
+QHeaderView { background: transparent; border: none; }
+QHeaderView::section {
+  background: transparent; color: %(soft)s; border: none; border-bottom: 1px solid %(hair)s;
+  font-size: 12px; font-weight: 600; padding: 9px 10px 7px 10px;
+}
 
 QProgressBar { background: %(raised)s; border: none; border-radius: 3px; max-height: 6px; min-height: 6px; }
-QProgressBar::chunk { background: %(ice)s; border-radius: 3px; }
+QProgressBar::chunk { background: %(accent)s; border-radius: 3px; }
+QProgressBar#sky { background: rgba(255, 255, 255, 60); }
+QProgressBar#sky::chunk { background: #FFFFFF; }
 
 QScrollBar:vertical { background: transparent; width: 12px; margin: 2px; }
 QScrollBar::handle:vertical { background: %(raised)s; border-radius: 4px; min-height: 36px; }
-QScrollBar::handle:vertical:hover { background: %(line)s; }
+QScrollBar::handle:vertical:hover { background: %(faint)s; }
 QScrollBar:horizontal { background: transparent; height: 12px; margin: 2px; }
 QScrollBar::handle:horizontal { background: %(raised)s; border-radius: 4px; min-width: 36px; }
 QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {
@@ -198,27 +261,39 @@ def load_fonts() -> None:
         QFontDatabase.addApplicationFont(str(path))
 
 
-def display_font(pixels: int, weight: QFont.Weight = QFont.Weight.DemiBold) -> QFont:
+def display_font(pixels: float, weight: QFont.Weight = QFont.Weight.Bold) -> QFont:
     font = QFont(DISPLAY)
-    font.setPixelSize(pixels)
+    font.setPixelSize(round(pixels))
     font.setWeight(weight)
+    font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 98.5)
     return font
 
 
-def body_font(pixels: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
+def body_font(pixels: float, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
     font = QFont(BODY)
-    font.setPixelSize(pixels)
+    font.setPixelSize(round(pixels))
     font.setWeight(weight)
     return font
 
 
 def color(name: str, alpha: int = 255) -> QColor:
-    value = QColor(getattr(current, name))
+    """A color of the palette, or one of Apple's system colors."""
+    shade = SYSTEM[name][current.dark] if name in SYSTEM else getattr(current, name) if hasattr(current, name) else name
+    value = QColor(shade)
     value.setAlpha(alpha)
     return value
 
 
-@lru_cache(maxsize=64)
+def calm() -> bool:
+    """True when the computer is set to show less movement."""
+    hints = QApplication.styleHints()
+    try:
+        return hints.accessibility().motionPreference() == Qt.MotionPreference.ReducedMotion
+    except AttributeError:
+        return False
+
+
+@lru_cache(maxsize=96)
 def _drawn(name: str, shade: str, pixels: int) -> QPixmap:
     drawing = asset("icons", f"{name}.svg").read_bytes().replace(b"currentColor", shade.encode())
     picture = QPixmap(pixels, pixels)
@@ -230,13 +305,31 @@ def _drawn(name: str, shade: str, pixels: int) -> QPixmap:
 
 
 def icon(name: str, shade: str, size: int, ratio: float = 1.0) -> QPixmap:
-    """A Lucide icon in one of the palette's colors, sharp at any screen size."""
-    picture = QPixmap(_drawn(name, getattr(current, shade), round(size * ratio)))
+    """A Lucide icon in one of the theme's colors, sharp at any screen size."""
+    picture = QPixmap(_drawn(name, color(shade).name(), round(size * ratio)))
     picture.setDevicePixelRatio(ratio)
     return picture
 
 
-def _contrast(first: QColor, second: QColor) -> float:
+def draw_tile(painter: QPainter, box: QRectF, name: str, shade: str) -> None:
+    """A white icon on a small colored square, as in the Mac's settings."""
+    base = color(shade)
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    fill = QLinearGradient(box.topLeft(), box.bottomLeft())
+    fill.setColorAt(0, base.lighter(112))
+    fill.setColorAt(1, base.darker(112))
+    painter.setPen(QPen(QColor(255, 255, 255, 38), 1))
+    painter.setBrush(fill)
+    corner = box.width() * 0.27
+    painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), corner, corner)
+    size = round(box.width() * 0.62)
+    picture = icon(name, "#FFFFFF", size, painter.device().devicePixelRatioF())
+    painter.drawPixmap(box.center() - QRectF(0, 0, size, size).center(), picture)
+    painter.restore()
+
+
+def contrast(first: QColor, second: QColor) -> float:
     def light(shade: QColor) -> float:
         parts = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in shade.getRgbF()[:3]]
         return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
@@ -246,36 +339,40 @@ def _contrast(first: QColor, second: QColor) -> float:
 
 
 def _with_accent(base: Palette, accent: str) -> Palette:
-    """Any color works: it is made lighter or darker until it can be read on the background."""
-    shade = QColor(ACCENTS.get(accent, accent))
-    if accent == "ice" or not shade.isValid():
+    """Any color works. As text it is made lighter or darker until it can be read on a card."""
+    shade = QColor(ACCENTS[accent][1] if accent in ACCENTS else accent)
+    if accent == "blue" or not shade.isValid():
         return base
-    window = QColor(base.window)
-    for _ in range(40):
-        if _contrast(shade, window) >= 5:
+    on = max((QColor("#1D1D1F"), QColor("#FFFFFF")), key=lambda one: contrast(one, shade))
+    ink, panel = QColor(shade), QColor(base.panel)
+    for _ in range(45):
+        if contrast(ink, panel) >= 5:
             break
-        hue, strength, light, _alpha = shade.getHslF()
+        hue, strength, light, _alpha = ink.getHslF()
         light = light + 0.02 if base.dark else light - 0.02
-        shade = QColor.fromHslF(max(0.0, hue), strength, min(1.0, max(0.0, light)))
-    ink = max((QColor("#0A2030"), QColor("#FFFFFF")), key=lambda one: _contrast(one, shade))
+        ink = QColor.fromHslF(max(0.0, hue), strength, min(1.0, max(0.0, light)))
     return replace(
         base,
-        ice=shade.name(),
-        ice_hover=(shade.lighter(112) if base.dark else shade.darker(118)).name(),
-        on_ice=ink.name(),
-        band=shade.name(),
+        accent=shade.name(),
+        accent_hover=(shade.lighter(115) if base.dark else shade.darker(112)).name(),
+        on_accent=on.name(),
+        ink=ink.name(),
     )
 
 
-def apply(app: QApplication, choice: str, accent: str = "ice") -> None:
-    global current
-    if choice == "system":
-        choice = "light" if app.styleHints().colorScheme() is Qt.ColorScheme.Light else "dark"
-    dark = choice != "light"
+def apply(app: QApplication, choice: str, accent: str = "blue", large: bool = False) -> None:
+    global current, touch
+    touch = large
+    hints = app.styleHints()
+    # Also colors the window's own title bar.
+    scheme = {"dark": Qt.ColorScheme.Dark, "light": Qt.ColorScheme.Light}.get(choice, Qt.ColorScheme.Unknown)
+    hints.setColorScheme(scheme)
+    dark = hints.colorScheme() is not Qt.ColorScheme.Light if scheme is Qt.ColorScheme.Unknown else choice == "dark"
     current = _with_accent(DARK if dark else LIGHT, accent)
     shade = "dark" if dark else "light"
-    images = {name: asset("images", f"{name}-{shade}.svg").as_posix() for name in ("up", "down", "check")}
-    app.setFont(body_font(15))
+    images = {name: asset("images", f"{name}-{shade}.svg").as_posix() for name in ("up", "down", "both")}
+    images["check"] = asset("images", "check-dark.svg" if current.on_accent == "#FFFFFF" else "check-light.svg").as_posix()
+    app.setFont(body_font(14))
     palette = QPalette()
     for role, name in (
         (QPalette.ColorRole.Window, "window"),
@@ -284,11 +381,12 @@ def apply(app: QApplication, choice: str, accent: str = "ice") -> None:
         (QPalette.ColorRole.Text, "text"),
         (QPalette.ColorRole.WindowText, "text"),
         (QPalette.ColorRole.ButtonText, "text"),
-        (QPalette.ColorRole.Highlight, "ice"),
-        (QPalette.ColorRole.HighlightedText, "on_ice"),
+        (QPalette.ColorRole.Highlight, "accent"),
+        (QPalette.ColorRole.HighlightedText, "on_accent"),
         (QPalette.ColorRole.PlaceholderText, "soft"),
-        (QPalette.ColorRole.Link, "ice"),
+        (QPalette.ColorRole.Link, "ink"),
     ):
         palette.setColor(role, color(name))
     app.setPalette(palette)
-    app.setStyleSheet(SHEET % (asdict(current) | images))
+    sizes = {"pill": 28, "round": 20, "spin": 30, "tick": 24, "tick_row": 40, "menu": 11} if large else SIZES
+    app.setStyleSheet(SHEET % (asdict(current) | images | sizes | {"body": BODY, "display": DISPLAY}))

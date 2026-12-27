@@ -22,7 +22,7 @@ from PySide6.QtCore import (
     Qt,
     Signal,
 )
-from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPainterPath, QPaintEvent, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFontMetrics, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractItemView,
@@ -36,7 +36,9 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPushButton,
     QScrollArea,
+    QScroller,
     QSizePolicy,
+    QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
     QTableView,
@@ -48,7 +50,9 @@ from . import theme
 
 Index = QModelIndex | QPersistentModelIndex
 # Room around each row of a panel: left, top, right, bottom.
-EDGE = (18, 11, 18, 11)
+EDGE = (16, 10, 16, 10)
+# How round a card is.
+ROUND = 12.0
 
 
 def label(text: str = "", role: str = "", *, wrap: bool = True) -> QLabel:
@@ -92,6 +96,16 @@ def row(*items: QWidget | int, spacing: int = 8) -> QHBoxLayout:
     return layout
 
 
+def paint_card(widget: QWidget, corner: float = ROUND, shade: str = "panel") -> QPainter:
+    """The rounded card that everything sits on. The painter is given back for what goes on top."""
+    painter = QPainter(widget)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(QPen(theme.color("hair"), 1))
+    painter.setBrush(theme.color(shade))
+    painter.drawRoundedRect(QRectF(widget.rect()).adjusted(0.5, 0.5, -0.5, -0.5), corner, corner)
+    return painter
+
+
 def clear(layout: Any) -> None:
     while layout.count():
         item = layout.takeAt(0)
@@ -119,7 +133,7 @@ class Switch(QAbstractButton):
         self.toggled.connect(self._slide)
 
     def sizeHint(self) -> QSize:
-        return QSize(46, 26)
+        return QSize(44, 28)
 
     def _slide(self, on: bool) -> None:
         self._move.stop()
@@ -141,19 +155,23 @@ class Switch(QAbstractButton):
     def paintEvent(self, _event: QPaintEvent) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        box = QRectF(1.5, 1.5, 43, 23)
+        box = QRectF(2, 3, 40, 22)
         on = self.isChecked()
-        painter.setOpacity(1.0 if self.isEnabled() else 0.45)
-        painter.setPen(QPen(theme.color("ice" if on else "line"), 1.5))
-        painter.setBrush(theme.color("ice") if on else theme.color("field"))
-        painter.drawRoundedRect(box, 11.5, 11.5)
+        painter.setOpacity(1.0 if self.isEnabled() else 0.4)
+        # The outline keeps an off switch visible to people who cannot tell the grays apart.
+        painter.setPen(Qt.PenStyle.NoPen if on else QPen(theme.color("faint"), 1))
+        painter.setBrush(theme.color("accent" if on else "raised"))
+        painter.drawRoundedRect(box if on else box.adjusted(0.5, 0.5, -0.5, -0.5), 11, 11)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(theme.color("on_ice") if on else theme.color("soft"))
-        painter.drawEllipse(QPointF(13 + 20 * self._place, 13), 7.5, 7.5)
+        spot = QPointF(13 + 18 * self._place, 14)
+        painter.setBrush(QColor(0, 0, 0, 50))
+        painter.drawEllipse(spot + QPointF(0, 0.8), 9.4, 9.4)
+        painter.setBrush(theme.color("on_accent") if on else QColor("#FFFFFF"))
+        painter.drawEllipse(spot, 9, 9)
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(theme.color("text"), 1.5))
-            painter.drawRoundedRect(QRectF(0.75, 0.75, 44.5, 24.5), 12, 12)
+            painter.setPen(QPen(theme.color("ink"), 2))
+            painter.drawRoundedRect(QRectF(1, 1, 42, 26), 13, 13)
 
 
 class Line(QWidget):
@@ -202,6 +220,22 @@ class Icon(QLabel):
         QPainter(self).drawPixmap(0, 0, theme.icon(self._name, self._shade, self._size, self.devicePixelRatioF()))
 
 
+class Tile(QWidget):
+    """A white icon on a colored square, as in the Mac's settings. Only for finding things by eye."""
+
+    def __init__(self, name: str, shade: str, size: int = 28) -> None:
+        super().__init__()
+        self._name, self._shade = name, shade
+        self.setFixedSize(size, size)
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        theme.draw_tile(QPainter(self), QRectF(self.rect()), self._name, self._shade)
+
+    def show_as(self, name: str, shade: str) -> None:
+        self._name, self._shade = name, shade
+        self.update()
+
+
 class Panel(QWidget):
     """Rows that belong together, with a thin line between them. A plain one sits inside another panel."""
 
@@ -233,21 +267,16 @@ class Panel(QWidget):
         return layout
 
     def paintEvent(self, _event: QPaintEvent) -> None:
-        painter = QPainter(self)
-        if not self._plain:
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(theme.color("panel"))
-            painter.drawRoundedRect(QRectF(self.rect()), 6, 6)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        painter.setPen(QPen(theme.color("raised"), 1))
+        painter = QPainter(self) if self._plain else paint_card(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setPen(QPen(theme.color("hair"), 1))
         shown = [
             item for index in range(self._column.count()) if not (item := self._column.itemAt(index).widget()).isHidden()
         ]
         # Inside another panel the first row also needs a line, to part it from the switch above.
         for item in shown[0 if self._plain else 1 :]:
             if item not in self._joined and item.height():
-                painter.drawLine(EDGE[0], item.y(), self.width() - EDGE[2], item.y())
+                painter.drawLine(EDGE[0], item.y(), self.width(), item.y())
 
 
 class Section(QWidget):
@@ -279,6 +308,18 @@ class Section(QWidget):
         return layout
 
 
+class Card(Section):
+    """A heading and what belongs to it, together on one card."""
+
+    def __init__(self, title: str = "", text: str = "", side: QWidget | None = None) -> None:
+        super().__init__(title, text, side)
+        self.outer.setContentsMargins(18, 15, 18, 16)
+        self.outer.setSpacing(6)
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        paint_card(self, 16)
+
+
 class Group(Section):
     """A heading with its rows in a panel."""
 
@@ -301,11 +342,11 @@ class Banner(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setObjectName("strip")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(16, 10, 10, 10)
+        layout.setContentsMargins(14, 11, 12, 11)
         layout.setSpacing(12)
+        self.icon = Tile("info", "blue")
+        layout.addWidget(self.icon, 0, Qt.AlignmentFlag.AlignVCenter)
         self.words = label()
         layout.addWidget(self.words, 1)
         self.first = button("", kind="primary")
@@ -326,11 +367,14 @@ class Banner(QWidget):
                 item.setText(choice[0])
         self.show()
 
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        paint_card(self, 14)
+
 
 class Page(QScrollArea):
     """A scrolling page. ``refresh`` runs only while the page is on screen."""
 
-    WIDTH = 940
+    WIDTH = 1240
     unsaved = False
 
     def __init__(self, title: str, text: str = "") -> None:
@@ -342,9 +386,10 @@ class Page(QScrollArea):
         holder = QWidget()
         holder.setObjectName("content")
         outer = QHBoxLayout(holder)
-        outer.setContentsMargins(36, 28, 36, 40)
+        outer.setContentsMargins(10, 18, 10, 24)
         column = QWidget()
         column.setMaximumWidth(self.WIDTH)
+        QScroller.grabGesture(self.viewport(), QScroller.ScrollerGestureType.TouchGesture)
         outer.addWidget(column, 1000)
         outer.addStretch(1)
         self.body = QVBoxLayout(column)
@@ -352,13 +397,15 @@ class Page(QScrollArea):
         self.body.setSpacing(26)
         self.top = QHBoxLayout()
         self.top.setSpacing(10)
-        self.top.addWidget(label(title, "title", wrap=False), 1)
-        words = QVBoxLayout()
-        words.setSpacing(2)
-        words.addLayout(self.top)
-        if text:
-            words.addWidget(label(text, "soft"))
-        self.body.addLayout(words)
+        self.title = label(title, "title", wrap=False)
+        self.top.addWidget(self.title, 1)
+        if title:
+            words = QVBoxLayout()
+            words.setSpacing(3)
+            words.addLayout(self.top)
+            if text:
+                words.addWidget(label(text, "soft"))
+            self.body.addLayout(words)
         self.setWidget(holder)
 
     def add(self, item: QWidget) -> QWidget:
@@ -377,20 +424,29 @@ class Page(QScrollArea):
     def refresh(self) -> None:
         """New readings are available."""
 
+    def show_detail(self, name: str) -> None:
+        """A search result was chosen, so bring that part of the page into view."""
+        for line in self.findChildren(Line):
+            if line.name.text() == name and line.isVisibleTo(self):
+                self.widget().layout().activate()
+                self.verticalScrollBar().setValue(max(0, line.mapTo(self.widget(), line.rect().topLeft()).y() - 40))
+                if line.control is not None:
+                    line.control.setFocus(Qt.FocusReason.ShortcutFocusReason)
+                return
+
 
 class SaveBar(QWidget):
     """Stays at the bottom of a page while it has changes that are not saved."""
 
-    HEIGHT = 60
+    HEIGHT = 54
+    GAP = 10
 
     def __init__(self, page: Page, save: Callable[[], object], discard: Callable[[], object]) -> None:
         super().__init__(page)
-        self.setObjectName("strip")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self._page = page
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(36, 8, 28, 8)
-        layout.setSpacing(10)
+        layout.setContentsMargins(20, 8, 12, 8)
+        layout.setSpacing(8)
         self.words = label("", "name")
         layout.addWidget(self.words, 1)
         layout.addWidget(button("Discard", discard))
@@ -401,12 +457,16 @@ class SaveBar(QWidget):
     def show_for(self, text: str) -> None:
         self.words.setText(text)
         self.setVisible(bool(text))
-        self._page.setViewportMargins(0, 0, 0, self.HEIGHT if text else 0)
+        self._page.setViewportMargins(0, 0, 0, self.HEIGHT + self.GAP * 2 if text else 0)
         self._fit()
 
     def _fit(self) -> None:
-        self.setGeometry(0, self._page.height() - self.HEIGHT, self._page.width(), self.HEIGHT)
+        wide = min(self._page.width() - 20, self._page.WIDTH)
+        self.setGeometry(10, self._page.height() - self.HEIGHT - self.GAP, wide, self.HEIGHT)
         self.raise_()
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        paint_card(self, self.HEIGHT / 2, "raised" if theme.current.dark else "panel")
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if watched is self._page and event.type() == QEvent.Type.Resize:
@@ -415,59 +475,55 @@ class SaveBar(QWidget):
 
 
 ICON = Qt.ItemDataRole.UserRole + 1
+SHADE = Qt.ItemDataRole.UserRole + 2
+NOTE = Qt.ItemDataRole.UserRole + 3
 
 
 class NavDelegate(QStyledItemDelegate):
-    """Draws the selected page as a blade: square at the left, slanted at the right."""
+    """A colored icon and a name. The chosen one is filled with the accent color."""
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: Index) -> None:
         text = index.data(Qt.ItemDataRole.DisplayRole)
         if not text:
             return
-        from PySide6.QtWidgets import QStyle
-
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        box = QRectF(option.rect).adjusted(0, 2, -10, -2)
-        slant = box.height() * 0.38
-        shape = QPolygonF(
-            [box.topLeft(), box.topRight(), QPointF(box.right() - slant, box.bottom()), QPointF(box.left(), box.bottom())]
-        )
+        box = QRectF(option.rect).adjusted(0, 1, 0, -1)
         chosen = bool(option.state & QStyle.StateFlag.State_Selected)
         hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
-        painter.setPen(Qt.PenStyle.NoPen)
         if chosen or hovered:
-            painter.setBrush(theme.color("ice" if chosen else "field"))
-            painter.drawPolygon(shape)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(theme.color("accent" if chosen else "raised", 255 if chosen else 120))
+            painter.drawRoundedRect(box, 9, 9)
         if chosen and self.parent().hasFocus():
-            painter.setPen(QPen(theme.color("on_ice"), 1.5))
+            painter.setPen(QPen(theme.color("on_accent"), 1.5))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawPolygon(QPolygonF([point + QPointF(0, 0) for point in _inset(shape, 3)]))
-        font = theme.body_font(16)
-        font.setWeight(font.Weight.DemiBold if chosen else font.Weight.Medium)
-        painter.setFont(font)
-        painter.setPen(theme.color("on_ice" if chosen else "text"))
-        start = 22
+            painter.drawRoundedRect(box.adjusted(2.5, 2.5, -2.5, -2.5), 7, 7)
+        shade = theme.color("on_accent" if chosen else "text")
+        start = 12.0
         if name := index.data(ICON):
-            size = 19
-            picture = theme.icon(name, "on_ice" if chosen else "soft", size, painter.device().devicePixelRatioF())
-            painter.drawPixmap(QPointF(box.left() + 19, box.center().y() - size / 2), picture)
-            start = 50
-        painter.drawText(box.adjusted(start, 0, -slant, 0), Qt.AlignmentFlag.AlignVCenter, str(text))
+            theme.draw_tile(
+                painter, QRectF(box.left() + 8, box.center().y() - 11, 22, 22), name, index.data(SHADE) or "gray"
+            )
+            start = 40.0
+        area = box.adjusted(start, 0, -8, 0)
+        font = theme.body_font(14, theme.QFont.Weight.DemiBold if chosen else theme.QFont.Weight.Medium)
+        painter.setFont(font)
+        painter.setPen(shade)
+        words = QFontMetrics(font).elidedText(str(text), Qt.TextElideMode.ElideRight, int(area.width()))
+        if note := index.data(NOTE):
+            painter.drawText(QRectF(area.left(), box.top() + 4, area.width(), 19), Qt.AlignmentFlag.AlignVCenter, words)
+            painter.setFont(theme.body_font(12))
+            painter.setPen(shade if chosen else theme.color("soft"))
+            painter.drawText(QRectF(area.left(), box.top() + 22, area.width(), 17), Qt.AlignmentFlag.AlignVCenter, note)
+        else:
+            painter.drawText(area, Qt.AlignmentFlag.AlignVCenter, words)
         painter.restore()
 
     def sizeHint(self, _option: QStyleOptionViewItem, index: Index) -> QSize:
-        return QSize(200, 40 if index.data(Qt.ItemDataRole.DisplayRole) else 18)
-
-
-def _inset(shape: QPolygonF, by: float) -> list[QPointF]:
-    top_left, top_right, bottom_right, bottom_left = (shape.at(index) for index in range(4))
-    return [
-        top_left + QPointF(by, by),
-        top_right + QPointF(-by * 1.6, by),
-        bottom_right + QPointF(-by, -by),
-        bottom_left + QPointF(by, -by),
-    ]
+        if not index.data(Qt.ItemDataRole.DisplayRole):
+            return QSize(120, 12)
+        return QSize(120, 46 if index.data(NOTE) else 44 if theme.touch else 34)
 
 
 class Nav(QListWidget):
@@ -481,17 +537,20 @@ class Nav(QListWidget):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setStyleSheet("QListWidget { background: transparent; border: none; }")
         self.setAccessibleName("Pages")
+        self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        QScroller.grabGesture(self.viewport(), QScroller.ScrollerGestureType.TouchGesture)
         self.currentItemChanged.connect(self._changed)
 
     def fill(self, entries: Sequence[tuple[str, ...] | None], current: str) -> None:
-        """Each entry is its id, its name and, if it has one, its icon."""
+        """Each entry is its id and name, then if it has them its icon, the icon's color and a line under the name."""
         self.blockSignals(True)
         self.clear()
         for entry in entries:
             item = QListWidgetItem(entry[1] if entry else "")
             if entry:
                 item.setData(Qt.ItemDataRole.UserRole, entry[0])
-                item.setData(ICON, entry[2] if len(entry) > 2 else None)
+                for role, value in zip((ICON, SHADE, NOTE), entry[2:], strict=False):
+                    item.setData(role, value)
             else:
                 item.setFlags(Qt.ItemFlag.NoItemFlags)
             self.addItem(item)
@@ -510,22 +569,22 @@ class Nav(QListWidget):
 
 
 class Tabs(QWidget):
-    """A short row of choices that swap what is shown under them."""
+    """A segmented control: a short row of choices that swap what is shown under them."""
 
     chosen = Signal(int)
 
     def __init__(self, names: Sequence[str]) -> None:
         super().__init__()
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
+        layout.setContentsMargins(3, 3, 3, 3)
+        layout.setSpacing(2)
         self._buttons: list[Tab] = []
         for index, name in enumerate(names):
             item = Tab(name)
             item.clicked.connect(lambda _on=False, index=index: self.pick(index))
             layout.addWidget(item)
             self._buttons.append(item)
-        layout.addStretch(1)
         self._buttons[0].setChecked(True)
 
     def pick(self, index: int) -> None:
@@ -542,6 +601,13 @@ class Tabs(QWidget):
     def current(self) -> int:
         return next(index for index, item in enumerate(self._buttons) if item.isChecked())
 
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(theme.color("field" if theme.current.dark else "raised"))
+        painter.drawRoundedRect(QRectF(self.rect()), self.height() / 2, self.height() / 2)
+
 
 class Tab(QAbstractButton):
     def __init__(self, name: str) -> None:
@@ -552,34 +618,25 @@ class Tab(QAbstractButton):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def sizeHint(self) -> QSize:
-        from PySide6.QtGui import QFontMetrics
-
-        width = QFontMetrics(theme.body_font(16, theme.QFont.Weight.DemiBold)).horizontalAdvance(self.text())
-        return QSize(width + 34, 36)
+        width = QFontMetrics(theme.body_font(14, theme.QFont.Weight.DemiBold)).horizontalAdvance(self.text())
+        return QSize(width + 32, 38 if theme.touch else 28)
 
     def paintEvent(self, _event: QPaintEvent) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        slant = box.height() * 0.38
-        shape = QPolygonF(
-            [
-                box.topLeft(),
-                box.topRight(),
-                QPointF(box.right() - slant, box.bottom()),
-                box.bottomLeft(),
-            ]
-        )
-        painter.setPen(QPen(theme.color("ice"), 1.5) if self.hasFocus() and not self.isChecked() else Qt.PenStyle.NoPen)
-        painter.setBrush(theme.color("ice" if self.isChecked() else "raised" if self.underMouse() else "field"))
-        painter.drawPolygon(shape)
-        if self.hasFocus() and self.isChecked():
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(theme.color("on_ice"), 1.5))
-            painter.drawPolygon(QPolygonF(_inset(shape, 3)))
-        painter.setFont(theme.body_font(16, theme.QFont.Weight.DemiBold if self.isChecked() else theme.QFont.Weight.Medium))
-        painter.setPen(theme.color("on_ice" if self.isChecked() else "text"))
-        painter.drawText(box.adjusted(13, 0, -slant, 0), Qt.AlignmentFlag.AlignVCenter, self.text())
+        chosen = self.isChecked()
+        painter.setPen(QPen(theme.color("ink"), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+        if chosen:
+            painter.setBrush(theme.color("accent"))
+        else:
+            painter.setBrush(theme.color("hover", 110) if self.underMouse() else Qt.BrushStyle.NoBrush)
+        if chosen or self.underMouse() or self.hasFocus():
+            painter.drawRoundedRect(box, box.height() / 2, box.height() / 2)
+        weight = theme.QFont.Weight.DemiBold if chosen else theme.QFont.Weight.Medium
+        painter.setFont(theme.body_font(14, weight))
+        painter.setPen(theme.color("on_accent" if chosen else "text"))
+        painter.drawText(box, Qt.AlignmentFlag.AlignCenter, self.text())
 
 
 Column = tuple[str, Callable[[Any], Any], Callable[[Any], Any] | None]
@@ -633,7 +690,6 @@ class Table(QWidget):
     """A sortable list, as tall as its rows until it reaches ``height``. Empty, it says what to do instead."""
 
     picked = Signal()
-    ROW = 40
 
     def __init__(self, columns: Sequence[Column], empty: str, *, icon: str, height: int = 320, name: str = "") -> None:
         super().__init__()
@@ -657,7 +713,7 @@ class Table(QWidget):
         self.view.setTabKeyNavigation(False)
         self.view.setWordWrap(False)
         self.view.verticalHeader().hide()
-        self.view.verticalHeader().setDefaultSectionSize(self.ROW)
+        QScroller.grabGesture(self.view.viewport(), QScroller.ScrollerGestureType.TouchGesture)
         header = self.view.horizontalHeader()
         header.setHighlightSections(False)
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
@@ -665,18 +721,34 @@ class Table(QWidget):
         self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.empty = Empty(icon, empty)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(1, 1, 1, 1)
         layout.addWidget(self.view)
         layout.addWidget(self.empty)
         self.view.hide()
+        self._measure()
         self.view.selectionModel().selectionChanged.connect(lambda *_: self.picked.emit())
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        if not isinstance(self.parent(), Panel):
+            paint_card(self)
+
+    def _measure(self) -> None:
+        high = 50 if theme.touch else 40
+        rows = self.view.verticalHeader()
+        if rows.defaultSectionSize() != high:
+            rows.setDefaultSectionSize(high)
+        top = self.view.horizontalHeader().sizeHint().height()
+        self.view.setFixedHeight(min(self._most, top + high * len(self.model.items) + 2))
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.StyleChange:
+            self._measure()
 
     def fill(self, items: Sequence[Any]) -> None:
         kept = self.current
         self.model.replace(items)
-        self.view.setFixedHeight(
-            min(self._most, self.view.horizontalHeader().sizeHint().height() + self.ROW * len(items) + 2)
-        )
+        self._measure()
         self.view.setVisible(bool(items))
         self.empty.setVisible(not items)
         if kept is not None and self.current is None:
@@ -702,7 +774,7 @@ class Empty(QWidget):
         column = QVBoxLayout(self)
         column.setContentsMargins(24, 30, 24, 32)
         column.setSpacing(10)
-        column.addWidget(Icon(icon, size=30), 0, Qt.AlignmentFlag.AlignHCenter)
+        column.addWidget(Icon(icon, "faint", size=34), 0, Qt.AlignmentFlag.AlignHCenter)
         self._words = label(text, "soft")
         self._words.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         column.addWidget(self._words)
@@ -711,11 +783,8 @@ class Empty(QWidget):
         self._words.setText(text)
 
     def paintEvent(self, _event: QPaintEvent) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(theme.color("panel"))
-        painter.drawRoundedRect(QRectF(self.rect()), 6, 6)
+        if not isinstance(self.parent(), (Panel, Table, Card)):
+            paint_card(self)
 
 
 class Picked(QWidget):
@@ -766,7 +835,7 @@ class Ask(QDialog):
     def __init__(self, parent: QWidget, title: str, text: str, action: str, *, danger: bool = False) -> None:
         super().__init__(parent)
         self.setWindowTitle(title)
-        self.setMinimumWidth(440)
+        self.setMinimumWidth(460)
         self.body = QVBoxLayout(self)
         self.body.setContentsMargins(26, 22, 26, 20)
         self.body.setSpacing(12)
@@ -780,7 +849,7 @@ class Ask(QDialog):
         self.problem.hide()
         self.body.addWidget(self.problem)
         self.back = back = button("Cancel", self.reject)
-        self.go = button(action, self.accept, "danger" if danger else "primary")
+        self.go = button(action, self.accept, "destroy" if danger else "primary")
         self.body.addSpacing(6)
         self.body.addLayout(row(1, back, self.go))
         if danger:
@@ -820,18 +889,18 @@ class Ask(QDialog):
 
 
 class Chart(QWidget):
-    """A small line chart that redraws only when it is given new readings."""
+    """A reading with its history under it. It redraws only when it is given new readings."""
 
-    def __init__(self, title: str, *, whole: bool = False) -> None:
+    def __init__(self, title: str, shade: str = "blue", icon: str = "", *, whole: bool = False) -> None:
         super().__init__()
-        self._title = title
+        self._title, self._shade, self._icon = title, shade, icon
         self._reading = ""
         self._points: list[tuple[float, float]] = []
         self._top = 1.0
         self._whole = whole
         self._describe: Callable[[float], str] = lambda value: f"{value:g}"
-        self.setMinimumHeight(128)
-        self.setMinimumWidth(200)
+        self.setFixedHeight(132)
+        self.setMinimumWidth(150)
         self.setMouseTracking(True)
         self._mouse: float | None = None
         self.setAccessibleName(title)
@@ -856,63 +925,79 @@ class Chart(QWidget):
         self._mouse = None
         self.update()
 
+    def _line(self, spots: Sequence[QPointF]) -> QPainterPath:
+        line = QPainterPath(spots[0])
+        for before, spot in itertools.pairwise(spots):
+            if self._whole:
+                line.lineTo(QPointF(spot.x(), before.y()))
+            line.lineTo(spot)
+        return line
+
     def paintEvent(self, _event: QPaintEvent) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        heading = QRectF(0, 0, self.width(), 24)
-        painter.setFont(theme.body_font(15, theme.QFont.Weight.Medium))
-        painter.setPen(theme.color("soft"))
-        painter.drawText(heading, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._title)
-        painter.setFont(theme.display_font(23, theme.QFont.Weight.Medium))
-        painter.setPen(theme.color("text"))
-        plot = QRectF(0, 32, self.width(), self.height() - 34)
-        reading = self._reading
-        chosen: tuple[QPointF, float] | None = None
+        painter = paint_card(self, 16)
+        wide, high = self.width(), self.height()
+        left = 14.0
+        if self._icon:
+            theme.draw_tile(painter, QRectF(14, 13, 22, 22), self._icon, self._shade)
+            left = 44.0
+        plot = QRectF(1, 78, wide - 2, high - 79)
+        reading, moment = self._reading, None
         if len(self._points) >= 2:
             first, last = self._points[0][0], self._points[-1][0]
             span = max(last - first, 1.0)
-
-            def place(point: tuple[float, float]) -> QPointF:
-                share = min(point[1] / self._top, 1.0)
-                return QPointF(plot.left() + (point[0] - first) / span * plot.width(), plot.bottom() - share * plot.height())
-
-            spots = [place(point) for point in self._points]
-            line = QPainterPath(spots[0])
-            for before, spot in itertools.pairwise(spots):
-                if self._whole:
-                    line.lineTo(QPointF(spot.x(), before.y()))
-                line.lineTo(spot)
+            spots = [
+                QPointF(
+                    plot.left() + (at - first) / span * plot.width(),
+                    plot.bottom() - 3 - min(value / self._top, 1.0) * (plot.height() - 5),
+                )
+                for at, value in self._points
+            ]
+            line = self._line(spots)
             area = QPainterPath(line)
             area.lineTo(plot.bottomRight())
             area.lineTo(plot.bottomLeft())
             area.closeSubpath()
-            painter.fillPath(area, theme.color("band", 46))
-            if self._mouse is not None:
-                nearest = min(range(len(spots)), key=lambda index: abs(spots[index].x() - (self._mouse or 0)))
-                chosen = spots[nearest], self._points[nearest][0]
-                reading = self._describe(self._points[nearest][1])
-        painter.drawText(heading, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, reading)
-        painter.setPen(QPen(theme.color("raised"), 1))
-        painter.drawLine(plot.bottomLeft(), plot.bottomRight())
-        if len(self._points) >= 2:
-            painter.setPen(QPen(theme.color("band"), 1.8))
+            card = QPainterPath()
+            card.addRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 15, 15)
+            fill = QLinearGradient(plot.topLeft(), plot.bottomLeft())
+            fill.setColorAt(0, theme.color(self._shade, 105))
+            fill.setColorAt(1, theme.color(self._shade, 14))
+            painter.save()
+            painter.setClipPath(card)
+            painter.fillPath(area, fill)
+            pen = QPen(
+                theme.color(self._shade), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin
+            )
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawPath(line)
-        if chosen is not None:
+            if self._mouse is not None:
+                mouse = self._mouse
+                nearest = min(range(len(spots)), key=lambda index: abs(spots[index].x() - mouse))
+                moment = self._points[nearest][0]
+                reading = self._describe(self._points[nearest][1])
+                painter.setPen(QPen(theme.color("text", 120), 1))
+                painter.drawLine(QPointF(spots[nearest].x(), plot.top()), QPointF(spots[nearest].x(), plot.bottom()))
+                painter.setPen(QPen(theme.color("panel"), 2))
+                painter.setBrush(theme.color(self._shade))
+                painter.drawEllipse(spots[nearest], 5, 5)
+            painter.restore()
+        painter.setFont(theme.body_font(13, theme.QFont.Weight.Medium))
+        painter.setPen(theme.color("soft"))
+        heading = self._title
+        if moment is not None:
             from datetime import datetime
 
             from ..core.text import clock
 
-            spot, moment = chosen
-            painter.setPen(QPen(theme.color("text"), 1))
-            painter.drawLine(QPointF(spot.x(), plot.top()), QPointF(spot.x(), plot.bottom()))
-            painter.setBrush(theme.color("text"))
-            painter.drawEllipse(spot, 3, 3)
-            painter.setFont(theme.body_font(13))
-            painter.setPen(theme.color("text"))
-            at = clock(datetime.fromtimestamp(moment))
-            left = min(max(0.0, spot.x() + 6), self.width() - 64.0)
-            painter.drawText(QRectF(left, plot.top(), 64, 18), Qt.AlignmentFlag.AlignLeft, at)
-
-
-def tinted(name: str, alpha: int = 255) -> QColor:
-    return theme.color(name, alpha)
+            heading = clock(datetime.fromtimestamp(moment))
+        painter.drawText(QRectF(left, 13, wide - left - 10, 22), Qt.AlignmentFlag.AlignVCenter, heading)
+        big, _, small = reading.partition(" ")
+        font = theme.display_font(26)
+        painter.setFont(font)
+        painter.setPen(theme.color("text"))
+        painter.drawText(QRectF(14, 40, wide - 28, 32), Qt.AlignmentFlag.AlignVCenter, big)
+        after = 14 + QFontMetrics(font).horizontalAdvance(big) + 5
+        painter.setFont(theme.body_font(14, theme.QFont.Weight.Medium))
+        painter.setPen(theme.color("soft"))
+        painter.drawText(QRectF(after, 44, max(0.0, wide - after - 8), 26), Qt.AlignmentFlag.AlignVCenter, small)

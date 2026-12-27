@@ -76,7 +76,7 @@ class Form(Group):
         if zero:
             item.setSpecialValueText(zero)
         item.setValue(value)
-        item.setFixedWidth(148)
+        item.setFixedWidth(172)
         item.setKeyboardTracking(False)
         item.valueChanged.connect(lambda new: self._set(target, name, new, None))
         self.add(Line(title, text, item))

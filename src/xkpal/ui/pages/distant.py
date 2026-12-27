@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QLineEdit
 
 from ..forms import Form, Number
-from ..widgets import Ask, Line, Page, Section, button, label
+from ..widgets import Ask, Card, Line, Page, Section, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -63,14 +63,14 @@ class Distant(Page):
         there = Section("Server on another computer", CONNECT_HELP)
         there.add(Connect(window))
         self.add(there)
-        limits = Section("What works from here")
+        limits = Card("What works from here")
         limits.outer.setSpacing(8)
         limits.add(label("You can see players and the map, send messages, save, stop, kick and ban."))
         limits.add(
             label("Starting, updating, backups, mods and world settings have to be done on the computer that runs it.")
         )
         self.add(limits)
-        leave = Section("Stop using this server", "The server itself is not changed.")
+        leave = Card("Stop using this server", "The server itself is not changed.")
         leave.add_row(button("Disconnect", self._leave, "danger"), 1)
         self.add(leave)
         self.finish()

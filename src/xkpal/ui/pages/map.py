@@ -113,7 +113,7 @@ class Chart(QWidget):
             spot = self._place(*map_position(actor.x, actor.y))
             if actor.kind == "Player":
                 painter.setPen(QPen(theme.color("side"), 2))
-                painter.setBrush(theme.color("ice"))
+                painter.setBrush(theme.color("accent"))
                 painter.drawEllipse(spot, 6, 6)
                 self._words(painter, spot, actor.name)
             else:

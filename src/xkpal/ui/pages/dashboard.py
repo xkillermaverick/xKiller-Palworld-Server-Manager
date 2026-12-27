@@ -7,14 +7,15 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QGuiApplication, QPainter, QPaintEvent, QPen
-from PySide6.QtWidgets import QGridLayout, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtGui import QGuiApplication, QLinearGradient, QPainter, QPainterPath, QPaintEvent, QPen, QResizeEvent
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 
 from ...core import addresses, text
 from ...core.engine import Link, State
 from ...core.events import Event, Kind, Level
+from ...core.rest import Player
 from .. import theme
-from ..widgets import Banner, Chart, Page, Section, button, label, set_role
+from ..widgets import Banner, Card, Chart, Page, button, clear, label, row, set_role
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -32,7 +33,9 @@ SHOWN = {
     Kind.SAVE_STALLED,
     Kind.TASK_FAILED,
 }
-SHADE = {Level.GOOD: "good", Level.WARNING: "warn", Level.ERROR: "bad"}
+SHADE = {Level.WARNING: "warn", Level.ERROR: "bad"}
+DOT = {Level.GOOD: "green", Level.WARNING: "orange", Level.ERROR: "red"}
+FACES = ("blue", "purple", "pink", "orange", "teal", "indigo", "green", "red")
 
 
 class Timeline(QWidget):
@@ -40,7 +43,7 @@ class Timeline(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setFixedHeight(104)
+        self.setFixedHeight(84)
         self.setMouseTracking(True)
         self.setAccessibleName("Timeline of the last and next twelve hours")
         self._past: list[Event] = []
@@ -64,114 +67,163 @@ class Timeline(QWidget):
         now = time.time()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        width, middle = self.width(), 56.0
+        width, middle = self.width(), 48.0
+        track = QRectF(0, middle - 12, width, 24)
 
         def place(at: float) -> float:
             return (at - now + HALF) / (2 * HALF) * width
 
-        painter.fillRect(QRectF(0, middle - 13, width / 2, 26), theme.color("band", 52))
-        painter.fillRect(QRectF(width / 2, middle - 13, width / 2, 26), theme.color("field"))
-        painter.setFont(theme.body_font(13))
+        shape = QPainterPath()
+        shape.addRoundedRect(track, 12, 12)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.fillPath(shape, theme.color("field"))
+        painter.save()
+        painter.setClipPath(shape)
+        past = QLinearGradient(0, 0, width / 2, 0)
+        past.setColorAt(0, theme.color("blue", 50))
+        past.setColorAt(1, theme.color("blue", 130))
+        painter.fillRect(QRectF(0, track.top(), width / 2, 24), past)
+        painter.restore()
+        painter.setFont(theme.body_font(12, theme.QFont.Weight.Medium))
         hour = datetime.fromtimestamp(now - HALF).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
         while (at := hour.timestamp()) < now + HALF:
             if hour.hour % 3 == 0:
                 spot = place(at)
-                painter.setPen(QPen(theme.color("raised"), 1))
-                painter.drawLine(QPointF(spot, middle - 13), QPointF(spot, middle + 13))
+                painter.setPen(QPen(theme.color("text", 36), 1))
+                painter.drawLine(QPointF(spot, track.top() + 6), QPointF(spot, track.bottom() - 6))
                 if 24 < spot < width - 24:
                     painter.setPen(theme.color("soft"))
                     words = hour.strftime("%I %p").lstrip("0")
-                    painter.drawText(QRectF(spot - 30, middle + 18, 60, 18), Qt.AlignmentFlag.AlignHCenter, words)
+                    painter.drawText(QRectF(spot - 30, middle + 17, 60, 18), Qt.AlignmentFlag.AlignHCenter, words)
             hour += timedelta(hours=1)
 
-        marks: list[tuple[float, str, str]] = []
+        marks: list[tuple[float, str]] = []
+        card = theme.color("panel")
         for event in self._past:
-            shade = SHADE.get(event.level, "ice")
-            marks.append((place(event.at), shade, f"{event.title}, {text.clock(datetime.fromtimestamp(event.at))}"))
-            painter.setPen(QPen(theme.color(shade), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-            painter.drawLine(QPointF(place(event.at), middle - 9), QPointF(place(event.at), middle + 9))
+            spot = place(event.at)
+            marks.append((spot, f"{event.title}, {text.clock(datetime.fromtimestamp(event.at))}"))
+            painter.setPen(QPen(card, 2))
+            painter.setBrush(theme.color(DOT.get(event.level, "blue")))
+            painter.drawEllipse(QPointF(spot, middle), 6, 6)
         for at, words in self._plans:
             spot = place(at)
             if spot > width:
                 continue
-            marks.append((spot, "ice", f"{words}, {text.clock(datetime.fromtimestamp(at))}"))
-            painter.setPen(QPen(theme.color("ice"), 2))
-            painter.setBrush(theme.color("window"))
+            marks.append((spot, f"{words}, {text.clock(datetime.fromtimestamp(at))}"))
+            # A ring is something that has not happened yet.
+            painter.setPen(QPen(theme.color("ink"), 2.5))
+            painter.setBrush(card)
             painter.drawEllipse(QPointF(spot, middle), 6, 6)
 
-        painter.setPen(QPen(theme.color("text"), 2))
-        painter.drawLine(QPointF(width / 2, middle - 20), QPointF(width / 2, middle + 20))
-        near = None
+        painter.setPen(QPen(theme.color("text"), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawLine(QPointF(width / 2, middle - 17), QPointF(width / 2, middle + 17))
+        words, spot = "Now", width / 2
         if self._mouse is not None and marks:
             mouse = self._mouse
-            near = min(marks, key=lambda mark: abs(mark[0] - mouse))
-        painter.setFont(theme.body_font(14, theme.QFont.Weight.Medium))
-        if near is not None:
-            spot, _, words = near
-            room = painter.fontMetrics().horizontalAdvance(words) + 8
-            left = min(max(0.0, spot - room / 2), width - room)
-            painter.setPen(theme.color("text"))
-            painter.drawText(QRectF(left, 6, room, 22), Qt.AlignmentFlag.AlignVCenter, words)
-        else:
-            painter.setPen(theme.color("text"))
-            painter.drawText(QRectF(width / 2 - 40, 8, 80, 22), Qt.AlignmentFlag.AlignCenter, "Now")
+            spot, words = min(marks, key=lambda mark: abs(mark[0] - mouse))
+        painter.setFont(theme.body_font(13, theme.QFont.Weight.DemiBold))
+        room = painter.fontMetrics().horizontalAdvance(words) + 6
+        left = min(max(0.0, spot - room / 2), width - room)
+        painter.drawText(QRectF(left, 4, room, 22), Qt.AlignmentFlag.AlignCenter, words)
+
+
+class Face(QWidget):
+    """A round badge with the first letters of a player's name, always in the same color for the same player."""
+
+    def __init__(self, player: Player) -> None:
+        super().__init__()
+        parts = player.name.split()
+        self._letters = (parts[0][:1] + parts[1][:1] if len(parts) > 1 else player.name[:2]).upper()
+        self._shade = FACES[sum(player.user_id.encode()) % len(FACES)]
+        self.setFixedSize(32, 32)
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        # The darker of the two system colors, so the white letters are easy to read.
+        base = theme.QColor(theme.SYSTEM[self._shade][0]).darker(135)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(base)
+        painter.drawEllipse(QRectF(0, 0, 32, 32))
+        painter.setPen(theme.QColor("#FFFFFF"))
+        painter.setFont(theme.body_font(12, theme.QFont.Weight.Bold))
+        painter.drawText(QRectF(0, 0, 32, 32), Qt.AlignmentFlag.AlignCenter, self._letters)
 
 
 class Dashboard(Page):
     def __init__(self, window: Window) -> None:
-        super().__init__("Dashboard")
+        super().__init__("")
         self.window_ = window
         self.engine = window.engine
+        self.body.setSpacing(12)
         self.banner = Banner()
         self.add(self.banner)
-        if not self.engine.distant:
-            self.top.addWidget(button("Copy address", self._copy))
 
-        self.day = label("", "soft", wrap=False)
-        self.top.insertWidget(1, self.day)
-        distant = self.engine.distant
-        charts = QGridLayout()
-        charts.setHorizontalSpacing(28)
-        charts.setVerticalSpacing(18)
         # Another computer's memory and processor cannot be seen from here.
-        self.charts = [Chart("Players", whole=True), Chart("Server speed")]
-        if not distant:
-            self.charts += [Chart("Memory"), Chart("Processor")]
-        for index, chart in enumerate(self.charts):
-            charts.addWidget(chart, index // 2, index % 2)
-        readings = QVBoxLayout()
-        readings.setSpacing(10)
-        readings.addLayout(charts)
-        self.span = label("", "soft")
-        readings.addWidget(self.span)
-        self.body.addLayout(readings)
+        self.charts = [Chart("Players", "blue", "users", whole=True), Chart("Server speed", "green", "zap")]
+        if not self.engine.distant:
+            self.charts += [Chart("Memory", "purple", "memory-stick"), Chart("Processor", "orange", "cpu")]
+        self.grid = QGridLayout()
+        self.grid.setSpacing(12)
+        self._across = 0
+        self.body.addLayout(self.grid)
 
-        plan = Section("Today")
+        self.next = label("", "soft")
+        plan = Card("Today")
         self.timeline = Timeline()
         plan.add(self.timeline)
-        self.next = label("", "soft")
         plan.add(self.next)
         self.add(plan)
-        plan.setVisible(not distant)
+        plan.setVisible(not self.engine.distant)
 
-        talk = Section("Message everyone in the game")
+        self.pair = QHBoxLayout()
+        self.pair.setSpacing(12)
+        here = Card("Playing now", side=button("Copy address", self._copy, "link") if not self.engine.distant else None)
+        self.players = QVBoxLayout()
+        self.players.setSpacing(8)
+        self.players.setContentsMargins(0, 4, 0, 8)
+        here.outer.addLayout(self.players)
+        here.outer.addStretch(1)
         self.words = QLineEdit()
-        self.words.setPlaceholderText("Restarting in ten minutes")
+        self.words.setPlaceholderText("Message everyone in the game")
         self.words.setMaxLength(200)
         self.words.setAccessibleName("Message to players")
         self.words.returnPressed.connect(self._say)
         self.send = button("Send", self._say)
         self.save = button("Save world", self._save)
-        talk.add_row(self.words, self.send, self.save)
-        self.add(talk)
-
-        recent = Section("Recent events")
+        here.add_row(self.words, self.send, self.save)
+        recent = Card(
+            "Recent events",
+            side=None if window.engine.distant else button("Console", lambda: window.open("console"), "link"),
+        )
         self.events = QVBoxLayout()
-        self.events.setSpacing(8)
+        self.events.setSpacing(9)
+        self.events.setContentsMargins(0, 4, 0, 0)
         recent.outer.addLayout(self.events)
-        self.add(recent)
+        recent.outer.addStretch(1)
+        self.pair.addWidget(here, 1)
+        self.pair.addWidget(recent, 1)
+        self.body.addLayout(self.pair)
         self.finish()
         self._drawn: list[Event] | None = None
+        self._here: list[tuple[str, str, int]] | None = None
+        self._arrange(4)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._arrange(4 if event.size().width() >= 740 else 2)
+
+    def _arrange(self, across: int) -> None:
+        """Four small cards beside each other, or two on a narrow window."""
+        if across == self._across:
+            return
+        self._across = across
+        for index, chart in enumerate(self.charts):
+            self.grid.addWidget(chart, index // across, index % across)
+        for column in range(4):
+            self.grid.setColumnStretch(column, 1 if column < min(across, len(self.charts)) else 0)
+        way = QHBoxLayout.Direction.LeftToRight if across == 4 else QHBoxLayout.Direction.TopToBottom
+        self.pair.setDirection(way)
 
     def _copy(self) -> None:
         address = addresses.home() or "127.0.0.1"
@@ -196,9 +248,7 @@ class Dashboard(Page):
         engine, now = self.engine, self.window_.latest
         self._show_banner()
         live = now.metrics
-        gap = "-"
-        self.day.setText(f"World day {live.days:,}" if live else "")
-        self.day.setVisible(bool(live))
+        gap = "None"
         ready = now.link is Link.READY
         for item in (self.words, self.send, self.save):
             item.setEnabled(ready)
@@ -211,8 +261,6 @@ class Dashboard(Page):
         )
 
         samples = engine.metrics.samples()
-        self.span.setText(f"From {text.when(samples[0].at, inside=True)} until now." if len(samples) > 1 else "")
-        self.span.setVisible(len(samples) > 1)
         most = live.max_players if live else 32
         self.charts[0].show_values(
             [(s.at, s.players) for s in samples],
@@ -232,6 +280,7 @@ class Dashboard(Page):
             self.charts[3].show_values(
                 [(s.at, s.cpu) for s in samples], f"{now.cpu:.0f}%" if now.running else gap, busiest, lambda v: f"{v:.0f}%"
             )
+        self._show_players()
         self._show_events()
 
     def _no_plans(self) -> str:
@@ -240,23 +289,42 @@ class Dashboard(Page):
             return "Backups and restarts are planned once the server is running."
         return "No backups or restarts are planned. Turn them on under Automation."
 
+    def _show_players(self) -> None:
+        """Up to six names. The Players page has the rest."""
+        players = self.window_.latest.players or ()
+        here = [(player.user_id, player.name, player.level) for player in players]
+        if here == self._here:
+            return
+        self._here = here
+        clear(self.players)
+        if not players:
+            running = self.window_.latest.running
+            words = "Nobody is playing right now." if running else "Players show up here while the server runs."
+            self.players.addWidget(label(words, "soft"))
+        for player in players[:6]:
+            line = row(
+                Face(player), label(player.name, "name"), label(f"Level {player.level}", "soft", wrap=False), spacing=10
+            )
+            line.setStretch(1, 1)
+            self.players.addLayout(line)
+        if len(players) > 6:
+            more = button(f"Show all {len(players)}", lambda: self.window_.open("players"), "link")
+            self.players.addLayout(row(more, 1))
+
     def _show_events(self) -> None:
-        recent = list(reversed(self.engine.history.recent(12)))
+        recent = list(reversed(self.engine.history.recent(7)))
         if recent == self._drawn:
             return
         self._drawn = recent
-        from ..widgets import clear, row
-
         clear(self.events)
         if not recent:
             self.events.addWidget(label("Nothing has happened yet.", "soft"))
         for event in recent:
-            at = label(text.when(event.at), "soft", wrap=False)
-            at.setFixedWidth(158)
             words = label(f"{event.title}. {event.detail}" if event.detail else event.title)
-            set_role(words, SHADE.get(event.level, "") if event.level != Level.GOOD else "")
-            line = row(at, words, spacing=12)
-            line.setStretch(1, 1)
+            set_role(words, SHADE.get(event.level, ""))
+            at = label(text.when(event.at), "soft", wrap=False)
+            line = row(words, at, spacing=12)
+            line.setStretch(0, 1)
             line.setAlignment(at, Qt.AlignmentFlag.AlignTop)
             self.events.addLayout(line)
 

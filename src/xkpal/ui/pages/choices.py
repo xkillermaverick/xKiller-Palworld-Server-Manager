@@ -7,15 +7,17 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QColor, QDesktopServices
+from PySide6.QtCore import QRectF, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QPainter
 from PySide6.QtWidgets import QColorDialog, QFileDialog
 
 from ...core import autostart, report
 from ...core.layout import SYSTEM
 from ...core.paths import AppPaths, clean_profile, is_frozen, profiles
+from .. import sky, theme
 from ..forms import FeatureForm, Form
-from ..widgets import Ask, Group, Line, Page, Section, Switch, button, label
+from ..looks import OWN, Gallery, Swatches, paint_scene, paint_theme
+from ..widgets import Ask, Card, Group, Line, Page, Switch, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -28,19 +30,34 @@ class Choices(Page):
         options = self.engine.settings.interface
 
         look = Form(self.bridge, "Appearance")
-        look.choice(
-            "Theme",
-            "",
-            options,
-            "theme",
-            (("dark", "Dark"), ("light", "Light"), ("system", f"Same as {SYSTEM}")),
-            lambda _: window.use_theme(),
+        themes = [
+            ("light", "Light", paint_theme),
+            ("dark", "Dark", paint_theme),
+            ("system", f"Same as {SYSTEM}", paint_theme),
+        ]
+        look.add(Line("Theme", "", Gallery("Theme", themes, options.theme, self._theme), stacked=True))
+        self.colors = Swatches(options.accent, self._accent)
+        look.add(Line("Accent color", "Used for what is chosen and for the main button.", self.colors, stacked=True))
+        scenes = [(key, name, paint_scene) for key, (name, _, _) in sky.LANDSCAPES.items()]
+        self.scenes = Gallery(
+            "Landscape", [*scenes, ("own", "Your picture", self._paint_own)], options.landscape, self._scene
         )
-        accents = [("ice", "Ice blue"), ("blue", "Blue"), ("green", "Green")]
-        if options.accent.startswith("#"):
-            accents.append((options.accent, "Your own"))
-        self.accent = look.choice("Accent color", "", options, "accent", accents, lambda _: window.use_theme())
-        look.add_row(button("Choose your own color", self._color), 1)
+        look.add(
+            Line(
+                "Landscape",
+                "The view behind the server's name. The sky always shows how the server is doing.",
+                self.scenes,
+                stacked=True,
+            )
+        )
+        look.choice(
+            "Touch controls",
+            "Larger buttons and rows. Automatic follows what you use, also when you control this computer from a phone.",
+            options,
+            "touch",
+            [("auto", "Automatic"), ("on", "Always"), ("off", "Never")],
+            lambda _: self.window_.use_theme(),
+        )
         look.number("Size", "Makes everything smaller or larger the next time the app opens.", options, "scale", "%")
         self.add(look)
 
@@ -71,7 +88,7 @@ class Choices(Page):
         others.add_row(button("Add a server", self._add), 1, joined=False)
         self.add(others)
 
-        care = Section("Help", "The report leaves out passwords, addresses and player IDs, so it is safe to share.")
+        care = Card("Help", "The report leaves out passwords, addresses and player IDs, so it is safe to share.")
         care.add_row(
             button("Save a problem report", self._report),
             button(
@@ -82,24 +99,48 @@ class Choices(Page):
         self.add(care)
         self.finish()
 
-    def _color(self) -> None:
-        start = self.engine.settings.interface.accent
-        picked = QColorDialog.getColor(
-            QColor(start) if start.startswith("#") else QColor("#BFE6FA"), self.window_, "Accent color"
-        )
-        if not picked.isValid():
-            return
-        index = self.accent.findText("Your own")
-        if index < 0:
-            self.accent.addItem("Your own", picked.name())
-            index = self.accent.count() - 1
-        self.accent.setItemData(index, picked.name())
-        if self.accent.currentIndex() == index:
-            self.engine.settings.interface.accent = picked.name()
-            self.bridge.save_soon()
-            self.window_.use_theme()
+    def _keep(self, name: str, value: str) -> None:
+        setattr(self.engine.settings.interface, name, value)
+        self.bridge.save_soon()
+        self.window_.use_theme()
+
+    def _theme(self, value: str) -> None:
+        self._keep("theme", value)
+
+    def _accent(self, value: str) -> None:
+        if value == OWN:
+            start = self.engine.settings.interface.accent
+            picked = QColorDialog.getColor(
+                QColor(start if start.startswith("#") else "#0071E3"), self.window_, "Accent color"
+            )
+            if not picked.isValid():
+                self.colors.choose(start)
+                return
+            value = picked.name()
+        self.colors.choose(value)
+        self._keep("accent", value)
+
+    def _scene(self, value: str) -> None:
+        options = self.engine.settings.interface
+        if value == "own":
+            path, _ = QFileDialog.getOpenFileName(
+                self.window_, "Choose a picture", "", "Pictures (*.png *.jpg *.jpeg *.webp)"
+            )
+            if path:
+                options.picture = path
+            elif not options.picture:
+                self.scenes.choose(options.landscape)
+                return
+        self._keep("landscape", value)
+
+    def _paint_own(self, painter: QPainter, box: QRectF, _key: str) -> None:
+        path = self.engine.settings.interface.picture
+        if path:
+            size = int(box.width()), int(box.height())
+            painter.drawPixmap(box.topLeft(), sky.picture("day", *size, 0, 2.0, "own", path))
         else:
-            self.accent.setCurrentIndex(index)
+            painter.fillRect(box, theme.color("raised"))
+            theme.draw_tile(painter, QRectF(box.center().x() - 15, box.center().y() - 15, 30, 30), "image", "blue")
 
     def _startup(self, on: bool) -> None:
         if self.bridge.attempt(lambda: autostart.set_on(on, self.engine.paths.profile)):

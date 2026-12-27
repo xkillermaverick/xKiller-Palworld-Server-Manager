@@ -11,7 +11,7 @@ from ...core import migrate
 from ...core.features import BY_ID
 from ...core.layout import CAN_HOST, ServerLayout, find_installed_servers
 from ...core.paths import program_folder
-from ..widgets import Banner, Group, Page, Section, button, label
+from ..widgets import Banner, Card, Group, Page, Section, button, label
 from .distant import CONNECT_HELP, Connect
 
 if TYPE_CHECKING:
@@ -46,7 +46,7 @@ class Setup(Page):
         self.finish()
 
     def _add_local(self) -> None:
-        extras = Section("Turn on while you are here", "Both can be changed later under Automation.")
+        extras = Card("Turn on while you are here", "Both can be changed later under Automation.")
         self.extras: dict[str, QCheckBox] = {}
         for feature_id in ("backups", "crash_restart"):
             feature = BY_ID[feature_id]
@@ -59,7 +59,7 @@ class Setup(Page):
         self.places = self.found.add(label("Looking for servers.", "soft"))
         self.add(self.found)
 
-        fresh = Section(
+        fresh = Card(
             "Install a new server",
             "Needs about 5 GB. The app downloads Valve's SteamCMD and then the free Palworld server. No Steam account is needed.",
         )

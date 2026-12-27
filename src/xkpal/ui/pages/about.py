@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QPlainTextEdit
 from ... import APP_NAME, HOMEPAGE, __version__
 from ...core import text
 from ...core.paths import asset
-from ..widgets import Ask, Page, Section, button, label, row
+from ..widgets import EDGE, Ask, Card, Group, Page, Section, button, label, row
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -82,7 +82,7 @@ PARTS = (
     ("psutil", "BSD-3-Clause", "https://github.com/giampaolo/psutil"),
     ("discord.py", "MIT", "https://github.com/Rapptz/discord.py"),
     ("keyring", "MIT", "https://github.com/jaraco/keyring"),
-    ("Barlow by Jeremy Tribby", "OFL-1.1", "https://github.com/jpt/barlow"),
+    ("Inter by Rasmus Andersson", "OFL-1.1", "https://github.com/rsms/inter"),
     ("Lucide icons", "ISC", "https://github.com/lucide-icons/lucide"),
 )
 
@@ -113,11 +113,12 @@ class About(Page):
             button("Report a bug", lambda: go(f"{HOMEPAGE}/issues")),
             1,
         )
-        line = row(crest, app, spacing=24)
+        top = Card()
+        line = top.add_row(crest, app, spacing=24)
         line.setStretch(1, 1)
-        self.body.addLayout(line)
+        self.add(top)
 
-        first = Section("Where it started")
+        first = Card("Where it started")
         first.add(
             label(
                 "Andrew Rutherford (Andrew1175) made the original Palworld Dedicated Server Manager. This project exists because of "
@@ -132,22 +133,22 @@ class About(Page):
         )
         self.add(first)
 
-        mine = Section("Support this version")
+        mine = Card("Support this version")
         mine.add_row(button("Buy xKillerMaverick a coffee", lambda: go("https://www.buymeacoffee.com/xkillermaverick")), 1)
         self.add(mine)
 
-        ideas = Section(
+        ideas = Group(
             "The community",
             "These projects showed what server owners need. Their ideas helped. None of their code is used here.",
         )
         for name, license, address, idea in PROJECTS:
             ideas.add(self._credit(name, f"{idea[0].upper()}{idea[1:]}. {license}.", address))
         self.add(ideas)
-        tools = Section("Tools this app can install for you")
+        tools = Group("Tools this app can install for you")
         for name, license, address in TOOLS:
             tools.add(self._credit(name, license, address))
         self.add(tools)
-        parts = Section("Built with")
+        parts = Group("Built with")
         for name, license, address in PARTS:
             parts.add(self._credit(name, license, address))
         self.add(parts)
@@ -172,9 +173,9 @@ class About(Page):
 
         holder = QWidget()
         link = button(name, lambda: go(address), "link")
-        line = row(link, label(text, "soft"), spacing=14)
-        line.setContentsMargins(0, 0, 0, 0)
-        line.setStretch(1, 1)
+        line = row(link, 1, label(text, "soft", wrap=False), spacing=14)
+        # The link has its own space around the words, so they start where other rows do.
+        line.setContentsMargins(EDGE[0] - 11, 5, EDGE[2], 5)
         holder.setLayout(line)
         return holder
 

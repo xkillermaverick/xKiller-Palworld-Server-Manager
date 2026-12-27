@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QFileDialog
 
 from ...core import addons, backup, saves, text
 from ..forms import Form
-from ..widgets import Ask, Page, Picked, Section, Table, button, label
+from ..widgets import Ask, Card, Page, Picked, Section, Table, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -101,7 +101,7 @@ class Backups(Page):
         self.worlds.picked.connect(self._picked)
         self.add(worlds)
 
-        edit = Section(
+        edit = Card(
             "Edit a saved world",
             "PalworldSaveTools can change players, Pals, guilds and bases. The app stops the server, makes a backup, "
             "and keeps the server off until you close the editor.",
