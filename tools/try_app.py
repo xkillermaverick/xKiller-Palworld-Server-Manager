@@ -68,7 +68,11 @@ def main() -> None:
         os.environ["XKPAL_DATA"] = str(pthWork / "data")
         expect(paths.is_finished(), "this is a finished program")
         expect(paths.starter().is_file(), "the program people open is there")
-        bundle.prepare(Task("Packages"))
+        try:
+            bundle.prepare(Task("Packages"))
+        except DownloadError:
+            print(start.read(start.home() / "test.log")[-6000:])
+            raise
         expect(start.usable(start.read_choice(start.USE)) == Choice("", "parts-a"), "newer packages are ready to be used")
         strOwn = ".".join(map(str, start.version_in(start.own_app())))
         expect(f"{paths.FOLDER_NAME} {strOwn}" in open_app(pthWork / "one"), "it opens with the newer packages")

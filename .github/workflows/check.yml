@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A newer push makes the older checks pointless.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     strategy:
