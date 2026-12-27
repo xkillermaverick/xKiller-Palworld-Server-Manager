@@ -29,6 +29,7 @@ class Website:
         """Waits for the first turn."""
         self._objEngine = objEngine
         self._dblNext = 0.0
+        self._blnActive = account.activated(objEngine)
         self.apply()
 
     @property
@@ -47,7 +48,10 @@ class Website:
             self._dblNext = 0.0
 
     def tick(self, dblNow: float) -> None:
-        """Asks when it is time for it."""
+        """Asks when it is time for it, and notices when a license runs out or counts again."""
+        if (blnActive := account.activated(self._objEngine)) != self._blnActive:
+            self._blnActive = blnActive
+            self._objEngine.save_settings()
         if dblNow < self._dblNext or self.offline or not (self._wants_settings or account.needs_website(self._objEngine)):
             return
         self._dblNext = dblNow + DAY

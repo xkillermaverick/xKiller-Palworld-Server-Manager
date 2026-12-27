@@ -26,7 +26,7 @@ The website's own two files are the agreement: `SIGNIN_PAIRCODES_KEYS.md` for si
 
 - A license for good is asked about only together with a check for updates. An account that is not activated yet, and a license with a limit, are asked about once a day.
 - Offline mode closes the website for every part of the app. Updates then come from GitHub.
-- The names of the switches are `discord.status`, `discord.commands` and `discord.alerts`. They never change.
+- The switches for apps that are not activated cover every optional part, not only Discord: `discord.status`, `discord.commands`, `discord.alerts` and `part.` with the name of each feature, such as `part.backups`. The full list is in `palworld-manager.json`. All of them start as on, so today nothing is limited. The names never change. Starting, stopping, world settings, backups by hand and app updates have no switch.
 - The app ignores `sign` for now and checks `sha256` instead.
 - The website has to offer version 2.0.0 or later, or the app sees nothing new.
 - Each extra server runs as its own window and signs in by itself.

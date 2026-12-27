@@ -152,7 +152,7 @@ class Mods(Page):
         for wgtTool in self.lstTools:
             wgtTool.refresh(blnIdle)
         objLayout = self.objEngine.objLayout
-        if not self.objEngine.settings.dicFeatures.get("mods") or objLayout is None:
+        if not self.objEngine.objFeatures.is_on("mods") or objLayout is None:
             return
         self._picked()
         tupState = (objLayout, blnIdle)

@@ -1,7 +1,8 @@
 """Whether this app is activated: by signing in, by a pair code, or by a product key.
 
-Everything that happens on this computer works without any of them. Activating only matters for remote control and for
-the few things the website lists in its switches. Nothing here is a lock, and nothing is hidden: the code is open.
+Today it limits nothing: everything on this computer works without any of them. The website has a switch for each
+optional part, with which its owner can keep all, some or none of them for activated apps, and every switch starts as
+on. Nothing here is a lock, and nothing is hidden: the code is open.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from . import remote, vault
 from .events import Kind, Level
+from .features import FEATURES
 from .layout import MAC, SYSTEM, WINDOWS
 from .remote import PairCode, Pass, RemoteError, Standing
 from .settings import StandingSettings
@@ -32,6 +34,7 @@ FREE = {
     "discord.status": "Server status in Discord",
     "discord.commands": "Commands in Discord",
     "discord.alerts": "Alerts in Discord",
+    **{objFeature.strSwitch: objFeature.strTitle for objFeature in FEATURES if objFeature.strId != "app_updates"},
 }
 SIGNED_OUT = "You were signed out on the website."
 NOT_FREE = "This needs an activated app. Sign in or enter a product key under Remote control."

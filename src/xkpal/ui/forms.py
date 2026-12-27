@@ -268,6 +268,7 @@ class FeatureForm(Fold):
         self, objBridge: Bridge, strFeatureId: str, fncAfter: Callable[[bool], None] | None = None, strTitle: str = ""
     ) -> None:
         """Starts the group for one feature, with the words from the list of features."""
+        from ..core import account
         from ..core.features import BY_ID
 
         objFeature = BY_ID[strFeatureId]
@@ -282,6 +283,8 @@ class FeatureForm(Fold):
         super().__init__(
             objBridge, strTitle or objFeature.strTitle, objFeature.strHelp, bool(dicFeatures.get(strFeatureId)), flip
         )
+        if not account.works(objBridge.objEngine, objFeature.strSwitch):
+            self.pnlInside.add(label(account.NOT_FREE, "warn"))
 
 
 class Steps(Group):

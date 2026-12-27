@@ -51,7 +51,7 @@ Every job works on a copy and makes a backup first.
 - [ ] Give players items, Pals or experience from the Players page, with a searchable list of names. Palworld has no command for this, so it needs PalDefender, which runs on Windows and Linux servers.
 - [ ] The app's own command module: approved players type `!restart 5`, `!backup` or `!save` in the game's chat. It reads the server's own log, so it needs no mod and works on every system. Each person has their own permissions.
 - [ ] A switch in the app for each of the seven orders, so the website can never do more than you allow on this computer, and the event log says who asked.
-- [x] Switches on the website for the Discord features until the app is activated. They never cover anything else.
+- [x] A switch on the website for every optional feature, for apps that are not activated. All start as on, so nothing is limited.
 
 ## 6. Notifications, crashes and protection
 

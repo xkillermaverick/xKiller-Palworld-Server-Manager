@@ -66,6 +66,11 @@ class Feature:
     # Needs the server's files or its process, so it cannot work on a server somewhere else.
     blnHere: bool = False
 
+    @property
+    def strSwitch(self) -> str:
+        """The name of this feature in the website's switches. It never changes."""
+        return f"part.{self.strId}"
+
 
 FEATURES: tuple[Feature, ...] = (
     Feature(
@@ -170,18 +175,25 @@ class FeatureHost:
         self._objEngine = objEngine
         self._dicRunning: dict[str, Runtime] = {}
 
+    def is_on(self, strFeatureId: str) -> bool:
+        """Says if the user wants a feature and may use it now. By default nobody is limited, activated or not."""
+        from . import account
+
+        objEngine = self._objEngine
+        blnWanted = bool(objEngine.settings.dicFeatures.get(strFeatureId))
+        return blnWanted and account.works(objEngine, BY_ID[strFeatureId].strSwitch)
+
     def get(self, strFeatureId: str) -> Any | None:
         """A running feature, or None when it is off."""
         return self._dicRunning.get(strFeatureId)
 
     def sync(self) -> None:
         """Start what is on, stop what is off, and tell the rest that settings changed."""
-        dicWanted = self._objEngine.settings.dicFeatures
         for objFeature in FEATURES:
             if not objFeature.strModule:
                 continue
             objRunning = self._dicRunning.get(objFeature.strId)
-            blnOn = bool(dicWanted.get(objFeature.strId)) and not (objFeature.blnHere and self._objEngine.distant)
+            blnOn = self.is_on(objFeature.strId) and not (objFeature.blnHere and self._objEngine.distant)
             if blnOn and objRunning is None:
                 self._start(objFeature)
             elif not blnOn and objRunning is not None:

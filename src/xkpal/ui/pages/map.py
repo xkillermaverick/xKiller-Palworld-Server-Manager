@@ -255,7 +255,7 @@ class Map(Page):
         """Asks the server where everyone is."""
         if (
             self._blnAsking
-            or not self.objEngine.settings.dicFeatures.get("world_map")
+            or not self.objEngine.objFeatures.is_on("world_map")
             or self.frmWindow.objLatest.enmLink is not Link.READY
         ):
             return

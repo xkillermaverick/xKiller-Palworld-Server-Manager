@@ -138,8 +138,9 @@ class Server(Page):
         self.wgtCommand.setVisible(not blnKept)
         self.btnCopy.setVisible(not blnKept)
         if self.objEngine.objProcess is not None and not blnKept:
-            dicFeatures = self.objEngine.settings.dicFeatures
-            lstCommand = self.objEngine.objProcess.command(objLaunch, blnMapData=bool(dicFeatures.get("world_map")))
+            lstCommand = self.objEngine.objProcess.command(
+                objLaunch, blnMapData=self.objEngine.objFeatures.is_on("world_map")
+            )
             self.lblCommand.setText(subprocess.list2cmdline(lstCommand))
         if objLaunch.intPort != self._intAskedPort:
             self._intAskedPort = objLaunch.intPort

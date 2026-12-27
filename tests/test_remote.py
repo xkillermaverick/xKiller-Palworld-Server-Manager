@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 import urllib.error
@@ -326,6 +327,29 @@ def test_switches_count_until_activated(bench: Bench, site: Site) -> None:
     assert bench.objEngine.settings.objRemote.dicFree == {"discord.commands": False, "discord.status": True}
     account.use_key(bench.objEngine, KEY)
     assert account.works(bench.objEngine, "discord.commands")
+
+
+def test_the_owner_can_limit_any_part_or_none(bench: Bench, site: Site) -> None:
+    objFeatures = bench.objEngine.objFeatures
+    bench.enable("player_log", "world_map", "app_updates")
+    until(lambda: objFeatures.get("player_log") is not None and site.named("settings"))
+    # Nothing is limited as long as the owner limits nothing, activated or not.
+    assert all(account.works(bench.objEngine, strName) for strName in account.FREE)
+    assert "part.app_updates" not in account.FREE
+    assert all(
+        re.fullmatch(r"[a-z0-9._-]{2,41}", strName) and len(strTitle) <= 80 for strName, strTitle in account.FREE.items()
+    )
+    site.dicSettings["free"] = dict.fromkeys(account.FREE, False)
+    bench.objEngine.objWebsite._dblNext = 0.0
+    until(lambda: objFeatures.get("player_log") is None)
+    assert not objFeatures.is_on("world_map") and objFeatures.get("app_updates") is not None
+    # Everything comes back by itself, because the user's own choice was never touched.
+    site.dicKey["offline_days"] = 30
+    account.use_key(bench.objEngine, KEY)
+    until(lambda: objFeatures.get("player_log") is not None)
+    bench.objEngine.settings.objRemote.objKey.dblAnswered -= 31 * DAY
+    bench.objEngine.objWebsite._dblNext = time.time() + DAY
+    until(lambda: objFeatures.get("player_log") is None)
 
 
 def test_nothing_is_asked_when_nothing_of_the_website_is_used(bench: Bench, site: Site) -> None:

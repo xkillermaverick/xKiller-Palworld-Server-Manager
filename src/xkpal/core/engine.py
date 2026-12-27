@@ -796,7 +796,7 @@ class Engine:
     def restart_server(self, intSeconds: int = 0, *, strReason: str = "", blnBackUp: bool | None = None) -> Task:
         """Stops and starts the server, with a backup in between if the user wants one."""
         if blnBackUp is None:
-            blnBackUp = bool(self.settings.dicFeatures.get("backups")) and self.settings.objBackup.blnBeforeRestart
+            blnBackUp = self.objFeatures.is_on("backups") and self.settings.objBackup.blnBeforeRestart
 
         def work(objTask: Task) -> None:
             """The job itself."""
@@ -1182,7 +1182,7 @@ class Engine:
         objTask.update("Starting", blnCanCancel=False)
         objProcess.start(
             self.settings.objServer.objLaunch,
-            blnMapData=bool(self.settings.dicFeatures.get("world_map")),
+            blnMapData=self.objFeatures.is_on("world_map"),
             dicEnvironment=self.objGuard.environment() if self.objGuard else None,
         )
         dblEnd, dblSeen = time.monotonic() + objProcess.dblPatience, 0.0
