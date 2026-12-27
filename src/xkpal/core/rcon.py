@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import socket
 import struct
 
@@ -42,8 +43,19 @@ def _read(sckLink: socket.socket) -> tuple[int, int, str]:
     return intNumber, intKind, bytBody[8:].rstrip(b"\0").decode("utf-8", errors="replace")
 
 
-def run(intPort: int, strPassword: str, strCommand: str, *, dblTimeout: float = 8.0) -> str:
-    """Returns what the server answered. Some commands answer nothing."""
+def _plain(strAnswer: str) -> str:
+    """Turns a base64 answer back into text. One that is text already is left alone."""
+    try:
+        return base64.b64decode(strAnswer.strip(), validate=True).decode("utf-8")
+    except ValueError:
+        return strAnswer
+
+
+def run(intPort: int, strPassword: str, strCommand: str, *, dblTimeout: float = 8.0, blnBase64: bool = False) -> str:
+    """Returns what the server answered. Some commands answer nothing.
+
+    PalDefender can send commands and answers as base64, so that every letter survives the trip.
+    """
     strCommand = " ".join(strCommand.split())
     if not strCommand:
         raise RconError("Type a command first.")
@@ -55,6 +67,8 @@ def run(intPort: int, strPassword: str, strCommand: str, *, dblTimeout: float = 
                 intNumber, intKind, _ = _read(sckLink)
             if intNumber == -1:
                 raise RconError("The server did not accept the admin password.")
+            if blnBase64:
+                strCommand = base64.b64encode(strCommand.encode("utf-8")).decode("ascii")
             sckLink.sendall(_pack(2, COMMAND, strCommand))
             strAnswer = ""
             try:
@@ -65,7 +79,7 @@ def run(intPort: int, strPassword: str, strCommand: str, *, dblTimeout: float = 
                     strAnswer += strPart
             except TimeoutError:
                 pass
-            return strAnswer.strip()
+            return (_plain(strAnswer) if blnBase64 else strAnswer).strip()
     except ConnectionError as excError:
         raise RconError(
             "The console connection is closed. Turn on RCON in World settings, then restart the server."

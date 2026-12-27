@@ -8,18 +8,19 @@ import re
 import socket
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
 from . import backup, doctor, rcon, saves, text
-from .addons import SAVE_TOOLS, Addon, Addons
+from .addons import PALDEFENDER, SAVE_TOOLS, Addon, Addons
 from .backup import Backup, BackupError
 from .download import DownloadError
 from .events import Event, EventBus, History, Kind, Level
 from .features import FeatureHost
+from .guard import Guard, GuardError
 from .ini import IniError
 from .layout import CAN_HOST, WINDOWS, ServerLayout
 from .metrics import MetricHistory
@@ -162,8 +163,9 @@ class Engine:
             self.objProcess: ServerProcess | None = ServerProcess(self.objLayout, self.objPaths.logs)
             self.objWorld: WorldConfig | None = WorldConfig(self.objLayout, self.objPaths.pthRoot / "waiting-settings.json")
             self.objTuning: EngineConfig | None = EngineConfig(self.objLayout, self.objPaths.pthRoot / "waiting-engine.json")
+            self.objGuard: Guard | None = Guard(self.objLayout, self.objPaths.pthRoot / "waiting-paldefender.json")
         else:
-            self.objLayout = self.objProcess = self.objWorld = self.objTuning = None
+            self.objLayout = self.objProcess = self.objWorld = self.objTuning = self.objGuard = None
 
     @property
     def distant(self) -> bool:
@@ -409,9 +411,9 @@ class Engine:
 
     def _count_waiting(self) -> int:
         """Counts the changes that wait for the server to stop."""
-        if self.objWorld is None or self.objTuning is None:
+        if self.objWorld is None or self.objTuning is None or self.objGuard is None:
             return 0
-        return len(self.objWorld.pending()) + len(self.objTuning.dicWaiting)
+        return len(self.objWorld.pending()) + len(self.objTuning.dicWaiting) + len(self.objGuard.dicWaiting)
 
     def _apply_limits(self) -> None:
         """Applies the chosen cores and priority again every half minute, because the game can reset them."""
@@ -652,20 +654,15 @@ class Engine:
 
         def work(objTask: Task) -> None:
             """The job itself: stop, back up, install, and start again if it was running."""
-            blnWasRunning = self.objProcess is not None and self.objProcess.find() is not None
             strBefore = self.objLayout.installed_build() if self.objLayout else ""
-            if blnWasRunning:
-                self._bring_down(objTask, intSeconds, "Server updating")
-            self._enmTaskState = State.INSTALLING
-            if not blnFresh and self.objLayout is not None and saves.list_worlds(self.objLayout):
-                self._backup_or_warn(objTask, "update")
-            try:
+            with self._pause(objTask, "Server updating", intSeconds, blnStartAnyway=True):
+                self._enmTaskState = State.INSTALLING
+                if not blnFresh and self.objLayout is not None and saves.list_worlds(self.objLayout):
+                    self._backup_or_warn(objTask, "update")
                 with self.lckSteamLock:
                     self.steamcmd.install(pthTarget, objTask, lambda strLine: self.objBus.publish(LogLine(strLine)))
-            finally:
-                if blnWasRunning and not self._objClosing.is_set() and ServerLayout(pthTarget).installed:
-                    self._enmTaskState = State.STARTING
-                    self._bring_up(objTask, "Server started")
+                if self.objLayout is not None and strBefore != self.objLayout.installed_build():
+                    self._renew_guard(objTask)
             if blnFresh:
                 self.settings.objServer.strFolder = str(pthTarget)
                 self.settings.objServer.strAddress = ""
@@ -695,17 +692,13 @@ class Engine:
 
         def work(objTask: Task) -> None:
             """The job itself."""
-            objLayout, objProcess, _ = self._need()
-            blnWasRunning = objProcess.find() is not None
-            if blnWasRunning:
-                self._bring_down(objTask, 0, "Restoring a backup")
-            if saves.list_worlds(objLayout):
-                backup.create(objLayout, self.backup_folder, "restore", objTask)
-            backup.restore(objLayout, objItem.pthLocation, objTask)
-            strWhen = text.when(objItem.dblMadeAt)
-            self.announce_event(Kind.RESTORED, "World restored", f"From the backup made {strWhen}", Level.GOOD)
-            if blnWasRunning:
-                self._bring_up(objTask, "Server started")
+            objLayout = self._need()[0]
+            with self._pause(objTask, "Restoring a backup"):
+                if saves.list_worlds(objLayout):
+                    backup.create(objLayout, self.backup_folder, "restore", objTask)
+                backup.restore(objLayout, objItem.pthLocation, objTask)
+                strWhen = text.when(objItem.dblMadeAt)
+                self.announce_event(Kind.RESTORED, "World restored", f"From the backup made {strWhen}", Level.GOOD)
 
         return self._begin("Restoring the world", State.STOPPING, work)
 
@@ -714,14 +707,10 @@ class Engine:
 
         def work(objTask: Task) -> None:
             """The job itself."""
-            objLayout, objProcess, _ = self._need()
-            blnWasRunning = objProcess.find() is not None
-            if blnWasRunning:
-                self._bring_down(objTask, 0, "Switching worlds")
-            saves.set_active_world(objLayout, strWorldId)
-            self.announce_event(Kind.NOTE, "World switched", f"The server now loads {strWorldId}")
-            if blnWasRunning:
-                self._bring_up(objTask, "Server started")
+            objLayout = self._need()[0]
+            with self._pause(objTask, "Switching worlds"):
+                saves.set_active_world(objLayout, strWorldId)
+                self.announce_event(Kind.NOTE, "World switched", f"The server now loads {strWorldId}")
 
         return self._begin("Switching worlds", State.STOPPING, work)
 
@@ -730,17 +719,13 @@ class Engine:
 
         def work(objTask: Task) -> None:
             """The job itself."""
-            objLayout, objProcess, _ = self._need()
-            blnWasRunning = objProcess.find() is not None
-            if blnWasRunning:
-                self._bring_down(objTask, 0, "Switching worlds")
-            if saves.list_worlds(objLayout):
-                backup.create(objLayout, self.backup_folder, "import", objTask)
-            strWorldId = saves.import_world(objLayout, pthSource, objTask)
-            saves.set_active_world(objLayout, strWorldId)
-            self.announce_event(Kind.NOTE, "World added", "The server now loads it.", Level.GOOD)
-            if blnWasRunning:
-                self._bring_up(objTask, "Server started")
+            objLayout = self._need()[0]
+            with self._pause(objTask, "Switching worlds"):
+                if saves.list_worlds(objLayout):
+                    backup.create(objLayout, self.backup_folder, "import", objTask)
+                strWorldId = saves.import_world(objLayout, pthSource, objTask)
+                saves.set_active_world(objLayout, strWorldId)
+                self.announce_event(Kind.NOTE, "World added", "The server now loads it.", Level.GOOD)
 
         return self._begin("Adding a world", State.STOPPING, work)
 
@@ -749,41 +734,90 @@ class Engine:
 
         def work(objTask: Task) -> None:
             """The job itself."""
-            _, objProcess, _ = self._need()
-            blnWasRunning = objProcess.find() is not None
-            if blnWasRunning:
-                self._bring_down(objTask, 0, "Changing settings")
-            saves.set_options_aside(pthWorld)
-            self.announce_event(Kind.NOTE, "The world's own settings were set aside", "World settings apply to it again.")
-            if blnWasRunning:
-                self._bring_up(objTask, "Server started")
+            with self._pause(objTask, "Changing settings"):
+                saves.set_options_aside(pthWorld)
+                strDetail = "World settings apply to it again."
+                self.announce_event(Kind.NOTE, "The world's own settings were set aside", strDetail)
 
         return self._begin("Setting the world's own settings aside", State.STOPPING, work)
 
     # Community tools
 
     def install_addon(self, objAddon: Addon) -> Task:
-        """Downloads and installs an add-on."""
+        """Downloads and installs an add-on. A running server restarts to load it."""
 
         def work(objTask: Task) -> None:
             """The job itself."""
-            if objAddon is not SAVE_TOOLS and self.objProcess is not None and self.objProcess.find() is not None:
-                raise LaunchError(f"Stop the server before installing {objAddon.strName}.")
-            strVersion = self.objAddons.install(objAddon, self.objLayout, objTask)
-            strDetail = "" if objAddon is SAVE_TOOLS else "It loads the next time the server starts."
-            self.announce_event(Kind.UPDATED, f"{objAddon.strName} {strVersion} installed", strDetail, Level.GOOD)
+            if objAddon is SAVE_TOOLS:
+                strVersion = self.objAddons.install(objAddon, None, objTask)
+            else:
+                self._need()
+                objPause = self._pause(objTask, f"Server restarting for {objAddon.strName}", blnStartAnyway=True)
+                strVersion = self.objAddons.install(objAddon, self.objLayout, objTask, objPause)
+            self.announce_event(Kind.UPDATED, f"{objAddon.strName} {strVersion} installed", "", Level.GOOD)
             self.objBus.publish(SettingsChanged())
 
         return self._begin(f"Installing {objAddon.strName}", None, work)
 
-    def remove_addon(self, objAddon: Addon) -> None:
-        """Takes an add-on out again."""
-        if self.busy:
-            raise Busy("Wait for the current job to finish first.")
-        if objAddon is not SAVE_TOOLS and self.objProcess is not None and self.objProcess.find() is not None:
-            raise LaunchError(f"Stop the server before removing {objAddon.strName}.")
-        self.objAddons.remove(objAddon, self.objLayout)
-        self.announce_event(Kind.NOTE, f"{objAddon.strName} removed", "Its settings and logs were left in place.")
+    def remove_addon(self, objAddon: Addon) -> Task:
+        """Takes an add-on out again. A running server restarts without it."""
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            if objAddon is SAVE_TOOLS:
+                self.objAddons.remove(objAddon, None)
+            else:
+                with self._pause(objTask, f"Server restarting without {objAddon.strName}", blnStartAnyway=True):
+                    self.objAddons.remove(objAddon, self.objLayout)
+            self.announce_event(Kind.NOTE, f"{objAddon.strName} removed", "Its settings and logs were left in place.")
+            self.objBus.publish(SettingsChanged())
+
+        return self._begin(f"Removing {objAddon.strName}", None, work)
+
+    def _renew_guard(self, objTask: Task) -> None:
+        """A new Palworld usually needs a new PalDefender. Without one the server may refuse to start."""
+        if self.objGuard is None or not self.objAddons.version(PALDEFENDER, self.objLayout):
+            return
+        try:
+            strVersion = self.objAddons.install(PALDEFENDER, self.objLayout, objTask)
+            self.announce_event(Kind.UPDATED, f"PalDefender {strVersion} is in place", "It was checked with the server.")
+        except (DownloadError, OSError, ValueError) as excError:
+            self.announce_event(Kind.TASK_FAILED, "PalDefender could not be updated", str(excError), Level.WARNING)
+
+    def change_guard_settings(self, dicChanges: Mapping[str, str]) -> bool:
+        """PalDefender's settings. Returns False when they wait for the next start.
+
+        PalDefender can read its settings again while the server runs. Only when it does not
+        answer are the changes kept aside, because it may write its own file as the server stops.
+        """
+        objProcess = self._need()[1]
+        assert self.objGuard is not None
+        if self._objTask is not None and self._enmTaskState is not None:
+            raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
+        fncReload: Callable[[], object] | None = None
+        if objProcess.find() is not None:
+            fncReload = self._way_to_reload()
+            if fncReload is None:
+                self.objGuard.hold(dicChanges)
+                self._objWake.set()
+                return False
+        self.objGuard.write(dicChanges)
+        if fncReload is not None:
+            fncReload()
+        self._objWake.set()
+        return True
+
+    def _way_to_reload(self) -> Callable[[], object] | None:
+        """How PalDefender can be told to read its settings now: its own line, else the console."""
+        assert self.objGuard is not None
+        with contextlib.suppress(GuardError):
+            objClient = self.objGuard.client()
+            objClient.version()
+            return objClient.reload
+        with contextlib.suppress(RconError):
+            if "paldefender" in self.run_command("version").lower():
+                return lambda: self.run_command("reloadcfg")
+        return None
 
     def edit_world(self, intSeconds: int = 0) -> Task:
         """Open the save editor on a stopped, backed-up world. The server stays off until the editor closes."""
@@ -856,6 +890,25 @@ class Engine:
 
     # Steps shared by the jobs
 
+    @contextlib.contextmanager
+    def _pause(self, objTask: Task, strMessage: str, intSeconds: int = 0, *, blnStartAnyway: bool = False) -> Iterator[None]:
+        """Stops the server for a piece of work and starts it again after, if it was running.
+
+        When the work fails the server stays off, because its world may be half done. Work that
+        does not touch the world says blnStartAnyway, so that players can always come back.
+        """
+        blnWasRunning = self.objProcess is not None and self.objProcess.find() is not None
+        if blnWasRunning:
+            self._bring_down(objTask, intSeconds, strMessage)
+        blnDone = False
+        try:
+            yield
+            blnDone = True
+        finally:
+            blnUsable = self.objLayout is not None and self.objLayout.installed and not self._objClosing.is_set()
+            if blnWasRunning and blnUsable and (blnDone or blnStartAnyway):
+                self._bring_up(objTask, "Server started")
+
     def _port_free(self, intPort: int, objKind: socket.SocketKind) -> bool:
         """Says if a port is free on this computer."""
         with socket.socket(socket.AF_INET, objKind) as sckProbe:
@@ -884,7 +937,11 @@ class Engine:
         else:
             raise LaunchError(f"Port {intPort} is already in use by another program.")
         objTask.update("Starting", blnCanCancel=False)
-        objProcess.start(self.settings.objServer.objLaunch, blnMapData=bool(self.settings.dicFeatures.get("world_map")))
+        objProcess.start(
+            self.settings.objServer.objLaunch,
+            blnMapData=bool(self.settings.dicFeatures.get("world_map")),
+            dicEnvironment=self.objGuard.environment() if self.objGuard else None,
+        )
         for _ in range(20):
             objTask.sleep(0.25)
             if objProcess.find() is None and objProcess.exit_code() is not None:
@@ -906,8 +963,9 @@ class Engine:
             self.announce_event(Kind.NOTE, "The world settings file was repaired", strDetail, Level.GOOD)
         elif not objWorld.apply_waiting() and not objWorld.objLayout.world_settings.is_file():
             objWorld.write({})
-        if self.objTuning is not None:
-            self.objTuning.apply_waiting()
+        for objOther in (self.objTuning, self.objGuard):
+            if objOther is not None:
+                objOther.apply_waiting()
 
     def _bring_down(self, objTask: Task, intSeconds: int, strMessage: str) -> None:
         """Saves the world and stops the server, by force only if it does not answer."""
@@ -969,9 +1027,9 @@ class Engine:
     def _after_down(self, objWorld: WorldConfig) -> None:
         """Writes the changes that were waiting for the server to stop."""
         self._blnWasRunning = False
-        objWorld.apply_waiting()
-        if self.objTuning is not None:
-            self.objTuning.apply_waiting()
+        for objWaiting in (objWorld, self.objTuning, self.objGuard):
+            if objWaiting is not None:
+                objWaiting.apply_waiting()
         self.objSpeeds.keep()
 
     def _count_down(self, objTask: Task, objClient: RestClient, intSeconds: int, strMessage: str) -> None:
@@ -1053,7 +1111,12 @@ class Engine:
         dicValues = objWorld.raw(blnIncludeWaiting=False)
         if dicValues.get("RCONEnabled", "").strip().lower() != "true":
             raise RconError("Typed commands need RCON. Turn it on in World settings, then restart the server.")
-        return rcon.run(int(float(dicValues.get("RCONPort", "25575"))), objWorld.connection().strPassword, strCommand)
+        return rcon.run(
+            int(float(dicValues.get("RCONPort", "25575"))),
+            objWorld.connection().strPassword,
+            strCommand,
+            blnBase64=self.objGuard is not None and self.objGuard.installed and self.objGuard.value("RCONbase64"),
+        )
 
     def unban(self, strUserId: str) -> None:
         """Removes a ban."""

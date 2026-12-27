@@ -75,9 +75,7 @@ class Tool(QWidget):
             "Remove",
             blnDanger=True,
         ):
-            self.frmPage.objBridge.run(
-                lambda: self.frmPage.objEngine.remove_addon(self.objAddon), lambda _: self.frmPage.again()
-            )
+            self.frmPage.objBridge.attempt(lambda: self.frmPage.objEngine.remove_addon(self.objAddon))
 
 
 class Mods(Page):

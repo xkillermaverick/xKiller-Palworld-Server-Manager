@@ -101,7 +101,7 @@ def test_addons_install_update_and_leave_nothing(
 ) -> None:
     objRelease = addons.AddonRelease("1.0", "https://example.invalid", 1, "0" * 64)
     pthArchive = zipped(tmp_path / "u.zip", {"ue4ss/UE4SS.dll": "new", "ue4ss/Mods/mods.txt": "default", "dwmapi.dll": "x"})
-    monkeypatch.setattr(addons, "latest", lambda _: objRelease)
+    monkeypatch.setattr(addons, "latest", lambda *_: objRelease)
     monkeypatch.setattr(addons, "download", lambda *_, **__: pthArchive)
     objKept = addons.Addons(tmp_path / "addons.json", tmp_path / "tools")
     objTask = Task("Testing", lambda _: None)
@@ -141,13 +141,15 @@ def test_only_checked_downloads_from_the_right_place(
         return lambda *_, **__: {"tag_name": "v1.2", "assets": [dicAsset]}
 
     monkeypatch.setattr(addons, "fetch_json", answer(strGood, "sha256:" + "a" * 64))
-    assert addons.latest(addon).strVersion == "1.2"
+    assert addons.latest(addon, True).strVersion == "1.2"
     monkeypatch.setattr(addons, "fetch_json", answer(strGood, ""))
     with pytest.raises(addons.DownloadError, match="checksum"):
-        addons.latest(addon)
+        addons.latest(addon, True)
     monkeypatch.setattr(addons, "fetch_json", answer(f"https://example.com/{name}", "sha256:" + "a" * 64))
     with pytest.raises(addons.DownloadError, match="no Windows download"):
-        addons.latest(addon)
+        addons.latest(addon, True)
+    with pytest.raises(addons.DownloadError, match="no Linux download"):
+        addons.latest(addon, False)
 
 
 def test_catalog_values_survive_a_round_trip() -> None:

@@ -8,6 +8,7 @@ the server's own file but Pocketpair does not explain it, and the app says so.
 from __future__ import annotations
 
 import contextlib
+import json
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -27,6 +28,9 @@ class Type(StrEnum):
     CHOICE = "choice"
     PLATFORMS = "platforms"
     LIST = "list"
+    # Free text and lists of free text. Both are kept as JSON, so any character is safe in them.
+    WORDS = "words"
+    LINES = "lines"
 
 
 @dataclass(frozen=True, slots=True)
@@ -562,6 +566,13 @@ def to_python(objSetting: Setting, strRaw: str) -> bool | int | float | str | li
     if objSetting.enmType in (Type.PLATFORMS, Type.LIST):
         strInner = strRaw[1:-1] if strRaw.startswith("(") and strRaw.endswith(")") else strRaw
         return [strName for strPart in strInner.split(",") if (strName := ini.unquote(strPart))]
+    if objSetting.enmType in (Type.WORDS, Type.LINES):
+        for strText in (strRaw, objSetting.strDefault):
+            with contextlib.suppress(ValueError):
+                varValue = json.loads(strText)
+                if isinstance(varValue, list if objSetting.enmType is Type.LINES else str):
+                    return varValue
+        return [] if objSetting.enmType is Type.LINES else ""
     return ini.unquote(strRaw)
 
 
@@ -595,6 +606,11 @@ def to_raw(objSetting: Setting, varValue: object) -> str:
             if not strName.replace("_", "").isalnum():
                 raise SettingError(f"{strName!r} is not a technology ID.")
         return "(" + ",".join(f'"{strName}"' for strName in lstNames) + ")" if lstNames else ""
+    if objSetting.enmType is Type.WORDS:
+        return json.dumps(str(varValue), ensure_ascii=False)
+    if objSetting.enmType is Type.LINES:
+        lstLines = [str(strLine).strip() for strLine in varValue if str(strLine).strip()]  # type: ignore[attr-defined]
+        return json.dumps(lstLines, ensure_ascii=False)
     try:
         return ini.quote(str(varValue))
     except ini.IniError as excError:

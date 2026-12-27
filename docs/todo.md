@@ -46,8 +46,8 @@ Every job works on a copy and makes a backup first.
 - [ ] Alerts by Pushover, Slack and Telegram.
 - [x] Product key that links an account and switches on remote control from the website.
 - [ ] More than one person on the website, each with their own permissions. The website decides who may do what; the notes for it are in [pending.md](pending.md).
-- [ ] Give players items, Pals or experience from the Players page, with a searchable list of names. Palworld has no command for this, so it needs PalDefender, which runs on Windows servers only.
-- [ ] Commands typed in the game's chat by admins, such as `!restart 5`, `!backup` and `!save`. Also needs PalDefender, because Palworld does not pass chat on.
+- [ ] Give players items, Pals or experience from the Players page, with a searchable list of names. Palworld has no command for this, so it needs PalDefender, which runs on Windows and Linux servers.
+- [ ] The app's own command module: approved players type `!restart 5`, `!backup` or `!save` in the game's chat. It reads the server's own log, so it needs no mod and works on every system. Each person has their own permissions.
 - [ ] A switch in the app for each of the seven orders, so the website can never do more than you allow on this computer, and the event log says who asked.
 - [ ] A list the website may use to switch off remote features until an account is linked. It starts empty and never covers local features.
 
@@ -58,22 +58,55 @@ Every job works on a copy and makes a backup first.
 - [ ] Crash detective: after a crash, collect what the system knows and explain it in plain words. It reads Palworld's own crash folder and log, the Windows Event Log and error reports, the Linux journal and out-of-memory kills, and Mac crash reports.
 - [ ] Protection watch: informs, and never turns the server off. It looks for password guessing, strangers on the REST API and RCON ports, floods of connections, changed or unknown program files, programs started by the server, unknown mods, players with impossible values, and settings that leave the server open. A scan with Microsoft Defender or ClamAV when one is installed.
 
-## 7. Looks
+- [ ] The app's own protection features for every system, without PalDefender: invited players only, name and word filter, chat limits, bans with an end time, one ID online twice, impossible levels, speed and Pals. It informs, and acts only where you allow it.
+
+## 7. PalDefender
+
+- [x] The core: install, update and remove on Windows and Linux, read and change all 107 settings, keep the ones the app does not know, repair a damaged file, and let changes work at once.
+- [ ] A page for its settings, like the ones for the server and the engine, with search.
+- [ ] Who does what: greeting, invited players only, chat, Discord messages and private answers are done by the app or by PalDefender, never by both.
+- [ ] Warnings for settings that would lock everyone out or work against each other.
+- [ ] Say before installing it what it sends to its makers.
+
+## 8. Your own control site
+
+- [ ] A control site served by the app itself, for people who do not want to use xkillerclan.com. Off until you turn it on.
+- [ ] Everything the app can do from elsewhere: state, players, console, chat, saves, settings, mods, schedules, events, graphs. Looks right on a phone.
+- [ ] Sign-in with accounts, permissions for each person, two-step codes, and a list of who is signed in.
+- [ ] Protections: slow-down after wrong passwords, strict browser rules, HTTPS, this network only at first, and a record of every action.
+- [ ] Plug-ins that add pages or orders to the site.
+- [ ] Mods from the site: UE4SS and its Lua mods, PalDefender and pak files.
+
+- [ ] A mod browser inside the app and on the site: search, pictures, what each mod needs, and whether it works on a server. Nexus Mods within its rules for apps, and Thunderstore, which allows direct downloads. Every source is off until you turn it on.
+
+## 9. Updates and safety nets
+
+- [ ] Python packages the app uses are updated from inside the app, tested first, and put back when something breaks.
+- [ ] Say when a newer Python is out, and help to install it.
+- [ ] Add-ons (UE4SS, PalDefender, save tools) are updated too, with the old version kept. When the server does not start with the new one, the old one returns by itself.
+- [ ] A Palworld update that changes something never stops the app. Each part fails alone, says so, and the rest goes on.
+
+## 10. How the app runs
+
+- [ ] Start with the computer, run as administrator, or run as a service: Windows service, systemd on Linux, launchd on a Mac, each with only the rights it needs.
+- [ ] The game server never gets administrator rights it does not need.
+
+## 11. Looks
 
 - [x] New look with landscapes, own artwork, accent colors, light and dark.
 - [x] Notices mouse, touch or keyboard and changes size by itself.
 - [ ] Check every page and pop-up in light mode, with touch sizes and in a small window.
-- [ ] The clan logo, refreshed from the website.
+- [ ] The logo in the window and on the taskbar: the saved one from the website, else the built-in one, and never an empty picture.
 - [ ] New pictures for the README.
 
-## 8. The community's tools
+## 12. The community's tools
 
 - [ ] A report on each tool: what it does, the Palworld version it was built for, whether it is alive, who took it over, and what this app uses from it. Old and abandoned tools are included for their ideas.
 - [ ] Include xKillerMaverick's own archived PalworldSaveUtilities.
 - [ ] Go through the list once more for good ideas that are still missing here.
 - [ ] Check every license, and credit everyone whose work is used. Andrew1175's credit and his beer link stay.
 
-## 9. Release
+## 13. Release
 
 - [ ] Automatic checks green on Windows, Linux and macOS.
 - [ ] Write down the lowest supported systems. Windows 7 cannot run this version of the app.

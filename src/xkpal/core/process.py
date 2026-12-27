@@ -7,7 +7,7 @@ import os
 import shlex
 import subprocess
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -154,7 +154,9 @@ class ServerProcess:
             if prcServer.cpu_affinity() != lstWanted:
                 prcServer.cpu_affinity(lstWanted)
 
-    def start(self, objLaunch: LaunchSettings, *, blnMapData: bool = False) -> None:
+    def start(
+        self, objLaunch: LaunchSettings, *, blnMapData: bool = False, dicEnvironment: Mapping[str, str] | None = None
+    ) -> None:
         """Starts the server program and writes what it says to a log."""
         if not self.objLayout.installed:
             raise LaunchError(f"There is no Palworld server in {self.objLayout.pthRoot}.")
@@ -162,6 +164,8 @@ class ServerProcess:
             raise LaunchError("The server is already running.")
         lstCommand = self.command(objLaunch, blnMapData=blnMapData)
         dicOptions: dict[str, object] = {"cwd": self.objLayout.pthRoot, "stdin": subprocess.DEVNULL, "close_fds": True}
+        if dicEnvironment:
+            dicOptions["env"] = {**os.environ, **dicEnvironment}
         if WINDOWS:
             intGroup = subprocess.CREATE_NEW_PROCESS_GROUP
             intWindow = subprocess.CREATE_NEW_CONSOLE if objLaunch.blnShowConsole else subprocess.CREATE_NO_WINDOW

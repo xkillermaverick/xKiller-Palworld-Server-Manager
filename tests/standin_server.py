@@ -3,7 +3,8 @@
 ``standin.build`` copies this file into a server folder as ``Pal/__main__.py``. It answers like Pocketpair's
 documented REST API and RCON, saves a world, and writes its settings file again when it closes.
 Files the tests use to steer it: ``players.json`` says who is online, and while ``frozen`` exists nothing is answered.
-Everything it was told to do is written to ``said.txt``.
+Everything it was told to do is written to ``said.txt``. When it is started with PalDefender loaded, it also plays
+PalDefender: it completes its settings file, reads it again when asked, and refuses anyone without a key.
 """
 
 from __future__ import annotations
@@ -162,6 +163,75 @@ class Rcon(socketserver.BaseRequestHandler):
             self.request.sendall(struct.pack("<i", len(bytAnswer)) + bytAnswer)
 
 
+class Guard(BaseHTTPRequestHandler):
+    """PalDefender's own connection."""
+
+    PLACE = ROOT / "Pal" / "Binaries" / "Linux" / "PalDefender"
+    dicSettings: ClassVar[dict] = {}
+
+    @classmethod
+    def read(cls) -> None:
+        """Reads the settings. A damaged file is ignored, like the real one does."""
+        try:
+            cls.dicSettings = json.loads((cls.PLACE / "Config.json").read_text())
+        except ValueError:
+            print("Config.json is damaged", flush=True)
+
+    @classmethod
+    def begin(cls) -> None:
+        """Makes what is missing and starts to listen when that is turned on."""
+        pthLine = cls.PLACE / "RESTAPI" / "RESTConfig.json"
+        pthLine.parent.mkdir(parents=True, exist_ok=True)
+        if not pthLine.exists():
+            pthLine.write_text(json.dumps({"Enabled": False, "Port": 17993}))
+        cls.dicSettings = {"version": "9.9", "MOTD": ["Hello"], "useWhitelist": False, "somethingNew": 3}
+        if (cls.PLACE / "Config.json").exists():
+            cls.dicSettings |= json.loads((cls.PLACE / "Config.json").read_text())
+        (cls.PLACE / "Config.json").write_text(json.dumps(cls.dicSettings))
+        print("PalDefender Anti Cheat v9.9 loaded!", flush=True)
+        dicLine = json.loads(pthLine.read_text())
+        if dicLine["Enabled"]:
+            objServer = ThreadingHTTPServer(("127.0.0.1", dicLine["Port"]), cls)
+            threading.Thread(target=objServer.serve_forever, daemon=True).start()
+
+    def reply(self, varBody: object, intCode: int = 200) -> None:
+        """Answers with JSON."""
+        bytData = json.dumps(varBody).encode()
+        self.send_response(intCode)
+        self.send_header("Content-Length", str(len(bytData)))
+        self.end_headers()
+        self.wfile.write(bytData)
+
+    def answer(self) -> None:
+        """Checks the key, then does what was asked."""
+        dicBody = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        lstKeys = [json.loads(pthKey.read_text())["Token"] for pthKey in (self.PLACE / "RESTAPI" / "Tokens").glob("*.json")]
+        if self.headers.get("Authorization", "").removeprefix("Bearer ") not in lstKeys:
+            self.reply({"Error": {"Code": 401, "Message": "Who are you?"}}, 401)
+            return
+        strOrder = self.path.removeprefix("/v1/pdapi/")
+        if strOrder == "version":
+            self.reply({"Version": {"Version": "9.9"}})
+            return
+        if strOrder == "ReloadConfig":
+            self.read()
+            note(f"guard {json.dumps(self.dicSettings['MOTD'])}")
+        else:
+            note(f"guard {strOrder} {json.dumps(dicBody)}")
+        self.reply({"Success": True})
+
+    def do_GET(self) -> None:
+        """Questions."""
+        self.answer()
+
+    def do_POST(self) -> None:
+        """Orders."""
+        self.answer()
+
+    def log_message(self, *_tupWords: object) -> None:
+        """Keeps the tests quiet."""
+
+
 def main() -> None:
     """Makes the world and answers until it is told to stop."""
     (WORLD / "Players").mkdir(parents=True, exist_ok=True)
@@ -174,6 +244,8 @@ def main() -> None:
     Handler.lstPlayers = json.loads(pthPlayers.read_text()) if pthPlayers.exists() else []
     print("Setting breakpad minidump AppID = 2394010", flush=True)
     print(f"Game version is {VERSION}", *sys.argv[1:], flush=True)
+    if "PalDefender.so" in os.environ.get("LD_PRELOAD", ""):
+        Guard.begin()
     signal.signal(signal.SIGINT, lambda *_: (save(), finish()))
     if value("RCONEnabled").lower() == "true":
         objRcon = socketserver.ThreadingTCPServer(("127.0.0.1", int(value("RCONPort"))), Rcon)

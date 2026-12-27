@@ -1,0 +1,158 @@
+"""Checks that the app and PalDefender get along."""
+
+from __future__ import annotations
+
+import base64
+import contextlib
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from conftest import Bench, free_port
+from test_engine import idle, said
+from xkpal.core import addons, catalog, guard, guardlist, rcon
+from xkpal.core.layout import ServerLayout
+
+
+@pytest.fixture
+def objGuard(tmp_path: Path) -> guard.Guard:
+    """PalDefender in an empty server folder."""
+    return guard.Guard(ServerLayout(tmp_path / "server", blnWindows=False), tmp_path / "waiting.json")
+
+
+def test_every_setting_is_described_once() -> None:
+    assert len(guardlist.BY_KEY) == len(guardlist.SETTINGS)
+    setGroups = {strGroup for strGroup, _ in guardlist.GROUPS}
+    for objSetting in guardlist.SETTINGS:
+        assert objSetting.strGroup in setGroups, objSetting.strKey
+        varValue = catalog.to_python(objSetting, objSetting.strDefault)
+        assert catalog.same(objSetting, catalog.to_raw(objSetting, varValue), objSetting.strDefault), objSetting.strKey
+
+
+def test_changes_keep_everything_else(objGuard: guard.Guard) -> None:
+    dicFile = {"MOTD": ["Hi"], "version": "1", "future": {"deep": [1, {"a": 2}]}, "PalWebhooks": {"webhookURL_Chat": "x"}}
+    objGuard.config.parent.mkdir(parents=True)
+    objGuard.config.write_text(json.dumps(dicFile))
+    objGuard.write(
+        {"useWhitelist": "True", "PalWebhooks.webhookURL_Deaths": '"https://y"', "antiVacuumMaxPickupDistance": "50"}
+    )
+    dicAfter = json.loads(objGuard.config.read_text())
+    assert dicAfter["future"] == dicFile["future"]
+    assert dicAfter["PalWebhooks"] == {"webhookURL_Chat": "x", "webhookURL_Deaths": "https://y"}
+    assert dicAfter["useWhitelist"] is True
+    assert dicAfter["antiVacuumMaxPickupDistance"] == 50.0
+    assert json.loads(objGuard.config.with_name("Config.json.previous").read_text()) == dicFile
+
+
+def test_a_damaged_file_is_understood_and_repaired(objGuard: guard.Guard) -> None:
+    objGuard.config.parent.mkdir(parents=True)
+    objGuard.config.write_text('{"MOTD": ["a, ] // b",], // mine\n "chatMessageMaxLen": 50,}')
+    assert objGuard.damaged()
+    assert objGuard.value("chatMessageMaxLen") == 50
+    objGuard.write({"useWhitelist": "True"})
+    assert not objGuard.damaged()
+    assert json.loads(objGuard.config.read_text()) == {
+        "MOTD": ["a, ] // b"],
+        "chatMessageMaxLen": 50,
+        "useWhitelist": True,
+    }
+    objGuard.config.write_text("{{{")
+    with pytest.raises(guard.GuardError, match="damaged"):
+        objGuard.raw()
+    assert objGuard.value("chatMessageMaxLen") == 128
+
+
+def test_new_settings_are_shown(objGuard: guard.Guard) -> None:
+    objGuard.config.parent.mkdir(parents=True)
+    objGuard.config.write_text(json.dumps({"newOne": 5, "newWords": "x", "logNetworking": True, "chatMessageMaxLen": "odd"}))
+    dicFound = {objSetting.strKey: objSetting for objSetting in objGuard.settings()}
+    assert dicFound["newOne"].enmType is catalog.Type.INT
+    assert objGuard.raw()["newWords"] == '"x"'
+    assert "logNetworking" not in dicFound
+    # A value of the wrong kind shows the default instead of breaking the page.
+    assert objGuard.value("chatMessageMaxLen") == 128
+
+
+def test_a_folder_that_linux_cannot_load_from(tmp_path: Path) -> None:
+    objSpaced = guard.Guard(ServerLayout(tmp_path / "my server", blnWindows=False), tmp_path / "waiting.json")
+    assert objSpaced.environment() == {}
+    objSpaced.program.parent.mkdir(parents=True)
+    objSpaced.program.touch()
+    with pytest.raises(guard.GuardError, match="space"):
+        objSpaced.environment()
+
+
+def test_the_key_is_private_and_narrow(objGuard: guard.Guard) -> None:
+    objGuard.line_config.parent.mkdir(parents=True)
+    objGuard.line_config.write_text(json.dumps({"Enabled": False, "Port": 4000, "Other": 1}))
+    objGuard.open_line()
+    assert json.loads(objGuard.line_config.read_text()) == {"Enabled": True, "Port": 4000, "Other": 1}
+    dicToken = json.loads(objGuard.token_file.read_text())
+    assert len(dicToken["Token"]) == 64
+    assert "REST.*" not in dicToken["Permissions"]
+    assert objGuard.token_file.stat().st_mode & 0o077 == 0
+    objGuard.open_line()
+    assert json.loads(objGuard.token_file.read_text()) == dicToken
+
+
+def test_a_whole_day_with_paldefender(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    objEngine = bench.objEngine
+    objGuard = objEngine.objGuard
+    monkeypatch.setattr(guard, "PORT", free_port())
+    monkeypatch.setattr(addons, "latest", lambda *_: addons.AddonRelease("9.9", "https://example.invalid", 1, "0" * 64))
+    idle(bench, objEngine.start_server())
+
+    def fetched(_strUrl: str, pthFile: Path, *_tupMore: object, **_dicMore: object) -> Path:
+        """Stands in for the download. The server must still be running now."""
+        import zipfile
+
+        assert objEngine.objProcess.find() is not None
+        with zipfile.ZipFile(pthFile, "w") as filZip:
+            filZip.writestr("PalDefender.so", "not a real library")
+        return pthFile
+
+    monkeypatch.setattr(addons, "download", fetched)
+    objGuard.open_line()
+    intFirst = objEngine.objProcess.find().pid
+    idle(bench, objEngine.install_addon(addons.PALDEFENDER))
+    assert objGuard.installed
+    assert objEngine.objProcess.find().pid != intFirst
+    pthLog = objEngine.objProcess.pthLogFile
+    assert re.search("PalDefender Anti Cheat v9.9 loaded", pthLog.read_text())
+    # Changes work at once while the server runs, and settings the app does not know stay.
+    assert objEngine.change_guard_settings({"MOTD": '["Hi there"]'})
+    assert 'guard ["Hi there"]' in said(bench)
+    assert objGuard.file()["somethingNew"] == 3
+    objGuard.client().whisper("steam_1", "Only for you")
+    assert '"UserID": "steam_1", "Message": "Only for you"' in said(bench)
+    # Without its line they wait until the server stops.
+    objGuard.close_line()
+    assert not objEngine.change_guard_settings({"MOTD": '["Later"]'})
+    assert objGuard.value("MOTD") == ["Hi there"]
+    idle(bench, objEngine.stop_server())
+    assert objGuard.value("MOTD") == ["Later"]
+    idle(bench, objEngine.remove_addon(addons.PALDEFENDER))
+    assert not objGuard.installed
+    assert objGuard.config.is_file()
+
+
+def test_commands_in_base64(monkeypatch: pytest.MonkeyPatch) -> None:
+    lstSent = []
+    lstAnswers = [(1, 2, ""), (2, 0, base64.b64encode("Grüße".encode()).decode()), (2, 0, "")]
+
+    class Link:
+        """A connection that remembers what was sent."""
+
+        def sendall(self, bytData: bytes) -> None:
+            """Keeps the message."""
+            lstSent.append(bytData)
+
+        def settimeout(self, _dblSeconds: float) -> None:
+            """Does nothing."""
+
+    monkeypatch.setattr(rcon.socket, "create_connection", lambda *_, **__: contextlib.nullcontext(Link()))
+    monkeypatch.setattr(rcon, "_read", lambda _: lstAnswers.pop(0))
+    assert rcon.run(1, "secret", "Broadcast Grüße", blnBase64=True) == "Grüße"
+    assert base64.b64encode("Broadcast Grüße".encode()) in lstSent[1]

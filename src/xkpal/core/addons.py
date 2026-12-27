@@ -7,12 +7,13 @@ import shutil
 import tempfile
 import zipfile
 from collections.abc import Iterable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from .download import DownloadError, download, fetch_json
 from .files import read_json, replace_with_retry, write_json
-from .layout import ServerLayout
+from .layout import WINDOWS, ServerLayout
 from .tasks import Task
 
 MAX_UNPACKED = 4 * 1024**3
@@ -29,6 +30,18 @@ class Addon:
     strAsset: str
     strLicense: str
     strPage: str
+    # The file that proves it is there. On Linux it has another name, or it does not exist at all.
+    strMain: str
+    strLinuxAsset: str = ""
+    strLinuxMain: str = ""
+
+    def fits(self, blnWindows: bool = WINDOWS) -> bool:
+        """Says if there is a version for this system."""
+        return blnWindows or bool(self.strLinuxAsset)
+
+    def main(self, blnWindows: bool) -> str:
+        """The file that proves it is there, on this system."""
+        return self.strMain if blnWindows else self.strLinuxMain
 
     @property
     def releases(self) -> str:
@@ -44,6 +57,9 @@ PALDEFENDER = Addon(
     r"PalDefender_Windows\.zip",
     "MIT",
     "https://zvendson.github.io/PalDefender/",
+    "PalDefender.dll",
+    r"PalDefender_Linux\.zip",
+    "PalDefender.so",
 )
 UE4SS = Addon(
     "ue4ss",
@@ -53,6 +69,7 @@ UE4SS = Addon(
     r"UE4SS-Palworld(-g[0-9a-f]+)?\.zip",
     "MIT",
     "https://github.com/Okaetsu/RE-UE4SS",
+    "UE4SS.dll",
 )
 SAVE_TOOLS = Addon(
     "savetools",
@@ -62,6 +79,7 @@ SAVE_TOOLS = Addon(
     r"PST_standalone_v[\d.]+\.zip",
     "MIT, with GPL-3.0 parts",
     "https://github.com/deafdudecomputers/PalworldSaveTools",
+    "PalworldSaveTools.exe",
 )
 ALL = (PALDEFENDER, UE4SS, SAVE_TOOLS)
 
@@ -76,21 +94,22 @@ class AddonRelease:
     strSha256: str
 
 
-def latest(objAddon: Addon) -> AddonRelease:
+def latest(objAddon: Addon, blnWindows: bool = WINDOWS) -> AddonRelease:
     """Looks up the newest version. A download without a checksum is refused."""
     varRaw = fetch_json(objAddon.releases, dicHeaders={"Accept": "application/vnd.github+json"})
+    strWanted = objAddon.strAsset if blnWindows else objAddon.strLinuxAsset
     lstAssets = varRaw.get("assets") if isinstance(varRaw, dict) else None
     for dicAsset in lstAssets if isinstance(lstAssets, list) else []:
         strName, strUrl = str(dicAsset.get("name") or ""), str(dicAsset.get("browser_download_url") or "")
         strDigest = str(dicAsset.get("digest") or "")
         blnOurs = strUrl.startswith(f"https://github.com/{objAddon.strRepository}/releases/download/")
-        if re.fullmatch(objAddon.strAsset, strName) and blnOurs:
+        if strWanted and re.fullmatch(strWanted, strName) and blnOurs:
             if not strDigest.startswith("sha256:"):
                 raise DownloadError(f"{objAddon.strName} was published without a checksum, so it was not installed.")
             return AddonRelease(
                 str(varRaw.get("tag_name") or "").lstrip("v"), strUrl, int(dicAsset.get("size") or 0), strDigest[7:]
             )
-    raise DownloadError(f"{objAddon.strName} has no Windows download at the moment.")
+    raise DownloadError(f"{objAddon.strName} has no {'Windows' if blnWindows else 'Linux'} download at the moment.")
 
 
 class Addons:
@@ -126,11 +145,22 @@ class Addons:
             return ""
         return str(dicRecord.get("version") or "?")
 
-    def install(self, objAddon: Addon, objLayout: ServerLayout | None, objTask: Task) -> str:
-        """Files the owner may have edited are kept: only files from the new download are replaced."""
+    def install(
+        self,
+        objAddon: Addon,
+        objLayout: ServerLayout | None,
+        objTask: Task,
+        objPause: AbstractContextManager[None] | None = None,
+    ) -> str:
+        """Files the owner may have edited are kept: only files from the new download are replaced.
+
+        The server only has to be down while files are replaced, which is what objPause takes
+        care of. The download comes first, so players are never sent away for a failed one.
+        """
         pthFolder = self.target(objAddon, objLayout)
+        blnWindows = objLayout.blnWindows if objLayout is not None else WINDOWS
         objTask.update(f"Looking for {objAddon.strName}")
-        objRelease = latest(objAddon)
+        objRelease = latest(objAddon, blnWindows)
         with tempfile.TemporaryDirectory(prefix="xkpal-") as strTemporary:
             pthArchive = download(
                 objRelease.strUrl,
@@ -144,16 +174,17 @@ class Addons:
             pthUnpacked = Path(strTemporary) / "files"
             lstNames = unpack(pthArchive, pthUnpacked)
             setKeep = _settings_files(objAddon)
-            for strName in lstNames:
-                pthTarget = pthFolder / strName
-                if pthTarget.exists() and strName.lower() in setKeep:
-                    continue
-                pthTarget.parent.mkdir(parents=True, exist_ok=True)
-                pthSpare = pthTarget.with_name(pthTarget.name + ".new")
-                shutil.copy2(pthUnpacked / strName, pthSpare)
-                replace_with_retry(pthSpare, pthTarget)
+            with objPause or nullcontext():
+                for strName in lstNames:
+                    pthTarget = pthFolder / strName
+                    if pthTarget.exists() and strName.lower() in setKeep:
+                        continue
+                    pthTarget.parent.mkdir(parents=True, exist_ok=True)
+                    pthSpare = pthTarget.with_name(pthTarget.name + ".new")
+                    shutil.copy2(pthUnpacked / strName, pthSpare)
+                    replace_with_retry(pthSpare, pthTarget)
         dicRecords = self._all()
-        strMain = _main_file(objAddon)
+        strMain = objAddon.main(blnWindows).lower()
         lstNames = sorted(lstNames, key=lambda strName: Path(strName).name.lower() != strMain)
         dicRecords[objAddon.strId] = {"version": objRelease.strVersion, "folder": str(pthFolder), "files": lstNames}
         write_json(self._pthRecords, dicRecords)
@@ -172,11 +203,6 @@ class Addons:
             _take_out(pthFolder, dicRecord["files"])
         del dicRecords[objAddon.strId]
         write_json(self._pthRecords, dicRecords)
-
-
-def _main_file(objAddon: Addon) -> str:
-    """The one file that proves the add-on is there."""
-    return {"paldefender": "paldefender.dll", "ue4ss": "ue4ss.dll", "savetools": "palworldsavetools.exe"}[objAddon.strId]
 
 
 def _settings_files(objAddon: Addon) -> set[str]:

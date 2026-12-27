@@ -26,7 +26,8 @@ On Debian and Ubuntu, run `sudo apt install python3-venv libxcb-cursor0 libegl1`
 |---|---|---|---|
 | Install and run a server | Yes | Yes | No, [Palworld has no Mac server](https://docs.palworldgame.com/getting-started/requirements/) |
 | Look after a server on another computer | Yes | Yes | Yes |
-| Mods, PalDefender, UE4SS, PalworldSaveTools | Yes | No | No |
+| PalDefender | Yes | Yes, [on ordinary 64-bit computers](https://github.com/Zvendson/PalDefender/blob/main/docs/en/Installation.md) | No |
+| Mods, UE4SS, PalworldSaveTools | Yes | No | No |
 
 [Pocketpair supports server mods on Windows only](https://docs.palworldgame.com/settings-and-operation/mod).
 
