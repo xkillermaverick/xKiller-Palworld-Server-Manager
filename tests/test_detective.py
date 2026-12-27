@@ -236,13 +236,15 @@ def test_the_real_event_log_of_windows() -> None:
         shutil.copyfile(Path(sys.base_prefix) / "python.exe", pthCopy)
     except OSError:
         pytest.skip("No program can be copied here")
-    # A thread that starts where there is no code. Python cannot catch that.
+    # A thread that starts where there is no code. Python cannot catch that. Test computers often tell their
+    # programs to fail in silence, so that is undone first.
     strFall = (
-        "import ctypes, time; ptr = ctypes.c_void_p; "
+        "import ctypes, time; ptr = ctypes.c_void_p; ctypes.windll.kernel32.SetErrorMode(0); "
         "ctypes.windll.kernel32.CreateThread(None, 0, ptr(4096), None, 0, None); time.sleep(60)"
     )
     try:
-        intCode = subprocess.run([pthCopy, "-c", strFall], check=False, timeout=90).returncode
+        intUsual = subprocess.CREATE_DEFAULT_ERROR_MODE
+        intCode = subprocess.run([pthCopy, "-c", strFall], check=False, timeout=90, creationflags=intUsual).returncode
         assert intCode & 0xFFFFFFFF == 0xC0000005
         objFacts = facts(blnWindows=True)
 
@@ -252,7 +254,12 @@ def test_the_real_event_log_of_windows() -> None:
             systemside.read_system(objFacts, objFacts.dblAt - 120)
             return any("with code 0xc0000005" in objNote.strText for objNote in objFacts.lstNotes)
 
-        until(noticed, 60)
+        try:
+            until(noticed, 60)
+        except AssertionError:
+            for strLog in ("Application", "System"):
+                print(strLog, systemside.ask(["wevtutil", "qe", strLog, "/f:text", "/rd:true", "/c:8", "/uni:false"]))
+            raise
         assert objFacts.intCode == 0xC0000005
     finally:
         with contextlib.suppress(OSError):
