@@ -27,6 +27,7 @@ One page for anyone who wants to change this app by hand. Two house rules, check
 - `src/xkpal/ui` is the window. `ui/pages` has one file for each page, `ui/widgets` the shared controls, `ui/links.py` everything that opens a web page or a folder, `ui/topbar.py` the top of the window, `ui/theme.py` the style sheet and sizes, `ui/appearance.py` the choices about the look, and `ui/flow.py` the rows that go on below when a window is narrow.
 - `src/xkpal/core/colors.py` has every color and keeps words readable on them, and `core/themefile.py` reads theme files from `assets/themes` and from the user. The site gets the same colors as `/theme.css`. [themes.md](themes.md) says what goes into such a file.
 - `src/xkpal/core/language.py` puts a finished sentence into the user's language, `src/xkpal/assets/languages` has the words, `ui/languages.py` changes the whole window, and `assets/site/speech.js` does the same in the browser. [languages.md](languages.md) says how it works.
+- `src/xkpal/core/macpackage.py` installs a maker's own package on a Mac. ClamAV comes that way on Intel Macs, where Homebrew no longer has it ready.
 - `src/xkpal/core/catalog.py` lists every world setting with its name, limits and explanation.
 - `src/xkpal/core/settingnames.py` gives each choice of the app the name it has on the screen, for the event log and the protection watch.
 - `src/xkpal/ui/faces.py` draws the round badges with a player's first letters.

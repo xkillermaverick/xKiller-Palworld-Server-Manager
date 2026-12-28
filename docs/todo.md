@@ -222,6 +222,7 @@ Asked for on December 27, 2026. No half measures.
 - [x] Sandbox: keep the server away from everything it does not need, with what each system has for that.
 - [x] SteamCMD everywhere: the one this app sets up, one that is already installed, and the one inside a container.
 - [x] AMP by CubeCoders: notice a server that AMP looks after, and start, stop, update and read it through AMP, so that the two never fight over it. Taking a server over from AMP, with its world and settings, is also possible. The same for Pelican, Pterodactyl, LinuxGSM, systemd, Windows services and other containers.
+- [ ] Intel Macs: Homebrew has nothing ready for them since September 2026, so a new Python by that way is built on the computer and takes long (`core/pieces.py`). Python's own package would be faster.
 - [ ] Try all of that on the real thing: AMP, Pelican, a Windows service, Docker Desktop on Windows, and a Mac. So far AMP and the panels were only stand-ins.
 
 ## 11. Looks
