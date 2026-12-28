@@ -1,4 +1,4 @@
-name: Real versions
+name: Real update test
 
 # Downloads a server, so it runs only when this test changes or when started by hand.
 on:
