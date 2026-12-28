@@ -208,6 +208,12 @@ FEATURES: tuple[Feature, ...] = (
         "site",
     ),
     Feature(
+        "websites",
+        "Other websites",
+        "Runs your own websites on this computer, with PHP and a database when they need it.",
+        "websites",
+    ),
+    Feature(
         "home_name",
         "Dynamic DNS",
         "A name that always leads here, also when your internet address changes.",

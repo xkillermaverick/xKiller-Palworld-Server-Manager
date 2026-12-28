@@ -255,6 +255,7 @@ Names and first values are also in `palworld-manager.json` of each release: `fre
 | `part.chat_commands` | Chat commands | free |  |
 | `part.remote` | Remote control | free |  |
 | `part.site` | Your website | free |  |
+| `part.websites` | Other websites | free | They close until it is allowed again |
 | `part.home_name` | Dynamic DNS | free | Names stop following a changed address |
 | `part.servers` | Multiple servers | free |  |
 | `business.customers` | Customers | **license** |  |

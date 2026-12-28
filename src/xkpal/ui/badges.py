@@ -31,6 +31,7 @@ BADGES = {
     "chat_commands": ("message-circle", "green"),
     "remote": ("radio-tower", "blue"),
     "site": ("globe", "blue"),
+    "websites": ("layout-template", "indigo"),
     "home_name": ("link", "teal"),
     "servers": ("server", "purple"),
     "customers": ("users", "brown"),

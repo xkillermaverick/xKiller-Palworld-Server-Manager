@@ -124,6 +124,8 @@ def make(objPaths: AppPaths, objSettings: AppSettings) -> Plan:
     blnSite = objSettings.dicFeatures.get("site", False)
     if blnSite:
         lstWrite.append(objSettings.objSite.strFolder)
+    if objSettings.dicFeatures.get("websites", False):
+        lstWrite += [objSite.strFolder for objSite in objSettings.objWebsites.lstSites if objSite.blnOn]
     dicEnvironment = {"XKPAL_DATA": str(default_data_folder())}
     lstRead = [str(program_folder())]
     if not is_finished():

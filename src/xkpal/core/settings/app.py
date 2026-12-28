@@ -24,6 +24,7 @@ from .server import (
     WatchSettings,
 )
 from .updates import AddonUpdateSettings, ModStoreSettings, PieceUpdateSettings, ServerUpdateSettings, TransferSettings
+from .websites import WebsitesSettings
 
 SETTINGS_VERSION = 2
 
@@ -145,5 +146,6 @@ class AppSettings:
     objRemote: RemoteSettings = field(default_factory=RemoteSettings)
     objSite: SiteSettings = field(default_factory=SiteSettings)
     objHomeName: HomeNameSettings = field(default_factory=HomeNameSettings)
+    objWebsites: WebsitesSettings = field(default_factory=WebsitesSettings)
     objUse: UseSettings = field(default_factory=UseSettings)
     objInterface: InterfaceSettings = field(default_factory=InterfaceSettings)

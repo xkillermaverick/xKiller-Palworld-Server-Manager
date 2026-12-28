@@ -1,0 +1,307 @@
+"""The user's own websites beside the control panel: keeps them running, and leads their names to them."""
+
+from __future__ import annotations
+
+import contextlib
+import logging
+import threading
+from pathlib import Path
+
+from .. import runtimes
+from ..download import DownloadError
+from ..engine import Engine
+from ..events import Kind
+from ..features import BaseRuntime
+from ..files import remove_tree
+from ..hosting import backends, front, getting, tunnel
+from ..hosting.door import DIRECT, TUNNEL, Door, program_for
+from ..hosting.kit import Kit, KitError
+from ..hosting.makers import Program
+from ..settings import WebsiteSettings, WebsitesSettings
+from ..tasks import Task
+from ..websites import database, house, ports
+
+logApp = logging.getLogger(__name__)
+
+_WAYS = (DIRECT, TUNNEL)
+
+
+def _secret(strId: str) -> str:
+    """The name under which the password of a website's database is kept."""
+    return f"website database {strId}"
+
+
+class Websites(BaseRuntime):
+    """Runs the websites, and gives them a way in from the internet when they have a name."""
+
+    def __init__(self, objEngine: Engine) -> None:
+        """Nothing runs yet."""
+        super().__init__(objEngine)
+        self.objKit = Kit(objEngine.objPaths.programs)
+        self.objHouse = house.House(self.objKit, objEngine.objPaths.pthRoot / "websites", self._changed, self.password)
+        # Only open when the control panel has no way of the same kind that the names could use too.
+        self.objDoor = Door(self.objKit, self._changed)
+        self._lckWork = threading.Lock()
+        self._blnOn = False
+        self._dicTold: dict[str, str] = {}
+
+    @property
+    def options(self) -> WebsitesSettings:
+        """What the user chose."""
+        return self.objEngine.settings.objWebsites
+
+    # Keeping them running
+
+    def start(self) -> None:
+        """Starts them beside everything else, because a database can take a while."""
+        self._blnOn = True
+        self.objEngine.background(self._bring, "websites")
+
+    def reload(self) -> None:
+        """Takes over what changed. A website that is as before goes on without a break."""
+        self.objEngine.background(self._bring, "websites")
+
+    def tick(self, dblNow: float) -> None:
+        """Starts again what ended, and keeps the names leading here."""
+        self._lead()
+        self.objDoor.tick()
+        if self.objHouse.due():
+            self.objEngine.background(self._bring, "websites")
+
+    def stop(self) -> None:
+        """Ends them all."""
+        self._blnOn = False
+        if (objOther := self._panel_door()) is not None:
+            objOther.lead({})
+        self.objDoor.stop()
+        self.objHouse.stop()
+
+    def _bring(self) -> None:
+        """Makes everything as it is chosen."""
+        with self._lckWork:
+            if self._blnOn:
+                self.objHouse.bring(self.options)
+        # Somebody turned it off meanwhile.
+        if not self._blnOn:
+            self.objHouse.stop()
+
+    def _changed(self) -> None:
+        """Tells once about a website that stopped working, and not again until it has worked."""
+        dicNow = {strId: strWhy for strId, strWhy in self.objHouse.dicStates.items() if strWhy}
+        for objSite in self.options.lstSites:
+            if objSite.strId in dicNow and objSite.strId not in self._dicTold:
+                self.objEngine.report_problem(f"The website {objSite.strName} does not work", dicNow[objSite.strId])
+        self._dicTold = dicNow
+
+    def password(self, objSite: WebsiteSettings) -> str:
+        """The password of a website's database. It is made once, because the files of the website have it too."""
+        objSecrets, strName = self.objEngine.objSecrets, _secret(objSite.strId)
+        if not objSecrets.has(strName):
+            objSecrets.set(strName, database.new_password())
+        if not (strPassword := objSecrets.get(strName)):
+            raise KitError("This account cannot read the password of the database.")
+        return strPassword
+
+    # Names
+
+    def _panel(self):
+        """The control panel, when it is on."""
+        return self.objEngine.objFeatures.get("site")
+
+    def _panel_door(self) -> Door | None:
+        """The way in of the control panel, when the names of the websites can use it too."""
+        objPanel = self._panel()
+        objDoor = objPanel.objDoor if objPanel is not None else None
+        return objDoor if objDoor is not None and objDoor.strWay in _WAYS else None
+
+    def names(self) -> dict[str, int]:
+        """The names that lead to a website, each with its port."""
+        if self.options.strWay not in _WAYS:
+            return {}
+        return {
+            objSite.strAddress: objSite.intPort
+            for objSite in self.options.lstSites
+            if objSite.blnOn and objSite.strAddress and front.clean_name(objSite.strAddress) == objSite.strAddress
+        }
+
+    def _lead(self) -> None:
+        """Lets the names in: through the control panel's way when it is the same kind, and else through an own one."""
+        dicNames, objShared = self.names(), self._panel_door()
+        if objShared is not None and objShared.strWay == self.options.strWay:
+            dicNames.pop(objShared.strName, None)
+            if self.objDoor.strWay:
+                self.objDoor.stop()
+            objShared.lead(dicNames)
+            return
+        if objShared is not None:
+            objShared.lead({})
+        if not dicNames:
+            if self.objDoor.strWay:
+                self.objDoor.stop()
+            return
+        strMain = next(iter(dicNames))
+        intPort = dicNames.pop(strMain)
+        tupHave = (self.objDoor.strWay, self.objDoor.strName, self.objDoor.objProgram)
+        if tupHave != (self.options.strWay, strMain, program_for(self.options.strWay, self.options.strWebServer)):
+            self.objDoor.stop()
+            self.objDoor.lead(dicNames)
+            self.objDoor.start(self.options.strWay, strMain, intPort, self.options.strWebServer)
+        elif self.objDoor.dicNames[strMain] != intPort:
+            self.objDoor.start(self.options.strWay, strMain, intPort, self.options.strWebServer)
+        else:
+            self.objDoor.lead(dicNames)
+
+    def door(self) -> Door:
+        """The way in that the names use now."""
+        objShared = self._panel_door()
+        return objShared if objShared is not None and objShared.strWay == self.options.strWay else self.objDoor
+
+    # What a page shows
+
+    def state(self, objSite: WebsiteSettings) -> tuple[str, str]:
+        """How a website is doing in a word, and why."""
+        if not objSite.blnOn:
+            return "Off", ""
+        strWhy = self.objHouse.dicStates.get(objSite.strId)
+        if strWhy is None:
+            return "Starting", ""
+        return ("Problem", strWhy) if strWhy else ("Running", "")
+
+    def address(self, objSite: WebsiteSettings) -> str:
+        """Where the website opens: under its name once that works, and else on this computer."""
+        if objSite.strAddress and objSite.strAddress in self.door().setOpen:
+            return f"https://{objSite.strAddress}"
+        return f"http://localhost:{objSite.intPort}"
+
+    # Changing them
+
+    def why_not(self, objSite: WebsiteSettings) -> str:
+        """What is wrong with the choices for a website, or nothing."""
+        lstOthers = [objOther for objOther in self.options.lstSites if objOther.strId != objSite.strId]
+        objPanel = self.objEngine.settings.objSite
+        if not objSite.strName.strip():
+            return "Type in a name."
+        if any(objOther.strName.casefold() == objSite.strName.strip().casefold() for objOther in lstOthers):
+            return "Another website has this name."
+        if not objSite.strFolder or not Path(objSite.strFolder).is_dir():
+            return "Choose its folder."
+        if self._holds_the_app(Path(objSite.strFolder)):
+            return "The app keeps its own files in this folder. Choose another one."
+        if objSite.intPort in (
+            *(objOther.intPort for objOther in lstOthers),
+            objPanel.intPort,
+            self.options.intDatabasePort,
+        ):
+            return f"Port {objSite.intPort} is already used."
+        if objSite.strAddress:
+            strClean = front.clean_name(objSite.strAddress)
+            if not strClean:
+                return "This is not a name for a website. It looks like www.example.com."
+            if strClean in (objPanel.strDoorName, *(objOther.strAddress for objOther in lstOthers)):
+                return f"{strClean} already leads to another website."
+        return ""
+
+    def _holds_the_app(self, pthFolder: Path) -> bool:
+        """Says if a folder has the app's own files in it, with its passwords, or is inside of them."""
+        pthReal, pthOwn = pthFolder.resolve(), self.objEngine.objPaths.pthRoot.resolve()
+        return pthOwn.is_relative_to(pthReal) or pthReal.is_relative_to(pthOwn)
+
+    def next_port(self) -> int:
+        """A port for one more website."""
+        lstTaken = [objSite.intPort for objSite in self.options.lstSites]
+        return ports.next_free(8600, [*lstTaken, self.objEngine.settings.objSite.intPort, self.options.intDatabasePort])
+
+    def needed(self, objSite: WebsiteSettings) -> list[Program]:
+        """The programs that one website needs and that are not here yet."""
+        objAlone = WebsitesSettings(self.options.strWebServer, self.options.strWay, lstSites=[objSite])
+        lstAll = house.needed(objAlone)
+        if objSite.strAddress and self.options.strWay in _WAYS:
+            lstAll.append(program_for(self.options.strWay, self.options.strWebServer))
+        return [objOne for objOne in dict.fromkeys(lstAll) if not self.objKit.version(objOne)]
+
+    def save(self, objSite: WebsiteSettings, objTask: Task, *, blnReplace: bool = False) -> None:
+        """Gets what a new or changed website needs, and uses it from now on. Nothing changes when that fails."""
+        if strWhy := self.why_not(objSite):
+            raise KitError(strWhy)
+        objSite.strName = objSite.strName.strip()
+        objSite.strAddress = front.clean_name(objSite.strAddress)
+        for objProgram in self.needed(objSite):
+            self.install_program(objProgram, objTask)
+        self._open_way(objSite, objTask, blnReplace=blnReplace)
+        objTask.check()
+        if objSite.strDatabase and not any(objOne.strDatabase for objOne in self.options.lstSites):
+            # The first one decides where the database listens. Another MariaDB may be there already.
+            lstTaken = [objOne.intPort for objOne in self.options.lstSites] + [objSite.intPort]
+            self.options.intDatabasePort = ports.next_free(self.options.intDatabasePort, lstTaken)
+        lstSites = self.options.lstSites
+        for intAt, objOther in enumerate(lstSites):
+            if objOther.strId == objSite.strId:
+                lstSites[intAt] = objSite
+                break
+        else:
+            lstSites.append(objSite)
+        self.objEngine.save_settings()
+
+    def _open_way(self, objSite: WebsiteSettings, objTask: Task, *, blnReplace: bool) -> None:
+        """Prepares the way in for the name of a website, when it has a new one."""
+        objBefore = next((objOne for objOne in self.options.lstSites if objOne.strId == objSite.strId), None)
+        blnNew = objBefore is None or objBefore.strAddress != objSite.strAddress
+        if not objSite.strAddress or self.options.strWay not in _WAYS:
+            return
+        if self.options.strWay == TUNNEL:
+            if blnNew or not tunnel.connected(self.objKit):
+                tunnel.connect(self.objKit, objSite.strAddress, objTask, blnReplace=blnReplace)
+        elif front.needs_rights():
+            front.give_rights(self.objKit, program_for(DIRECT, self.options.strWebServer), objTask)
+
+    def remove(self, objSite: WebsiteSettings, *, blnDatabase: bool) -> None:
+        """Takes a website out of the list. Its folder always stays, and its database unless somebody wants it gone."""
+        if objSite.strDatabase and blnDatabase and not self.objHouse.objDatabase.running:
+            raise KitError("The database does not run, so it cannot be deleted now.")
+        self.options.lstSites = [objOne for objOne in self.options.lstSites if objOne.strId != objSite.strId]
+        if objSite.strDatabase and blnDatabase:
+            self.objHouse.objDatabase.forget(objSite.strDatabase)
+            self.objEngine.objSecrets.set(_secret(objSite.strId), "")
+        self.objEngine.save_settings()
+        with contextlib.suppress(OSError):
+            remove_tree(self.objHouse.own(objSite.strId))
+
+    # Programs
+
+    def install_program(self, objProgram: Program, objTask: Task, strLine: str | None = None) -> str:
+        """Gets one of the programs."""
+        return getting.install(self.objKit, objProgram, self.objEngine.objPaths.downloads, objTask, strLine)
+
+    def update_program(self, objProgram: Program, objTask: Task, strLine: str | None = None) -> str:
+        """Gets the newest version of a program. What uses it starts again with that, the control panel's way too."""
+        objPanel = self._panel()
+        if objPanel is not None and objPanel.objDoor.strWay and objPanel.objDoor.objProgram is objProgram:
+            strVersion = objPanel.update_program(objProgram, objTask, strLine)
+        else:
+            strVersion = self.install_program(objProgram, objTask, strLine)
+        if self.objDoor.strWay and self.objDoor.objProgram is objProgram:
+            if self.objDoor.strWay == DIRECT and front.needs_rights():
+                front.give_rights(self.objKit, objProgram, objTask)
+            self.objDoor.stop()
+        self.objEngine.background(self._bring, "websites")
+        return strVersion
+
+    def in_use(self, objProgram: Program) -> bool:
+        """Says if a website needs a program, so that it cannot be taken away."""
+        return objProgram in house.needed(self.options) or (bool(self.names()) and objProgram is self.door().objProgram)
+
+    def look_for_programs(self, *, blnInstall: bool) -> None:
+        """Looks for newer versions, and gets them when the user wants that and nobody has to type a password."""
+        self.objKit.look()
+        for objProgram in (*backends.ALL_PHPS, backends.MARIADB) if blnInstall else ():
+            blnAsks = objProgram.objPackage is not None and objProgram.blnInPlace
+            if self.objKit.newer(objProgram) and not blnAsks and not getting.needs_somebody(objProgram):
+                try:
+                    self.update_program(objProgram, Task("Updating"))
+                except (KitError, DownloadError, runtimes.RuntimeProblem) as excError:
+                    self.objEngine.announce_event(Kind.TASK_FAILED, f"{objProgram.strName} was not updated", str(excError))
+
+
+def create(objEngine: Engine) -> Websites:
+    """Makes the feature."""
+    return Websites(objEngine)

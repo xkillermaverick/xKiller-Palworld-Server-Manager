@@ -75,10 +75,15 @@ class House:
         self._pthRun: Path | None = None
         self._lckWork = threading.RLock()
         self._blnWanted = False
+        # Set as soon as somebody wants it to end, so that nothing waits any longer for a program to open.
+        self._evtEnding = threading.Event()
         self._intFailed = 0
         self._dblAgain = 0.0
         self._dblStarted = 0.0
         self._pthNotes = pthData / "running.json"
+        # The programs in use with their versions. The control panel can update the one they share.
+        self._lstPrograms: list[Program] = []
+        self._tupVersions: tuple[str, ...] = ()
 
     def own(self, strId: str) -> Path:
         """The folder of the app for one website: its settings, its errors and what it keeps for a moment."""
@@ -100,6 +105,8 @@ class House:
                 strShort = None if WINDOWS else "/tmp"  # noqa: S108 - mkdtemp makes a folder there that is only ours.
                 self._pthRun = Path(tempfile.mkdtemp(prefix="xkw-", dir=strShort))
             dicProblems, lstPlaces, self.strProblem = {}, [], ""
+            self._lstPrograms = needed(objSettings)
+            self._tupVersions = self._versions()
             lstOn = [objSite for objSite in objSettings.lstSites if objSite.blnOn]
             strDatabase = self._bring_database(objSettings, lstOn)
             for strId in set(self._dicPhps) - {objSite.strId for objSite in lstOn if objSite.strPhp}:
@@ -132,12 +139,13 @@ class House:
 
     def _bring_database(self, objSettings: WebsitesSettings, lstOn: list[WebsiteSettings]) -> str:
         """Lets the database run when a website wants it. Returns why it does not, or nothing."""
-        dicUsers = {objSite.strDatabase: self._fncPassword(objSite) for objSite in lstOn if objSite.strDatabase}
-        if not dicUsers:
+        lstWith = [objSite for objSite in lstOn if objSite.strDatabase]
+        if not lstWith:
             self.objDatabase.stop()
             return ""
         assert self._pthRun is not None
         try:
+            dicUsers = {objSite.strDatabase: self._fncPassword(objSite) for objSite in lstWith}
             self.objDatabase.bring(objSettings.intDatabasePort, objSettings.intDatabaseMb, dicUsers, self._pthRun)
         except (KitError, OSError) as excError:
             logApp.warning("The database does not run: %s", excError)
@@ -177,7 +185,7 @@ class House:
         self._dicPhps[objSite.strId] = _Running(objHelper, objReady.objPlace, tupChoice)
         dblEnd = time.monotonic() + 10
         while not self._php_open(objReady.objPlace):
-            if not objHelper.running or time.monotonic() > dblEnd:
+            if self._evtEnding.is_set() or not objHelper.running or time.monotonic() > dblEnd:
                 strLast = objHelper.objLast[-1] if objHelper.objLast else ""
                 objHelper.stop()
                 raise KitError(f"{objProgram.strName} does not start. {strLast}".strip())
@@ -207,7 +215,7 @@ class House:
         """Waits until every website can be reached."""
         dblEnd = time.monotonic() + _WORDS
         while lstPlaces and not all(answers(objPlace.objSite.intPort) for objPlace in lstPlaces):
-            if not self._objServer.running or time.monotonic() > dblEnd:
+            if self._evtEnding.is_set() or not self._objServer.running or time.monotonic() > dblEnd:
                 raise KitError(f"{self._objProgram.strName} does not start. {self._last_words()}".strip())
             time.sleep(0.05)
 
@@ -261,10 +269,15 @@ class House:
             return (
                 (blnServer and not self._objServer.running)
                 or any(not objOne.objHelper.running for objOne in self._dicPhps.values())
+                or self._tupVersions != self._versions()
                 or (bool(self.objDatabase.intPort) and bool(self.objDatabase._tupChoice) and not self.objDatabase.running)
             )
         finally:
             self._lckWork.release()
+
+    def _versions(self) -> tuple[str, ...]:
+        """What is installed of the programs in use."""
+        return tuple(self.objKit.version(objProgram) for objProgram in self._lstPrograms)
 
     def _heard(self, strLine: str) -> None:
         """Keeps what the web server says in the log."""
@@ -285,7 +298,9 @@ class House:
 
     def stop(self) -> None:
         """Ends everything."""
+        self._evtEnding.set()
         with self._lckWork:
+            self._evtEnding.clear()
             self._blnWanted, self._dblAgain, self._intFailed = False, 0.0, 0
             self._objServer.stop()
             for objOne in self._dicPhps.values():
@@ -296,7 +311,7 @@ class House:
             if self._pthRun is not None:
                 shutil.rmtree(self._pthRun, ignore_errors=True)
                 self._pthRun = None
-            self._pthNotes.unlink(missing_ok=True)
+                self._pthNotes.unlink(missing_ok=True)
 
     def _note(self) -> None:
         """Writes down what runs, in case the app is cut off."""

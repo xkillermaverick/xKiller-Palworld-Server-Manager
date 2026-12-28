@@ -5,16 +5,16 @@ from __future__ import annotations
 import logging
 from dataclasses import asdict
 
-from .. import administrator, firewall, runtimes
+from .. import firewall, runtimes
 from ..download import DownloadError
 from ..engine import Engine
 from ..events import Kind
 from ..features import BaseRuntime
-from ..hosting import front, tunnel
+from ..hosting import front, getting, tunnel
 from ..hosting.door import DIRECT, QUICK, TUNNEL, Door, program_for
 from ..hosting.kit import Kit, KitError
 from ..hosting.makers import DOORS, Program
-from ..layout import LINUX, WINDOWS
+from ..layout import LINUX
 from ..site.host import Host
 from ..site.server import Server
 from ..tasks import Task
@@ -35,18 +35,6 @@ _DEEP = (
     "strWebServer",
 )
 _TIDY = 3600.0
-
-
-def _old_visual() -> bool:
-    """Says if Windows lacks the newest Visual C++, which programs made with it want."""
-    return WINDOWS and runtimes.version_here() < runtimes.newest()
-
-
-def _needs_somebody(objProgram: Program) -> bool:
-    """Says if installing a program brings up a question, which has to wait until somebody is there."""
-    if objProgram in front.SERVERS and front.needs_rights():
-        return True
-    return objProgram.blnVisual and not administrator.all_rights() and _old_visual()
 
 
 class Site(BaseRuntime):
@@ -137,9 +125,7 @@ class Site(BaseRuntime):
 
     def install_program(self, objProgram: Program, objTask: Task, strLine: str | None = None) -> str:
         """Gets a program, and before that what it needs from Windows."""
-        if objProgram.blnVisual and _old_visual():
-            runtimes.add(runtimes.VISUAL, None, self.objEngine.objPaths.downloads, objTask)
-        return self.objDoor.objKit.install(objProgram, objTask, strLine)
+        return getting.install(self.objDoor.objKit, objProgram, self.objEngine.objPaths.downloads, objTask, strLine)
 
     def update_program(self, objProgram: Program, objTask: Task, strLine: str | None = None) -> str:
         """Gets the newest version of one of the programs. The one in use starts again with it."""
@@ -152,7 +138,7 @@ class Site(BaseRuntime):
         objKit = self.objDoor.objKit
         objKit.look()
         for objProgram in DOORS if blnInstall else ():
-            if objKit.newer(objProgram) and not _needs_somebody(objProgram):
+            if objKit.newer(objProgram) and not getting.needs_somebody(objProgram):
                 self.update_program(objProgram, Task("Updating"))
 
     def reload(self) -> None:

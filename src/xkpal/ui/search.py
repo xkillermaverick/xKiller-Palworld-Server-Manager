@@ -28,6 +28,7 @@ HOMES = {
     "chat_commands": "bot",
     "remote": "remote",
     "site": "remote",
+    "websites": "remote",
     "home_name": "server",
     "servers": "servers",
     "app_updates": "updates",

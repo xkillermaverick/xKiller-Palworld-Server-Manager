@@ -43,6 +43,7 @@ AREAS = {
     "telegram": "Bots and commands",
     "chat": "Bots and commands",
     "site": "Remote control",
+    "websites": "Remote control",
     "home_name": "Server setup",
     "interface": "App settings",
 }
@@ -234,6 +235,11 @@ NAMES = {
     "interface.partners": "Show partner offers",
     "interface.map_picture": "Map",
     "interface.greetings": "Greetings",
+    "websites.web_server": "Web server",
+    "websites.way": "Address on the internet",
+    "websites.database_port": "Port of the database",
+    "websites.database_mb": "Memory for the database",
+    "websites.sites": "Websites",
 }
 
 _THEN = {"tell": "Only tell me", "warn": "Warn the player", "kick": "Kick", "ban": "Ban for a while"}
@@ -251,6 +257,8 @@ CHOICES = {
     "site.two_step": {"offered": "Optional", "needed": "Required"},
     "interface.language": {"auto": "Automatic", **LANGUAGES},
     "interface.theme": {"auto": "Automatic", "dark": "Dark", "light": "Light"},
+    "websites.web_server": {"caddy": "Caddy", "nginx": "nginx", "apache": "Apache"},
+    "websites.way": {"": "None", "direct": "Your domain", "tunnel": "Your domain through Cloudflare"},
     "interface.touch": {"auto": "Automatic", "on": "Always", "off": "Never"},
     "interface.landscape": {**SCENES, "own": "Your own", "theme": "From the theme"},
 }
@@ -293,6 +301,10 @@ def value_of(strPath: str, varValue: object) -> str:
         return "On" if varValue else "Off"
     if strPath == "timetable.plans" and isinstance(varValue, list):
         return "; ".join(_plan(varItem) for varItem in varValue) or "Nothing"
+    if strPath == "websites.sites" and isinstance(varValue, list):
+        # Only the names. The rest of a website is on its page.
+        lstNames = [str(varOne.get("name", "")) if isinstance(varOne, dict) else varOne.strName for varOne in varValue]
+        return ", ".join(filter(None, lstNames)) or "Nothing"
     if isinstance(varValue, list):
         return ", ".join(str(varItem) for varItem in varValue) or "Nothing"
     return CHOICES.get(strPath, {}).get(str(varValue), str(varValue)) or "Nothing"
