@@ -14,6 +14,7 @@ from ..core.engine import Link
 from ..core.events import Event, Kind, Level
 from ..core.language import Name, shown
 from .faces import Face
+from .graphs import MEMORY, PLAYERS, PROCESSOR, SPEED, Graphs
 from .timeline import HALF, Timeline
 from .widgets import GAP, Card, Chart, Icon, button, clear, label, row, set_role
 
@@ -48,9 +49,13 @@ class Numbers(QWidget):
         """Makes the four curves, or two for a server on another computer, whose memory cannot be seen from here."""
         super().__init__()
         self._frmWindow = frmWindow
-        self.lstCharts = [Chart("Players", "blue", "users"), Chart("Server speed", "green", "zap")]
-        if not frmWindow.objEngine.distant:
-            self.lstCharts += [Chart("Memory", "purple", "memory-stick"), Chart("Processor", "orange", "cpu")]
+        # What can only be measured on this computer is left out for a distant server.
+        self.tupReadings = (PLAYERS, SPEED) if frmWindow.objEngine.distant else (PLAYERS, SPEED, MEMORY, PROCESSOR)
+        self.lstCharts = [
+            Chart(objReading.strTitle, objReading.strShade, objReading.strIcon) for objReading in self.tupReadings
+        ]
+        for intIndex, wgtChart in enumerate(self.lstCharts):
+            wgtChart.clicked.connect(lambda _blnOn=False, intIndex=intIndex: self._open(intIndex))
         self._layGrid = QGridLayout(self)
         self._layGrid.setContentsMargins(0, 0, 0, 0)
         self._layGrid.setSpacing(GAP)
@@ -74,34 +79,13 @@ class Numbers(QWidget):
 
     def refresh(self) -> None:
         """Gives every curve the newest readings."""
-        objNow, objEngine = self._frmWindow.objLatest, self._frmWindow.objEngine
-        objLive, lstSamples = objNow.objMetrics, objEngine.objMetrics.samples()
-        self.lstCharts[0].show_values(
-            [(objSample.dblAt, objSample.intPlayers) for objSample in lstSamples],
-            f"{objLive.intPlayers} of {objLive.intMaxPlayers}" if objLive else "None",
-            objLive.intMaxPlayers if objLive else 32,
-            lambda dblReading: text.count(round(dblReading), "player"),
-        )
-        self.lstCharts[1].show_values(
-            [(objSample.dblAt, objSample.intFps) for objSample in lstSamples],
-            f"{objLive.intFps} fps" if objLive else "None",
-            60,
-            lambda dblReading: f"{dblReading:.0f} fps",
-        )
-        if objEngine.distant:
-            return
-        self.lstCharts[2].show_values(
-            [(objSample.dblAt, objSample.intMemory) for objSample in lstSamples],
-            text.size(objNow.intMemory) if objNow.intMemory else "None",
-            max((objSample.intMemory for objSample in lstSamples), default=1024**3) * 1.2,
-            text.size,
-        )
-        self.lstCharts[3].show_values(
-            [(objSample.dblAt, objSample.dblCpu) for objSample in lstSamples],
-            f"{objNow.dblCpu:.0f}%" if objNow.running else "None",
-            max([100.0, *(objSample.dblCpu for objSample in lstSamples)]),
-            lambda dblReading: f"{dblReading:.0f}%",
-        )
+        lstSamples = self._frmWindow.objEngine.objMetrics.samples()
+        for objReading, wgtChart in zip(self.tupReadings, self.lstCharts, strict=True):
+            objReading.show(wgtChart, lstSamples, self._frmWindow.objLatest)
+
+    def _open(self, intIndex: int) -> None:
+        """Shows one of them large, with the last seven days."""
+        Graphs(self._frmWindow, self.tupReadings, intIndex).exec()
 
 
 class Fact(QWidget):

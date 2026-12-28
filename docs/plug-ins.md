@@ -31,7 +31,7 @@ The answer comes back with the same number, as `{ id, answer }` or `{ id, proble
 | Question | Right | What it needs |
 |---|---|---|
 | `state` | `view` | Nothing. How the server is doing now. |
-| `graph` | `view` | Nothing. Rows of time, processor, memory, players and frames. |
+| `graph` | `view` | Nothing. Rows of time, processor, memory, players, frames, and a 1 where a pause was just before. |
 | `players` | `view` | Nothing. `now` and `past`. |
 | `events` | `events` | Nothing. The newest lines of the event log. |
 | `say` | `talk` | `message` |

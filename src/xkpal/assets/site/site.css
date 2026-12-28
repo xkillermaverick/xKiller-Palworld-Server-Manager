@@ -223,6 +223,22 @@ td:last-child .controls { flex-wrap: nowrap; }
 .stat strong { font: 700 26px/var(--high-title) var(--titles), var(--others), sans-serif; padding: 0 14px; font-variant-numeric: tabular-nums; }
 .stat strong small { font: 400 14px var(--letters), var(--others), sans-serif; color: var(--soft); margin-left: 5px; }
 .stat svg { display: block; width: 100%; height: 62px; }
+button.stat { font: inherit; color: inherit; text-align: start; cursor: pointer; }
+button.stat:hover { border-color: var(--faint); }
+button.stat:active { transform: scale(0.985); }
+
+/* The large view of a graph. */
+dialog:has(.graph) { width: min(860px, calc(100vw - 28px)); }
+.choices { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.graph { touch-action: pan-y; cursor: crosshair; min-height: 180px; }
+.graph svg { display: block; max-width: 100%; overflow: visible; }
+.graph text { fill: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.graph .rule, .graph .mark path { stroke: var(--hair); fill: none; }
+.graph .mark path { stroke: var(--faint); }
+.graph .mark circle { stroke: var(--panel); stroke-width: 2; }
+.facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 26px; margin: 0; min-height: 26px; }
+.facts > span { display: inline-flex; align-items: baseline; gap: 7px; }
+.facts strong { font-size: 18px; margin-right: -14px; }
 .said-by { display: flex; gap: 8px; margin-top: 12px; }
 .face { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 600; flex: none; }
 .who { display: flex; align-items: center; gap: 11px; min-width: 0; }
@@ -462,6 +478,7 @@ dialog:has(.sheet) > .foot { position: sticky; bottom: -22px; margin: 0 -22px -2
   .hero h1 { font-size: 28px; }
   .numbers { grid-template-columns: 1fr 1fr; gap: 10px; }
   .button, .picture, .tabs button { min-height: 42px; }
+  .choices .tabs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .picture { width: 42px; }
   .said { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .line.setting { flex-direction: column; align-items: stretch; }

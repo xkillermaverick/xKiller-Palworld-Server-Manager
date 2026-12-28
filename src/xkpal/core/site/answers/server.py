@@ -8,6 +8,7 @@ from .... import __version__
 from ... import actions
 from ...engine import Engine, Snapshot
 from ...events import Event, Kind
+from ...metrics import pieces
 from ...rest import Player
 from ...tasks import Task
 from ..acting import Acting
@@ -98,13 +99,21 @@ def state(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]
     return state_row(objHost.objEngine, objHost.objEngine.objSnapshot)
 
 
-def graph(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[list[float]]:
-    """The last hours: when, processor, memory, players and frames. Never more points than a screen can show."""
-    lstSamples = objHost.objEngine.objMetrics.samples()
-    intStep = max(1, len(lstSamples) // 360)
+def graph(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> list[list[float]]:
+    """The last hours or days: when, processor, memory, players, frames, and a 1 where a pause was just before."""
+    objMetrics = objHost.objEngine.objMetrics
+    lstSamples = objMetrics.week() if text_of(dicAsked, "days", 1) == "7" else objMetrics.samples()
     return [
-        [round(objOne.dblAt), round(objOne.dblCpu, 1), objOne.intMemory, objOne.intPlayers, objOne.intFps]
-        for objOne in lstSamples[::-intStep][::-1]
+        [
+            round(objOne.dblAt),
+            round(objOne.dblCpu, 1),
+            objOne.intMemory,
+            objOne.intPlayers,
+            objOne.intFps,
+            int(intPiece > 0 and intIndex == 0),
+        ]
+        for intPiece, lstPiece in enumerate(pieces(lstSamples, 400))
+        for intIndex, objOne in enumerate(lstPiece)
     ]
 
 

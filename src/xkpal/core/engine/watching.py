@@ -9,7 +9,7 @@ import time
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from .. import power, saves
+from .. import power, saves, text
 from ..events import Kind, Level
 from ..layout import WINDOWS
 from ..rest import Metrics, Player, RestError, ServerInfo, WrongPassword
@@ -59,6 +59,7 @@ class Watching(Jobs):
             self.objEditing.close()
         if self._thrWorker is not None:
             self._thrWorker.join(timeout=10)
+        self.objMetrics.keep()
         self.objFeatures.stop_all()
         self.objDoor.close()
 
@@ -292,6 +293,8 @@ class Watching(Jobs):
             self.announce_event(Kind.STOPPED, "Server stopped", "It was closed from inside the game or its own window.")
             return
         strDetail = "It closed without being asked to."
+        if self.objSnapshot.dblStartedAt:
+            strDetail += f" It ran for {text.duration(time.time() - self.objSnapshot.dblStartedAt)}."
         if intCode is not None and intCode < 0 and not WINDOWS:
             strDetail += f" Signal {-intCode}."
         elif intCode is not None:

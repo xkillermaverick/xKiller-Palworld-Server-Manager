@@ -98,7 +98,7 @@ def test_nonsense_becomes_the_usual_value(table: Open) -> None:
         "every_minutes": "soon",
         "id": "mine",
         "on": False,
-        "late": "yes",
+        "late": "perhaps",
     }
     assert send(objBrowser, "save", plan=dicOdd)[0] == 200
     (objPlan,) = table.objEngine.settings.objTimetable.lstPlans

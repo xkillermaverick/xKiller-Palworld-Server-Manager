@@ -88,7 +88,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 
 - [x] Skip the backup when nobody played since the last one ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
 - [x] Backups made by hand never age out ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
-- [ ] After a crash: exit code, time online and Palworld's own reason in one line ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher), [Palisade](https://github.com/Shakes63/palisade)).
+- [x] After a crash: exit code, time online and Palworld's own reason in one line ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher), [Palisade](https://github.com/Shakes63/palisade)).
 - [ ] Look from outside if players can reach the port, and warn when RCON or the REST API can be reached too ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
 - [ ] Say when the internet provider shares one address between customers, and offer Tailscale or playit.gg ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
 - [ ] Freeze the program while nobody plays instead of closing it, and wake it at the first knock ([palworld-server-docker](https://github.com/thijsvanloef/palworld-server-docker), [PalWorldServerProxy](https://github.com/krova/PalWorldServerProxy)).
@@ -96,7 +96,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 - [ ] Backups to WebDAV, SFTP or a Discord channel ([palworld-panel](https://github.com/uitok/palworld-panel), [palbot](https://github.com/dkoz/palworld-palbot)).
 - [ ] A proxy for downloads, for countries where Steam or GitHub is slow ([palworld-panel](https://github.com/uitok/palworld-panel)).
 - [x] A support file with versions, settings and logs, without passwords, is under Settings, App, Save report ([AutoPalExpress](https://github.com/Kvitekvist/AutoPalExpress)).
-- [ ] Gaps in the graphs stay gaps, and one more graph for seven days ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
+- [x] Gaps in the graphs stay gaps, and one more graph for seven days ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
 
 - [ ] Run a program at a set time, for people who have their own scripts.
 - [x] The timetable in the control panel, not only in the app.
@@ -106,7 +106,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 - [ ] Points for time online, a shop, kits, and a Pal catching game ([palbot](https://github.com/dkoz/palworld-palbot), [Sphere](https://github.com/projectsphere/sphere)).
 - [ ] The game's chat in Discord and back, and between servers ([Sphere](https://github.com/projectsphere/sphere)).
 - [ ] Link a Discord account with a player, and a role for whoever is linked or invited ([Ahhh-Bot](https://github.com/zensi-dev/Ahhh-Bot)).
-- [ ] The player list as a file for a spreadsheet, and ban somebody who is not online ([PalworldServerTools](https://github.com/shupershuff/PalworldServerTools)).
+- [x] The player list as a file for a spreadsheet, and ban somebody who is not online ([PalworldServerTools](https://github.com/shupershuff/PalworldServerTools)).
 - [ ] Milestones and achievements of players, told in Discord and in the game (xKiller Clan Server Tool).
 - [ ] Trails, own pins, bosses and landmarks on the map, last place of players who left, and a click that fills in coordinates ([palworld-admin-panel](https://github.com/TheWISPRer/palworld-admin-panel), [palserver-gui](https://github.com/palserver-gui/palserver-gui)).
 - [ ] Teleport points and player to player, through PalDefender ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).

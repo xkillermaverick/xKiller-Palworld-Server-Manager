@@ -199,6 +199,11 @@ class AppPaths:
         return self.pthRoot / "last-good.json"
 
     @property
+    def graph(self) -> Path:
+        """The server's numbers of the last seven days."""
+        return self.pthRoot / "graph.json"
+
+    @property
     def server_up(self) -> Path:
         """Here as long as the server runs, and touched every minute. Shows after a restart that it was running."""
         return self.pthRoot / "server-up.json"

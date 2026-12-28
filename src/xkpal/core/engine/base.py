@@ -61,7 +61,7 @@ class Base:
         self.objSecrets = SecretStore(objPaths.secrets)
         self.objBus = EventBus()
         self.objHistory = History(objPaths.history)
-        self.objMetrics = MetricHistory()
+        self.objMetrics = MetricHistory(objPaths.graph)
         self.objFeatures = FeatureHost(self)
         self.objWebsite = Website(self)
         self.objGreetings = Greetings(self)

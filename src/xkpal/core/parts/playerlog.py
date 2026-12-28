@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 
 from .. import busyhours, text
 from ..engine import Engine, Link
@@ -11,6 +13,7 @@ from ..events import Kind
 from ..features import BaseRuntime
 from ..files import from_row, read_json, to_row, write_json
 from ..rest import Player
+from ..sheet import moment, write_sheet
 
 LIMIT = 5000
 SAVE_EVERY = 300
@@ -29,6 +32,24 @@ class Visitor:
     intVisits: int = 1
     # The ID of the player's file in the world.
     strPlayerId: str = ""
+
+
+def save_as(lstVisitors: Iterable[Visitor], pthTarget: Path) -> None:
+    """Writes the players as a table that a spreadsheet can open."""
+    tupHeads = ("Name", "Player ID", "Level", "Hours played", "Visits", "First seen", "Last seen")
+    lstRows = [
+        (
+            objOne.strName,
+            objOne.strUserId,
+            objOne.intLevel,
+            round(objOne.dblSeconds / 3600, 2),
+            objOne.intVisits,
+            moment(objOne.dblFirstSeen),
+            moment(objOne.dblLastSeen),
+        )
+        for objOne in lstVisitors
+    ]
+    write_sheet(pthTarget, tupHeads, lstRows)
 
 
 class PlayerLog(BaseRuntime):

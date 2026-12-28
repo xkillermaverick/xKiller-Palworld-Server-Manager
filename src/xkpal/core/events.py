@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import csv
-import io
 import json
 import logging
 import threading
@@ -11,11 +9,11 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
 from .files import from_row, to_row, write_atomic
+from .sheet import moment, write_sheet
 from .whom import YOU
 
 logApp = logging.getLogger(__name__)
@@ -179,17 +177,9 @@ class History:
 
 def save_as(lstEvents: list[Event], pthTarget: Path) -> None:
     """Writes events as a table that a spreadsheet can open."""
-
-    def cell(strText: str) -> str:
-        """A text no spreadsheet takes for a formula. Players choose their own names, so that has to be ruled out."""
-        return f"'{strText}" if strText[:1] in "=+-@\t\r" and strText else strText
-
-    filTable = io.StringIO()
-    objTable = csv.writer(filTable)
-    objTable.writerow(("Time", "Level", "Type", "Event", "Details", "Requested by"))
-    for objEvent in lstEvents:
-        strAt = datetime.fromtimestamp(objEvent.dblAt).isoformat(" ", "seconds")
-        tupWords = objEvent.strTitle, objEvent.strDetail, objEvent.strBy
-        objTable.writerow((strAt, objEvent.strLevel, objEvent.strKind, *map(cell, tupWords)))
-    # The mark at the start tells Excel that the names are in UTF-8.
-    write_atomic(pthTarget, filTable.getvalue().encode("utf-8-sig"))
+    tupHeads = ("Time", "Level", "Type", "Event", "Details", "Requested by")
+    lstRows = [
+        (moment(objOne.dblAt), objOne.strLevel, objOne.strKind, objOne.strTitle, objOne.strDetail, objOne.strBy)
+        for objOne in lstEvents
+    ]
+    write_sheet(pthTarget, tupHeads, lstRows)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 
+from conftest import spin
 from xkpal.core.busyhours import BusyHours, slot
 from xkpal.core.parts.playerlog import Visitor
 from xkpal.core.watching.areas import AREAS, State
@@ -113,3 +114,22 @@ def test_a_narrow_table_leaves_out_its_last_columns(window) -> None:
     tblList.resize(1000, 300)
     tblList._make_room()
     assert not tblList.tblView.isColumnHidden(3)
+
+
+def test_the_history_is_exported(bench, window, tmp_path, monkeypatch) -> None:
+    from PySide6.QtWidgets import QFileDialog
+
+    from xkpal.ui.pages.players import Players
+
+    pthTable = tmp_path / "players.csv"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_varAll: (str(pthTable), ""))
+    bench.enable("player_log")
+    spin(lambda: bench.objEngine.objFeatures.get("player_log") is not None)
+    wgtPlayers = Players(window)
+    wgtPlayers.wgtTabs.pick(3)
+    assert not wgtPlayers.btnSave.isEnabled()
+    bench.objEngine.objFeatures.get("player_log").dicVisitors["steam_7"] = Visitor("steam_7", "Zoe", 1000.0, 2000.0)
+    wgtPlayers.refresh()
+    wgtPlayers.btnSave.click()
+    spin(pthTable.exists)
+    assert "Zoe,steam_7" in pthTable.read_text("utf-8-sig")

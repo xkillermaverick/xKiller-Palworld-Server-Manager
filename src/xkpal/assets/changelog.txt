@@ -5,6 +5,9 @@ New
 - Save editor in the control panel too, also on a phone: the same Pals, items and players as in the app. It has a permission of its own under People.
 - Timetable in the control panel: the coming week at a glance, and every entry to add, change or turn off. People can only plan what they may do themselves.
 - Discord: a typed stop, restart or kill asks first and says how many players are online, /events shows what happened last, and the name of a channel can show the number of players.
+- Graphs: click one to see it large, with the last seven days. They survive a restart of the app, and a pause stays a gap.
+- Export, under Players, History: everyone who was ever here as a table for a spreadsheet.
+- After a crash the event log says how long the server ran.
 
 Fixed
 - After loading the control panel again, a page could stay half empty.

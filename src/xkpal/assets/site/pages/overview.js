@@ -1,9 +1,10 @@
 /* How the server is doing, who plays, and the few things that are done most often. */
 
-import { button, card, draw, empty, form, icon, make, say, sure } from "/site/dom.js";
+import { button, card, empty, form, icon, make, say, sure } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { mood, sky } from "/site/sky.js";
 import { ago, count, lasting, number, size } from "/site/words.js";
+import { READINGS, curve, large } from "/site/pages/graphs.js";
 import { face } from "/site/pages/players.js";
 import { shown } from "/site/speech.js";
 
@@ -21,36 +22,18 @@ async function warned(intPlayers, strAction, strTitle, strYes, blnDanger = false
   if (dicSaid) await act(strAction, { minutes: Number(dicSaid.minutes) });
 }
 
-/** Makes a long list short by taking the middle of neighbors, so a curve is calm. */
-function calm(lstValues, intMost = 80) {
-  const intEach = Math.ceil(lstValues.length / intMost);
-  if (intEach < 2) return lstValues;
-  return Array.from({ length: Math.ceil(lstValues.length / intEach) }, (_, intAt) => {
-    const lstPart = lstValues.slice(intAt * intEach, (intAt + 1) * intEach);
-    return lstPart.reduce((dblSum, dblOne) => dblSum + dblOne, 0) / lstPart.length;
-  });
-}
-
-/** The curve below a number. It is drawn from the last hours. */
-function curve(lstAll, dblMost, strColor) {
-  const lstValues = calm(lstAll);
-  const elmCurve = draw("svg", { viewBox: "0 0 200 62", preserveAspectRatio: "none", "aria-hidden": "true" });
-  if (lstValues.length < 2) return elmCurve;
-  const dblTop = Math.max(dblMost || 0, ...lstValues, 1);
-  const strPath = lstValues.map((dblOne, intAt) => `${((intAt / (lstValues.length - 1)) * 200).toFixed(1)} ${(58 - (dblOne / dblTop) * 50).toFixed(1)}`).join("L");
-  elmCurve.append(
-    draw("path", { d: `M0 62L${strPath}L200 62Z`, fill: strColor, "fill-opacity": 0.22 }),
-    draw("path", { d: `M${strPath}`, fill: "none", stroke: strColor, "stroke-width": 2, "vector-effect": "non-scaling-stroke" }),
-  );
-  return elmCurve;
-}
-
 export async function show(elmPage, objSite) {
   const elmHero = make("section", { class: "hero" });
   const [elmJobName, elmJobDetail, elmJobDone] = [make("h2"), make("p", { class: "soft" }), make("div")];
   const elmJobFoot = make("div", { class: "foot", hidden: true }, button("Cancel", () => act("cancel")));
   const elmJob = make("section", { class: "card", hidden: true }, elmJobName, elmJobDetail, make("div", { class: "bar" }, elmJobDone), elmJobFoot);
-  const elmNumbers = make("section", { class: "numbers" });
+  // Each number stays the same button, so the keyboard keeps its place while the values change.
+  const lstNumbers = READINGS.map((dicOne) => {
+    const elmNumber = make("button", { type: "button", class: "card stat" });
+    elmNumber.addEventListener("click", () => large(dicOne, () => dicNow));
+    return elmNumber;
+  });
+  const elmNumbers = make("section", { class: "numbers" }, ...lstNumbers);
   const elmPlayers = make("div", {});
   const elmNext = make("div", {});
   let elmTalk = null;
@@ -128,16 +111,22 @@ export async function show(elmPage, objSite) {
 
   /** Numbers with the last hours below them. */
   function drawNumbers() {
-    const stat = (strIcon, strColor, strTitle, strValue, strUnit, intColumn, dblMost, strShade) =>
-      make("div", { class: "card stat" }, make("header", {}, make("span", { class: `tile ${strColor}` }, icon(strIcon)), strTitle), make("strong", {}, strValue, strUnit ? make("small", {}, strUnit) : null), curve(lstPast.map((lstRow) => lstRow[intColumn]), dblMost, strShade));
     const blnUp = dicNow.running;
-    const [strMemory, strUnit] = size(dicNow.memory).split(" ");
-    elmNumbers.replaceChildren(
-      stat("users", "blue", "Players", number(dicNow.players), dicNow.most ? `of ${dicNow.most}` : "", 3, dicNow.most, "var(--blue)"),
-      stat("zap", "green", "Server speed", blnUp ? number(dicNow.frames) : "0", "fps", 4, 60, "var(--green)"),
-      stat("memory-stick", "purple", "Memory", blnUp ? strMemory : "0", blnUp ? strUnit : "GB", 2, 0, "var(--purple)"),
-      stat("cpu", "orange", "Processor", `${Math.round(dicNow.cpu)}%`, "", 1, 100, "var(--orange)"),
-    );
+    const [strMemory, strUnit] = size(blnUp ? dicNow.memory : 0).split(" ");
+    const lstValues = [
+      [number(dicNow.players), dicNow.most ? `of ${dicNow.most}` : ""],
+      [blnUp ? number(dicNow.frames) : "0", "fps"],
+      [strMemory, blnUp ? strUnit : "GB"],
+      [`${Math.round(dicNow.cpu)}%`, ""],
+    ];
+    READINGS.forEach((dicOne, intAt) => {
+      const [strValue, strMore] = lstValues[intAt];
+      lstNumbers[intAt].replaceChildren(
+        make("header", {}, make("span", { class: `tile ${dicOne.color}` }, icon(dicOne.icon)), dicOne.name),
+        make("strong", {}, strValue, strMore ? make("small", {}, strMore) : null),
+        curve(lstPast, dicOne, dicNow),
+      );
+    });
   }
 
   /** What the app is busy with, and what is planned. */

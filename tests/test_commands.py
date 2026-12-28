@@ -18,6 +18,8 @@ from xkpal.core import access, actions, chat
 from xkpal.core.access import NotAllowed, Person, Role
 from xkpal.core.events import Event, History, Kind, Level, save_as
 from xkpal.core.parts import notify, telegram
+from xkpal.core.parts.playerlog import Visitor
+from xkpal.core.parts.playerlog import save_as as save_players
 from xkpal.core.rest import Player
 from xkpal.core.whom import YOU
 
@@ -492,6 +494,15 @@ def test_events_saved_as_a_table(tmp_path) -> None:
     save_as([Event(Kind.PLAYER_JOINED, "=HYPERLINK(1)", "ボブ", dblAt=0.0)], tmp_path / "events.csv")
     strTable = (tmp_path / "events.csv").read_text("utf-8-sig")
     assert "'=HYPERLINK(1)" in strTable and "ボブ" in strTable
+
+
+def test_players_saved_as_a_table(tmp_path) -> None:
+    """Numbers stay numbers, times are times, and a name is no formula either."""
+    objVisitor = Visitor("steam_7", "+Zoë", 86400.0, 0.0, dblSeconds=5400, intLevel=31, intVisits=4)
+    save_players([objVisitor], tmp_path / "players.csv")
+    strHeads, strRow = (tmp_path / "players.csv").read_text("utf-8-sig").splitlines()
+    assert strHeads == "Name,Player ID,Level,Hours played,Visits,First seen,Last seen"
+    assert strRow.startswith("'+Zoë,steam_7,31,1.5,4,1970-01-0") and strRow.endswith(",")
 
 
 def test_history_survives_a_restart(tmp_path) -> None:

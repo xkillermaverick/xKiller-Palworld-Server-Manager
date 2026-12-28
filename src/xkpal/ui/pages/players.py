@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QFileDialog
 
 from ...core import text
 from ...core.engine import Link
 from ...core.language import Name, shown
+from ...core.parts.playerlog import save_as
 from ..folds import FeatureForm
 from ..forms import Choice
 from ..playercards import Habits, PlayerCard, at
@@ -136,6 +139,8 @@ class Players(Page):
             fncFace=lambda objVisitor: (objVisitor.strName, objVisitor.strUserId),
         )
         pnlForm.pnlInside.add(self.tblPast)
+        self.btnSave = button("Export", self._save_past)
+        pnlForm.pnlInside.add_row(1, self.btnSave)
         lstActions = [
             button("Invite", lambda: self._invite(self.tblPast.current.strUserId, self.tblPast.current.strName)),
             button("Ban", lambda: self._ask_ban(self.tblPast.current.strUserId, self.tblPast.current.strName), "danger"),
@@ -190,6 +195,7 @@ class Players(Page):
                 self.tblPast.fill(
                     sorted(objLog.dicVisitors.values(), key=lambda objVisitor: -objVisitor.dblLastSeen) if objLog else []
                 )
+                self.btnSave.setEnabled(bool(objLog and objLog.dicVisitors))
                 self.pnlHabits.refresh(objLog)
 
     @property
@@ -209,6 +215,15 @@ class Players(Page):
         self.pnlPast.show_player(None, self.tblPast.current, None)
 
     # Doing
+
+    def _save_past(self) -> None:
+        """Keeps everyone who was ever here as a file for a spreadsheet."""
+        strPath, _ = QFileDialog.getSaveFileName(
+            self.frmWindow, shown("Export players"), "Palworld players.csv", "Table (*.csv)"
+        )
+        if strPath and self._log:
+            lstVisitors = sorted(self._log.dicVisitors.values(), key=lambda objVisitor: -objVisitor.dblLastSeen)
+            self.objBridge.run(lambda: save_as(lstVisitors, Path(strPath)), strSaid="Players saved.")
 
     def _restart_at(self, intHour: int) -> None:
         """Lets the server restart in its quiet hour, every day."""

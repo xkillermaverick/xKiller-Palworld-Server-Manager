@@ -152,6 +152,7 @@ def test_signing_in_and_out(opened: Open) -> None:
         "console",
         "world",
         "backups",
+        "timetable",
         "worldtools",
         "mods",
         "files",
