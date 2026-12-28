@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import functools
+import gzip
+import hashlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from aiohttp import web
+from aiohttp import ETag, web
 
 from .. import greetings, language
 from ..paths import asset
@@ -23,6 +26,20 @@ PLUGIN_RULES = (
     "sandbox allow-scripts; default-src 'none'; script-src {0}; style-src {0} 'unsafe-inline'; img-src {0} data:; "
     "font-src {0}; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
 )
+
+
+@functools.lru_cache(maxsize=300)
+def _packed(strFile: str, _intChanged: int, _intSize: int) -> tuple[str, bytes, bytes]:
+    """A file with a mark of what is in it, once as it is and once packed. It is read again when it has changed."""
+    bytWhole = Path(strFile).read_bytes()
+    return hashlib.sha256(bytWhole).hexdigest()[:24], bytWhole, gzip.compress(bytWhole, 9, mtime=0)
+
+
+def _inside(pthFolder: Path, strName: str) -> Path:
+    """The file with this name in a folder. A name that leads out of it is no name."""
+    if strName != Path(strName).name:
+        raise web.HTTPNotFound
+    return pthFolder / strName
 
 
 class Pages:
@@ -49,37 +66,53 @@ class Pages:
         objRouter.add_get("/site.webmanifest", self._manifest)
         objRouter.add_get("/plug-ins/{id}/{place:.+}", self._plugin)
 
-    def _file(self, pthFolder: Path, strName: str, *, blnKeep: bool) -> web.StreamResponse:
+    def _file(self, objRequest: web.Request, pthFile: Path, *, blnKeep: bool) -> web.StreamResponse:
         """One of the app's own files."""
-        pthFile = pthFolder / strName
         strType = TYPES.get(pthFile.suffix)
-        if strName != Path(strName).name or strType is None or not pthFile.is_file():
+        if strType is None or not pthFile.is_file():
             raise web.HTTPNotFound
-        objAnswer = web.FileResponse(pthFile)
+        objAnswer = self._text(objRequest, pthFile) if pthFile.suffix in PACKED else web.FileResponse(pthFile)
         objAnswer.headers["Content-Type"] = strType + ("; charset=utf-8" if strType.startswith("text/") else "")
         # Pages are asked for each time, so an update of the app counts at once.
         objAnswer.headers["Cache-Control"] = "public, max-age=604800" if blnKeep else "no-cache"
-        if pthFile.suffix in PACKED:
-            objAnswer.enable_compression()
         return objAnswer
 
-    def control(self) -> web.StreamResponse:
+    @staticmethod
+    def _text(objRequest: web.Request, pthFile: Path) -> web.Response:
+        """A file made of text, or only word that the browser's own copy is still the newest.
+
+        This is done by hand, because aiohttp packs the empty body of a 304 as well. Those few bytes would then stand in
+        front of the next answer on the same connection, and the browser would throw that one away.
+        """
+        objStat = pthFile.stat()
+        strMark, bytWhole, bytPacked = _packed(str(pthFile), objStat.st_mtime_ns, objStat.st_size)
+        if any(objTag.value in (strMark, "*") for objTag in objRequest.if_none_match or ()):
+            objAnswer = web.Response(status=304)
+        elif "gzip" in objRequest.headers.get("Accept-Encoding", "").lower():
+            objAnswer = web.Response(body=bytPacked, headers={"Content-Encoding": "gzip"})
+        else:
+            objAnswer = web.Response(body=bytWhole)
+        objAnswer.etag = ETag(strMark, is_weak=True)
+        objAnswer.headers["Vary"] = "Accept-Encoding"
+        return objAnswer
+
+    def control(self, objRequest: web.Request) -> web.StreamResponse:
         """The control panel is one page. Everything else happens inside it."""
-        return self._file(self._pthPages, "index.html", blnKeep=False)
+        return self._file(objRequest, self._pthPages / "index.html", blnKeep=False)
 
-    async def _control(self, _objRequest: web.Request) -> web.StreamResponse:
+    async def _control(self, objRequest: web.Request) -> web.StreamResponse:
         """The control panel at its own address."""
-        return self.control()
+        return self.control(objRequest)
 
-    async def _maker(self, _objRequest: web.Request) -> web.StreamResponse:
+    async def _maker(self, objRequest: web.Request) -> web.StreamResponse:
         """The page maker, which needs the whole window. It asks for everything it shows, so it holds no secret."""
-        return self._file(self._pthPages / "maker", "maker.html", blnKeep=False)
+        return self._file(objRequest, self._pthPages / "maker" / "maker.html", blnKeep=False)
 
     async def _asset(self, objRequest: web.Request) -> web.StreamResponse:
         """The code, the looks and the fonts of the page."""
         strFolder, strName = objRequest.path.split("/")[2], objRequest.match_info["name"]
         pthFolder = self._pthPages / strFolder if strFolder in FOLDERS else self._pthPages
-        return self._file(pthFolder, strName, blnKeep=strName.endswith(".woff2"))
+        return self._file(objRequest, _inside(pthFolder, strName), blnKeep=strName.endswith(".woff2"))
 
     async def _theme(self, _objRequest: web.Request) -> web.Response:
         """The colors and shapes of the page. They hold nothing but colors, numbers and our own words, whatever a theme file says."""
@@ -90,7 +123,9 @@ class Pages:
 
     async def _shared(self, objRequest: web.Request) -> web.StreamResponse:
         """Icons and pictures, which the app itself uses too."""
-        return self._file(asset(objRequest.path.split("/")[1]), objRequest.match_info["name"], blnKeep=True)
+        return self._file(
+            objRequest, _inside(asset(objRequest.path.split("/")[1]), objRequest.match_info["name"]), blnKeep=True
+        )
 
     async def _words(self, objRequest: web.Request) -> web.StreamResponse:
         """The words of one language. What somebody on this computer put right by hand counts first."""
@@ -109,7 +144,7 @@ class Pages:
         if not greetings.rgxPicture.fullmatch(strName):
             raise web.HTTPNotFound
         pthPicture = greetings.picture(self._objEngine.objPaths.pthRoot, strName)
-        return self._file(pthPicture.parent, pthPicture.name, blnKeep=True)
+        return self._file(objRequest, pthPicture, blnKeep=True)
 
     async def _picture(self, _objRequest: web.Request) -> web.StreamResponse:
         """The picture the user chose for the site."""

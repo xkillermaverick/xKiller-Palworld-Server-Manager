@@ -12,6 +12,7 @@ import pytest
 
 from conftest import Pair, free_port, until
 from test_site_server import PASSWORD, Browser
+from xkpal.core import presets
 from xkpal.core.access import Person
 from xkpal.core.business.customers import CustomerError, Customers
 from xkpal.core.engine import Held, running
@@ -135,7 +136,7 @@ def test_the_plan_limits_the_players(rented: Rented) -> None:
     strId, objBrowser = rented.customer(rented.strFar)
     strPath = rented.at(rented.strFar, "/api/settings")
     intStatus, dicSaid = objBrowser.ask("POST", strPath, {"values": {"ServerPlayerMaxNum": 20}})
-    assert (intStatus, dicSaid["problem"]) == (400, "Your plan allows 16 players.")
+    assert (intStatus, dicSaid["problem"]) == (409, "Your plan allows 16 players.")
     objFar = rented.objPair.objFar.objEngine
 
     def most() -> int:
@@ -147,6 +148,22 @@ def test_the_plan_limits_the_players(rented: Rented) -> None:
     assert most() == 12
     rented.host.objDesk.change(strId, intPlayers=8)
     until(lambda: most() == 8)
+
+
+def test_a_preset_opens_no_more_places_than_the_plan(rented: Rented) -> None:
+    """A set of settings and a single one are looked at like the page with the settings, planned ones too."""
+    _strId, objBrowser = rented.customer(rented.strFar)
+    presets.save(rented.objPair.objFar.objEngine.objPaths.presets, "Full house", {"ServerPlayerMaxNum": "32"})
+    strAct, tupNo = rented.at(rented.strFar, "/api/act"), (409, {"problem": "Your plan allows 16 players."})
+    for strAction, dicWith in (
+        ("preset", {"name": "full house"}),
+        ("setting", {"name": "ServerPlayerMaxNum", "value": "17"}),
+    ):
+        assert objBrowser.ask("POST", strAct, {"action": strAction, "with": dicWith}) == tupNo
+    dicPlan = {"do": "preset", "text": "Full house", "when": "every"}
+    assert objBrowser.ask("POST", rented.at(rented.strFar, "/api/timetable/save"), {"plan": dicPlan}) == tupNo
+    dicFits = {"action": "setting", "with": {"name": "ServerPlayerMaxNum", "value": "16"}}
+    assert objBrowser.ask("POST", strAct, dicFits)[0] == 200
 
 
 def test_a_pause_stops_the_server_and_ends_again(rented: Rented) -> None:

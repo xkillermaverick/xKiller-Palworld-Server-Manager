@@ -405,7 +405,8 @@ class Server:
             objCaller.objPerson.need(objRoute.strRight)
         if objRoute.strPage in objOptions.lstHidden and objRoute.strPage:
             raise NotAllowed("This page is turned off on this site.")
-        if objRoute.strPage in free.PAGES and (strRefusal := account.refusal(self.objEngine, f"page.{objRoute.strPage}")):
+        strSwitch = free.switch_of(objRoute.strPage)
+        if strSwitch and (strRefusal := account.refusal(self.objEngine, strSwitch)):
             raise NotAllowed(strRefusal)
         return objCaller
 

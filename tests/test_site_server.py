@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import gzip
 import http.client
 import io
 import json
@@ -151,6 +152,7 @@ def test_signing_in_and_out(opened: Open) -> None:
         "console",
         "world",
         "backups",
+        "worldtools",
         "mods",
         "files",
         "events",
@@ -743,3 +745,27 @@ def test_many_open_pages_cost_one_answer(opened: Open, monkeypatch: pytest.Monke
         while b'"only"' not in objAnswer.readline():
             pass
     assert len(lstBuilt) < len(lstOpen) * 2
+
+
+def test_a_page_loaded_again_gets_whole_answers(opened: Open) -> None:
+    """The browser asks if its copies are still the newest. A "yes" is empty, and nothing of it reaches the next answer."""
+    objLink = http.client.HTTPConnection("127.0.0.1", opened.server.intPort, timeout=20)
+    lstNames = ["/control", "/site/site.js", "/site/site.css", "/site/sky/tones.js", "/icons/pencil.svg"]
+    dicMarks = {}
+    for strName in lstNames:
+        objLink.request("GET", strName, headers={"Accept-Encoding": "gzip, deflate"})
+        objAnswer = objLink.getresponse()
+        bytSaid = objAnswer.read()
+        assert (objAnswer.status, objAnswer.headers["Content-Encoding"]) == (200, "gzip")
+        assert gzip.decompress(bytSaid)
+        dicMarks[strName] = objAnswer.headers["ETag"]
+    # All of it goes over one connection, as in a browser.
+    for strName in lstNames * 2:
+        objLink.request("GET", strName, headers={"Accept-Encoding": "gzip, deflate", "If-None-Match": dicMarks[strName]})
+        objAnswer = objLink.getresponse()
+        assert (objAnswer.status, objAnswer.read()) == (304, b"")
+        objLink.request("GET", strName, headers={"If-None-Match": '"something older"'})
+        objAnswer = objLink.getresponse()
+        assert objAnswer.status == 200
+        assert "Content-Encoding" not in objAnswer.headers
+        assert len(objAnswer.read()) == int(objAnswer.headers["Content-Length"])

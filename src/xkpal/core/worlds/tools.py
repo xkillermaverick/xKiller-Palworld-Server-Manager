@@ -541,7 +541,8 @@ class WorldTools:
                 raise SaveError("None of the changes is possible any more, so the world was left as it was.")
             objTask.update("Checking the world", 60)
             objEdit.write(pthStaging)
-            return "The world is changed", editing.told(intDone, lstLeft)
+            self._objEngine.objEditing.lstTold = editing.told(intDone, lstLeft)
+            return "The world was changed", self._objEngine.objEditing.lstTold
 
         return self._in_place(objFound, "Changing the world", work, fncAfter=fncSaved)
 

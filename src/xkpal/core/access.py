@@ -32,6 +32,7 @@ RIGHTS: tuple[Right, ...] = (
     Right("give", "Give items and XP", "Players"),
     Right("settings", "Change settings", "World"),
     Right("world", "Restore backups and worlds", "World"),
+    Right("edit", "Use the save editor", "World"),
     Right("mods", "Manage mods", "World"),
     Right("files", "View files", "Files"),
     Right("files_add", "Upload files", "Files"),

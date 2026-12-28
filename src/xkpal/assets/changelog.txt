@@ -2,6 +2,13 @@ Version 3.5.0
 
 New
 - When xkillerclan.com is away, everything free goes on, however long it takes. Only when this computer blocks the website does the app say so and lock after 30 days. A running server is never stopped, and offline mode ends the lock.
+- Save editor in the control panel too, also on a phone: the same Pals, items and players as in the app. It has a permission of its own under People.
+- Timetable in the control panel: the coming week at a glance, and every entry to add, change or turn off. People can only plan what they may do themselves.
+- Discord: a typed stop, restart or kill asks first and says how many players are online, /events shows what happened last, and the name of a channel can show the number of players.
+
+Fixed
+- After loading the control panel again, a page could stay half empty.
+- A preset could give a rented server more places than its plan for a moment.
 
 Version 3.4.0
 

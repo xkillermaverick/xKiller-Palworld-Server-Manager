@@ -9,6 +9,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -301,6 +302,105 @@ def test_discord_roles_decide(bench: Bench) -> None:
         await objClient.close()
 
     asyncio.run(check())
+
+
+class Said:
+    """What Discord would show: the answer to one person, and the button under it."""
+
+    def __init__(self) -> None:
+        """Nobody asked for anything yet."""
+        self.lstWords: list[str] = []
+        self.objView: Any = None
+        vars(self)["response"] = self  # Discord keeps the first answer in a part of its own.
+
+    async def send_message(self, strWords: str = "", **dicMore: Any) -> None:
+        """The first answer."""
+        self.lstWords.append(strWords)
+        self.objView = dicMore.get("view")
+
+    async def defer(self, **_dicMore: Any) -> None:
+        """An answer follows."""
+
+    async def edit_original_response(self, **dicMore: str) -> None:
+        """The answer changes."""
+        self.lstWords.append(dicMore["content"])
+
+
+def test_discord_asks_before_players_are_thrown_out(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A typed restart waits for a yes. Without the right there is no question, and a closed server needs none."""
+    from xkpal.core.parts import bot
+
+    bench.objEngine.settings.objBot.strServerId = "55"
+    lstDone: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(
+        actions, "perform", lambda _objEngine, _objPerson, strId, dicWith: lstDone.append((strId, dicWith)) or "Done."
+    )
+
+    async def ask(objPerson: Person, strId: str, **dicWith: Any) -> Said:
+        """Somebody types a command."""
+        objClient, objSaid = bot._Client(bench.objEngine, lambda *_lstMore, **_dicMore: None), Said()
+        monkeypatch.setattr(objClient, "person", lambda _objInteraction: objPerson)
+        await objClient.wanted(objSaid, actions.BY_ID[strId], dicWith)
+        if objSaid.objView is not None:
+            assert not lstDone
+            await objSaid.objView.children[0].callback(objSaid)
+        await objClient.close()
+        return objSaid
+
+    asyncio.run(ask(OWNER, "restart"))
+    assert lstDone == [("restart", {})]
+    bench.up()
+    until(lambda: bench.objEngine.objSnapshot.objMetrics)
+    lstDone.clear()
+    objSaid = asyncio.run(ask(OWNER, "restart", minutes=5))
+    assert objSaid.lstWords[0] == "Restart the server with 1 player online? Warning time in minutes: 5."
+    assert lstDone == [("restart", {"minutes": 5})]
+    lstDone.clear()
+    assert asyncio.run(ask(VIEWER, "kill")).lstWords == ["You do not have permission to do that."]
+    assert not lstDone
+    assert asyncio.run(ask(OWNER, "save")).objView is None
+
+
+def test_a_discord_channel_counts_the_players(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its name changes with the players, not more often than Discord allows, and only in the own Discord server."""
+    from xkpal.core.parts import bot
+
+    objOptions = bench.objEngine.settings.objBot
+    objOptions.strServerId, objOptions.strCountChannel = "55", "123"
+    lstNames, lstTold = ["Players"], []
+
+    async def edit(**dicMore: str) -> None:
+        """Discord renames the channel."""
+        lstNames.append(dicMore["name"])
+
+    async def look(intGuild: int = 55) -> None:
+        """One look at the server."""
+        objChannel = SimpleNamespace(guild=SimpleNamespace(id=intGuild), name=lstNames[-1], edit=edit)
+        monkeypatch.setattr(bot._Client, "fetch_channel", lambda _objSelf, _intId: asyncio.sleep(0, objChannel))
+        objClient = bot._Client(bench.objEngine, lambda strProblem, **_dicMore: lstTold.append(strProblem))
+        await objClient._name_channel()
+        # The second look comes too soon, so Discord is not asked again.
+        await objClient._name_channel()
+        await objClient.close()
+
+    asyncio.run(look())
+    assert lstNames == ["Players", "Offline"] and lstTold == [""]
+    asyncio.run(look(intGuild=66))
+    assert lstTold[-1] == "That channel is not in your Discord server."
+    bench.up()
+    until(lambda: bench.objEngine.objSnapshot.objMetrics)
+    asyncio.run(look())
+    assert lstNames[-1] == "Players: 1 of 32"
+
+
+def test_the_last_events_without_who_signed_in(bench: Bench) -> None:
+    """A moderator reads what happened, but not who signed in from where."""
+    objEngine = bench.objEngine
+    objEngine.announce_event(Kind.SETTING, "Something was changed", "secret detail", Level.INFO)
+    objEngine.announce_event(Kind.SIGN_IN, "Bob signed in", "203.0.113.4", Level.INFO)
+    until(lambda: len(objEngine.objHistory.recent()) >= 2)
+    strWords = actions.perform(objEngine, Person("Mod", access.rights("moderator", [])), "events", {})
+    assert "Something was changed" in strWords and "secret" not in strWords and "Bob" not in strWords
 
 
 # Alerts

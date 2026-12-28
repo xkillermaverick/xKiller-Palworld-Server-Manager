@@ -118,6 +118,8 @@ class BotSettings:
     # The message with buttons that keeps itself up to date, and the channel it is in.
     strPanelChannel: str = ""
     strPanelMessage: str = ""
+    # A channel whose name says how many people play, by its ID. Nothing leaves every channel alone.
+    strCountChannel: str = ""
 
 
 @dataclass(slots=True)

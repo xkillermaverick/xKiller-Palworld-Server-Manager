@@ -132,6 +132,11 @@ class Base:
         objSession = self.objEditing.objSession if "objEditing" in self.__dict__ else None
         return objSession.intChanges if objSession else 0
 
+    @property
+    def edit_mark(self) -> str:
+        """Tells an open page whether somebody else changed something in the save editor. Empty without an open world."""
+        return self.objEditing.mark if "objEditing" in self.__dict__ else ""
+
     @functools.cached_property
     def objLayers(self) -> Layers:
         """World settings that are borrowed for a while. Only loaded when a theme day or an event is on."""

@@ -287,7 +287,7 @@ class SaveEditor(Tool):
         if self.objEditing.objSession is not None:
             self.show_session(self.objEditing.objSession)
         else:
-            self._read(lambda: self.objEditing.open(self.objEditing.own_world()))
+            self._read(self.objEditing.join)
 
     def _read(self, fncOpen: Any) -> None:
         """Reads a world in the background."""

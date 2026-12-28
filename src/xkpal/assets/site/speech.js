@@ -29,6 +29,8 @@ const GAP = /\{([a-z][a-z0-9_]*)\}/g;
 const JOINTS = /(\n+|(?<=[.:?])\s+| {2,}| · | → )/;
 const BEHIND = /^\{([a-z][a-z0-9_]*)\} ?([^\sa-z{][^{]*[.。])$/;
 const LONGEST = 900;
+// What stands between a word and which of its meanings is meant.
+const MEANING = "¦";
 // How many sentences are tried as one text, counted with what stands between them.
 const TOGETHER = 11;
 // Some languages write these two signs in another way. The file of the language says how.
@@ -119,8 +121,9 @@ function use(dicRead) {
   }
 }
 
-/** A text the way this person reads it. */
+/** A text the way this person reads it. "Dark¦element" is the word "Dark" with one of its meanings, and nobody sees the bar. */
 export function shown(varText) {
+  if (typeof varText === "string" && varText.includes(MEANING)) return dicTexts[varText] ?? varText.split(MEANING)[0];
   if (typeof varText !== "string" || !varText || strCode === "en") return varText;
   if (!objSeen.has(varText)) {
     if (objSeen.size > 4000) objSeen.clear();

@@ -101,6 +101,9 @@ def test_the_site_says_the_same(strCode: str) -> None:
         "Maverick left. Something new: Players",
         "This computer may go to sleep. The system did not let the app keep it awake. Change its sleep settings.",
         "Something new. A USB drive or a synced folder is safer.",
+        # One word with two meanings. The bar and what stands behind it are for the translations only.
+        "Dark¦element",
+        "Unknown¦element",
     ]
     # Words before a Korean ending: after a consonant, a vowel, a number, Latin letters and a closing quote.
     lstAsked += [

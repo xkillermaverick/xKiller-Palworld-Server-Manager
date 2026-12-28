@@ -15,6 +15,7 @@ from datetime import datetime
 from . import catalog, presets, text
 from .access import Person
 from .engine import PROBLEMS, Busy, Engine, Link, State
+from .events import Kind
 from .features import BY_ID as FEATURES
 from .rest import MESSAGE_LIMIT, Player
 from .tasks import Task
@@ -29,6 +30,10 @@ LABELS = {
     State.NO_SERVER: "Not set up",
 }
 _BARS = "▁▂▃▄▅▆▇█"
+
+
+# The world setting that says how many can play at once.
+PLAYERS = "ServerPlayerMaxNum"
 
 
 class ActionError(ValueError):
@@ -103,6 +108,14 @@ def _day(objEngine: Engine, _dicWith: dict[str, str | int]) -> str:
     """The day in the game."""
     objMetrics = objEngine.objSnapshot.objMetrics
     return f"It is day {objMetrics.intDays} in the world." if objMetrics else "The server is not running."
+
+
+def _events(objEngine: Engine, _dicWith: dict[str, str | int]) -> str:
+    """The last lines of the event log, the newest last. Who signs in and from where is left out here."""
+    lstAll = [objOne for objOne in objEngine.objHistory.recent() if objOne.strKind not in (Kind.PERSON, Kind.SIGN_IN)]
+    return (
+        "\n".join(f"{text.when(objOne.dblAt)}: {objOne.strTitle}" for objOne in lstAll[-12:]) or "Nothing has happened yet."
+    )
 
 
 def _next(objEngine: Engine, _dicWith: dict[str, str | int]) -> str:
@@ -312,13 +325,19 @@ def _in_place(blnNow: bool) -> str:
     return "It counts now." if blnNow else "It counts after the next restart."
 
 
-def _preset(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
-    """Uses a set of settings."""
-    strWanted = str(dicWith["name"]).strip().casefold()
+def _find_preset(objEngine: Engine, strName: str) -> presets.Preset:
+    """A set of settings by its name."""
+    strWanted = strName.strip().casefold()
     for objPreset in _all_presets(objEngine):
         if objPreset.strName.casefold() == strWanted:
-            return f"{objPreset.strName} is chosen. {_in_place(objEngine.change_world_settings(objPreset.dicValues))}"
+            return objPreset
     raise ActionError("There is no preset with that name.")
+
+
+def _preset(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
+    """Uses a set of settings."""
+    objPreset = _find_preset(objEngine, str(dicWith["name"]))
+    return f"{objPreset.strName} is chosen. {_in_place(objEngine.change_world_settings(objPreset.dicValues))}"
 
 
 def find_setting(strName: str) -> catalog.Setting:
@@ -357,6 +376,7 @@ ACTIONS: tuple[Action, ...] = (
     Action("top", "Show who played the longest", "view", _top, strSwitch="discord.status"),
     Action("graph", "Draw the last hours", "view", _graph, strSwitch="discord.status"),
     Action("start", "Start the server", "power", _start, strBegun="Starting the server."),
+    Action("events", "Show what happened last", "events", _events),
     Action("stop", "Save the world and stop the server", "power", _stop, (_MINUTES,), "Stopping the server."),
     Action("restart", "Save the world and restart the server", "power", _restart, (_MINUTES,), "Restarting the server."),
     Action("cancel", "Cancel a countdown", "power", _cancel),
@@ -433,6 +453,26 @@ def _filled(objAction: Action, dicWith: Mapping[str, object]) -> dict[str, str |
     return dicFull
 
 
+def check_plan(objPerson: Person, dicValues: Mapping[str, object]) -> None:
+    """Refuses more players than somebody pays for. Without a plan there is no limit."""
+    if objPerson.intPlayers and (varMost := dicValues.get(PLAYERS)):
+        try:
+            blnMore = float(str(varMost)) > objPerson.intPlayers
+        except ValueError:
+            return  # Not a number. Whoever writes it down refuses it with better words.
+        if blnMore:
+            raise ActionError(f"Your plan allows {objPerson.intPlayers} players.")
+
+
+def _asked_for(objEngine: Engine, strId: str, dicWith: Mapping[str, str | int]) -> Mapping[str, object]:
+    """The world settings that an action would change, by their own names."""
+    if strId == "preset":
+        return _find_preset(objEngine, str(dicWith["name"])).dicValues
+    if strId == "setting":
+        return {find_setting(str(dicWith["name"])).strKey: dicWith["value"]}
+    return {}
+
+
 def perform(objEngine: Engine, objPerson: Person, strId: str, dicWith: Mapping[str, object]) -> str | Task:
     """Does one thing for one person, after checking that they may. A longer job comes back as a task."""
     objAction = BY_ID.get(strId)
@@ -440,6 +480,8 @@ def perform(objEngine: Engine, objPerson: Person, strId: str, dicWith: Mapping[s
         raise ActionError("There is no such command.")
     objPerson.need(objAction.strRight)
     dicFull = _filled(objAction, dicWith)
+    if objPerson.intPlayers:
+        check_plan(objPerson, _asked_for(objEngine, strId, dicFull))
     with asked_by(objPerson.strName):
         return objAction.fncDo(objEngine, dicFull)
 

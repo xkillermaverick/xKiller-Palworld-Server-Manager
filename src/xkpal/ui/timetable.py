@@ -93,7 +93,7 @@ class PlanDialog(Ask):
         self.layFields.addWidget(frmRows)
         frmRows.choice("What", "", self.objDraft, "strDo", tuple(schedule.TITLES.items()))
 
-        self.txtWords = frmRows.text("Message", "", self.objDraft, "strText", blnWide=True, intLimit=300)
+        self.txtWords = frmRows.text("Message", "", self.objDraft, "strText", blnWide=True, intLimit=schedule.LONGEST)
         # Every letter counts at once, so that the button right after it already knows.
         self.txtWords.textChanged.connect(self._words)
         self.wgtWords = self.txtWords.parentWidget()
@@ -179,26 +179,12 @@ class PlanDialog(Ask):
         self.frmRows.pnlMain.update()
         self.fit()
 
-    def _problem(self) -> str:
-        """What is still missing, or nothing."""
-        objDraft = self.objDraft
-        if objDraft.strDo in ASKS and not objDraft.strText:
-            return "Write the message first." if objDraft.strDo == "say" else "Write the command first."
-        if objDraft.strWhen == "days" and not objDraft.lstDays:
-            return "Choose at least one day."
-        if objDraft.strWhen == "once" and schedule.next_plan(objDraft, time.time()) is None:
-            return "That moment is over. Choose a later one."
-        return ""
-
     def accept(self) -> None:
         """Closes only when everything is there."""
         if self.objDraft.strDo == "preset":
             self.objDraft.strText = str(self.cboPreset.currentData() or "")
-        elif self.objDraft.strDo not in ASKS:
-            self.objDraft.strText = ""
-        if self.objDraft.strDo == "start":
-            self.objDraft.strWho = "always"
-        if strProblem := self._problem():
+        schedule.tidy(self.objDraft)
+        if strProblem := schedule.problem_in(self.objDraft, time.time()):
             self.lblProblem.setText(shown(strProblem))
             self.lblProblem.show()
             self.fit()

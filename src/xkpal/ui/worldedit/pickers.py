@@ -29,9 +29,6 @@ from ..widgets import Ask, Index, Line, Search
 from . import marks
 from .tiles import BOLD, RIGHT, written
 
-# How rare an item is, in words.
-_RARE = ("Common", "Uncommon", "Rare", "Epic¦rarity", "Legendary")
-
 
 class Offer(NamedTuple):
     """One line in the list."""
@@ -291,10 +288,10 @@ def items() -> list[Offer]:
             continue
         setSeen.add(tupLooks)
         objMark = marks.ITEMS.get(dicOne["kind"], marks.OTHER_ITEM)
-        intRare = max(0, min(dicOne["rarity"], len(_RARE) - 1))
+        intRare = max(0, min(dicOne["rarity"], len(marks.RARE) - 1))
         lstMarks = [marks.Mark(objMark.strIcon, marks.rarity(intRare), "")]
         lstOffers.append(
-            Offer(strId, dicOne["name"], shown(objMark.strName), shown(_RARE[intRare]), lstMarks, blnSquare=True)
+            Offer(strId, dicOne["name"], shown(objMark.strName), shown(marks.RARE[intRare]), lstMarks, blnSquare=True)
         )
     return lstOffers
 

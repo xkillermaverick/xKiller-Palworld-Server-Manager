@@ -24,6 +24,9 @@ TITLES = {
 }
 # These close the server, so the players are warned.
 CLOSING = frozenset({"restart", "stop", "update", "files", "preset"})
+# What to say when the words that a kind needs are not there.
+MISSING = {"say": "Write the message first.", "command": "Write the command first.", "preset": "Choose a preset."}
+LONGEST = 300  # So many letters fit into a message or a command.
 
 
 def parse_time(strText: str) -> tuple[int, int] | None:
@@ -79,12 +82,53 @@ def next_plan(objPlan: PlanSettings, dblFrom: float) -> float | None:
     return dtmDue.timestamp() if dtmDue else None
 
 
+def coming_week(lstPlans: Iterable[PlanSettings], dtmNow: datetime) -> list[list[tuple[str, str]]]:
+    """What happens on each of the next seven days: the time and the entry, in order. Today only holds what is left.
+
+    An entry that comes again and again is not in it. It would fill every day and say nothing new.
+    """
+    lstDays: list[list[tuple[str, str]]] = [[] for _ in range(7)]
+    for objPlan in lstPlans:
+        if objPlan.strWhen == "every":
+            continue
+        dblFrom, dtmEnd = dtmNow.timestamp(), datetime.combine(dtmNow.date() + timedelta(days=7), datetime.min.time())
+        while (dblDue := next_plan(objPlan, dblFrom)) is not None and dblDue < dtmEnd.timestamp():
+            dtmDue = datetime.fromtimestamp(dblDue)
+            lstDays[(dtmDue.date() - dtmNow.date()).days].append((dtmDue.strftime("%H:%M"), objPlan.strId))
+            dblFrom = dblDue
+    return [sorted(lstDay) for lstDay in lstDays]
+
+
 def title_of(objPlan: PlanSettings) -> str:
     """What an entry does, with its message, command or preset."""
     strTitle = TITLES[objPlan.strDo]
     return (
         f"{strTitle}: {objPlan.strText}" if objPlan.strText and objPlan.strDo in ("say", "command", "preset") else strTitle
     )
+
+
+def tidy(objPlan: PlanSettings) -> None:
+    """Takes away what does not belong to the chosen kind, so nothing old comes back when it is changed later."""
+    blnWords = objPlan.strDo in ("say", "command", "preset")
+    objPlan.strText = " ".join(objPlan.strText.split())[:LONGEST] if blnWords else ""
+    objPlan.lstDays = [strDay for strDay in WEEKDAYS if strDay in objPlan.lstDays]
+    if objPlan.strDo != "preset":
+        objPlan.intHours = 0
+    if objPlan.strDo == "start":
+        objPlan.strWho = "always"
+
+
+def problem_in(objPlan: PlanSettings, dblNow: float) -> str:
+    """What is still missing in an entry, or nothing."""
+    if not objPlan.strText and objPlan.strDo in MISSING:
+        return MISSING[objPlan.strDo]
+    if objPlan.strWhen != "every" and parse_time(objPlan.strTime) is None:
+        return "Choose a time."
+    if objPlan.strWhen == "days" and not objPlan.lstDays:
+        return "Choose at least one day."
+    if objPlan.strWhen == "once" and next_plan(objPlan, dblNow) is None:
+        return "That moment is over. Choose a later one."
+    return ""
 
 
 def every(dblSeconds: float) -> str:

@@ -99,7 +99,7 @@ class Home:
         objGuest = await self._guest(objRequest)
         # A linked manager opens this address to look after the server, not to read the website.
         if objRequest.path == "/" and (not self.on or objGuest.blnLinked):
-            return self._objServer.objPages.control()
+            return self._objServer.objPages.control(objRequest)
         dicLive, strSlug = self._asked(objRequest)
         return await asyncio.to_thread(self._written, objRequest, dicLive, strSlug, objGuest)
 

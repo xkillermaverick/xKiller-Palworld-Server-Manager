@@ -47,6 +47,8 @@ PAGES = (
     ("console", "Console"),
     ("world", "World settings"),
     ("backups", "Backups"),
+    ("timetable", "Timetable"),
+    ("worldtools", "Save editor"),
     ("mods", "Mods"),
     ("files", "Files"),
     ("events", "Events"),
@@ -210,6 +212,8 @@ class Host:
             "console": "command",
             "world": "settings",
             "backups": "world",
+            "timetable": "power",
+            "worldtools": "edit",
             "mods": "mods",
             "files": "files",
             "events": "events",
@@ -225,13 +229,17 @@ class Host:
             and (objPerson.may(dicNeeds[strId]) or (strId == "backups" and objPerson.may("save")))
             and (strId != "files" or blnFiles)
             and (strId != "customers" or self.objCustomers is not None)
+            # A server on another computer has a timetable of its own there.
+            and (strId != "timetable" or not self.objEngine.distant)
         ]
 
     def closed(self) -> dict[str, dict[str, str]]:
         """The pages that do not work now. What to say about each, and what to say first to who has not read it yet."""
         dicClosed = {}
-        for strPage in free.closed_pages(self.objEngine):
-            strSwitch = f"page.{strPage}"
+        for strPage in (*free.closed_pages(self.objEngine), *free.PARTS):
+            strSwitch = free.switch_of(strPage)
+            if account.works(self.objEngine, strSwitch):
+                continue
             strWhy = account.refusal(self.objEngine, strSwitch)
             blnMoved = account.just_moved(self.objEngine, strSwitch)
             dicClosed[strPage] = {"now": account.NOT_FREE if blnMoved else strWhy, "first": strWhy if blnMoved else ""}

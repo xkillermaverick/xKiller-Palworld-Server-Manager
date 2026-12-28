@@ -12,7 +12,7 @@ December 28, 2026. The open jobs are in [todo.md](todo.md); this is the order fo
 
 Next, in this order:
 
-1. The save editor on the control panel, with the same changes. Then guilds, chests of a base, taking a Pal out as a file, missions, a breeding calculator.
+1. Guilds, chests of a base, taking a Pal out as a file, missions, a breeding calculator.
 2. The small ideas under "Ideas from other tools" that need no account and no other program.
 3. The installer that leaves out what nobody uses.
 4. Websites of the user: PHP, database, file permissions, protection of the files.
@@ -55,7 +55,8 @@ Next, in this order:
 - [x] Where to get a free or paid name (`ui/names.py`).
 - [x] Web servers are installed only when somebody turns the address on, and after a question. The version can be chosen (`ui/programs.py`).
 - [x] An own save editor for players, Pals and items. Ideas from PalStudio, PalworldSaveTools, Pal Editor and Save Studio.
-- [ ] The save editor for guilds, bases and their chests, and on the control panel.
+- [x] The save editor on the control panel, also on a phone.
+- [ ] The save editor for guilds, bases and their chests.
 - [ ] Websites of the user: folder, PHP with a choice of versions, database, address.
 - [ ] File permissions for websites, checked and repaired, on Linux and Windows.
 - [ ] Protection of a website's files, and robots.txt, llms.txt, security.txt and the other standard files from simple choices.
@@ -98,7 +99,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 - [ ] Gaps in the graphs stay gaps, and one more graph for seven days ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
 
 - [ ] Run a program at a set time, for people who have their own scripts.
-- [ ] The timetable in the control panel, not only in the app.
+- [x] The timetable in the control panel, not only in the app.
 
 **Players and map**
 
@@ -114,9 +115,9 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 
 **Discord and alerts**
 
-- [ ] A question before stop and restart in Discord ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
-- [ ] The number of players as the name of a voice channel ([palworld-server-manager](https://github.com/TRRabbit/palworld-server-manager)).
-- [ ] The last lines of the log in Discord (xKiller Clan Server Tool).
+- [x] A question before stop and restart in Discord ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
+- [x] The number of players as the name of a voice channel ([palworld-server-manager](https://github.com/TRRabbit/palworld-server-manager)).
+- [x] The last lines of the log in Discord (xKiller Clan Server Tool).
 - [ ] Alerts to WeCom, DingTalk, Bark, Gotify and Home Assistant ([PalworldServerTools](https://github.com/shupershuff/PalworldServerTools)).
 - [ ] Own words for each message, without a sound when wanted ([palworld-server-docker](https://github.com/thijsvanloef/palworld-server-docker)).
 

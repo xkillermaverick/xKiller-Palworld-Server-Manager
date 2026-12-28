@@ -15,6 +15,7 @@ const dayTool = () => tool("day", (strCode) => new Intl.DateTimeFormat(strCode, 
 const dateTool = () => tool("date", (strCode) => new Intl.DateTimeFormat(strCode, { day: "numeric", month: "short" }));
 const longTool = () => tool("long", (strCode) => new Intl.DateTimeFormat(strCode, { dateStyle: "medium" }));
 const yearTool = () => tool("year", (strCode) => new Intl.DateTimeFormat(strCode, { dateStyle: "long" }));
+const weekTool = () => tool("week", (strCode) => new Intl.DateTimeFormat(strCode, { weekday: "long" }));
 const numberTool = () => tool("number", (strCode) => new Intl.NumberFormat(strCode));
 const tenthTool = () => tool("tenth", (strCode) => new Intl.NumberFormat(strCode, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 const agoTool = () => tool("ago", (strCode) => new Intl.RelativeTimeFormat(strCode, { numeric: "auto" }));
@@ -35,6 +36,15 @@ export function day(dblAt) {
 
 /** A date that fits beside a name. */
 export const date = (dblAt) => (new Date(dblAt * 1000).getFullYear() === new Date().getFullYear() ? dateTool() : longTool()).format(dblAt * 1000);
+
+/** A moment in the coming days: tomorrow, the name of the day, or its date, each with the time. */
+export function soon(dblAt) {
+  const dtmThen = new Date(dblAt * 1000);
+  const intFar = Math.round((new Date(dtmThen).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
+  if (intFar < 0 || intFar > 6) return when(dblAt);
+  const strDay = intFar < 2 ? agoTool().format(intFar, "day") : weekTool().format(dtmThen);
+  return `${strDay[0].toUpperCase()}${strDay.slice(1)}, ${hour(dblAt)}`;
+}
 
 /** Only the time. */
 export const hour = (dblAt) => hourTool().format(dblAt * 1000);

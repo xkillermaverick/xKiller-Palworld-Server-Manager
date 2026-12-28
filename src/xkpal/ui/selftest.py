@@ -83,11 +83,13 @@ def begin(frmWindow: Window) -> None:
     logging.getLogger().addHandler(Watch())
     # Every Windows PC and Mac has a password store. A Linux computer may have none.
     if WINDOWS or MAC or vault.usable():
-        vault.put("self-test", "x" * 1200)
-        if vault.get("self-test") != "x" * 1200:
+        # Two copies can be tested at the same moment, and one must not delete or bring back the value of the other.
+        strTry = f"self-test-{os.getpid()}"
+        vault.put(strTry, "x" * 1200)
+        if vault.get(strTry) != "x" * 1200:
             lstFailed.append(f"{vault.NAME} did not keep the test value")
-        vault.forget("self-test")
-        if vault.get("self-test"):
+        vault.forget(strTry)
+        if vault.get(strTry):
             lstFailed.append(f"{vault.NAME} did not forget the test value")
     lstFailed += check_logo(frmWindow)
     lstNames = [objEntry.strId for objEntry in PAGES if objEntry is not None]

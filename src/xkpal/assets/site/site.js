@@ -13,6 +13,8 @@ const PAGES = {
   console: ["Console", "square-terminal"],
   world: ["World settings", "sliders-horizontal"],
   backups: ["Backups", "archive"],
+  timetable: ["Timetable", "calendar-clock"],
+  worldtools: ["Save editor", "pencil"],
   mods: ["Mods", "puzzle"],
   files: ["Files", "folder"],
   events: ["Events", "bell"],

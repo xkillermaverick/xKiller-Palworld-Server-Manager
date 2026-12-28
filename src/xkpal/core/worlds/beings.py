@@ -377,6 +377,8 @@ def _fit_health(dicFields: Fields, intBefore: int) -> None:
         dicFields[_health_name(dicFields)] = values.fixed(intFull)
 
 
+# What is on or off, and nothing in between.
+_SWITCHES = frozenset(["alpha", "lucky", "awake", "heal"])
 _BOTH = {"level": _set_level, "name": _set_name, "heal": _heal}
 _PERSON = _BOTH | {"points": _set_points, "stats": _set_stats}
 _PAL = _BOTH | {
@@ -402,6 +404,10 @@ def change(dicFields: Fields, dicWanted: Details) -> None:
     intBefore = 0 if blnPerson else _full(dicFields)
     for strName in dicWanted:
         if strName not in dicSetters:
+            raise SaveError(f"{strName} cannot be changed.")
+        # A browser can send anything, and the word "no" would count as yes.
+        typNeeded = str if strName == "name" else bool if strName in _SWITCHES else object
+        if not isinstance(dicWanted[strName], typNeeded):
             raise SaveError(f"{strName} cannot be changed.")
     for strName, fncSet in sorted(dicSetters.items(), key=lambda tupOne: (tupOne[0] != "kind", tupOne[0] == "heal")):
         if strName in dicWanted:

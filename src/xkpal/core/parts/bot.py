@@ -29,6 +29,10 @@ GREEN, AMBER, GRAY = 0x3E9B6E, 0xC98A1B, 0x6B7280
 LONGEST = 1900
 # An answer can be changed for 15 minutes. A job that takes longer is only started.
 WAIT_FOR_JOB = 14 * 60
+# What throws players out of the game. The bot asks once more before these.
+RISKY = ("stop", "restart", "kill")
+# Discord lets a bot rename a channel twice in ten minutes.
+RENAME_EVERY = 330
 BUTTONS = (
     ("start", "Start", discord.ButtonStyle.success),
     ("restart", "Restart", discord.ButtonStyle.secondary),
@@ -73,20 +77,8 @@ class _Buttons(discord.ui.View):
         """What one button does."""
 
         async def press(objInteraction: discord.Interaction) -> None:
-            """Asks once more before something the players would notice."""
-            if strId in ("stop", "restart") and objClient.objEngine.objSnapshot.running:
-                if not objClient.person(objInteraction).may("power"):
-                    await objInteraction.response.send_message("You do not have permission to do that.", ephemeral=True)
-                    return
-                objNow = objClient.objEngine.objSnapshot.objMetrics
-                strWho = text.count(objNow.intPlayers if objNow else 0, "player")
-                await objInteraction.response.send_message(
-                    f"{strId.capitalize()} the server with {strWho} online? They are warned one minute before.",
-                    view=_Sure(objClient, strId),
-                    ephemeral=True,
-                )
-                return
-            await objClient.answer(objInteraction, actions.BY_ID[strId], {}, blnQuiet=True)
+            """Does it, or asks once more before something the players would notice."""
+            await objClient.wanted(objInteraction, actions.BY_ID[strId], {}, blnQuiet=True)
 
         return press
 
@@ -94,7 +86,7 @@ class _Buttons(discord.ui.View):
 class _Sure(discord.ui.View):
     """One button that says yes. Doing nothing says no."""
 
-    def __init__(self, objClient: _Client, strId: str) -> None:
+    def __init__(self, objClient: _Client, strId: str, dicWith: dict[str, Any]) -> None:
         """Shows the button for a minute."""
         super().__init__(timeout=60)
         btnYes: discord.ui.Button[_Sure] = discord.ui.Button(label=f"Yes, {strId}", style=discord.ButtonStyle.danger)
@@ -102,7 +94,7 @@ class _Sure(discord.ui.View):
         async def press(objInteraction: discord.Interaction) -> None:
             """Goes on. The permission is checked again."""
             self.stop()
-            await objClient.answer(objInteraction, actions.BY_ID[strId], {}, blnQuiet=True)
+            await objClient.answer(objInteraction, actions.BY_ID[strId], dicWith, blnQuiet=True)
 
         btnYes.callback = press  # type: ignore[method-assign]
         self.add_item(btnYes)
@@ -111,7 +103,7 @@ class _Sure(discord.ui.View):
 class _Client(discord.Client):
     """The bot itself. It lives on its own thread."""
 
-    def __init__(self, objEngine: Engine, fncReport: Callable[[str], None]) -> None:
+    def __init__(self, objEngine: Engine, fncReport: Callable[..., None]) -> None:
         """Asks Discord for as little as possible: no messages and no member list."""
         super().__init__(
             intents=discord.Intents(guilds=True),
@@ -125,6 +117,9 @@ class _Client(discord.Client):
         self.objHome = discord.Object(int(objEngine.settings.objBot.strServerId))
         self._objPresence: asyncio.Task[None] | None = None
         self._tupShown: tuple[object, ...] = ()
+        # The channel with the number of players: its last name, and when it may get another one.
+        self._strCounted = ""
+        self._dblCount = 0.0
         for objAction in actions.ACTIONS:
             self.objTree.add_command(self._command(objAction), guild=self.objHome)
         self._add_panel()
@@ -151,7 +146,7 @@ class _Client(discord.Client):
 
         async def call(objInteraction: discord.Interaction, **dicWith: Any) -> None:
             """Somebody used the command."""
-            await self.answer(objInteraction, objAction, dicWith)
+            await self.wanted(objInteraction, objAction, dicWith)
 
         lstFields = [
             inspect.Parameter(
@@ -214,6 +209,29 @@ class _Client(discord.Client):
         setLeftOut = SECRET_KEYS | presets.PERSONAL
         return [objItem.strLabel for objItem in SETTINGS if objItem.strKey not in setLeftOut]
 
+    def question(self, objAction: Action, dicWith: dict[str, Any]) -> str:
+        """What to ask before something that throws players out. Nothing for everything else."""
+        objNow = self.objEngine.objSnapshot
+        if objAction.strId not in RISKY or not objNow.running:
+            return ""
+        strWho = text.count(objNow.objMetrics.intPlayers if objNow.objMetrics else 0, "player")
+        if objAction.strId == "kill":
+            return f"End the server with {strWho} online? What was not saved is lost."
+        varMinutes = dicWith.get("minutes")
+        intMinutes = 1 if varMinutes is None else int(varMinutes)
+        return f"{objAction.strId.capitalize()} the server with {strWho} online? Warning time in minutes: {intMinutes}."
+
+    async def wanted(
+        self, objInteraction: discord.Interaction, objAction: Action, dicWith: dict[str, Any], *, blnQuiet: bool = False
+    ) -> None:
+        """Somebody asked for something. Who may do it is asked once more when players would lose their game."""
+        strQuestion = self.question(objAction, dicWith)
+        if strQuestion and self.person(objInteraction).may(objAction.strRight):
+            objView = _Sure(self, objAction.strId, dicWith)
+            await objInteraction.response.send_message(strQuestion, view=objView, ephemeral=True)
+            return
+        await self.answer(objInteraction, objAction, dicWith, blnQuiet=blnQuiet)
+
     async def answer(
         self, objInteraction: discord.Interaction, objAction: Action, dicWith: dict[str, Any], *, blnQuiet: bool = False
     ) -> None:
@@ -229,7 +247,7 @@ class _Client(discord.Client):
             await objInteraction.response.send_message(embed=describe(self.objEngine), ephemeral=blnQuiet)
             return
         # Typed commands can show things that are nobody else's business.
-        blnQuiet = blnQuiet or objAction.strRight in ("command", "settings")
+        blnQuiet = blnQuiet or objAction.strRight in ("command", "settings", "events")
         await objInteraction.response.defer(ephemeral=blnQuiet, thinking=True)
         try:
             varResult = await asyncio.to_thread(actions.perform, self.objEngine, objPerson, objAction.strId, dicWith)
@@ -304,6 +322,34 @@ class _Client(discord.Client):
             objOptions.strPanelMessage = objOptions.strPanelChannel = ""
             await asyncio.to_thread(self.objEngine.objStore.save)
 
+    # The channel that counts
+
+    async def _name_channel(self) -> None:
+        """Writes the number of players into the name of a channel, as often as Discord allows it."""
+        strChannel, objNow = self.objEngine.settings.objBot.strCountChannel.strip(), self.objEngine.objSnapshot
+        if not strChannel.isdigit() or time.monotonic() < self._dblCount:
+            return
+        strName = LABELS[objNow.enmState]
+        if objNow.objMetrics:
+            strName = f"Players: {objNow.objMetrics.intPlayers} of {objNow.objMetrics.intMaxPlayers}"
+        if f"{strChannel} {strName}" == self._strCounted:
+            return
+        self._dblCount = time.monotonic() + RENAME_EVERY
+        try:
+            objChannel = await self.fetch_channel(int(strChannel))
+            if getattr(getattr(objChannel, "guild", None), "id", 0) != self.objHome.id:
+                self.fncReport("That channel is not in your Discord server.", blnStays=True)
+                return
+            if getattr(objChannel, "name", "") != strName:
+                await objChannel.edit(name=strName)  # type: ignore[union-attr]
+        except discord.NotFound:
+            self.fncReport("There is no channel with that ID.", blnStays=True)
+        except discord.Forbidden:
+            self.fncReport("The bot needs the permission Manage Channels to show the number of players.", blnStays=True)
+        else:
+            self._strCounted = f"{strChannel} {strName}"
+            self.fncReport("")
+
     # Being there
 
     async def setup_hook(self) -> None:
@@ -334,6 +380,7 @@ class _Client(discord.Client):
                     strShown = strLabel
                 if blnOpen:
                     await self._freshen_panel()
+                    await self._name_channel()
             await asyncio.sleep(30)
 
     async def close(self) -> None:
@@ -371,10 +418,10 @@ class DiscordBot(BaseRuntime):
         self._thrWorker = threading.Thread(target=self._run, args=(strToken,), name="discord-bot", daemon=True)
         self._thrWorker.start()
 
-    def _report(self, strProblem: str) -> None:
-        """Remembers the last problem for the page."""
+    def _report(self, strProblem: str, *, blnStays: bool = False) -> None:
+        """Remembers the last problem for the page. The bot can stay connected although one thing does not work."""
         self.strProblem = strProblem
-        self.blnConnected = not strProblem
+        self.blnConnected = blnStays or not strProblem
 
     def _run(self, strToken: str) -> None:
         """The bot's thread: connects and explains what went wrong if that fails."""

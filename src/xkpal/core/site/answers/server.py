@@ -51,6 +51,7 @@ def state_row(objEngine: Engine, objNow: Snapshot) -> dict[str, Any]:
         "ended": {"number": objEngine.objEnded.intNumber, "problem": objEngine.objEnded.strProblem},
         "app": __version__,
         "paused": objEngine.settings.objServer.strHeld,
+        "edit": objEngine.edit_mark,
         "job": {
             "name": objTask.strName,
             "detail": objTask.strDetail,

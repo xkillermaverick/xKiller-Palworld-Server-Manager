@@ -28,6 +28,8 @@ if TYPE_CHECKING:
 
 # An editor nobody uses gives its memory back. A large world takes a few hundred megabytes.
 IDLE = 30 * 60
+# After this long an open world without changes is read again, because people went on playing in it.
+FRESH = 5 * 60
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +55,11 @@ class Session:
     # The copy the editor works on. It is removed when the editor closes.
     pthCopy: Path
     dblUsedAt: float = field(default_factory=time.monotonic)
+    dblOpenedAt: float = field(default_factory=time.monotonic)
+    # Counts every change and every step back, so that a page can tell if somebody else changed something.
+    intTurn: int = 0
+    # The window and the control panel can ask for something in the same moment.
+    objLock: threading.RLock = field(default_factory=threading.RLock)
 
     def touch(self) -> None:
         """Somebody is looking at the world, so it stays open."""
@@ -106,13 +113,18 @@ class Session:
 
     def change(self, dicChange: Change) -> Change:
         """One change. It says why when it is not possible."""
-        self.dblUsedAt = time.monotonic()
-        return self.objEdit.apply(dicChange)
+        self.touch()
+        with self.objLock:
+            dicDone = self.objEdit.apply(dicChange)
+            self.intTurn += 1
+            return dicDone
 
     def take_back(self) -> None:
         """Takes the last change back."""
-        self.dblUsedAt = time.monotonic()
-        self.objEdit.take_back()
+        self.touch()
+        with self.objLock:
+            self.objEdit.take_back()
+            self.intTurn += 1
 
     @property
     def intChanges(self) -> int:
@@ -131,7 +143,34 @@ class Editing:
         """Starts without a world."""
         self._objEngine = objEngine
         self._objLock = threading.RLock()
+        # Two people who open the editor in the same moment get the same world.
+        self._objOpening = threading.Lock()
         self.objSession: Session | None = None
+        # The job that writes the changes into the world.
+        self._objSaving: Task | None = None
+        # What came of saving the last time, in sentences.
+        self.lstTold: list[str] = []
+        self._intOpened = 0
+
+    @property
+    def saving(self) -> bool:
+        """Says if the changes are on their way into the world. Another one would be lost now."""
+        return self._objSaving is not None and not self._objSaving.objFinished.is_set()
+
+    @property
+    def mark(self) -> str:
+        """Something that is different after every change, and with every world."""
+        objSession = self.objSession
+        return f"{self._intOpened}-{objSession.intTurn}" if objSession else ""
+
+    def join(self) -> Session:
+        """Goes on with the world that is open, or opens the one the server loads."""
+        with self._objOpening:
+            objSession = self.objSession
+            if objSession is None:
+                return self.open(self.own_world())
+            blnOld = time.monotonic() - objSession.dblOpenedAt > FRESH
+            return self.open(objSession.objFound) if blnOld and not objSession.intChanges else objSession
 
     def open(self, objFound: Found) -> Session:
         """Reads a world. Takes a second or two for a large one, so not in the window's own thread."""
@@ -145,6 +184,7 @@ class Editing:
         with self._objLock:
             self.close()
             self.objSession = objSession
+            self._intOpened += 1
         return objSession
 
     def own_world(self) -> Found:
@@ -179,7 +219,8 @@ class Editing:
             if self.objSession is objSession:
                 self.close()
 
-        return self._objEngine.objWorlds.edit(objSession.objFound, lstChanges, saved)
+        self._objSaving = self._objEngine.objWorlds.edit(objSession.objFound, lstChanges, saved)
+        return self._objSaving
 
 
 def redo(pthWorld: Path, lstChanges: list[Change]) -> tuple[WorldEdit, list[str]]:

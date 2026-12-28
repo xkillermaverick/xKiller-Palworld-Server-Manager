@@ -73,6 +73,13 @@ class Bot(Page):
             objOptions,
             "blnAnyoneCanView",
         )
+        pnlInside.text(
+            "Channel for the player count",
+            "The ID of a channel. Its name then says how many people play. The bot needs Manage Channels.",
+            objOptions,
+            "strCountChannel",
+            intLimit=20,
+        )
         pnlInside.add(label("", "soft"))
         wgtPane.layColumn.addWidget(pnlForm)
         pnlRoles = People(

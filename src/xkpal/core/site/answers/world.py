@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from ... import catalog, gamecopies, mods, presets
+from ... import actions, catalog, gamecopies, mods, presets
 from ...backup import FROM_GAME, Backup, list_backups
 from ...catalog import Setting
 from ...events import Kind
@@ -30,7 +30,6 @@ CLOSED = catalog.SECRET_KEYS | {
     "BanListURL",
     "bUseAuth",
 }
-PLAYERS = "ServerPlayerMaxNum"
 
 
 def _world(objHost: Host) -> WorldConfig:
@@ -112,9 +111,7 @@ def change_settings(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[s
             dicChanges[strKey] = catalog.to_raw(objSetting, varValue)
         except TypeError as excError:
             raise SiteError(f"{objSetting.strLabel} has a value that cannot be used.") from excError
-    intMost = objCaller.objPerson.intPlayers
-    if intMost and PLAYERS in dicChanges and float(dicChanges[PLAYERS] or 0) > intMost:
-        raise SiteError(f"Your plan allows {intMost} players.")
+    actions.check_plan(objCaller.objPerson, dicChanges)
     blnNow = objHost.do(objCaller, lambda: objHost.objEngine.change_world_settings(dicChanges))
     return {"said": "Saved." if blnNow else "Saved. It counts after the next restart."}
 

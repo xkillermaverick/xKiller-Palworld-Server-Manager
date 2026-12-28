@@ -52,6 +52,9 @@ FREE = {
     "tool.trial": "Testing updates on a copy",
 }
 
+# Pages of the control panel that show an optional part. The switch of that part counts for them.
+PARTS = {"timetable": "part.timetable"}
+
 # How long a part stays disabled after the website said so for the last time, in seconds.
 _KEPT = 14 * 86400
 
@@ -101,6 +104,11 @@ def _counts_here(objEngine: Engine, objOne: DisabledSettings) -> bool:
 def why(objEngine: Engine, strName: str) -> str:
     """The website's own words about a part, or nothing."""
     return objEngine.settings.objRemote.dicWhy.get(strName, "")
+
+
+def switch_of(strPage: str) -> str:
+    """The name of the switch on the website that a page listens to. Nothing for a page that always works."""
+    return PARTS.get(strPage) or (f"page.{strPage}" if strPage in PAGES else "")
 
 
 def closed_pages(objEngine: Engine) -> set[str]:

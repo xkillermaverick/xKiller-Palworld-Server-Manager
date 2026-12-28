@@ -45,18 +45,49 @@ def number_of(dicAsked: Asked, strName: str, dblUsual: float = 0.0) -> float:
 
 def routes() -> list[Route]:
     """Every route of every module."""
-    from . import account, customers, design, files, friends, license, managers, people, server, shop, world
+    from . import (
+        account,
+        customers,
+        design,
+        files,
+        friends,
+        license,
+        managers,
+        people,
+        server,
+        shop,
+        timetable,
+        world,
+        worldedit,
+    )
 
-    lstParts = (account, server, world, files, design, people, friends, customers, shop, managers, license)
+    lstParts = (
+        account,
+        server,
+        world,
+        worldedit,
+        timetable,
+        files,
+        design,
+        people,
+        friends,
+        customers,
+        shop,
+        managers,
+        license,
+    )
     return [objRoute for objPart in lstParts for objRoute in objPart.ROUTES]
 
 
 def for_every_server() -> list[Route]:
     """What this website also passes on to the other servers of whoever signed in."""
-    from . import server, world
+    from . import server, timetable, world, worldedit
 
     lstAll = [
-        objRoute for objPart in (server, world) for objRoute in objPart.ROUTES if objRoute.fncAnswer is not server.hold
+        objRoute
+        for objPart in (server, world, worldedit, timetable)
+        for objRoute in objPart.ROUTES
+        if objRoute.fncAnswer is not server.hold
     ]
     # These two are answered piece by piece, so they do not stand in a list of routes.
     lstAll.append(Route("GET", "/api/live", lambda *_: None, "view"))
