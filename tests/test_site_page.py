@@ -191,15 +191,16 @@ def test_the_search_leads_to_it(window) -> None:
 def test_an_address_on_the_internet(page, bench: Bench, window, monkeypatch: pytest.MonkeyPatch) -> None:
     """Each kind asks for what it needs, a name that is in use is never taken unasked, and None goes back."""
     from xkpal.core.hosting.tunnel import NameTaken
+    from xkpal.ui.programs import Pick
     from xkpal.ui.webaddress import WebAddress
     from xkpal.ui.widgets import Ask
 
     lstAsked, lstSet, lstServers, lstAnswers = [], [], [], [True, False]
     lstTyped = ["not a name", "Play.Example.com"]
 
-    def set_address(strWay: str, strName: str, _objTask, *, strServer: str = "", blnReplace: bool = False) -> None:
+    def set_address(strWay: str, strName: str, _objTask, *, strServer="", strLine=None, blnReplace: bool = False) -> None:
         """Stands in for the programs."""
-        lstServers.append(strServer)
+        lstServers.append((strServer, strLine))
         lstSet.append((strWay, strName, blnReplace))
         if strWay == "tunnel" and not blnReplace:
             raise NameTaken("play.example.com leads somewhere else.")
@@ -249,17 +250,17 @@ def test_an_address_on_the_internet(page, bench: Bench, window, monkeypatch: pyt
     assert pnlAddress.dicWays["tunnel"].chkMark.isChecked()
 
     # A domain that leads straight here asks which web server to use, and that can be changed later.
-    lstPicked = [None, "apache", "nginx"]
+    lstPicked = [None, Pick("apache", ""), Pick("nginx", "1.30")]
     monkeypatch.setattr("xkpal.ui.webaddress.ask_server", lambda *_varAll: lstPicked.pop(0))
     for intTimes in (3, 4):
         lstTyped[:] = ["play.example.com"]
         pnlAddress.dicWays["direct"].chkMark.click()
         spin(lambda intTimes=intTimes: len(lstSet) == intTimes and pnlAddress._objTask is None)
-    assert (lstSet[-1], lstServers[-1]) == (("direct", "play.example.com", False), "apache")
+    assert (lstSet[-1], lstServers[-1]) == (("direct", "play.example.com", False), ("apache", ""))
     assert not pnlAddress.btnServer.isHidden()
     pnlAddress.btnServer.click()
     spin(lambda: len(lstSet) == 5 and pnlAddress._objTask is None)
-    assert (lstSet.pop(), lstServers[-1]) == (("direct", "play.example.com", False), "nginx")
+    assert (lstSet.pop(), lstServers[-1]) == (("direct", "play.example.com", False), ("nginx", "1.30"))
     pnlAddress.dicWays[""].chkMark.click()
     spin(lambda: len(lstSet) == 5 and pnlAddress._objTask is None)
     assert page.objOptions.strDoor == ""
@@ -270,11 +271,14 @@ def test_which_web_server(page, window, monkeypatch: pytest.MonkeyPatch) -> None
     from PySide6.QtWidgets import QDialog
 
     from xkpal.core.hosting import letsencrypt
+    from xkpal.core.hosting.kit import Kit
     from xkpal.ui import programs
     from xkpal.ui.widgets import Ask, Option
 
     dicHave, lstSeen, lstAnswers = {"caddy": "2.10.0"}, [], [True, True, False]
-    objKit = type("Kit", (), {"version": lambda _objSelf, objProgram: dicHave.get(objProgram.strId, "")})()
+    objKit = Kit(window.objEngine.objPaths.pthRoot / "kit")
+    monkeypatch.setattr(objKit, "version", lambda objProgram: dicHave.get(objProgram.strId, ""))
+    monkeypatch.setattr(programs, "offered", lambda _objProgram: [])
 
     def answer(frmAsk: Ask) -> QDialog.DialogCode:
         """Looks at the question, and picks the last web server that can be picked."""
@@ -286,9 +290,46 @@ def test_which_web_server(page, window, monkeypatch: pytest.MonkeyPatch) -> None
         return QDialog.DialogCode.Accepted if lstAnswers.pop(0) else QDialog.DialogCode.Rejected
 
     monkeypatch.setattr(Ask, "exec", answer)
-    assert programs.ask_server(window, objKit, "caddy") == "apache"
+    assert programs.ask_server(window, objKit, "caddy") == ("apache", "")
     assert lstSeen == [[True, False, False], "Use it", "Install"]
     # The other two need a certificate that this app gets for them, which an old Mac cannot do.
     monkeypatch.setattr(letsencrypt, "possible", lambda: False)
-    assert programs.ask_server(window, objKit, "caddy") == "caddy"
+    assert programs.ask_server(window, objKit, "caddy") == ("caddy", "")
     assert programs.ask_server(window, objKit, "nonsense") is None
+
+
+def test_which_version(window, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every version the maker still offers can be picked, and one without fixes asks again first."""
+    from PySide6.QtWidgets import QDialog
+
+    from xkpal.core.hosting.kit import Kit
+    from xkpal.core.hosting.makers import Release
+    from xkpal.ui import programs
+    from xkpal.ui.widgets import Ask
+
+    lstReleases = [
+        Release("1.31.4", "", ""),
+        Release("1.30.6", "", "", strLine="1.30"),
+        Release("1.28.9", "", "", strLine="1.28", blnEnded=True),
+    ]
+    lstWanted, lstTitles, lstSeen = ["", "1.30", "1.28", "1.28"], [], []
+    lstSure = [False, True]
+    monkeypatch.setattr(programs, "offered", lambda _objProgram: lstReleases)
+
+    def answer(frmAsk: Ask) -> QDialog.DialogCode:
+        """Waits for the versions, and picks the next one."""
+        cboVersion = frmAsk.findChild(programs.Choice)
+        spin(lambda: cboVersion.count() == 3)
+        cboVersion.setCurrentIndex(cboVersion.findData(lstWanted.pop(0)))
+        lstSeen.append(frmAsk.findChild(programs._Versions).lblHelp.text())
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(Ask, "exec", answer)
+    monkeypatch.setattr(
+        Ask, "sure", lambda _wgtParent, strTitle, *_varAll, **_dicMore: (lstTitles.append(strTitle), lstSure.pop(0))[1]
+    )
+    objKit = Kit(window.objEngine.objPaths.pthRoot / "kit")
+    lstGot = [programs.ask_server(window, objKit, "nginx") for _ in range(4)]
+    assert lstGot == [("nginx", ""), ("nginx", "1.30"), None, ("nginx", "1.28")]
+    assert lstTitles == ["Use an old version?"] * 2
+    assert lstSeen[1] == "Stays on 1.30 and takes its fixes."

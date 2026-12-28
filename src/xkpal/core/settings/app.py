@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .notices import AccessSettings, BotSettings, ChatSettings, NotificationSettings, TelegramSettings
-from .remote import RemoteSettings, SiteSettings
+from .remote import HomeNameSettings, RemoteSettings, SiteSettings
 from .server import (
     BackupSettings,
     CrashSettings,
@@ -135,5 +135,6 @@ class AppSettings:
     dicTimedBans: dict[str, float] = field(default_factory=dict)
     objRemote: RemoteSettings = field(default_factory=RemoteSettings)
     objSite: SiteSettings = field(default_factory=SiteSettings)
+    objHomeName: HomeNameSettings = field(default_factory=HomeNameSettings)
     objUse: UseSettings = field(default_factory=UseSettings)
     objInterface: InterfaceSettings = field(default_factory=InterfaceSettings)

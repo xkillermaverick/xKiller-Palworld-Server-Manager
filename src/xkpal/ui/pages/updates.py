@@ -329,6 +329,8 @@ class Updates(Page):
             elif strNewest:
                 fncUpdate = functools.partial(self._update_program, objProgram)
                 wgtItem.show_for(f"Version {strHave}. Version {strNewest} is out.", "Update", fncUpdate)
+            elif strGone := objSite.objDoor.objKit.dicGone.get(objProgram.strId):
+                wgtItem.show_for(f"Version {strHave}. {strGone}", "Choose", lambda: self.frmWindow.open("remote:Address"))
             else:
                 wgtItem.show_for(f"Version {strHave}. {self._checked(objUpdates)}")
 

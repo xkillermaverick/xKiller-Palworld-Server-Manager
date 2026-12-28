@@ -28,6 +28,7 @@ HOMES = {
     "chat_commands": "bot",
     "remote": "remote",
     "site": "remote",
+    "home_name": "server",
     "servers": "servers",
     "app_updates": "updates",
     "server_updates": "updates",
@@ -50,7 +51,8 @@ ALSO = {
     "bot": "discord telegram chat commands token permissions roles people rights in-game admin",
     "choices": "theme dark light color startup shortcut start menu desktop taskbar pin dock",
     "server": "port folder install update password firewall permissions chmod owner group root rights quarantine docker podman "
-    "container wine proton sandbox bubblewrap amp cubecoders pelican pterodactyl linuxgsm systemd service panel steamcmd",
+    "container wine proton sandbox bubblewrap amp cubecoders pelican pterodactyl linuxgsm systemd service panel steamcmd "
+    "dynamic dns ddns dyndns domain name ip address noip duckdns dynu",
     "updates": "upgrade new version python packages steam build check visual c++ runtime redistributable directx missing dll",
     "distant": "permissions address remote computer rights quarantine amp cubecoders pelican pterodactyl panel",
     "remote": "sign in login account website activate activation pair code offline mode control panel browser phone "

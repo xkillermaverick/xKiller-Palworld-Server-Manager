@@ -13,8 +13,9 @@ from ..core.hosting.makers import CLOUDFLARED
 from ..core.hosting.tunnel import NameTaken
 from ..core.language import shown
 from ..core.tasks import Cancelled, Task
+from . import names
 from .links import go
-from .programs import ask_install, ask_server, needs
+from .programs import Pick, ask_install, ask_server, needs
 from .widgets import EDGE, Ask, Group, Option, button, label, row, set_role
 
 if TYPE_CHECKING:
@@ -101,7 +102,7 @@ class WebAddress(Group):
             self.refresh()
             return
         strName = self._ask_name(strWay) if strWay in (door.TUNNEL, door.DIRECT) else ""
-        strServer: str | None = self.objOptions.strWebServer
+        objPick: Pick | None = Pick(self.objOptions.strWebServer, "")
         objKit = objSite.objDoor.objKit
         tupNew = () if objKit.version(CLOUDFLARED) else (CLOUDFLARED,)
         # Nothing is installed without a question, and only what was picked needs something.
@@ -111,12 +112,12 @@ class WebAddress(Group):
         elif strWay == door.TUNNEL:
             blnGo = bool(strName) and ask_install(self.frmWindow, tupNew)
         elif strWay == door.DIRECT and strName and not blnAgain:
-            strServer = ask_server(self.frmWindow, objKit, strServer or "")
-            blnGo = strServer is not None
+            objPick = ask_server(self.frmWindow, objKit, self.objOptions.strWebServer)
+            blnGo = objPick is not None
         else:
             blnGo = bool(strName) or not strWay
         if blnGo:
-            self._set_up(objSite, strWay, strName, strServer or "")
+            self._set_up(objSite, strWay, strName, objPick if strWay == door.DIRECT and not blnAgain else None)
         else:
             self.refresh()
 
@@ -125,9 +126,9 @@ class WebAddress(Group):
         objSite = self._fncSite()
         if objSite is None or self._objTask is not None:
             return
-        strServer = ask_server(self.frmWindow, objSite.objDoor.objKit, self.objOptions.strWebServer)
-        if strServer is not None and strServer != self.objOptions.strWebServer:
-            self._set_up(objSite, door.DIRECT, self.objOptions.strDoorName, strServer)
+        objPick = ask_server(self.frmWindow, objSite.objDoor.objKit, self.objOptions.strWebServer)
+        if objPick is not None:
+            self._set_up(objSite, door.DIRECT, self.objOptions.strDoorName, objPick)
 
     def _ask_name(self, strWay: str) -> str:
         """Asks for the name until it is one, or until the user backs out."""
@@ -137,15 +138,20 @@ class WebAddress(Group):
             else "At your domain, let this name lead to your internet address."
         )
         strStart = self.objOptions.strDoorName
+        tupMore = ("Get a domain", lambda: names.show(self.frmWindow))
         while (
-            strTyped := Ask.words(self.frmWindow, "What is the address?", strText, "Next", strStart, "play.example.com")
+            strTyped := Ask.words(
+                self.frmWindow, "What is the address?", strText, "Next", strStart, "play.example.com", tupMore=tupMore
+            )
         ) is not None:
             if strName := front.clean_name(strTyped):
                 return strName
             strText, strStart = "That is not a name. It looks like play.example.com.", strTyped
         return ""
 
-    def _set_up(self, objSite: Site, strWay: str, strName: str, strServer: str = "", *, blnReplace: bool = False) -> None:
+    def _set_up(
+        self, objSite: Site, strWay: str, strName: str, objPick: Pick | None = None, *, blnReplace: bool = False
+    ) -> None:
         """Gets the program and opens the address, on another thread."""
         objTask = self._objTask = Task("Opening the address")
         lstTaken: list[str] = []
@@ -153,7 +159,14 @@ class WebAddress(Group):
         def work() -> None:
             """The slow part."""
             try:
-                objSite.set_address(strWay, strName, objTask, strServer=strServer, blnReplace=blnReplace)
+                objSite.set_address(
+                    strWay,
+                    strName,
+                    objTask,
+                    strServer=objPick.strId if objPick else "",
+                    strLine=objPick.strLine if objPick else None,
+                    blnReplace=blnReplace,
+                )
             except NameTaken as excError:
                 lstTaken.append(str(excError))
             except Cancelled:
@@ -171,7 +184,7 @@ class WebAddress(Group):
                 "Lead it here",
                 blnDanger=True,
             ):
-                self._set_up(objSite, strWay, strName, strServer, blnReplace=True)
+                self._set_up(objSite, strWay, strName, objPick, blnReplace=True)
 
         self.objBridge.run(work, fncEnded=ended)
         self.refresh()

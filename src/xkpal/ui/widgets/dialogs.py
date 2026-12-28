@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtWidgets import (
@@ -73,14 +74,19 @@ class Ask(QDialog):
         strAction: str,
         strStart: str = "",
         strHint: str = "",
+        tupMore: tuple[str, Callable[[], object]] | None = None,
         **varMore: Any,
     ) -> str | None:
-        """Ask for one line of text. None means the user backed out."""
+        """Ask for one line of text. None means the user backed out. ``tupMore`` is a button for those who have none yet."""
         objDialog = cls(wgtParent, strTitle, strText, strAction, **varMore)
         txtField = QLineEdit(strStart)
         txtField.setPlaceholderText(shown(strHint))
         txtField.setAccessibleName(shown(strTitle))
         txtField.setMaxLength(300)
         objDialog.layFields.addWidget(txtField)
+        if tupMore is not None:
+            btnMore = button(*tupMore)
+            btnMore.setAutoDefault(False)
+            objDialog.layButtons.insertWidget(0, btnMore)
         txtField.setFocus()
         return txtField.text().strip() if objDialog.exec() == QDialog.DialogCode.Accepted else None

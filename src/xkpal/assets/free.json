@@ -28,6 +28,7 @@
   "part.chat_commands": true,
   "part.remote": true,
   "part.site": true,
+    "part.home_name": true,
   "part.servers": true,
   "business.customers": false,
   "part.addon_updates": true,

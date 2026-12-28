@@ -14,6 +14,7 @@ from ...core.language import shown
 from ...core.layout import WINDOWS
 from ..checks import FileCheck
 from ..forms import Form
+from ..homename import HomeNameCard
 from ..links import show_place
 from ..wall import WallLine
 from ..ways import WayPicker
@@ -69,6 +70,8 @@ class Server(Page):
         self.wgtWall = WallLine(frmWindow)
         pnlJoin.add(self.wgtWall)
         self.add(pnlJoin)
+        self.pnlName = HomeNameCard(frmWindow)
+        self.add(self.pnlName)
 
         pnlStart = Form(self.objBridge, "Start options")
         self.lblKept = label("", "soft")
@@ -120,6 +123,7 @@ class Server(Page):
         """The page is seen: checks the permissions, and which ways to run the server work here."""
         self.pnlFiles.look()
         self.wgtWays.look()
+        self.pnlName.show_state()
 
     def refresh(self) -> None:
         """Shows the installed version, the address and the start command."""

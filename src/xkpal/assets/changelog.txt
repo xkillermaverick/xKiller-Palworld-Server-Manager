@@ -10,6 +10,9 @@ Changed
 - About has "Check activation". The app also asks at each start, once a day, and when it checks for updates.
 
 New
+- Dynamic DNS: a name such as play.example.com keeps leading to your server when your internet address changes. It works with 22 services, among them DuckDNS, No-IP, Dynu, Namecheap, Cloudflare and Porkbun, and with every other one that knows "dyndns2". You can also install the service's own program instead. It is under Settings, Server.
+- You can choose the version of a web server: always the newest, or an older one that its maker still offers. One that gets no more fixes says so and asks first.
+- "Get a name" shows where to get a free or paid name for your server or website.
 - The app tells you when a part is paused, works again, becomes free or needs a license, and why.
 - Good wishes on holidays, and now and then a message from xKiller Clan with a small picture. Turn them off under Alerts.
 - The app checks its own files at each start and once a day. When something was changed or is damaged, it offers to repair itself from GitHub: only those files, or the whole app. The changed files are kept.

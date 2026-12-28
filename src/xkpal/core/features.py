@@ -201,6 +201,12 @@ FEATURES: tuple[Feature, ...] = (
         "site",
     ),
     Feature(
+        "home_name",
+        "Dynamic DNS",
+        "A name that always leads here, also when your internet address changes.",
+        "homename",
+    ),
+    Feature(
         "servers",
         "Multiple servers",
         "All your servers on one page.",

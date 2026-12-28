@@ -61,6 +61,17 @@ class RemoteSettings:
 
 
 @dataclass(slots=True)
+class HomeNameSettings:
+    """A name that always leads to this connection. Its password is with the other secrets."""
+
+    strService: str = ""
+    strName: str = ""
+    strUser: str = ""
+    # Where to tell it, only for a service that is not in the list.
+    strServer: str = ""
+
+
+@dataclass(slots=True)
 class SiteSettings:
     """The app's own website, for a browser or a phone. The accounts are in a file of their own."""
 

@@ -96,13 +96,25 @@ class Site(BaseRuntime):
             self.objEngine.announce_event(Kind.NOTE, "Your website has a new address", self._strTold)
 
     def set_address(
-        self, strWay: str, strName: str, objTask: Task, *, strServer: str = "", blnReplace: bool = False
+        self,
+        strWay: str,
+        strName: str,
+        objTask: Task,
+        *,
+        strServer: str = "",
+        strLine: str | None = None,
+        blnReplace: bool = False,
     ) -> None:
-        """Gets what one kind of address needs, and uses it from now on. Without one, visitors need another way in."""
+        """Gets what one kind of address needs, and uses it from now on. Without one, visitors need another way in.
+
+        ``strLine`` is the version somebody chose. Without it, what was chosen before still counts.
+        """
         objOptions, objKit = self.objHost.options, self.objDoor.objKit
         objProgram = program_for(strWay, strServer or objOptions.strWebServer)
-        if strWay and not objKit.version(objProgram):
-            self.install_program(objProgram, objTask)
+        if strWay and strLine is not None and objKit.version(objProgram) and strLine != objKit.line(objProgram):
+            self.update_program(objProgram, objTask, strLine)
+        elif strWay and not objKit.version(objProgram):
+            self.install_program(objProgram, objTask, strLine)
         if strWay == TUNNEL:
             tunnel.connect(objKit, strName, objTask, blnReplace=blnReplace)
         elif strWay == DIRECT:
@@ -123,17 +135,17 @@ class Site(BaseRuntime):
         except (KitError, DownloadError, runtimes.RuntimeProblem) as excError:
             self.objEngine.report_problem("The address on the internet does not work", str(excError))
 
-    def install_program(self, objProgram: Program, objTask: Task) -> str:
+    def install_program(self, objProgram: Program, objTask: Task, strLine: str | None = None) -> str:
         """Gets a program, and before that what it needs from Windows."""
         if objProgram.blnVisual and _old_visual():
             runtimes.add(runtimes.VISUAL, None, self.objEngine.objPaths.downloads, objTask)
-        return self.objDoor.objKit.install(objProgram, objTask)
+        return self.objDoor.objKit.install(objProgram, objTask, strLine)
 
-    def update_program(self, objProgram: Program, objTask: Task) -> str:
+    def update_program(self, objProgram: Program, objTask: Task, strLine: str | None = None) -> str:
         """Gets the newest version of one of the programs. The one in use starts again with it."""
         if self.objDoor.strWay and self.objDoor.objProgram is objProgram:
-            return self.objDoor.update(objTask)
-        return self.install_program(objProgram, objTask)
+            return self.objDoor.update(objTask, strLine)
+        return self.install_program(objProgram, objTask, strLine)
 
     def look_for_programs(self, *, blnInstall: bool) -> None:
         """Looks for newer versions, and gets them when the user wants that and nobody has to type a password."""

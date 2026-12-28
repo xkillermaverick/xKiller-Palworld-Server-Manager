@@ -42,6 +42,7 @@ AREAS = {
     "telegram": "Bots and commands",
     "chat": "Bots and commands",
     "site": "Remote control",
+    "home_name": "Server setup",
     "interface": "App settings",
 }
 

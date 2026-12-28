@@ -217,11 +217,11 @@ class Door:
             return "Cloudflare does not know this tunnel any more. Connect it again."
         return "The tunnel ended. The app starts it again."
 
-    def update(self, objTask: Task) -> str:
-        """Gets the newest version of the program behind it, and starts it with that."""
+    def update(self, objTask: Task, strLine: str | None = None) -> str:
+        """Gets the newest version of the program behind it, or of the line somebody chose, and starts it with that."""
         with self._lckWork:
             strWay, strName, intPort, objProgram = self.strWay, self.strName, self._intPort, self.objProgram
-        strVersion = self.objKit.install(objProgram, objTask)
+        strVersion = self.objKit.install(objProgram, objTask, strLine)
         if strWay == DIRECT:
             front.give_rights(self.objKit, objProgram, objTask)
         with self._lckWork:
