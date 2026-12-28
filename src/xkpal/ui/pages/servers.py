@@ -15,7 +15,7 @@ from ...core.linked import neighbours
 from ...core.linked.line import Reach
 from ...core.linked.turns import BY_ID, JOBS
 from .. import theme
-from ..forms import FeatureForm
+from ..folds import FeatureForm
 from ..links import go
 from ..serverlist import ServerLine, ask_differences, ask_link, ask_name, ask_round, ask_which
 from ..widgets import EDGE, Ask, Door, Group, Page, Panel, button, clear, label
@@ -39,7 +39,18 @@ class ServersPage(Page):
         self._setPicked: set[str] = set()
         self._dicLines: dict[str, ServerLine] = {}
         self._varShape: Any = None
-        self.add(FeatureForm(self.objBridge, "servers", lambda _blnOn: self._later()))
+        self.add(
+            FeatureForm(
+                self.objBridge,
+                "servers",
+                lambda _blnOn: self._later(),
+                lstPoints=(
+                    ("layout-grid", "All of them at a glance"),
+                    ("zap", "One click for many"),
+                    ("shield", "Shared bans"),
+                ),
+            )
+        )
         self.chkAll = QCheckBox(shown("Select all"))
         self.lblPicked = label("", "soft")
         self.lstTools: list[QWidget] = []

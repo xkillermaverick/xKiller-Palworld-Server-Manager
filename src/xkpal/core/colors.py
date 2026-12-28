@@ -155,6 +155,22 @@ ACCENTS = {
     "green": ("Green", "#248A3D"),
     "ice": ("Ice", "#BFE6FA"),
 }
+# The color each landscape gives to everything around it. "glow" has none of its own and takes the accent.
+TINTS = {
+    "hills": "#2E6DB4",
+    "snow": "#4F86C6",
+    "desert": "#A8743C",
+    "volcano": "#A8483A",
+    "sea": "#1F86A6",
+    "aurora": "#2C937F",
+    "space": "#7560C8",
+}
+# How much of it there is: in grounds, in lines and buttons, and in quiet words.
+_TINTED = {
+    **dict.fromkeys(("window", "side", "panel"), 0.30),
+    **dict.fromkeys(("edge", "field", "raised", "hover", "line", "hair"), 0.24),
+    **dict.fromkeys(("soft", "faint"), 0.16),
+}
 # Apple's system colors: the light one, then the dark one.
 SYSTEM = {
     "red": ("#FF3B30", "#FF453A"),
@@ -193,6 +209,11 @@ def mixed(strColor: str, strOther: str, dblPart: float) -> str:
     return written((dblRed, dblGreen, dblBlue))
 
 
+def strength(strColor: str) -> float:
+    """How far a color is from gray, from 0 to 1."""
+    return colorsys.rgb_to_hls(*parts(strColor))[2]
+
+
 def lightness(strColor: str) -> float:
     """How light a color looks to the eye, from 0 to 1."""
     dblRed, dblGreen, dblBlue = (
@@ -223,11 +244,37 @@ def readable(strColor: str, strBehind: str, dblEnough: float = TEXT) -> str:
     return strColor
 
 
+def washed(strColor: str, strTint: str, dblStrength: float) -> str:
+    """A gray with a breath of another color, exactly as light to the eye as before, so words on it read the same."""
+    dblHue = colorsys.rgb_to_hls(*parts(strTint))[0]
+    dblWanted, dblLow, dblHigh = lightness(strColor), 0.0, 1.0
+    for _intStep in range(12):
+        dblLight = (dblLow + dblHigh) / 2
+        strFound = written(colorsys.hls_to_rgb(dblHue, dblLight, dblStrength))
+        dblLow, dblHigh = (dblLight, dblHigh) if lightness(strFound) < dblWanted else (dblLow, dblLight)
+    return strFound
+
+
+def tinted(objBase: Palette, strScene: str, strAccent: str = "") -> Palette:
+    """The same look in the light of a landscape: blue in the grassland, warm in the desert."""
+    strTint = TINTS.get(strScene) or (ACCENTS[strAccent][1] if strAccent in ACCENTS else strAccent)
+    if not is_color(strTint):
+        return objBase
+    # A bright gray shows a color much more than a dark one does.
+    dblLess = 1.0 if objBase.dark else 1.5
+    dicNew = {
+        strName: strColor if strColor == "#FFFFFF" else washed(strColor, strTint, min(1.0, dblStrength * dblLess))
+        for strName, dblStrength in _TINTED.items()
+        for strColor in (getattr(objBase, strName),)
+    }
+    return replace(objBase, **dicNew)
+
+
 def with_accent(objBase: Palette, strAccent: str) -> Palette:
     """The same look with another accent: a name from the list, any color, or the theme's own."""
     strColor = ACCENTS[strAccent][1] if strAccent in ACCENTS else strAccent
     # Blue is what the standard colors are made with, a little lighter in the dark.
-    if not is_color(strColor) or (strAccent == "blue" and objBase in (DARK, LIGHT)):
+    if not is_color(strColor) or (strAccent == "blue" and objBase.accent in (DARK.accent, LIGHT.accent)):
         return objBase
     strInk = readable(strColor, objBase.panel, INK)
     return replace(
@@ -248,13 +295,20 @@ def _chosen(strSide: str, strAccent: str, strInk: str, blnDark: bool) -> dict[st
 
 
 def look(
-    blnDark: bool, strAccent: str, objFile: ThemeFile | None = None, dicMixed: Mapping[str, Any] | None = None
+    blnDark: bool,
+    strAccent: str,
+    objFile: ThemeFile | None = None,
+    dicMixed: Mapping[str, Any] | None = None,
+    strScene: str = "",
 ) -> Palette:
-    """The colors for light or dark, from a theme file or the ones that come with the app.
+    """The colors for light or dark, from a theme file or the ones that come with the app, in the light of a landscape.
 
     The chosen accent comes on top of them, and on top of that `dicMixed`, the colors the user mixed for light and dark.
     """
-    objBase = objFile.look(blnDark) if objFile is not None else DARK if blnDark else LIGHT
+    if objFile is not None:
+        objBase = objFile.look(blnDark)
+    else:
+        objBase = tinted(DARK if blnDark else LIGHT, strScene, strAccent) if strScene else DARK if blnDark else LIGHT
     objLook = with_accent(objBase, strAccent)
     return repainted(objLook, dicMixed.get("dark" if objLook.dark else "light")) if dicMixed else objLook
 

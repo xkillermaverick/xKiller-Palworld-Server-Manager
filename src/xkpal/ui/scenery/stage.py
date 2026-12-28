@@ -7,13 +7,15 @@ the computer want movement, and never faster than a background needs.
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QPixmap
+from PySide6.QtGui import QColor, QCursor, QGuiApplication, QLinearGradient, QPainter, QPixmap
 from PySide6.QtWidgets import QWidget
 
-from ...core.colors import Palette
+from ...core import colors
+from ...core.colors import Palette, washed
 from ...core.skin import Skin, veil
 from .. import theme
 from . import media
@@ -23,6 +25,8 @@ from .scenes import Scene, scene, shade
 
 # Milliseconds between two frames: for the top of the dashboard, and for the whole window, which is more work.
 STEP_TOP, STEP_WHOLE = 50, 90
+# The veil is worked out for so many strips of the window, one below the other, as the sky is darker than the horizon.
+STRIPS = 8
 # A picture this small is enough to know its lightest and its darkest place.
 SAMPLE = QSize(24, 16)
 
@@ -35,6 +39,18 @@ def extremes(pixImage: QPixmap) -> list[str]:
     lstColors = [imgSmall.pixelColor(intX, intY) for intX in range(imgSmall.width()) for intY in range(imgSmall.height())]
     lstColors.sort(key=lambda clrOne: clrOne.red() * 0.299 + clrOne.green() * 0.587 + clrOne.blue() * 0.114)
     return [lstColors[0].name(), lstColors[-1].name()] if lstColors else []
+
+
+def middle(pixImage: QPixmap) -> str:
+    """The color of a picture seen from very far away."""
+    enmSmooth = Qt.TransformationMode.SmoothTransformation
+    return pixImage.toImage().scaled(1, 1, Qt.AspectRatioMode.IgnoreAspectRatio, enmSmooth).pixelColor(0, 0).name()
+
+
+def breath(objLook: Palette, strBehind: str) -> str:
+    """The window's color with the hue of what it lies over: blue over the sky, green over the grass."""
+    dblMore = 0.62 if objLook.dark else 0.95
+    return washed(objLook.window, strBehind, min(dblMore, colors.strength(strBehind) * 1.4))
 
 
 class Stage(QObject):
@@ -58,7 +74,7 @@ class Stage(QObject):
         self._posLook = QPointF()
         self._dblStart = time.monotonic()
         self._dblTime = 0.0
-        self._dblVeil: float | None = None
+        self._lstVeil: list[tuple[str, float]] = []
         self.blnSeen = False
         self._tmrFrame = QTimer(self)
         self._tmrFrame.setTimerType(Qt.TimerType.CoarseTimer)
@@ -69,7 +85,7 @@ class Stage(QObject):
 
     def wear(self, objSkin: Skin, strAccent: str) -> None:
         """Takes over a look."""
-        self._objSkin, self._strAccent, self._dblVeil = objSkin, strAccent, None
+        self._objSkin, self._strAccent, self._lstVeil = objSkin, strAccent, []
         pthWanted = objSkin.pthFile if objSkin.strKind == "file" else None
         if pthWanted != self._pthMedia:
             if self._objMedia is not None:
@@ -89,7 +105,7 @@ class Stage(QObject):
         """Takes over what the server is doing."""
         if (strMood, intPlayers) != (self._strMood, self._intPlayers):
             if strMood != self._strMood:
-                self._dblVeil = None
+                self._lstVeil = []
             self._strMood, self._intPlayers = strMood, intPlayers
             self.sigFrame.emit()
 
@@ -159,8 +175,9 @@ class Stage(QObject):
     def _drawn(self, intWide: int, intHigh: int, dblRatio: float) -> Scene:
         """The landscape in this size. Only one is kept, as there is only one place for it."""
         tupWanted = (self._strMood, intWide, intHigh, self._intPlayers, dblRatio, self._objSkin.strScene, self._strAccent)
-        if self._objScene is None or tupWanted != self._tupScene:
-            self._objScene, self._tupScene = scene(*tupWanted), tupWanted
+        strWindow = "" if not self._objSkin.whole else "dark" if theme.objCurrent.dark else "light"
+        if self._objScene is None or (*tupWanted, strWindow) != self._tupScene:
+            self._objScene, self._tupScene = scene(*tupWanted, strWindow=strWindow), (*tupWanted, strWindow)
         return self._objScene
 
     def _picture(self, pntCanvas: QPainter, recArea: QRectF, dblRatio: float) -> None:
@@ -211,25 +228,38 @@ class Stage(QObject):
         shade(pntCanvas, round(recArea.width()), round(recArea.height()), 130 if self._filled else 108)
 
     def paint_whole(self, pntCanvas: QPainter, recArea: QRectF, objLook: Palette) -> None:
-        """Paints it behind the window, under as much of the window's color as the words need."""
+        """Paints it behind the window, under as much of a quiet color as the words need."""
         self.paint(pntCanvas, recArea)
-        clrVeil = QColor(objLook.window)
-        clrVeil.setAlphaF(self._cover(recArea, objLook))
-        pntCanvas.fillRect(recArea, clrVeil)
+        lstVeil = self._cover(recArea, objLook)
+        brsVeil = QLinearGradient(recArea.topLeft(), recArea.bottomLeft())
+        for intEdge in range(STRIPS + 1):
+            strUpper, dblUpper = lstVeil[max(0, intEdge - 1)]
+            strLower, dblLower = lstVeil[min(STRIPS - 1, intEdge)]
+            clrVeil = QColor(colors.mixed(strUpper, strLower, 0.5))
+            # Between two strips the stronger one counts, so words can be read everywhere.
+            clrVeil.setAlphaF(max(dblUpper, dblLower))
+            brsVeil.setColorAt(intEdge / STRIPS, clrVeil)
+        pntCanvas.fillRect(recArea, brsVeil)
 
-    def _cover(self, recArea: QRectF, objLook: Palette) -> float:
-        """How strong that color has to be. Worked out again when the picture or the look is another one."""
-        if self._dblVeil is None:
+    def _cover(self, recArea: QRectF, objLook: Palette) -> list[tuple[str, float]]:
+        """That color for each strip and how strong it has to be. Worked out again when the picture or the look is another one."""
+        if not self._lstVeil:
             pixSample = QPixmap(240, 160)
             pixSample.fill(QColor(objLook.window))
             pntSample = QPainter(pixSample)
             pntSample.scale(240 / recArea.width(), 160 / recArea.height())
             self._picture(pntSample, QRectF(0, 0, recArea.width(), recArea.height()), 1.0)
             pntSample.end()
-            self._dblVeil = veil(objLook, extremes(pixSample), self._objSkin.intSeeCards, self._objSkin.intDim)
-            if self._filled and self._objSkin.film:
-                self._dblVeil = min(1.0, self._dblVeil + 0.08)  # Another part of the video may be brighter.
-        return self._dblVeil
+            intHigh = pixSample.height() // STRIPS
+            # Another part of a video may be brighter.
+            dblMore = 0.08 if self._filled and self._objSkin.film else 0.0
+            for intStrip in range(STRIPS):
+                pixStrip = pixSample.copy(0, intStrip * intHigh, pixSample.width(), intHigh)
+                strBreath = breath(objLook, middle(pixStrip))
+                objHere = replace(objLook, window=strBreath)
+                dblVeil = veil(objHere, extremes(pixStrip), self._objSkin.intSeeCards, self._objSkin.intDim)
+                self._lstVeil.append((strBreath, min(1.0, dblVeil + dblMore)))
+        return self._lstVeil
 
     def end(self) -> None:
         """Stops everything, before the window closes."""

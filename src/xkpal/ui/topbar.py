@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QProgressBar,
     QPushButton,
+    QStackedWidget,
     QWidget,
 )
 
@@ -31,6 +32,7 @@ from .scenery import mood
 from .widgets import Ask, button, corner, label, row
 
 if TYPE_CHECKING:
+    from .widgets import Page
     from .window import Window
 
 WORDS = {
@@ -53,11 +55,11 @@ WARNINGS = (
 class TopBar(QWidget):
     """The server's name, how it is doing and the only power buttons.
 
-    On the dashboard it is a picture with the landscape. On the other pages only one line is left of it, without a
-    picture, so the page itself comes first and there is never a second set of buttons.
+    On the dashboard it is a picture with the landscape. On the other pages it is one line: the title of the page and its
+    tabs, then the server and its buttons. So there is never a second row of titles or a second set of buttons.
     """
 
-    SMALL, TALL = 44, 224
+    SMALL, TALL, NAME = 44, 224, 190
 
     def __init__(self, frmWindow: Window) -> None:
         """Prepares the picture at the top, with the name, the state and the buttons."""
@@ -65,7 +67,8 @@ class TopBar(QWidget):
         self.frmWindow = frmWindow
         objEngine = frmWindow.objEngine
         self._strName, self._strWords, self._strRole = "", "", "faint"
-        self._strFacts, self._blnLight = "", False
+        self._strFacts = ""
+        self._blnLight: bool | None = None
         self._dblOpen, self._blnTall = 1.0, True
         self.objStage = frmWindow.objStage
         self.objStage.sigFrame.connect(self._new_frame)
@@ -73,6 +76,10 @@ class TopBar(QWidget):
         self._objMove.setDuration(260)
         self._objMove.setEasingCurve(QEasingCurve.Type.InOutCubic)
 
+        # The titles of the pages. Only the one of the open page can be seen.
+        self.wgtHeads = QStackedWidget(self)
+        self._wgtNone = QWidget()
+        self.wgtHeads.addWidget(self._wgtNone)
         self.btnStart = button("Start server", frmWindow.start_server, "sun")
         self.btnRestart = self._menu("Restart", objEngine.restart_server)
         self.btnStop = self._menu("Stop", objEngine.stop_server)
@@ -134,6 +141,25 @@ class TopBar(QWidget):
         ):
             self.frmWindow.objBridge.attempt(self.frmWindow.objEngine.stop_without_saving)
 
+    # The title of the open page
+
+    def hold(self, frmPage: Page) -> None:
+        """Shows the title of this page, with its tabs and its buttons."""
+        wgtHead = frmPage.wgtHead
+        if self.wgtHeads.indexOf(wgtHead) < 0:
+            if frmPage.lend_head() is None:
+                self.wgtHeads.setCurrentWidget(self._wgtNone)
+                return
+            self.wgtHeads.addWidget(wgtHead)
+        self.wgtHeads.setCurrentWidget(wgtHead)
+        self._fit()
+
+    def drop(self, frmPage: Page) -> None:
+        """Gives the title back to its page, because one of the two goes away."""
+        if self.wgtHeads.indexOf(frmPage.wgtHead) >= 0:
+            self.wgtHeads.removeWidget(frmPage.wgtHead)
+            frmPage.take_head()
+
     # Size
 
     def spread(self, blnTall: bool) -> None:
@@ -141,6 +167,7 @@ class TopBar(QWidget):
         dblEnd = 1.0 if blnTall else 0.0
         self._blnTall = blnTall
         self._offer_save()
+        self.wgtHeads.setHidden(blnTall)
         self._objMove.stop()
         if not self.isVisible() or theme.calm():
             self.dblOpenness = dblEnd
@@ -208,10 +235,22 @@ class TopBar(QWidget):
         self.wgtPower.setGeometry(
             round(intRight + (24 - intRight) * dblOpen), round(dblDown), sizWhole.width(), sizWhole.height()
         )
+        intName = self._name_width()
+        self.wgtHeads.setGeometry(0, 0, max(0, intRight - 14 - (intName + 14 if intName else 0)), self.SMALL)
         intInset = round(2 + 22 * dblOpen)
         self.wgtJob.setGeometry(
             intInset, intHigh - intMore + round(-6 * dblOpen), max(0, self.width() - intInset * 2), intLine
         )
+
+    def _name_width(self) -> int:
+        """The room for the server's name in the line. A narrow window has none to spare, as the dashboard has it too."""
+        intFree = self.width() - self.wgtPower.sizeHint().width() - Bell.SIZE
+        if intFree < 480:
+            return 0
+        objName = QFontMetrics(theme.body_font(13, theme.QFont.Weight.DemiBold))
+        objState = QFontMetrics(theme.body_font(12))
+        intWords = max(objName.horizontalAdvance(self._strName), objState.horizontalAdvance(shown(self._strWords)) + 14)
+        return min(intWords + 4, self.NAME if intFree > 700 else 120)
 
     def resizeEvent(self, evtQt: QResizeEvent) -> None:
         """Fits again after a change of size."""
@@ -253,33 +292,56 @@ class TopBar(QWidget):
         self._write(pntCanvas)
 
     def _write(self, pntCanvas: QPainter) -> None:
-        """Paints the name, the state and the facts."""
-        dblShare = self._dblOpen
+        """Paints the name, the state and the facts: large on the picture, small in the line. One fades into the other."""
+        if self._dblOpen > 0:
+            pntCanvas.setOpacity(self._dblOpen**2)
+            self._write_large(pntCanvas)
+        if self._dblOpen < 1 and not self._blnTall:
+            pntCanvas.setOpacity((1 - self._dblOpen) ** 2)
+            self._write_small(pntCanvas)
+        pntCanvas.setOpacity(1)
+
+    def _write_small(self, pntCanvas: QPainter) -> None:
+        """The name with the state under it, right before the buttons."""
+        intWide = self._name_width()
+        if not intWide:
+            return
+        dblLeft = self.width() - self.wgtPower.sizeHint().width() - Bell.SIZE - 10 - 14 - intWide
+        for strWords, fntText, strShade, dblTop, intInset in (
+            (self._strName, theme.body_font(13, theme.QFont.Weight.DemiBold), "title", 5, 0),
+            (shown(self._strWords), theme.body_font(12), "soft", 22, 14),
+        ):
+            pntCanvas.setFont(fntText)
+            pntCanvas.setPen(theme.color(strShade))
+            strFits = QFontMetrics(fntText).elidedText(strWords, Qt.TextElideMode.ElideRight, intWide - intInset)
+            recWords = QRectF(dblLeft + intInset, dblTop, intWide - intInset, 17)
+            pntCanvas.drawText(recWords, Qt.AlignmentFlag.AlignVCenter, strFits)
+        self._dot(pntCanvas, QRectF(dblLeft, 26.5, 8, 8), False)
+
+    def _write_large(self, pntCanvas: QPainter) -> None:
+        """The name, the state and the facts on the picture."""
         blnPicture = self.on_picture
         clrWords = QColor("#FFFFFF") if blnPicture else theme.color("title")
         clrMore = QColor(255, 255, 255, 235) if blnPicture else theme.color("soft")
-        dblLeft = 2 + 22 * dblShare
-        dblRoom = self.width() - dblLeft - 26 - Bell.SIZE - (0 if dblShare > 0.5 else self.wgtPower.width() + 12)
-        fntName = theme.display_font(16 + 18 * dblShare)
-        intTall = round(self.SMALL + (self.tall - self.SMALL) * dblShare)
-        # On the picture the words stand right above the buttons, so that the sky stays free.
-        dblTop = 2 + (intTall - 22 - self.wgtPower.height() - 92 - 2) * dblShare
-        recName = QRectF(dblLeft, dblTop, dblRoom, 22 + 22 * dblShare)
+        dblLeft, dblRoom = 24, self.width() - 50 - Bell.SIZE
+        fntName = theme.display_font(34)
+        # The words stand right above the buttons, so that the sky stays free.
+        dblTop = self.tall - 22 - self.wgtPower.height() - 92
+        recName = QRectF(dblLeft, dblTop, dblRoom, 44)
         pntCanvas.setFont(fntName)
         pntCanvas.setPen(clrWords)
         strName = QFontMetrics(fntName).elidedText(self._strName, Qt.TextElideMode.ElideRight, int(dblRoom))
         pntCanvas.drawText(recName, Qt.AlignmentFlag.AlignVCenter, strName)
 
-        fntText = theme.body_font(13 + 1 * dblShare, theme.QFont.Weight.Medium)
-        objLetters = QFontMetrics(fntText)
+        fntText = theme.body_font(14, theme.QFont.Weight.Medium)
         pntCanvas.setFont(fntText)
-        recLine = QRectF(dblLeft, recName.bottom() - 1 + 4 * dblShare, dblRoom, 19)
+        recLine = QRectF(dblLeft, recName.bottom() + 3, dblRoom, 19)
         self._dot(pntCanvas, QRectF(dblLeft + 1, recLine.center().y() - 4, 8, 8), blnPicture)
         pntCanvas.setPen(clrMore)
         strWords = shown(self._strWords)
-        if dblShare > 0.5 and self._strFacts:
+        if self._strFacts:
             strWords = f"{strWords}   {self._strFacts}"
-        strWords = objLetters.elidedText(strWords, Qt.TextElideMode.ElideRight, int(dblRoom - 16))
+        strWords = QFontMetrics(fntText).elidedText(strWords, Qt.TextElideMode.ElideRight, int(dblRoom - 16))
         pntCanvas.drawText(recLine.adjusted(16, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, strWords)
 
     def _dot(self, pntCanvas: QPainter, recDot: QRectF, blnPicture: bool) -> None:

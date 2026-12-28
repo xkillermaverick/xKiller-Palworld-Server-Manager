@@ -48,11 +48,16 @@ def picture(strName: str, strUserId: str, intSize: int, dblScale: float) -> QPix
 class Face(QWidget):
     """The badge beside a name."""
 
-    def __init__(self, strName: str, strUserId: str) -> None:
+    def __init__(self, strName: str = "", strUserId: str = "", intSize: int = 32) -> None:
         """Remembers whose badge it is."""
         super().__init__()
         self._strName, self._strUserId = strName, strUserId
-        self.setFixedSize(32, 32)
+        self.setFixedSize(intSize, intSize)
+
+    def show_player(self, strName: str, strUserId: str) -> None:
+        """Shows the badge of another player."""
+        self._strName, self._strUserId = strName, strUserId
+        self.update()
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
         """Paints the badge."""

@@ -57,21 +57,29 @@ class Page(QScrollArea):
         self.layBody = QVBoxLayout(wgtColumn)
         self.layBody.setContentsMargins(0, 0, 0, 0)
         self.layBody.setSpacing(24)
-        self.layTop = QHBoxLayout()
+        # The title with what belongs to it. The window shows it in its row at the top, where it stays while the page moves.
+        self.wgtHead = QWidget()
+        self.wgtHead.setObjectName("content")
+        self.layTop = QHBoxLayout(self.wgtHead)
+        self.layTop.setContentsMargins(0, 0, 0, 0)
         self.layTop.setSpacing(10)
         self.lblTitle = label(strTitle, "title", blnWrap=False)
         self.layTop.addWidget(self.lblTitle)
         self.layTop.addStretch(1)
         self._strHome = strTitle
         self._wgtHub: Tabs | None = None
+        self._layWords: QVBoxLayout | None = None
         self.lblText = label("", "soft")
         self.set_text(strText)
         if strTitle:
             self._layWords = QVBoxLayout()
             self._layWords.setSpacing(4)
-            self._layWords.addLayout(self.layTop)
+            self._layWords.addWidget(self.wgtHead)
             self._layWords.addWidget(self.lblText)
             self.layBody.addLayout(self._layWords)
+        else:
+            self.wgtHead.setParent(self)
+            self.wgtHead.hide()
         self.setWidget(wgtHolder)
         self._layOuter = layOuter
         # The content keeps its place when the scroll bar comes, so everything on the page lines up with what is above it.
@@ -84,6 +92,26 @@ class Page(QScrollArea):
         if objRoom.right() != max(0, GAP - intBar):
             objRoom.setRight(max(0, GAP - intBar))
             self._layOuter.setContentsMargins(objRoom)
+
+    def lend_head(self) -> QWidget | None:
+        """Hands out the title, for the row at the top of the window."""
+        if self._layWords is None:
+            return None
+        self._layWords.removeWidget(self.wgtHead)
+        self.wgtHead.installEventFilter(self)
+        return self.wgtHead
+
+    def take_head(self) -> None:
+        """Takes the title back, before the row it was in goes away."""
+        if self._layWords is not None and self._layWords.indexOf(self.wgtHead) < 0:
+            self.wgtHead.removeEventFilter(self)
+            self._layWords.insertWidget(0, self.wgtHead)
+
+    def eventFilter(self, objWatched: QObject, evtQt: QEvent) -> bool:
+        """Fits the tabs again when the row at the top has another width."""
+        if objWatched is self.wgtHead and evtQt.type() == QEvent.Type.Resize:
+            self._fit_hub()
+        return super().eventFilter(objWatched, evtQt)
 
     def join(self, strHub: str, lstTabs: Sequence[str], intOpen: int, fncOpen: Callable[[int], None]) -> None:
         """Shows it as one of several pages under a common name. The tabs beside the name open the others."""
@@ -109,21 +137,23 @@ class Page(QScrollArea):
 
     def _fit_hub(self) -> None:
         """Puts the tabs beside the title, or below it when there is no room for both."""
-        if self._wgtHub is None:
+        if self._wgtHub is None or self._layWords is None:
             return
         intNeeded = sum(
             varItem.sizeHint().width() + 10
             for intIndex in range(self.layTop.count())
             if (varItem := self.layTop.itemAt(intIndex)).widget() not in (None, self._wgtHub)
         )
-        blnBeside = intNeeded + self._wgtHub.sizeHint().width() <= self.viewport().width() - GAP
+        blnLent = self._layWords.indexOf(self.wgtHead) < 0
+        intRoom = self.wgtHead.width() if blnLent else self.viewport().width() - GAP
+        blnBeside = intNeeded + self._wgtHub.sizeHint().width() <= intRoom
         if blnBeside != (self.layTop.indexOf(self._wgtHub) >= 0):
             if blnBeside:
                 self._layWords.removeWidget(self._wgtHub)
                 self.layTop.insertWidget(1, self._wgtHub)
             else:
                 self.layTop.removeWidget(self._wgtHub)
-                self._layWords.insertWidget(1, self._wgtHub)
+                self._layWords.insertWidget(0 if blnLent else 1, self._wgtHub, 0, Qt.AlignmentFlag.AlignLeft)
 
     def resizeEvent(self, evtQt: QResizeEvent) -> None:
         """Fits the tabs again after a change of size."""
@@ -155,8 +185,15 @@ class Page(QScrollArea):
 
     def show_detail(self, strName: str) -> None:
         """A search result was chosen, so bring that part of the page into view."""
-        for wgtLine in self.findChildren(Line):
-            if wgtLine.lblName.text() == shown(strName) and wgtLine.isVisibleTo(self):
+        lstLines = [wgtLine for wgtLine in self.findChildren(Line) if wgtLine.lblName.text() == shown(strName)]
+        for wgtLine in lstLines:
+            # Its choices may be behind an arrow.
+            wgtAbove = wgtLine.parentWidget()
+            while wgtAbove is not None and wgtAbove is not self:
+                if hasattr(wgtAbove, "reveal"):
+                    wgtAbove.reveal()
+                wgtAbove = wgtAbove.parentWidget()
+            if wgtLine.isVisibleTo(self):
                 self.widget().layout().activate()
                 self.verticalScrollBar().setValue(max(0, wgtLine.mapTo(self.widget(), wgtLine.rect().topLeft()).y() - 40))
                 if wgtLine.wgtControl is not None:

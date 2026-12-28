@@ -16,7 +16,7 @@ from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen,
 
 from . import bits, shapes
 from .layers import SPARE, Sheet, sheet, soft_sheet
-from .moods import MOODS, Mood
+from .moods import BRIGHT, DEEP, MOODS, Mood
 
 CLEAR = QColor(0, 0, 0, 0)
 # The color of the ground in each landscape, and how much of it the hills take on.
@@ -80,7 +80,8 @@ class Scene:
         """The color of a hill, paler when it is further away."""
         strSoil, dblShare = SOIL[self.strLandscape]
         clrPlain = shapes.blend(QColor(self.objLook.strFar), QColor(self.objLook.strNear), dblNear)
-        return shapes.blend(clrPlain, QColor(strSoil), dblShare * (1 if self.objLook.blnLights else 0.35))
+        clrSoil = shapes.blend(clrPlain, QColor(strSoil), dblShare * (1 if self.objLook.blnLights else 0.35))
+        return shapes.blend(clrSoil, QColor("#FFFFFF"), self.objLook.dblMist) if self.objLook.dblMist else clrSoil
 
     def band(self, dblTop: float, dblBottom: float | None = None) -> QRectF:
         """A strip from edge to edge, with some to spare at the sides."""
@@ -105,6 +106,9 @@ class Scene:
 
 
 # The sky
+
+STORMS = tuple(dicMoods["storm"] for dicMoods in (MOODS, DEEP, BRIGHT))
+EVENINGS = tuple(dicMoods["evening"] for dicMoods in (MOODS, DEEP, BRIGHT))
 
 
 def _fade(posAt: QPointF, dblReach: float, clrShade: QColor, *tupSteps: tuple[float, int]) -> QRadialGradient:
@@ -178,7 +182,7 @@ def _clouds(objScene: Scene) -> None:
     objLook, intWide = objScene.objLook, objScene.intWide
     if not objLook.strClouds:
         return
-    blnHeavy = objLook is MOODS["storm"]
+    blnHeavy = objLook in STORMS
     # Across and down as shares of the picture, size, and speed in dots per second.
     tupSpots = (
         ((0.52, 0.24, 46, 5.0), (0.7, 0.13, 62, 7.0), (0.92, 0.27, 74, 9.0), (0.36, 0.1, 40, 4.0))
@@ -275,7 +279,7 @@ def _land(objScene: Scene) -> None:
 def _weather(objScene: Scene) -> None:
     """What the air is full of in this landscape."""
     objLook, recAll = objScene.objLook, objScene.area
-    if objLook is MOODS["storm"]:
+    if objLook in STORMS:
         objScene.add(Flying("snow" if objScene.strLandscape in ("snow", "aurora") else "rain", recAll))
         return
     match objScene.strLandscape:
@@ -285,7 +289,7 @@ def _weather(objScene: Scene) -> None:
             objScene.add(Flying("dust", recAll))
         case "volcano" if objLook.blnLights:
             objScene.add(Flying("sparks", QRectF(recAll.width() * 0.45, 0, recAll.width() * 0.55, recAll.height())))
-        case "hills" if objLook.dblStars or objLook is MOODS["evening"]:
+        case "hills" if objLook.dblStars or objLook in EVENINGS:
             objScene.add(Flying("fireflies", recAll))
 
 
@@ -552,12 +556,22 @@ def scene(
     dblRatio: float = 1.0,
     strLandscape: str = "hills",
     strAccent: str = "#0A84FF",
+    *,
+    strWindow: str = "",
 ) -> Scene:
-    """Draws everything for one landscape in one size."""
+    """Draws everything for one landscape in one size. Behind a whole window it has colors for a "dark" or a "light" one."""
     strKey = strLandscape if strLandscape in BUILD or strLandscape in SOIL else "hills"
     if strKey == "aurora" and strMood in ("day", "morning", "evening"):
         strMood = "night"  # Northern lights are only there in the dark.
-    objScene = Scene(strKey, MOODS[strMood], max(1, intWide), max(1, intHigh), dblRatio, intPlayers, strAccent)
+    objScene = Scene(
+        strKey,
+        {"dark": DEEP, "light": BRIGHT}.get(strWindow, MOODS)[strMood],
+        max(1, intWide),
+        max(1, intHigh),
+        dblRatio,
+        intPlayers,
+        strAccent,
+    )
     BUILD.get(strKey, _land)(objScene)
     return objScene
 

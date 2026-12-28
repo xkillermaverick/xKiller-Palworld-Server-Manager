@@ -122,7 +122,7 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "world_check",
         "World check",
-        "Repairs a damaged world before the server starts.",
+        "Repairs a damaged world before the server starts. If nothing helps, the server stays off.",
         "worldcheck",
         blnHere=True,
     ),

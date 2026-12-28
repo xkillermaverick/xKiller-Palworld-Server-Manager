@@ -48,6 +48,11 @@ class Panel(QWidget):
         self._layColumn.addWidget(wgtItem)
         return wgtItem
 
+    @property
+    def blnNothing(self) -> bool:
+        """Says if there is no line in it."""
+        return self._layColumn.count() == 0
+
     def empty(self) -> None:
         """Takes every line out."""
         self._setJoined.clear()
@@ -144,6 +149,11 @@ class Group(Section):
     def add_row(self, *varItems: QWidget | int, intSpacing: int = 8, blnJoined: bool = True) -> QLayout:
         """Adds several things beside each other to the panel."""
         return self.pnlMain.add_row(*varItems, intSpacing=intSpacing, blnJoined=blnJoined)
+
+    @property
+    def blnNothing(self) -> bool:
+        """Says if there is no line in the panel."""
+        return self.pnlMain.blnNothing
 
     def empty(self) -> None:
         """Takes every line out of the panel."""

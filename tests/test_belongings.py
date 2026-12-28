@@ -312,8 +312,8 @@ def test_the_page_tells_and_forgets(bench: Bench, window, monkeypatch: pytest.Mo
     window.open("protection")
     pnlWatch = window.page.pnlWatch
     spin(lambda: "Control ports and traffic" in words(pnlWatch.pnlAreas))
-    pnlWatch.btnAll.click()
-    spin(lambda: bench.objEngine.objFeatures.get(watch.FEATURE) and not pnlWatch.btnAll.isVisible())
+    pnlWatch.pnlAreas.btnAll.click()
+    spin(lambda: bench.objEngine.objFeatures.get(watch.FEATURE) and not pnlWatch.pnlAreas.btnAll.isVisible())
     assert pnlWatch.pnlForm.chkPower.isChecked()
     pthRecord = bench.objEngine.objPaths.belongings
     spin(lambda: looks.PLUGINS in record(bench).known().lstLearned)

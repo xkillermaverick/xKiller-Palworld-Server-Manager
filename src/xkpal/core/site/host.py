@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .. import access, account, addresses, colors, free, themefile
+from .. import access, account, addresses, colors, free, skin, themefile
 from ..access import Person
 from ..business.customers import SWITCH
 from ..business.desk import Desk
@@ -133,7 +133,10 @@ class Host:
         # A theme of its own brings its own color. Otherwise the site is as colorful as the app.
         strAccent = strOwnAccent or (colors.THEME if strOwnFile else objApp.strAccent)
         dicMixed = {} if strOwnFile or strOwnAccent else objApp.dicColors
-        objLight, objDark = (colors.look(blnDark, strAccent, objFile, dicMixed) for blnDark in (False, True))
+        # The light of the landscape is only right where the landscape can be seen.
+        blnSeen = dicLook is None or dicLook.get("back") == "landscape"
+        strScene = skin.worn(objApp, objFile).tint if blnSeen else ""
+        objLight, objDark = (colors.look(blnDark, strAccent, objFile, dicMixed, strScene) for blnDark in (False, True))
         return objLight, objDark, objFile.only if objFile is not None else ""
 
     def _blocked(self, strAddress: str, strWhy: str) -> None:

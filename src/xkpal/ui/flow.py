@@ -9,9 +9,10 @@ from PySide6.QtWidgets import QLayout, QLayoutItem, QWidget
 class Flow(QLayout):
     """Puts things beside each other, and the ones that do not fit any more under them."""
 
-    def __init__(self, wgtHolder: QWidget | None, intGap: int) -> None:
-        """Starts empty, with the same gap to the side and below."""
+    def __init__(self, wgtHolder: QWidget | None, intGap: int, *, blnMiddle: bool = False) -> None:
+        """Starts empty, with the same gap to the side and below. ``blnMiddle`` puts every line in the middle."""
         super().__init__(wgtHolder)
+        self._blnMiddle = blnMiddle
         self._lstItems: list[QLayoutItem] = []
         self.setSpacing(intGap)
 
@@ -63,20 +64,33 @@ class Flow(QLayout):
             sizMost = sizMost.expandedTo(objItem.sizeHint())
         return sizMost + QSize(recEdge.left() + recEdge.right(), recEdge.top() + recEdge.bottom())
 
+    def _lines(self, intWide: int) -> list[list[QLayoutItem]]:
+        """What stands together on each line."""
+        lstLines: list[list[QLayoutItem]] = []
+        intUsed = 0
+        for objItem in self._lstItems:
+            intNext = objItem.sizeHint().width() + self.spacing()
+            if not lstLines or intUsed + intNext - self.spacing() > intWide:
+                lstLines.append([])
+                intUsed = 0
+            lstLines[-1].append(objItem)
+            intUsed += intNext
+        return lstLines
+
     def _place(self, recRoom: QRect, *, blnMove: bool) -> int:
         """Goes through the lines, and says how high they are together."""
         recEdge = self.contentsMargins()
-        intLeft, intTop, intLine = recRoom.x() + recEdge.left(), recRoom.y() + recEdge.top(), 0
-        intX, intEnd = intLeft, recRoom.right() + 1 - recEdge.right()
-        for objItem in self._lstItems:
-            sizItem = objItem.sizeHint()
-            if intX > intLeft and intX + sizItem.width() > intEnd:
-                intX, intTop, intLine = intLeft, intTop + intLine + self.spacing(), 0
-            if blnMove:
-                objItem.setGeometry(QRect(QPoint(intX, intTop), sizItem))
-            intX += sizItem.width() + self.spacing()
-            intLine = max(intLine, sizItem.height())
-        return intTop + intLine + recEdge.bottom() - recRoom.y()
+        recInside = recRoom.marginsRemoved(recEdge)
+        intTop = recInside.y()
+        for lstLine in self._lines(recInside.width()):
+            intWide = sum(objItem.sizeHint().width() for objItem in lstLine) + self.spacing() * (len(lstLine) - 1)
+            intX = recInside.x() + (max(0, recInside.width() - intWide) // 2 if self._blnMiddle else 0)
+            for objItem in lstLine:
+                if blnMove:
+                    objItem.setGeometry(QRect(QPoint(intX, intTop), objItem.sizeHint()))
+                intX += objItem.sizeHint().width() + self.spacing()
+            intTop += max(objItem.sizeHint().height() for objItem in lstLine) + self.spacing()
+        return max(0, intTop - self.spacing() - recInside.y()) + recEdge.top() + recEdge.bottom()
 
 
 class Columns(Flow):

@@ -121,18 +121,23 @@ class Fact(QWidget):
         layWords.addWidget(self.lblWhen)
         layRow.addLayout(layWords, 1)
 
+    def tell(self, strWords: str) -> None:
+        """Shows something else than a time."""
+        self.lblWhen.setText(shown(strWords))
+
     def show_time(self, dblAt: float | None, blnOn: bool, blnRuns: bool = False) -> None:
         """Shows when it happens, or why it does not."""
         strWaits = "When somebody plays" if blnRuns else "When the server runs"
-        self.lblWhen.setText(shown(text.when(dblAt) if dblAt else strWaits if blnOn else "Off"))
+        self.tell(text.when(dblAt) if dblAt else strWaits if blnOn else "Off")
 
 
 class Plans(Card):
     """The next restart and the next backup, and the day on one line."""
 
-    def __init__(self, frmWindow: Window) -> None:
-        """Builds the card."""
-        super().__init__("Upcoming", wgtSide=button("Change", lambda: frmWindow.open("automation"), "link"))
+    def __init__(self, frmWindow: Window, *, blnChange: bool = True) -> None:
+        """Builds the card. On the page where all of it is set there is nothing to change elsewhere."""
+        btnChange = button("Change", lambda: frmWindow.open("automation"), "link") if blnChange else None
+        super().__init__("Upcoming", wgtSide=btnChange)
         self._frmWindow = frmWindow
         self.wgtRestart, self.wgtBackup = Fact("refresh-cw", "Next restart"), Fact("archive", "Next backup")
         layFacts = row(self.wgtRestart, self.wgtBackup, intSpacing=GAP)

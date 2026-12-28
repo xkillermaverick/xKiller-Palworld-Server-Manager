@@ -13,7 +13,7 @@ from ...core.modstore.goods import ModFile
 from ...core.modstore.placing import schema_folder, script_folder
 from ...core.modstore.shown import Shown
 from ..findmods import MOD_FILES, Arriving, FindMods, get_file
-from ..forms import FeatureForm
+from ..folds import FeatureForm
 from ..links import go, show_place
 from ..widgets import EDGE, Ask, Group, Line, Page, Pane, Panes, Picked, Switch, Table, Tabs, button, label
 
@@ -118,7 +118,16 @@ class Mods(Page):
 
     def _installed(self, wgtPane: Pane) -> None:
         """What is on the server now."""
-        pnlForm = FeatureForm(self.objBridge, "mods", lambda _blnOn: self.again())
+        pnlForm = FeatureForm(
+            self.objBridge,
+            "mods",
+            lambda _blnOn: self.again(),
+            lstPoints=(
+                ("search", "Nexus Mods and Thunderstore"),
+                ("download", "Updates found for you"),
+                ("undo-2", "One click back"),
+            ),
+        )
         self.tblList = Table(
             [
                 ("Mod", lambda objShown: Name(objShown.strName), lambda objShown: objShown.strName.lower()),

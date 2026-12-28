@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING
 
 from ..core.events import Event, Kind
 from ..core.parts.rules import ASKED_BY
-from .forms import FeatureForm, Lines
+from .folds import FeatureForm
+from .forms import Lines
 from .noticed import Noticed
 from .widgets import Pane
 

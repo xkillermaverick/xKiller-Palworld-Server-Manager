@@ -17,7 +17,8 @@ from ..core.site.certificate import fingerprint
 from ..core.site.host import PAGES
 from ..core.site.people import SiteError
 from ..core.site.shield import networks
-from .forms import FeatureForm, Fold, Form, Lines
+from .folds import FeatureForm, Fold
+from .forms import Form, Lines
 from .links import go
 from .managers import LinkedManagers
 from .sitelists import Accounts, Blocked, PluginList
@@ -53,7 +54,16 @@ class OwnSite(QWidget):
         layMain = QVBoxLayout(self)
         layMain.setContentsMargins(0, 0, 0, 0)
         layMain.setSpacing(12)
-        self.pnlPower = FeatureForm(self.objBridge, "site", lambda _blnOn: self.refresh())
+        self.pnlPower = FeatureForm(
+            self.objBridge,
+            "site",
+            lambda _blnOn: self.refresh(),
+            lstPoints=(
+                ("smartphone", "Phone, tablet or computer"),
+                ("users", "An account for each helper"),
+                ("lock", "Encrypted"),
+            ),
+        )
         self.lblState = label("")
         self.pnlPower.pnlInside.add(self.lblState, blnJoined=True)
         self.btnOpen = button("Open website", lambda: go(self._address()), "primary")

@@ -52,7 +52,7 @@ class Skin:
     intRows: int = 8
     # How the chosen page is marked, and if the small pictures stand on colored tiles.
     strChosen: str = "soft"
-    strIcons: str = "plain"
+    strIcons: str = "colored"
     strFont: str = "system"
     strSpace: str = "normal"
     # How much of what is behind it a part lets through, in percent.
@@ -64,11 +64,16 @@ class Skin:
     strKind: str = "scene"
     strScene: str = "hills"
     pthFile: Path | None = None
-    strPlace: str = "header"
+    strPlace: str = "window"
     intDim: int = 0
     intBlur: int = 0
     blnMotion: bool = True
     blnDepth: bool = True
+
+    @property
+    def tint(self) -> str:
+        """The landscape that colors everything, or nothing when a picture of your own is behind it."""
+        return self.strScene if self.strKind == "scene" else ""
 
     @property
     def film(self) -> bool:
@@ -175,7 +180,7 @@ STYLES: dict[str, dict[str, Any]] = {
     "android": {"intCards": 20, "intButtons": CAPSULE, "intBoxes": 14, "intRows": 24},
 }
 # What a part lets through when something is behind the whole window and nobody chose a number.
-GLASS = {"intSeeCards": 14, "intSeeSide": 26, "intSeeBoxes": 12, "intSeeButtons": 12}
+GLASS = {"intSeeCards": 26, "intSeeSide": 38, "intSeeBoxes": 20, "intSeeButtons": 20}
 
 
 def here() -> str:
@@ -201,7 +206,7 @@ def dressed(strSystem: str, *lstGiven: Mapping[str, Any]) -> Skin:
     strStyle = strSystem if strStyle == AUTO else strStyle
     dicFields = {BY_KEY[strKey].strField: varValue for strKey, varValue in dicAll.items()}
     objSkin = Skin(strStyle=strStyle)
-    if dicFields.get("strPlace") == "window":
+    if dicFields.get("strPlace", objSkin.strPlace) == "window":
         objSkin = replace(objSkin, **GLASS)
     return replace(objSkin, **{**STYLES[strStyle], **dicFields})
 

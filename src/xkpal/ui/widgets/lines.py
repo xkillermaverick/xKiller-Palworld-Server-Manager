@@ -36,9 +36,15 @@ class Line(QWidget):
     _ROOM = 130
 
     def __init__(
-        self, strTitle: str, strText: str = "", wgtControl: QWidget | None = None, *, blnStacked: bool = False
+        self,
+        strTitle: str,
+        strText: str = "",
+        wgtControl: QWidget | None = None,
+        *,
+        blnStacked: bool = False,
+        wgtLead: QWidget | None = None,
     ) -> None:
-        """Puts a name, an explanation and a control on one line."""
+        """Puts a name, an explanation and a control on one line. ``wgtLead`` is a picture in front of them."""
         super().__init__()
         self.wgtControl, self._blnStacked = wgtControl, blnStacked
         layWords = QVBoxLayout()
@@ -48,16 +54,21 @@ class Line(QWidget):
         self.lblHelp = label(strText, "soft")
         self.lblHelp.setVisible(bool(strText))
         layWords.addWidget(self.lblHelp)
+        layFront = QHBoxLayout()
+        layFront.setSpacing(12)
+        if wgtLead is not None:
+            layFront.addWidget(wgtLead, 0, Qt.AlignmentFlag.AlignVCenter)
+        layFront.addLayout(layWords, 1)
         if blnStacked:
             layOuter: QHBoxLayout | QVBoxLayout = QVBoxLayout(self)
             layOuter.setSpacing(7)
-            layOuter.addLayout(layWords)
+            layOuter.addLayout(layFront)
             if wgtControl is not None:
                 layOuter.addWidget(wgtControl)
         else:
             layOuter = QHBoxLayout(self)
             layOuter.setSpacing(24)
-            layOuter.addLayout(layWords, 1)
+            layOuter.addLayout(layFront, 1)
             if wgtControl is not None:
                 layOuter.addWidget(wgtControl, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         layOuter.setContentsMargins(*EDGE)

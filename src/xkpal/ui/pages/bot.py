@@ -10,7 +10,8 @@ from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
 from ...core import actions
 from ...core.language import shown
 from ..closed import Closed
-from ..forms import FeatureForm, Steps
+from ..folds import FeatureForm
+from ..forms import Steps
 from ..links import go
 from ..people import People, RoleLists
 from ..widgets import EDGE, Group, Page, Pane, Panes, Tabs, button, label, set_role

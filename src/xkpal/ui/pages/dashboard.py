@@ -80,6 +80,7 @@ class Dashboard(Page):
     def _moved(self, lstOrder: list[str], strAway: str) -> None:
         """Keeps the new order, and what was put away."""
         objInterface = self.objEngine.settings.objInterface
+        self.frmWindow.objDesk.objHistory.remember(objInterface, "cards")
         objInterface.lstCards = arrangement.placed(arrangement.CARDS, lstOrder)
         if strAway:
             objInterface.lstCardsAway = [*objInterface.lstCardsAway, strAway]
@@ -89,6 +90,7 @@ class Dashboard(Page):
     def _bring(self, strId: str) -> None:
         """Brings back a card that was put away."""
         objInterface = self.objEngine.settings.objInterface
+        self.frmWindow.objDesk.objHistory.remember(objInterface, "cards")
         objInterface.lstCardsAway = [strOne for strOne in objInterface.lstCardsAway if strOne != strId]
         self._show_board()
         self.refresh()

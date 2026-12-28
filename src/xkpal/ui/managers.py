@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QMenu, QPlainTextEdit, QWidget
 from ..core import addresses, text
 from ..core.language import Name, shown
 from ..core.linked.code import LinkCode
-from .forms import Fold
+from .folds import Fold
 from .people import role_name, role_picker
 from .widgets import Ask, Line, Panel, button, label, row
 

@@ -238,12 +238,10 @@ class Sidebar(QWidget):
         dicNames = {strOne: strName for strOne, strName in objInterface.dicPageNames.items() if strOne != strHub}
         if strNew := arrangement.words(strNew):
             dicNames[strHub] = strNew
-        objInterface.dicPageNames = dicNames
-        self.frmWindow.arranged()
+        self.frmWindow.objDesk.arrange("names", dicPageNames=dicNames)
 
     def _hide(self, strHub: str) -> None:
         """Puts an entry away. The search still finds its pages."""
         objInterface = self.frmWindow.objEngine.settings.objInterface
-        objInterface.lstPagesAway = [*objInterface.lstPagesAway, strHub]
-        self.frmWindow.arranged()
+        self.frmWindow.objDesk.arrange(f"lstPagesAway.{strHub}", lstPagesAway=[*objInterface.lstPagesAway, strHub])
         self.frmWindow.say("Hidden. Bring it back under Appearance.")

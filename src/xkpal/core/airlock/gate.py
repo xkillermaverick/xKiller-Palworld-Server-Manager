@@ -6,6 +6,7 @@ import contextlib
 import json
 import secrets
 import shutil
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -18,6 +19,8 @@ from . import AirlockError, films, kinds, pictures, redraw
 MOST_PICTURE = 64 * 1024 * 1024
 MOST_FILM = 1024**3
 DEEPEST = 12
+# Seconds after which a closed folder was forgotten and is not in use.
+_STALE = 86400
 
 
 @dataclass(slots=True)
@@ -33,6 +36,11 @@ class Checked:
 @contextmanager
 def closed(pthWork: Path) -> Iterator[Path]:
     """A folder only this user can open. It is gone afterwards, with everything in it."""
+    # One from before is only still there when the app was ended in the middle of a check.
+    for pthOld in pthWork.glob("airlock-*"):
+        with contextlib.suppress(OSError):
+            if time.time() - pthOld.stat().st_mtime > _STALE:
+                shutil.rmtree(pthOld, ignore_errors=True)
     pthFolder = pthWork / f"airlock-{secrets.token_hex(8)}"
     pthFolder.mkdir(PRIVATE, parents=True)
     try:

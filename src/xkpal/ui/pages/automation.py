@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QShowEvent
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
-from ...core import gamecopies, presets
+from ...core import gamecopies, presets, schedule, text
 from ...core.language import shown
 from ...core.settings import WEEKDAYS
-from ..forms import Choice, Clock, FeatureForm, Form, Lines, to_time
+from ..folds import Shelf
+from ..forms import Choice, Clock, Form, Lines, to_time
+from ..homecards import Plans
 from ..timetable import NAMES, Days, Entries
 from ..widgets import Line, Page, button, label
 
@@ -79,38 +83,46 @@ class Automation(Page):
         super().__init__("Automation", "")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.wgtEntries: Entries | None = None
-        fncBuilders = (
-            self._crash,
-            self._backups,
-            self._restarts,
-            self._timetable,
-            self._memory,
-            self._saves,
-            self._world_check,
-            self._sleep,
-            self._messages,
-            self._themes,
-        )
+        self.wgtDay: Plans | None = None
         if self.objEngine.distant:
-            fncBuilders = (self._messages,)
             self.add(label("Backups, restarts and updates have to be set up on the computer that runs the server.", "soft"))
-        # Close together, so what is off reads as one short list.
-        self.layParts = QVBoxLayout()
-        self.layParts.setSpacing(10)
-        self.layBody.addLayout(self.layParts)
-        for fncBuild in fncBuilders:
-            fncBuild()
+            self._shelf("", self._messages)
+        else:
+            self.wgtDay = Plans(frmWindow, blnChange=False)
+            self.add(self.wgtDay)
+            self._shelf("At set times", self._restarts, self._backups, self._timetable, self._themes)
+            self._shelf("When something goes wrong", self._crash, self._memory, self._saves, self._world_check)
+            self._shelf("Players", self._messages, self._sleep)
         self.finish()
 
-    def _form(self, strFeatureId: str) -> Form:
-        """Starts the group of one feature."""
-        pnlForm = FeatureForm(self.objBridge, strFeatureId)
-        self.layParts.addWidget(pnlForm)
-        return pnlForm.pnlInside
+    def _shelf(self, strTitle: str, *tupBuilders: Callable[[], None]) -> None:
+        """Puts several features on one card."""
+        self.wgtShelf = Shelf(strTitle)
+        self.add(self.wgtShelf)
+        for fncBuild in tupBuilders:
+            fncBuild()
+
+    def _form(self, strFeatureId: str, fncSays: Callable[[], str]) -> Form:
+        """Adds one feature to the card. ``fncSays`` gives its most important value in few words."""
+        return self.wgtShelf.feature(self.objBridge, strFeatureId, fncSays)
+
+    def _says_restart(self) -> str:
+        """When the server restarts."""
+        objOptions = self.objEngine.settings.objRestart
+        if objOptions.strMode == "interval":
+            return schedule.every(objOptions.dblEveryHours * 3600)
+        lstMoments = [tupTime for strTime in objOptions.lstTimes if (tupTime := schedule.parse_time(strTime))]
+        return ", ".join(text.clock(datetime(2000, 1, 1, *tupTime)) for tupTime in sorted(lstMoments))
+
+    def _says_messages(self) -> str:
+        """How many messages repeat."""
+        intLines = len(self.objEngine.settings.objMessages.lstLines)
+        return text.count(intLines, "message") if intLines else ""
 
     def _crash(self) -> None:
         """What to do after a crash."""
-        pnlForm, objOptions = self._form("crash_restart"), self.objEngine.settings.objCrash
+        objOptions = self.objEngine.settings.objCrash
+        pnlForm = self._form("crash_restart", lambda: f"Up to {objOptions.intMaxRestarts} times")
         pnlForm.number(
             "Give up after", "Stops trying when the server keeps failing.", objOptions, "intMaxRestarts", "restarts"
         )
@@ -132,7 +144,8 @@ class Automation(Page):
 
     def _backups(self) -> None:
         """When to back up and how much to keep."""
-        pnlForm, objOptions = self._form("backups"), self.objEngine.settings.objBackup
+        objOptions = self.objEngine.settings.objBackup
+        pnlForm = self._form("backups", lambda: schedule.every(objOptions.intEveryMinutes * 60))
         pnlForm.number("Back up every", "", objOptions, "intEveryMinutes", "minutes")
         lstCount, lstDays = [], []
 
@@ -172,7 +185,8 @@ class Automation(Page):
 
     def _restarts(self) -> None:
         """When to restart."""
-        pnlForm, objOptions = self._form("scheduled_restart"), self.objEngine.settings.objRestart
+        objOptions = self.objEngine.settings.objRestart
+        pnlForm = self._form("scheduled_restart", self._says_restart)
         lstDaily: list[QWidget] = []
         lstHours: list[QWidget] = []
 
@@ -203,7 +217,9 @@ class Automation(Page):
     def _timetable(self) -> None:
         """Everything that happens at set times."""
         self.wgtEntries = Entries(self.frmWindow)
-        self._form("timetable").add(self.wgtEntries)
+        lstPlans = self.objEngine.settings.objTimetable.lstPlans
+        pnlForm = self._form("timetable", lambda: text.count(len(lstPlans), "entry", "entries") if lstPlans else "")
+        pnlForm.add(self.wgtEntries)
 
     def showEvent(self, evtShown: QShowEvent) -> None:
         """Looks who makes backups each time the page opens."""
@@ -215,28 +231,34 @@ class Automation(Page):
         """Brings the times in the timetable up to date."""
         if self.wgtEntries is not None:
             self.wgtEntries.refresh()
+        if self.wgtDay is not None:
+            objNow = self.frmWindow.objLatest
+            self.wgtDay.setVisible(bool(objNow.dblRestartAt or objNow.dblBackupAt or objNow.tupPlans))
+            self.wgtDay.refresh()
 
     def _memory(self) -> None:
         """When to restart because of memory use."""
-        pnlForm, objOptions = self._form("memory_guard"), self.objEngine.settings.objMemory
+        objOptions = self.objEngine.settings.objMemory
+        pnlForm = self._form("memory_guard", lambda: f"{objOptions.dblLimitGb:g} GB")
         pnlForm.number("Limit", "Palworld needs at least 8 GB, and 16 GB is better.", objOptions, "dblLimitGb", "GB")
         pnlForm.number("Only after it stays above for", "", objOptions, "intMinutes", "minutes")
         pnlForm.number("Warn players", "", objOptions, "intWarnMinutes", "minutes before", strZero="No warning")
 
     def _saves(self) -> None:
         """What to do when the world is no longer saved."""
-        pnlForm, objOptions = self._form("save_watch"), self.objEngine.settings.objSaveWatch
+        objOptions = self.objEngine.settings.objSaveWatch
+        pnlForm = self._form("save_watch", lambda: f"After {text.duration(objOptions.intMinutes * 60)}")
         pnlForm.number("Tell me after", "", objOptions, "intMinutes", "minutes without a save")
         pnlForm.switch("Restart the server too", "Anything since the last good save is lost.", objOptions, "blnRestart")
 
     def _world_check(self) -> None:
         """Looking at the world before the server opens it."""
-        strText = "If nothing helps, the server stays off."
-        self._form("world_check").add(label(strText, "soft"))
+        self._form("world_check", str)
 
     def _sleep(self) -> None:
         """When to stop an empty server."""
-        pnlForm, objOptions = self._form("sleep"), self.objEngine.settings.objSleep
+        objOptions = self.objEngine.settings.objSleep
+        pnlForm = self._form("sleep", lambda: f"After {text.duration(objOptions.intMinutes * 60)}")
         pnlForm.number("Close when empty for", "", objOptions, "intMinutes", "minutes")
         pnlForm.switch(
             "Wake when someone joins",
@@ -247,7 +269,8 @@ class Automation(Page):
 
     def _messages(self) -> None:
         """Messages that repeat, and the welcome."""
-        pnlForm, objOptions = self._form("messages"), self.objEngine.settings.objMessages
+        objOptions = self.objEngine.settings.objMessages
+        pnlForm = self._form("messages", self._says_messages)
         pnlForm.text(
             "Welcome",
             "{name} becomes the player's name.",
@@ -281,9 +304,9 @@ class Automation(Page):
 
     def _themes(self) -> None:
         """Which preset to use on which day."""
-        pnlForm = self._form("theme_days")
-        pnlForm.add(label("Needs scheduled restarts.", "soft"))
         dicChosen = self.objEngine.settings.dicThemes
+        pnlForm = self._form("theme_days", lambda: text.count(len(dicChosen), "day") if dicChosen else "")
+        pnlForm.add(label("Needs scheduled restarts.", "soft"))
         lstFound = [objItem.strName for objItem in (*presets.BUILT_IN, *presets.saved(self.objEngine.objPaths.presets))]
         for strDay, strName in zip(WEEKDAYS, NAMES, strict=True):
             cboBox = Choice()

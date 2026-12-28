@@ -20,6 +20,7 @@ from PySide6.QtGui import (
     QPaintEvent,
     QPen,
     QPixmap,
+    QResizeEvent,
 )
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -40,6 +41,8 @@ from .cards import Empty, Panel
 
 # How wide the badge of a player is in a table.
 FACE = 24
+# The room the first column keeps in a narrow window.
+NAME = 160
 Column = tuple[str, Callable[[Any], Any], Callable[[Any], Any] | None]
 
 
@@ -192,6 +195,23 @@ class Table(Broad):
             objRows.setDefaultSectionSize(intHigh)
         intTop = self.tblView.horizontalHeader().sizeHint().height()
         self.tblView.setFixedHeight(min(self._intMost, intTop + intHigh * len(self.objModel.lstItems) + 2))
+        self._make_room()
+
+    def _make_room(self) -> None:
+        """Leaves out the last columns while the window is too narrow for them, so the first one can be read."""
+        objHeader, intColumns = self.tblView.horizontalHeader(), self.objModel.columnCount()
+        intLeft = self.width() - NAME
+        for intColumn in range(1, intColumns):
+            intLeft -= max(objHeader.sectionSizeHint(intColumn), self.tblView.sizeHintForColumn(intColumn))
+            # Two columns always stay. One alone would often say nothing.
+            blnAway = intLeft < 0 and intColumn > 1
+            if self.tblView.isColumnHidden(intColumn) != blnAway:
+                self.tblView.setColumnHidden(intColumn, blnAway)
+
+    def resizeEvent(self, evtQt: QResizeEvent) -> None:
+        """Looks again how many columns fit."""
+        super().resizeEvent(evtQt)
+        self._make_room()
 
     def changeEvent(self, evtQt: QEvent) -> None:
         """Measures again after a change of look."""

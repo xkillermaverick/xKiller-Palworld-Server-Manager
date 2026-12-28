@@ -10,7 +10,8 @@ from ...core.events import Kind
 from ...core.language import shown
 from ..closed import Closed
 from ..flow import Columns
-from ..forms import FeatureForm, Fold, Form
+from ..folds import FeatureForm, Fold
+from ..forms import Form
 from ..widgets import EDGE, Line, Page, Section, button, label
 
 if TYPE_CHECKING:

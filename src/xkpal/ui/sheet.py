@@ -117,10 +117,10 @@ QMenu::separator { height: 1px; background: %(hair)s; margin: 5px 10px; }
 
 QTableView {
   background: %(see_card)s; border: none; border-radius: %(card)spx; gridline-color: transparent;
-  selection-background-color: %(accent)s; selection-color: %(on_accent)s; alternate-background-color: transparent;
+  selection-background-color: %(chosen)s; selection-color: %(chosen_text)s; alternate-background-color: transparent;
 }
 QTableView::item { padding: 6px 10px; border: none; }
-QTableView::item:selected { background: %(accent)s; color: %(on_accent)s; }
+QTableView::item:selected { background: %(chosen)s; color: %(chosen_text)s; }
 QHeaderView { background: transparent; border: none; }
 QHeaderView::section {
   background: transparent; color: %(soft)s; border: none; border-bottom: 1px solid %(hair)s;
@@ -131,6 +131,14 @@ QProgressBar { background: %(raised)s; border: none; border-radius: 3px; max-hei
 QProgressBar::chunk { background: %(accent)s; border-radius: 3px; }
 QProgressBar#sky { background: rgba(255, 255, 255, 60); }
 QProgressBar#sky::chunk { background: #FFFFFF; }
+
+QSlider { min-height: 28px; background: transparent; }
+QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: %(raised)s; }
+QSlider::sub-page:horizontal { background: %(accent)s; border-radius: 2px; }
+QSlider::handle:horizontal { width: 18px; height: 18px; margin: -8px 0; border-radius: 10px; background: #FFFFFF; border: 1px solid %(line)s; }
+QSlider::handle:horizontal:focus { border: 2px solid %(ink)s; width: 16px; height: 16px; }
+QSlider::handle:horizontal:disabled { background: %(faint)s; }
+QSlider::sub-page:horizontal:disabled { background: %(line)s; }
 
 QScrollBar:vertical { background: transparent; width: 10px; margin: 2px 1px; }
 QScrollBar::handle:vertical { background: %(line)s; border-radius: 4px; min-height: 36px; }

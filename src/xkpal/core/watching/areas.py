@@ -33,6 +33,8 @@ class Area:
 
     strTitle: str
     strWords: str
+    # Its picture: an icon of the app and one of the system colors.
+    tupBadge: tuple[str, str]
     # The feature that does it, and the choices of the watch that belong to it.
     strFeature: str
     tupChoices: tuple[str, ...] = ()
@@ -52,6 +54,22 @@ class Area:
         objEngine.settings.dicFeatures[self.strFeature] = True
         for strChoice in self.tupChoices:
             setattr(objEngine.settings.objWatch, strChoice, True)
+
+    def turn_on_alone(self, objEngine: Engine) -> None:
+        """Turns only this part on. Without this the first part of the watch would bring all the others with it."""
+        if self.strFeature == WATCH and not objEngine.settings.dicFeatures.get(WATCH):
+            for objArea in AREAS:
+                for strChoice in objArea.tupChoices:
+                    setattr(objEngine.settings.objWatch, strChoice, False)
+        self.turn_on(objEngine)
+
+    def turn_off(self, objEngine: Engine) -> None:
+        """Turns this part off. The watch itself stops with its last part."""
+        for strChoice in self.tupChoices:
+            setattr(objEngine.settings.objWatch, strChoice, False)
+        lstLeft = [strChoice for objArea in AREAS for strChoice in objArea.tupChoices]
+        if self.strFeature != WATCH or not any(getattr(objEngine.settings.objWatch, strChoice) for strChoice in lstLeft):
+            objEngine.settings.dicFeatures[self.strFeature] = False
 
 
 def _no_files(objEngine: Engine) -> str:
@@ -82,24 +100,52 @@ AREAS: tuple[Area, ...] = (
     Area(
         "Control ports and traffic",
         "Guessed passwords, strangers and floods.",
+        ("radio-tower", "blue"),
         WATCH,
         ("blnGuesses", "blnStrangers", "blnFloods"),
         lambda objEngine: _no_files(objEngine) if objEngine.distant else "",
     ),
-    Area("Players", "Names, words and levels you do not want.", "player_rules"),
+    Area("Players", "Names, words and levels you do not want.", ("users", "green"), "player_rules"),
     Area(
         "Programs and mods",
         "Program files, scripts and packages that change or appear.",
+        ("cpu", "purple"),
         WATCH,
         ("blnPrograms", "blnStarted", "blnMods"),
         _no_files,
     ),
-    Area("Settings and bans", "World settings, PalDefender and lifted bans.", WATCH, ("blnSettings",), _no_settings),
-    Area("The world", "A world that is gone, damaged, swapped or far smaller.", WATCH, ("blnWorld",), _no_files),
-    Area("The backups", "Backups that are deleted or changed.", WATCH, ("blnBackups",), _no_files),
     Area(
-        "The control panel", "Its accounts, plug-ins and sign-ins from new places.", WATCH, ("blnApp", "blnPlaces"), _no_site
+        "Settings and bans",
+        "World settings, PalDefender and lifted bans.",
+        ("sliders-horizontal", "orange"),
+        WATCH,
+        ("blnSettings",),
+        _no_settings,
     ),
-    Area("This app", "Its own program files, settings and kept passwords.", WATCH, ("blnApp",), _no_app),
-    Area("Downloads, uploads and mods", "Every new file is checked for viruses.", "virus_scanner"),
+    Area(
+        "The world",
+        "A world that is gone, damaged, swapped or far smaller.",
+        ("globe", "indigo"),
+        WATCH,
+        ("blnWorld",),
+        _no_files,
+    ),
+    Area("The backups", "Backups that are deleted or changed.", ("archive", "orange"), WATCH, ("blnBackups",), _no_files),
+    Area(
+        "The control panel",
+        "Its accounts, plug-ins and sign-ins from new places.",
+        ("key-round", "teal"),
+        WATCH,
+        ("blnApp", "blnPlaces"),
+        _no_site,
+    ),
+    Area(
+        "This app",
+        "Its own program files, settings and kept passwords.",
+        ("app-window", "blue"),
+        WATCH,
+        ("blnApp",),
+        _no_app,
+    ),
+    Area("Downloads, uploads and mods", "Every new file is checked for viruses.", ("shield", "green"), "virus_scanner"),
 )

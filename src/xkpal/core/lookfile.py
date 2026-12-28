@@ -163,11 +163,12 @@ def use(objInterface: InterfaceSettings, objTheme: ThemeFile | None, setWanted: 
 def palettes(objInterface: InterfaceSettings, objFile: ThemeFile | None) -> tuple[Palette, Palette]:
     """The colors for light and for dark the way the user has them now."""
     strAccent, dicMixed = objInterface.strAccent, objInterface.dicColors
-    objLight, objDark = (colors.look(blnDark, strAccent, objFile, dicMixed) for blnDark in (False, True))
+    strScene = skin.worn(objInterface, objFile).tint
+    objLight, objDark = (colors.look(blnDark, strAccent, objFile, dicMixed, strScene) for blnDark in (False, True))
     if objFile is not None and objFile.only:
         # The look it does not have comes from the standard colors.
-        objLight = objLight if objFile.objLight else colors.look(False, objDark.accent, None, dicMixed)
-        objDark = objDark if objFile.objDark else colors.look(True, objLight.accent, None, dicMixed)
+        objLight = objLight if objFile.objLight else colors.look(False, objDark.accent, None, dicMixed, strScene)
+        objDark = objDark if objFile.objDark else colors.look(True, objLight.accent, None, dicMixed, strScene)
     return objLight, objDark
 
 

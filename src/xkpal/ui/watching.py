@@ -12,14 +12,15 @@ from ..core.events import Event, Kind
 from ..core.language import shown
 from ..core.parts.watch import app_programs
 from ..core.scanners import virustotal
-from ..core.watching import areas, openings
-from ..core.watching.areas import AREAS, Area
+from ..core.watching import openings
 from ..core.watching.belongings import Belongings, Doubt
 from ..core.watching.programs import CHANGED, GONE, NEW, PARTLY, Change, Programs
-from .forms import FeatureForm, Lines
+from .folds import FeatureForm, Shelf
+from .forms import Lines
 from .links import go
 from .noticed import Noticed
-from .widgets import Empty, Group, Line, Pane, button, label, row
+from .shielded import Overview
+from .widgets import Empty, Group, Line, Pane, button, row
 
 if TYPE_CHECKING:
     from .window import Window
@@ -42,20 +43,18 @@ class Watching(Pane):
             button("Allow all", self._all_fine),
         )
         self.layColumn.addWidget(self.pnlDoubts)
+        self.pnlAreas = Overview(frmWindow, self._chosen)
+        self.layColumn.addWidget(self.pnlAreas)
         self.pnlOpen = Group("Open doors", "Settings that make it easier for a stranger to get in.")
         self.layColumn.addWidget(self.pnlOpen)
-        self.btnAll = button("Turn everything on", self._protect_all)
-        self.pnlAreas = Group(
-            "What is protected", "The app tells you when something is odd. It never stops the server.", self.btnAll
-        )
-        self.layColumn.addWidget(self.pnlAreas)
-        self.pnlForm = self._new_form()
-        self.layColumn.addWidget(self.pnlForm)
+        self.pnlDetails = Shelf()
+        self.pnlDetails.setVisible(not self.objEngine.distant)
+        self._draw_form()
+        self.layColumn.addWidget(self.pnlDetails)
         self.pnlNoticed = Noticed(frmWindow, FEATURE, self._belongs, "Nothing looked like an attack.")
         self.layColumn.addWidget(self.pnlNoticed)
         self._varOpen: object = None
         self._varDoubts: object = None
-        self._varAreas: object = None
 
     @staticmethod
     def _belongs(objEvent: Event) -> bool:
@@ -82,12 +81,13 @@ class Watching(Pane):
         """What is known about settings, world and backups, also while the watch is off."""
         return self.objWatch.objBelongings if self.objWatch is not None else Belongings(self.objEngine.objPaths.belongings)
 
-    def _new_form(self) -> FeatureForm:
+    def _draw_form(self) -> None:
         """The switch of the watch with everything it looks at. It is made again when something else changed a choice."""
-        pnlForm = FeatureForm(self.objBridge, FEATURE)
-        self._choices(pnlForm)
-        pnlForm.setVisible(not self.objEngine.distant)
-        return pnlForm
+        self.pnlDetails.empty()
+        self.pnlForm = FeatureForm(self.objBridge, FEATURE, lambda _blnOn: self.pnlAreas.refresh(), fncSays=str)
+        self._choices(self.pnlForm)
+        self.pnlDetails.add(self.pnlForm)
+        self.pnlForm.show_as(self.pnlForm.chkPower.isChecked())
 
     def _choices(self, pnlForm: FeatureForm) -> None:
         """What the watch looks at."""
@@ -167,7 +167,7 @@ class Watching(Pane):
         """Shows what changed since the last time."""
         self._show_open(openings.find(self.objEngine))
         self._show_doubts()
-        self._show_areas()
+        self.pnlAreas.refresh()
         self.pnlNoticed.show_news()
 
     def _show_open(self, lstFound: list[openings.Opening]) -> None:
@@ -182,36 +182,10 @@ class Watching(Pane):
             btnThere = button(objOpening.strButton, lambda objOpening=objOpening: self.frmWindow.open(objOpening.strPage))
             self.pnlOpen.add(Line(objOpening.strTitle, objOpening.strWords, btnThere))
 
-    def _show_areas(self) -> None:
-        """Everything that is protected, each part with its state or a way to turn it on."""
-        lstNow = [(objArea, objArea.state(self.objEngine), objArea.fncMissing(self.objEngine)) for objArea in AREAS]
-        if lstNow == self._varAreas:
-            return
-        self._varAreas = lstNow
-        self.pnlAreas.empty()
-        for objArea, enmState, strMissing in lstNow:
-            wgtSide: QWidget = label("Protected", "good", blnWrap=False)
-            if enmState is areas.State.OFF:
-                wgtSide = button("Turn on", lambda objArea=objArea: self._protect([objArea]))
-            elif enmState is areas.State.NOT_HERE:
-                wgtSide = label("Not needed here", "soft", blnWrap=False)
-            self.pnlAreas.add(Line(objArea.strTitle, strMissing or objArea.strWords, wgtSide))
-        self.btnAll.setVisible(any(enmState is areas.State.OFF for _objArea, enmState, _strMissing in lstNow))
-
-    def _protect(self, lstAreas: list[Area]) -> None:
-        """Turns these parts on."""
-        for objArea in lstAreas:
-            objArea.turn_on(self.objEngine)
+    def _chosen(self) -> None:
+        """Something at the top was turned on or off. The choices below still show how it was before."""
         self.objBridge.save_soon()
-        # The switches below still show how it was before.
-        pnlOld, self.pnlForm = self.pnlForm, self._new_form()
-        self.layColumn.replaceWidget(pnlOld, self.pnlForm)
-        pnlOld.deleteLater()
-        self._show_areas()
-
-    def _protect_all(self) -> None:
-        """Turns on everything that is possible here."""
-        self._protect([objArea for objArea in AREAS if objArea.state(self.objEngine) is areas.State.OFF])
+        self._draw_form()
 
     def _show_doubts(self) -> None:
         """What is not what it was: program files, settings, the world, backups, and programs that the server started."""

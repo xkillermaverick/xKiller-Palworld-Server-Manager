@@ -72,7 +72,13 @@ def test_own_choices_come_on_top_of_the_theme_and_the_system() -> None:
     assert (objSkin.strStyle, objSkin.intCards, objSkin.intButtons, objSkin.intBoxes) == ("windows", 10, 5, 5)
     assert (objSkin.intSeeCards, objSkin.intSeeSide, objSkin.whole) == (20, skin.GLASS["intSeeSide"], True)
     objPlain = skin.worn(InterfaceSettings(), None, "gnome")
-    assert (objPlain.intButtons, objPlain.intSeeCards, objPlain.strScene) == (9, 0, "hills")
+    assert (objPlain.intButtons, objPlain.intSeeCards, objPlain.strScene) == (
+        9,
+        skin.GLASS["intSeeCards"],
+        "hills",
+    )
+    objTop = skin.worn(InterfaceSettings(dicLook={"background.place": "header"}), None, "gnome")
+    assert (objTop.intSeeCards, objTop.whole) == (0, False)
 
 
 def test_words_on_a_picture_can_always_be_read() -> None:
@@ -177,7 +183,7 @@ def test_only_the_wanted_parts_are_taken(tmp_path: Path) -> None:
     assert objOptions.strAccent == "green"
     assert objOptions.strLandscape == "hills"
     assert not objOptions.lstPages
-    assert not skin.worn(objOptions, objTheme).whole
+    assert not any(strKey.startswith("background.") for strKey in objTheme.dicSkin)
     assert colors.look(True, "blue", objTheme) == colors.look(True, "blue")
     assert not objTheme.only
 

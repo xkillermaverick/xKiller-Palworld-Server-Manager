@@ -289,7 +289,7 @@ def apply(
     blnDark = (
         objHints.colorScheme() is not Qt.ColorScheme.Light if objScheme is Qt.ColorScheme.Unknown else strChoice == "dark"
     )
-    objCurrent = colors.look(blnDark, strAccent, objFile, dicMixed)
+    objCurrent = colors.look(blnDark, strAccent, objFile, dicMixed, objSkin.tint)
     objApp.setFont(body_font(14))
     _colored(objApp)
     strSheet = SHEET % _values(blnDark)

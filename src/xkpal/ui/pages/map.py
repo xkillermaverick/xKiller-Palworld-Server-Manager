@@ -16,7 +16,7 @@ from ...core.engine import Link
 from ...core.language import Name, shown
 from ...core.rest import Actor, map_position
 from .. import theme
-from ..forms import FeatureForm
+from ..folds import FeatureForm
 from ..widgets import Page, Table, button, label
 
 if TYPE_CHECKING:
@@ -190,7 +190,12 @@ class Map(Page):
         """Builds the page."""
         super().__init__("Map")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
-        pnlForm = FeatureForm(frmWindow.objBridge, "world_map", lambda _blnOn: self.refresh())
+        pnlForm = FeatureForm(
+            frmWindow.objBridge,
+            "world_map",
+            lambda _blnOn: self.refresh(),
+            lstPoints=(("users", "Everyone who is playing"), ("house", "Every base"), ("image", "Your own map picture")),
+        )
         self.lblWords = label("", "soft")
         pnlForm.pnlInside.add(self.lblWords)
         self.wgtChart = Chart()

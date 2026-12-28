@@ -34,12 +34,14 @@ from . import greeting, logo, pages, renewing, theme
 from .bridge import Bridge
 from .languages import speak
 from .license import Reminding
+from .look.desk import Desk
+from .notice import Notice
 from .pointer import Watcher
 from .scenery import Stage
 from .sidebar import Sidebar
 from .topbar import TopBar
 from .tray import Tray
-from .widgets import GAP, Ask, Banner, Page, set_role
+from .widgets import GAP, Ask, Banner, Page
 
 # A window narrower than this has no room for the names of the pages.
 SMALL = 1000
@@ -96,6 +98,7 @@ class Window(QMainWindow):
         self.setMinimumSize(720, 520)
         self.objStage = Stage(self)
         self.objStage.sigTrouble.connect(self.say)
+        self.objDesk = Desk(self)
         # The page that was open last behind each entry at the side.
         self._dicLast: dict[str, str] = {}
 
@@ -134,11 +137,7 @@ class Window(QMainWindow):
         layMain.addLayout(layAbove)
         self.wgtStack = QStackedWidget()
         layMain.addWidget(self.wgtStack, 1)
-        self.wgtNotice = Notice()
-        layBelow = QVBoxLayout()
-        layBelow.setContentsMargins(0, 0, GAP, GAP)
-        layBelow.addWidget(self.wgtNotice)
-        layMain.addLayout(layBelow)
+        self.wgtNotice = Notice(wgtHolder, self)
         layAcross.addLayout(layMain, 1)
         self.setCentralWidget(wgtHolder)
         self.wgtSide.tblNav.sigChosen.connect(self._chosen)
@@ -152,6 +151,7 @@ class Window(QMainWindow):
         self._leave()
         self.forget_pages()
         for frmPage in self._dicPages.values():
+            self.wgtTop.drop(frmPage)
             frmPage.setParent(None)
         self._build()
         for frmPage in self._dicPages.values():
@@ -220,6 +220,7 @@ class Window(QMainWindow):
             self._join(frmPage, strHub, strPageId)
             self.wgtStack.addWidget(frmPage)
         self.wgtStack.setCurrentWidget(frmPage)
+        self.wgtTop.hold(frmPage)
         if self.isVisible():
             frmPage.shown()
             frmPage.refresh()
@@ -271,6 +272,7 @@ class Window(QMainWindow):
             strName for strName in self._dicPages if strName not in strKeep and not self._dicPages[strName].blnUnsaved
         ]:
             frmPage = self._dicPages.pop(strPageId)
+            self.wgtTop.drop(frmPage)
             self.wgtStack.removeWidget(frmPage)
             frmPage.deleteLater()
 
@@ -558,28 +560,3 @@ class Window(QMainWindow):
         self.blnFingers = blnFingers
         if self.objEngine.settings.objInterface.strTouch == "auto":
             self.use_theme()
-
-
-NOTICES = {
-    "": ("info", "blue"),
-    "good": ("check", "green"),
-    "warn": ("circle-alert", "orange"),
-    "bad": ("circle-alert", "red"),
-}
-
-
-class Notice(Banner):
-    """What just happened. Leaves by itself, except for problems."""
-
-    def __init__(self) -> None:
-        """Prepares the short message, which goes away by itself."""
-        super().__init__()
-        self._tmrWait = QTimer(self, singleShot=True)
-        self._tmrWait.timeout.connect(self.hide)
-
-    def say(self, strWords: str, strRole: str) -> None:
-        """Shows a message, longer when something is wrong."""
-        self.show_for(strWords, ("Dismiss", self.hide))
-        set_role(self.lblWords, strRole)
-        self.wgtIcon.show_as(*NOTICES.get(strRole, NOTICES[""]))
-        self._tmrWait.start(30000 if strRole == "bad" else 7000)

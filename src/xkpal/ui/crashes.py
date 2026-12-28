@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QPlainTextEdit, QWidget
 from ..core import text
 from ..core.detective import Case
 from ..core.language import shown
-from .forms import FeatureForm
+from .folds import FeatureForm
 from .links import show_place
 from .widgets import Ask, Group, Line, Pane, Picked, Table, button
 

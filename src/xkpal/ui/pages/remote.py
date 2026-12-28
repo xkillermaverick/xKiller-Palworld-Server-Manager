@@ -13,7 +13,8 @@ from ...core.account import SIGN_IN
 from ...core.features import BY_ID
 from ...core.language import shown
 from ...core.settings import StandingSettings
-from ..forms import FeatureForm, Form
+from ..folds import FeatureForm
+from ..forms import Form
 from ..ownsite import TABS as OWN_TABS
 from ..ownsite import OwnSite
 from ..signin import SignInPanel

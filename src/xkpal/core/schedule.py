@@ -87,11 +87,17 @@ def title_of(objPlan: PlanSettings) -> str:
     )
 
 
+def every(dblSeconds: float) -> str:
+    """How often something happens, such as 'Every hour' or 'Every 2 hours'."""
+    strLong = text.duration(dblSeconds)
+    strOne = strLong.removeprefix("1 ")
+    return f"Every {strLong if ' ' in strOne else strOne}"
+
+
 def plan_words(objPlan: PlanSettings) -> str:
     """When something in the timetable happens, such as 'Every day, 4:00 AM' or 'Every 2 hours'."""
     if objPlan.strWhen == "every":
-        strLong = text.duration(objPlan.intEveryMinutes * 60)
-        return f"Every {strLong.removeprefix('1 ') if ' ' not in strLong.removeprefix('1 ') else strLong}"
+        return every(objPlan.intEveryMinutes * 60)
     tupTime = parse_time(objPlan.strTime)
     strTime = text.clock(datetime(2000, 1, 1, *tupTime)) if tupTime else objPlan.strTime
     if objPlan.strWhen == "once":

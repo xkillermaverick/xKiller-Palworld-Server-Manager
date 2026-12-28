@@ -146,10 +146,10 @@ def test_the_window_uses_a_theme_and_follows_the_file(window, bench, tmp_path):
     from PySide6.QtTest import QTest
 
     from xkpal.ui import theme
-    from xkpal.ui.look.form import Appearance
+    from xkpal.ui.look.tones import Tones
 
     objOptions = bench.objEngine.settings.objInterface
-    pnlLook = Appearance(window)
+    pnlLook = Tones(window.objDesk)
     pnlLook.show()
     pnlLook._choose("midnight")
     assert theme.objCurrent.window == "#0B1020"
@@ -167,7 +167,7 @@ def test_the_window_uses_a_theme_and_follows_the_file(window, bench, tmp_path):
     assert theme.objCurrent.window == "#220011"
     pthMade.write_text("damaged")
     pnlLook._changed()
-    assert theme.objCurrent == DARK
+    assert theme.objCurrent == colors.look(True, objOptions.strAccent, strScene="hills")
     assert "Mine.json" in pnlLook.lblWrong.text()
     pnlLook.deleteLater()
     theme.apply(theme.QApplication.instance(), "dark", "blue")

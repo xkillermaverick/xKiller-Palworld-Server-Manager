@@ -18,7 +18,8 @@ from ...core.layout import LINUX, WINDOWS
 from ...core.paths import is_finished
 from ...core.tasks import Task
 from ..closed import Closed
-from ..forms import FeatureForm, Form
+from ..folds import FeatureForm
+from ..forms import Form
 from ..links import go
 from ..olderversions import OlderVersions
 from ..renewing import install

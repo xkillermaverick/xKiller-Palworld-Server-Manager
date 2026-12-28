@@ -6,7 +6,6 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from PySide6.QtCore import QTime
-from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
@@ -22,8 +21,7 @@ from PySide6.QtWidgets import (
 from ..core.language import shown, unit
 from ..core.settings import LIMITS
 from .bridge import Bridge
-from .closed import Closed
-from .widgets import Group, Line, Panel, Switch, button, label
+from .widgets import Group, Line, Switch, button, label
 
 
 class NoWheel:
@@ -274,77 +272,6 @@ class Form(Group):
         layMain.addWidget(btnNone)
         self.add(Line(strTitle, strText, wgtBox, blnStacked=True))
         return txtItem
-
-
-class Fold(Panel):
-    """Something that can be on or off: its switch, and its choices only while it is on."""
-
-    def __init__(
-        self, objBridge: Bridge, strTitle: str, strText: str, blnOn: bool, fncChanged: Callable[[bool], None]
-    ) -> None:
-        """Starts a group that opens when its switch is on."""
-        super().__init__()
-        self.objBridge = objBridge
-        self.chkPower = Switch(strTitle, blnOn)
-        self.chkPower.setAccessibleDescription(shown(strText))
-        wgtHead = Line(strTitle, strText, self.chkPower)
-        wgtHead.lblName.setProperty("role", "fold")
-        self.add(wgtHead)
-        self.pnlInside = Form(objBridge, blnPlain=True)
-        self.pnlInside.setVisible(blnOn)
-        self.add(self.pnlInside, blnJoined=True)
-
-        def flip(blnNow: bool) -> None:
-            """Opens or closes the group and passes on the choice."""
-            fncChanged(blnNow)
-            self.pnlInside.setVisible(blnNow)
-            objBridge.save_soon()
-
-        self.chkPower.toggled.connect(flip)
-
-    def show_as(self, blnOn: bool) -> None:
-        """Shows the switch as it is now, when something else than a click changed it."""
-        if self.chkPower.isChecked() != blnOn:
-            self.chkPower.blockSignals(True)
-            self.chkPower.setChecked(blnOn)
-            self.chkPower.dblPlace = float(blnOn)
-            self.chkPower.blockSignals(False)
-        self.pnlInside.setVisible(blnOn)
-
-
-class FeatureForm(Fold):
-    """An optional part of the app."""
-
-    def __init__(
-        self, objBridge: Bridge, strFeatureId: str, fncAfter: Callable[[bool], None] | None = None, strTitle: str = ""
-    ) -> None:
-        """Starts the group for one feature, with the words from the list of features."""
-        from ..core.features import BY_ID
-
-        self.strFeatureId = strFeatureId
-        objFeature = BY_ID[strFeatureId]
-        dicFeatures = objBridge.objEngine.settings.dicFeatures
-
-        def flip(blnOn: bool) -> None:
-            """Turns the feature on or off."""
-            dicFeatures[strFeatureId] = blnOn
-            if fncAfter is not None:
-                fncAfter(blnOn)
-
-        super().__init__(
-            objBridge, strTitle or objFeature.strTitle, objFeature.strHelp, bool(dicFeatures.get(strFeatureId)), flip
-        )
-        self.wgtClosed = Closed(objBridge, objFeature.strSwitch)
-        self.add(self.wgtClosed, blnJoined=True)
-        # It belongs right below the switch.
-        self._layColumn.removeWidget(self.wgtClosed)
-        self._layColumn.insertWidget(1, self.wgtClosed)
-
-    def showEvent(self, evtShown: QShowEvent) -> None:
-        """Looks again each time it comes into view. Another page or the control panel can turn a feature on too."""
-        self.show_as(bool(self.objBridge.objEngine.settings.dicFeatures.get(self.strFeatureId)))
-        self.wgtClosed.refresh()
-        super().showEvent(evtShown)
 
 
 class Steps(Group):

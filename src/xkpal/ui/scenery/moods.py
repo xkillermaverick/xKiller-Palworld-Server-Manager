@@ -6,9 +6,10 @@ answer is under gray cloud with rain. The words beside it say the same.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
+from ...core.colors import mixed
 from ...core.engine import State
 
 
@@ -25,6 +26,8 @@ class Mood:
     dblSun: float = 0.0
     strClouds: str = ""
     blnLights: bool = False
+    # How much white is in everything on the ground.
+    dblMist: float = 0.0
 
 
 MOODS = {
@@ -45,6 +48,37 @@ MOODS = {
     "dusk": Mood(("#17153C", "#4B2A5E", "#B9566A"), "#38264F", "#17132C", "#E58A7A", dblStars=0.5, dblSun=-0.12),
     "storm": Mood(("#22272E", "#3A424C", "#5C6672"), "#39424C", "#1C2127", strClouds="#8A949F"),
 }
+
+
+def _deep(objMood: Mood) -> Mood:
+    """The same sky for behind a dark window: its bright colors deeper, so white words need hardly any veil over it."""
+    tupLess = (0.42, 0.5, 0.56)
+    return replace(
+        objMood,
+        tupSky=tuple(mixed(strOne, "#050A1C", dblLess) for strOne, dblLess in zip(objMood.tupSky, tupLess, strict=True)),
+        strFar=mixed(objMood.strFar, "#050A1C", 0.42),
+        strNear=mixed(objMood.strNear, "#050A1C", 0.36),
+        strGlow=mixed(objMood.strGlow, "#7A5A3A", 0.45) if objMood.strGlow and objMood.dblSun else objMood.strGlow,
+        strClouds=mixed(objMood.strClouds, "#3C5C8C", 0.7) if objMood.strClouds else "",
+    )
+
+
+def _bright(objMood: Mood) -> Mood:
+    """The same sky for behind a light window, as if painted with much water, so dark words need hardly any veil over it."""
+    tupMore = (0.6, 0.66, 0.7) if objMood.dblSun > 0 else (0.7, 0.7, 0.7)
+    return replace(
+        objMood,
+        tupSky=tuple(mixed(strOne, "#FFFFFF", dblMore) for strOne, dblMore in zip(objMood.tupSky, tupMore, strict=True)),
+        strGlow="#FFFFFF" if objMood.strGlow else "",
+        dblStars=0.0,
+        strClouds="#FFFFFF" if objMood.strClouds else "",
+        dblMist=0.6,
+    )
+
+
+# Behind a light window, and behind a dark one. The names are the same.
+BRIGHT = {strName: _bright(objMood) for strName, objMood in MOODS.items()}
+DEEP = {strName: _deep(objMood) if objMood.dblSun > 0 else objMood for strName, objMood in MOODS.items()}
 
 
 def mood(enmState: State, blnAsleep: bool = False, dblHour: float | None = None) -> str:

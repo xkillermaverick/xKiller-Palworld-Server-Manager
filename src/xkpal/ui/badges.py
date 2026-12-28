@@ -1,0 +1,40 @@
+"""The small colored picture of every feature. It is the same wherever a feature is shown, so it is found by eye."""
+
+from __future__ import annotations
+
+# An icon of the app, and one of Apple's system colors.
+BADGES = {
+    "crash_restart": ("refresh-cw", "green"),
+    "crash_detective": ("search", "indigo"),
+    "backups": ("archive", "orange"),
+    "scheduled_restart": ("calendar-clock", "blue"),
+    "timetable": ("calendar", "red"),
+    "server_updates": ("download", "green"),
+    "memory_guard": ("memory-stick", "purple"),
+    "save_watch": ("save", "teal"),
+    "world_check": ("shield-check", "green"),
+    "sleep": ("sun-moon", "indigo"),
+    "stay_awake": ("sun", "orange"),
+    "messages": ("megaphone", "pink"),
+    "theme_days": ("party-popper", "purple"),
+    "guests": ("key-round", "orange"),
+    "player_rules": ("hand", "red"),
+    "player_log": ("history", "blue"),
+    "world_map": ("map", "teal"),
+    "mods": ("puzzle", "pink"),
+    "mod_store": ("package", "purple"),
+    "virus_scanner": ("shield", "green"),
+    "protection_watch": ("eye", "indigo"),
+    "notifications": ("bell", "red"),
+    "discord_bot": ("bot", "indigo"),
+    "telegram_bot": ("send", "blue"),
+    "chat_commands": ("message-circle", "green"),
+    "remote": ("radio-tower", "blue"),
+    "site": ("globe", "blue"),
+    "home_name": ("link", "teal"),
+    "servers": ("server", "purple"),
+    "customers": ("users", "brown"),
+    "app_updates": ("app-window", "blue"),
+    "addon_updates": ("puzzle", "orange"),
+    "piece_updates": ("layers", "gray"),
+}

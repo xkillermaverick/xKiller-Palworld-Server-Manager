@@ -12,7 +12,8 @@ from ..core.language import shown
 from ..core.parts.homename import SECRET
 from ..core.tasks import Task
 from . import names
-from .forms import Choice, FeatureForm, Form
+from .folds import FeatureForm
+from .forms import Choice, Form
 from .links import go
 from .widgets import Ask, Line, button, label, set_role
 

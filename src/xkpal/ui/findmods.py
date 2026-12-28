@@ -16,7 +16,8 @@ from ..core.modstore import placing
 from ..core.modstore.goods import PAGE, SORTS, Details, Found, ModFile, Wish
 from ..core.modstore.judge import Fit
 from ..core.modstore.keeper import Kept
-from .forms import Choice, FeatureForm
+from .folds import FeatureForm
+from .forms import Choice
 from .links import go
 from .modcards import CardGrid, ModCard, Picture, Pictures
 from .widgets import Ask, Banner, Card, Empty, Group, Line, Page, Search, Tabs, button, clear, label, row, set_role

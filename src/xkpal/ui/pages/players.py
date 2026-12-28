@@ -9,10 +9,13 @@ from PySide6.QtGui import QGuiApplication
 from ...core import text
 from ...core.engine import Link
 from ...core.language import Name, shown
-from ..forms import Choice, FeatureForm
+from ..folds import FeatureForm
+from ..forms import Choice
+from ..playercards import Habits, PlayerCard, at
 from ..widgets import Ask, Page, Pane, Panes, Picked, Table, Tabs, button, label
 
 if TYPE_CHECKING:
+    from ...core.parts.playerlog import PlayerLog
     from ..window import Window
 
 LENGTHS = ((0, "Permanent"), (1, "1 hour"), (24, "1 day"), (72, "3 days"), (168, "1 week"), (720, "30 days"))
@@ -54,7 +57,9 @@ class Players(Page):
             button("Invite", self._invite_online),
             button("Copy ID", lambda: self._copy(self.tblOnline.current.strUserId)),
         ]
-        wgtPane.layColumn.addWidget(Picked(self.tblOnline, "Choose a player to kick, ban or invite them.", *lstActions))
+        self.pnlOnline = PlayerCard(self.tblOnline, "Choose a player to kick, ban or invite them.", lstActions)
+        self.tblOnline.sigPicked.connect(self._show_online)
+        wgtPane.layColumn.addWidget(self.pnlOnline)
 
     def _invited(self, wgtPane: Pane) -> None:
         """The players who may join."""
@@ -136,8 +141,12 @@ class Players(Page):
             button("Ban", lambda: self._ask_ban(self.tblPast.current.strUserId, self.tblPast.current.strName), "danger"),
             button("Copy ID", lambda: self._copy(self.tblPast.current.strUserId)),
         ]
-        pnlForm.pnlInside.add(Picked(self.tblPast, "Choose a player to invite or ban them.", *lstActions), blnJoined=True)
         wgtPane.layColumn.addWidget(pnlForm)
+        self.pnlPast = PlayerCard(self.tblPast, "Choose a player to invite or ban them.", lstActions)
+        self.tblPast.sigPicked.connect(self._show_past)
+        wgtPane.layColumn.addWidget(self.pnlPast)
+        self.pnlHabits = Habits(self.frmWindow, self._restart_at)
+        wgtPane.layColumn.addWidget(self.pnlHabits)
 
     # Showing
 
@@ -177,14 +186,38 @@ class Players(Page):
                 self.btnBanId.setEnabled(blnReady)
                 self.btnUnban.setEnabled(blnReady)
             case 3:
-                objRuntime = self.objEngine.objFeatures.get("player_log")
+                objLog = self._log
                 self.tblPast.fill(
-                    sorted(objRuntime.dicVisitors.values(), key=lambda objVisitor: -objVisitor.dblLastSeen)
-                    if objRuntime
-                    else []
+                    sorted(objLog.dicVisitors.values(), key=lambda objVisitor: -objVisitor.dblLastSeen) if objLog else []
                 )
+                self.pnlHabits.refresh(objLog)
+
+    @property
+    def _log(self) -> PlayerLog | None:
+        """What is remembered about players, while that is turned on."""
+        return self.objEngine.objFeatures.get("player_log")
+
+    def _show_online(self) -> None:
+        """Shows the chosen player who is here now."""
+        objPlayer, objLog = self.tblOnline.current, self._log
+        strUserId = objPlayer.strUserId if objPlayer else ""
+        objVisitor = objLog.dicVisitors.get(strUserId) if objLog else None
+        self.pnlOnline.show_player(objPlayer, objVisitor, objLog.dicOnline.get(strUserId) if objLog else None)
+
+    def _show_past(self) -> None:
+        """Shows the chosen player of the history."""
+        self.pnlPast.show_player(None, self.tblPast.current, None)
 
     # Doing
+
+    def _restart_at(self, intHour: int) -> None:
+        """Lets the server restart in its quiet hour, every day."""
+        objRestart = self.objEngine.settings.objRestart
+        objRestart.strMode, objRestart.lstTimes = "daily", [f"{intHour:02}:00"]
+        self.objEngine.settings.dicFeatures["scheduled_restart"] = True
+        self.objBridge.save_soon()
+        self.pnlHabits.refresh(self._log)
+        self.frmWindow.say(f"The server restarts every day at {at(intHour)}.")
 
     def _copy(self, strWords: str) -> None:
         """Copies a player's ID."""

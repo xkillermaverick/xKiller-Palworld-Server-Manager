@@ -224,7 +224,7 @@ def _window(pntCanvas: QPainter, recBox: QRectF, objLook: Palette, strAccent: st
     block(9, 11, 22, 7, strAccent)
     for intY in (22, 31, 40):
         block(9, intY, 18, 4, objLook.raised)
-    block(39, 6, 79, 24, "#2A5DA8")
+    block(39, 6, 79, 24, colors.mixed(strAccent, "#101828", 0.3))
     block(39, 34, 37, 34, objLook.panel)
     block(81, 34, 37, 34, objLook.panel)
     block(43, 40, 20, 4, objLook.faint)
