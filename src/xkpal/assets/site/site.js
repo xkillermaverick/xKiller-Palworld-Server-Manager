@@ -15,6 +15,7 @@ const PAGES = {
   mods: ["Mods", "puzzle"],
   files: ["Files", "folder"],
   events: ["Events", "bell"],
+  website: ["Website", "app-window"],
   people: ["People", "key-round"],
   account: ["Your account", "user"],
 };
@@ -70,7 +71,7 @@ function outside(...lstInside) {
 /** Asks for a name and a password, and for a code when the account has one. */
 function signIn(strWords = "") {
   if (dicHello.empty) {
-    outside(make("h1", {}, "No accounts yet"), make("p", { class: "soft" }, "Make the first account in the app: Remote control, Control site."));
+    outside(make("h1", {}, "No accounts yet"), make("p", { class: "soft" }, "Make the first account in the app: Remote control, Your website."));
     return;
   }
   const objName = field("Name", { name: "username", autocomplete: "username", autocapitalize: "none", spellcheck: "false", required: true });
@@ -115,7 +116,7 @@ async function invitation(strInvite) {
   const objPassword = field("Choose a password", { name: "password", type: "password", autocomplete: "new-password", minlength: 10 }, "At least 10 characters.");
   const objAgain = field("Repeat password", { type: "password", autocomplete: "new-password" });
   const elmWrong = make("p", { class: "wrong", role: "alert" });
-  const elmForm = make("form", {}, objName.elmAll, objPassword.elmAll, objAgain.elmAll, elmWrong, make("button", { type: "submit", class: "button primary wide" }, "Open site"));
+  const elmForm = make("form", {}, objName.elmAll, objPassword.elmAll, objAgain.elmAll, elmWrong, make("button", { type: "submit", class: "button primary wide" }, "Continue"));
   elmForm.addEventListener("submit", async (objEvent) => {
     objEvent.preventDefault();
     if (objPassword.elmInput.value !== objAgain.elmInput.value) {
@@ -236,9 +237,16 @@ async function inside() {
 
 async function begin() {
   const strInvite = location.hash.startsWith("#invite=") ? location.hash.slice(8) : "";
+  // The app opened the browser: the key, and then the page to show.
+  const [strKey, strPage] = location.hash.startsWith("#here=") ? location.hash.slice(6).split("/") : [];
   // The secret does not stay in the address or in the history.
-  if (strInvite) history.replaceState(null, "", "/");
+  if (strInvite || strKey) history.replaceState(null, "", strPage ? `${location.pathname}#${strPage}` : location.pathname);
   await learn();
+  if (strKey) await post("/api/here", { key: strKey }).catch(() => {});
+  if (strPage === "maker") {
+    location.replace("/control/maker");
+    return;
+  }
   try {
     dicHello = await get("/api/hello");
   } catch (objError) {
@@ -263,7 +271,7 @@ whenSignedOut(() => {
   signIn("You were signed out.");
 });
 addEventListener("hashchange", async (objEvent) => {
-  if (location.hash.startsWith("#invite=")) {
+  if (location.hash.startsWith("#invite=") || location.hash.startsWith("#here=")) {
     begin();
   } else if (!objSite.unsaved?.() || (await sure("Leave without saving?", "What you changed on this page is lost.", "Leave", true))) {
     show();

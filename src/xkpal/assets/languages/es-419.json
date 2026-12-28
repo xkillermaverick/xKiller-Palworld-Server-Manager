@@ -36,6 +36,9 @@
 "Check every": "Revisar cada",
 "Warnings before a kick": "Avisos antes de expulsar",
 "Kick": "Expulsar",
+"Video": "Video",
+"Countdown": "Cuenta regresiva",
+"This is not a PNG, JPEG, WebP, GIF or AVIF picture, or a WebM or MP4 video.": "Esto no es una imagen PNG, JPEG, WebP, GIF o AVIF, ni un video WebM o MP4.",
 "That code is not right. Check that the phone shows the right time.": "Ese código no es correcto. Revisa que el teléfono muestre la hora correcta.",
 "Checking files": "Revisando archivos",
 "The server is on another computer. Turn this on in the manager there.": "El servidor está en otra computadora. Activa esto en el gestor de allí.",
@@ -68,5 +71,12 @@
 "Press Find my servers and choose one first.": "Presiona primero «Buscar mis servidores» y elige uno.",
 "Your worlds and settings stay on this computer.": "Tus mundos y ajustes se quedan en esta computadora.",
 "Press Ctrl+C, or hold the text on a phone": "Presiona Ctrl+C, o mantén presionado el texto en el celular",
+"Play video": "Reproducir el video",
+"Only on computers": "Solo en computadoras",
+"Drop a video here": "Suelta un video aquí",
+"Videos": "Videos",
+"Computer": "Computadora",
+"Computers only": "Solo computadoras",
+"Glass": "Vidrio",
 "Code from your phone": "Código de tu celular"
 }

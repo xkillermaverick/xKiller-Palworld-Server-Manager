@@ -1,4 +1,4 @@
-"""Everything one control site needs, without the part that talks to browsers."""
+"""Everything one control panel needs, without the part that talks to browsers."""
 
 from __future__ import annotations
 
@@ -7,18 +7,21 @@ import logging
 import socket
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .. import access, addresses
+from .. import access, addresses, colors, themefile
 from ..access import Person
+from ..colors import Palette
 from ..events import Kind, Level
 from ..settings import SiteSettings
 from ..tasks import Task
 from ..whom import asked_by
+from .design.kept import Kept
 from .folder import SafeFolder, check_root
+from .here import ID, Here
 from .managers import Manager, Managers
 from .people import Member, People, SiteError, Visit
 from .plugins import Plugins
@@ -26,6 +29,7 @@ from .shield import Address, Shield
 
 if TYPE_CHECKING:
     from ..engine import Engine
+    from .design.values import Values
 
 logApp = logging.getLogger(__name__)
 
@@ -40,6 +44,7 @@ PAGES = (
     ("mods", "Mods"),
     ("files", "Files"),
     ("events", "Events"),
+    ("website", "Website"),
     ("people", "People"),
 )
 
@@ -63,9 +68,14 @@ class Caller:
         """Says if another manager asks, and not a browser that signed in here."""
         return isinstance(self.objMember, Manager)
 
+    @property
+    def here(self) -> bool:
+        """Says if the app on this computer opened the browser."""
+        return self.objMember.strId == ID
+
 
 class Host:
-    """One control site: its accounts, its protection, its folder and its plug-ins."""
+    """One control panel: its accounts, its protection, its folder and its plug-ins."""
 
     def __init__(self, objEngine: Engine, strFolder: str = "site") -> None:
         """Opens the accounts and the list of blocks. Nothing can be reached yet."""
@@ -74,8 +84,12 @@ class Host:
         self.pthArriving = self.pthKeep / "arriving"
         self.objPeople = People(self.pthKeep / "people.json")
         self.objManagers = Managers(self.pthKeep / "managers.json")
+        self.objHere = Here()
         self.objShield = Shield(self.pthKeep / "blocks.json", self.options, self._blocked)
         self.objPlugins = Plugins(self.pthKeep / "plug-ins")
+        self.objDesign = Kept(self.pthKeep / "website")
+        # The live values of the website, while the site is open.
+        self.objValues: Values | None = None
         self._lckFolder = threading.Lock()
         self._objFolder: SafeFolder | None = None
         self._strFolder = ""
@@ -91,9 +105,27 @@ class Host:
         objInfo = self.objEngine.objSnapshot.objInfo
         return self.options.strTitle.strip() or (objInfo.strName if objInfo else "") or "Palworld server"
 
+    def colors(self, dicLook: Mapping[str, Any] | None = None) -> tuple[Palette, Palette, str]:
+        """The colors for a device in light and in dark, and "light" or "dark" when the theme has only that one.
+
+        Without `dicLook` they are for the control panel. The website can have a theme and an accent color of its own.
+        """
+        objOptions, objApp = self.options, self.objEngine.settings.objInterface
+        strOwnFile, strOwnAccent = objOptions.strThemeFile, objOptions.strAccent
+        if dicLook is not None:
+            strOwnFile, strOwnAccent = (
+                dicLook["theme"] or strOwnFile,
+                dicLook["accent"] or ("" if dicLook["theme"] else strOwnAccent),
+            )
+        objFile = themefile.find(strOwnFile or objApp.strThemeFile, self.objEngine.objPaths.themes)
+        # A theme of its own brings its own color. Otherwise the site is as colorful as the app.
+        strAccent = strOwnAccent or (colors.THEME if strOwnFile else objApp.strAccent)
+        objLight, objDark = (colors.look(blnDark, strAccent, objFile) for blnDark in (False, True))
+        return objLight, objDark, objFile.only if objFile is not None else ""
+
     def _blocked(self, strAddress: str, strWhy: str) -> None:
         """Writes down that an address is kept out."""
-        self.objEngine.announce_event(Kind.WATCH, f"{strAddress} is blocked from the control site", strWhy, Level.WARNING)
+        self.objEngine.announce_event(Kind.WATCH, f"{strAddress} is blocked from the control panel", strWhy, Level.WARNING)
 
     # Who
 
@@ -101,7 +133,7 @@ class Host:
         """What an account may do now. A change of its list counts at once, and so does keeping it out."""
         strRole = "" if objMember.blnStopped else objMember.strRole
         setRights = access.rights(strRole, self.objEngine.settings.objAccess.lstRoles)
-        strWhere = "another manager" if isinstance(objMember, Manager) else "on the control site"
+        strWhere = "another manager" if isinstance(objMember, Manager) else "on the control panel"
         return Person(f"{objMember.strName}, {strWhere}", setRights)
 
     def role_name(self, strRole: str) -> str:
@@ -120,6 +152,7 @@ class Host:
             "mods": "mods",
             "files": "files",
             "events": "events",
+            "website": "design",
             "people": "people",
         }
         blnFiles = self.options.blnLook and bool(self.options.strFolder.strip())
@@ -178,6 +211,11 @@ class Host:
         strWay = "https" if objOptions.blnSecure else "http"
         return f"{strWay}://{f'[{strWho}]' if ':' in strWho else strWho}:{objOptions.intPort}"
 
+    def own_address(self, strPage: str) -> str:
+        """The control panel for a browser on this computer, with a key that signs it in once."""
+        strWay = "https" if self.options.blnSecure else "http"
+        return f"{strWay}://localhost:{self.options.intPort}/control#here={self.objHere.key()}/{strPage}"
+
     # Work
 
     def do(self, objCaller: Caller, fncWork: Callable[[], Any]) -> Any:
@@ -201,4 +239,4 @@ class Host:
             try:
                 self.folder().tidy()
             except (SiteError, OSError):
-                logApp.warning("Could not tidy the bin of the control site", exc_info=True)
+                logApp.warning("Could not tidy the bin of the control panel", exc_info=True)

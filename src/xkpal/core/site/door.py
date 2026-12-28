@@ -1,4 +1,4 @@
-"""The control site that other windows of this app use: only on this computer, with one key and no accounts."""
+"""The control panel that other windows of this app use: only on this computer, with one key and no accounts."""
 
 from __future__ import annotations
 

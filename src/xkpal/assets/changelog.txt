@@ -1,3 +1,25 @@
+Version 2.9.0
+
+New
+- Your website: the app now has a website for your players, with your own name, logo and pages. It is there from the start and only opens on your own computer until you let others in.
+- A page maker: drag elements onto the page, write in place, change the width with the mouse, undo everything. 27 elements, from words and pictures to a live map, top players, rules and a countdown.
+- Seven ready-made designs, your own theme, font, corners, background and loading screen, and your own CSS.
+- Pages and elements can be for everyone, for people who signed in, or for some roles only.
+- Changes stay a draft until you publish them, and earlier versions can be brought back.
+- Export the whole website into one file and import it on another computer.
+- The app opens the control panel already signed in on this computer.
+
+Better
+- What was called "control site" is the control panel now, everywhere.
+- Many texts are shorter.
+
+Safer
+- Uploads and packed files always leave a gigabyte free on the drive, so the server can go on saving.
+- The website runs no scripts of other people, and pictures never come from other addresses.
+
+Good to know
+- If you used the control site before, its sign-in page stays the first page. Turn the website on under Remote control, Your website.
+
 Version 2.8.0
 
 New

@@ -1,6 +1,6 @@
 """Everything that can be asked of the server from outside the app, in one list.
 
-The bots, the game chat, the control site and linked managers only turn words into one of these. What an action needs,
+The bots, the game chat, the control panel and linked managers only turn words into one of these. What an action needs,
 who may ask for it and how it answers is described here once.
 """
 

@@ -1,4 +1,4 @@
-"""Who may sign in to the control site: accounts, invitations and the browsers that are signed in.
+"""Who may sign in to the control panel: accounts, invitations and the browsers that are signed in.
 
 Passwords are never kept, only what scrypt makes of them. Of invitations and sign-ins only a mark is kept, so the file
 is no use to somebody who reads it.

@@ -184,18 +184,18 @@ This app already reads saved worlds, explains crashes and measures what a server
 
 Asked for on December 27, 2026. No half measures.
 
-- [ ] A choice when the app starts for the first time, and later in Remote control: this app's own site (chosen already), xkillerclan.com, or both.
-- [ ] The own site is on from the start, but only for this computer. It opens to the network or the internet when somebody made an account with a strong password.
-- [ ] Theme engine: colors, fonts, corner shape, spacing, shadows, borders, background picture, video or landscape, light and dark, movement on or off. Changes show at once in a preview. Save a theme, share it as one file, and go back.
-- [ ] Own logo, name, picture for the browser tab, words, menu order, links and footer.
-- [ ] Page maker: add, copy, remove and order pages, drag elements to another place, change their width, and set each one apart for phone and computer. Undo, a draft that only the maker sees, and earlier versions.
-- [ ] Elements: text, picture, video, button, columns, cards, questions and answers, countdown, news, rules, staff, gallery, download, link to Discord, frame for another page.
-- [ ] Palworld elements that show the real server: state and join address, players online, live map, best players and guilds, world settings in plain words, day and time in the world, mods needed to play, next restart, backups, season.
-- [ ] Who sees a page or an element: everybody, people who signed in, or some roles.
-- [ ] Ready-made sites to start from: clan, community, role play, player against player, school, hosting company.
-- [ ] A loading screen with several looks, the own logo in it, and a switch. It never holds the page back longer than the page needs.
-- [ ] Own CSS for people who know it. Own scripts stay in the closed frame that plug-ins use, so a design cannot steal a sign-in.
-- [ ] Look at the theme engine and the loading screen of xKillerMaverick's own website and use what fits, once he sends it.
+- [x] A choice when the app starts for the first time, and later in Remote control: this app's own site (chosen already), xkillerclan.com, or both.
+- [x] The own site is on from the start, but only for this computer. It opens to the network or the internet when somebody made an account with a strong password.
+- [x] Theme engine: colors, fonts, corner shape, spacing, shadows, borders, background picture, video or landscape, light and dark, movement on or off. Changes show at once in a preview. Save a theme, share it as one file, and go back.
+- [x] Own logo, name, picture for the browser tab, words, menu order, links and footer.
+- [x] Page maker: add, copy, remove and order pages, drag elements to another place, change their width, and set each one apart for phone and computer. Undo, a draft that only the maker sees, and earlier versions.
+- [x] Elements: text, picture, video, button, columns, cards, questions and answers, countdown, news, rules, staff, gallery, download, link to Discord, frame for another page.
+- [x] Palworld elements that show the real server: state and join address, players online, live map, best players and guilds, world settings in plain words, day and time in the world, mods needed to play, next restart, backups, season.
+- [x] Who sees a page or an element: everybody, people who signed in, or some roles.
+- [x] Ready-made sites to start from: clan, community, role play, player against player, school, hosting company.
+- [x] A loading screen with several looks, the own logo in it, and a switch. It never holds the page back longer than the page needs.
+- [x] Own CSS for people who know it. Own scripts stay in the closed frame that plug-ins use, so a design cannot steal a sign-in.
+- [x] Look at the theme engine and the loading screen of xKillerMaverick's own website and use what fits, once he sends it.
 
 ## 9. Updates and safety nets
 

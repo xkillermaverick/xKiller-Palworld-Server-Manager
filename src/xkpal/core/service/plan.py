@@ -51,7 +51,7 @@ class Plan:
     # Folders it may change files in, and folders it only has to read.
     lstWrite: list[str] = field(default_factory=list)
     lstRead: list[str] = field(default_factory=list)
-    # The port of the own control site, or 0.
+    # The port of the own control panel, or 0.
     intPort: int = 0
     # Says if nothing that is started may ever get more rights. Containers and Wine need that sometimes.
     blnStrict: bool = False

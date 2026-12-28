@@ -70,7 +70,7 @@ def _no_settings(objEngine: Engine) -> str:
 
 def _no_site(objEngine: Engine) -> str:
     """A site that is off needs no protection."""
-    return "" if objEngine.objFeatures.is_on("site") else "The control site is off, so nobody can reach it."
+    return "" if objEngine.objFeatures.is_on("site") else "The control panel is off, so nobody can reach it."
 
 
 def _no_app(_objEngine: Engine) -> str:
@@ -98,7 +98,7 @@ AREAS: tuple[Area, ...] = (
     Area("The world", "A world that is gone, damaged, swapped or far smaller.", WATCH, ("blnWorld",), _no_files),
     Area("The backups", "Backups that are deleted or changed.", WATCH, ("blnBackups",), _no_files),
     Area(
-        "The control site", "Its accounts, plug-ins and sign-ins from new places.", WATCH, ("blnApp", "blnPlaces"), _no_site
+        "The control panel", "Its accounts, plug-ins and sign-ins from new places.", WATCH, ("blnApp", "blnPlaces"), _no_site
     ),
     Area("This app", "Its own program files, settings and kept passwords.", WATCH, ("blnApp",), _no_app),
     Area("Downloads, uploads and mods", "Every new file is checked for viruses.", "virus_scanner"),

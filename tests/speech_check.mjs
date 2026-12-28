@@ -1,4 +1,4 @@
-// Reads the control site's own language code without a browser, and answers what it makes of every text it is given.
+// Reads the control panel's own language code without a browser, and answers what it makes of every text it is given.
 // tests/test_language.py starts it with the site's file, a language and its texts, and compares the answers.
 import { readFileSync } from "node:fs";
 

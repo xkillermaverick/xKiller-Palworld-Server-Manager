@@ -132,10 +132,10 @@ def test_an_unknown_accent_changes_nothing():
 def test_the_style_sheet_only_holds_colors():
     strSheet = themefile.style_sheet(LIGHT, DARK)
     assert "prefers-color-scheme: dark" in strSheet
-    assert re.fullmatch(r"[\w\s{}():;#@-]+", strSheet)
+    assert re.fullmatch(r"[\w\s{}():;#@=\[\]-]+", strSheet)
     # Every variable the page uses is there.
     setGiven = set(re.findall(r"--([\w-]+):", strSheet))
-    strPage = asset("site", "site.css").read_text(encoding="utf-8")
+    strPage = "".join(asset("site", f"{strOne}.css").read_text(encoding="utf-8") for strOne in ("site", "fonts"))
     setOwn = set(re.findall(r"--([\w-]+):", strPage))
     strCode = "".join(pthFile.read_text(encoding="utf-8") for pthFile in asset("site").rglob("*.js"))
     setSet = set(re.findall(r"[\"'`]--([\w-]+)", strCode))

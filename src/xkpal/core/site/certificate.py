@@ -1,4 +1,4 @@
-"""The certificate that makes the connection to the control site private.
+"""The certificate that makes the connection to the control panel private.
 
 Without one from a certificate office, the app signs its own. The connection is just as private then, but a browser
 cannot know who made it and asks once. The page in the app shows the fingerprint to compare.
@@ -53,7 +53,7 @@ def _make(pthCertificate: Path, pthKey: Path, lstNames: Sequence[str]) -> None:
 
     lstWords, lstNumbers = _alternatives(lstNames)
     objKey = ec.generate_private_key(ec.SECP256R1())
-    objName = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Palworld control site")])
+    objName = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Palworld control panel")])
     dtmNow = datetime.datetime.now(datetime.UTC)
     objCertificate = (
         x509.CertificateBuilder()
@@ -94,7 +94,7 @@ def _make_with_openssl(pthCertificate: Path, pthKey: Path, lstNames: Sequence[st
     with tempfile.TemporaryDirectory() as strFolder:
         pthOptions, pthNewKey, pthNew = (Path(strFolder) / strName for strName in ("options.cnf", "key.pem", "new.pem"))
         pthOptions.write_text(
-            "[req]\ndistinguished_name=who\nx509_extensions=more\nprompt=no\n[who]\nCN=Palworld control site\n"
+            "[req]\ndistinguished_name=who\nx509_extensions=more\nprompt=no\n[who]\nCN=Palworld control panel\n"
             f"[more]\nsubjectAltName={strNames}\nbasicConstraints=critical,CA:FALSE\nextendedKeyUsage=serverAuth\n",
             encoding="ascii",
         )

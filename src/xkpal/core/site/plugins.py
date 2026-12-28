@@ -1,4 +1,4 @@
-"""Pages that other people made for the control site.
+"""Pages that other people made for the control panel.
 
 A plug-in is a folder with a ``plugin.json`` and its own files. Only somebody at this computer can add one. Its page runs in
 a closed frame: it cannot see the sign-in or the rest of the site, and gets only what its file asks for and what the person
@@ -89,7 +89,7 @@ class Plugins:
                 # Most zips have everything in one folder.
                 pthAbout = next(iter((*pthFrom.glob("plugin.json"), *sorted(pthFrom.glob("*/plugin.json")))), None)
                 if pthAbout is None:
-                    raise SiteError("There is no plug-in for the control site in that file.")
+                    raise SiteError("There is no plug-in for the control panel in that file.")
                 pthFrom = pthAbout.parent
             strName = from_dict(Plugin, read_json(pthFrom / "plugin.json")).strName
             strId = re.sub(r"[^a-z0-9]+", "-", strName.casefold()).strip("-")[:40].strip("-")

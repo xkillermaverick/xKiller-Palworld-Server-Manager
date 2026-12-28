@@ -1,4 +1,4 @@
-"""The app's own control site: who may sign in, how it is reached, which files it has, and how it is protected."""
+"""The app's own control panel: who may sign in, how it is reached, which files it has, and how it is protected."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ WARNINGS = {
 
 
 class OwnSite(QWidget):
-    """Everything about the control site: its switch and its address, and a tab for each kind of choice."""
+    """Everything about the control panel: its switch and its address, and a tab for each kind of choice."""
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the switch and the tabs."""
@@ -50,13 +50,15 @@ class OwnSite(QWidget):
         layMain = QVBoxLayout(self)
         layMain.setContentsMargins(0, 0, 0, 0)
         layMain.setSpacing(12)
-        self.pnlPower = FeatureForm(self.objBridge, "site", lambda _blnOn: self.refresh(), "Control site")
+        self.pnlPower = FeatureForm(self.objBridge, "site", lambda _blnOn: self.refresh())
         self.lblState = label("")
         self.pnlPower.pnlInside.add(self.lblState, blnJoined=True)
-        self.btnOpen = button("Open it", self._open)
+        self.btnOpen = button("Open website", lambda: go(self._address()), "primary")
+        self.btnEdit = button("Edit website", lambda: self._inside("maker"))
+        self.btnControl = button("Control panel", lambda: self._inside("overview"))
         self.btnCopy = button("Copy address", lambda: self._copy(self._address(), "The address was copied."))
         self.wgtButtons = QWidget()
-        self.wgtButtons.setLayout(row(self.btnOpen, self.btnCopy, 1))
+        self.wgtButtons.setLayout(row(self.btnOpen, self.btnEdit, self.btnControl, self.btnCopy, 1))
         self.wgtButtons.layout().setContentsMargins(EDGE[0], 0, EDGE[2], EDGE[3] + 2)
         self.pnlPower.pnlInside.add(self.wgtButtons, blnJoined=True)
         layMain.addWidget(self.pnlPower)
@@ -98,13 +100,14 @@ class OwnSite(QWidget):
         self.wgtTabs.setVisible(blnOn)
         self.wgtPanes.setVisible(blnOn)
         self.wgtButtons.setVisible(blnOpen)
+        self.btnOpen.setVisible(self.objOptions.blnWebsite)
         if not blnOn:
             return
         if blnOpen:
             self.lblState.setText(shown(f"Open at {self._address()}"))
             set_role(self.lblState, "good")
         else:
-            self.lblState.setText(shown((objSite.strProblem if objSite is not None else "") or "Opening the site."))
+            self.lblState.setText(shown((objSite.strProblem if objSite is not None else "") or "Opening the website."))
             set_role(self.lblState, "warn" if objSite is not None and objSite.strProblem else "soft")
         self._show_certificate()
         self._show_warnings()
@@ -113,9 +116,10 @@ class OwnSite(QWidget):
         self.pnlBlocked.show_blocks()
         self.pnlPlugins.show_plugins()
 
-    def _open(self) -> None:
-        """Opens the site in this computer's browser."""
-        go(self._address())
+    def _inside(self, strPage: str) -> None:
+        """Opens a page of the control panel in this computer's browser, already signed in."""
+        if self.objHost is not None:
+            go(self.objHost.own_address(strPage))
 
     def _copy(self, strText: str, strSaid: str) -> None:
         """Puts a text on the clipboard."""
@@ -157,8 +161,9 @@ class OwnSite(QWidget):
 
     def _reach(self, wgtPane: Pane) -> None:
         """Who can reach the site, and under which address."""
+        self._strReach = self.objOptions.strReach
         pnlReach = Form(self.objBridge, "Access")
-        pnlReach.choice("Open for", "", self.objOptions, "strReach", REACHES, lambda _varNew: self._show_warnings())
+        pnlReach.choice("Open for", "", self.objOptions, "strReach", REACHES, self._opened)
         self.lblEverywhere = label("", "warn")
         pnlReach.add(self.lblEverywhere, blnJoined=True)
         pnlReach.number("Port", "", self.objOptions, "intPort")
@@ -166,7 +171,7 @@ class OwnSite(QWidget):
         pnlReach.add(Line("Names", "A name of your own that leads to this computer.", wgtNames, blnStacked=True))
         wgtPane.layColumn.addWidget(pnlReach)
 
-        pnlSecure = Fold(
+        self.pnlSecure = pnlSecure = Fold(
             self.objBridge,
             "Encryption",
             "Your browser warns once. That is normal.",
@@ -190,6 +195,13 @@ class OwnSite(QWidget):
         strText = "The address of Cloudflare Tunnel, Caddy or nginx, if you use one."
         pnlBehind.add(Line("Passes visitors on", strText, wgtProxies, blnStacked=True))
         wgtPane.layColumn.addWidget(pnlBehind)
+
+    def _opened(self, strReach: str) -> None:
+        """Lets other people in, or keeps them out. Encryption comes on with the first one from elsewhere."""
+        if strReach != "here" and not self.objOptions.blnSecure and self._strReach == "here":
+            self.pnlSecure.chkPower.setChecked(True)
+        self._strReach = strReach
+        self._show_warnings()
 
     def _secured(self, blnOn: bool) -> None:
         """Turns the encryption on or off."""
@@ -318,6 +330,7 @@ class OwnSite(QWidget):
     def _looks(self, wgtPane: Pane) -> None:
         """What the site looks like, and which pages it has."""
         pnlLooks = Form(self.objBridge, "Appearance")
+        pnlLooks.switch("Website for visitors", "", self.objOptions, "blnWebsite", lambda _blnOn: self.refresh())
         pnlLooks.text("Name", "", self.objOptions, "strTitle", "Server name", intLimit=60)
         pnlLooks.text("Sign-in message", "", self.objOptions, "strWelcome", "Ask Maverick for an account", intLimit=200)
         lstThemes, _dicWrong = themefile.available(self.objEngine.objPaths.themes)

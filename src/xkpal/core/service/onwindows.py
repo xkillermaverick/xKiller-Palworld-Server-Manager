@@ -215,7 +215,7 @@ def _write_registry(objPlan: Plan) -> None:
 
 
 def _firewall(objPlan: Plan) -> None:
-    """Lets visitors in to the control site. Nobody can answer the question that Windows usually shows for that."""
+    """Lets visitors in to the control panel. Nobody can answer the question that Windows usually shows for that."""
     strRule = f"name={objPlan.strTitle} (control site)"
     ask([of_windows("netsh.exe"), "advfirewall", "firewall", "delete", "rule", strRule])
     if objPlan.intPort:

@@ -29,6 +29,7 @@ from . import certificate, people
 from .answering import ADDRESS, answered, said
 from .answers import Route, routes
 from .connection import Connection
+from .home import Home
 from .host import Caller, Host
 from .live import Live
 from .pages import Pages
@@ -73,7 +74,8 @@ class Server:
         self._thrWorker: threading.Thread | None = None
         self._objReady = threading.Event()
         self.objLive = Live(objHost)
-        self._objPages, self._objSigning, self._objUploads = Pages(self), Signing(self), Uploads(self)
+        self.objPages, self.objHome = Pages(self), Home(self)
+        self._objSigning, self._objUploads = Signing(self), Uploads(self)
 
     # Starting and stopping
 
@@ -102,10 +104,10 @@ class Server:
             asyncio.run(self._serve())
         except (OSError, certificate.CertificateError) as excError:
             self.strProblem = self._words_for(excError)
-            logApp.warning("The control site could not open: %s", excError)
+            logApp.warning("The control panel could not open: %s", excError)
         except Exception:
             self.strProblem = "The site stopped because of a mistake in this app. The app's log says more."
-            logApp.exception("The control site failed")
+            logApp.exception("The control panel failed")
         finally:
             self._objReady.set()
 
@@ -152,6 +154,7 @@ class Server:
             await self._objEnd.wait()
         finally:
             self.objLive.end()
+            self.objHome.objValues.end()
             self._objSigning.end()
             objDoor.close()
             await objRunner.cleanup()
@@ -180,7 +183,7 @@ class Server:
         for objRoute in routes():
             objRouter.add_route(objRoute.strWay, objRoute.strPath, self._answer(objRoute))
         objRouter.add_get("/api/live", self._live)
-        for objPart in (self._objPages, self._objSigning, self._objUploads):
+        for objPart in (self.objPages, self.objHome, self._objSigning, self._objUploads):
             objPart.add_routes(objRouter)
 
     # Who asks
@@ -217,7 +220,7 @@ class Server:
         except TROUBLE as excError:
             objAnswer = said(409, str(excError) or "That did not work.")
         except Exception:
-            logApp.exception("The control site could not answer %s", objRequest.path)
+            logApp.exception("The control panel could not answer %s", objRequest.path)
             objAnswer = said(500, "That did not work. The app's log says more.")
         if not objAnswer.prepared:
             self._add_headers(objRequest, objAnswer)
@@ -232,10 +235,10 @@ class Server:
         dicHeaders["Referrer-Policy"] = "no-referrer"
         dicHeaders["Cross-Origin-Opener-Policy"] = "same-origin"
         dicHeaders["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
-        dicHeaders["X-Robots-Tag"] = "noindex, nofollow"
+        dicHeaders.setdefault("X-Robots-Tag", "noindex, nofollow")
         dicHeaders["Server"] = "Palworld"
         if not objRequest.path.startswith("/plug-ins/"):
-            dicHeaders["X-Frame-Options"] = "DENY"
+            dicHeaders.setdefault("X-Frame-Options", "DENY")
             dicHeaders["Cross-Origin-Resource-Policy"] = "same-origin"
         # Only with a certificate that browsers trust. With the app's own it could lock the user out of this address.
         if self.objHost.options.strCertificate.strip() and self.objHost.options.blnSecure:
@@ -279,6 +282,13 @@ class Server:
         strWay = objRequest.headers.get("X-Forwarded-Proto", "") if self.trusted(plain(objRequest.remote or "")) else ""
         return self.objHost.options.blnSecure or strWay.lower() == "https"
 
+    @staticmethod
+    def near(objRequest: web.Request) -> bool:
+        """Says if the browser is on this computer. A program that passes visitors on is here too, but it says so."""
+        objNear = plain(objRequest.remote or "")
+        blnPassed = any(strName in objRequest.headers for strName in ("X-Forwarded-For", "X-Real-IP", "Forwarded", "Via"))
+        return objNear is not None and objNear.is_loopback and not blnPassed and "CF-Ray" not in objRequest.headers
+
     def cookie(self, objRequest: web.Request) -> str:
         """The name of the cookie. The prefix makes the browser guard it more strictly, but only works with https."""
         return "__Host-visit" if self.safe(objRequest) else "visit"
@@ -288,9 +298,13 @@ class Server:
         objOptions = self.objHost.options
         if strKey := objRequest.headers.get("Authorization", ""):
             return await self._manager(objRequest, strKey)
+        strSecret = objRequest.cookies.get(self.cookie(objRequest), "")
+        if self.near(objRequest) and (objVisit := self.objHost.objHere.visit(strSecret)):
+            objMember = self.objHost.objHere.objMember
+            return Caller(objMember, objVisit, self.objHost.person(objMember), objRequest[ADDRESS])
         tupFound = await asyncio.to_thread(
             self.objHost.objPeople.visit,
-            objRequest.cookies.get(self.cookie(objRequest), ""),
+            strSecret,
             objOptions.intStayDays * 86400.0,
             objOptions.intIdleHours * 3600.0,
         )
@@ -334,6 +348,7 @@ class Server:
         if (
             objOptions.strTwoStep == "needed"
             and not objCaller.linked
+            and not objCaller.here
             and not objCaller.objMember.two_step
             and not objRoute.strPath.startswith("/api/me")
         ):

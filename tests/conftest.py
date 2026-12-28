@@ -155,7 +155,7 @@ class Pair:
 
     @property
     def site(self) -> Any:
-        """The control site of the far one."""
+        """The control panel of the far one."""
         return self.objFar.objEngine.objFeatures.get("site")
 
     @property

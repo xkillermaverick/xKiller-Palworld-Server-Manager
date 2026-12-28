@@ -1,4 +1,4 @@
-"""Opens the control site of a linked server in this computer's browser, already signed in.
+"""Opens the control panel of a linked server in this computer's browser, already signed in.
 
 The browser only talks to this program. It passes everything on over the checked connection and adds the key, so the
 browser never sees the key, and no certificate has to be accepted by hand. The way in is a word that works once.

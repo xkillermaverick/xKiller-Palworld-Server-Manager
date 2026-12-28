@@ -1,4 +1,4 @@
-"""What the pages of the control site can ask for. Each module here has one part of the site and lists its routes."""
+"""What the pages of the control panel can ask for. Each module here has one part of the site and lists its routes."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def number_of(dicAsked: Asked, strName: str, dblUsual: float = 0.0) -> float:
 
 def routes() -> list[Route]:
     """Every route of every module."""
-    from . import account, files, managers, people, server, world
+    from . import account, design, files, managers, people, server, world
 
-    lstParts = (account, server, world, files, people, managers)
+    lstParts = (account, server, world, files, design, people, managers)
     return [objRoute for objPart in lstParts for objRoute in objPart.ROUTES]

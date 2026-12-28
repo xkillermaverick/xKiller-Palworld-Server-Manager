@@ -1,4 +1,4 @@
-"""The page of the app that looks after its own control site."""
+"""The page of the app that looks after its own control panel."""
 
 from __future__ import annotations
 
@@ -48,11 +48,9 @@ def words(wgtInside) -> str:
     return "\n".join(wgtOne.text() for wgtOne in (*wgtInside.findChildren(QLabel), *wgtInside.findChildren(QAbstractButton)))
 
 
-def test_it_is_only_built_when_somebody_looks(bench: Bench, window) -> None:
-    """Most people never use it. While it is off there is one switch and nothing else."""
+def test_while_it_is_off_there_is_only_its_switch(bench: Bench, window) -> None:
+    """Nothing else could do anything."""
     window.open("remote")
-    assert window.page.pnlOwn is None
-    window.open("remote:own")
     pnlOwn = window.page.pnlOwn
     assert not pnlOwn.wgtTabs.isVisible()
     assert not pnlOwn.wgtButtons.isVisible()
@@ -110,7 +108,7 @@ def test_an_invitation_shows_its_link_once(page, monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(Ask, "exec", fill)
     page.pnlAccounts._invite()
     spin(lambda: lstLinks and "Annie" in words(page.pnlAccounts))
-    strAddress, strInvite = lstLinks[0].split("/#invite=")
+    strAddress, strInvite = lstLinks[0].split("/control#invite=")
     assert strAddress == page.objHost.address()
     assert page.objHost.objPeople.invited(strInvite).strName == "Annie"
     assert "Invited." in words(page.pnlAccounts)
@@ -187,4 +185,4 @@ def test_the_search_leads_to_it(window) -> None:
 
     assert HOMES["site"] == "remote"
     window.open("remote:own")
-    assert window.page.wgtTabs.current == 1
+    assert window.page.wgtTabs.current == 0

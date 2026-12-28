@@ -59,6 +59,7 @@ class Signing:
         objRouter.add_get("/api/hello", self._hello)
         objRouter.add_post("/api/sign-in", self._sign_in)
         objRouter.add_post("/api/sign-out", self._sign_out)
+        objRouter.add_post("/api/here", self._here)
         objRouter.add_post("/api/invitation", self._invitation)
         objRouter.add_post("/api/accept", self._accept)
         objRouter.add_post("/api/prove", self._prove)
@@ -128,7 +129,7 @@ class Signing:
             return web.json_response({"code": True})
         if objMember is None:
             self._objEngine.announce_event(
-                Kind.SIGN_IN, "Wrong sign-in on the control site", f"{strName[:40]!r} from {objAddress}", Level.WARNING
+                Kind.SIGN_IN, "Wrong sign-in on the control panel", f"{strName[:40]!r} from {objAddress}", Level.WARNING
             )
             return said(403, "The name, the password or the code is not right.")
         return await self._signed_in(objRequest, objMember)
@@ -141,23 +142,18 @@ class Signing:
         blnNew = objHost.objPeople.from_new_place(objMember, strBrowser, str(objAddress))
         strSecret = await asyncio.to_thread(objHost.objPeople.sign_in, objMember, strBrowser, str(objAddress))
         self._objEngine.announce_event(
-            Kind.SIGN_IN, f"{objMember.strName} signed in on the control site", f"{strBrowser}, from {objAddress}"
+            Kind.SIGN_IN, f"{objMember.strName} signed in on the control panel", f"{strBrowser}, from {objAddress}"
         )
         if blnNew and self._objEngine.objFeatures.is_on("protection_watch") and self._objEngine.settings.objWatch.blnPlaces:
             self._objEngine.announce_event(
                 Kind.WATCH,
                 f"{objMember.strName} signed in from a new place",
                 f"{strBrowser}, from {objAddress}. Browser and network are both new. If it was somebody else, stop the "
-                "account on the control site's page and set a new password.",
+                "account on the control panel's page and set a new password.",
                 Level.WARNING,
             )
         objAnswer = web.json_response({"signed": True})
-        dicCookie: dict[str, Any] = {
-            "secure": self._objServer.safe(objRequest),
-            "httponly": True,
-            "samesite": "Strict",
-            "path": "/",
-        }
+        dicCookie = self._cookie(objRequest)
         objAnswer.set_cookie(
             self._objServer.cookie(objRequest), strSecret, max_age=objHost.options.intStayDays * 86400, **dicCookie
         )
@@ -166,10 +162,27 @@ class Signing:
         objAnswer.set_cookie(f"{self._objServer.cookie(objRequest)}-known", strKnown, max_age=365 * 86400, **dicCookie)
         return objAnswer
 
+    def _cookie(self, objRequest: web.Request) -> dict[str, Any]:
+        """How a browser has to keep a cookie: for this site alone, and out of the reach of scripts."""
+        return {"secure": self._objServer.safe(objRequest), "httponly": True, "samesite": "Strict", "path": "/"}
+
+    async def _here(self, objRequest: web.Request) -> web.Response:
+        """The app on this computer opened the browser, with a key that works once."""
+        strKey, objAddress = str((await self._objServer.asked(objRequest)).get("key", ""))[:100], objRequest[ADDRESS]
+        if not self._objServer.near(objRequest):
+            raise SiteError("This link only works on the app's computer.")
+        strBrowser = browser_name(objRequest.headers.get("User-Agent", ""))
+        strSecret = self._objHost.objHere.sign_in(strKey, strBrowser, str(objAddress))
+        objAnswer = web.json_response({"signed": True})
+        # Without an age it ends with the browser.
+        objAnswer.set_cookie(self._objServer.cookie(objRequest), strSecret, **self._cookie(objRequest))
+        return objAnswer
+
     async def _sign_out(self, objRequest: web.Request) -> web.Response:
         """Ends this sign-in."""
         objCaller = await self._objServer.caller(objRequest)
         if objCaller is not None:
+            self._objHost.objHere.sign_out(objCaller.objVisit.strMark)
             await asyncio.to_thread(self._objHost.objPeople.sign_out, objCaller.objVisit.strMark)
         objAnswer = web.json_response({})
         objAnswer.del_cookie(

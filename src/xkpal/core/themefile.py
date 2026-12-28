@@ -206,7 +206,10 @@ def style_sheet(objLight: Palette, objDark: Palette, strOnly: str = "") -> str:
 
     if strOnly:
         return f":root {{ color-scheme: {strOnly}; {block(objDark if strOnly == 'dark' else objLight)} }}\n"
+    strDark = block(objDark)
     return (
         f":root {{ color-scheme: light dark; {block(objLight)} }}\n"
-        f"@media (prefers-color-scheme: dark) {{ :root {{ {block(objDark)} }} }}\n"
+        f"@media (prefers-color-scheme: dark) {{ :root:not([data-look=light]) {{ {strDark} }} }}\n"
+        # A visitor who chose light or dark by hand gets that, whatever the device says.
+        f":root[data-look=light] {{ color-scheme: light; }}\n:root[data-look=dark] {{ color-scheme: dark; {strDark} }}\n"
     )

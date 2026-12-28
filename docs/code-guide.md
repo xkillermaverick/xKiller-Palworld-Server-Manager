@@ -11,8 +11,9 @@ One page for anyone who wants to change this app by hand. Two house rules, check
 - `src/xkpal/core` does the work and knows nothing about the window. Start with `core/engine`: one object that holds the server, the settings and every job, written in a file for each subject. The top of `core/engine/__init__.py` says what is where.
 - `src/xkpal/core/settings` has every choice of the app, in one file for each subject. `store.py` reads and writes them.
 - `src/xkpal/core/parts` holds the optional features, one file each. A feature that is off is never loaded.
-- `src/xkpal/core/site` is the control site: who may come in, what it answers, and its protection. `server.py` takes every question and checks the right for it, `signing.py` is the way in, `uploads.py` takes files, `pages.py` gives out the page itself, `live.py` tells every open page what changed, and `core/site/answers` has the answers. Its pages are in `src/xkpal/assets/site`.
-- `src/xkpal/core/linked` connects this manager to others: `line.py` keeps one connection open, `turns.py` does one job for several servers, `sharing.py` keeps their bans the same, `copying.py` copies settings, and `gateway.py` opens the site of the other one in this computer's browser. A linked manager asks the control site of the other one, with a key instead of a password.
+- `src/xkpal/core/site` is the website and its control panel: who may come in, what it answers, and its protection. `server.py` takes every question and checks the right for it, `signing.py` is the way in, `uploads.py` takes files, `pages.py` gives out the page itself, `live.py` tells every open page what changed, and `core/site/answers` has the answers. `here.py` lets the browser of this computer in without a password, with a key that works once. The pages of the control panel are in `src/xkpal/assets/site/pages`.
+- `src/xkpal/core/site/home.py` and `core/site/design` are the website for visitors, `assets/site/home` draws it, and `assets/site/maker` is its editor. [website.md](website.md) says how they work.
+- `src/xkpal/core/linked` connects this manager to others: `line.py` keeps one connection open, `turns.py` does one job for several servers, `sharing.py` keeps their bans the same, `copying.py` copies settings, and `gateway.py` opens the site of the other one in this computer's browser. A linked manager asks the control panel of the other one, with a key instead of a password.
 - `src/xkpal/core/modstore` finds mods on websites and puts them in the server: `nexus.py` and `thunder.py` each know one website, `placing.py` knows the folder for each kind of mod, `keeper.py` remembers what was put where so it can be undone. [nexus.md](nexus.md) has the rules of Nexus Mods.
 - `src/xkpal/core/detective` finds out why the server closed: `gameside.py` reads what Palworld wrote, `systemside.py` what the computer wrote, `windowside.py` an error window on the screen, `setup.py` what changed since the server last ran well, and `verdict.py` decides. Every cause is one function there, asked in the order of the list at the end.
 - `src/xkpal/core/watching` is what the protection watch looks at: `gates.py` who is connected to the control ports, `packets.py` floods, `programs.py` changed program files, `openings.py` settings that let strangers in. `looks.py` looks at what belongs to the server and to this app, one function for each part, and `belongings.py` remembers how it looked last time. `areas.py` is the list on the Protection page. `core/ownwork.py` notes what this app changed itself, so the watch never suspects it. It only tells. Somebody with full rights on the computer can fool it, because the notes are on the same computer.
@@ -39,7 +40,7 @@ The engine works in the background and publishes what happens (`Event` in `core/
 - A world setting: one entry in `catalog.py`. It then shows up on the World settings page and in the search by itself.
 - A feature: one file in `core/parts`, one line in `core/features.py`, its choices in `core/settings`, and a card on the Automation page.
 - A website with mods: one file in `core/modstore` with a class made from `Source` in `goods.py`, its switch in `core/settings/updates.py` and in `ui/findmods.py`, and its name in `shown.py`.
-- Something the control site can answer: a function in `core/site/answers` and one line in its `ROUTES`, with the right it needs. A page there is one file in `assets/site/pages`.
+- Something the control panel can answer: a function in `core/site/answers` and one line in its `ROUTES`, with the right it needs. A page there is one file in `assets/site/pages`.
 - A text: write it in English, in plain words, and show it with `shown(…)` when it is not put in one of the shared controls. `python tools/texts.py` says which languages do not have it yet.
 - A language: [languages.md](languages.md) has the steps.
 - A page: one file in `ui/pages` with a `create` function, and one line in `ui/pages/__init__.py`.
@@ -107,7 +108,7 @@ In the window:
 - `rec` rectangle
 - `siz` size
 
-On the pages of the control site, `elm` is a part of the page. The other prefixes are the same there.
+On the pages of the control panel, `elm` is a part of the page. The other prefixes are the same there.
 
 A value that may also be `None` keeps the prefix of its kind. A private name has its underscore first: `_strName`.
 

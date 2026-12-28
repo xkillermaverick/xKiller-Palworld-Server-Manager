@@ -1,7 +1,4 @@
-"""Two ways to look after this server from elsewhere: the xKiller Clan website, and a control site of the app's own.
-
-Both are off until somebody at this computer turns them on.
-"""
+"""Two ways to look after this server from elsewhere: a website of the app's own, and the xKiller Clan website."""
 
 from __future__ import annotations
 
@@ -13,18 +10,19 @@ from PySide6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QVBoxLayout, 
 
 from ...core import account
 from ...core.account import KEY, SIGN_IN
+from ...core.features import BY_ID
 from ...core.language import shown
 from ...core.settings import StandingSettings
 from ..forms import FeatureForm, Form
+from ..ownsite import OwnSite
 from ..signin import KeyEntry, SignInPanel
 from ..widgets import EDGE, Ask, Card, Icon, Page, Pane, Panel, Panes, Section, Tabs, button, label, row, set_role
 
 if TYPE_CHECKING:
-    from ..ownsite import OwnSite
     from ..window import Window
 
 
-TABS = ("xKiller Clan website", "Control site")
+TABS = ("Your website", "xkillerclan.com")
 CAN = (
     "See the server's name, version, and whether it is running",
     "See how many people are playing",
@@ -65,31 +63,22 @@ class Remote(Page):
         super().__init__("Remote control")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.objOptions = self.objEngine.settings.objRemote
-        self.pnlOwn: OwnSite | None = None
         self.wgtTabs = Tabs(TABS)
         self.add(self.wgtTabs)
-        self.add(Panes(self.wgtTabs, (self._website, self._own)))
-        self.wgtTabs.sigChosen.connect(self._tab)
+        self.add(Panes(self.wgtTabs, (self._own, self._website)))
+        self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
         self.finish()
 
-    # The control site of the app
+    # The control panel of the app
 
     def _own(self, wgtPane: Pane) -> None:
-        """The app's own site. It is built when somebody looks at it, because most people never do."""
-        self.layOwn = wgtPane.layColumn
-
-    def _tab(self, intIndex: int) -> None:
-        """A tab was opened."""
-        if intIndex == 1 and self.pnlOwn is None:
-            from ..ownsite import OwnSite
-
-            self.pnlOwn = OwnSite(self.frmWindow)
-            self.layOwn.insertWidget(0, self.pnlOwn)
-        self.refresh()
+        """The app's own site."""
+        self.pnlOwn = OwnSite(self.frmWindow)
+        wgtPane.layColumn.addWidget(self.pnlOwn)
 
     def show_detail(self, strName: str) -> None:
         """Opens the tab that has what was searched for."""
-        self.wgtTabs.pick(1 if strName in ("own", "Control site") else 0)
+        self.wgtTabs.pick(0 if strName in ("own", BY_ID["site"].strTitle) else 1)
         super().show_detail(strName)
 
     # The website
@@ -176,7 +165,7 @@ class Remote(Page):
 
     def refresh(self) -> None:
         """Shows how the open tab is doing."""
-        if self.pnlOwn is not None and self.wgtTabs.current == 1:
+        if self.wgtTabs.current == 0:
             self.pnlOwn.refresh()
         else:
             self._show_website()

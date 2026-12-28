@@ -150,7 +150,7 @@ def words_for(excError: BaseException) -> str:
     if isinstance(excError, aiohttp.ClientConnectorDNSError):
         return "There is no computer with that name."
     if isinstance(excError, (aiohttp.ClientConnectorError, ConnectionError)):
-        return "Nothing answers at that address. The other computer or its control site may be off."
+        return "Nothing answers at that address. The other computer or its control panel may be off."
     return "The connection broke off."
 
 

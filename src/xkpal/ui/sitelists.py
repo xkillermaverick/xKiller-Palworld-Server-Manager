@@ -1,4 +1,4 @@
-"""The lists of the control site: accounts, blocked addresses and plug-ins."""
+"""The lists of the control panel: accounts, blocked addresses and plug-ins."""
 
 from __future__ import annotations
 
@@ -139,7 +139,7 @@ class Accounts(_Changing):
             strName, strWord = txtName.text().strip(), txtWord.text()
             self._work(
                 lambda objHost: objHost.objPeople.add(strName, "owner", strWord),
-                lambda _varMade: self._done(f"{strName} can sign in now.", f"Control site: {strName}", "Account created"),
+                lambda _varMade: self._done(f"{strName} can sign in now.", f"Control panel: {strName}", "Account created"),
             )
 
     def _invite(self) -> None:
@@ -160,7 +160,7 @@ class Accounts(_Changing):
 
             def made(varMade: Any) -> None:
                 """Shows the link."""
-                self._done("", f"{varMade[0].strName} was invited to the control site", role_name(self.frmWindow, strRole))
+                self._done("", f"{varMade[0].strName} was invited to the control panel", role_name(self.frmWindow, strRole))
                 self._link(varMade[0].strName, varMade[1])
 
             self._work(lambda objHost: objHost.objPeople.add(strName, strRole), made)
@@ -169,7 +169,7 @@ class Accounts(_Changing):
         """Shows an invitation, which cannot be shown again later."""
         if self.pnlSite.objHost is None:
             return
-        strLink = f"{self.pnlSite.objHost.address()}/#invite={strInvite}"
+        strLink = f"{self.pnlSite.objHost.address()}/control#invite={strInvite}"
         objDialog = Ask(self.frmWindow, f"A link for {strName}", "It works once and for 7 days.", "Copy")
         txtLink = QLineEdit(strLink)
         txtLink.setReadOnly(True)
@@ -196,7 +196,7 @@ class Accounts(_Changing):
         self._work(
             lambda objHost: objHost.objPeople.set_role(objOne.strId, strRole),
             lambda _varNone: self._done(
-                "", f"Control site: {objOne.strName}", f"Role now: {role_name(self.frmWindow, strRole)}"
+                "", f"Control panel: {objOne.strName}", f"Role now: {role_name(self.frmWindow, strRole)}"
             ),
         )
 
@@ -204,7 +204,7 @@ class Accounts(_Changing):
         """Keeps somebody out for now, or lets them in again."""
         blnStopped = not objOne.blnStopped
         strName = objOne.strName
-        strWords = f"{strName} is blocked from the control site" if blnStopped else f"{strName} may use the control site"
+        strWords = f"{strName} is blocked from the control panel" if blnStopped else f"{strName} may use the control panel"
         self._work(
             lambda objHost: objHost.objPeople.stop(objOne.strId, blnStopped),
             lambda _varNone: self._done("", strWords),
@@ -216,14 +216,14 @@ class Accounts(_Changing):
         if Ask.sure(self.frmWindow, f"Remove {objOne.strName}?", strText, "Remove", blnDanger=True):
             self._work(
                 lambda objHost: objHost.objPeople.remove(objOne.strId),
-                lambda _varNone: self._done("", f"{objOne.strName} was removed from the control site"),
+                lambda _varNone: self._done("", f"{objOne.strName} was removed from the control panel"),
             )
 
     def _work(self, fncWork: Callable[[Host], Any], fncDone: Callable[[Any], object]) -> None:
         """Does something with the accounts, away from the window."""
         objHost = self.pnlSite.objHost
         if objHost is None:
-            self.frmWindow.say("Turn the site on first.", "warn")
+            self.frmWindow.say("Turn the website on first.", "warn")
             return
         self.objBridge.run(
             lambda: fncWork(objHost), lambda varMade: fncDone(varMade), fncEnded=lambda: self.show_accounts(blnAgain=True)
@@ -262,7 +262,7 @@ class Blocked(_Changing):
         """Lets an address in again."""
         objHost = self.pnlSite.objHost
         if objHost is not None and objHost.objShield.lift(strNetwork):
-            self.pnlSite.note(f"{name(networks([strNetwork])[0])} may use the control site again")
+            self.pnlSite.note(f"{name(networks([strNetwork])[0])} may use the control panel again")
         self.show_blocks()
 
 

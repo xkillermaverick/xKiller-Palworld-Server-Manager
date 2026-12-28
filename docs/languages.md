@@ -1,6 +1,6 @@
 # Languages
 
-The app and the control site speak every language Palworld itself speaks: English, German, Spanish, Latin American Spanish, French, Indonesian, Italian, Japanese, Korean, Polish, Brazilian Portuguese, Russian, Thai, Turkish, Vietnamese, Simplified Chinese and Traditional Chinese. The app starts in the language of the computer. You change it under App settings, Language. On the control site everybody chooses for themselves, on the sign-in page or under Your account.
+The app and the control panel speak every language Palworld itself speaks: English, German, Spanish, Latin American Spanish, French, Indonesian, Italian, Japanese, Korean, Polish, Brazilian Portuguese, Russian, Thai, Turkish, Vietnamese, Simplified Chinese and Traditional Chinese. The app starts in the language of the computer. You change it under App settings, Language. On the control panel everybody chooses for themselves, on the sign-in page or under Your account.
 
 The translations were made by a machine and have not been read by native speakers yet. If something sounds wrong, it probably is, and putting it right is easy.
 
@@ -11,7 +11,7 @@ The translations were made by a machine and have not been read by native speaker
 3. Add a line for each text you want to change: the English text on the left, your words on the right. Every text is in `src/xkpal/assets/languages`. Save the file.
 4. Open the app again.
 
-Your words count before the ones of the app, on the control site too, and no update touches them. You can delete every line you did not change. A file with a mistake in it is left out, and the log says so.
+Your words count before the ones of the app, on the control panel too, and no update touches them. You can delete every line you did not change. A file with a mistake in it is left out, and the log says so.
 
 A line looks like this:
 

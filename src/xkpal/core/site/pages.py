@@ -8,8 +8,7 @@ from typing import TYPE_CHECKING
 
 from aiohttp import web
 
-from .. import colors, language, themefile
-from ..colors import Palette
+from .. import language, themefile
 from ..paths import asset
 from .people import SiteError
 from .plugins import TYPES
@@ -17,6 +16,7 @@ from .plugins import TYPES
 if TYPE_CHECKING:
     from .server import Server
 
+FOLDERS = ("pages", "home", "maker")  # The parts of the site that have a folder of their own.
 PACKED = frozenset([".html", ".js", ".css", ".svg"])  # Text gets much shorter on the way. Pictures and fonts already are.
 # A plug-in runs in a closed frame with no access to the rest, and cannot send anything anywhere.
 PLUGIN_RULES = (
@@ -35,16 +35,17 @@ class Pages:
 
     def add_routes(self, objRouter: web.UrlDispatcher) -> None:
         """What can be loaded."""
-        objRouter.add_get("/", self._page)
+        objRouter.add_get("/control", self._control)
+        objRouter.add_get("/control/maker", self._maker)
         objRouter.add_get("/site/{name}", self._asset)
-        objRouter.add_get("/site/pages/{name}", self._asset)
+        for strFolder in FOLDERS:
+            objRouter.add_get(f"/site/{strFolder}/{{name}}", self._asset)
         objRouter.add_get("/theme.css", self._theme)
         objRouter.add_get("/icons/{name}", self._shared)
         objRouter.add_get("/images/{name}", self._shared)
         objRouter.add_get("/languages/{name}", self._words)
         objRouter.add_get("/picture", self._picture)
         objRouter.add_get("/site.webmanifest", self._manifest)
-        objRouter.add_get("/robots.txt", self._robots)
         objRouter.add_get("/plug-ins/{id}/{place:.+}", self._plugin)
 
     def _file(self, pthFolder: Path, strName: str, *, blnKeep: bool) -> web.StreamResponse:
@@ -61,28 +62,27 @@ class Pages:
             objAnswer.enable_compression()
         return objAnswer
 
-    async def _page(self, _objRequest: web.Request) -> web.StreamResponse:
-        """The one page there is. Everything else happens inside it."""
+    def control(self) -> web.StreamResponse:
+        """The control panel is one page. Everything else happens inside it."""
         return self._file(self._pthPages, "index.html", blnKeep=False)
+
+    async def _control(self, _objRequest: web.Request) -> web.StreamResponse:
+        """The control panel at its own address."""
+        return self.control()
+
+    async def _maker(self, _objRequest: web.Request) -> web.StreamResponse:
+        """The page maker, which needs the whole window. It asks for everything it shows, so it holds no secret."""
+        return self._file(self._pthPages / "maker", "maker.html", blnKeep=False)
 
     async def _asset(self, objRequest: web.Request) -> web.StreamResponse:
         """The code, the looks and the fonts of the page."""
-        pthFolder = self._pthPages / "pages" if objRequest.path.startswith("/site/pages/") else self._pthPages
-        strName = objRequest.match_info["name"]
+        strFolder, strName = objRequest.path.split("/")[2], objRequest.match_info["name"]
+        pthFolder = self._pthPages / strFolder if strFolder in FOLDERS else self._pthPages
         return self._file(pthFolder, strName, blnKeep=strName.endswith(".woff2"))
-
-    def _looks(self) -> tuple[Palette, Palette, str]:
-        """The colors for a device in light and in dark, and "light" or "dark" when the theme has only that one."""
-        objOptions, objApp = self._objHost.options, self._objEngine.settings.objInterface
-        objFile = themefile.find(objOptions.strThemeFile or objApp.strThemeFile, self._objEngine.objPaths.themes)
-        # A theme of its own brings its own color. Otherwise the site is as colorful as the app.
-        strAccent = objOptions.strAccent or (colors.THEME if objOptions.strThemeFile else objApp.strAccent)
-        objLight, objDark = (colors.look(blnDark, strAccent, objFile) for blnDark in (False, True))
-        return objLight, objDark, objFile.only if objFile is not None else ""
 
     async def _theme(self, _objRequest: web.Request) -> web.Response:
         """The colors of the page. They hold nothing but colors, whatever a theme file says."""
-        strSheet = themefile.style_sheet(*await asyncio.to_thread(self._looks))
+        strSheet = themefile.style_sheet(*await asyncio.to_thread(self._objHost.colors))
         objAnswer = web.Response(text=strSheet, content_type="text/css", charset="utf-8")
         objAnswer.headers["Cache-Control"] = "no-cache"
         return objAnswer
@@ -114,22 +114,19 @@ class Pages:
 
     async def _manifest(self, _objRequest: web.Request) -> web.Response:
         """Lets a phone keep the site as an app."""
-        objLight, objDark, strOnly = await asyncio.to_thread(self._looks)
+        objLight, objDark, strOnly = await asyncio.to_thread(self._objHost.colors)
         strWindow = (objLight if strOnly == "light" else objDark).window
         dicAbout = {
             "name": self._objHost.title,
             "short_name": self._objHost.title[:12],
-            "start_url": "/",
+            "start_url": "/control",
+            "scope": "/",
             "display": "standalone",
             "background_color": strWindow,
             "theme_color": strWindow,
             "icons": [{"src": "/images/mark.png", "sizes": "any", "type": "image/png"}],
         }
         return web.json_response(dicAbout, content_type="application/manifest+json")
-
-    async def _robots(self, _objRequest: web.Request) -> web.Response:
-        """Search engines stay out."""
-        return web.Response(text="User-agent: *\nDisallow: /\n")
 
     async def _plugin(self, objRequest: web.Request) -> web.StreamResponse:
         """A file of a plug-in, which can only run in its closed frame.

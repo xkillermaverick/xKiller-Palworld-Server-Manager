@@ -175,6 +175,7 @@ NAMES = {
     "chat.check_twice": "Confirm risky commands",
     "site.port": "Port",
     "site.reach": "Open for",
+    "site.website": "Website for visitors",
     "site.secure": "Encryption",
     "site.title": "Name",
     "site.welcome": "Sign-in message",

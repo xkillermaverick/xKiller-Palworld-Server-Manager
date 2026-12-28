@@ -240,7 +240,7 @@ _BEFORE_PATTERN = "(,=:[!&|?{};>"
 
 
 class SiteFinder:
-    """Finds the texts in the control site's own code. A text can have code in it, and that code has texts again."""
+    """Finds the texts in the control panel's own code. A text can have code in it, and that code has texts again."""
 
     def __init__(self, strCode: str) -> None:
         """Takes one file."""
@@ -304,7 +304,7 @@ class SiteFinder:
 
 
 def _site_texts(strCode: str) -> list[str]:
-    """The texts of one file of the control site."""
+    """The texts of one file of the control panel."""
     objFinder = SiteFinder(strCode)
     objFinder.read()
     return objFinder.lstFound

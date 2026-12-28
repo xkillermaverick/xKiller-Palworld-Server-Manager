@@ -1,4 +1,4 @@
-"""The one folder whose files can be reached from the control site.
+"""The one folder whose files can be reached from the control panel.
 
 The person at this computer picks it. Everything asked for has to be inside it: links that lead out, other drives, and
 the folders of the system or the app are refused. What is removed or replaced goes to a bin and can be put back.
@@ -80,6 +80,12 @@ _DEVICE = re.compile(r"^(con|prn|aux|nul|conin\$|conout\$|clock\$|(com|lpt)[0-9Â
 _BAD = re.compile(r'[<>:"|?*\\\x00-\x1f\x7f]')
 MOST_SHOWN = 2000
 SPARE_ROOM = 1024**3  # A full drive stops the server from saving, so this much always stays free.
+
+
+def check_room(pthFolder: Path, intSize: int) -> None:
+    """Refuses what would fill the drive this folder is on."""
+    if shutil.disk_usage(pthFolder).free < intSize + SPARE_ROOM:
+        raise SiteError("There is not enough room on the server's drive.")
 
 
 @dataclass(slots=True)
@@ -270,13 +276,8 @@ class SafeFolder:
         pthTarget = self.place(f"{strPlace}/{strName}")
         if pthTarget.is_dir():
             raise SiteError("There is a folder with that name.")
-        self.check_room(intSize)
+        check_room(self.pthRoot, intSize)
         return pthTarget
-
-    def check_room(self, intSize: int) -> None:
-        """Refuses what would fill the drive."""
-        if shutil.disk_usage(self.pthRoot).free < intSize + SPARE_ROOM:
-            raise SiteError("There is not enough room on the server's drive.")
 
     def take_in(self, pthArrived: Path, strPlace: str, strName: str, strBy: str) -> bool:
         """Puts an upload in its place. A file that was there goes to the bin. Says if there was one."""

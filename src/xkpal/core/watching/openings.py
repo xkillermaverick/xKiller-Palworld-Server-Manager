@@ -93,11 +93,11 @@ def find(objEngine: Engine) -> list[Opening]:
         if not objSite.blnSecure:
             strWords = "Passwords travel to it in the open. Turn on the secure connection, or let only this network in."
             lstFound.append(
-                Opening("The control site is on the internet without protection", strWords, "remote:own", "Change")
+                Opening("The control panel is on the internet without protection", strWords, "remote:own", "Change")
             )
         elif objSite.strTwoStep != "needed":
             strWords = "A stolen password is enough to get in. With the two-step code it is not."
-            lstFound.append(Opening("The control site does not require two-step sign-in", strWords, "remote:own", "Change"))
+            lstFound.append(Opening("The control panel does not require two-step sign-in", strWords, "remote:own", "Change"))
     lstFound += _way_back(objEngine)
     # A container and a sandbox take these rights away again.
     # On Windows the app takes them away itself when it starts the server.

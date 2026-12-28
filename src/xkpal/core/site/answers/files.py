@@ -64,7 +64,7 @@ def remove(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     _needs(objHost, "blnRemove")
     strPlace = text_of(dicAsked, "place", PLACE)
     objHost.folder().remove(strPlace, objCaller.objMember.strName)
-    objHost.note(objCaller, f"{strPlace} was removed", "It is in the bin of the control site.", Kind.NOTE)
+    objHost.note(objCaller, f"{strPlace} was removed", "It is in the bin of the control panel.", Kind.NOTE)
 
 
 def thrown(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[dict[str, Any]]:
@@ -96,7 +96,7 @@ def empty(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, str]:
     """Deletes everything in the bin for good."""
     _needs(objHost, "blnRemove")
     objHost.folder().empty()
-    objHost.note(objCaller, "The bin of the control site was emptied", strKind=Kind.NOTE)
+    objHost.note(objCaller, "The bin of the control panel was emptied", strKind=Kind.NOTE)
     return {"said": "The bin is empty."}
 
 
@@ -116,7 +116,7 @@ def end_upload(objHost: Host, objCaller: Caller, dicAsked: Asked, pthFile: Path)
         _needs(objHost, "blnRemove")
         objCaller.objPerson.need("files_remove")
     blnReplaced = objFolder.take_in(pthFile, strPlace, strName, objCaller.objMember.strName)
-    strDetail = "The file that was there is in the bin of the control site." if blnReplaced else ""
+    strDetail = "The file that was there is in the bin of the control panel." if blnReplaced else ""
     objHost.note(objCaller, f"{f'{strPlace}/{strName}'.strip('/')} was uploaded", strDetail, Kind.NOTE)
     return {"said": f"{strName} is there."}
 

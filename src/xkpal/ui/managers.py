@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from ..core.site.managers import Manager
     from .ownsite import OwnSite
 
-ONLY_HERE = "Only this computer can reach the site now. Open it for this network on the tab Address first."
+ONLY_HERE = "Only this computer can reach the website now. Open it for this network under Address first."
 MOST_ADDRESSES = 6
 
 
@@ -108,7 +108,7 @@ class LinkedManagers(Fold):
         """Asks what the other manager may do, and makes a code for it."""
         objHost = self.pnlSite.objHost
         if objHost is None:
-            self.frmWindow.say("Turn the site on first.", "warn")
+            self.frmWindow.say("Turn the website on first.", "warn")
             return
         objDialog = Ask(
             self.frmWindow,

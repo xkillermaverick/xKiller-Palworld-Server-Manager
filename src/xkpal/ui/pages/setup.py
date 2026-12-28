@@ -47,8 +47,9 @@ class Setup(Page):
 
         self._add_local()
         wgtAway = Section("Use a server on another computer", CONNECT_HELP)
-        wgtAway.add(Connect(frmWindow))
+        wgtAway.add(Connect(frmWindow, self._connected))
         self.add(wgtAway)
+        self._add_website()
         self.add(label("The app is free for everyone who plays for fun. A business needs a product key.", "soft"))
         self.finish()
 
@@ -82,6 +83,37 @@ class Setup(Page):
         self._say_way()
         self.add(pnlExtras)
         self.frmWindow.objBridge.run(find_installed_servers, self._show_found)
+
+    def _add_website(self) -> None:
+        """The website of the app, the one of the clan, or both."""
+        dicOn = self.objEngine.settings.dicFeatures
+        pnlSites = Card("Website", "Only this computer can open it until you let others in.")
+        self.chkOwn = QCheckBox(shown("Your website"))
+        self.chkOwn.setChecked(dicOn.get("site", True))
+        self.chkClan = QCheckBox("xkillerclan.com")
+        self.chkClan.setChecked(dicOn.get("remote", False))
+        pnlSites.add(self.chkOwn)
+        pnlSites.add(self.chkClan)
+        self.add(pnlSites)
+
+    def _turn_on_website(self) -> None:
+        """Turns on the websites that were checked. A new one is only open for this computer."""
+        objSettings = self.objEngine.settings
+        if self.chkOwn.isChecked() and "site" not in objSettings.dicFeatures:
+            # Nothing leaves the computer, so encryption would only make the browser warn.
+            objSettings.objSite.strReach, objSettings.objSite.blnSecure = "here", False
+        objSettings.dicFeatures["site"] = self.chkOwn.isChecked()
+        self.objEngine.save_settings()
+
+    def _connected(self) -> None:
+        """A server on another computer was chosen."""
+        self._turn_on_website()
+        self._choose_first_page()
+
+    def _choose_first_page(self) -> None:
+        """The clan's website needs an account first, so the page that asks for it comes before all others."""
+        if self.chkClan.isChecked() and not self.objEngine.settings.dicFeatures.get("remote"):
+            self.frmWindow.strCurrent = "remote:remote"
 
     def _show_ways(self) -> None:
         """Opens the choices, which most people never need."""
@@ -155,11 +187,12 @@ class Setup(Page):
         self.objEngine.settings.dicFeatures.update(
             {strName: chkBox.isChecked() for strName, chkBox in self.dicExtras.items()}
         )
-        self.objEngine.save_settings()
+        self._turn_on_website()
 
     def _finish(self) -> None:
         """Opens the first page."""
         self._turn_on()
+        self._choose_first_page()
         self.frmWindow.reload()
 
     def _import(self) -> None:
@@ -177,6 +210,7 @@ class Setup(Page):
     def refresh(self) -> None:
         """Opens the first page once there is a server."""
         if not self.frmWindow.needs_setup and self.frmWindow.objLatest.objTask is None:
+            self._choose_first_page()
             self.frmWindow.reload()
 
 

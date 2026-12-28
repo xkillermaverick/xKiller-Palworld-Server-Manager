@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "name": "Blossom",
+  "by": "xKiller",
+  "light": {
+    "window": "#F9EEF2",
+    "side": "#FEF8FA",
+    "panel": "#FFFFFF",
+    "text": "#2F1721",
+    "accent": "#B8336A"
+  },
+  "dark": {
+    "window": "#1A0F15",
+    "side": "#24151D",
+    "panel": "#2F1C27",
+    "text": "#FCEAF1",
+    "soft": "#C7A3B2",
+    "accent": "#C73E78"
+  }
+}

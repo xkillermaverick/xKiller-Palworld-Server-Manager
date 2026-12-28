@@ -1,6 +1,6 @@
-# Plug-ins for your own control site
+# Plug-ins for your own control panel
 
-A plug-in adds a page to the control site. It is a folder with a `plugin.json` and its own files, or a zip of that folder. There is a finished one in [plug-in-example](plug-in-example): it shows who is playing and sends ready-made messages.
+A plug-in adds a page to the control panel. It is a folder with a `plugin.json` and its own files, or a zip of that folder. There is a finished one in [plug-in-example](plug-in-example): it shows who is playing and sends ready-made messages.
 
 To add it, open the app, then **Remote control**, **Your own site**, **Plug-ins**, **Add a plug-in**, and choose the `plugin.json` or the zip. Only somebody at the computer can do that, never somebody on the site. Adding a newer version replaces the old one.
 

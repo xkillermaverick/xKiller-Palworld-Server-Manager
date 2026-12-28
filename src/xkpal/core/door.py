@@ -1,7 +1,7 @@
 """Lets the other windows of this app on this computer look after this server too.
 
 A window that wants in leaves an empty file in this server's folder. Only the same user can do that. Then this app opens
-a control site that only this computer can reach, on a free port, and writes its key beside it. It closes by itself when
+a control panel that only this computer can reach, on a free port, and writes its key beside it. It closes by itself when
 nobody has used it for a while. Nothing of it is loaded before somebody asks.
 """
 

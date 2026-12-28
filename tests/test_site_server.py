@@ -1,4 +1,4 @@
-"""The control site as a browser meets it: signing in, rights, files, uploads, news and everything it refuses."""
+"""The control panel as a browser meets it: signing in, rights, files, uploads, news and everything it refuses."""
 
 from __future__ import annotations
 
@@ -113,7 +113,7 @@ class Open:
 
 @pytest.fixture
 def opened(bench: Bench, tmp_path: Path) -> Iterator[Open]:
-    """An open control site."""
+    """An open control panel."""
     yield Open(bench, tmp_path)
 
 
@@ -144,7 +144,18 @@ def test_signing_in_and_out(opened: Open) -> None:
     intStatus, dicMe = objBrowser.ask("GET", "/api/me")
     assert intStatus == 200
     assert dicMe["name"] == "The owner"
-    assert dicMe["pages"] == ["overview", "players", "console", "world", "backups", "mods", "files", "events", "people"]
+    assert dicMe["pages"] == [
+        "overview",
+        "players",
+        "console",
+        "world",
+        "backups",
+        "mods",
+        "files",
+        "events",
+        "website",
+        "people",
+    ]
     lstVisits = objBrowser.ask("GET", "/api/me/visits")[1]
     assert [dicOne["browser"] for dicOne in lstVisits] == ["Firefox on Windows"]
     dicKept = dict(objBrowser.dicCookies)

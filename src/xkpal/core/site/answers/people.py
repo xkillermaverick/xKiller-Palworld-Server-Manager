@@ -72,7 +72,7 @@ def add(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
     strRole = text_of(dicAsked, "role", 40)
     _within(objHost, objCaller, strRole)
     objMember, strInvite = objHost.objPeople.add(text_of(dicAsked, "name", 80), strRole)
-    objHost.note(objCaller, f"{objMember.strName} was invited to the control site", objHost.role_name(strRole))
+    objHost.note(objCaller, f"{objMember.strName} was invited to the control panel", objHost.role_name(strRole))
     return {"name": objMember.strName, "invite": strInvite}
 
 
@@ -89,7 +89,7 @@ def set_role(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     objMember, strRole = _other(objHost, objCaller, dicAsked), text_of(dicAsked, "role", 40)
     _within(objHost, objCaller, strRole)
     objHost.objPeople.set_role(objMember.strId, strRole)
-    objHost.note(objCaller, f"Control site: {objMember.strName}", f"Role now: {objHost.role_name(strRole)}")
+    objHost.note(objCaller, f"Control panel: {objMember.strName}", f"Role now: {objHost.role_name(strRole)}")
 
 
 def stop(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
@@ -99,7 +99,7 @@ def stop(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     strName = objMember.strName
     objHost.note(
         objCaller,
-        f"{strName} is blocked from the control site" if blnStopped else f"{strName} may use the control site",
+        f"{strName} is blocked from the control panel" if blnStopped else f"{strName} may use the control panel",
     )
 
 
@@ -107,7 +107,7 @@ def remove(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     """Removes an account."""
     objMember = _other(objHost, objCaller, dicAsked)
     objHost.objPeople.remove(objMember.strId)
-    objHost.note(objCaller, f"{objMember.strName} was removed from the control site")
+    objHost.note(objCaller, f"{objMember.strName} was removed from the control panel")
 
 
 def blocks(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[dict[str, Any]]:
@@ -144,7 +144,7 @@ def lift(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     """Lets an address in again."""
     strNetwork = text_of(dicAsked, "network", 80)
     if objHost.objShield.lift(strNetwork):
-        objHost.note(objCaller, f"{strNetwork} may use the control site again")
+        objHost.note(objCaller, f"{strNetwork} may use the control panel again")
 
 
 ROUTES = (

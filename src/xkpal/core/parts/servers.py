@@ -471,7 +471,7 @@ class Servers(BaseRuntime):
             self._changed()
 
     def ask(self, strId: str, strWay: str, strPath: str, dicWith: dict[str, Any] | None = None) -> Any:
-        """Asks one server something. The paths are those of the control site."""
+        """Asks one server something. The paths are those of the control panel."""
         return self._wait(self._need(strId).call(strWay, strPath, dicWith))
 
     # Between two of them

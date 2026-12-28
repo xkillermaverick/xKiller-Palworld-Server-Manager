@@ -1,10 +1,10 @@
 # Theme files
 
-A theme file gives the app and its control site other colors. It is a small text file that anybody can write, change and pass on.
+A theme file gives the app and its control panel other colors. It is a small text file that anybody can write, change and pass on.
 
 ## Use one
 
-Open App settings, Appearance. Under Colors are the ready themes: Dusk, Forest, High contrast, Midnight and Paper. "Add a theme file" takes in one from somebody else. The control site uses the same theme as the app, or one of its own: Remote control, Your own site, Looks.
+Open App settings, Appearance. Under Colors are the ready themes: Dusk, Forest, High contrast, Midnight and Paper. "Add a theme file" takes in one from somebody else. The control panel uses the same theme as the app, or one of its own: Remote control, Your own site, Looks.
 
 ## Make your own
 

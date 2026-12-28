@@ -68,7 +68,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Palworld versions:** keeps the version before each update, so you can go back to it with the world of that time, or stay on the one you have.
 - **Keeping it running:** restarts after a crash or freeze, scheduled restarts with a countdown, a memory limit, and updates when Palworld has one.
 - **Crash detective:** after a crash it reads what Palworld and the computer wrote down, and says what happened and what helps. It also notices a server that hangs, and names the mod that causes it.
-- **Protection:** one page shows everything that is protected: the control ports, the server's programs and mods, world settings, bans, the world, its backups, the control site and the app's own files. You are told about guessed passwords, strangers, floods, and anything that was changed without you. It never turns the server off by itself.
+- **Protection:** one page shows everything that is protected: the control ports, the server's programs and mods, world settings, bans, the world, its backups, the control panel and the app's own files. You are told about guessed passwords, strangers, floods, and anything that was changed without you. It never turns the server off by itself.
 - **Rules for players:** names, words, spam and impossible levels, each with the answer you choose.
 - **Virus scanners:** Microsoft Defender, ClamAV or both look at mods and downloads.
 - **Sleep when empty:** closes an empty server and wakes it when someone tries to join.
@@ -77,8 +77,8 @@ For a server on another computer you can see players and the map, send messages,
 - **Discord bot:** check and control the server from your own Discord.
 - **Mods:** search Nexus Mods and Thunderstore, see what works on a server and what each mod needs, and add, update, turn off or undo mods. Each one goes in its right folder.
 - **More than one server:** each has its own window, and the page Servers shows them all, also those on other computers. Start, stop, restart, update or back up several in one step, one after the other, and share their bans.
-- **Themes:** the app's own look in light and dark, five more (Midnight, Forest, Dusk, Paper and High contrast), or one small file with [your own colors](docs/themes.md) for the app and the control site. Words stay readable whatever the colors are.
-- **Languages:** the app and the control site speak all 17 languages of Palworld. A machine made the translations, and [you can put a word right](docs/languages.md) without waiting for an update.
+- **Themes:** the app's own look in light and dark, five more (Midnight, Forest, Dusk, Paper and High contrast), or one small file with [your own colors](docs/themes.md) for the app and the control panel. Words stay readable whatever the colors are.
+- **Languages:** the app and the control panel speak all 17 languages of Palworld. A machine made the translations, and [you can put a word right](docs/languages.md) without waiting for an update.
 
 Every part can be turned off. A part that is off uses no memory.
 
@@ -86,11 +86,15 @@ Every part can be turned off. A part that is off uses no memory.
 
 ## Remote control
 
-### Your own site
+### Your website
 
-The app can open a control site on your own computer. You and the people you invite sign in with a browser, also on a phone, and see only what you allow each of them. It is off until you turn it on under **Remote control**, **Your own site**, and reaches your own network first. To reach it from outside, use Cloudflare Tunnel, Caddy or nginx, or open the port in your router. Pages that others made can be added as [plug-ins](docs/plug-ins.md).
+The app has a website for your players: who is online, the live map, rules, news, and how to join. Build it by dragging elements onto the page, or start from one of seven ready-made designs. [How it works](docs/website.md).
 
-![The first page of the control site, with the server, its numbers, who plays and what comes next](docs/control-site.png)
+Behind it is a control panel for you. The people you invite sign in with a browser, also on a phone, and see only what you allow each of them. Pages that others made can be added as [plug-ins](docs/plug-ins.md).
+
+It runs on your own computer, and only opens there at first. Let others in under **Remote control**, **Your website**. To reach it from outside, use Cloudflare Tunnel, Caddy or nginx, or open the port in your router.
+
+![The first page of the control panel, with the server, its numbers, who plays and what comes next](docs/control-site.png)
 
 ### Several computers
 

@@ -390,7 +390,7 @@ def ask_link(frmWindow: Window, objPart: Servers) -> None:
     objDialog = Ask(
         frmWindow,
         "A server on another computer",
-        "In the app there: Remote control, Control site, Link another manager. Paste the code here.",
+        "In the app there: Remote control, Your website, Link another manager. Paste the code here.",
         "Link",
     )
     txtCode = QLineEdit()

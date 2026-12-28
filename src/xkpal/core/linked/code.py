@@ -58,7 +58,7 @@ def read_code(strTyped: str) -> LinkCode:
 
 
 def tidy_address(strTyped: str) -> str:
-    """The address of a control site without anything behind it. Raises LinkError when it is none."""
+    """The address of a control panel without anything behind it. Raises LinkError when it is none."""
     strPlain = strTyped.strip()
     strPlain = (strPlain if "://" in strPlain else f"https://{strPlain}").rstrip("/")
     try:

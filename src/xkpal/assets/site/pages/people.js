@@ -7,7 +7,7 @@ import { face } from "/site/pages/players.js";
 
 /** Shows an invitation. It can only be seen once. */
 function invitation(strName, strInvite) {
-  const strLink = `${location.origin}/#invite=${strInvite}`;
+  const strLink = `${location.origin}/control#invite=${strInvite}`;
   return open(`Invitation for ${strName}`, (close) => [
     make("p", { class: "soft" }, "Works once, for three days. They choose their own password."),
     make("p", { class: "key" }, strLink),

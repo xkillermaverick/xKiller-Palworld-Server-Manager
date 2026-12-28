@@ -53,7 +53,7 @@ ALSO = {
     "container wine proton sandbox bubblewrap amp cubecoders pelican pterodactyl linuxgsm systemd service panel steamcmd",
     "updates": "upgrade new version python packages steam build check",
     "distant": "permissions address remote computer rights quarantine amp cubecoders pelican pterodactyl panel",
-    "remote": "sign in login account website product key license activate activation pair code offline mode control site browser phone "
+    "remote": "sign in login account website product key license activate activation pair code offline mode control panel browser phone "
     "web panel https certificate two-step invite accounts plug-ins upload files block bots firewall",
     "servers": "more add another second multiple many link manager group fleet network customers rolling all at once shared bans copy",
     "transfers": "upload transfer queue speed limit bandwidth pause resume checksum sha256",

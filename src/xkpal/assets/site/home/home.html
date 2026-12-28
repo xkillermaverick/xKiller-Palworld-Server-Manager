@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"{{motion}}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{title}}</title>
+<meta name="description" content="{{about}}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{about}}">
+<meta property="og:image" content="{{picture}}">
+<meta property="og:url" content="{{here}}">
+<link rel="icon" href="{{tab}}">
+<link rel="apple-touch-icon" href="{{tab}}">
+<link rel="stylesheet" href="/site/fonts.css">
+<link rel="stylesheet" href="/site/home/loader.css">
+<link rel="stylesheet" href="/site/home/home.css">
+<link rel="stylesheet" href="/style.css?{{stamp}}">
+<link rel="preload" href="/site/Inter-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="/site/home/view.js">
+<link rel="modulepreload" href="/site/home/content.js">
+<link rel="modulepreload" href="/site/home/live.js">
+<link rel="modulepreload" href="/site/dom.js">
+<link rel="modulepreload" href="/site/speech.js">
+<script src="/site/home/first.js"></script>
+<script type="module" src="/site/home/home.js"></script>
+</head>
+<body>
+{{loader}}
+<noscript>This website needs JavaScript. It only runs its own files.</noscript>
+<script type="application/json" id="content">{{content}}</script>
+</body>
+</html>

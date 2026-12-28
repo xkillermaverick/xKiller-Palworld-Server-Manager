@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "name": "Frost",
+  "by": "xKiller",
+  "light": {
+    "window": "#E9F1F8",
+    "side": "#F6FAFD",
+    "panel": "#FFFFFF",
+    "text": "#14222E",
+    "accent": "#1F74B5"
+  },
+  "dark": {
+    "window": "#0C1620",
+    "side": "#121F2C",
+    "panel": "#172736",
+    "text": "#EAF4FC",
+    "soft": "#9FB6C9",
+    "accent": "#2E8BD0"
+  }
+}

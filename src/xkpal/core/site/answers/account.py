@@ -15,7 +15,9 @@ if TYPE_CHECKING:
 def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
     """Who is signed in, and what they may do."""
     objMember = objCaller.objMember
-    blnMissing = objHost.options.strTwoStep == "needed" and not objMember.two_step and not objCaller.linked
+    blnMissing = (
+        objHost.options.strTwoStep == "needed" and not objMember.two_step and not (objCaller.linked or objCaller.here)
+    )
     lstPlugins = [
         {
             "id": objPlugin.strId,
@@ -31,6 +33,7 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
         "name": objMember.strName,
         # Another manager has a key and no password, so there is nothing to change about its account.
         "linked": objCaller.linked,
+        "here": objCaller.here,
         "server": objHost.title,
         "role": objHost.role_name(objMember.strRole),
         "rights": sorted(objCaller.objPerson.setRights),
@@ -80,7 +83,7 @@ def change_password(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
         objHost.objShield.wrong(objCaller.objAddress, objMember.strName)
         raise SiteError("The current password is not right.")
     objHost.objPeople.change_password(objMember.strId, strOld, strNew, objCaller.objVisit.strMark)
-    objHost.note(objCaller, f"{objMember.strName} changed their password for the control site")
+    objHost.note(objCaller, f"{objMember.strName} changed their password for the control panel")
 
 
 def begin_two_step(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, str]:

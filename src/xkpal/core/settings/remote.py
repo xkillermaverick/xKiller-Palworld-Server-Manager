@@ -47,6 +47,8 @@ class SiteSettings:
     # Who can reach it: this computer ("here"), this network ("home") or anybody with the address ("everywhere").
     strReach: str = "home"
     blnSecure: bool = True
+    # The website for visitors. Without it, the address leads to the control panel.
+    blnWebsite: bool = True
     # A certificate of your own. Without one the app makes one, and the browser asks once.
     strCertificate: str = ""
     strCertificateKey: str = ""

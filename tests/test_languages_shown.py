@@ -1,4 +1,4 @@
-"""The languages where people see them: in the window while it is open, and what the control site hands out."""
+"""The languages where people see them: in the window while it is open, and what the control panel hands out."""
 
 from __future__ import annotations
 

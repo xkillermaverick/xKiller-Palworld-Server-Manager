@@ -36,7 +36,7 @@ _OWN_WORDS = {
     "secrets.json": ("This app's kept passwords", "Somebody tried to change them. If in doubt, set them again.", "server"),
     "linked.json": ("The list of linked managers", "It says which other computers this app trusts.", "servers"),
     "site/people.json": (
-        "The accounts of the control site",
+        "The accounts of the control panel",
         "Somebody may have given themselves an account or more rights. Look through the list.",
         "remote:own",
     ),
@@ -285,7 +285,7 @@ def own(objGlance: Glance) -> Iterator[Doubt]:
 
 
 def plugins(objGlance: Glance) -> Iterator[Doubt]:
-    """The plug-ins of the control site, one fingerprint for each folder."""
+    """The plug-ins of the control panel, one fingerprint for each folder."""
     objSeen, pthFolder = objGlance.objSeen, objGlance.objEngine.objPaths.pthRoot / "site" / "plug-ins"
     dicNow: dict[str, str] = {}
     for pthPlugin in sorted(pthFolder.iterdir()) if pthFolder.is_dir() else []:
@@ -300,7 +300,7 @@ def plugins(objGlance: Glance) -> Iterator[Doubt]:
         return
     for strName, strPrint in dicNow.items():
         if dicBefore.get(strName) != strPrint:
-            strWords = "People who sign in on the control site open its pages. If you did not do this, remove it."
+            strWords = "People who sign in on the control panel open its pages. If you did not do this, remove it."
             strTitle = f"The plug-in {strName} was changed outside this app"
             if strName not in dicBefore:
                 strTitle = f"The plug-in {strName} was not added by this app"

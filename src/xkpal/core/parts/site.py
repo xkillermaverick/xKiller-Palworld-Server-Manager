@@ -1,4 +1,4 @@
-"""Keeps the app's own control site open while it is wanted, and opens it again when something about it changed."""
+"""Keeps the app's own control panel open while it is wanted, and opens it again when something about it changed."""
 
 from __future__ import annotations
 
@@ -57,6 +57,8 @@ class Site(BaseRuntime):
         if dblNow - self._dblTidyAt > _TIDY:
             self._dblTidyAt = dblNow
             self.objEngine.background(self.objHost.tidy, "site-tidy")
+        if self.objServer is not None:
+            self.objServer.objHome.objValues.rest()
         if self.objServer is not None and not self.objServer.open and dblNow - self._dblAgainAt > 60:
             self._dblAgainAt = dblNow
             self.stop()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QLineEdit
@@ -20,9 +21,10 @@ CONNECT_HELP = "Needs an admin password and REST API on the server. Only at home
 class Connect(Form):
     """The address and password of the other computer."""
 
-    def __init__(self, frmWindow: Window) -> None:
-        """Shows the fields for a server on another computer."""
+    def __init__(self, frmWindow: Window, fncBefore: Callable[[], None] = lambda: None) -> None:
+        """Shows the fields for a server on another computer. `fncBefore` runs before the pages for it open."""
         super().__init__(frmWindow.objBridge)
+        self.fncBefore = fncBefore
         self.frmWindow, self.objEngine = frmWindow, frmWindow.objEngine
         objServer = self.objEngine.settings.objServer
         self.txtAddress = QLineEdit(objServer.strAddress)
@@ -52,6 +54,7 @@ class Connect(Form):
 
         def done(objInfo) -> None:
             """It works: opens the pages for this server."""
+            self.fncBefore()
             self.frmWindow.reload()
             self.frmWindow.say(f"Connected to {objInfo.strName or 'the server'}.", "good")
 

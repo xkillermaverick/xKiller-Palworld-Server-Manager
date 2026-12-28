@@ -135,18 +135,19 @@ export function sky(strMood, intPlayers, strLandscape) {
   );
   // The base on the near hill: its windows are lit while the server runs, with a lantern for each player.
   const strWall = blend(tint(1), "#000000", 0.22);
+  const elmBase = draw("g", { class: "base" });
   const top = (dblX) => height(dblX, GROUND + RISE * 0.35, RISE * 0.8, 5.1);
   for (const [intOffset, intSize] of [[0, 26], [38, 19], [68, 23]]) {
     const [dblX, dblWall] = [830 + intOffset, intSize * 0.72];
     const dblY = top(dblX + intSize / 2) + 3;
-    elmSky.append(draw("path", { d: `M${dblX} ${dblY}v${-dblWall}l${intSize / 2} ${-dblWall * 0.75}l${intSize / 2} ${dblWall * 0.75}v${dblWall}Z`, fill: strWall }));
-    for (const dblPane of [0.24, 0.58]) elmSky.append(draw("rect", { x: dblX + intSize * dblPane, y: dblY - dblWall * 0.72, width: 4.6, height: 4.6, rx: 0.8, fill: dicLook.lit ? "#FFD27A" : "#FFFFFF", "fill-opacity": dicLook.lit ? 1 : 0.1 }));
+    elmBase.append(draw("path", { d: `M${dblX} ${dblY}v${-dblWall}l${intSize / 2} ${-dblWall * 0.75}l${intSize / 2} ${dblWall * 0.75}v${dblWall}Z`, fill: strWall }));
+    for (const dblPane of [0.24, 0.58]) elmBase.append(draw("rect", { x: dblX + intSize * dblPane, y: dblY - dblWall * 0.72, width: 4.6, height: 4.6, rx: 0.8, fill: dicLook.lit ? "#FFD27A" : "#FFFFFF", "fill-opacity": dicLook.lit ? 1 : 0.1 }));
   }
   for (let intLamp = 0; dicLook.lit && intLamp < Math.min(intPlayers, 32); intLamp += 1) {
     const dblX = 814 - intLamp * 15;
     const dblY = top(dblX) - 9;
-    elmSky.append(draw("path", { d: `M${dblX} ${dblY}v12`, stroke: strWall, "stroke-width": 1.4 }), draw("circle", { cx: dblX, cy: dblY, r: 11, fill: "url(#lamp)" }), dot(dblX, dblY, 2.3, 2.3, "#FFE9B8"));
+    elmBase.append(draw("path", { d: `M${dblX} ${dblY}v12`, stroke: strWall, "stroke-width": 1.4 }), draw("circle", { cx: dblX, cy: dblY, r: 11, fill: "url(#lamp)" }), dot(dblX, dblY, 2.3, 2.3, "#FFE9B8"));
   }
-  elmSky.append(draw("rect", { width: WIDE, height: HIGH, fill: "url(#words)" }));
+  elmSky.append(elmBase, draw("rect", { width: WIDE, height: HIGH, fill: "url(#words)" }));
   return elmSky;
 }

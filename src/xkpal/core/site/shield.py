@@ -1,4 +1,4 @@
-"""Keeps attackers away from the control site.
+"""Keeps attackers away from the control panel.
 
 Every request passes here first. Programs that look for holes ask for pages this site never had, so the first such
 question blocks them. Wrong passwords block an address for longer and longer. Nobody at this computer is ever blocked.

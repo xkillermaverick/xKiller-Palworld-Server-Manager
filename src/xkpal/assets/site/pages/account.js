@@ -47,9 +47,9 @@ async function begin(objSite) {
 
 export async function show(elmPage, objSite) {
   const dicMe = objSite.me;
-  if (dicMe.linked) {
-    // Another manager opened the site for its user. It has a key instead of a password, so there is nothing to change.
-    elmPage.append(make("h1", { translate: "no" }, dicMe.name), card("Opened from another manager", "", line(dicMe.role, "Its rights are set in the app.")));
+  if (dicMe.linked || dicMe.here) {
+    // The app here or another manager opened the site. It has a key instead of a password, so there is nothing to change.
+    elmPage.append(make("h1", dicMe.linked ? { translate: "no" } : {}, dicMe.name), card(dicMe.here ? "Opened from the app" : "Opened from another manager", "", line(dicMe.role, dicMe.here ? "No password is needed here." : "Its rights are set in the app.")));
     return;
   }
   const elmVisits = make("div", {});

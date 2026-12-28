@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "name": "Lagoon",
+  "by": "xKiller",
+  "light": {
+    "window": "#E7F3F1",
+    "side": "#F5FBFA",
+    "panel": "#FFFFFF",
+    "text": "#0F2A29",
+    "accent": "#0B7A75"
+  },
+  "dark": {
+    "window": "#081716",
+    "side": "#0D201F",
+    "panel": "#122B29",
+    "text": "#E6F7F4",
+    "soft": "#9CBDB8",
+    "accent": "#12908A"
+  }
+}

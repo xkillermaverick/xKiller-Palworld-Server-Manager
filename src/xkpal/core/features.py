@@ -194,8 +194,8 @@ FEATURES: tuple[Feature, ...] = (
     ),
     Feature(
         "site",
-        "Control site",
-        "Your own website to control the server from any browser.",
+        "Your website",
+        "A website for your players, with a control panel for you.",
         "site",
     ),
     Feature(

@@ -1,6 +1,6 @@
 """Who may do what: the rights there are, and the roles that give them.
 
-The Discord and Telegram bots, the game chat, the control site and linked managers all use the same lists, so one
+The Discord and Telegram bots, the game chat, the control panel and linked managers all use the same lists, so one
 change counts everywhere.
 """
 
@@ -37,6 +37,7 @@ RIGHTS: tuple[Right, ...] = (
     Right("files_add", "Upload files", "Files"),
     Right("files_remove", "Delete files", "Files"),
     Right("events", "View events", "App"),
+    Right("design", "Edit website", "App"),
     Right("people", "Manage people", "App"),
 )
 ALL = tuple(objRight.strId for objRight in RIGHTS)

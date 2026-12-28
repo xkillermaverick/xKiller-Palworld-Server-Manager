@@ -211,7 +211,7 @@ def test_accounts_and_plugins_of_the_site(home: Bench) -> None:
     (pthSite / "plug-ins" / "map").mkdir(parents=True)
     (pthSite / "plug-ins" / "map" / "page.html").write_text("hello", encoding="utf-8")
     assert look(home) == [
-        "The accounts of the control site were changed outside this app",
+        "The accounts of the control panel were changed outside this app",
         "The plug-in map was not added by this app",
     ]
     (pthSite / "plug-ins" / "map" / "page.html").write_text("other", encoding="utf-8")

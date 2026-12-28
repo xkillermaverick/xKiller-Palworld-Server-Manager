@@ -142,7 +142,7 @@ class Watching(Pane):
         )
         pnlInside.switch(
             "Sign-ins from new places",
-            "On the control site, with a new browser and network.",
+            "On the control panel, with a new browser and network.",
             objChoice,
             "blnPlaces",
         )

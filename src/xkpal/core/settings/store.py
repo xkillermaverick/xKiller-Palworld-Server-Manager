@@ -145,6 +145,9 @@ class SettingsStore:
             self.blnRecovered = True
         objSettings = from_dict(AppSettings, varRaw)
         objSettings.intVersion = SETTINGS_VERSION
+        # Before 2.9.0 the address led to the control panel. Whoever used it that way finds it as it was.
+        if objSettings.dicFeatures.get("site") and "blnWebsite" not in varRaw.get("objSite", {}):
+            objSettings.objSite.blnWebsite = False
         return objSettings
 
     def save(self) -> None:
