@@ -148,6 +148,11 @@ class AppPaths:
         return self.pthRoot / "players.json"
 
     @property
+    def busy_hours(self) -> Path:
+        """How many players there usually are at each hour of the week."""
+        return self.pthRoot / "busy-hours.json"
+
+    @property
     def linked_players(self) -> Path:
         """Players with more than one account. Only there when somebody is linked."""
         return self.pthRoot / "linked-players.json"

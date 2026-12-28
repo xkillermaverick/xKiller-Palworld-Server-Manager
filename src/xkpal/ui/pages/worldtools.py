@@ -6,7 +6,6 @@ import importlib
 from collections.abc import Callable
 from typing import TYPE_CHECKING, NamedTuple
 
-from ...core.language import shown
 from ..widgets import Door, Group, Page, button
 
 if TYPE_CHECKING:
@@ -156,7 +155,7 @@ class WorldTools(Page):
         wgtTool: Tool = typTool(self.frmWindow)
         self.wgtTool = wgtTool
         self.layBody.insertWidget(self.layBody.count() - 1, wgtTool)
-        self.lblTitle.setText(shown(objJob.strTitle))
+        self.set_title(objJob.strTitle)
         self.set_text(objJob.strText)
         self.btnBack.show()
         self.verticalScrollBar().setValue(0)
@@ -170,7 +169,7 @@ class WorldTools(Page):
             self.wgtTool = None
         for wgtGroup in self.lstGroups:
             wgtGroup.show()
-        self.lblTitle.setText(shown(TITLE))
+        self.set_title()
         self.set_text(TEXT)
         self.btnBack.hide()
 

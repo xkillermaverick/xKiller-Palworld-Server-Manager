@@ -9,14 +9,14 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QConicalGradient, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QAbstractButton, QButtonGroup, QWidget
 
-from ..core import colors
-from ..core.colors import DARK, LIGHT, THEME, Palette
-from ..core.language import shown
-from . import sky, theme
-from .flow import Flow
+from ...core import colors
+from ...core.colors import DARK, LIGHT, THEME, Palette
+from ...core.language import shown
+from .. import scenery, theme
+from ..flow import Flow
 
 if TYPE_CHECKING:
-    from ..core.themefile import ThemeFile
+    from ...core.themefile import ThemeFile
 
 Paint = Callable[[QPainter, QRectF, str], None]
 OWN = "own"
@@ -172,7 +172,7 @@ class Swatches(Choices):
 
 def paint_scene(pntCanvas: QPainter, recBox: QRectF, strKey: str) -> None:
     """A landscape in the evening, drawn large and shown small."""
-    pixScene = sky.picture("evening", 420, 200, 4, 1.0, strKey)
+    pixScene = scenery.picture("evening", 420, 200, 4, 1.0, strKey, theme.objCurrent.accent)
     recPart = QRectF(420 - 200 * recBox.width() / recBox.height(), 0, 200 * recBox.width() / recBox.height(), 200)
     pntCanvas.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
     pntCanvas.drawPixmap(recBox, pixScene, recPart)

@@ -12,6 +12,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QPaintEvent,
+    QResizeEvent,
 )
 from PySide6.QtWidgets import (
     QFrame,
@@ -26,7 +27,7 @@ from PySide6.QtWidgets import (
 
 from ...core.language import shown
 from .. import theme
-from .basics import button, label, paint_card
+from .basics import GAP, button, label, paint_card
 from .lines import Line
 from .navigation import Tabs
 
@@ -47,7 +48,7 @@ class Page(QScrollArea):
         wgtHolder = QWidget()
         wgtHolder.setObjectName("content")
         layOuter = QHBoxLayout(wgtHolder)
-        layOuter.setContentsMargins(10, 18, 10, 24)
+        layOuter.setContentsMargins(0, 8, GAP, 24)
         wgtColumn = QWidget()
         wgtColumn.setMaximumWidth(self.WIDTH)
         QScroller.grabGesture(self.viewport(), QScroller.ScrollerGestureType.TouchGesture)
@@ -55,20 +56,79 @@ class Page(QScrollArea):
         layOuter.addStretch(1)
         self.layBody = QVBoxLayout(wgtColumn)
         self.layBody.setContentsMargins(0, 0, 0, 0)
-        self.layBody.setSpacing(26)
+        self.layBody.setSpacing(24)
         self.layTop = QHBoxLayout()
         self.layTop.setSpacing(10)
         self.lblTitle = label(strTitle, "title", blnWrap=False)
-        self.layTop.addWidget(self.lblTitle, 1)
+        self.layTop.addWidget(self.lblTitle)
+        self.layTop.addStretch(1)
+        self._strHome = strTitle
+        self._wgtHub: Tabs | None = None
         self.lblText = label("", "soft")
         self.set_text(strText)
         if strTitle:
-            layWords = QVBoxLayout()
-            layWords.setSpacing(3)
-            layWords.addLayout(self.layTop)
-            layWords.addWidget(self.lblText)
-            self.layBody.addLayout(layWords)
+            self._layWords = QVBoxLayout()
+            self._layWords.setSpacing(4)
+            self._layWords.addLayout(self.layTop)
+            self._layWords.addWidget(self.lblText)
+            self.layBody.addLayout(self._layWords)
         self.setWidget(wgtHolder)
+        self._layOuter = layOuter
+        # The content keeps its place when the scroll bar comes, so everything on the page lines up with what is above it.
+        self.verticalScrollBar().rangeChanged.connect(self._make_room)
+
+    def _make_room(self, _intFrom: int, intTo: int) -> None:
+        """Takes the width of the scroll bar from the empty edge beside it."""
+        intBar = self.verticalScrollBar().sizeHint().width() if intTo > 0 else 0
+        objRoom = self._layOuter.contentsMargins()
+        if objRoom.right() != max(0, GAP - intBar):
+            objRoom.setRight(max(0, GAP - intBar))
+            self._layOuter.setContentsMargins(objRoom)
+
+    def join(self, strHub: str, lstTabs: Sequence[str], intOpen: int, fncOpen: Callable[[int], None]) -> None:
+        """Shows it as one of several pages under a common name. The tabs beside the name open the others."""
+        self._strHome = strHub
+        self.lblTitle.setText(shown(strHub))
+        self._wgtHub = Tabs(lstTabs)
+        self._wgtHub.pick(intOpen)
+        self._wgtHub.sigChosen.connect(fncOpen)
+        self._wgtHub.setAccessibleName(shown(strHub))
+        self.layTop.insertWidget(1, self._wgtHub)
+        self._fit_hub()
+
+    def name(self, strName: str) -> None:
+        """Gives the page the name that the user chose for it."""
+        self._strHome = strName
+        self.lblTitle.setText(shown(strName))
+
+    def set_title(self, strTitle: str = "") -> None:
+        """Changes the title while something else is open on the page. Without a name it gets its own one back."""
+        self.lblTitle.setText(shown(strTitle or self._strHome))
+        if self._wgtHub is not None:
+            self._wgtHub.setVisible(not strTitle)
+
+    def _fit_hub(self) -> None:
+        """Puts the tabs beside the title, or below it when there is no room for both."""
+        if self._wgtHub is None:
+            return
+        intNeeded = sum(
+            varItem.sizeHint().width() + 10
+            for intIndex in range(self.layTop.count())
+            if (varItem := self.layTop.itemAt(intIndex)).widget() not in (None, self._wgtHub)
+        )
+        blnBeside = intNeeded + self._wgtHub.sizeHint().width() <= self.viewport().width() - GAP
+        if blnBeside != (self.layTop.indexOf(self._wgtHub) >= 0):
+            if blnBeside:
+                self._layWords.removeWidget(self._wgtHub)
+                self.layTop.insertWidget(1, self._wgtHub)
+            else:
+                self.layTop.removeWidget(self._wgtHub)
+                self._layWords.insertWidget(1, self._wgtHub)
+
+    def resizeEvent(self, evtQt: QResizeEvent) -> None:
+        """Fits the tabs again after a change of size."""
+        super().resizeEvent(evtQt)
+        self._fit_hub()
 
     def set_text(self, strText: str) -> None:
         """Changes the sentence under the title."""
@@ -182,7 +242,6 @@ class SaveBar(QWidget):
     """Stays at the bottom of a page while it has changes that are not saved."""
 
     HEIGHT = 54
-    GAP = 10
 
     def __init__(self, frmPage: Page, fncSave: Callable[[], object], fncDiscard: Callable[[], object]) -> None:
         """Prepares the bar that floats at the bottom while there are unsaved changes."""
@@ -202,18 +261,18 @@ class SaveBar(QWidget):
         """Shows the bar with these words, or hides it when there are none."""
         self.lblWords.setText(shown(strText))
         self.setVisible(bool(strText))
-        self._frmPage.setViewportMargins(0, 0, 0, self.HEIGHT + self.GAP * 2 if strText else 0)
+        self._frmPage.setViewportMargins(0, 0, 0, self.HEIGHT + GAP * 2 if strText else 0)
         self._fit()
 
     def _fit(self) -> None:
         """Puts the bar at the bottom of the page."""
-        intWide = min(self._frmPage.width() - 20, self._frmPage.WIDTH)
-        self.setGeometry(10, self._frmPage.height() - self.HEIGHT - self.GAP, intWide, self.HEIGHT)
+        intWide = min(self._frmPage.width() - GAP, self._frmPage.WIDTH)
+        self.setGeometry(0, self._frmPage.height() - self.HEIGHT - GAP, intWide, self.HEIGHT)
         self.raise_()
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
         """Paints the bar."""
-        paint_card(self, self.HEIGHT / 2, "raised" if theme.objCurrent.dark else "panel")
+        paint_card(self, None, "raised" if theme.objCurrent.dark else "panel")
 
     def eventFilter(self, objWatched: QObject, evtQt: QEvent) -> bool:
         """Moves the bar along when the page changes size."""

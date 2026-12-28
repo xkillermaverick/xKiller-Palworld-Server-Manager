@@ -26,7 +26,7 @@ from ..core.language import shown
 from ..core.modstore.goods import Found
 from ..core.modstore.judge import Fit
 from . import theme
-from .widgets import ROUND, paint_card
+from .widgets import corner, paint_card
 
 logApp = logging.getLogger(__name__)
 
@@ -226,11 +226,11 @@ class ModCard(QAbstractButton):
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
         """Paints the card with everything on it."""
-        pntCanvas = paint_card(self, ROUND, "raised" if self.underMouse() or self.isDown() else "panel")
+        pntCanvas = paint_card(self, None, "raised" if self.underMouse() or self.isDown() else "panel")
         recCard = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         dblPicture = recCard.width() * 9 / 16
         shpCard = QPainterPath()
-        shpCard.addRoundedRect(recCard, ROUND - 1, ROUND - 1)
+        shpCard.addRoundedRect(recCard, corner() - 1, corner() - 1)
         pntCanvas.save()
         pntCanvas.setClipPath(shpCard)
         paint_picture(pntCanvas, QRectF(recCard.x(), recCard.y(), recCard.width(), dblPicture), self._imgPicture)
@@ -251,7 +251,7 @@ class ModCard(QAbstractButton):
         if self.hasFocus():
             pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
             pntCanvas.setPen(QPen(theme.color("ink"), 2))
-            pntCanvas.drawRoundedRect(recCard, ROUND - 1, ROUND - 1)
+            pntCanvas.drawRoundedRect(recCard, corner() - 1, corner() - 1)
 
 
 class CardGrid(QWidget):
@@ -338,6 +338,6 @@ class Picture(QWidget):
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
         shpBox = QPainterPath()
-        shpBox.addRoundedRect(QRectF(self.rect()), ROUND, ROUND)
+        shpBox.addRoundedRect(QRectF(self.rect()), corner(), corner())
         pntCanvas.setClipPath(shpBox)
         paint_picture(pntCanvas, QRectF(self.rect()), self._imgPicture)

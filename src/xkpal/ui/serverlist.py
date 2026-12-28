@@ -15,7 +15,7 @@ from ..core.language import shown
 from ..core.linked.code import LinkError
 from ..core.linked.line import Reach
 from ..core.linked.turns import Job, Step, Turn
-from . import sky
+from . import scenery
 from .forms import Choice
 from .widgets import EDGE, Ask, Switch, button, label, row, set_role
 
@@ -44,7 +44,7 @@ def sky_of(objServer: Server) -> str:
         case Reach.HERE:
             strState = str(objServer.dicState.get("state", ""))
             enmState = State(strState) if strState in State else State.AWAY
-            return sky.mood(enmState, bool(objServer.dicState.get("asleep")))
+            return scenery.mood(enmState, bool(objServer.dicState.get("asleep")))
         case Reach.CLOSED:
             return "asleep"
         case Reach.LOOKING:
@@ -79,11 +79,10 @@ def words_of(objServer: Server) -> tuple[str, str]:
 class View(QWidget):
     """A small picture of the server's landscape. Its sky says how the server is doing, and so do the words beside it."""
 
-    def __init__(self, strLandscape: str, strOwn: str) -> None:
+    def __init__(self, strLandscape: str) -> None:
         """Starts under the first light of the day."""
         super().__init__()
-        self._strLandscape, self._strOwn = strLandscape, strOwn
-        self._strMood = "dawn"
+        self._strLandscape, self._strMood = strLandscape, "dawn"
         self.setFixedSize(92, 56)
 
     def show_mood(self, strMood: str) -> None:
@@ -99,8 +98,8 @@ class View(QWidget):
         shpFrame = QPainterPath()
         shpFrame.addRoundedRect(QRectF(self.rect()), 9, 9)
         pntCanvas.setClipPath(shpFrame)
-        pixView = sky.picture(
-            self._strMood, self.width(), self.height(), 0, self.devicePixelRatioF(), self._strLandscape, self._strOwn
+        pixView = scenery.picture(
+            self._strMood, self.width(), self.height(), 0, self.devicePixelRatioF(), self._strLandscape
         )
         pntCanvas.drawPixmap(0, 0, pixView)
 
@@ -136,7 +135,7 @@ class ServerLine(QWidget):
     def __init__(
         self,
         objServer: Server,
-        tupLook: tuple[str, str],
+        strScene: str,
         fncPicked: Callable[[str, bool], object],
         fncOpen: Callable[[str], object],
         fncMore: Callable[[str, QWidget], object],
@@ -146,7 +145,7 @@ class ServerLine(QWidget):
         self.strId = objServer.strId
         self.chkPicked = QCheckBox()
         self.chkPicked.toggled.connect(lambda blnOn: fncPicked(self.strId, blnOn))
-        self.wgtView = View(*tupLook)
+        self.wgtView = View(strScene)
         self.lblName = label("", "name")
         self.lblState = label("", "soft")
         self.lblWhere = label("", "soft")

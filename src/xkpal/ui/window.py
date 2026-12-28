@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import contextlib
 
-from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtCore import QRectF, QSettings, Qt, QTimer
 from PySide6.QtGui import (
     QCloseEvent,
     QGuiApplication,
     QHideEvent,
-    QKeySequence,
-    QShortcut,
+    QPainter,
+    QPaintEvent,
+    QResizeEvent,
     QShowEvent,
 )
 from PySide6.QtWidgets import (
@@ -23,18 +24,45 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME
-from ..core import account, desktop, themefile
+from ..core import account, arrangement, desktop
 from ..core.engine import Engine, Snapshot
 from ..core.events import Event, Level
 from ..core.language import shown
-from ..core.layout import WINDOWS
-from . import logo, pages, search, theme
+from . import logo, pages, theme
 from .bridge import Bridge
 from .languages import speak
 from .pointer import Watcher
-from .topbar import Crest, Side, TopBar
+from .scenery import Stage
+from .sidebar import Sidebar
+from .topbar import TopBar
 from .tray import Tray
-from .widgets import Ask, Banner, Nav, Page, Search, set_role
+from .widgets import GAP, Ask, Banner, Page, set_role
+
+# A window narrower than this has no room for the names of the pages.
+SMALL = 1000
+
+
+class Ground(QWidget):
+    """What everything in the window lies on. It shows the background when that is behind the whole window."""
+
+    def __init__(self, objStage: Stage) -> None:
+        """Paints again whenever the background moved on."""
+        super().__init__()
+        self._objStage = objStage
+        objStage.sigFrame.connect(self._new_frame)
+
+    def _new_frame(self) -> None:
+        """The background moved on."""
+        if theme.objSkin.whole and self.isVisible():
+            self.update()
+
+    def paintEvent(self, evtQt: QPaintEvent) -> None:
+        """Paints the background, or the plain color of the window."""
+        pntCanvas = QPainter(self)
+        if theme.objSkin.whole:
+            self._objStage.paint_whole(pntCanvas, QRectF(self.rect()), theme.objCurrent)
+        else:
+            pntCanvas.fillRect(evtQt.rect(), theme.color("window"))
 
 
 class Window(QMainWindow):
@@ -55,7 +83,11 @@ class Window(QMainWindow):
         self.blnUpdating = False
         strProfile = objEngine.objPaths.strProfile
         self.setWindowTitle(f"{APP_NAME}: {strProfile}" if strProfile else APP_NAME)
-        self.setMinimumSize(900, 620)
+        self.setMinimumSize(720, 520)
+        self.objStage = Stage(self)
+        self.objStage.sigTrouble.connect(self.say)
+        # The page that was open last behind each entry at the side.
+        self._dicLast: dict[str, str] = {}
 
         self._build()
         self.objBridge.sigSnapshot.connect(self._new_snapshot)
@@ -65,39 +97,25 @@ class Window(QMainWindow):
         self.objBridge.sigLogo.connect(self.use_logo)
         self.wgtTray = Tray(self)
         self._place()
-        self.tblNav.select("dashboard")
+        self.open("dashboard")
 
     def _build(self) -> None:
         """Puts everything in its place that stays while the pages change."""
-        wgtHolder = QWidget()
+        wgtHolder = Ground(self.objStage)
         layAcross = QHBoxLayout(wgtHolder)
-        layAcross.setContentsMargins(10, 10, 0, 0)
-        layAcross.setSpacing(0)
-        self.wgtSide = wgtSide = Side()
-        layDown = QVBoxLayout(wgtSide)
-        layDown.setContentsMargins(10, 6, 10, 10)
-        layDown.setSpacing(6)
-        layDown.addWidget(Crest())
-        self.txtFind = Search("Search")
-        self.txtFind.setObjectName("find")
-        self.txtFind.setToolTip(shown("Finds pages, features and world settings"))
-        self.txtFind.textChanged.connect(lambda _: self.fill_nav())
-        self.txtFind.returnPressed.connect(self._open_first)
-        # It belongs to what is built here, so there is never a second one with the same keys.
-        QShortcut(QKeySequence.StandardKey.Find, wgtHolder, self.txtFind.setFocus)
-        layDown.addWidget(self.txtFind)
-        self.tblNav = Nav()
-        layDown.addWidget(self.tblNav, 1)
+        layAcross.setContentsMargins(GAP, GAP, 0, 0)
+        layAcross.setSpacing(GAP)
+        self.wgtSide = Sidebar(self)
         layLeft = QVBoxLayout()
-        layLeft.setContentsMargins(0, 0, 0, 10)
-        layLeft.addWidget(wgtSide)
+        layLeft.setContentsMargins(0, 0, 0, GAP)
+        layLeft.addWidget(self.wgtSide)
         layAcross.addLayout(layLeft)
         layMain = QVBoxLayout()
         layMain.setSpacing(0)
         self.wgtTop = TopBar(self)
         layAbove = QVBoxLayout()
-        layAbove.setContentsMargins(10, 0, 10, 0)
-        layAbove.setSpacing(8)
+        layAbove.setContentsMargins(0, 0, GAP, 4)
+        layAbove.setSpacing(GAP)
         layAbove.addWidget(self.wgtTop)
         # Words from the website's owner, and a license that soon needs the website.
         self.wgtStanding = Banner()
@@ -108,14 +126,13 @@ class Window(QMainWindow):
         layMain.addWidget(self.wgtStack, 1)
         self.wgtNotice = Notice()
         layBelow = QVBoxLayout()
-        layBelow.setContentsMargins(10, 0, 10, 10)
+        layBelow.setContentsMargins(0, 0, GAP, GAP)
         layBelow.addWidget(self.wgtNotice)
         layMain.addLayout(layBelow)
         layAcross.addLayout(layMain, 1)
         self.setCentralWidget(wgtHolder)
-
-        self.fill_nav()
-        self.tblNav.sigChosen.connect(self.open)
+        self.wgtSide.tblNav.sigChosen.connect(self._chosen)
+        self.objStage.wear(theme.objSkin, theme.objCurrent.accent)
 
     def use_language(self) -> None:
         """Shows the window in the chosen language. A page with changes that are not saved yet stays as it is."""
@@ -131,45 +148,32 @@ class Window(QMainWindow):
         self.wgtTray.write()
         self.wgtTray.show_snapshot(self.objLatest)
         self.wgtTop.show_snapshot(self.objLatest, self.server_name())
-        self.tblNav.select(self.strCurrent)
+        self.wgtSide.set_small(self.width() < SMALL)
         self.open(self.strCurrent)
 
     # Pages
 
     def fill_nav(self) -> None:
-        """Fills the list at the side, or shows what the search found."""
-        blnDistant = self.objEngine.distant
-        # Wine runs the server for Windows on other systems too, and a container the one for Linux on Windows.
-        objLayout = self.objEngine.objLayout
-        blnWindows = objLayout.blnWindows if objLayout is not None else WINDOWS
-        lstShown = [
-            objEntry
-            for objEntry in pages.PAGES
-            if objEntry is None or not ((objEntry.blnHere and blnDistant) or (objEntry.blnWindows and not blnWindows))
-        ]
-        lstListed = [
-            objEntry and (objEntry.strId, objEntry.strTitle, objEntry.strIcon, objEntry.strShade) for objEntry in lstShown
-        ]
-        strWords = self.txtFind.text().lower().split()
-        if strWords:
-            objGuard = self.objEngine.objGuard
-            lstListed = search.find(
-                strWords,
-                [objEntry for objEntry in lstShown if objEntry],
-                blnWorld=not blnDistant,
-                blnGuard=objGuard is not None and objGuard.installed,
-            )
-        self.tblNav.blockSignals(True)
-        if not strWords:
-            # The names are longer in some languages. A little more room is better than names that are cut off.
-            self.wgtSide.setFixedWidth(min(max(226, self.tblNav.room(lstListed) + 32), 256))
-        self.tblNav.fill(lstListed, "" if strWords else self.strCurrent)
-        self.tblNav.blockSignals(False)
+        """Fills the list at the side again, for example because there are other pages now."""
+        self.wgtSide.fill()
 
-    def _open_first(self) -> None:
-        """Opens the first thing the search found."""
-        if self.tblNav.count() and (strTarget := self.tblNav.item(0).data(Qt.ItemDataRole.UserRole)):
-            self.open(strTarget)
+    def arranged(self) -> None:
+        """The order, the names or what is left out changed: shows it and keeps it."""
+        self.objBridge.save_soon()
+        self.fill_nav()
+        self.forget_pages("appearance")
+        self.open(self.strCurrent)
+
+    def _chosen(self, strTarget: str) -> None:
+        """An entry at the side was chosen, or something the search found."""
+        if strTarget in pages.HUBS and not self.wgtSide.txtFind.text():
+            strTarget = self._dicLast.get(strTarget, "") or self._behind(strTarget)[0].strId
+        self.open(strTarget)
+        self.wgtSide.chosen()
+
+    def _behind(self, strHub: str) -> list[pages.Entry]:
+        """The pages behind an entry. The first steps stand in for a dashboard without a server."""
+        return self.wgtSide.behind(strHub)
 
     @property
     def needs_setup(self) -> bool:
@@ -183,11 +187,13 @@ class Window(QMainWindow):
         """Open a page. A search result also says which setting to show there, after a colon."""
         if strTarget == "setup":
             strTarget = "dashboard"  # The first steps are not a page of their own. They stand in for the dashboard.
+        if strTarget == "settings":
+            strTarget = self._dicLast.get(strTarget, "server")
         strPageId, _, strDetail = strTarget.partition(":")
         self.strCurrent = strPageId
-        self.tblNav.blockSignals(True)
-        self.tblNav.select(strTarget)
-        self.tblNav.blockSignals(False)
+        strHub = pages.hub(strPageId)
+        self._dicLast[strHub] = strPageId
+        self.wgtSide.select(strTarget)
         self.wgtTop.spread(strPageId == "dashboard")
         strActual = "setup" if strPageId == "dashboard" and self.needs_setup else strPageId
         if strPageId == "server" and self.objEngine.distant:
@@ -196,13 +202,42 @@ class Window(QMainWindow):
         frmPage = self._dicPages.get(strActual)
         if frmPage is None:
             frmPage = self._dicPages[strActual] = pages.build(strActual, self)
+            self._join(frmPage, strHub, strPageId)
             self.wgtStack.addWidget(frmPage)
         self.wgtStack.setCurrentWidget(frmPage)
         if self.isVisible():
             frmPage.shown()
             frmPage.refresh()
+        self._watch_stage()
         if strDetail:
             frmPage.show_detail(strDetail)
+
+    def _join(self, frmPage: Page, strHub: str, strPageId: str) -> None:
+        """Gives a page the tabs to the others behind the same entry, and the name the user gave that entry."""
+        objInterface = self.objEngine.settings.objInterface
+        if strHub not in pages.HUBS or strPageId == "dashboard":
+            return
+        lstBehind = self._behind(strHub)
+        lstIds = [objEntry.strId for objEntry in lstBehind]
+        if len(lstBehind) > 1 and strPageId in lstIds:
+            frmPage.join(
+                arrangement.name(objInterface, strHub),
+                [objEntry.strTab for objEntry in lstBehind],
+                lstIds.index(strPageId),
+                lambda intTab: self.open(lstIds[intTab]),
+            )
+        elif objInterface.dicPageNames.get(strHub):
+            frmPage.name(arrangement.name(objInterface, strHub))
+
+    def _watch_stage(self) -> None:
+        """The landscape only moves while it can be seen."""
+        self.objStage.see(self.isVisible() and (self.strCurrent == "dashboard" or theme.objSkin.whole))
+
+    def resizeEvent(self, evtQt: QResizeEvent) -> None:
+        """A small window shows only the icons of the list at the side."""
+        super().resizeEvent(evtQt)
+        self.wgtSide.set_small(self.width() < SMALL)
+        self.wgtTop.fit_again()
 
     @property
     def page(self) -> Page | None:
@@ -332,11 +367,13 @@ class Window(QMainWindow):
         if self.page is not None:
             self.page.shown()
             self.page.refresh()
+        self._watch_stage()
 
     def hideEvent(self, evtQt: QHideEvent) -> None:
         """The window is hidden: the page can rest."""
         super().hideEvent(evtQt)
         self._leave()
+        self.objStage.see(False)
 
     def closeEvent(self, evtQt: QCloseEvent) -> None:
         """The close button hides the window or closes the app, as the user chose."""
@@ -388,6 +425,7 @@ class Window(QMainWindow):
             "place", self.saveGeometry()
         )
         self.wgtTray.hide()
+        self.objStage.end()
         self.objBridge.close()
 
     def _place(self) -> None:
@@ -405,10 +443,12 @@ class Window(QMainWindow):
 
     def use_theme(self) -> None:
         """Gives every part of the window the chosen look."""
-        objChosen = self.objEngine.settings.objInterface
-        blnLarge = self.blnFingers if objChosen.strTouch == "auto" else objChosen.strTouch == "on"
-        objFile = themefile.find(objChosen.strThemeFile, self.objEngine.objPaths.themes)
-        theme.apply(QApplication.instance(), objChosen.strTheme, objChosen.strAccent, blnLarge, objFile)
+        objInterface = self.objEngine.settings.objInterface
+        theme.wear(QApplication.instance(), objInterface, self.objEngine.objPaths.themes, self.blnFingers)
+        self.objStage.wear(theme.objSkin, theme.objCurrent.accent)
+        self._watch_stage()
+        self.wgtSide.fill()
+        self.wgtTop.fit_again()
         for wgtItem in self.findChildren(QWidget):
             wgtItem.updateGeometry()
             wgtItem.update()

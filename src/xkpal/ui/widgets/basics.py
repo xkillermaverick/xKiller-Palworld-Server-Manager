@@ -32,8 +32,8 @@ from ..flow import Flow
 Index = QModelIndex | QPersistentModelIndex
 # Room around each row of a panel: left, top, right, bottom.
 EDGE = (16, 10, 16, 10)
-# How round a card is.
-ROUND = 12.0
+# The room between two things that stand beside or above each other, and between them and the edge of the window.
+GAP = 12
 
 
 def label(strText: str = "", strRole: str = "", *, blnWrap: bool = True) -> QLabel:
@@ -86,13 +86,20 @@ def row(*varItems: QWidget | int, intSpacing: int = 8) -> QLayout:
     return layMain
 
 
-def paint_card(wgtContent: QWidget, dblCorner: float = ROUND, strShade: str = "panel") -> QPainter:
+def corner(intHigh: int = 0) -> float:
+    """How round a card is in the look of now. A flat one is never rounder than half of its height."""
+    return float(min(theme.objSkin.intCards, intHigh / 2 if intHigh else 99))
+
+
+def paint_card(wgtContent: QWidget, dblCorner: float | None = None, strShade: str = "panel") -> QPainter:
     """The rounded card that everything sits on. The painter is given back for what goes on top."""
     pntCanvas = QPainter(wgtContent)
     pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
     pntCanvas.setPen(QPen(theme.color("hair"), 1))
-    pntCanvas.setBrush(theme.color(strShade))
-    pntCanvas.drawRoundedRect(QRectF(wgtContent.rect()).adjusted(0.5, 0.5, -0.5, -0.5), dblCorner, dblCorner)
+    intSee = theme.objSkin.intSeeSide if strShade == "side" else theme.objSkin.intSeeCards
+    pntCanvas.setBrush(theme.see(strShade, intSee))
+    dblRound = corner(wgtContent.height()) if dblCorner is None else dblCorner
+    pntCanvas.drawRoundedRect(QRectF(wgtContent.rect()).adjusted(0.5, 0.5, -0.5, -0.5), dblRound, dblRound)
     return pntCanvas
 
 

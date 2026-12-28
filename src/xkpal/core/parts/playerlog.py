@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
-from .. import text
+from .. import busyhours, text
 from ..engine import Engine, Link
 from ..events import Kind
 from ..features import BaseRuntime
@@ -39,6 +39,7 @@ class PlayerLog(BaseRuntime):
         super().__init__(objEngine)
         self.dicVisitors: dict[str, Visitor] = {}
         self.dicOnline: dict[str, float] = {}
+        self.objHours = busyhours.BusyHours()
         self._blnFirstLook = True
         self._dblSavedAt = time.time()
         self._blnChanged = False
@@ -52,11 +53,13 @@ class PlayerLog(BaseRuntime):
                 self.dicVisitors[objVisitor.strUserId] = objVisitor
             except TypeError:
                 continue
+        self.objHours = busyhours.read(self.objEngine.objPaths.busy_hours)
         self.objEngine.watch_players("history", True)
 
     def stop(self) -> None:
         """Writes the list and lets go of the player list."""
         self.objEngine.watch_players("history", False)
+        self._blnChanged = self._blnChanged or bool(self.objHours.dblLast)
         self._save()
 
     def tick(self, dblNow: float) -> None:
@@ -86,7 +89,10 @@ class PlayerLog(BaseRuntime):
         for strUserId in [strKnown for strKnown in self.dicOnline if strKnown not in dicPresent]:
             self._left(strUserId, dblNow)
         self._blnFirstLook = False
-        if self._blnChanged and dblNow - self._dblSavedAt > SAVE_EVERY:
+        self.objHours.note(dblNow, len(dicPresent))
+        if dblNow - self._dblSavedAt > SAVE_EVERY:
+            # The hours count also while nobody is here.
+            self._blnChanged = True
             self._save()
 
     def _joined(self, objPlayer: Player, dblNow: float) -> None:
@@ -131,6 +137,7 @@ class PlayerLog(BaseRuntime):
         self.dicVisitors = {objItem.strUserId: objItem for objItem in lstNewest} | {
             strKey: self.dicVisitors[strKey] for strKey in self.dicOnline if strKey in self.dicVisitors
         }
+        self.objHours.save(self.objEngine.objPaths.busy_hours)
         write_json(self.objEngine.objPaths.players, [to_row(objItem) for objItem in lstNewest])
         self._blnChanged = False
         self._dblSavedAt = time.time()

@@ -121,7 +121,7 @@ class Card(Section):
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
         """Paints the card."""
-        paint_card(self, 16)
+        paint_card(self)
 
 
 class Group(Section):
@@ -184,7 +184,7 @@ class Banner(QWidget):
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
         """Paints the card behind the message."""
-        paint_card(self, 14)
+        paint_card(self)
 
 
 class Empty(QWidget):

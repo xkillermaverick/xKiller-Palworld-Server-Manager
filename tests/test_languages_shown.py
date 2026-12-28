@@ -61,7 +61,7 @@ def test_the_window_changes_while_it_is_open(window: Any) -> None:
         assert language.current() == strCode
         assert language.shown("App settings") in lstNow
         assert "App settings" not in lstNow
-        assert window.txtFind.placeholderText() == language.shown("Search")
+        assert window.wgtSide.txtFind.placeholderText() == language.shown("Search")
     speak(window, "en")
     assert words(window.page) == lstBefore
 

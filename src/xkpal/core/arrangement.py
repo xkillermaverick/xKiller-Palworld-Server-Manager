@@ -33,11 +33,11 @@ PAGES = {
 FIXED = ("dashboard", "settings")
 CARDS = {
     "numbers": "Numbers",
-    "players": "Players",
-    "events": "Events",
     "plans": "Upcoming",
-    "address": "Address",
+    "players": "Playing now",
+    "events": "Recent events",
     "message": "Message",
+    "address": "Address",
 }
 LONGEST = 30
 MOST = 60

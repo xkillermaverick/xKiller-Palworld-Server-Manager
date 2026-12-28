@@ -16,44 +16,79 @@ logApp = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class Entry:
-    """One page in the list at the side."""
+    """One page. Several of them can stand behind one name in the list at the side, as tabs."""
 
     strId: str
+    # Its full name, for the search and as its title, and the short one for its tab.
     strTitle: str
     strIcon: str
     strShade: str
+    strHub: str
+    strTab: str = ""
     # Needs the server's files, so it is left out when the server is on another computer.
     blnHere: bool = False
     # Pocketpair supports mods on the Windows server only.
     blnWindows: bool = False
 
 
-PAGES: tuple[Entry | None, ...] = (
-    Entry("dashboard", "Dashboard", "gauge", "blue"),
-    Entry("players", "Players", "users", "green"),
-    Entry("map", "Map", "map", "teal"),
-    Entry("servers", "Servers", "layers", "purple"),
-    None,
-    Entry("world", "World settings", "globe", "indigo", True),
-    Entry("tuneup", "Tune-up", "zap", "yellow", True),
-    Entry("backups", "Backups and worlds", "archive", "orange", True),
-    Entry("worldtools", "World tools", "hammer", "teal", True),
-    Entry("automation", "Automation", "timer", "purple"),
-    Entry("mods", "Mods and tools", "puzzle", "pink", True, True),
-    Entry("paldefender", "PalDefender", "shield", "teal", True),
-    Entry("protection", "Protection", "shield-check", "red"),
-    None,
-    Entry("alerts", "Alerts", "bell", "orange"),
-    Entry("bot", "Bots and commands", "bot", "indigo"),
-    Entry("remote", "Remote control", "radio-tower", "blue", True),
-    None,
-    Entry("console", "Console", "square-terminal", "black", True),
-    Entry("server", "Server setup", "server", "gray"),
-    Entry("choices", "App settings", "settings", "gray"),
-    Entry("transfers", "Downloads", "download", "indigo"),
-    Entry("updates", "Updates", "refresh-cw", "green"),
-    Entry("about", "About", "info", "blue"),
+PAGES: tuple[Entry, ...] = (
+    Entry("dashboard", "Dashboard", "gauge", "blue", "dashboard"),
+    Entry("players", "Players", "users", "green", "players"),
+    Entry("map", "Map", "map", "teal", "map"),
+    Entry("console", "Console", "square-terminal", "black", "console", blnHere=True),
+    Entry("world", "World settings", "globe", "indigo", "world", "Settings", blnHere=True),
+    Entry("tuneup", "Tune-up", "zap", "yellow", "world", "Tune-up", blnHere=True),
+    Entry("worldtools", "World tools", "hammer", "teal", "world", "Tools", blnHere=True),
+    Entry("backups", "Backups", "archive", "orange", "backups", blnHere=True),
+    Entry("mods", "Mods and tools", "puzzle", "pink", "mods", "Mods", blnHere=True, blnWindows=True),
+    Entry("paldefender", "PalDefender", "shield", "teal", "mods", "PalDefender", blnHere=True),
+    Entry("automation", "Automation", "timer", "purple", "automation", "Plans"),
+    Entry("alerts", "Alerts", "bell", "orange", "automation", "Alerts"),
+    Entry("bot", "Bots and commands", "bot", "indigo", "automation", "Bots"),
+    Entry("protection", "Protection", "shield-check", "red", "protection"),
+    Entry("remote", "Remote control", "radio-tower", "blue", "remote", blnHere=True),
+    Entry("servers", "Servers", "layers", "purple", "servers"),
+    Entry("server", "Server setup", "server", "gray", "settings", "Server"),
+    Entry("choices", "App settings", "settings", "gray", "settings", "App"),
+    Entry("appearance", "Appearance", "palette", "pink", "settings", "Appearance"),
+    Entry("transfers", "Downloads", "download", "indigo", "settings", "Downloads"),
+    Entry("updates", "Updates", "refresh-cw", "green", "settings", "Updates"),
+    Entry("about", "About", "info", "blue", "settings", "About"),
 )
+BY_ID = {objEntry.strId: objEntry for objEntry in PAGES}
+# The icon of each entry in the list at the side, with its color for those who like colored ones. The names and the
+# order are in `core/arrangement.py`, as the control panel uses them too.
+HUBS = {
+    "dashboard": ("gauge", "blue"),
+    "players": ("users", "green"),
+    "map": ("map", "teal"),
+    "console": ("square-terminal", "black"),
+    "world": ("globe", "indigo"),
+    "backups": ("archive", "orange"),
+    "mods": ("puzzle", "pink"),
+    "automation": ("timer", "purple"),
+    "protection": ("shield-check", "red"),
+    "remote": ("radio-tower", "blue"),
+    "servers": ("layers", "purple"),
+    "settings": ("settings", "gray"),
+}
+
+
+def hub(strPage: str) -> str:
+    """The entry at the side that a page belongs to."""
+    objEntry = BY_ID.get(strPage)
+    return objEntry.strHub if objEntry is not None else strPage
+
+
+def of_hub(strHub: str, *, blnDistant: bool, blnWindows: bool) -> list[Entry]:
+    """The pages behind one entry that there are for this server."""
+    return [
+        objEntry
+        for objEntry in PAGES
+        if objEntry.strHub == strHub
+        and not (objEntry.blnHere and blnDistant)
+        and not (objEntry.blnWindows and not blnWindows)
+    ]
 
 
 def build(strPageId: str, frmWindow: Window) -> Page:
@@ -65,5 +100,5 @@ def build(strPageId: str, frmWindow: Window) -> Page:
         logApp.exception("The page %s could not be built", strPageId)
         from .trouble import Trouble
 
-        strTitle = next((objEntry.strTitle for objEntry in PAGES if objEntry and objEntry.strId == strPageId), strPageId)
+        strTitle = next((objEntry.strTitle for objEntry in PAGES if objEntry.strId == strPageId), strPageId)
         return Trouble(frmWindow, strTitle, excError)

@@ -13,7 +13,6 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QPaintEvent,
-    QPen,
     QResizeEvent,
 )
 from PySide6.QtWidgets import (
@@ -23,13 +22,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import APP_NAME
 from ..core import text
 from ..core.engine import Link, Snapshot, State
 from ..core.language import shown
-from . import logo, sky, theme
+from . import theme
 from .news import Bell
-from .widgets import Ask, button, label, paint_card, row
+from .scenery import mood
+from .widgets import Ask, button, corner, label, row
 
 if TYPE_CHECKING:
     from .window import Window
@@ -51,52 +50,25 @@ WARNINGS = (
 )
 
 
-class Crest(QWidget):
-    """The clan crest and the app's name."""
-
-    def __init__(self) -> None:
-        """Leaves room for the clan's mark."""
-        super().__init__()
-        self.setFixedHeight(62)
-        self.setAccessibleName(APP_NAME)
-
-    def paintEvent(self, _evtQt: QPaintEvent) -> None:
-        """Paints the mark and the name of the app."""
-        pntCanvas = QPainter(self)
-        pntCanvas.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        pntCanvas.drawPixmap(6, 10, logo.picture(40, self.devicePixelRatioF()))
-        pntCanvas.setPen(theme.color("text"))
-        pntCanvas.setFont(theme.display_font(17))
-        pntCanvas.drawText(QRectF(56, 11, self.width() - 58, 21), Qt.AlignmentFlag.AlignVCenter, "xKiller Clan")
-        pntCanvas.setPen(theme.color("soft"))
-        pntCanvas.setFont(theme.body_font(12))
-        pntCanvas.drawText(QRectF(56, 31, self.width() - 58, 18), Qt.AlignmentFlag.AlignVCenter, shown("Palworld servers"))
-
-
-class Side(QWidget):
-    """The sidebar. It floats on the window, as on the Mac."""
-
-    def paintEvent(self, _evtQt: QPaintEvent) -> None:
-        """Paints the card behind the list of pages."""
-        paint_card(self, 16, "side")
-
-
 class TopBar(QWidget):
     """The server's name, how it is doing and the only power buttons.
 
-    It is tall on the dashboard and shrinks to a strip on the other pages, so there is never a second set.
+    On the dashboard it is a picture with the landscape. On the other pages only one line is left of it, without a
+    picture, so the page itself comes first and there is never a second set of buttons.
     """
 
-    SMALL, TALL = 68, 232
+    SMALL, TALL = 44, 224
 
     def __init__(self, frmWindow: Window) -> None:
         """Prepares the picture at the top, with the name, the state and the buttons."""
         super().__init__()
         self.frmWindow = frmWindow
         objEngine = frmWindow.objEngine
-        self._strName, self._strWords, self._strRole, self._strMood = "", "", "faint", "asleep"
-        self._strFacts, self._intPlayers = "", 0
-        self._dblOpen = 1.0
+        self._strName, self._strWords, self._strRole = "", "", "faint"
+        self._strFacts, self._blnLight = "", False
+        self._dblOpen, self._blnTall = 1.0, True
+        self.objStage = frmWindow.objStage
+        self.objStage.sigFrame.connect(self._new_frame)
         self._objMove = QPropertyAnimation(self, b"dblOpenness", self)
         self._objMove.setDuration(260)
         self._objMove.setEasingCurve(QEasingCurve.Type.InOutCubic)
@@ -106,25 +78,33 @@ class TopBar(QWidget):
         self.btnStop = self._menu("Stop", objEngine.stop_server)
         self.btnStop.menu().addSeparator()
         self.btnStop.menu().addAction(shown("Force stop"), self._end)
+        self.btnSave = button("Save world", self._save, "sky")
+        self.btnSave.hide()
         self.wgtPower = QWidget(self)
-        self.wgtPower.setLayout(row(self.btnStart, self.btnRestart, self.btnStop, intSpacing=8))
+        self.wgtPower.setLayout(row(self.btnStart, self.btnRestart, self.btnStop, self.btnSave, intSpacing=8))
         self.wgtPower.layout().setContentsMargins(0, 0, 0, 0)
 
         self.btnBell = Bell(self, frmWindow)
+        self._lstDressed = [
+            (self.btnStart, "sun", "primary"),
+            (self.btnRestart, "sky", ""),
+            (self.btnStop, "sky", ""),
+            (self.btnSave, "sky", ""),
+        ]
 
         self.wgtJob = QWidget(self)
         self.lblJobText = label("", blnWrap=False)
-        self.lblJobText.setStyleSheet("color: #FFFFFF; font-weight: 500;")
         self.barBar = QProgressBar()
-        self.barBar.setObjectName("sky")
         self.barBar.setTextVisible(False)
         self.barBar.setFixedWidth(200)
-        self.btnCancel = button("Cancel", objEngine.cancel, "sky")
+        self.btnCancel = button("Cancel", objEngine.cancel)
+        self._lstDressed.append((self.btnCancel, "sky", ""))
         layAcross = row(self.lblJobText, self.barBar, self.btnCancel, intSpacing=14)
         layAcross.setStretch(0, 1)
         layAcross.setContentsMargins(0, 0, 0, 0)
         self.wgtJob.setLayout(layAcross)
         self.wgtJob.hide()
+        self._dress()
         self._fit()
 
     def _menu(self, strName: str, fncAction) -> QPushButton:
@@ -138,6 +118,10 @@ class TopBar(QWidget):
             )
         btnItem.setMenu(mnuChoices)
         return btnItem
+
+    def _save(self) -> None:
+        """Saves the world."""
+        self.frmWindow.objBridge.run(self.frmWindow.objEngine.save_world, strSaid="World saved.")
 
     def _end(self) -> None:
         """Ends the server without saving, after a clear warning."""
@@ -155,12 +139,18 @@ class TopBar(QWidget):
     def spread(self, blnTall: bool) -> None:
         """Makes the picture tall on the first page and small on the others."""
         dblEnd = 1.0 if blnTall else 0.0
+        self._blnTall = blnTall
+        self._offer_save()
         self._objMove.stop()
         if not self.isVisible() or theme.calm():
             self.dblOpenness = dblEnd
         elif self._dblOpen != dblEnd:
             self._objMove.setEndValue(dblEnd)
             self._objMove.start()
+
+    def _offer_save(self) -> None:
+        """Saving is only offered on the dashboard, and only to a server that answers."""
+        self.btnSave.setVisible(self._blnTall and self.frmWindow.objLatest.enmLink is Link.READY)
 
     def _get_open(self) -> float:
         """How far the picture is open, from 0 to 1."""
@@ -169,30 +159,59 @@ class TopBar(QWidget):
     def _set_open(self, dblValue: float) -> None:
         """Opens the picture further. The animation calls this."""
         self._dblOpen = dblValue
+        self._dress()
         self._fit()
         self.update()
 
     dblOpenness = QtProperty(float, _get_open, _set_open)
 
+    @property
+    def on_picture(self) -> bool:
+        """Says if the words lie on the landscape here, and not on the window or on what is behind the whole window."""
+        return self._dblOpen > 0.5 and not theme.objSkin.whole
+
+    def _dress(self) -> None:
+        """Gives the buttons and the words the colors for what they lie on."""
+        blnPicture = self.on_picture
+        self.btnBell.set_on_picture(blnPicture)
+        if self._blnLight == blnPicture and self.btnStart.property("kind"):
+            return
+        self._blnLight = blnPicture
+        self.barBar.setObjectName("sky" if blnPicture else "")
+        self.lblJobText.setProperty("role", "sky" if blnPicture else "name")
+        for btnItem, strPicture, strPlain in self._lstDressed:
+            btnItem.setProperty("kind", strPicture if blnPicture else strPlain)
+        for wgtItem in (self.barBar, self.lblJobText, *(btnItem for btnItem, _, _ in self._lstDressed)):
+            wgtItem.style().unpolish(wgtItem)
+            wgtItem.style().polish(wgtItem)
+
+    @property
+    def tall(self) -> int:
+        """The height of the picture. A low window keeps more room for what is under it."""
+        return 188 if self.frmWindow.height() < 720 else self.TALL
+
     def _fit(self) -> None:
         """Works out the height and puts the buttons in their place."""
+        dblOpen, intTall = self._dblOpen, self.tall
         # The button in this line is taller when the app is used with fingers.
         intLine = max(34, self.wgtJob.sizeHint().height())
-        intMore = intLine + 10 if not self.wgtJob.isHidden() else 0
-        intHigh = round(self.SMALL + (self.TALL - self.SMALL) * self._dblOpen) + intMore
+        intMore = intLine + 8 if not self.wgtJob.isHidden() else 0
+        intHigh = round(self.SMALL + (intTall - self.SMALL) * dblOpen) + intMore
         self.setFixedHeight(intHigh)
         sizWhole = self.wgtPower.sizeHint()
-        # The bell stays in the corner. In the strip the buttons are beside it, on the dashboard under the name.
-        self.btnBell.move(self.width() - Bell.SIZE - 18, (self.SMALL - Bell.SIZE) // 2)
-        dblDown = (self.SMALL - sizWhole.height()) / 2 + (
-            self.TALL - 24 - sizWhole.height() - (self.SMALL - sizWhole.height()) / 2
-        ) * self._dblOpen
-        intRight = self.width() - sizWhole.width() - 18 - Bell.SIZE - 10
+        # The bell stays in the corner. In the strip the buttons are beside it, on the picture under the name.
+        intEdge = round(16 * dblOpen)
+        self.btnBell.move(self.width() - Bell.SIZE - intEdge, round((self.SMALL - Bell.SIZE) / 2 + 10 * dblOpen))
+        dblStrip = (self.SMALL - sizWhole.height()) / 2
+        dblDown = dblStrip + (intTall - 22 - sizWhole.height() - dblStrip) * dblOpen
+        intRight = self.width() - sizWhole.width() - Bell.SIZE - 10
         self.wgtPower.setGeometry(
-            round(intRight + (26 - intRight) * self._dblOpen), round(dblDown), sizWhole.width(), sizWhole.height()
+            round(intRight + (24 - intRight) * dblOpen), round(dblDown), sizWhole.width(), sizWhole.height()
         )
-        intInset = round(20 + 6 * self._dblOpen)
-        self.wgtJob.setGeometry(intInset, intHigh - intMore - 2, max(0, self.width() - intInset * 2), intLine)
+        intInset = round(2 + 22 * dblOpen)
+        self.wgtJob.setGeometry(
+            intInset, intHigh - intMore + round(-6 * dblOpen), max(0, self.width() - intInset * 2), intLine
+        )
 
     def resizeEvent(self, evtQt: QResizeEvent) -> None:
         """Fits again after a change of size."""
@@ -204,57 +223,74 @@ class TopBar(QWidget):
         super().changeEvent(evtQt)
         if evtQt.type() == QEvent.Type.StyleChange:
             # The buttons may have a new size, which they only know once every one of them has the new style.
-            QTimer.singleShot(0, self, self._fit)
+            QTimer.singleShot(0, self, self.fit_again)
+
+    def fit_again(self) -> None:
+        """Works everything out anew, after the look or the window changed."""
+        self._dress()
+        self._fit()
+        self.update()
+
+    def _new_frame(self) -> None:
+        """The landscape moved on."""
+        if self.isVisible() and self._dblOpen > 0 and not theme.objSkin.whole:
+            self.update()
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
         """Paints the landscape and the words on it."""
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
-        shpOutline = QPainterPath()
-        shpOutline.addRoundedRect(QRectF(self.rect()), 16, 16)
-        pntCanvas.setClipPath(shpOutline)
-        dblRatio = self.devicePixelRatioF()
-        objChosen = self.frmWindow.objEngine.settings.objInterface
-        tupLook = objChosen.strLandscape, objChosen.strPicture
-        # The two pictures are blended while the size changes, so nothing has to be drawn again for each step.
-        intExtra = self.height() - round(self.SMALL + (self.TALL - self.SMALL) * self._dblOpen)
-        for blnTall, dblShare in ((False, 1.0), (True, self._dblOpen)):
-            if dblShare <= 0 or (not blnTall and self._dblOpen >= 1):
-                continue
-            intHigh = (self.TALL if blnTall else self.SMALL) + intExtra
-            pixScene = sky.picture(
-                self._strMood, max(1, self.width()), intHigh, self._intPlayers if blnTall else 0, dblRatio, *tupLook
-            )
-            pntCanvas.setOpacity(dblShare)
-            pntCanvas.drawPixmap(0, self.height() - intHigh, pixScene)
-        pntCanvas.setOpacity(1.0)
+        if self._dblOpen > 0 and not theme.objSkin.whole:
+            pntCanvas.save()
+            shpOutline = QPainterPath()
+            shpOutline.addRoundedRect(QRectF(self.rect()), corner(self.height()), corner(self.height()))
+            pntCanvas.setClipPath(shpOutline)
+            pntCanvas.setOpacity(self._dblOpen)
+            # The picture keeps its height while the bar changes, so nothing has to be drawn again for each step.
+            intHigh = self.tall + max(0, self.height() - self.tall)
+            self.objStage.paint_top(pntCanvas, QRectF(0, self.height() - intHigh, self.width(), intHigh))
+            pntCanvas.restore()
         self._write(pntCanvas)
 
     def _write(self, pntCanvas: QPainter) -> None:
         """Paints the name, the state and the facts."""
         dblShare = self._dblOpen
-        dblLeft = 20 + 6 * dblShare
-        dblRoom = self.width() - dblLeft - 30 - Bell.SIZE - (0 if dblShare > 0.5 else self.wgtPower.width() + 16)
-        fntText = theme.display_font(18 + 18 * dblShare)
+        blnPicture = self.on_picture
+        clrWords = QColor("#FFFFFF") if blnPicture else theme.color("title")
+        clrMore = QColor(255, 255, 255, 235) if blnPicture else theme.color("soft")
+        dblLeft = 2 + 22 * dblShare
+        dblRoom = self.width() - dblLeft - 26 - Bell.SIZE - (0 if dblShare > 0.5 else self.wgtPower.width() + 12)
+        fntName = theme.display_font(16 + 18 * dblShare)
+        intTall = round(self.SMALL + (self.tall - self.SMALL) * dblShare)
+        # On the picture the words stand right above the buttons, so that the sky stays free.
+        dblTop = 2 + (intTall - 22 - self.wgtPower.height() - 92 - 2) * dblShare
+        recName = QRectF(dblLeft, dblTop, dblRoom, 22 + 22 * dblShare)
+        pntCanvas.setFont(fntName)
+        pntCanvas.setPen(clrWords)
+        strName = QFontMetrics(fntName).elidedText(self._strName, Qt.TextElideMode.ElideRight, int(dblRoom))
+        pntCanvas.drawText(recName, Qt.AlignmentFlag.AlignVCenter, strName)
+
+        fntText = theme.body_font(13 + 1 * dblShare, theme.QFont.Weight.Medium)
+        objLetters = QFontMetrics(fntText)
         pntCanvas.setFont(fntText)
-        pntCanvas.setPen(QColor("#FFFFFF"))
-        strName = QFontMetrics(fntText).elidedText(self._strName, Qt.TextElideMode.ElideRight, int(dblRoom))
-        pntCanvas.drawText(
-            QRectF(dblLeft, 11 + 45 * dblShare, dblRoom, 24 + 22 * dblShare), Qt.AlignmentFlag.AlignVCenter, strName
-        )
-        fntText = theme.body_font(13 + 2 * dblShare, theme.QFont.Weight.Medium)
-        pntCanvas.setFont(fntText)
-        recLine = QRectF(dblLeft, 35 - 9 * dblShare, dblRoom, 20 + 4 * dblShare)
-        pntCanvas.setPen(QPen(QColor(255, 255, 255, 210), 1.5))
-        pntCanvas.setBrush(QColor({"good": "#30D158", "warn": "#FFB340", "bad": "#FF6961"}.get(self._strRole, "#8E8E93")))
-        pntCanvas.drawEllipse(QRectF(dblLeft + 1, recLine.center().y() - 4.5, 9, 9))
-        pntCanvas.setPen(QColor("#FFFFFF"))
-        strWords = QFontMetrics(fntText).elidedText(shown(self._strWords), Qt.TextElideMode.ElideRight, int(dblRoom - 18))
-        pntCanvas.drawText(recLine.adjusted(18, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, strWords)
-        if dblShare > 0.3 and self._strFacts:
-            pntCanvas.setOpacity((dblShare - 0.3) / 0.7)
-            strFacts = QFontMetrics(fntText).elidedText(self._strFacts, Qt.TextElideMode.ElideRight, int(dblRoom))
-            pntCanvas.drawText(QRectF(dblLeft, 106, dblRoom, 26), Qt.AlignmentFlag.AlignVCenter, strFacts)
+        recLine = QRectF(dblLeft, recName.bottom() - 1 + 4 * dblShare, dblRoom, 19)
+        self._dot(pntCanvas, QRectF(dblLeft + 1, recLine.center().y() - 4, 8, 8), blnPicture)
+        pntCanvas.setPen(clrMore)
+        strWords = shown(self._strWords)
+        if dblShare > 0.5 and self._strFacts:
+            strWords = f"{strWords}   {self._strFacts}"
+        strWords = objLetters.elidedText(strWords, Qt.TextElideMode.ElideRight, int(dblRoom - 16))
+        pntCanvas.drawText(recLine.adjusted(16, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, strWords)
+
+    def _dot(self, pntCanvas: QPainter, recDot: QRectF, blnPicture: bool) -> None:
+        """Paints the small light beside the state. The words say the same."""
+        dicLights = {"good": "#30D158", "warn": "#FFB340", "bad": "#FF6961"}
+        pntCanvas.setPen(Qt.PenStyle.NoPen)
+        if blnPicture:
+            pntCanvas.setBrush(QColor(dicLights.get(self._strRole, "#C7C7CC")))
+        else:
+            pntCanvas.setBrush(theme.color(self._strRole if self._strRole in dicLights else "faint"))
+        pntCanvas.drawEllipse(recDot)
 
     # Readings
 
@@ -286,12 +322,11 @@ class TopBar(QWidget):
             strName,
             strWords,
             strRole,
-            sky.mood(objNow.enmState, objNow.blnAsleep),
             shown(", ".join(lstFacts)),
-            objLive.intPlayers if objLive else 0,
         )
-        if tupView != (self._strName, self._strWords, self._strRole, self._strMood, self._strFacts, self._intPlayers):
-            self._strName, self._strWords, self._strRole, self._strMood, self._strFacts, self._intPlayers = tupView
+        self.objStage.set_state(mood(objNow.enmState, objNow.blnAsleep), objLive.intPlayers if objLive else 0)
+        if tupView != (self._strName, self._strWords, self._strRole, self._strFacts):
+            self._strName, self._strWords, self._strRole, self._strFacts = tupView
             self.setAccessibleName(f"{strName}. {shown(strWords)}. {self._strFacts}")
             self.update()
 
@@ -303,6 +338,7 @@ class TopBar(QWidget):
         self.btnRestart.setEnabled(blnIdle)
         # Ending a stuck server has to stay possible while a job waits for it.
         self.btnStop.setEnabled(blnIdle)
+        self._offer_save()
         self.wgtJob.setVisible(objNow.objTask is not None)
         if objNow.objTask is not None:
             self.lblJobText.setText(shown(objNow.objTask.strDetail or objNow.objTask.strName))

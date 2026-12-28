@@ -15,7 +15,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .. import APP_ID, APP_NAME, __version__
-from ..core import administrator, autostart, desktop, pieces, power, themefile, unpack
+from ..core import administrator, autostart, desktop, pieces, power, unpack
 from ..core.engine import Engine
 from ..core.files import read_json
 from ..core.language import shown
@@ -170,8 +170,7 @@ def run(objOptions: argparse.Namespace) -> int:
     objApp.setStyle("Fusion")
     objChosen = objEngine.settings.objInterface
     speak(objChosen, objPaths)
-    objFile = themefile.find(objChosen.strThemeFile, objPaths.themes)
-    theme.apply(objApp, objChosen.strTheme, objChosen.strAccent, objChosen.strTouch == "on", objFile)
+    theme.wear(objApp, objChosen, objPaths.themes)
 
     from .window import Window
 

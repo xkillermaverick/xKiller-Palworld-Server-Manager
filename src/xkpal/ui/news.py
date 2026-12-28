@@ -56,7 +56,13 @@ class Bell(QAbstractButton):
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
         self.clicked.connect(self._open)
         self._pnlNews: News | None = None
+        self._blnPicture = True
         self.count()
+
+    def set_on_picture(self, blnPicture: bool) -> None:
+        """Changes its colors: light on the landscape, those of a button elsewhere."""
+        self._blnPicture = blnPicture
+        self.update()
 
     def count(self) -> None:
         """Counts what came since the list was open last."""
@@ -77,11 +83,17 @@ class Bell(QAbstractButton):
         """Paints the bell and the number."""
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
-        intDark = 205 if self.isDown() else 170 if self.underMouse() else 120
-        pntCanvas.setPen(QPen(QColor("#FFFFFF"), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
-        pntCanvas.setBrush(QColor(14, 18, 30, intDark))
-        pntCanvas.drawEllipse(QRectF(self.rect()).adjusted(1, 1, -1, -1))
-        pixBell = theme.icon("bell", "#FFFFFF", 17, self.devicePixelRatioF())
+        strShade = "#FFFFFF" if self._blnPicture else "button_text"
+        pntCanvas.setPen(QPen(theme.color(strShade), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+        if self._blnPicture:
+            pntCanvas.setBrush(QColor(14, 18, 30, 205 if self.isDown() else 170 if self.underMouse() else 120))
+        else:
+            pntCanvas.setBrush(
+                theme.color("hover") if self.underMouse() else theme.see("raised", theme.objSkin.intSeeButtons)
+            )
+        dblCorner = min(theme.objSkin.intButtons, self.SIZE / 2 - 1)
+        pntCanvas.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), dblCorner, dblCorner)
+        pixBell = theme.icon("bell", strShade, 17, self.devicePixelRatioF())
         intInset = (self.width() - 17) // 2
         pntCanvas.drawPixmap(intInset, intInset, pixBell)
         if not self._intNew:

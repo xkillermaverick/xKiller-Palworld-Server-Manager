@@ -6,7 +6,6 @@ from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QDialog, QHBoxLayout, QVBoxLayout
 
 from .. import APP_NAME
-from ..core import themefile
 from ..core.paths import AppPaths
 from ..core.service.turn import Turn
 from ..core.settings import SettingsStore
@@ -50,8 +49,7 @@ def take_over(objTurn: Turn, objPaths: AppPaths) -> bool:
         theme.load_fonts()
         objApp.setStyle("Fusion")
         speak(objChosen, objPaths)
-        objFile = themefile.find(objChosen.strThemeFile, objPaths.themes)
-        theme.apply(objApp, objChosen.strTheme, objChosen.strAccent, objChosen.strTouch == "on", objFile)
+        theme.wear(objApp, objChosen, objPaths.themes)
     frmWait, objLoop = TakeOver(), QEventLoop()
     frmWait.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)
     frmWait.rejected.connect(objLoop.quit)

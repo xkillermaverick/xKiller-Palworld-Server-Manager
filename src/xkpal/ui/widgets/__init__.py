@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .basics import EDGE, ROUND, Broad, Icon, Index, Tile, button, clear, label, paint_card, row, set_role
+from .basics import EDGE, GAP, Broad, Icon, Index, Tile, button, clear, corner, label, paint_card, row, set_role
 from .cards import Banner, Card, Empty, Group, Panel, Section
 from .charts import Chart
 from .dialogs import Ask
@@ -15,9 +15,9 @@ from .tables import FACE, Column, Picked, Rows, Search, Table
 __all__ = [
     "EDGE",
     "FACE",
+    "GAP",
     "ICON",
     "NOTE",
-    "ROUND",
     "SHADE",
     "Ask",
     "Banner",
@@ -51,6 +51,7 @@ __all__ = [
     "Tile",
     "button",
     "clear",
+    "corner",
     "label",
     "paint_card",
     "row",

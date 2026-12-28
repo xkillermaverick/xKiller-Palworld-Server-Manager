@@ -2,9 +2,24 @@
 
 ## Where the work stopped
 
-The open jobs are in [todo.md](todo.md), in working order. The newest version is on the [release page](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/releases/latest). What comes next: the rest of linked managers and the business features (sections 5b and 5c), and then what is open in the other sections.
+December 28, 2026. The open jobs are in [todo.md](todo.md); this is the order for the next days.
 
-Macs: 2.3.0 has files for Intel processors only, 2.4.0 has them for M chips too, and older versions have none. GitHub has few Macs to lend, so the job "mac (macos-latest)" of the workflow "Build" can wait for a long time. The release page can be published without it. When a Mac is free, its files are added to the page by themselves.
+**3.1.0 is finished and only waits for its files.** Commit `300012c`. All checks passed (run 52249158236). In the build (run 52249159052) everything is done except the job for M-chip Macs, which waits for a computer at GitHub. When it is done: tag `v3.1.0` on `300012c`, wait for the draft page to hold every file, then publish it as the latest. A page cannot be changed after it is published, so the Mac files must be there first.
+
+**3.2.0, the new look, is half built and is on `main`.** It opens and works, but it is not ready to be released: until it is, commits here carry `[skip ci]`.
+
+Done: the engine for looks (`core/skin.py`, `core/colors.py`, `core/arrangement.py`, `core/themefile.py`), one file for the whole look (`core/lookfile.py`) and the check for files from outside (`core/airlock/`); in the window the new sidebar, the bar at the top, the layered landscapes (`ui/scenery/`), the dashboard with cards that can be moved, hidden and added, and the counting of busy hours (`core/busyhours.py`).
+
+Next, in this order:
+
+1. Appearance page (`ui/look/form.py`, `ui/pages/appearance.py`). It has the old choices only. Missing: tabs for colors, shapes, background and pages; own pictures and videos through `lookfile.take_background`; the sliders that fill `dicLook`; Save look, Open look, Undo and Reset; the window that shows what is in a file before it is used.
+2. Players page: busy hours by weekday and hour with a quiet hour for restarts, from `objHours` of the player history; details of the chosen player; less empty room.
+3. The frame around "Dashboard" at the start should only show for people who use the keyboard. A switch "Redraw added pictures" on the Protection page.
+4. The control panel and the website: the same looks, order and backgrounds, and a layout of its own for phones, tablets and wide screens.
+5. Videos: keep QtMultimedia in the finished app (`tools/build_app.py`, `tools/pack_linux.py`) and name FFmpeg in the list of licenses.
+6. Every page in light and dark, small windows, fingers, German, Japanese and Russian. Then the translations (57 texts are missing), new pictures for the README, the changelog, the whole test suite, Check and Build, and version 3.2.0.
+
+**GitHub.** After the scan of `8467c70`: close what is left with a reason (`core/site/pages.py` 55 to 57, `assets/site/speech.js` 73 and 83 to 86, and folders given on the command line). More pages for the wiki, a public board with the plans, and the picture for shared links, which only the owner can upload.
 
 ## Needs the real thing
 

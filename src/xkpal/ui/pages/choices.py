@@ -11,7 +11,6 @@ from PySide6.QtWidgets import QFileDialog
 from ...core import administrator, autostart, desktop, language, report
 from ...core.language import shown
 from ...core.layout import MAC, WINDOWS
-from ..appearance import Appearance
 from ..forms import Form
 from ..languages import missing_letters
 from ..links import show_place
@@ -32,7 +31,6 @@ class Choices(Page):
         objOptions = self.objEngine.settings.objInterface
 
         self.add(self._languages())
-        self.add(Appearance(frmWindow))
 
         pnlBehave = Form(self.objBridge, "Opening and closing")
         chkStartup = Switch("Open at sign-in", autostart.is_on(self.objEngine.objPaths.strProfile))

@@ -146,7 +146,7 @@ def test_the_window_uses_a_theme_and_follows_the_file(window, bench, tmp_path):
     from PySide6.QtTest import QTest
 
     from xkpal.ui import theme
-    from xkpal.ui.appearance import Appearance
+    from xkpal.ui.look.form import Appearance
 
     objOptions = bench.objEngine.settings.objInterface
     pnlLook = Appearance(window)

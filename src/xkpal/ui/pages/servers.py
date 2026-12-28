@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QBoxLayout, QCheckBox, QHBoxLayout, QMenu, QVBoxLayout, QWidget
 
-from ...core import text
+from ...core import skin, text
 from ...core.language import shown
 from ...core.linked import neighbours
 from ...core.linked.line import Reach
 from ...core.linked.turns import BY_ID, JOBS
-from .. import sky
+from .. import theme
 from ..forms import FeatureForm
 from ..links import go
 from ..serverlist import ServerLine, ask_differences, ask_link, ask_name, ask_round, ask_which
@@ -237,8 +237,8 @@ class ServersPage(Page):
     def _build(self, lstServers: Sequence[Server], lstGroups: Sequence[str]) -> None:
         """Makes a line for every server, those of a group together."""
         self._clear_list()
-        objLook = self.objEngine.settings.objInterface
-        lstScenes = [strKey for strKey in sky.LANDSCAPES if strKey != objLook.strLandscape]
+        strOwn = theme.objSkin.strScene
+        lstScenes = [strKey for strKey in skin.SCENES if strKey != strOwn]
         for strGroup in lstGroups:
             lstInside = [objServer for objServer in lstServers if objServer.strGroup == strGroup]
             btnAll = None
@@ -250,10 +250,8 @@ class ServersPage(Page):
             pnlGroup = Group(strTitle, "", btnAll)
             for objServer in lstInside:
                 # Every server has its own landscape, always the same one, so it is found at a glance.
-                tupLook = (objLook.strLandscape, objLook.strPicture)
-                if not objServer.blnThis and lstScenes:
-                    tupLook = (lstScenes[sum(objServer.strId.encode()) % len(lstScenes)], "")
-                wgtLine = ServerLine(objServer, tupLook, self._pick, self._open, self._menu)
+                strScene = strOwn if objServer.blnThis else lstScenes[sum(objServer.strId.encode()) % len(lstScenes)]
+                wgtLine = ServerLine(objServer, strScene, self._pick, self._open, self._menu)
                 wgtLine.set_picked(objServer.strId in self._setPicked)
                 self._dicLines[objServer.strId] = wgtLine
                 pnlGroup.add(wgtLine)

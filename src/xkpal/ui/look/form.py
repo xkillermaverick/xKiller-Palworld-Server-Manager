@@ -5,21 +5,21 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QFileSystemWatcher, QRectF, QTimer
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import QFileSystemWatcher, QPointF, QRectF, QSizeF, Qt, QTimer
+from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import QColorDialog, QFileDialog, QVBoxLayout, QWidget
 
-from ..core import colors, themefile
-from ..core.language import shown
-from ..core.layout import SYSTEM
-from . import sky, theme
-from .forms import Form
-from .links import show_place
-from .looks import OWN, Gallery, Swatches, paint_look, paint_scene, paint_theme
-from .widgets import Ask, Line, button, clear, label
+from ...core import colors, skin, themefile
+from ...core.language import shown
+from ...core.layout import SYSTEM
+from .. import theme
+from ..forms import Form
+from ..links import show_place
+from ..widgets import Ask, Line, button, clear, label
+from .pictures import OWN, Gallery, Swatches, paint_look, paint_scene, paint_theme
 
 if TYPE_CHECKING:
-    from .window import Window
+    from ..window import Window
 
 # An editor saves a file in several steps, so it is read a moment after the last one.
 _SETTLED = 300
@@ -30,7 +30,7 @@ class Appearance(Form):
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the rows."""
-        super().__init__(frmWindow.objBridge, "Appearance")
+        super().__init__(frmWindow.objBridge)
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.objOptions = self.objEngine.settings.objInterface
         self.pthThemes = self.objEngine.objPaths.themes
@@ -47,7 +47,7 @@ class Appearance(Form):
         self._add_files()
         self.wgtColors = Swatches(self.objOptions.strAccent, self._accent)
         self.add(Line("Accent color", "", self.wgtColors, blnStacked=True))
-        fncScenes = [(strKey, strName, paint_scene) for strKey, (strName, _, _) in sky.LANDSCAPES.items()]
+        fncScenes = [(strKey, strName, paint_scene) for strKey, strName in skin.SCENES.items()]
         self.wgtScenes = Gallery(
             "Landscape",
             [*fncScenes, ("own", "Your picture", self._paint_own)],
@@ -231,10 +231,13 @@ class Appearance(Form):
 
     def _paint_own(self, pntCanvas: QPainter, recBox: QRectF, _strKey: str) -> None:
         """Paints the user's own picture in the row of landscapes."""
-        strPath = self.objOptions.strPicture
-        if strPath:
-            tupSize = int(recBox.width()), int(recBox.height())
-            pntCanvas.drawPixmap(recBox.topLeft(), sky.picture("day", *tupSize, 0, 2.0, "own", strPath))
+        pixOwn = QPixmap(self.objOptions.strPicture) if self.objOptions.strPicture else QPixmap()
+        if not pixOwn.isNull():
+            # The middle of it, as large as fits.
+            sizPart = recBox.size().scaled(QSizeF(pixOwn.size()), Qt.AspectRatioMode.KeepAspectRatio)
+            recPart = QRectF(QPointF(0, 0), sizPart)
+            recPart.moveCenter(QRectF(pixOwn.rect()).center())
+            pntCanvas.drawPixmap(recBox, pixOwn, recPart)
         else:
             pntCanvas.fillRect(recBox, theme.color("raised"))
             theme.draw_tile(pntCanvas, QRectF(recBox.center().x() - 15, recBox.center().y() - 15, 30, 30), "image", "blue")
