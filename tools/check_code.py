@@ -262,7 +262,8 @@ class Names(ast.NodeVisitor):
             for pthWhole in (pthFolder.with_suffix(".py"), pthFolder / "__init__.py"):
                 self.lstTaken.append((pthWhole, objAlias.name, objImport.lineno))
             for pthFound in (pthFolder / f"{objAlias.name}.py", pthFolder / objAlias.name / "__init__.py"):
-                if pthFound.is_file():
+                # Windows takes "Verdict" for "verdict", so the real name on the disk counts.
+                if pthFound.is_file() and str(pthFound.resolve()).endswith(str(pthFound.relative_to(ROOT))):
                     self.dicModules[objAlias.asname or objAlias.name] = pthFound
 
 
