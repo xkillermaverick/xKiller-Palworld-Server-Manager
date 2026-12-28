@@ -130,7 +130,8 @@ class Host:
         objFile = themefile.find(strOwnFile or objApp.strThemeFile, self.objEngine.objPaths.themes)
         # A theme of its own brings its own color. Otherwise the site is as colorful as the app.
         strAccent = strOwnAccent or (colors.THEME if strOwnFile else objApp.strAccent)
-        objLight, objDark = (colors.look(blnDark, strAccent, objFile) for blnDark in (False, True))
+        dicMixed = {} if strOwnFile or strOwnAccent else objApp.dicColors
+        objLight, objDark = (colors.look(blnDark, strAccent, objFile, dicMixed) for blnDark in (False, True))
         return objLight, objDark, objFile.only if objFile is not None else ""
 
     def _blocked(self, strAddress: str, strWhy: str) -> None:

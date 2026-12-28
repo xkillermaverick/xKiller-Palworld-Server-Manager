@@ -213,6 +213,7 @@ NAMES = {
     "interface.accent": "Accent color",
     "interface.landscape": "Background",
     "interface.look": "Look",
+    "interface.colors": "Your colors",
     "interface.pages": "Order of the pages",
     "interface.pages_away": "Hidden pages",
     "interface.page_names": "Names of the pages",

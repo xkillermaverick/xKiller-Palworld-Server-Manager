@@ -12,6 +12,7 @@ import pytest
 from test_airlock import SECRET, picture, with_notes
 from xkpal.core import arrangement, colors, lookfile, skin, themefile
 from xkpal.core.airlock import AirlockError, gate
+from xkpal.core.lookhistory import LookHistory
 from xkpal.core.settings.app import InterfaceSettings
 from xkpal.core.themefile import ThemeError
 
@@ -130,6 +131,7 @@ def test_a_look_goes_out_and_comes_back_the_same(tmp_path: Path) -> None:
         lstPagesAway=["map"],
         dicPageNames={"console": "Terminal"},
         lstCardsAway=["events"],
+        dicColors={"dark": {"panel": "#332244", "switch": "#FFAA00"}},
     )
     lookfile.save(objMine, pthThemes, pthFile, "My look", "Maverick", tmp_path)
     assert SECRET not in pthFile.read_bytes()
@@ -140,7 +142,8 @@ def test_a_look_goes_out_and_comes_back_the_same(tmp_path: Path) -> None:
         objTheme = lookfile.keep(objIncoming, EVERYTHING, pthThemes)
     assert not pthFolder.exists()
     objOther = InterfaceSettings(dicLook={"shape.cards": 20, "shape.rows": 1})
-    lookfile.remember(objOther, tmp_path / "before.json")
+    objSteps = LookHistory(tmp_path / "looks.json")
+    objSteps.remember(objOther)
     lookfile.use(objOther, objTheme, EVERYTHING)
     objFound = themefile.find(objOther.strThemeFile, pthThemes)
     objSkin, objWanted = skin.worn(objOther, objFound), skin.worn(objMine, None)
@@ -152,11 +155,13 @@ def test_a_look_goes_out_and_comes_back_the_same(tmp_path: Path) -> None:
     for blnDark in (True, False):
         # The file names the colors of the symbols as well, even when they are the usual ones.
         objBack = replace(colors.look(blnDark, objOther.strAccent, objFound), pictures={})
-        assert objBack == colors.look(blnDark, objMine.strAccent)
+        assert objBack == colors.look(blnDark, objMine.strAccent, None, objMine.dicColors)
     # One step back, and one forward again.
-    assert lookfile.back(objOther, tmp_path / "before.json")
+    objSteps = LookHistory(tmp_path / "looks.json")
+    assert objSteps.undo(objOther)
     assert (objOther.strThemeFile, objOther.dicLook["shape.cards"], objOther.lstPagesAway) == ("", 20, [])
-    assert lookfile.back(objOther, tmp_path / "before.json")
+    assert not objSteps.can_undo
+    assert objSteps.redo(objOther)
     assert objOther.strThemeFile == "My look"
     themefile.remove("My look", pthThemes)
     assert skin.worn(objOther, themefile.find("My look", pthThemes)).pthFile is None
@@ -215,3 +220,52 @@ def test_the_own_background_is_a_clean_copy(tmp_path: Path) -> None:
     with pytest.raises(AirlockError):
         lookfile.take_background(tmp_path / "b.png", pthOwn)
     assert list(pthOwn.iterdir()) == [pthSecond]
+
+
+def test_own_colors_take_the_ones_that_belong_to_them_along() -> None:
+    objUsual = colors.look(True, "blue")
+    objMine = colors.look(
+        True, "blue", None, {"dark": {"panel": "#402030", "text": "#FFEECC"}, "light": {"panel": "#FFFFFF"}}
+    )
+    assert (objMine.panel, objMine.text, objMine.window) == ("#402030", "#FFEECC", objUsual.window)
+    assert objMine.edge != objUsual.edge
+    assert objMine.soft != objUsual.soft
+    assert colors.look(False, "blue", None, {"dark": {"panel": "#402030"}}) == colors.look(False, "blue")
+    # Nothing but colors that exist is taken.
+    assert colors.look(True, "blue", None, {"dark": {"panel": "red;}", "gone": "#FFFFFF"}}) == objUsual
+
+
+def test_a_light_look_stays_light() -> None:
+    objUsual = colors.look(False, "blue")
+    assert not colors.fits(objUsual, {"window": "#000000"})
+    objMine = colors.look(False, "blue", None, {"light": {"window": "#000000", "panel": "#F0E0D0"}})
+    assert (objMine.window, objMine.panel, objMine.dark) == (objUsual.window, "#F0E0D0", False)
+
+
+def test_a_moved_slider_is_one_step(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    dblNow = [100.0]
+    monkeypatch.setattr("xkpal.core.lookhistory.time.monotonic", lambda: dblNow[0])
+    objOptions, objSteps = InterfaceSettings(), LookHistory(tmp_path / "looks.json")
+    for intDim in range(10):
+        objSteps.remember(objOptions, "background.dim")
+        objOptions.dicLook = {"background.dim": intDim}
+        dblNow[0] += 0.2
+    dblNow[0] += 5
+    objSteps.remember(objOptions, "background.dim")
+    objOptions.dicLook = {"background.dim": 60}
+    assert objSteps.undo(objOptions)
+    assert objOptions.dicLook == {"background.dim": 9}
+    assert objSteps.undo(objOptions)
+    assert objOptions.dicLook == {}
+    assert not objSteps.undo(objOptions)
+    # A new change after steps back forgets the steps forward.
+    assert objSteps.can_redo
+    objSteps.remember(objOptions, "accent")
+    assert not objSteps.can_redo
+
+
+def test_a_damaged_list_of_steps_is_an_empty_one(tmp_path: Path) -> None:
+    pthFile = tmp_path / "looks.json"
+    for strText in ("{", "[]", '{"back": [{"strAccent": 4}], "forward": 3}'):
+        pthFile.write_text(strText, encoding="utf-8")
+        assert not LookHistory(pthFile).can_undo

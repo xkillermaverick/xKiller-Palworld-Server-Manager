@@ -10,7 +10,7 @@ import re
 import sys
 from dataclasses import asdict
 from functools import lru_cache
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QByteArray, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QLinearGradient, QPainter, QPalette, QPen, QPixmap
@@ -24,7 +24,7 @@ from ..core.skin import Skin
 from .sheet import SHEET
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
     from pathlib import Path
 
     from ..core.settings.app import InterfaceSettings
@@ -274,6 +274,7 @@ def apply(
     blnLarge: bool = False,
     objChosen: ThemeFile | None = None,
     objWorn: Skin | None = None,
+    dicMixed: Mapping[str, Any] | None = None,
 ) -> None:
     """Gives the whole app its look, accent color and size. A theme file brings colors and shapes of its own."""
     global objCurrent, objFile, objSkin, blnTouch
@@ -288,7 +289,7 @@ def apply(
     blnDark = (
         objHints.colorScheme() is not Qt.ColorScheme.Light if objScheme is Qt.ColorScheme.Unknown else strChoice == "dark"
     )
-    objCurrent = colors.look(blnDark, strAccent, objFile)
+    objCurrent = colors.look(blnDark, strAccent, objFile, dicMixed)
     objApp.setFont(body_font(14))
     _colored(objApp)
     strSheet = SHEET % _values(blnDark)
@@ -304,4 +305,5 @@ def wear(objApp: QApplication, objInterface: InterfaceSettings, pthThemes: Path,
     blnLarge = blnFingers if objInterface.strTouch == "auto" else objInterface.strTouch == "on"
     objChosen = themefile.find(objInterface.strThemeFile, pthThemes)
     objWorn = skin.worn(objInterface, objChosen)
-    apply(objApp, objInterface.strTheme, objInterface.strAccent, blnLarge, objChosen, objWorn)
+    dicMixed = objInterface.dicColors
+    apply(objApp, objInterface.strTheme, objInterface.strAccent, blnLarge, objChosen, objWorn, dicMixed)

@@ -208,6 +208,11 @@ class AppPaths:
         return self.pthRoot / "languages"
 
     @property
+    def looks(self) -> Path:
+        """How the app looked before the last changes."""
+        return self.pthRoot / "looks.json"
+
+    @property
     def themes(self) -> Path:
         """The folder with theme files that were added or made by hand."""
         return self.pthRoot / "themes"

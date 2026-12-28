@@ -52,6 +52,8 @@ class InterfaceSettings:
     # What the user changed about the look by hand, under the names in core/skin.py. The rest comes from the theme file
     # and from the system.
     dicLook: dict[str, Any] = field(default_factory=dict)
+    # The colors the user mixed, under "light" and "dark". They lie on top of the theme file and the accent.
+    dicColors: dict[str, Any] = field(default_factory=dict)
     # The order of the pages and of the cards on the dashboard, what is put away, and own names for pages.
     lstPages: list[str] = field(default_factory=list)
     lstPagesAway: list[str] = field(default_factory=list)

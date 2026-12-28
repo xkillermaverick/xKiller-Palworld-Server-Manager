@@ -6,8 +6,9 @@ Nothing here needs a window, so the site and the theme files use the same colors
 from __future__ import annotations
 
 import colorsys
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .themefile import ThemeFile
@@ -134,6 +135,15 @@ LIGHT = Palette(
 # The names a theme file can give a color. Only "window" and "text" have to be there.
 NAMES = tuple(strName for strName in asdict(DARK) if strName not in ("dark", "pictures"))
 NEEDED = ("window", "text")
+# Colors that are made from another one, unless they were chosen too.
+FOLLOW = {
+    "panel": ("edge",),
+    "raised": ("hover",),
+    "line": ("hair",),
+    "text": ("title", "button_text", "field_text", "side_text", "soft", "faint"),
+    "accent": ("accent_hover", "on_accent", "ink", "switch", "chosen", "chosen_text"),
+    "chosen": ("chosen_text",),
+}
 
 ACCENTS = {
     "blue": ("Blue", "#0071E3"),
@@ -237,10 +247,39 @@ def _chosen(strSide: str, strAccent: str, strInk: str, blnDark: bool) -> dict[st
     return {"chosen": strGround, "chosen_text": readable(strInk, strGround, TEXT)}
 
 
-def look(blnDark: bool, strAccent: str, objFile: ThemeFile | None = None) -> Palette:
-    """The colors for light or dark, with the chosen accent, from a theme file or the ones that come with the app."""
+def look(
+    blnDark: bool, strAccent: str, objFile: ThemeFile | None = None, dicMixed: Mapping[str, Any] | None = None
+) -> Palette:
+    """The colors for light or dark, from a theme file or the ones that come with the app.
+
+    The chosen accent comes on top of them, and on top of that `dicMixed`, the colors the user mixed for light and dark.
+    """
     objBase = objFile.look(blnDark) if objFile is not None else DARK if blnDark else LIGHT
-    return with_accent(objBase, strAccent)
+    objLook = with_accent(objBase, strAccent)
+    return repainted(objLook, dicMixed.get("dark" if objLook.dark else "light")) if dicMixed else objLook
+
+
+def repainted(objLook: Palette, varOwn: Any) -> Palette:
+    """The same look with some colors of the user's own. What belongs to one of them follows it."""
+    dicGiven = varOwn if isinstance(varOwn, dict) else {}
+    dicOwn = {strName: strColor for strName, strColor in dicGiven.items() if strName in NAMES and is_color(strColor)}
+    if not dicOwn:
+        return objLook
+    if not fits(objLook, dicOwn):
+        # A light look with a dark window would be another look. The rest of the colors can still be used.
+        dicOwn = {strName: strColor for strName, strColor in dicOwn.items() if strName not in NEEDED}
+    dicAll = {strName: getattr(objLook, strName) for strName in NAMES}
+    for strName, tupFollow in FOLLOW.items():
+        if strName in dicOwn:
+            for strOther in tupFollow:
+                dicAll.pop(strOther)
+    return completed(dicAll | dicOwn, objLook.pictures)
+
+
+def fits(objLook: Palette, dicOwn: Mapping[str, str]) -> bool:
+    """Says if a light look stays light with these colors, and a dark one dark."""
+    strWindow, strText = dicOwn.get("window", objLook.window), dicOwn.get("text", objLook.text)
+    return (lightness(strWindow) < lightness(strText)) == objLook.dark
 
 
 def is_color(strText: object) -> bool:

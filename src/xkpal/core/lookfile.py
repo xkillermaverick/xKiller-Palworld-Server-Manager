@@ -2,7 +2,7 @@
 
 Such a file ends in .xktheme and is a packed folder with `theme.json` and, when there is one, the picture or video of the
 background. It can be kept as a backup or given to somebody else. Files from others go through the airlock first, and
-the user decides which parts of one to use. The look from before is kept, so one step leads back.
+the user decides which parts of one to use.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import arrangement, colors, skin, themefile
 from .airlock import AirlockError, gate, parcels
-from .files import PRIVATE, read_json, replace_with_retry, write_json
+from .files import PRIVATE, replace_with_retry, write_json
 from .themefile import MAIN, MEDIA, MEDIA_ENDINGS, ThemeError, ThemeFile
 
 if TYPE_CHECKING:
@@ -36,11 +36,6 @@ PARTS = {
     BACKGROUND: ("Background", (skin.BACK,)),
     ARRANGEMENT: ("Pages and cards", (ARRANGEMENT,)),
 }
-# What belongs to the look in the settings. All of it goes back when the user undoes a change.
-LOOK = (
-    *("strTheme", "strThemeFile", "strAccent", "strLandscape", "strPicture", "dicLook"),
-    *("lstPages", "lstPagesAway", "dicPageNames", "lstCards", "lstCardsAway"),
-)
 
 
 @dataclass(slots=True)
@@ -151,6 +146,7 @@ def use(objInterface: InterfaceSettings, objTheme: ThemeFile | None, setWanted: 
     objInterface.strThemeFile = objTheme.strId if objTheme is not None else ""
     if objTheme is None or COLORS in setWanted:
         objInterface.strAccent = colors.THEME if objTheme is not None else "blue"
+        objInterface.dicColors = {}
     dicSaid = objTheme.dicSkin if objTheme is not None else {}
     objInterface.dicLook = {strKey: varOne for strKey, varOne in objInterface.dicLook.items() if strKey not in dicSaid}
     if BACKGROUND in setWanted and objTheme is not None and (objTheme.pthMedia or "background.scene" in dicSaid):
@@ -161,37 +157,17 @@ def use(objInterface: InterfaceSettings, objTheme: ThemeFile | None, setWanted: 
         arrangement.use(objInterface, objTheme.dicArrangement)
 
 
-def remember(objInterface: InterfaceSettings, pthFile: Path) -> None:
-    """Writes the look of now down, before it changes."""
-    write_json(pthFile, {strName: getattr(objInterface, strName) for strName in LOOK})
-
-
-def back(objInterface: InterfaceSettings, pthFile: Path) -> bool:
-    """Goes back to the look that was written down. What is there now is written down instead, so this can be undone."""
-    varBefore = read_json(pthFile)
-    dicNow = {strName: getattr(objInterface, strName) for strName in LOOK}
-    if not isinstance(varBefore, dict) or any(
-        type(varBefore.get(strName)) is not type(varNow) for strName, varNow in dicNow.items()
-    ):
-        return False
-    for strName in LOOK:
-        setattr(objInterface, strName, varBefore[strName])
-    objInterface.dicLook = skin.checked(objInterface.dicLook)
-    write_json(pthFile, dicNow)
-    return True
-
-
 # Saving one
 
 
 def palettes(objInterface: InterfaceSettings, objFile: ThemeFile | None) -> tuple[Palette, Palette]:
     """The colors for light and for dark the way the user has them now."""
-    strAccent = objInterface.strAccent
-    objLight, objDark = (colors.look(blnDark, strAccent, objFile) for blnDark in (False, True))
+    strAccent, dicMixed = objInterface.strAccent, objInterface.dicColors
+    objLight, objDark = (colors.look(blnDark, strAccent, objFile, dicMixed) for blnDark in (False, True))
     if objFile is not None and objFile.only:
         # The look it does not have comes from the standard colors.
-        objLight = objLight if objFile.objLight else colors.look(False, objDark.accent)
-        objDark = objDark if objFile.objDark else colors.look(True, objLight.accent)
+        objLight = objLight if objFile.objLight else colors.look(False, objDark.accent, None, dicMixed)
+        objDark = objDark if objFile.objDark else colors.look(True, objLight.accent, None, dicMixed)
     return objLight, objDark
 
 
@@ -230,8 +206,11 @@ def save(objInterface: InterfaceSettings, pthThemes: Path, pthTarget: Path, strN
     return pthTarget
 
 
-def take_background(pthSource: Path, pthOwn: Path, *, blnRedraw: bool = True) -> Path:
-    """Checks the user's own picture or video, and keeps the clean copy. The one from before is deleted."""
+def take_background(pthSource: Path, pthOwn: Path, *, blnRedraw: bool = True, setKeep: Collection[str] = ()) -> Path:
+    """Checks the user's own picture or video, and keeps the clean copy.
+
+    The ones from before are deleted, apart from those in `setKeep`, which a step back can still ask for.
+    """
     pthOwn.mkdir(PRIVATE, parents=True, exist_ok=True)
     with gate.closed(pthOwn) as pthFolder:
         objChecked = gate.picture_or_film(gate.bring(pthSource, pthFolder, gate.MOST_FILM), blnRedraw=blnRedraw)
@@ -239,6 +218,6 @@ def take_background(pthSource: Path, pthOwn: Path, *, blnRedraw: bool = True) ->
         pthNew = pthOwn / f"{objChecked.pthFile.name}{objChecked.strEnding}"
         objChecked.pthFile.replace(pthNew)
     for pthOld in pthOwn.iterdir():
-        if pthOld.is_file() and pthOld != pthNew:
+        if pthOld.is_file() and pthOld != pthNew and str(pthOld) not in setKeep:
             pthOld.unlink(missing_ok=True)
     return pthNew
