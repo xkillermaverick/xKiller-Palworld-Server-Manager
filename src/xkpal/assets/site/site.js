@@ -246,6 +246,28 @@ function frame() {
   });
 }
 
+/** What stands on a page that does not work now. A page that moved to the commercial license says so until it is closed. */
+function closed(elmPage, strPage, dicWhy) {
+  const strKept = `palworld-read-${strPage}`;
+  let blnRead = !dicWhy.first;
+  try {
+    blnRead ||= localStorage.getItem(strKept) === dicWhy.first;
+  } catch {
+    /* A browser that keeps nothing says it again next time. */
+  }
+  const close = () => {
+    try {
+      localStorage.setItem(strKept, dicWhy.first);
+    } catch {
+      /* Then it is closed until the page is opened again. */
+    }
+    closed(elmPage, strPage, { now: dicWhy.now, first: "" });
+    elmPage.querySelector("h1").focus();
+  };
+  const elmCard = make("div", { class: "empty" }, icon("lock"), make("h3", {}, blnRead ? dicWhy.now : dicWhy.first), blnRead ? null : button("Close", close));
+  elmPage.replaceChildren(make("h1", { tabindex: "-1" }, PAGES[strPage][0]), make("div", { class: "card", role: "status" }, elmCard));
+}
+
 /** On a phone, every page that has no place in the bar. */
 function more(elmPage) {
   const lstRest = dicMe.pages.slice(ON_PHONE).map((strId) => entry(strId, ...PAGES[strId]));
@@ -276,6 +298,11 @@ async function show() {
   }
   const dicPlugin = dicMe.plugins.find((dicOne) => strPage === `plug-in-${dicOne.id}`);
   document.title = `${dicPlugin?.name || shown(PAGES[strPage][0])}, ${dicHello.title}`;
+  const dicWhy = (dicServer?.closed ?? dicMe.closed)[strPage];
+  if (dicWhy) {
+    closed(elmPage, strPage, dicWhy);
+    return;
+  }
   try {
     const objPage = await import(dicPlugin ? "/site/pages/plugin.js" : `/site/pages/${strPage}.js`);
     // Somebody may have gone on to another page while this one was fetched.

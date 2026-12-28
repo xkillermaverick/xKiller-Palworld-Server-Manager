@@ -1,4 +1,4 @@
-"""Shown in place of a page that the website's owner keeps for activated apps, or paused for everybody.
+"""Shown in place of a page that the website's owner disabled, or that needs a commercial license.
 
 What the page looked after stays as it is, and its files can still be reached.
 """
@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ...core import account, free
+from ...core import free
+from ..closed import Closed
 from ..license import License
 from ..links import show_place
 from ..widgets import Card, Page, button
@@ -17,13 +18,15 @@ if TYPE_CHECKING:
 
 
 class Locked(Page):
-    """What is missing, and the two ways to get it."""
+    """Why it does not open, and the two ways to a license."""
 
     def __init__(self, frmWindow: Window, strPage: str) -> None:
         """Builds the page that stands in for another one."""
         super().__init__(free.PAGES[strPage])
         self._strSwitch = f"page.{strPage}"
         self.frmWindow, self.objEngine = frmWindow, frmWindow.objEngine
+        self.wgtClosed = Closed(frmWindow.objBridge, self._strSwitch)
+        self.add(self.wgtClosed)
         self.wgtLicense = License(frmWindow, "License", "It opens everything.")
         self.add(self.wgtLicense)
         self.pnlAccount = Card("Account", "Ask the owner of xkillerclan.com to activate it.")
@@ -37,10 +40,10 @@ class Locked(Page):
 
     def refresh(self) -> None:
         """Says why, and shows the license only when it would help."""
-        self.set_text(account.refusal(self.objEngine, self._strSwitch))
-        blnPaused = self._strSwitch in free.paused(self.objEngine)
-        self.wgtLicense.setHidden(blnPaused)
-        self.pnlAccount.setHidden(blnPaused)
+        self.wgtClosed.refresh()
+        blnDisabled = self._strSwitch in free.disabled(self.objEngine)
+        self.wgtLicense.setHidden(blnDisabled)
+        self.pnlAccount.setHidden(blnDisabled)
         self.wgtLicense.refresh()
         self.btnFolder.setVisible(self.objEngine.objLayout is not None)
 

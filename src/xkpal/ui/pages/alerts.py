@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QCheckBox, QVBoxLayout, QWidget
 
-from ...core import account
 from ...core.events import Kind
 from ...core.language import shown
+from ..closed import Closed
 from ..flow import Columns
 from ..forms import FeatureForm, Fold, Form
 from ..widgets import EDGE, Line, Page, Section, button, label
@@ -118,8 +118,7 @@ class Alerts(Page):
         """The fields for a Discord channel."""
         objTarget = self.objEngine.settings.objNotifications.objDiscord
         pnlInside = self._way("Discord channel", "", objTarget)
-        if strRefusal := account.refusal(self.objEngine, "discord.alerts"):
-            pnlInside.add(label(strRefusal, "warn"))
+        pnlInside.add(Closed(self.objBridge, "discord.alerts"))
         pnlInside.secret(
             "Webhook address",
             "In Discord, open the channel's settings, then Integrations, then Webhooks.",

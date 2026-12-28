@@ -14,7 +14,7 @@ This agreement takes away no right that you already have from that license, from
 
 ## 2. What the app does can change
 
-Parts of the app can be added, changed, removed, paused, or moved between free and commercial, for everybody at once. The app tells you when that happens, and why. If you bought a license, what was agreed with you for it stays.
+Parts of the app can be added, changed, removed, disabled, or moved between free and commercial, for everybody at once. The app tells you when that happens, and why. If you bought a license, what was agreed with you for it stays.
 
 ## 3. Activation and blocking
 

@@ -18,7 +18,7 @@ from .notices import (
     TelegramSettings,
     WebhookSettings,
 )
-from .remote import HomeNameSettings, RemoteSettings, SiteSettings, StandingSettings
+from .remote import DisabledSettings, HomeNameSettings, RemoteSettings, SiteSettings, StandingSettings
 from .server import (
     WEEKDAYS,
     BackupSettings,
@@ -52,6 +52,7 @@ __all__ = [
     "BotSettings",
     "ChatSettings",
     "CrashSettings",
+    "DisabledSettings",
     "DiscordWebhookSettings",
     "EmailSettings",
     "GuestSettings",

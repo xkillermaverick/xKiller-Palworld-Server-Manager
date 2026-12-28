@@ -119,16 +119,19 @@ class Shares:
         for strId in self.ids(objMember):
             objShare = self.on(objMember, strId)
             lstPages = self._objHost.pages(access.Person(objMember.strName, objShare.setRights))
+            dicClosed = self._objHost.closed()
             if strId != self.strOwn:
                 objLine = self.line(strId)
                 lstThere = objLine.dicMe.get("pages", lstPages) if objLine is not None else lstPages
                 lstPages = [strPage for strPage in lstPages if strPage in lstThere and strPage not in AT_HOME]
+                dicClosed = objLine.dicMe.get("closed", {}) if objLine is not None else {}
             lstRows.append(
                 {
                     "id": strId,
                     "own": strId == self.strOwn,
                     "name": self.title(strId),
                     "pages": lstPages,
+                    "closed": dicClosed,
                     "rights": sorted(objShare.setRights),
                     "paused": objShare.strPaused,
                     "until": self._until(objMember),

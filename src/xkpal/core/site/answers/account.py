@@ -41,6 +41,7 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
         "role": objHost.role_name(objMember.strRole),
         "rights": sorted(objCaller.objPerson.setRights),
         "pages": [] if blnMissing else objHost.pages(objCaller.objPerson),
+        "closed": {} if blnMissing else objHost.closed(),
         "plugins": [] if blnMissing else lstPlugins,
         "servers": lstServers,
         # What a page asks the chosen server for, instead of this one.

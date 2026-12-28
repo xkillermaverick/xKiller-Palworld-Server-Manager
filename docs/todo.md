@@ -329,7 +329,7 @@ Half built and on `main`. [pending.md](pending.md) has the order.
 - [x] The app compares its own files with the original at each start and once a day, and asks GitHub if the list is right. It offers to replace only the changed files or the whole app, and keeps the changed ones (`core/ownfiles.py`, `core/repair.py`).
 - [ ] The same repair when the app cannot open any more: from the launcher and from the installer.
 - [x] A copy with changed code can be blocked by the website while activation is on. Its page offers the repair and a request to be unblocked, and says when the answer was no.
-- [x] Everybody hears when a part is paused, works again, becomes free or needs a license, with the reason.
+- [x] Everybody hears when a feature is disabled, works again, becomes free or moves to the commercial license, with the reason. Its place in the app and in the control panel says so too.
 - [x] Messages to everybody with a picture, and good wishes on holidays (`core/greetings.py`).
 - [x] A website that looks hacked is left alone for 48 hours: links, questions for passwords, commands, infected pictures, wrong signatures, false updates (`core/doubt.py`, `assets/doubt.json`).
 - [x] A user agreement: in the Windows installer, and in the app before anything else opens. Without a yes the app cannot be used and offers to uninstall itself. A privacy page beside it.

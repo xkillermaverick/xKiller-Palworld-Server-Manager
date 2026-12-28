@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .. import backup, doctor, saves, text
+from .. import account, backup, doctor, saves, text
 from ..addons import SAVE_TOOLS
 from ..backup import Backup
 from ..catalog import SECRET_KEYS
@@ -93,6 +93,9 @@ class WorldJobs(Steps):
         def work(objTask: Task) -> None:
             """The job itself: back up, open the save editor and wait until it closes."""
             objLayout, _, _ = self._need()
+            self.objWebsite.look_before()
+            if strRefusal := account.refusal(self, "page.worldtools"):
+                raise LaunchError(strRefusal)
             self._bring_down(objTask, intSeconds, "Server closing for changes to the world")
             pthLevel = objLayout.worlds / saves.active_world(objLayout) / "Level.sav"
             backup.create(objLayout, self.backup_folder, "edit", objTask)

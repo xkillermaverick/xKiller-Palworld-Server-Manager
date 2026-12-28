@@ -27,6 +27,16 @@ class StandingSettings:
 
 
 @dataclass(slots=True)
+class DisabledSettings:
+    """A part the website disabled, and for which versions."""
+
+    strName: str = ""
+    # From this version of Palworld on, and up to this version of the app. Empty means every one.
+    strPalworld: str = ""
+    strApp: str = ""
+
+
+@dataclass(slots=True)
 class RemoteSettings:
     """The website. The tokens themselves are in the computer's password store, never here."""
 
@@ -47,10 +57,12 @@ class RemoteSettings:
     blnActivation: bool = False
     # What the website lets everybody use before the app is activated.
     dicFree: dict[str, bool] = field(default_factory=dict)
-    # Parts that are paused for everybody at the moment, and the website's words about parts that changed.
-    lstPaused: list[str] = field(default_factory=list)
+    # Parts that are disabled for everybody at the moment, and the website's words about parts that changed.
+    lstDisabled: list[DisabledSettings] = field(default_factory=list)
     dicWhy: dict[str, str] = field(default_factory=dict)
-    # When the website said so for the last time, to a day. A pause ends when it is silent for too long.
+    # Parts that moved to the commercial license, as long as nobody here has closed that message.
+    lstMoved: list[str] = field(default_factory=list)
+    # When the website said so for the last time, to a day. A part does not stay disabled when it is silent for too long.
     dblHeard: float = 0.0
     # The website looks hacked: why, when the app looks at it again, and the signed words that prove it.
     strHacked: str = ""

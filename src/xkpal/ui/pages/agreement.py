@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 POINTS = (
     "Free for everyone who plays for fun. A business needs a license.",
     "The app comes as it is, without a warranty. Keep your own backups.",
-    "What is free can change, and a part can be paused. The app tells you when and why.",
+    "What is free can change, and a feature can be disabled. The app tells you when and why.",
     "xkillerclan.com can block a copy that breaks the rules. Your server and your files stay yours.",
 )
 

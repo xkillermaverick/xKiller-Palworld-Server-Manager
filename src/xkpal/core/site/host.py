@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .. import access, addresses, colors, free, themefile
+from .. import access, account, addresses, colors, free, themefile
 from ..access import Person
 from ..business.customers import SWITCH
 from ..business.desk import Desk
@@ -188,16 +188,25 @@ class Host:
             "people": "people",
             "customers": "people",
         }
-        setClosed = {*self.options.lstHidden, *free.closed_pages(self.objEngine)}
         blnFiles = self.options.blnLook and bool(self.options.strFolder.strip())
         return [
             strId
             for strId, _strTitle in PAGES
-            if strId not in setClosed
+            if strId not in self.options.lstHidden
             and (objPerson.may(dicNeeds[strId]) or (strId == "backups" and objPerson.may("save")))
             and (strId != "files" or blnFiles)
             and (strId != "customers" or self.objCustomers is not None)
         ]
+
+    def closed(self) -> dict[str, dict[str, str]]:
+        """The pages that do not work now. What to say about each, and what to say first to who has not read it yet."""
+        dicClosed = {}
+        for strPage in free.closed_pages(self.objEngine):
+            strSwitch = f"page.{strPage}"
+            strWhy = account.refusal(self.objEngine, strSwitch)
+            blnMoved = account.just_moved(self.objEngine, strSwitch)
+            dicClosed[strPage] = {"now": account.NOT_FREE if blnMoved else strWhy, "first": strWhy if blnMoved else ""}
+        return dicClosed
 
     # Files
 

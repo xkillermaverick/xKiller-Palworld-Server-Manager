@@ -78,6 +78,9 @@ Next, in this order:
 - [ ] That list of versions grows by itself.
 - [x] Saves of 1.1.1 are read. The real server made them: its own world, and older worlds that it had opened and saved again.
 - [ ] A world changed by the own editor is opened and saved by the real server, and the changes are still there.
+- [x] A feature is "disabled", not paused. Its place in the app and in the control panel says so, and why. One that moves to the commercial license says that once, and then "Commercial license required." (`ui/closed.py`).
+- [x] A disabled feature can protect worlds: for some versions of Palworld or of the app only, and the app looks once more before it changes a world.
+- [ ] Tell xKillerMaverick when both projects are done: this one complete and then its bugs fixed, Windows Manager repaired so that everything works, with its legal texts.
 - [x] The switches for free parts stay. They cost a computer one small file and a look-up, and nothing is installed or removed by them.
 
 ### Ideas from other tools

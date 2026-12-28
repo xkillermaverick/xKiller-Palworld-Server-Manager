@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from xkpal.core import backup, catalog, ownwork, saves
+from xkpal.core import account, backup, catalog, ownwork, saves
 from xkpal.core.events import Kind, Level
 from xkpal.core.files import fingerprint, folder_size, replace_with_retry
 from xkpal.core.heldback import ScanChanged
@@ -139,6 +139,19 @@ class WorldTools:
         """Remembers whose server this is."""
         self._objEngine = objEngine
         self.objOutcome = Outcome()
+
+    def _begin(self, strName: str, fncWork: Callable[[Task], None]) -> Task:
+        """Starts a job that changes a world, unless the world tools were disabled because they do damage."""
+
+        def work(objTask: Task) -> None:
+            """Looks if that is still so, then does the job itself."""
+            objTask.update("Getting ready")
+            self._objEngine.objWebsite.look_before()
+            if strRefusal := account.refusal(self._objEngine, "page.worldtools"):
+                raise SaveError(strRefusal)
+            fncWork(objTask)
+
+        return self._objEngine.begin(strName, work)
 
     # Looking
 
@@ -279,7 +292,7 @@ class WorldTools:
                 lstText.append(f"{len(objRules.dicWorld)} rules of the world are in World settings now.")
             self._done("The world is on the server", lstText, objLayout.worlds / strWorld)
 
-        return objEngine.begin("Moving a world to the server", work)
+        return self._begin("Moving a world to the server", work)
 
     def _to_game(self, objFound: Found, objTarget: Target, strHostId: str, strName: str, blnRules: bool) -> Task:
         """Makes a co-op world for a game on this computer, or in a folder."""
@@ -318,7 +331,7 @@ class WorldTools:
                 lstText.append("The world that was there before is still there, so you may see two.")
             self._done(f"The world is ready in {objTarget.strShown}", lstText, None if blnXbox else pthPlace / strWorld)
 
-        return objEngine.begin("Making a co-op world", work)
+        return self._begin("Making a co-op world", work)
 
     def _add_rules(self, objFound: Found, pthStaging: Path, blnRules: bool) -> None:
         """Gives a co-op world the server's settings as its own rules, or takes its rules away."""
@@ -455,7 +468,7 @@ class WorldTools:
                 strTitle, lstText = self._work_on(objTask, objFound, fncWork)
             self._done(strTitle, lstText, objFound.pthFrom)
 
-        return objEngine.begin(strJob, work)
+        return self._begin(strJob, work)
 
     def _work_on(
         self, objTask: Task, objFound: Found, fncWork: Callable[[Task, Path], tuple[str, list[str]]]
@@ -521,7 +534,7 @@ class WorldTools:
             convert_file(pthFrom, pthTo, progress(objTask))
             self._done("The file is converted", [f"It is in {pthTo}."], pthTo)
 
-        return self._objEngine.begin("Converting a save", work)
+        return self._begin("Converting a save", work)
 
     def _done(self, strTitle: str, lstText: list[str], pthWorld: Path | None) -> None:
         """Remembers what was done, and writes it into the history."""

@@ -4,8 +4,9 @@
 everybody, ``false`` needs a license or an activated account. The website answers with the same names, and what it says
 counts more. A name never changes once it was in a release.
 
-The website can also pause a part for everybody, with or without a license, for example when it does damage. It says why.
-A pause ends by itself when the website has not repeated it for some time, so a website that is gone holds nothing back.
+The website can also disable a part for everybody, with or without a license, for example when it does damage. It says why.
+That can count only from one version of Palworld on, or only up to one version of the app, when the next one repairs it.
+It ends by itself when the website has not repeated it for some time, so a website that is gone holds nothing back.
 
 A few things have no switch, so that nobody is ever shut out of an own server: starting and stopping it, its folder and
 how it runs, going back to a backup, app updates, and everything that leads to a license.
@@ -17,9 +18,12 @@ import functools
 import time
 from typing import TYPE_CHECKING
 
+from .. import __version__
+from . import versions
 from .features import FEATURES
 from .files import read_json
 from .paths import asset
+from .settings import DisabledSettings
 
 if TYPE_CHECKING:
     from .engine import Engine
@@ -48,8 +52,8 @@ FREE = {
     "tool.trial": "Testing updates on a copy",
 }
 
-# How long a pause counts after the website said so for the last time, in seconds.
-_PAUSE = 14 * 86400
+# How long a part stays disabled after the website said so for the last time, in seconds.
+_KEPT = 14 * 86400
 
 
 @functools.cache
@@ -65,10 +69,33 @@ def is_free(objEngine: Engine, strName: str) -> bool:
     return objEngine.settings.objRemote.dicFree.get(strName, usual().get(strName, True))
 
 
-def paused(objEngine: Engine) -> set[str]:
+def read_disabled(varSaid: object) -> list[DisabledSettings]:
+    """The parts the website disabled. Each is a name, or a name with the versions it counts for."""
+    lstFound = []
+    for varOne in varSaid if isinstance(varSaid, list) else []:
+        dicOne = varOne if isinstance(varOne, dict) else {"name": varOne}
+        strName, strPalworld, strApp = (dicOne.get(strField, "") for strField in ("name", "palworld", "app"))
+        if strName in FREE and isinstance(strPalworld, str) and isinstance(strApp, str):
+            lstFound.append(DisabledSettings(strName, strPalworld[:20], strApp[:20]))
+    return lstFound
+
+
+def disabled(objEngine: Engine) -> set[str]:
     """The parts that nobody can use at the moment."""
     objRemote = objEngine.settings.objRemote
-    return set(objRemote.lstPaused) if time.time() - objRemote.dblHeard < _PAUSE else set()
+    if time.time() - objRemote.dblHeard >= _KEPT:
+        return set()
+    return {objOne.strName for objOne in objRemote.lstDisabled if _counts_here(objEngine, objOne)}
+
+
+def _counts_here(objEngine: Engine, objOne: DisabledSettings) -> bool:
+    """Says if it is meant for these versions. One that is not known counts, because this protects somebody."""
+    if objOne.strApp and versions.newer(__version__, objOne.strApp):
+        return False
+    if objOne.strPalworld and objEngine.objLayout is not None:
+        strHere = objEngine.objVersions.know(versions.identify(objEngine.objLayout)).called
+        return not versions.newer(objOne.strPalworld, strHere)
+    return True
 
 
 def why(objEngine: Engine, strName: str) -> str:

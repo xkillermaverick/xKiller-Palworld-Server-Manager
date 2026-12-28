@@ -7,8 +7,9 @@ from typing import TYPE_CHECKING, Any
 
 from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
 
-from ...core import account, actions, free
+from ...core import actions
 from ...core.language import shown
+from ..closed import Closed
 from ..forms import FeatureForm, Steps
 from ..links import go
 from ..people import People, RoleLists
@@ -58,8 +59,11 @@ class Bot(Page):
         pnlInside, objOptions = pnlForm.pnlInside, self.objEngine.settings.objBot
         self.lblDiscord = label("")
         pnlInside.add(self.lblDiscord)
-        self.lblFree = label("", "warn")
-        pnlInside.add(self.lblFree, blnJoined=True)
+        self.lstClosed = [
+            Closed(self.objBridge, strName, blnNamed=True) for strName in ("discord.status", "discord.commands")
+        ]
+        for wgtClosed in self.lstClosed:
+            pnlInside.add(wgtClosed, blnJoined=True)
         pnlInside.secret("Bot token", "", "discord_bot_token")
         pnlInside.text("Discord server ID", "Commands appear only in this server.", objOptions, "strServerId", intLimit=20)
         pnlInside.switch(
@@ -202,14 +206,9 @@ class Bot(Page):
     # News
 
     def refresh(self) -> None:
-        """Shows if the bots are connected, and what the website keeps for activated apps."""
-        lstClosed = [
-            f"{shown(free.FREE[strName])}: {shown(strRefusal)}"
-            for strName in ("discord.status", "discord.commands")
-            if (strRefusal := account.refusal(self.objEngine, strName))
-        ]
-        self.lblFree.setText("\n".join(lstClosed))
-        self.lblFree.setVisible(bool(lstClosed))
+        """Shows if the bots are connected, and what does not work at the moment."""
+        for wgtClosed in self.lstClosed:
+            wgtClosed.refresh()
         self._tell(self.lblDiscord, self.objEngine.objFeatures.get("discord_bot"), "Discord")
         self._tell(self.lblTelegram, self.objEngine.objFeatures.get("telegram_bot"), "Telegram")
         if not self.objEngine.distant:

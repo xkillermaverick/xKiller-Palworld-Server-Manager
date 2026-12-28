@@ -30,8 +30,9 @@ DAY = 86400
 SIGN_IN, KEY = "sign-in", "key"
 
 SIGNED_OUT = "You were signed out on the website."
-NOT_FREE = "This needs a license or an activated account."
-PAUSED = "Paused for everybody at the moment."
+DISABLED = "This feature is disabled."
+MOVED = "This feature is part of the commercial license now."
+NOT_FREE = "Commercial license required."
 
 
 def machine(objEngine: Engine) -> str:
@@ -357,15 +358,28 @@ def activated(objEngine: Engine) -> bool:
 
 def works(objEngine: Engine, strName: str) -> bool:
     """Says if one of the parts with a switch on the website can be used now."""
-    return strName not in free.paused(objEngine) and (free.is_free(objEngine, strName) or activated(objEngine))
+    return strName not in free.disabled(objEngine) and (free.is_free(objEngine, strName) or activated(objEngine))
 
 
 def refusal(objEngine: Engine, strName: str) -> str:
-    """Why a part does not work now, with the website's own words when there are any. Empty when it works."""
+    """Why a part does not work now, with the website's own words where they help. Empty when it works."""
     if works(objEngine, strName):
         return ""
-    strWhat = PAUSED if strName in free.paused(objEngine) else NOT_FREE
-    return f"{strWhat} {free.why(objEngine, strName)}".rstrip()
+    if strName in free.disabled(objEngine):
+        return f"{DISABLED} {free.why(objEngine, strName)}".rstrip()
+    return f"{MOVED} {free.why(objEngine, strName)}".rstrip() if just_moved(objEngine, strName) else NOT_FREE
+
+
+def just_moved(objEngine: Engine, strName: str) -> bool:
+    """Says if a part moved to the commercial license, and nobody here has closed the message about it yet."""
+    return strName in objEngine.settings.objRemote.lstMoved and strName not in free.disabled(objEngine)
+
+
+def close_moved(objEngine: Engine, strName: str) -> None:
+    """Somebody has read that it moved. From now on it only says what is required."""
+    objRemote = objEngine.settings.objRemote
+    objRemote.lstMoved = [strOne for strOne in objRemote.lstMoved if strOne != strName]
+    objEngine.save_settings()
 
 
 def describe(objSaid: StandingSettings) -> tuple[str, str]:

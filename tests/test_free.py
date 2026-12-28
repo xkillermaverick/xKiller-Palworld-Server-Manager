@@ -17,6 +17,7 @@ from test_site_server import Open
 from xkpal.core import account, commercial, free, ownfiles
 from xkpal.core.paths import asset
 from xkpal.core.process import LaunchError
+from xkpal.core.versions import Version
 
 
 def ask(bench: Bench, site: Site, **dicFree: bool) -> None:
@@ -27,7 +28,7 @@ def ask(bench: Bench, site: Site, **dicFree: bool) -> None:
 
 def said(bench: Bench) -> list[tuple[str, str]]:
     """What the app announced about the parts, oldest first."""
-    setTitles = {"Free for everybody now", "Needs a license now", "Paused for now", "Works again"}
+    setTitles = {"Free for everybody now", "Moved to the commercial license", "Disabled for everybody", "Works again"}
     return [(objEvent.strTitle, objEvent.strDetail) for objEvent in bench.lstEvents if objEvent.strTitle in setTitles]
 
 
@@ -82,11 +83,11 @@ def test_an_old_name_does_not_open_the_business_parts(bench: Bench, site: Site) 
 def test_whoever_loses_a_part_reads_about_it_once(bench: Bench, site: Site) -> None:
     bench.enable("backups")
     ask(bench, site, part__backups=False, part__sleep=False, page__world=False)
-    lstSaid = [objEvent for objEvent in bench.lstEvents if objEvent.strTitle == "Needs a license now"]
+    lstSaid = [objEvent for objEvent in bench.lstEvents if objEvent.strTitle == "Moved to the commercial license"]
     # What was never turned on is not missed.
     assert [objEvent.strDetail for objEvent in lstSaid] == ["Scheduled backups, World settings."]
     ask(bench, site, part__backups=False, part__sleep=False, page__world=False)
-    assert bench.titles().count("Needs a license now") == 1
+    assert bench.titles().count("Moved to the commercial license") == 1
     until(lambda: bench.objEngine.objFeatures.get("backups") is None)
     ask(bench, site)
     assert bench.titles().count("Free for everybody now") == 1
@@ -102,7 +103,7 @@ def test_a_license_opens_everything(bench: Bench, site: Site) -> None:
 
 def test_older_versions_can_need_a_license(bench: Bench, site: Site) -> None:
     ask(bench, site, tool__versions=False)
-    with pytest.raises(LaunchError, match="needs a license"):
+    with pytest.raises(LaunchError, match="commercial license"):
         bench.objEngine.fetch_version("1234567890")
 
 
@@ -112,9 +113,15 @@ def test_older_versions_can_need_a_license(bench: Bench, site: Site) -> None:
 def test_a_page_that_is_not_free_says_so(bench: Bench, site: Site, window: Any) -> None:
     window.open("backups")
     assert account.NOT_FREE not in words(window)
+    site.dicSettings["why"] = {"page.backups": "It pays for the server."}
     ask(bench, site, page__backups=False)
-    # It changes while somebody looks at it.
-    spin(lambda: account.NOT_FREE in words(window))
+    # It changes while somebody looks at it, and says first that it moved, and why.
+    spin(lambda: f"{account.MOVED} It pays for the server." in words(window))
+    window.open("dashboard")
+    window.open("backups")
+    assert account.MOVED in words(window) and account.NOT_FREE not in words(window)
+    next(btnOne for btnOne in _buttons(window) if btnOne.text() == "Close" and btnOne.isVisible()).click()
+    assert account.NOT_FREE in words(window) and "It pays for the server." not in words(window)
     assert "Open backups" in words(window) and window.strCurrent.partition(":")[0] == "backups"
     window.open("dashboard")
     assert account.NOT_FREE not in words(window)
@@ -127,8 +134,14 @@ def test_a_page_that_is_not_free_says_so(bench: Bench, site: Site, window: Any) 
 def test_the_control_panel_follows_too(bench: Bench, site: Site, tmp_path: Path) -> None:
     objBrowser = Open(bench, tmp_path).browser("admin")
     assert objBrowser.ask("GET", "/api/backups")[0] == 200
+    assert not objBrowser.ask("GET", "/api/me")[1]["closed"]
     ask(bench, site, page__backups=False)
     assert objBrowser.ask("GET", "/api/backups")[0] == 403
+    dicMe = objBrowser.ask("GET", "/api/me")[1]
+    assert "backups" in dicMe["pages"]
+    assert dicMe["closed"] == {"backups": {"now": account.NOT_FREE, "first": account.MOVED}}
+    account.close_moved(bench.objEngine, "page.backups")
+    assert objBrowser.ask("GET", "/api/me")[1]["closed"] == {"backups": {"now": account.NOT_FREE, "first": ""}}
     ask(bench, site)
     assert objBrowser.ask("GET", "/api/backups")[0] == 200
 
@@ -280,10 +293,15 @@ def test_a_release_brings_its_list(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 def test_a_switch_says_that_its_part_is_not_free(bench: Bench, site: Site, window: Any) -> None:
     window.open("automation")
     assert account.NOT_FREE not in words(window)
+    ask(bench, site)
     ask(bench, site, part__scheduled_restart=False)
     window.open("dashboard")
     window.open("automation")
-    assert account.NOT_FREE in words(window)
+    assert account.MOVED in words(window)
+    account.close_moved(bench.objEngine, "part.scheduled_restart")
+    window.open("dashboard")
+    window.open("automation")
+    assert account.NOT_FREE in words(window) and account.MOVED not in words(window)
 
 
 # What everybody hears
@@ -296,8 +314,8 @@ def test_everybody_hears_about_a_change(bench: Bench, site: Site) -> None:
     site.dicSettings["why"] = {"part.sleep": "It is part of  the license from today."}
     ask(bench, site, part__sleep=False, part__theme_days=False)
     assert said(bench) == [
-        ("Needs a license now", "Sleep when empty. It is part of the license from today."),
-        ("Needs a license now", "Theme days."),
+        ("Moved to the commercial license", "Sleep when empty. It is part of the license from today."),
+        ("Moved to the commercial license", "Theme days."),
     ]
     ask(bench, site, part__sleep=False, part__theme_days=False)
     assert len(said(bench)) == 2
@@ -306,38 +324,69 @@ def test_everybody_hears_about_a_change(bench: Bench, site: Site) -> None:
     assert said(bench)[2:] == [("Free for everybody now", "Sleep when empty, Theme days.")]
 
 
-def test_a_paused_part_stops_for_everybody(bench: Bench, site: Site, window: Any) -> None:
+def test_a_disabled_part_stops_for_everybody(bench: Bench, site: Site, window: Any) -> None:
     objEngine = bench.objEngine
     bench.enable("sleep")
     account.use_key(objEngine, KEY)
     ask(bench, site)
     until(lambda: objEngine.objFeatures.get("sleep") is not None)
-    site.dicSettings |= {"paused": ["part.sleep", "page.world"], "why": {"part.sleep": "It fails with Palworld 1.2."}}
+    site.dicSettings |= {"disabled": ["part.sleep", "page.world"], "why": {"part.sleep": "It fails with Palworld 1.2."}}
     ask(bench, site)
     # A license does not help here, and what was turned on stays turned on.
     until(lambda: objEngine.objFeatures.get("sleep") is None)
     assert objEngine.settings.dicFeatures["sleep"]
-    assert account.refusal(objEngine, "part.sleep") == f"{account.PAUSED} It fails with Palworld 1.2."
-    assert ("Paused for now", "Sleep when empty. It fails with Palworld 1.2.") in said(bench)
+    assert account.refusal(objEngine, "part.sleep") == f"{account.DISABLED} It fails with Palworld 1.2."
+    assert ("Disabled for everybody", "Sleep when empty. It fails with Palworld 1.2.") in said(bench)
     window.open("world")
-    assert account.PAUSED in words(window) and "Product key" not in words(window)
-    site.dicSettings |= {"paused": [], "why": {}}
+    assert account.DISABLED in words(window) and "Product key" not in words(window)
+    site.dicSettings |= {"disabled": [], "why": {}}
     ask(bench, site)
     until(lambda: objEngine.objFeatures.get("sleep") is not None)
     assert said(bench)[-1] == ("Works again", "Sleep when empty, World settings.")
 
 
-def test_a_pause_ends_when_the_website_is_gone(bench: Bench, site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
-    site.dicSettings["paused"] = ["part.sleep", "part.app_updates", 7]
+def test_a_part_works_again_when_the_website_is_gone(bench: Bench, site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    site.dicSettings["disabled"] = ["part.sleep", "part.app_updates", 7]
     ask(bench, site)
-    assert free.paused(bench.objEngine) == {"part.sleep"}
+    assert free.disabled(bench.objEngine) == {"part.sleep"}
     dblNow = time.time()
     monkeypatch.setattr(time, "time", lambda: dblNow + 15 * 86400)
-    assert not free.paused(bench.objEngine)
+    assert not free.disabled(bench.objEngine)
+
+
+def test_disabled_for_some_versions_only(bench: Bench, site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    objEngine = bench.objEngine
+    site.dicSettings["disabled"] = [
+        {"name": "part.sleep", "palworld": "1.2.0"},
+        {"name": "part.mods", "app": "2.0.0"},
+        {"name": "part.guests", "app": "99.0.0"},
+        {"name": "part.sleep", "palworld": 7},
+        {"palworld": "1.0"},
+    ]
+    ask(bench, site)
+    # Nobody knows which Palworld this is, so it counts.
+    assert free.disabled(objEngine) == {"part.sleep", "part.guests"}
+    for strHave, blnDisabled in (("1.1.1.5", False), ("1.2.0.9", True), ("1.10.0", True)):
+        monkeypatch.setattr(objEngine.objVersions, "know", lambda _objSeen, strHave=strHave: Version(strName=strHave))
+        assert ("part.sleep" in free.disabled(objEngine)) is blnDisabled
+
+
+def test_a_world_is_not_changed_by_a_part_that_was_just_disabled(bench: Bench, site: Site) -> None:
+    objEngine = bench.objEngine
+    ask(bench, site)
+    site.dicSettings["disabled"] = ["page.worldtools"]
+    lstDone: list[bool] = []
+    # The app looked a moment ago, so it does not ask again.
+    objTask = objEngine.objWorlds._begin("Trying", lambda _objTask: lstDone.append(True))
+    assert objTask.objFinished.wait(20) and lstDone == [True]
+    objEngine.objWebsite._dblLooked -= 3600
+    objTask = objEngine.objWorlds._begin("Trying", lambda _objTask: lstDone.append(True))
+    assert objTask.objFinished.wait(20) and lstDone == [True]
+    assert objTask.strProblem.startswith(account.DISABLED)
 
 
 def test_a_license_covers_what_is_not_free_any_more(bench: Bench, site: Site) -> None:
     account.use_key(bench.objEngine, KEY)
     ask(bench, site)
     ask(bench, site, part__sleep=False)
-    assert said(bench) == [("Needs a license now", "Sleep when empty. Your license covers it.")]
+    assert said(bench) == [("Moved to the commercial license", "Sleep when empty. Your license covers it.")]

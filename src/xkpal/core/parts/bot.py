@@ -14,7 +14,7 @@ from typing import Any
 import discord
 from discord import app_commands
 
-from .. import access, account, actions, free, presets, text
+from .. import access, account, actions, presets, text
 from ..access import NotAllowed, Person
 from ..actions import LABELS, Action
 from ..catalog import SECRET_KEYS, SETTINGS
@@ -36,7 +36,6 @@ BUTTONS = (
     ("save", "Save", discord.ButtonStyle.secondary),
     ("backup", "Back up", discord.ButtonStyle.secondary),
 )
-CLOSED = "The owner of this server has to activate the app for this."
 
 
 def describe(objEngine: Engine) -> discord.Embed:
@@ -220,9 +219,7 @@ class _Client(discord.Client):
     ) -> None:
         """Checks the person, does what they asked for and says how it went."""
         objPerson = self.person(objInteraction)
-        strRefusal = ""
-        if not account.works(self.objEngine, objAction.strSwitch):
-            strRefusal = account.PAUSED if objAction.strSwitch in free.paused(self.objEngine) else CLOSED
+        strRefusal = account.refusal(self.objEngine, objAction.strSwitch)
         if not strRefusal and not objPerson.may(objAction.strRight):
             strRefusal = "You do not have permission to do that."
         if strRefusal:

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayou
 from ..core.language import shown, unit
 from ..core.settings import LIMITS
 from .bridge import Bridge
+from .closed import Closed
 from .widgets import Group, Line, Panel, Switch, button, label
 
 
@@ -302,7 +303,6 @@ class FeatureForm(Fold):
         self, objBridge: Bridge, strFeatureId: str, fncAfter: Callable[[bool], None] | None = None, strTitle: str = ""
     ) -> None:
         """Starts the group for one feature, with the words from the list of features."""
-        from ..core import account
         from ..core.features import BY_ID
 
         objFeature = BY_ID[strFeatureId]
@@ -317,23 +317,15 @@ class FeatureForm(Fold):
         super().__init__(
             objBridge, strTitle or objFeature.strTitle, objFeature.strHelp, bool(dicFeatures.get(strFeatureId)), flip
         )
-        self._fncRefusal = lambda: account.refusal(objBridge.objEngine, objFeature.strSwitch)
-        self.lblClosed = label("", "warn")
-        self._say_closed()
-        self.add(self.lblClosed, blnJoined=True)
+        self.wgtClosed = Closed(objBridge, objFeature.strSwitch)
+        self.add(self.wgtClosed, blnJoined=True)
         # It belongs right below the switch.
-        self._layColumn.removeWidget(self.lblClosed)
-        self._layColumn.insertWidget(1, self.lblClosed)
-
-    def _say_closed(self) -> None:
-        """Says why this part does not work at the moment, whether it is on or not."""
-        strRefusal = self._fncRefusal()
-        self.lblClosed.setText(shown(strRefusal))
-        self.lblClosed.setVisible(bool(strRefusal))
+        self._layColumn.removeWidget(self.wgtClosed)
+        self._layColumn.insertWidget(1, self.wgtClosed)
 
     def showEvent(self, evtShown: QShowEvent) -> None:
         """Looks again each time it comes into view."""
-        self._say_closed()
+        self.wgtClosed.refresh()
         super().showEvent(evtShown)
 
 

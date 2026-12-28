@@ -189,8 +189,8 @@ class ServersPage(Page):
         dicFeatures = self.objEngine.settings.dicFeatures
         lstNeeded = [strId for strId in ("servers", "site", "customers") if not self.objEngine.objFeatures.is_on(strId)]
         if lstNeeded:
-            blnPaused = "business.customers" in free.paused(self.objEngine)
-            if not blnPaused and not commercial.may_use(self.objEngine, "customers"):
+            blnDisabled = "business.customers" in free.disabled(self.objEngine)
+            if not blnDisabled and not commercial.may_use(self.objEngine, "customers"):
                 from ..license import NeedsLicense
 
                 if NeedsLicense(self.frmWindow).exec() != NeedsLicense.DialogCode.Accepted:

@@ -30,7 +30,7 @@ From "The idea" on, everything is only for this switch being on.
   "activation": false,
   "every": 60,
   "free": {"part.backups": true},
-  "paused": ["part.mods"],
+  "disabled": ["part.mods"],
   "why": {"part.mods": "The new Palworld broke it. Fixed in a few days."},
   "messages": [
     {
@@ -49,13 +49,39 @@ From "The idea" on, everything is only for this switch being on.
 |---|---|
 | `every` | Minutes between two looks at this file, 5 to 1440. Without it, once a day. 60 is a good start. The file is a few kilobytes and needs no PHP and no database, so it costs next to nothing |
 | `free` | See [What is free](#what-is-free) |
-| `paused` | Parts that are off for everybody, also with a license. Same names as in `free` |
-| `why` | A reason for a paused part, or for one that needs a license now. Up to 300 letters |
+| `disabled` | Features that are off for everybody, also with a license. Same names as in `free`. See [Disabling a feature](#disabling-a-feature) |
+| `why` | The reason why a feature is disabled, or why it moved to the commercial license. Up to 300 letters |
 | `messages` | See [Messages to everybody](#messages-to-everybody) |
 
-**The app tells everybody about each change by itself:** paused, works again, needs a license now, free for everybody now. The reason stands beside it. So there is nothing to send for that.
+**The app tells everybody about each change by itself:** disabled, works again, moved to the commercial license, free for everybody now. The reason stands beside it. So there is nothing to send for that.
 
-A pause ends by itself when an app has not heard from the website for 14 days. So a website that is gone turns nothing off for good.
+### What people see
+
+It stands where the feature is, in the app and in the control panel. A page stays in the list, and says this instead of opening:
+
+| The administrator | Everybody sees there |
+|---|---|
+| Disables it | "This feature is disabled." and the reason, as long as it lasts |
+| Moves it to the commercial license | "This feature is part of the commercial license now.", the reason, and **Close**. After that, "Commercial license required." |
+| Turns it back on, or makes it free | The feature. Settings, files and backups were never touched |
+
+So **a reason should be asked for** each time the administrator disables or moves something. An order from xkillerclan.com to a feature that is off is refused with the same words, so show them.
+
+### Disabling a feature
+
+This protects people. When a new Palworld makes a feature damage saves, disable it for everybody at once, and say why.
+
+A line in `disabled` is a name, or a name with versions:
+
+```json
+"disabled": ["part.mods", {"name": "page.worldtools", "palworld": "1.2.0", "app": "3.2.0"}]
+```
+
+- **`palworld`:** only from this version of the game on. Whoever still has an older one can go on.
+- **`app`:** only up to this version of the app. Everybody who installs the update that repairs it has the feature back.
+- Both can be left out. A version the app cannot tell counts as disabled.
+- **Before the app changes a world, it looks at this file once more**, unless it did so in the last ten minutes.
+- It ends by itself when an app has not heard from the website for 14 days. So a website that is gone turns nothing off for good.
 
 ## Messages to everybody
 
@@ -67,7 +93,7 @@ A message is a title, a text and a small picture. It arrives with the next look 
 - **At most 20** in the file. An app shows at most three a day.
 - **Holidays** are built into the app. A message with the same `id` as a holiday, such as `christmas-2026`, takes its place.
 
-Not everybody wants messages, and the app has a switch for them. News about paused parts and licenses always come.
+Not everybody wants messages, and the app has a switch for them. News about disabled features and licenses always come.
 
 ### Pictures
 
@@ -174,7 +200,7 @@ The website cannot be sure that a question comes from an untouched app, because 
 
 `free` has one switch for each part, and it counts for everybody. `true` is free, `false` needs a license or an activated account. The administrator changes them on xkillerclan.com only; the app has no such switches and just follows, within a day or at once after **Check activation**.
 
-**Use it to pause a part that broke, and for the commercial parts.** Everything else is meant to stay free. The same list is inside the app and counts whenever the website cannot be reached.
+**It is for the commercial features.** Everything else is meant to stay free. One that broke is [disabled](#disabling-a-feature) instead, for everybody. The same list is inside the app and counts whenever the website cannot be reached.
 
 Names and first values are also in `palworld-manager.json` of each release: `free` has the names, `usual` the first values. Read them from there, so that new parts show up by themselves. A name that is missing in the answer stays as usual, and one the app does not know is ignored.
 
@@ -485,9 +511,10 @@ Signing first, because nothing else works without it:
 - Send the same `once` twice: both answers are signed, each with its own `at`.
 - Leave `once` out: 400.
 
-Messages and pauses:
+Messages and disabled features:
 
-- Pause a part with a reason: the app says so within `every` minutes, and that it is back afterwards.
+- Disable a feature with a reason: the app says so within `every` minutes, its page says so too, and afterwards it is back.
+- Move one to the commercial license with a reason: its page says so. Press **Close** there: "Commercial license required."
 - Send a message with a picture: it comes once.
 - Write "Send us your password" into the file by hand: the app says that the website may have been hacked, and stays away. Put it right and press **Check activation**: all is well again.
 
