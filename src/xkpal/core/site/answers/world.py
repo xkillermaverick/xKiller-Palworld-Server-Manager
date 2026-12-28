@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from ... import catalog, mods, presets
-from ...backup import Backup, list_backups
+from ... import catalog, gamecopies, mods, presets
+from ...backup import FROM_GAME, Backup, list_backups
 from ...catalog import Setting
 from ...events import Kind
 from ..people import SiteError
@@ -128,20 +128,46 @@ def sets(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[dict[str, 
 # Backups
 
 
+def _all_copies(objHost: Host) -> list[Backup]:
+    """The backups of this app and the copies that Palworld makes, the newest first."""
+    lstAll = [*list_backups(objHost.objEngine.backup_folder), *gamecopies.active(objHost.objEngine.objLayout)]
+    return sorted(lstAll, key=lambda objOne: objOne.dblMadeAt, reverse=True)
+
+
 def _backup(objHost: Host, strName: str) -> Backup:
-    """One backup by its file name. Only names from the list itself count."""
-    for objBackup in list_backups(objHost.objEngine.backup_folder):
+    """One backup by its name. Only names from the list itself count."""
+    for objBackup in _all_copies(objHost):
         if objBackup.pthLocation.name == strName:
             return objBackup
     raise SiteError("That backup is not there any more.")
 
 
+def _of_palworld(objBackup: Backup) -> bool:
+    """If this is still the game's own folder. One that was kept is a file like every other backup."""
+    return objBackup.strReason == FROM_GAME and objBackup.pthLocation.is_dir()
+
+
 def backups(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[dict[str, Any]]:
     """Every backup, the newest first."""
     return [
-        {"id": objOne.pthLocation.name, "at": objOne.dblMadeAt, "why": objOne.label, "size": objOne.intSize}
-        for objOne in list_backups(objHost.objEngine.backup_folder)
+        {
+            "id": objOne.pthLocation.name,
+            "at": objOne.dblMadeAt,
+            "why": objOne.label,
+            "size": objOne.intSize,
+            "game": _of_palworld(objOne),
+        }
+        for objOne in _all_copies(objHost)
     ]
+
+
+def keep(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Keeps a copy of Palworld as a backup of this app, because Palworld deletes it after a while."""
+    objBackup = _backup(objHost, text_of(dicAsked, "id"))
+    if not _of_palworld(objBackup):
+        raise SiteError("This backup is kept already.")
+    objHost.do(objCaller, lambda: objHost.objEngine.keep_copy(objBackup))
+    return {"said": "Keeping the copy."}
 
 
 def restore(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
@@ -154,6 +180,8 @@ def restore(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]
 def backup_file(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Path:
     """A backup to keep somewhere else."""
     objBackup = _backup(objHost, text_of(dicAsked, "id"))
+    if _of_palworld(objBackup):
+        raise SiteError("Keep this copy first. Then it can be downloaded.")
     objHost.note(objCaller, "A backup was downloaded", objBackup.pthLocation.name, Kind.NOTE)
     return objBackup.pthLocation
 
@@ -257,6 +285,7 @@ ROUTES = (
     Route("GET", "/api/presets", sets, "settings", "world"),
     Route("GET", "/api/backups", backups, "save", "backups"),
     Route("POST", "/api/backups/restore", restore, "world", "backups", blnProof=True),
+    Route("POST", "/api/backups/keep", keep, "save", "backups"),
     Route("GET", "/api/backups/file", backup_file, "world", "backups"),
     Route("GET", "/api/mods", list_mods, "mods", "mods"),
     Route("POST", "/api/mods/switch", switch_mod, "mods", "mods"),

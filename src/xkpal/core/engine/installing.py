@@ -16,7 +16,7 @@ from ..programs import open_console
 from ..steamcmd import SteamCmd, SteamError, check_space
 from ..tasks import Task
 from ..versions import VersionError
-from .states import LogLine, SettingsChanged, State
+from .states import PROBLEMS, LogLine, SettingsChanged, State
 from .trying import Trying
 
 if TYPE_CHECKING:
@@ -93,6 +93,31 @@ class Installing(Trying):
 
         strName = "Installing the server" if blnFresh else "Updating the server"
         return self._begin(strName, State.INSTALLING, work)
+
+    def _update_before_start(self, objTask: Task) -> None:
+        """Installs a newer Palworld right before the server starts, if the owner wants that. It starts either way."""
+        objOptions, objLayout = self.settings.objServerUpdate, self.objLayout
+        blnWanted = objOptions.blnAtStart and not objOptions.blnStay and self.objFeatures.is_on("server_updates")
+        if not blnWanted or objLayout is None or self.objProcess is None or self.objProcess.running():
+            return
+        try:
+            strBefore, strNewest = objLayout.installed_build(), self._newest(objTask)
+            if strNewest in ("", strBefore):
+                return
+            if objOptions.blnTryFirst and self.can_try:
+                objVerdict = self.verdict_on(strNewest)
+                if objVerdict is None or not objVerdict.blnGood:
+                    return  # The test takes too long for a start. It is done while the server runs.
+            if saves.list_worlds(objLayout):
+                self._backup_or_warn(objTask, "update")
+            self._keep_version(objTask)
+            with self.lckSteamLock:
+                self.objProcess.install(self.steamcmd, objTask, lambda strLine: self.objBus.publish(LogLine(strLine)))
+            if (strAfter := objLayout.installed_build()) != strBefore:
+                self._renew_guard(objTask)
+                self.announce_event(Kind.UPDATED, "Server updated", f"Build {strAfter}", Level.GOOD)
+        except PROBLEMS as excError:
+            self.announce_event(Kind.NOTE, "The server starts without its update", str(excError), Level.WARNING)
 
     def _keep_version(self, objTask: Task) -> None:
         """Keeps the installed version before a newer one takes its place. It is a help, so nothing waits for it."""

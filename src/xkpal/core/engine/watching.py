@@ -169,6 +169,7 @@ class Watching(Jobs):
                     objTask=self._task_view(),
                     intSettingsWaiting=self._count_waiting(),
                     blnAsleep=bool(getattr(self.objFeatures.get("sleep"), "blnAsleep", False)),
+                    tupPlans=self._plans(),
                 )
             )
             return
@@ -207,6 +208,8 @@ class Watching(Jobs):
                 self.objSpeeds.note(
                     dblStarted, self._tupSpeedSince[1], objMetrics.intFps, objUsage.dblCpuPercent, objMetrics.intPlayers
                 )
+        tupPlans, dblRestartAt = self._plans(), self._due("scheduled_restart")
+        lstRestarts = [dblAt for dblAt, strDo, _strWords in tupPlans if strDo == "restart"]
         self._publish(
             Snapshot(
                 enmState=enmState,
@@ -219,9 +222,10 @@ class Watching(Jobs):
                 objMetrics=objMetrics,
                 tupPlayers=tupPlayers,
                 objTask=self._task_view(),
-                dblRestartAt=self._due("scheduled_restart"),
+                dblRestartAt=min([*lstRestarts, *([dblRestartAt] if dblRestartAt else [])], default=None),
                 dblBackupAt=self._due("backups"),
                 intSettingsWaiting=self._count_waiting(),
+                tupPlans=tupPlans,
             )
         )
 
@@ -251,6 +255,11 @@ class Watching(Jobs):
         """The next moment a feature plans to act."""
         objRuntime = self.objFeatures.get(strFeatureId)
         return objRuntime.dblDueAt if objRuntime is not None else None
+
+    def _plans(self) -> tuple[tuple[float, str, str], ...]:
+        """What the timetable does next: when, what and its words."""
+        objRuntime = self.objFeatures.get("timetable")
+        return objRuntime.tupNext if objRuntime is not None else ()
 
     def _ask_server(self, dblStarted: float) -> tuple[Link, ServerInfo | None, Metrics | None, tuple[Player, ...] | None]:
         """Asks the running server for its numbers and players."""
@@ -287,7 +296,7 @@ class Watching(Jobs):
             )
         if self._undo_addons():
             with contextlib.suppress(Busy):
-                self.start_server()
+                self.start_server(blnLook=False)
             return
         if self.guard_refused():
             # Starting again would end the same way, so this waits for a person or for an update.

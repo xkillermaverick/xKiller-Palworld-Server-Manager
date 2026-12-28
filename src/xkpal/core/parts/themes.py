@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from .. import catalog, presets
+from .. import presets
 from ..engine import PROBLEMS, Busy, Engine
 from ..events import Kind
 from ..features import BaseRuntime
-from ..files import read_json, write_json
+from ..layers import THEME
 from ..settings import WEEKDAYS
 
 
@@ -16,13 +16,9 @@ class Themes(BaseRuntime):
     """Uses another preset on chosen days and puts the normal settings back afterwards."""
 
     def __init__(self, objEngine: Engine) -> None:
-        """Reads which theme is on and what was there before it."""
+        """Nothing was skipped yet."""
         super().__init__(objEngine)
-        self._pthFile = objEngine.objPaths.pthRoot / "theme-day.json"
-        dicSaved = read_json(self._pthFile)
-        dicSaved = dicSaved if isinstance(dicSaved, dict) else {}
-        self.strCurrent = str(dicSaved.get("theme") or "")
-        self._dicBefore: dict[str, str] = dict(dicSaved.get("before") or {})
+        self._strMissing = ""
 
     def tick(self, dblNow: float) -> None:
         """Switches when the day asks for another theme."""
@@ -30,45 +26,31 @@ class Themes(BaseRuntime):
             return
         strToday = WEEKDAYS[datetime.fromtimestamp(dblNow).weekday()]
         strWanted = self.objEngine.settings.dicThemes.get(strToday, "")
-        if strWanted != self.strCurrent:
+        if strWanted not in (self.objEngine.objLayers.name(THEME), self._strMissing or None):
             self._switch(strWanted)
 
     def _switch(self, strName: str) -> None:
         """Switches to a theme, or back to normal when there is no name."""
         objEngine = self.objEngine
-        assert objEngine.objWorld is not None
-        dicValues: dict[str, str] = {}
-        if strName:
-            lstFound = [
-                objItem
-                for objItem in (*presets.BUILT_IN, *presets.saved(objEngine.objPaths.presets))
-                if objItem.strName == strName
-            ]
-            if not lstFound:
-                objEngine.report_problem("Theme day skipped", f"There is no preset called {strName}.")
-            else:
-                dicValues = dict(lstFound[0].dicValues)
-        dicNormal = {**objEngine.objWorld.raw(), **self._dicBefore}
-        dicBefore = {
-            strKey: dicNormal[strKey]
-            for strKey, strValue in dicValues.items()
-            if strKey in dicNormal and not catalog.same(catalog.BY_KEY[strKey], dicNormal[strKey], strValue)
-        }
+        objPreset = presets.named(objEngine.objPaths.presets, strName) if strName else None
         try:
-            dicChanges = {**self._dicBefore, **{strKey: dicValues[strKey] for strKey in dicBefore}}
-            blnNow = objEngine.change_world_settings(dicChanges) if dicChanges else True
+            if objPreset is not None:
+                blnNow, strTitle = objEngine.objLayers.put(THEME, strName, objPreset.dicValues), f"Theme day: {strName}"
+            else:
+                blnWas = bool(objEngine.objLayers.name(THEME))
+                blnNow, strTitle = objEngine.objLayers.take(THEME), "Theme day over" if blnWas else ""
         except (Busy, *PROBLEMS):
             return
-        self.strCurrent, self._dicBefore = strName, dicBefore
-        write_json(self._pthFile, {"theme": strName, "before": dicBefore})
-        if dicChanges:
-            strTitle = f"Theme day: {strName}" if strName else "Theme day over"
+        self._strMissing = strName if objPreset is None else ""
+        if self._strMissing:
+            objEngine.report_problem("Theme day skipped", f"There is no preset called {strName}.")
+        if strTitle:
             objEngine.announce_event(Kind.NOTE, strTitle, "" if blnNow else "The settings change at the next restart.")
 
     def stop(self) -> None:
         """Goes back to normal when the feature is switched off."""
         # Turned off, not just closing the app.
-        if self.strCurrent and not self.objEngine.settings.dicFeatures.get("theme_days"):
+        if self.objEngine.objLayers.name(THEME) and not self.objEngine.objFeatures.is_on("theme_days"):
             self._switch("")
 
 

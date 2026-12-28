@@ -51,11 +51,30 @@ From "The idea" on, everything is only for this switch being on.
 | `free` | See [What is free](#what-is-free) |
 | `disabled` | Features that are off for everybody, also with a license. Same names as in `free`. See [Disabling a feature](#disabling-a-feature) |
 | `why` | The reason why a feature is disabled, or why it moved to the commercial license. Up to 300 letters |
+| `partners` | `true` when the page with paid links exists. The app then points to it. See [Paid links](#paid-links) |
 | `messages` | See [Messages to everybody](#messages-to-everybody) |
 
 **The app tells everybody about each change by itself:** disabled, works again, moved to the commercial license, free for everybody now. The reason stands beside it. So there is nothing to send for that.
 
-### What people see
+## Paid links
+
+Links that pay a commission are only on the website, at `https://xkillerclan.com/partners`. **Never put one into the app or into this file:** Namecheap's [agreement](https://www.namecheap.com/legal/affiliate-program/affiliate-agreement/) does not allow them in "a downloadable or internet accessible application", and forbids hiding them behind redirects, short links or `/go/` addresses.
+
+With `"partners": true` in the file above, "Get a name" in the app has a line "Offers on xkillerclan.com" with the words "Paid links. xKiller Clan gets a commission when you buy there." People can turn it off.
+
+What the page needs:
+
+- At the top, before the first link: "xKiller Clan gets a commission when you buy through the links on this page." Add that the price stays the same only where the partner promises that.
+- "Paid link" right beside every such link. "Affiliate link" alone [is not enough](https://www.ftc.gov/business-guidance/resources/ftcs-endorsement-guides-what-people-are-asking), and neither is a note on another page.
+- The address exactly as the partner gives it, with `rel="sponsored nofollow noopener"` and `target="_blank"`. No redirect of your own, no frame, no opening by itself.
+- The best choice first, not the one that pays most. Say it when something free does the job as well.
+- Only true words about price and quality, with the date they were checked. No logos of others without their permission.
+- A cookie notice where the law asks for one, as soon as the page itself sets something. Plain links set nothing before somebody clicks.
+- An administration page for name, address, text, order, and on or off.
+
+xKillerMaverick has to join each program himself, with his tax papers. [Namecheap](https://www.namecheap.com/affiliates/) has one. [Porkbun](https://porkbun.com/affiliate) ended its program.
+
+## What people see
 
 It stands where the feature is, in the app and in the control panel. A page stays in the list, and says this instead of opening:
 
@@ -221,6 +240,7 @@ Names and first values are also in `palworld-manager.json` of each release: `fre
 | `part.stay_awake` | Keep awake | free |  |
 | `part.messages` | In-game messages | free |  |
 | `part.theme_days` | Theme days | free |  |
+| `part.timetable` | Timetable | free |  |
 | `part.guests` | Invited players only | free |  |
 | `part.player_rules` | Player rules | free |  |
 | `part.player_log` | Player history | free |  |

@@ -14,6 +14,7 @@ AREAS = {
     "server": "Server setup",
     "server.launch": "Server setup",
     "restart": "Scheduled restarts",
+    "timetable": "Timetable",
     "crash": "Restart after a crash",
     "backup": "Backups and worlds",
     "save_watch": "Automation",
@@ -76,6 +77,7 @@ NAMES = {
     "restart.days": "Days",
     "restart.warn_minutes": "Warn players",
     "restart.wait_until_empty": "Wait until nobody is playing",
+    "timetable.plans": "Entries",
     "crash.max_restarts": "Give up after",
     "crash.window_minutes": "Within",
     "crash.restart_after_clean_exit": "Also restart after a normal close",
@@ -88,6 +90,7 @@ NAMES = {
     "backup.keep_days": "Delete after",
     "backup.before_restart": "Back up before every restart",
     "backup.only_when_running": "Only while the server is running",
+    "backup.only_when_played": "Only after somebody played",
     "save_watch.minutes": "Tell me after",
     "save_watch.restart": "Restart the server too",
     "memory.limit_gb": "Limit",
@@ -109,6 +112,7 @@ NAMES = {
     "server_update.install": "Install automatically",
     "server_update.warn_minutes": "Warn players",
     "server_update.guard_too": "Update PalDefender too",
+    "server_update.at_start": "Check before each start",
     "server_update.stay": "Stay on this version",
     "server_update.try_first": "Test first",
     "server_update.keep_versions": "Older versions to keep",
@@ -227,6 +231,7 @@ NAMES = {
     "interface.as_administrator": "Run as administrator",
     "interface.start_with_windows": "Open at sign-in",
     "interface.picture": "Picture",
+    "interface.partners": "Show partner offers",
     "interface.map_picture": "Map",
     "interface.greetings": "Greetings",
 }
@@ -267,10 +272,27 @@ def name_of(strPath: str) -> str:
     return f"{strArea}: {strName}" if strArea else strName
 
 
+def _plan(varItem: object) -> str:
+    """One entry of the timetable, as the page shows it."""
+    # Only here, because the settings themselves need this file.
+    from . import schedule
+    from .files import from_row
+    from .settings import PlanSettings
+
+    try:
+        objPlan = varItem if isinstance(varItem, PlanSettings) else from_row(PlanSettings, varItem)
+        strWords = f"{schedule.title_of(objPlan)}, {schedule.plan_words(objPlan)}"
+    except (TypeError, ValueError, KeyError):
+        return str(varItem)
+    return strWords if objPlan.blnOn else f"{strWords} (off)"
+
+
 def value_of(strPath: str, varValue: object) -> str:
     """One saved value the way its page says it."""
     if isinstance(varValue, bool) or varValue is None:
         return "On" if varValue else "Off"
+    if strPath == "timetable.plans" and isinstance(varValue, list):
+        return "; ".join(_plan(varItem) for varItem in varValue) or "Nothing"
     if isinstance(varValue, list):
         return ", ".join(str(varItem) for varItem in varValue) or "Nothing"
     return CHOICES.get(strPath, {}).get(str(varValue), str(varValue)) or "Nothing"

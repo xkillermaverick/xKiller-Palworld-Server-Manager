@@ -7,7 +7,17 @@ from typing import Any
 
 from PySide6.QtCore import QTime
 from PySide6.QtGui import QShowEvent
-from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLineEdit, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QHBoxLayout,
+    QLineEdit,
+    QSpinBox,
+    QTimeEdit,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..core.language import shown, unit
 from ..core.settings import LIMITS
@@ -41,6 +51,12 @@ class Decimal(NoWheel, QDoubleSpinBox):
         strText = super().textFromValue(dblValue)
         strPoint = self.locale().decimalPoint()
         return strText.rstrip("0").rstrip(strPoint) if strPoint in strText else strText
+
+
+class Clock(NoWheel, QTimeEdit):
+    """A field for a time of day."""
+
+    pass
 
 
 class Choice(NoWheel, QComboBox):
@@ -305,6 +321,7 @@ class FeatureForm(Fold):
         """Starts the group for one feature, with the words from the list of features."""
         from ..core.features import BY_ID
 
+        self.strFeatureId = strFeatureId
         objFeature = BY_ID[strFeatureId]
         dicFeatures = objBridge.objEngine.settings.dicFeatures
 
@@ -324,7 +341,8 @@ class FeatureForm(Fold):
         self._layColumn.insertWidget(1, self.wgtClosed)
 
     def showEvent(self, evtShown: QShowEvent) -> None:
-        """Looks again each time it comes into view."""
+        """Looks again each time it comes into view. Another page or the control panel can turn a feature on too."""
+        self.show_as(bool(self.objBridge.objEngine.settings.dicFeatures.get(self.strFeatureId)))
         self.wgtClosed.refresh()
         super().showEvent(evtShown)
 

@@ -85,6 +85,10 @@ xkillerclan.com can send a short message with a small picture to everybody, for 
 
 When a message, a picture or an update looks like somebody broke into the website, the app stays away from it for 48 hours, tells you, and then looks again. Your server and your license go on.
 
+### Paid links
+
+xkillerclan.com can have a page with links that pay xKillerMaverick a commission. The app only points to it, says that the links are paid, and has a switch to hide that. Using them does not make your use commercial, and changes nothing about what is free.
+
 ### What the website hears
 
 | When | What is sent |

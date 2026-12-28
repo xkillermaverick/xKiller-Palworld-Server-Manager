@@ -10,9 +10,16 @@ Changed
 - About has "Check activation". The app also asks at each start, once a day, and when it checks for updates.
 
 New
+- A timetable: restart, start, stop, update, save, back up, check the files, send a message, use a preset or run a command. On chosen days at a time, every few minutes or hours, or once. Automation shows the week.
+- Events with an end: a preset, such as double XP, from Friday to Sunday, and then your own settings are back.
+- The server can look for a Palworld update each time it starts.
+- Backups work together with the ones Palworld makes itself. The Backups page lists both, and you can go back to either or keep one of Palworld's before it is deleted. You choose who makes them: both, this app, or Palworld.
+- When the world and all backups are on one disk, the app says so and offers to move its own to another disk.
+- No backup while nobody played since the last one. Backups you made by hand are never deleted by the app.
 - Dynamic DNS: a name such as play.example.com keeps leading to your server when your internet address changes. It works with 22 services, among them DuckDNS, No-IP, Dynu, Namecheap, Cloudflare and Porkbun, and with every other one that knows "dyndns2". You can also install the service's own program instead. It is under Settings, Server.
 - You can choose the version of a web server: always the newest, or an older one that its maker still offers. One that gets no more fixes says so and asks first.
 - "Get a name" shows where to get a free or paid name for your server or website.
+- xkillerclan.com can have a page with paid links. "Get a name" then points to it and says that they are paid. The app itself has none. Turn it off under Settings, App.
 - When a feature is disabled for everybody, for example because a new Palworld would make it damage saves, its place in the app and in the control panel says so, and why. One that moves to the commercial license says that once.
 - Good wishes on holidays, and now and then a message from xKiller Clan with a small picture. Turn them off under Alerts.
 - The app checks its own files at each start and once a day. When something was changed or is damaged, it offers to repair itself from GitHub: only those files, or the whole app. The changed files are kept.

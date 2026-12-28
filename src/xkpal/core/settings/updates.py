@@ -18,6 +18,8 @@ class ServerUpdateSettings:
     blnStay: bool = False
     # A new version has to run on a copy of the server first, with its world and its mods.
     blnTryFirst: bool = False
+    # Look once more right before the server starts, so nobody finds an old one.
+    blnAtStart: bool = False
     # How many older versions stay on the disk to go back to.
     intKeepVersions: int = 1
     # Steam gives older servers only to an account that owns the game. The password is never here.

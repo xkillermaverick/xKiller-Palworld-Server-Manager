@@ -12,6 +12,8 @@ UPDATE_FILES = f"{WEBSITE}/api/apps/file/"
 # The newest version, the logo and the switches. Asked without a key, and nothing about anybody is sent.
 SETTINGS = f"{BASE}/settings"
 LOGO = f"{BASE}/logo"
+# The page with links that pay a commission. Partners such as Namecheap allow those on a website, but not in an app.
+PARTNERS = f"{WEBSITE}/partners"
 # Pictures of messages to everybody, each under its own SHA-256.
 PICTURES = f"{BASE}/picture"
 

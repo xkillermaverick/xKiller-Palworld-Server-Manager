@@ -20,6 +20,7 @@ from .server import (
     ServerSettings,
     SizeSettings,
     SleepSettings,
+    TimetableSettings,
     WatchSettings,
 )
 from .updates import AddonUpdateSettings, ModStoreSettings, PieceUpdateSettings, ServerUpdateSettings, TransferSettings
@@ -100,6 +101,8 @@ class InterfaceSettings:
     dblReadAt: float = 0.0
     # Wishes on holidays, and messages from the website's owner.
     blnGreetings: bool = True
+    # The hint that xkillerclan.com has offers of partners.
+    blnPartners: bool = True
 
 
 @dataclass(slots=True)
@@ -110,6 +113,7 @@ class AppSettings:
     dicFeatures: dict[str, bool] = field(default_factory=lambda: {"app_updates": True})
     objServer: ServerSettings = field(default_factory=ServerSettings)
     objRestart: RestartSettings = field(default_factory=RestartSettings)
+    objTimetable: TimetableSettings = field(default_factory=TimetableSettings)
     objCrash: CrashSettings = field(default_factory=CrashSettings)
     objBackup: BackupSettings = field(default_factory=BackupSettings)
     objSaveWatch: SaveWatchSettings = field(default_factory=SaveWatchSettings)

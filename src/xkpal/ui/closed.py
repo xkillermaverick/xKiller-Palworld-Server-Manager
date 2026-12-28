@@ -8,17 +8,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QHBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout
 
 from ..core import account, free
 from ..core.language import shown
-from .widgets import button, label
+from .widgets import Broad, button, label
 
 if TYPE_CHECKING:
     from .bridge import Bridge
 
 
-class Closed(QWidget):
+class Closed(Broad):
     """Why one feature does not work at the moment. It takes no room while the feature works."""
 
     def __init__(self, objBridge: Bridge, strSwitch: str, *, blnNamed: bool = False) -> None:

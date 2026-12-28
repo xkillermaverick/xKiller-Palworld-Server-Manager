@@ -104,6 +104,13 @@ FEATURES: tuple[Feature, ...] = (
         blnHere=True,
     ),
     Feature(
+        "timetable",
+        "Timetable",
+        "Updates, restarts, backups, events and more at the times you set.",
+        "timetable",
+        blnHere=True,
+    ),
+    Feature(
         "server_updates",
         "Palworld updates",
         "Keeps the server up to date.",

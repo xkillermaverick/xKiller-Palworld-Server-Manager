@@ -47,7 +47,9 @@ class Timeline(QWidget):
     def words(dblAt: float, strWords: str) -> str:
         """A plan as a sentence. The whole sentence stands here, because other languages put it together in another way."""
         strWhen = text.when(dblAt, blnInside=True)
-        return f"Restart {strWhen}." if strWords == "Restart" else f"Backup {strWhen}."
+        if strWords in ("Restart", "Backup"):
+            return f"Restart {strWhen}." if strWords == "Restart" else f"Backup {strWhen}."
+        return f"{shown(strWords)}, {text.when(dblAt)}."
 
     def mouseMoveEvent(self, evtQt: Any) -> None:
         """Shows the words for the mark under the mouse."""

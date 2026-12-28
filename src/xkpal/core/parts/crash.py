@@ -70,7 +70,7 @@ class CrashRestart(BaseRuntime):
             self._lstAttempts.append(dblNow)
             self._blnWatching = True
             try:
-                objEngine.start_server()
+                objEngine.start_server(blnLook=False)
             except Busy:
                 self._lstAttempts.pop()
                 self._dblRetryAt = dblNow + 5

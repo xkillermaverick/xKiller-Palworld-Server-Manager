@@ -111,7 +111,7 @@ SETTINGS: tuple[Setting, ...] = (
         "server",
         "The game's own backups",
         True,
-        "These are separate from the backups this app makes.",
+        "About 30 copies beside the world, on the same disk. Backups shows them, and who makes which.",
     ),
     Setting(
         "AutoSaveSpan",

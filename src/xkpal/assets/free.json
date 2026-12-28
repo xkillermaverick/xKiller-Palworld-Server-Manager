@@ -6,6 +6,7 @@
   "part.crash_detective": true,
   "part.backups": true,
   "part.scheduled_restart": true,
+  "part.timetable": true,
   "part.server_updates": true,
   "part.memory_guard": true,
   "part.save_watch": true,

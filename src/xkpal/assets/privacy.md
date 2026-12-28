@@ -40,6 +40,10 @@ This is used to give out licenses, to keep businesses from using the app without
 - An install that has not been heard from for 12 months is deleted, with everything about it. A blocked one stays as long as it is blocked.
 - An IP address is deleted after 30 days, unless it is blocked.
 
+## Paid links
+
+The page with offers on xkillerclan.com has links that pay a commission. If you use one, the shop learns that you came from there, and usually keeps a cookie in your browser for that. The app does not know if you opened the page, and tells nobody.
+
 ## What others hear
 
 These are asked directly by your computer, and see your IP address. Most of them only when you turn a part on or press a button.

@@ -105,7 +105,7 @@ class Sleep(BaseRuntime):
         self._sckLink = None
         self.blnAsleep = False
         try:
-            self.objEngine.start_server()
+            self.objEngine.start_server(blnLook=False)
         except Busy:
             return
 

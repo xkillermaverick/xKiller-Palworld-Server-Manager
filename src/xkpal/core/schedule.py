@@ -4,9 +4,26 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
-from .settings import WEEKDAYS, RestartSettings
+from . import text
+from .settings import WEEKDAYS, PlanSettings, RestartSettings
+
+# What each thing is called. The page and the event log use the same words.
+TITLES = {
+    "restart": "Restart",
+    "start": "Start the server",
+    "stop": "Stop the server",
+    "update": "Update Palworld",
+    "files": "Check the server's files",
+    "save": "Save the world",
+    "backup": "Back up",
+    "say": "Send a message",
+    "preset": "Change the world settings",
+    "command": "Run a command",
+}
+# These close the server, so the players are warned.
+CLOSING = frozenset({"restart", "stop", "update", "files", "preset"})
 
 
 def parse_time(strText: str) -> tuple[int, int] | None:
@@ -39,6 +56,51 @@ def next_restart(objSettings: RestartSettings, dtmNow: datetime, dtmStarted: dat
     if objSettings.strMode == "interval":
         return dtmStarted + timedelta(hours=objSettings.dblEveryHours)
     return next_daily(dtmNow, objSettings.lstTimes, objSettings.lstDays)
+
+
+def moment_of(objPlan: PlanSettings) -> datetime | None:
+    """The date and time of something that happens once, or None when one of them is not readable."""
+    tupTime = parse_time(objPlan.strTime)
+    try:
+        dtmDay = date.fromisoformat(objPlan.strDate.strip())
+    except ValueError:
+        return None
+    return datetime(dtmDay.year, dtmDay.month, dtmDay.day, *tupTime) if tupTime else None
+
+
+def next_plan(objPlan: PlanSettings, dblFrom: float) -> float | None:
+    """When something in the timetable is due for the first time after this moment. None when it never is again."""
+    if objPlan.strWhen == "every":
+        return dblFrom + objPlan.intEveryMinutes * 60
+    if objPlan.strWhen == "once":
+        dtmDue = moment_of(objPlan)
+        return dtmDue.timestamp() if dtmDue and dtmDue.timestamp() > dblFrom else None
+    dtmDue = next_daily(datetime.fromtimestamp(dblFrom), [objPlan.strTime], objPlan.lstDays)
+    return dtmDue.timestamp() if dtmDue else None
+
+
+def title_of(objPlan: PlanSettings) -> str:
+    """What an entry does, with its message, command or preset."""
+    strTitle = TITLES[objPlan.strDo]
+    return (
+        f"{strTitle}: {objPlan.strText}" if objPlan.strText and objPlan.strDo in ("say", "command", "preset") else strTitle
+    )
+
+
+def plan_words(objPlan: PlanSettings) -> str:
+    """When something in the timetable happens, such as 'Every day, 4:00 AM' or 'Every 2 hours'."""
+    if objPlan.strWhen == "every":
+        strLong = text.duration(objPlan.intEveryMinutes * 60)
+        return f"Every {strLong.removeprefix('1 ') if ' ' not in strLong.removeprefix('1 ') else strLong}"
+    tupTime = parse_time(objPlan.strTime)
+    strTime = text.clock(datetime(2000, 1, 1, *tupTime)) if tupTime else objPlan.strTime
+    if objPlan.strWhen == "once":
+        dtmDue = moment_of(objPlan)
+        return f"{dtmDue.strftime('%b')} {dtmDue.day}, {dtmDue.year}, {strTime}" if dtmDue else "Never"
+    lstDays = [strDay for strDay in WEEKDAYS if strDay in objPlan.lstDays]
+    if len(lstDays) == len(WEEKDAYS):
+        return f"Every day, {strTime}"
+    return f"{', '.join(lstDays)}, {strTime}" if lstDays else "Never"
 
 
 def warning_marks(intSeconds: int) -> list[int]:

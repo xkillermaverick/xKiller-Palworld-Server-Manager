@@ -73,7 +73,9 @@ class Version:
         """The name to show."""
         strName = self.called
         if not strName:
-            return f"Build {self.strBuild}" if self.strBuild else f"Manifest {self.strManifest}"
+            if self.strBuild:
+                return f"Build {self.strBuild}"
+            return f"Manifest {self.strManifest}" if self.strManifest else "Unknown version"
         return f"Version {strName}" if strName[0].isdigit() else f"The one {strName}"
 
 

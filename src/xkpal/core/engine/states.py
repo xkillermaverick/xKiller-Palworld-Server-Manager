@@ -107,6 +107,8 @@ class Snapshot:
     dblBackupAt: float | None = None
     intSettingsWaiting: int = 0
     blnAsleep: bool = False
+    # What the timetable does next: when, what, and in words.
+    tupPlans: tuple[tuple[float, str, str], ...] = ()
 
     @property
     def running(self) -> bool:

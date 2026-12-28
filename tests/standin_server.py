@@ -11,6 +11,7 @@ PalDefender: it completes its settings file, reads it again when asked, and refu
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import os
 import re
@@ -74,6 +75,7 @@ class Handler(BaseHTTPRequestHandler):
     """The REST API."""
 
     lstPlayers: ClassVar[list[dict]] = []
+    intPlayersOf = -1  # When the file they come from was written.
 
     def reply(self, varBody: object, intCode: int = 200) -> None:
         """Answers with JSON, or with OK when there is nothing to say."""
@@ -97,6 +99,7 @@ class Handler(BaseHTTPRequestHandler):
         """Questions about the server."""
         if not self.allowed():
             return
+        look_who_is_online()
         match self.path.rsplit("/", 1)[1]:
             case "info":
                 strName = value("ServerName")
@@ -275,6 +278,16 @@ def wait_for_crash() -> None:
     os._exit(dicOrder["code"])
 
 
+def look_who_is_online() -> None:
+    """Reads the players again, but only when a test wrote others. Someone who was kicked stays away until then."""
+    pthPlayers = ROOT / "players.json"
+    intWritten = pthPlayers.stat().st_mtime_ns if pthPlayers.exists() else 0
+    if intWritten != Handler.intPlayersOf:
+        Handler.intPlayersOf = intWritten
+        with contextlib.suppress(ValueError):  # Half written, so the file changes once more.
+            Handler.lstPlayers = json.loads(pthPlayers.read_text()) if intWritten else []
+
+
 def main() -> None:
     """Makes the world and answers until it is told to stop."""
     (WORLD / "Players").mkdir(parents=True, exist_ok=True)
@@ -283,8 +296,7 @@ def main() -> None:
     if not pthWhichWorld.exists():
         pthWhichWorld.write_text(f"[/Script/Pal.PalGameLocalSettings]\nDedicatedServerName={WORLD.name}\n")
     save()
-    pthPlayers = ROOT / "players.json"
-    Handler.lstPlayers = json.loads(pthPlayers.read_text()) if pthPlayers.exists() else []
+    look_who_is_online()
     print("Setting breakpad minidump AppID = 2394010", flush=True)
     print(f"Game version is {VERSION}", *sys.argv[1:], flush=True)
     if "PalDefender.so" in os.environ.get("LD_PRELOAD", ""):

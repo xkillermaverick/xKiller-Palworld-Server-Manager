@@ -23,7 +23,11 @@ from .tasks import Task
 logApp = logging.getLogger(__name__)
 
 MANIFEST = "backup.json"
-_NAME = re.compile(r"palworld-(\d{8}-\d{6})(?:-(\d+))?-(auto|manual|restart|update|restore|edit|import|tools|version)\.zip")
+# A copy that Palworld made, as it lies beside the world or kept as a backup of this app.
+FROM_GAME = "game"
+_NAME = re.compile(
+    r"palworld-(\d{8}-\d{6})(?:-(\d+))?-(auto|manual|restart|update|restore|edit|import|tools|version|game)\.zip"
+)
 REASONS = {
     "auto": "Scheduled",
     "manual": "Manual",
@@ -34,7 +38,10 @@ REASONS = {
     "import": "Before adding a world",
     "tools": "Before World tools",
     "version": "Before a version change",
+    FROM_GAME: "Made by Palworld",
 }
+# What somebody asked for. It is never deleted to make room.
+_WANTED = {"manual", FROM_GAME}
 MAX_RESTORE = 200 * 1024**3
 
 
@@ -103,8 +110,19 @@ def _add(filArchive: zipfile.ZipFile, pthSource: Path, strName: str) -> None:
     raise BackupError(f"{pthSource.name} keeps changing. Try the backup again in a moment.")
 
 
-def create(objLayout: ServerLayout, pthFolder: Path, strReason: str, objTask: Task, pthWorld: Path | None = None) -> Backup:
-    """Makes one backup of a world and checks it before it counts. Without a folder it is the active world."""
+def create(
+    objLayout: ServerLayout,
+    pthFolder: Path,
+    strReason: str,
+    objTask: Task,
+    pthWorld: Path | None = None,
+    *,
+    pthCopy: Path | None = None,
+) -> Backup:
+    """Makes one backup of a world and checks it before it counts. Without a folder it is the active world.
+
+    With ``pthCopy`` the world is taken from there: one of the copies that Palworld keeps beside it.
+    """
     strWorldId = pthWorld.name if pthWorld else saves.active_world(objLayout)
     if pthWorld is None and strWorldId:
         pthWorld = objLayout.worlds / strWorldId
@@ -113,13 +131,24 @@ def create(objLayout: ServerLayout, pthFolder: Path, strReason: str, objTask: Ta
         if len(lstCandidates) != 1:
             raise BackupError("There is no world to back up yet. Start the server once first.")
         pthWorld, strWorldId = lstCandidates[0].pthFolder, lstCandidates[0].strId
-    pthLevel = pthWorld / "Level.sav"
+    pthFrom = pthCopy or pthWorld
+    pthLevel = pthFrom / "Level.sav"
+    if not pthLevel.is_file():
+        raise BackupError("Palworld has already deleted this copy.")
     if pthLevel.stat().st_size == 0:
         raise BackupError("The world file is empty, so no backup was made. Your older backups are untouched.")
 
     pthFolder.mkdir(parents=True, exist_ok=True)
-    lstFiles = _files(pthWorld)
-    intTotal = sum(pthItem.stat().st_size for pthItem in lstFiles if pthItem.exists())
+    lstFiles = [(pthItem, pthItem.relative_to(pthFrom)) for pthItem in _files(pthFrom)]
+    if pthCopy is not None:
+        # Palworld leaves some small files out of its copies. Without them the world would lose its own settings.
+        setNames = {pthName for _, pthName in lstFiles}
+        lstFiles += [
+            (pthItem, Path(pthItem.name))
+            for pthItem in sorted(pthWorld.glob("*.sav"))
+            if pthItem.is_file() and Path(pthItem.name) not in setNames
+        ]
+    intTotal = sum(pthItem.stat().st_size for pthItem, _ in lstFiles if pthItem.exists())
     if shutil.disk_usage(pthFolder).free < intTotal + 256 * 1024**2:
         raise BackupError(f"There is not enough free space in {pthFolder} for a backup.")
 
@@ -133,11 +162,11 @@ def create(objLayout: ServerLayout, pthFolder: Path, strReason: str, objTask: Ta
     pthPartial = pthTarget.with_suffix(".partial")
     try:
         with zipfile.ZipFile(pthPartial, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as filArchive:
-            for intIndex, pthItem in enumerate(lstFiles):
+            for intIndex, (pthItem, pthName) in enumerate(lstFiles):
                 objTask.check()
                 objTask.update(f"Backing up {pthItem.name}", intIndex * 90 / max(1, len(lstFiles)))
                 try:
-                    _add(filArchive, pthItem, f"world/{pthItem.relative_to(pthWorld).as_posix()}")
+                    _add(filArchive, pthItem, f"world/{pthName.as_posix()}")
                 except FileNotFoundError:
                     # Players' files can come and go while the server runs. The world file cannot.
                     if pthItem == pthLevel:
@@ -194,8 +223,8 @@ def remove(pthBackup: Path) -> None:
 
 
 def thin(pthFolder: Path, intKeepCount: int, intKeepDays: int) -> list[Path]:
-    """Delete old backups by count and age. The newest one always stays."""
-    lstBackups = list_backups(pthFolder)
+    """Delete old backups by count and age. The newest one always stays, and so do yours."""
+    lstBackups = [objBackup for objBackup in list_backups(pthFolder) if objBackup.strReason not in _WANTED]
     dblOldest = time.time() - intKeepDays * 86400 if intKeepDays else 0.0
     lstRemoved = []
     for intIndex, objBackup in enumerate(lstBackups):
@@ -216,7 +245,7 @@ def spread(pthFolder: Path) -> list[Path]:
     lstRemoved = []
     for intIndex, objBackup in enumerate(list_backups(pthFolder)):
         dblAge = dblNow - objBackup.dblMadeAt
-        if intIndex == 0 or objBackup.strReason == "manual" or dblAge < 2 * 86400:
+        if intIndex == 0 or objBackup.strReason in _WANTED or dblAge < 2 * 86400:
             continue
         strSlot = datetime.fromtimestamp(objBackup.dblMadeAt).strftime("%Y-%m-%d" if dblAge < 31 * 86400 else "%Y-%m")
         if strSlot not in setKept:

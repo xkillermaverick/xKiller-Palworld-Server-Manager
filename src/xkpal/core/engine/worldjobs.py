@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .. import account, backup, doctor, saves, text
+from .. import account, backup, doctor, gamecopies, saves, text
 from ..addons import SAVE_TOOLS
 from ..backup import Backup
 from ..catalog import SECRET_KEYS
@@ -34,16 +34,61 @@ class WorldJobs(Steps):
         """Puts a backup back, after backing up the world as it is now."""
 
         def work(objTask: Task) -> None:
-            """The job itself."""
+            """The job itself. A damaged backup is noticed while the players are still in the world."""
             objLayout = self._need()[0]
+            objTask.update("Checking the backup")
+            # Palworld deletes its own copies after a while. The one that is used is kept, as a backup of this app.
+            objSource = self._keep_copy(objItem, objTask) if objItem.strReason == backup.FROM_GAME else objItem
+            backup.check(objSource.pthLocation)
             with self._pause(objTask, "Restoring a backup"):
                 if saves.list_worlds(objLayout):
                     backup.create(objLayout, self.backup_folder, "restore", objTask)
-                backup.restore(objLayout, objItem.pthLocation, objTask)
+                backup.restore(objLayout, objSource.pthLocation, objTask)
                 strWhen = text.when(objItem.dblMadeAt)
                 self.announce_event(Kind.RESTORED, "World restored", f"From the backup made {strWhen}", Level.GOOD)
 
         return self._begin("Restoring the world", State.STOPPING, work)
+
+    def _keep_copy(self, objCopy: Backup, objTask: Task) -> Backup:
+        """Turns one of Palworld's own copies into a backup of this app. It is opened first."""
+        if not objCopy.pthLocation.is_dir():
+            # It was kept before, or it is gone. The check says which.
+            return objCopy
+        gamecopies.check(objCopy)
+        pthWorld = gamecopies.world_of(objCopy)
+        return backup.create(
+            self._need()[0], self.backup_folder, backup.FROM_GAME, objTask, pthWorld, pthCopy=objCopy.pthLocation
+        )
+
+    def keep_copy(self, objCopy: Backup) -> Task:
+        """Keeps one of Palworld's own copies as a backup of this app, before Palworld deletes it."""
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            objMade = self._keep_copy(objCopy, objTask)
+            strDetail = f"From {text.when(objCopy.dblMadeAt)}, {text.size(objMade.intSize)}"
+            self.announce_event(Kind.BACKUP_DONE, "Palworld's copy is kept", strDetail, Level.GOOD)
+
+        return self._begin("Keeping a copy", None, work, blnAlways=True)
+
+    def move_backups(self, pthTo: Path) -> Task:
+        """Uses another folder for backups and takes the ones that are there along. Each is checked before the old one goes."""
+        pthFrom = self.backup_folder
+
+        def work(objTask: Task) -> None:
+            """The job itself. The new folder counts from the start, so nothing is made in the old one meanwhile."""
+            pthTo.mkdir(parents=True, exist_ok=True)
+            self.settings.objBackup.strFolder = str(pthTo)
+            self.save_settings()
+            lstAll = backup.list_backups(pthFrom) if pthFrom.resolve() != pthTo.resolve() else []
+            for intIndex, objOne in enumerate(lstAll):
+                objTask.check()
+                objTask.update(f"Moving backup {intIndex + 1} of {len(lstAll)}", intIndex * 100 / len(lstAll))
+                backup.copy_elsewhere(objOne, pthTo)
+                backup.remove(objOne.pthLocation)
+            self.announce_event(Kind.NOTE, "Backups moved", f"{text.count(len(lstAll), 'backup')} to {pthTo}", Level.GOOD)
+
+        return self._begin("Moving the backups", None, work, blnAlways=True)
 
     def switch_world(self, strWorldId: str) -> Task:
         """Lets the server load another world."""

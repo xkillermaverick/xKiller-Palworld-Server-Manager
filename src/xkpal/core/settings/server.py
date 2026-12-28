@@ -77,6 +77,39 @@ class RestartSettings:
 
 
 @dataclass(slots=True)
+class PlanSettings:
+    """One thing in the timetable: what to do, and when."""
+
+    # Made once, so that what was done stays known when anything else about it changes.
+    strId: str = ""
+    blnOn: bool = True
+    # What to do. The text is the message, the command or the name of the preset. Something this version does not know
+    # becomes a harmless save.
+    strDo: str = "save"
+    strText: str = ""
+    # When: on days of the week, every so many minutes, or once on a date such as 2026-12-31.
+    strWhen: str = "days"
+    strTime: str = "04:00"
+    lstDays: list[str] = field(default_factory=lambda: list(WEEKDAYS))
+    intEveryMinutes: int = 360
+    strDate: str = ""
+    # What the players notice.
+    intWarnMinutes: int = 10
+    strWho: str = "always"
+    # Do it as soon as the app is open again when it was closed at that time.
+    blnLate: bool = False
+    # For a preset: after so many hours the normal settings are back. 0 keeps it.
+    intHours: int = 0
+
+
+@dataclass(slots=True)
+class TimetableSettings:
+    """Everything that happens at set times."""
+
+    lstPlans: list[PlanSettings] = field(default_factory=list)
+
+
+@dataclass(slots=True)
 class CrashSettings:
     """What to do after a crash."""
 
@@ -98,6 +131,7 @@ class BackupSettings:
     intKeepDays: int = 14
     blnBeforeRestart: bool = True
     blnOnlyWhenRunning: bool = True
+    blnOnlyWhenPlayed: bool = True
 
 
 @dataclass(slots=True)

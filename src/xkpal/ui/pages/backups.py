@@ -2,19 +2,64 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QFileDialog
 
-from ...core import addons, backup, saves, text
+from ...core import addons, backup, disks, gamecopies, saves, text
 from ...core.language import shown
-from ..forms import Form
+from ..forms import Choice, Form
 from ..links import show_place
-from ..widgets import Ask, Card, Page, Picked, Section, Table, button, label
+from ..widgets import Ask, Card, Line, Page, Picked, Section, Table, Tabs, button, label
 
 if TYPE_CHECKING:
+    from ...core.backup import Backup
+    from ...core.engine import Engine
     from ..window import Window
+
+# Who makes backups, and what that means.
+_MAKERS = (
+    (gamecopies.BOTH, "This app and Palworld"),
+    (gamecopies.APP, "Only this app"),
+    (gamecopies.GAME, "Only Palworld"),
+    (gamecopies.NOBODY, "Nobody"),
+)
+_MEANING = {
+    gamecopies.BOTH: "Two sets. Palworld keeps about a week beside the world. This app keeps more, wherever you want.",
+    gamecopies.APP: "One set, with less work for the disk.",
+    gamecopies.GAME: "Palworld keeps about a week, beside the world. This app still backs up before it changes the world.",
+    gamecopies.NOBODY: "This app still backs up before it changes the world.",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Seen:
+    """What is on the disks: both kinds of backups, the worlds, and if a broken disk would take everything."""
+
+    lstMade: list[Backup]
+    lstGame: list[Backup]
+    lstWorlds: list[saves.World]
+    # False when the world and every backup are on one disk. None when the system does not tell.
+    blnApart: bool | None
+    # A folder on another disk. It can be the one this app uses already, while only Palworld makes backups.
+    pthBetter: Path | None
+
+
+def _look(objEngine: Engine) -> Seen:
+    """Reads the folders. A second copy on another disk is as good as backups that are there."""
+    objLayout = objEngine.objLayout
+    lstMade = backup.list_backups(objEngine.backup_folder)
+    if objLayout is None:
+        return Seen(lstMade, [], [], None, None)
+    lstPlaces = [objEngine.backup_folder] if gamecopies.makers(objEngine) in {gamecopies.BOTH, gamecopies.APP} else []
+    if strSecond := objEngine.settings.objBackup.strCopyTo.strip():
+        lstPlaces.append(Path(strSecond))
+    lstApart = [disks.apart(objLayout.pthRoot, pthOne) for pthOne in lstPlaces] or [False]
+    blnApart = True if True in lstApart else None if None in lstApart else False
+    pthBetter = gamecopies.better_place(objEngine) if blnApart is False else None
+    return Seen(lstMade, gamecopies.active(objLayout), saves.list_worlds(objLayout), blnApart, pthBetter)
 
 
 class Backups(Page):
@@ -28,7 +73,10 @@ class Backups(Page):
         self.btnMake = button("Back up now", lambda: self.objBridge.attempt(objEngine.back_up), "primary")
         self.layTop.addWidget(self.btnMake)
 
-        wgtKept = Section("Backups")
+        # The two kinds are apart, because Palworld's own are many and gone after a while.
+        self.wgtKinds = Tabs(["This app", "Palworld"])
+        self.wgtKinds.sigChosen.connect(lambda _intTab: self._list())
+        wgtKept = Section("Backups", wgtSide=self.wgtKinds)
         self.lblTotal = label("", "soft")
         wgtKept.add(self.lblTotal)
         self.tblList = Table(
@@ -44,23 +92,29 @@ class Backups(Page):
         )
         wgtKept.add(self.tblList)
         self.btnBack = button("Restore", self._restore, "primary")
+        self.btnKeep = button("Keep", self._keep)
+        self.btnKeep.setToolTip(shown("Makes it a backup of this app. Palworld deletes its own after a while."))
+        self.btnDelete = button("Delete", self._delete, "danger")
         wgtKept.layOuter.addSpacing(6)
         wgtKept.add(
             Picked(
                 self.tblList,
-                "Choose a backup to restore, check or delete it.",
+                "Choose a backup to restore or check it.",
                 self.btnBack,
                 button("Check", self._check),
-                button("Delete", self._delete, "danger"),
-                lstAlways=[button("Open folder", lambda: self._open(objEngine.backup_folder))],
+                self.btnKeep,
+                self.btnDelete,
+                lstAlways=[button("Open folder", self._open_backups)],
             )
         )
+        self.tblList.sigPicked.connect(self._fit)
         self.add(wgtKept)
+        self._makers()
 
         pnlPlaces = Form(self.objBridge, "Location")
-        pnlPlaces.folder(
+        self.txtFolder = pnlPlaces.folder(
             "Folder",
-            "Old backups stay where they are.",
+            "Your backups move along.",
             str(objEngine.backup_folder),
             self._move,
         )
@@ -120,6 +174,23 @@ class Backups(Page):
         self.finish()
         self._blnListing = False
         self._varSeen: object = None
+        self._objSeen = Seen([], [], [], None, None)
+        self._list()
+
+    def _makers(self) -> None:
+        """Who makes backups: this app, Palworld or both, and where they should be."""
+        self.pnlMakers = Form(self.objBridge)
+        self.cboMakers = Choice()
+        for strWho, strWords in _MAKERS:
+            self.cboMakers.addItem(shown(strWords), strWho)
+        self.cboMakers.setMinimumWidth(200)
+        self.cboMakers.activated.connect(lambda _intIndex: self._choose_makers(self.cboMakers.currentData()))
+        self.wgtMakers = Line("Who makes backups", " ", self.cboMakers)
+        self.pnlMakers.add(self.wgtMakers)
+        self.btnBetter = button("", self._use_better)
+        self.wgtDisk = Line("Everything is on one disk", " ", self.btnBetter)
+        self.pnlMakers.add(self.wgtDisk)
+        self.add(self.pnlMakers)
 
     # Showing
 
@@ -138,29 +209,80 @@ class Backups(Page):
         self.btnEdit.setEnabled(blnIdle and objEngine.objLayout is not None)
         self.btnForget.parentWidget().setVisible(bool(objEngine.settings.objBackup.strCopyTo))
         self._picked()
-        tupState = (objEngine.backup_folder, objEngine.objLayout, blnIdle, tuple(objEngine.objHistory.recent(1)))
+        self._show_makers()
+        objOptions = objEngine.settings.objBackup
+        self.txtFolder.setText(str(objEngine.backup_folder))
+        tupState = (
+            objEngine.backup_folder,
+            objOptions.strCopyTo,
+            objEngine.objLayout,
+            blnIdle,
+            tuple(objEngine.objHistory.recent(1)),
+            self.cboMakers.currentData(),
+        )
         if tupState != self._varSeen and not self._blnListing:
             self._varSeen, self._blnListing = tupState, True
-            objLayout = objEngine.objLayout
-            self.objBridge.run(
-                lambda: (backup.list_backups(objEngine.backup_folder), saves.list_worlds(objLayout) if objLayout else []),
-                self._fill,
-            )
+            self.objBridge.run(lambda: _look(objEngine), self._fill, fncEnded=self._looked)
 
-    def _fill(self, tupFound: tuple[list, list]) -> None:
-        """Shows the backups and worlds that were found."""
+    def _looked(self) -> None:
+        """The folders can be read again."""
         self._blnListing = False
-        lstMade, lstWorlds = tupFound
-        self.tblList.fill(lstMade)
-        self.tblWorlds.fill(lstWorlds)
+
+    def _show_makers(self) -> None:
+        """Says who makes backups now, and what that means."""
+        strWho = gamecopies.makers(self.objEngine)
+        self.cboMakers.setCurrentIndex(self.cboMakers.findData(strWho))
+        strText = _MEANING[strWho]
+        if gamecopies.waits(self.objEngine):
+            strText += " Palworld follows with the next start of the server."
+        self.wgtMakers.lblHelp.setText(shown(strText))
+        self.pnlMakers.setVisible(self.objEngine.objLayout is not None)
+
+    def _show_disk(self) -> None:
+        """Warns when one broken disk would take the world and all its backups, and offers a better place."""
+        objSeen = self._objSeen
+        self.wgtDisk.setVisible(objSeen.blnApart is False)
+        strText = "If it breaks, the world and its backups are gone."
+        if objSeen.pthBetter is None:
+            strText += " A USB drive or a synced folder is safer."
+        elif objSeen.pthBetter == self.objEngine.backup_folder:
+            self.btnBetter.setText(shown("Use this app too"))
+            strText += " This app keeps its own on another disk."
+        else:
+            self.btnBetter.setText(shown(f"Use {objSeen.pthBetter.parent}"))
+        self.btnBetter.setVisible(objSeen.pthBetter is not None)
+        self.wgtDisk.lblHelp.setText(shown(strText))
+
+    def _list(self) -> None:
+        """Shows the backups of the chosen kind."""
+        objSeen, blnGame = self._objSeen, self._game_shown()
+        lstShown = objSeen.lstGame if blnGame else objSeen.lstMade
+        self.wgtKinds.setVisible(bool(objSeen.lstGame))
+        self.tblList.fill(lstShown)
+        intTotal = sum(objOne.intSize for objOne in lstShown)
         self.lblTotal.setText(
-            shown(
-                f"{text.count(len(lstMade), 'backup')}, {text.size(sum(varItem.intSize for varItem in lstMade))} in total"
-                if lstMade
-                else ""
-            )
+            shown(f"{text.count(len(lstShown), 'backup')}, {text.size(intTotal)} in total" if lstShown else "")
         )
-        self.lblTotal.setVisible(bool(lstMade))
+        self.lblTotal.setVisible(bool(lstShown))
+        self._fit()
+
+    def _game_shown(self) -> bool:
+        """Says if Palworld's own copies are on the screen."""
+        return self.wgtKinds.intChosen == 1 and bool(self._objSeen.lstGame)
+
+    def _fit(self) -> None:
+        """Offers what fits the kind of backup. Palworld looks after its own, so only a copy of one can be kept."""
+        blnChosen, blnGame = self.tblList.current is not None, self._game_shown()
+        self.btnKeep.setVisible(blnChosen and blnGame)
+        self.btnDelete.setVisible(blnChosen and not blnGame)
+
+    def _fill(self, objSeen: Seen) -> None:
+        """Shows the backups and worlds that were found."""
+        self._objSeen = objSeen
+        self._list()
+        self._show_disk()
+        lstWorlds = objSeen.lstWorlds
+        self.tblWorlds.fill(lstWorlds)
         objActive = next((objWorld for objWorld in lstWorlds if objWorld.blnActive), None)
         self.lblWhere.setText(
             shown(f"When the editor asks for a file, choose {objActive.pthFolder / 'Level.sav'}" if objActive else "")
@@ -170,7 +292,8 @@ class Backups(Page):
     def _picked(self) -> None:
         """Lets only the buttons work that fit what is chosen."""
         blnIdle = self.frmWindow.objLatest.objTask is None
-        self.btnBack.setEnabled(blnIdle)
+        for btnOne in (self.btnBack, self.btnKeep, self.btnBetter, self.cboMakers):
+            btnOne.setEnabled(blnIdle)
         objWorld = self.tblWorlds.current
         self.btnLoad.setEnabled(objWorld is not None and not objWorld.blnActive and blnIdle)
 
@@ -179,7 +302,37 @@ class Backups(Page):
         pthFolder.mkdir(parents=True, exist_ok=True)
         show_place(pthFolder)
 
+    def _open_backups(self) -> None:
+        """Opens the folder with the backups that are on the screen."""
+        lstGame = self._objSeen.lstGame
+        self._open(lstGame[0].pthLocation.parent if self._game_shown() else self.objEngine.backup_folder)
+
     # Doing
+
+    def _choose_makers(self, strWho: str) -> None:
+        """Lets this app, Palworld, both or nobody make backups."""
+        if strWho == gamecopies.makers(self.objEngine):
+            return
+        if strWho == gamecopies.NOBODY and not Ask.sure(
+            self.frmWindow, "Go without backups?", _MEANING[strWho], "Go without", blnDanger=True
+        ):
+            self._show_makers()
+            return
+        self.objBridge.attempt(lambda: gamecopies.choose(self.objEngine, strWho))
+        self.refresh()
+
+    def _use_better(self) -> None:
+        """Puts the backups on the other disk. When only Palworld makes them, this app begins to do it too."""
+        pthBetter = self._objSeen.pthBetter
+        if pthBetter is None or (pthBetter != self.objEngine.backup_folder and not self._move(str(pthBetter))):
+            return
+        if gamecopies.makers(self.objEngine) == gamecopies.GAME:
+            self.objBridge.attempt(lambda: gamecopies.choose(self.objEngine, gamecopies.BOTH))
+
+    def _keep(self) -> None:
+        """Turns one of Palworld's copies into a backup of this app."""
+        varItem = self.tblList.current
+        self.objBridge.attempt(lambda: self.objEngine.keep_copy(varItem))
 
     def _restore(self) -> None:
         """Puts the chosen backup back, after asking."""
@@ -203,7 +356,10 @@ class Backups(Page):
                 strProblem or f"The backup from {text.when(varItem.dblMadeAt)} is complete.", "bad" if strProblem else "good"
             )
 
-        self.objBridge.run(lambda: backup.check(varItem.pthLocation), show)
+        blnGame = varItem.strReason == backup.FROM_GAME and varItem.pthLocation.is_dir()
+        self.objBridge.run(
+            lambda: gamecopies.check(varItem) if blnGame else backup.check(varItem.pthLocation), lambda _varSaid: show("")
+        )
 
     def _delete(self) -> None:
         """Deletes the chosen backup, after asking."""
@@ -222,11 +378,17 @@ class Backups(Page):
         self._varSeen = None
         self.refresh()
 
-    def _move(self, strFolder: str) -> None:
-        """Uses another folder for backups."""
-        self.objEngine.settings.objBackup.strFolder = strFolder
-        self.objBridge.save_soon()
-        self._again()
+    def _move(self, strFolder: str) -> bool:
+        """Uses another folder for backups, and takes those that are there along. Says if it was wanted."""
+        intThere = len(self._objSeen.lstMade)
+        if intThere and not Ask.sure(
+            self.frmWindow, f"Keep backups in {strFolder}?", f"{text.count(intThere, 'backup')} will be moved there.", "Move"
+        ):
+            self.txtFolder.setText(str(self.objEngine.backup_folder))
+            return False
+        blnBegun = self.objBridge.attempt(lambda: self.objEngine.move_backups(Path(strFolder)))
+        self.txtFolder.setText(strFolder if blnBegun else str(self.objEngine.backup_folder))
+        return blnBegun
 
     def _copy_to(self, strFolder: str) -> None:
         """Uses a second folder for a copy of every backup."""

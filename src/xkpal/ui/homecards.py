@@ -121,9 +121,10 @@ class Fact(QWidget):
         layWords.addWidget(self.lblWhen)
         layRow.addLayout(layWords, 1)
 
-    def show_time(self, dblAt: float | None, blnOn: bool) -> None:
+    def show_time(self, dblAt: float | None, blnOn: bool, blnRuns: bool = False) -> None:
         """Shows when it happens, or why it does not."""
-        self.lblWhen.setText(shown(text.when(dblAt) if dblAt else "When the server runs" if blnOn else "Off"))
+        strWaits = "When somebody plays" if blnRuns else "When the server runs"
+        self.lblWhen.setText(shown(text.when(dblAt) if dblAt else strWaits if blnOn else "Off"))
 
 
 class Plans(Card):
@@ -147,7 +148,8 @@ class Plans(Card):
         objNow, objEngine = self._frmWindow.objLatest, self._frmWindow.objEngine
         dicFeatures = objEngine.settings.dicFeatures
         self.wgtRestart.show_time(objNow.dblRestartAt, bool(dicFeatures.get("scheduled_restart")))
-        self.wgtBackup.show_time(objNow.dblBackupAt, bool(dicFeatures.get("backups")))
+        lstTimed = [(dblAt, strWords) for dblAt, _strDo, strWords in objNow.tupPlans if dblAt != objNow.dblRestartAt]
+        self.wgtBackup.show_time(objNow.dblBackupAt, bool(dicFeatures.get("backups")), objNow.running)
         lstPast = [
             objEvent for objEvent in objEngine.objHistory.recent(dblSince=time.time() - HALF) if objEvent.strKind in MARKED
         ]
@@ -155,7 +157,7 @@ class Plans(Card):
             (dblAt, strWords)
             for dblAt, strWords in ((objNow.dblRestartAt, "Restart"), (objNow.dblBackupAt, "Backup"))
             if dblAt
-        ]
+        ] + lstTimed
         self.wgtTimeline.show_plan(lstPast, sorted(lstPlans))
 
 

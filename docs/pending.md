@@ -70,10 +70,12 @@ Next, in this order:
 - [ ] The installer offers offline mode and takes a product key. It leaves out the engine code of the commercial parts. Their pages show, and the code is fetched after the key is accepted.
 - [ ] Parts nobody uses need not be installed. They are fetched from GitHub when somebody turns them on.
 - [ ] The commercial code in a private repository. While it is in the public one, everybody can get it there. xKillerMaverick decides.
-- [ ] Affiliate links on the pages that suggest names and hosting. One file holds the addresses, a note stands beside each link, a switch turns them off, and the agreement and the privacy page say so. The app counts nothing, and the order of the suggestions never depends on money. xKillerMaverick has to join the partner programs himself.
-- [ ] A timetable: update, restart, start, stop, save, back up, check the files, send a message, use a preset, or run a command. At set times on chosen days, every few minutes or hours, or once on a date.
-- [ ] A check for updates each time the server starts.
-- [ ] Events: a preset from one date to another, such as double XP on a weekend, and back again by itself.
+- [x] Backups work together with the ones Palworld makes itself (`core/gamecopies.py`). The Backups page shows both, says who makes them, and offers another disk when everything is on one.
+- [x] Affiliate links. Namecheap does not allow them in an app, so they belong on a page of the website, and the app points to it with the words "Paid links" (`ui/names.py`). A switch hides that, and the agreement, the privacy page and [website-activation.md](website-activation.md#paid-links) cover it.
+- [ ] The page with the paid links on xkillerclan.com. xKillerMaverick has to join the partner programs himself.
+- [x] A timetable: update, restart, start, stop, save, back up, check the files, send a message, use a preset, or run a command. At set times on chosen days, every few minutes or hours, or once on a date.
+- [x] A check for updates each time the server starts.
+- [x] Events: a preset from one date to another, such as double XP on a weekend, and back again by itself.
 - [x] Older versions of the server (`core/versions.py`, `ui/olderversions.py`). Steam needs an account that owns the game for them.
 - [ ] That list of versions grows by itself.
 - [x] Saves of 1.1.1 are read. The real server made them: its own world, and older worlds that it had opened and saved again.
@@ -89,8 +91,8 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 
 **Server**
 
-- [ ] Skip the backup when nobody played since the last one ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
-- [ ] Backups made by hand never age out ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
+- [x] Skip the backup when nobody played since the last one ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
+- [x] Backups made by hand never age out ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
 - [ ] After a crash: exit code, time online and Palworld's own reason in one line ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher), [Palisade](https://github.com/Shakes63/palisade)).
 - [ ] Look from outside if players can reach the port, and warn when RCON or the REST API can be reached too ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
 - [ ] Say when the internet provider shares one address between customers, and offer Tailscale or playit.gg ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
@@ -98,8 +100,11 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 - [ ] Open ports on pfSense, UniFi and MikroTik routers with one click ([Palisade](https://github.com/Shakes63/palisade)).
 - [ ] Backups to WebDAV, SFTP or a Discord channel ([palworld-panel](https://github.com/uitok/palworld-panel), [palbot](https://github.com/dkoz/palworld-palbot)).
 - [ ] A proxy for downloads, for countries where Steam or GitHub is slow ([palworld-panel](https://github.com/uitok/palworld-panel)).
-- [ ] A support file with versions, settings and logs, without passwords ([AutoPalExpress](https://github.com/Kvitekvist/AutoPalExpress)).
+- [x] A support file with versions, settings and logs, without passwords, is under Settings, App, Save report ([AutoPalExpress](https://github.com/Kvitekvist/AutoPalExpress)).
 - [ ] Gaps in the graphs stay gaps, and one more graph for seven days ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
+
+- [ ] Run a program at a set time, for people who have their own scripts.
+- [ ] The timetable in the control panel, not only in the app.
 
 **Players and map**
 

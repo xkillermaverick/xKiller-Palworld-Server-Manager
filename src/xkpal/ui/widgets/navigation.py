@@ -190,6 +190,7 @@ class Tabs(QWidget):
         layMain = QHBoxLayout(self)
         layMain.setContentsMargins(3, 3, 3, 3)
         layMain.setSpacing(2)
+        self.intChosen = 0
         self._lstButtons: list[Tab] = []
         for intIndex, strName in enumerate(lstNames):
             btnItem = Tab(strName)
@@ -202,6 +203,7 @@ class Tabs(QWidget):
         """Opens a tab."""
         for intPosition, btnItem in enumerate(self._lstButtons):
             btnItem.setChecked(intPosition == intIndex)
+        self.intChosen = intIndex
         self.sigChosen.emit(intIndex)
 
     def rename(self, intIndex: int, strName: str) -> None:

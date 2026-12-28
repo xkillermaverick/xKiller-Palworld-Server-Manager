@@ -42,6 +42,7 @@ from ..worldconfig import WorldConfig
 from .states import Busy, Ended, Held, SettingsChanged, Snapshot, State
 
 if TYPE_CHECKING:
+    from ..layers import Layers
     from ..service.deputy import Deputy
     from ..worlds.links import Links
     from ..worlds.tools import WorldTools
@@ -116,6 +117,13 @@ class Base:
         from ..worlds.tools import WorldTools
 
         return WorldTools(self)
+
+    @functools.cached_property
+    def objLayers(self) -> Layers:
+        """World settings that are borrowed for a while. Only loaded when a theme day or an event is on."""
+        from ..layers import Layers
+
+        return Layers(self)
 
     @functools.cached_property
     def objLinks(self) -> Links:

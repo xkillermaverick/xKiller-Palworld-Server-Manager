@@ -103,12 +103,11 @@ BUILT_IN: tuple[Preset, ...] = (
     ),
     Preset(
         "Smoother",
-        "Fewer items left on the ground, Pals kept in sync over a shorter distance, and no second set of world copies.",
+        "Fewer items left on the ground, and Pals kept in sync over a shorter distance.",
         _values(
             DropItemMaxNum=1500,
             DropItemAliveMaxHours=0.5,
             ServerReplicatePawnCullDistance=10000,
-            bIsUseBackupSaveData=False,
         ),
     ),
 )
@@ -124,6 +123,11 @@ def saved(pthFolder: Path) -> list[Preset]:
                 Preset(str(varRaw.get("name") or pthLocation.stem), "Saved by you.", known(varRaw["settings"]), pthLocation)
             )
     return lstFound
+
+
+def named(pthFolder: Path, strName: str) -> Preset | None:
+    """The preset with this name, built in or saved. None when it was deleted."""
+    return next((objItem for objItem in (*BUILT_IN, *saved(pthFolder)) if objItem.strName == strName), None)
 
 
 def known(dicValues: Mapping[str, object]) -> dict[str, str]:

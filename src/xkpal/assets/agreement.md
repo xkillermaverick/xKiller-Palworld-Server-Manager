@@ -60,15 +60,21 @@ As far as the law allows, if somebody makes a claim against xKillerMaverick beca
 
 The privacy page says what stays on your computer, and what the website hears.
 
-## 10. The end
+## 10. Paid links
+
+xkillerclan.com can have links to shops that pay xKillerMaverick a commission when you buy something there. They are marked as paid links. The app itself has no such links. It can point to that page and says that it is about paid links. You can turn that hint off under Settings, App.
+
+What you buy there is between you and that shop, under its own agreement. xKillerMaverick does not sell it and is not responsible for it, as far as the law allows. Using such a link does not make your use of the app commercial.
+
+## 11. The end
 
 You can end this agreement at any time by uninstalling the app. Your license ends as the license itself says. Sections 5 to 8 go on for what happened before.
 
-## 11. Changes to this agreement
+## 12. Changes to this agreement
 
 A new version is shown in the app, and counts only once you accept it. Without that, you can go on with the version of the app you have, under the agreement you accepted. The website may need the newest one.
 
-## 12. The rest
+## 13. The rest
 
 - If one part of this agreement does not hold, the other parts still do.
 - Not acting on something once does not give up the right to act on it later.

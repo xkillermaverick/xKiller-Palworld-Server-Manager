@@ -4,25 +4,20 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QTimeEdit, QVBoxLayout, QWidget
+from PySide6.QtGui import QShowEvent
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
-from ...core import presets
+from ...core import gamecopies, presets
 from ...core.language import shown
 from ...core.settings import WEEKDAYS
-from ..forms import Choice, FeatureForm, Form, Lines, NoWheel, to_time
+from ..forms import Choice, Clock, FeatureForm, Form, Lines, to_time
+from ..timetable import NAMES, Days, Entries
 from ..widgets import Line, Page, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
 
-NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 OFF = "Not set"
-
-
-class Clock(NoWheel, QTimeEdit):
-    """A field for a time of day."""
-
-    pass
 
 
 class Times(QWidget):
@@ -83,10 +78,12 @@ class Automation(Page):
         """Builds the page, one group for every feature."""
         super().__init__("Automation", "")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
+        self.wgtEntries: Entries | None = None
         fncBuilders = (
             self._crash,
             self._backups,
             self._restarts,
+            self._timetable,
             self._memory,
             self._saves,
             self._world_check,
@@ -146,7 +143,7 @@ class Automation(Page):
 
         pnlForm.choice(
             "Keep",
-            "All of two days, one a day for a month, then one a month.",
+            "All of two days, one a day for a month, then one a month. Yours stay until you delete them.",
             objOptions,
             "strKeep",
             (("spread", "Fewer as they get older"), ("count", "Newest only")),
@@ -163,6 +160,15 @@ class Automation(Page):
         pnlForm.switch(
             "Only while the server is running", "A stopped world does not change.", objOptions, "blnOnlyWhenRunning"
         )
+        pnlForm.switch(
+            "Only after somebody played",
+            "The last backup has everything until then.",
+            objOptions,
+            "blnOnlyWhenPlayed",
+        )
+        self.btnMakers = button("Change", lambda: self.frmWindow.open("backups"), "link")
+        self.wgtMakers = Line("Palworld makes copies too", "They are beside the world, on the same disk.", self.btnMakers)
+        pnlForm.add(self.wgtMakers)
 
     def _restarts(self) -> None:
         """When to restart."""
@@ -181,18 +187,7 @@ class Automation(Page):
             "Restart", "", objOptions, "strMode", (("daily", "At set times"), ("interval", "Every few hours")), show
         )
         lstDaily.append(pnlForm.add(Line("Times", "", Times(objOptions, self.objBridge.save_soon), blnStacked=True)))
-        wgtBoxes = QWidget()
-        layMain = QHBoxLayout(wgtBoxes)
-        layMain.setContentsMargins(0, 0, 0, 0)
-        layMain.setSpacing(14)
-        for strDay in WEEKDAYS:
-            chkBox = QCheckBox(shown(strDay))
-            chkBox.setAccessibleName(shown(NAMES[WEEKDAYS.index(strDay)]))
-            chkBox.setChecked(strDay in objOptions.lstDays)
-            chkBox.toggled.connect(lambda blnOn, strDay=strDay: self._day(strDay, blnOn))
-            layMain.addWidget(chkBox)
-        layMain.addStretch(1)
-        lstDaily.append(pnlForm.add(Line("Days", "", wgtBoxes, blnStacked=True)))
+        lstDaily.append(pnlForm.add(Line("Days", "", Days(objOptions, self.objBridge.save_soon), blnStacked=True)))
         lstHours.append(pnlForm.number("Restart every", "", objOptions, "dblEveryHours", "hours").parentWidget())
         pnlForm.number(
             "Warn players",
@@ -205,13 +200,21 @@ class Automation(Page):
         pnlForm.switch("Wait until nobody is playing", "", objOptions, "blnWaitUntilEmpty")
         show(objOptions.strMode)
 
-    def _day(self, strDay: str, blnOn: bool) -> None:
-        """Adds or removes one day of the week."""
-        objOptions = self.objEngine.settings.objRestart
-        objOptions.lstDays = [
-            strName for strName in WEEKDAYS if (blnOn if strName == strDay else strName in objOptions.lstDays)
-        ]
-        self.objBridge.save_soon()
+    def _timetable(self) -> None:
+        """Everything that happens at set times."""
+        self.wgtEntries = Entries(self.frmWindow)
+        self._form("timetable").add(self.wgtEntries)
+
+    def showEvent(self, evtShown: QShowEvent) -> None:
+        """Looks who makes backups each time the page opens."""
+        if not self.objEngine.distant:
+            self.wgtMakers.setVisible(gamecopies.makers(self.objEngine) == gamecopies.BOTH)
+        super().showEvent(evtShown)
+
+    def refresh(self) -> None:
+        """Brings the times in the timetable up to date."""
+        if self.wgtEntries is not None:
+            self.wgtEntries.refresh()
 
     def _memory(self) -> None:
         """When to restart because of memory use."""

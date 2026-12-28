@@ -59,14 +59,15 @@ QPushButton[kind="sun"]:focus { border-color: %(accent)s; }
 QPushButton[kind="sun"]:disabled { background: rgba(255, 255, 255, 60); color: rgba(255, 255, 255, 170); }
 QPushButton::menu-indicator { width: 0; image: none; }
 
-QLineEdit, QPlainTextEdit, QTextBrowser, QSpinBox, QDoubleSpinBox, QComboBox, QTimeEdit {
+QLineEdit, QPlainTextEdit, QTextBrowser, QSpinBox, QDoubleSpinBox, QComboBox, QTimeEdit, QDateEdit {
   background: %(see_box)s; border: 1px solid %(line)s; border-radius: %(box)spx; padding: 5px 9px; color: %(field_text)s;
   selection-background-color: %(accent)s; selection-color: %(on_accent)s;
 }
 /* Not for the tall boxes: a height here wins over the one a page asks for. */
 QLineEdit, QComboBox { min-height: %(pill)spx; }
-QSpinBox, QDoubleSpinBox, QTimeEdit { min-height: %(spin)spx; padding: 4px 9px; }
-QLineEdit:focus, QPlainTextEdit:focus, QTextBrowser:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QTimeEdit:focus {
+QSpinBox, QDoubleSpinBox, QTimeEdit, QDateEdit { min-height: %(spin)spx; padding: 4px 9px; }
+QLineEdit:focus, QPlainTextEdit:focus, QTextBrowser:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QTimeEdit:focus,
+QDateEdit:focus {
   border: 2px solid %(ink)s; padding: 4px 8px;
 }
 QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled { color: %(faint)s; border-color: %(hair)s; }
@@ -80,6 +81,17 @@ QSpinBox::up-arrow, QDoubleSpinBox::up-arrow, QTimeEdit::up-arrow { image: url("
 QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QTimeEdit::down-arrow {
   image: url("%(down)s"); width: 10px; height: 6px;
 }
+QDateEdit::drop-down { border: none; width: 26px; }
+QDateEdit::down-arrow { image: url("%(down)s"); width: 10px; height: 6px; }
+QCalendarWidget QWidget { background: %(panel)s; alternate-background-color: %(panel)s; color: %(text)s; }
+QCalendarWidget QAbstractItemView {
+  background: %(panel)s; border: none; selection-background-color: %(accent)s; selection-color: %(on_accent)s;
+}
+QCalendarWidget QAbstractItemView:disabled { color: %(faint)s; }
+QCalendarWidget QToolButton { background: transparent; border: none; border-radius: %(small)spx; padding: 5px 9px; }
+QCalendarWidget QToolButton:hover { background: %(hover)s; }
+QCalendarWidget QToolButton::menu-indicator { width: 0; image: none; }
+QCalendarWidget QSpinBox { min-height: 0; padding: 2px 6px; }
 QComboBox { background: %(see_button)s; border-color: transparent; color: %(button_text)s; }
 QComboBox:hover { background: %(hover)s; }
 QComboBox::drop-down { border: none; width: 26px; }

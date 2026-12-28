@@ -11,6 +11,7 @@ from ..core import saves, text, versionlist, versions
 from ..core.backup import Backup
 from ..core.language import shown
 from ..core.steamcmd import SteamError, tidy_account
+from .closed import Closed
 from .forms import Choice, Form
 from .links import go
 from .widgets import Ask, Group, Line, Pane, button, label
@@ -31,6 +32,8 @@ class OlderVersions(Pane):
         self._tupShown: tuple[object, ...] | None = None
         self._blnReading = False
         self._blnListed: bool | None = None
+        self.wgtClosed = Closed(self.objBridge, "tool.versions")
+        self.layColumn.addWidget(self.wgtClosed)
         self._this_server()
         self._kept_ones()
         self._from_steam()
@@ -89,6 +92,9 @@ class OlderVersions(Pane):
         blnHere = objLayout is not None and objLayout.installed and self.objEngine.can_keep_versions
         self.pnlKept.setVisible(blnHere)
         self.pnlSteam.setVisible(blnHere and self.objEngine.can_fetch_versions)
+        self.wgtClosed.refresh()
+        self.pnlKept.setEnabled(self.wgtClosed.isHidden())
+        self.pnlSteam.setEnabled(self.wgtClosed.isHidden())
         self._show_now()
         if not blnHere or self._blnReading:
             return

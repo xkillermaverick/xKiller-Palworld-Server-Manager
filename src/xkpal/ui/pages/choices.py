@@ -68,6 +68,14 @@ class Choices(Page):
             1,
         )
         self.add(pnlCare)
+        pnlPartners = Form(self.objBridge, "")
+        pnlPartners.switch(
+            "Show partner offers",
+            "A hint at paid links on xkillerclan.com, where the app suggests something to buy.",
+            objOptions,
+            "blnPartners",
+        )
+        self.add(pnlPartners)
         self.finish()
 
     def shown(self) -> None:

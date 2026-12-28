@@ -17,6 +17,7 @@ from ...core.language import shown
 from ...core.layout import LINUX, WINDOWS
 from ...core.paths import is_finished
 from ...core.tasks import Task
+from ..closed import Closed
 from ..forms import FeatureForm, Form
 from ..links import go
 from ..olderversions import OlderVersions
@@ -91,6 +92,7 @@ class Updates(Page):
         super().__init__("Updates")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.pnlOlder: OlderVersions | None = None
+        self.wgtNoTrial: Closed | None = None
         self._objTask: Task | None = None
         if self.objEngine.distant:
             wgtPane = Pane()
@@ -181,6 +183,12 @@ class Updates(Page):
             objOptions,
             "blnInstall",
         )
+        pnlForm.switch(
+            "Check before each start",
+            "A new version is installed right before the server starts.",
+            objOptions,
+            "blnAtStart",
+        )
         if self.objEngine.can_try:
             pnlForm.switch(
                 "Test first",
@@ -188,6 +196,8 @@ class Updates(Page):
                 objOptions,
                 "blnTryFirst",
             )
+            self.wgtNoTrial = Closed(self.objBridge, "tool.trial")
+            pnlForm.add(self.wgtNoTrial, blnJoined=True)
         pnlForm.number("Check every", "", objOptions, "dblCheckHours", "hours")
         pnlForm.number("Warn players", "", objOptions, "intWarnMinutes", "minutes before", strZero="No warning")
         pnlForm.switch(
@@ -214,6 +224,8 @@ class Updates(Page):
             self._show_mods()
             self._show_runtimes()
             self._show_programs()
+        if self.wgtNoTrial is not None:
+            self.wgtNoTrial.refresh()
         self._show_app()
         self._show_python()
         self._show_pieces()

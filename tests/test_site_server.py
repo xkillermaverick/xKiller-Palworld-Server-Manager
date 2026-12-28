@@ -18,11 +18,12 @@ from urllib.parse import quote, urlencode
 import pytest
 
 from conftest import Bench, free_port, until
-from xkpal.core import access, colors
+from xkpal.core import access, colors, saves
 from xkpal.core.download import HeldBack
 from xkpal.core.events import Kind
 from xkpal.core.site import codes, connection, live, server, signing, uploads
 from xkpal.core.site.people import SiteError
+from xkpal.core.worlds.savefile import SaveFile
 
 PASSWORD = "seven quiet lamps"
 
@@ -415,6 +416,24 @@ def test_backups(opened: Open) -> None:
     strId = objBrowser.ask("GET", "/api/backups")[1][0]["id"]
     assert objBrowser.ask("GET", "/api/backups/file?id=" + quote(strId))[1][:2] == b"PK"
     assert objBrowser.ask("GET", "/api/backups/file?id=../../settings.json")[0] == 400
+
+
+def test_the_copies_of_palworld(opened: Open) -> None:
+    """They are in the list. One can be kept, and is a file like every other backup from then on."""
+    opened.objBench.up()
+    objEngine = opened.objBench.objEngine
+    pthCopy = objEngine.objLayout.worlds / saves.active_world(objEngine.objLayout) / "backup/world/2026.12.28-06.30.00"
+    pthCopy.mkdir(parents=True)
+    (pthCopy / "Level.sav").write_bytes(SaveFile(bytearray(b"GVAS"), "none").packed())
+    objBrowser = opened.browser("owner")
+    (dicCopy,) = objBrowser.ask("GET", "/api/backups")[1]
+    assert dicCopy["game"] and dicCopy["id"] == pthCopy.name
+    assert objBrowser.ask("GET", "/api/backups/file?id=" + dicCopy["id"])[0] == 400
+    assert objBrowser.ask("POST", "/api/backups/keep", {"id": dicCopy["id"]})[0] == 200
+    until(lambda: len(objBrowser.ask("GET", "/api/backups")[1]) == 2)
+    dicKept = next(dicOne for dicOne in objBrowser.ask("GET", "/api/backups")[1] if not dicOne["game"])
+    assert objBrowser.ask("POST", "/api/backups/keep", {"id": dicKept["id"]})[0] == 400
+    assert objBrowser.ask("GET", "/api/backups/file?id=" + quote(dicKept["id"]))[1][:2] == b"PK"
 
 
 def test_news(opened: Open) -> None:

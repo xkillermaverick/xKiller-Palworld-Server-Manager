@@ -47,8 +47,8 @@ class Ask(QDialog):
         else:
             self.btnGo.setDefault(True)
 
-    def exec(self) -> int:
-        """Freed once answered, so questions do not pile up in memory."""
+    def fit(self) -> None:
+        """Makes the window as tall as what is in it."""
         # Qt guesses the height of wrapped text from a narrow window, which leaves gaps in a wide one.
         self.ensurePolished()
         self.layBody.activate()
@@ -56,6 +56,10 @@ class Ask(QDialog):
         self.resize(
             intWide, self.layBody.heightForWidth(intWide) if self.layBody.hasHeightForWidth() else self.sizeHint().height()
         )
+
+    def exec(self) -> int:
+        """Freed once answered, so questions do not pile up in memory."""
+        self.fit()
         intAnswer = super().exec()
         self.deleteLater()
         return intAnswer

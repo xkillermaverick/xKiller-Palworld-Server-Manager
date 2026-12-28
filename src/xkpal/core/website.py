@@ -61,6 +61,8 @@ class Website:
         # The mark of the file this app has read, so that the website only sends it again when it is another one.
         self._strMark = ""
         self.lstMessages: list[greetings.Message] = []
+        # The website has a page with links that pay a commission. The app itself has none and counts nothing.
+        self.blnPartners = False
         # The first question is over, with or without an answer.
         self.blnAsked = False
         # The logo and the switches were asked about since something that uses them is on.
@@ -329,6 +331,12 @@ class Website:
             logApp.info("The logo was not changed: %s", excError)
         return True
 
+    @property
+    def partners(self) -> bool:
+        """If the page with the offers of partners is worth a hint: it exists, and this person wants to know."""
+        objSettings = self._objEngine.settings
+        return self.blnPartners and objSettings.objInterface.blnPartners and not self.hacked and not self.offline
+
     def _heard(self) -> None:
         """Remembers that the website still says the same. Once a day is enough, because it is written to the disk."""
         objRemote = self._objEngine.settings.objRemote
@@ -363,6 +371,7 @@ class Website:
         blnNumber = isinstance(varEvery, (int, float)) and not isinstance(varEvery, bool)
         self._dblEvery = min(DAY, max(_SOONEST, varEvery) * 60) if blnNumber else DAY
         self.lstMessages = greetings.read(objSigned.dicSaid.get("messages"))
+        self.blnPartners = objSigned.dicSaid.get("partners") is True
         objRemote = self._objEngine.settings.objRemote
         varFree, varDisabled, varWhy = (objSigned.dicSaid.get(strName) for strName in ("free", "disabled", "why"))
         dicFree = varFree if isinstance(varFree, dict) else {}

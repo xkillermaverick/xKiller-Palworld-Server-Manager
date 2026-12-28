@@ -31,11 +31,23 @@ class Running(Steps):
         self.change_guard_settings({"exitServerOnStartupFailure": "False"})
         return self.start_server()
 
-    def start_server(self) -> Task:
-        """Starts the server."""
+    def start_server(self, *, blnLook: bool = True) -> Task:
+        """Starts the server.
+
+        ``blnLook`` off goes without the look for a new version, for when it has to be back at once.
+        """
         self._check_hold()
-        fncUp = self._bring_up_distant if self.distant else self._bring_up
-        return self._begin("Starting the server", State.STARTING, lambda objTask: fncUp(objTask, "Server started"))
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            if self.distant:
+                self._bring_up_distant(objTask, "Server started")
+                return
+            if blnLook:
+                self._update_before_start(objTask)
+            self._bring_up(objTask, "Server started")
+
+        return self._begin("Starting the server", State.STARTING, work)
 
     def hold(self, strWhy: str, *, blnStart: bool = True) -> Task | None:
         """Pauses the server: it stops, and nothing can start it until this is asked again without a reason.
@@ -118,6 +130,7 @@ class Running(Steps):
             self._bring_down(objTask, intSeconds, "Server restarting")
             if blnBackUp:
                 self._backup_or_warn(objTask, "restart")
+            self._update_before_start(objTask)
             self._bring_up(objTask, "Server restarted")
 
         return self._begin("Restarting the server", State.STOPPING, work)
