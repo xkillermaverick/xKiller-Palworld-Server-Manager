@@ -116,7 +116,7 @@ class Part:
         """What it may be, in words for somebody who wrote something else."""
         if self.tupChoices:
             return ", ".join(strOne for strOne, _strName in self.tupChoices)
-        return f"{self.intLeast} to {self.intMost}" if self.intMost else "true, false"
+        return f"{self.intLeast}-{self.intMost}" if self.intMost else "true, false"
 
 
 SHAPE, SEE, BACK = "shape", "see_through", "background"

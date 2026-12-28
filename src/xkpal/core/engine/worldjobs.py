@@ -86,7 +86,7 @@ class WorldJobs(Steps):
                 objTask.update(f"Moving backup {intIndex + 1} of {len(lstAll)}", intIndex * 100 / len(lstAll))
                 backup.copy_elsewhere(objOne, pthTo)
                 backup.remove(objOne.pthLocation)
-            self.announce_event(Kind.NOTE, "Backups moved", f"{text.count(len(lstAll), 'backup')} to {pthTo}", Level.GOOD)
+            self.announce_event(Kind.NOTE, "Backups moved", f"{text.count(len(lstAll), 'backup')} → {pthTo}", Level.GOOD)
 
         return self._begin("Moving the backups", None, work, blnAlways=True)
 

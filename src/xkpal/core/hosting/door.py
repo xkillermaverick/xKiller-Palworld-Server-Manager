@@ -85,9 +85,8 @@ class Door:
 
     def _refused(self, excError: OSError) -> str:
         """Words for a program that the system does not start."""
-        strWho = self.objProgram.strName
-        strGuess = " A virus scanner may have removed it." if WINDOWS else ""
-        return f"{strWho} could not be started: {excError.strerror or excError}.{strGuess}"
+        strWhy = f"{self.objProgram.strName} could not be started: {excError.strerror or excError}."
+        return f"{strWhy} A virus scanner may have removed it." if WINDOWS else strWhy
 
     def stop(self) -> None:
         """Closes the address."""

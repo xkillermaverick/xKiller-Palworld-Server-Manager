@@ -52,8 +52,8 @@ def packed(pthFile: Path, dicInside: dict[str, bytes]) -> Path:
 @pytest.mark.parametrize(
     ("dicMore", "strWords"),
     [
-        ({"shape": {"cards": 900}}, "0 to 32"),
-        ({"shape": {"cards": True}}, "0 to 32"),
+        ({"shape": {"cards": 900}}, "0-32"),
+        ({"shape": {"cards": True}}, "0-32"),
         ({"shape": {"chosen": "red;}"}}, "soft, fill, bar, gray"),
         ({"shape": {"url": "x"}}, "nothing called url"),
         ({"shape": []}, "group shape"),
