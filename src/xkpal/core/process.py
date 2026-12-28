@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import shlex
+import socket
 import subprocess
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -34,6 +35,11 @@ if TYPE_CHECKING:
 logApp = logging.getLogger(__name__)
 
 _DRIVE = re.compile(r"^([a-zA-Z]):[\\/]")
+# Where Steam asks a server about itself, unless the server is told another port.
+_STEAM_PORT = 27015
+# A server needs a while until it opens its port. So long, no other server gets the same one.
+_PROMISED = 180.0
+_dicGiven: dict[int, tuple[int, float]] = {}
 
 
 class LaunchError(RuntimeError):
@@ -113,6 +119,33 @@ def build_arguments(objLaunch: LaunchSettings, *, blnMapData: bool = False) -> l
     if blnMapData:
         lstArguments.append("-enable-gamedata-api")
     return lstArguments + split_arguments(objLaunch.strExtra)
+
+
+def _is_free(intPort: int) -> bool:
+    """Says if no program on this computer uses a UDP port."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sckProbe:
+        try:
+            sckProbe.bind(("", intPort))
+        except OSError:
+            return False
+        return True
+
+
+def steam_port(objLaunch: LaunchSettings) -> list[str]:
+    """Another port for Steam, when a second server on this computer already has the usual one.
+
+    Without it, both want the same port, and on Linux the second one waits two minutes before it goes on.
+    """
+    if any(strWord.lower().startswith("-queryport") for strWord in split_arguments(objLaunch.strExtra)):
+        return []
+    dblNow = time.monotonic()
+    for intPort in range(_STEAM_PORT, _STEAM_PORT + 100):
+        intOwner, dblGivenAt = _dicGiven.get(intPort, (objLaunch.intPort, 0.0))
+        blnPromised = intOwner != objLaunch.intPort and dblNow - dblGivenAt < _PROMISED
+        if not blnPromised and _is_free(intPort):
+            _dicGiven[intPort] = (objLaunch.intPort, dblNow)
+            return [] if intPort == _STEAM_PORT else [f"-queryport={intPort}"]
+    return []
 
 
 class ServerProcess:
@@ -274,7 +307,8 @@ class ServerProcess:
 
     def command(self, objLaunch: LaunchSettings, *, blnMapData: bool = False) -> list[str]:
         """The full command that starts the server."""
-        return [str(self.objLayout.console_binary), "Pal", *build_arguments(objLaunch, blnMapData=blnMapData)]
+        lstWords = build_arguments(objLaunch, blnMapData=blnMapData)
+        return [str(self.objLayout.console_binary), "Pal", *lstWords, *steam_port(objLaunch)]
 
     def apply_limits(self, objLaunch: LaunchSettings) -> None:
         """The game picks its own cores a little after starting, so this is repeated now and then."""

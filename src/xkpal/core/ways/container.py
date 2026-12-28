@@ -23,7 +23,7 @@ import psutil
 from .. import packages
 from ..download import DownloadError, fetch_json
 from ..layout import LINUX, MAC, SERVER_APP, WINDOWS, ServerLayout
-from ..process import ServerProcess, Usage, build_arguments
+from ..process import ServerProcess, Usage, build_arguments, steam_port
 from ..programs import ProgramError, run_long
 from ..settings import LaunchSettings, WaySettings
 from ..steamcmd import SteamCmd, SteamError, check_space
@@ -342,6 +342,9 @@ class ContainerServer(ServerProcess):
         """The full command, with everything the container may use."""
         strTool = self.objTool.strProgram if self.objTool else (self.strWantedTool or TOOLS[0])
         lstWords = build_arguments(objLaunch, blnMapData=blnMapData)
+        if LINUX:
+            # There a container shares its ports with the computer.
+            lstWords += steam_port(objLaunch)
         strGame = str(PurePosixPath(INSIDE, *self.objLayout.console_binary.relative_to(self.objLayout.pthRoot).parts))
         lstStart = ["/bin/sh", "-c", _start_line(strGame), "palworld", "Pal", *lstWords]
         return [

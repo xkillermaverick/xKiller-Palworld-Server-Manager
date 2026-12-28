@@ -62,6 +62,8 @@ def main() -> None:
         assert not objEngine.verdict.blnGood and objEngine.verdict.strCulprit.startswith("Broken")
         assert objLayout.installed_build() == "100" and objEngine.objProcess.find().pid == intReal
 
+        # That it said no is what was wanted, so it does not count as a problem.
+        objBench.lstProblems.clear()
         pthMod.unlink()
         tried("the update without it", objEngine.install_server)
         objBench.until("the updated server", objBench.ready, 10)

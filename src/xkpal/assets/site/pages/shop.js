@@ -19,13 +19,13 @@ const guide = () => make("a", { class: "button", href: GUIDE, target: "_blank", 
 async function choose(lstServers, lstReady) {
   const setChosen = new Set(lstReady);
   const lstFree = lstServers.filter((dicServer) => !dicServer.customer);
+  if (!lstFree.length) return open("Servers for new orders", (close) => [make("p", { class: "soft" }, "Every server is taken."), make("div", { class: "foot" }, button("Done", () => close(), "primary"))]);
   return open("Servers for new orders", (close) => [
     make("p", { class: "soft" }, "Choose servers that nobody has used yet."),
     make(
       "fieldset",
       { class: "servers", "aria-label": "Servers" },
       ...lstFree.map((dicServer) => make("label", { class: "line" }, make("span", { translate: "no" }, dicServer.name), toggle(setChosen.has(dicServer.id), dicServer.name, (blnOn) => (blnOn ? setChosen.add(dicServer.id) : setChosen.delete(dicServer.id))))),
-      lstFree.length ? null : make("p", { class: "soft" }, "Every server is taken."),
     ),
     make("div", { class: "foot" }, button("Cancel", () => close()), button("Save", () => close([...setChosen]), "primary")),
   ]);

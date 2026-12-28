@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -17,7 +18,7 @@ import pytest
 import panel_standin
 import standin
 from conftest import Bench, until
-from xkpal.core import ways
+from xkpal.core import process, ways
 from xkpal.core.layout import LINUX, WINDOWS, ServerLayout, carry_settings
 from xkpal.core.process import LaunchError
 from xkpal.core.settings import LaunchSettings, WaySettings
@@ -616,3 +617,29 @@ def test_the_page_changes_nothing_by_itself(bench: Bench, monkeypatch: pytest.Mo
     until(lambda: objApp.processEvents() or not wgtWays.btnUse.isEnabled())
     assert wgtWays.dicOptions["container"].lblWord.text() == "In use"
     frmWindow.finish()
+
+
+# Several servers on one computer
+
+
+def test_a_second_server_gets_its_own_port_for_steam(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The usual port is only given up when somebody has it, and a port the owner chose is never touched."""
+    monkeypatch.setattr(process, "_dicGiven", {})
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sckOther:
+        sckOther.bind(("", 0))
+        intTaken = sckOther.getsockname()[1]
+        monkeypatch.setattr(process, "_STEAM_PORT", intTaken)
+        (strOwn,) = process.steam_port(LaunchSettings())
+        assert strOwn.startswith("-queryport=") and int(strOwn.partition("=")[2]) > intTaken
+        assert process.steam_port(LaunchSettings(strExtra="-QueryPort=30000")) == []
+    assert process.steam_port(LaunchSettings()) == []
+
+
+def test_servers_that_start_together_do_not_get_the_same_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The first one has not opened its port yet when the second one is started."""
+    monkeypatch.setattr(process, "_dicGiven", {})
+    monkeypatch.setattr(process, "_is_free", lambda _intPort: True)
+    assert process.steam_port(LaunchSettings(intPort=8211)) == []
+    assert process.steam_port(LaunchSettings(intPort=8311)) == ["-queryport=27016"]
+    assert process.steam_port(LaunchSettings(intPort=8411)) == ["-queryport=27017"]
+    assert process.steam_port(LaunchSettings(intPort=8211)) == []
