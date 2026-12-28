@@ -13,7 +13,7 @@ Macs: 2.3.0 has files for Intel processors only, 2.4.0 has them for M chips too,
 - The world tools have been tried on real worlds from Steam and from servers, but a moved world has not been opened in the real game yet, and the Xbox app's folders were built by hand for the tests.
 - The service has been set up, handed over and removed with the real server on Windows Server and Ubuntu at GitHub, but not on somebody's own Windows 10 or 11, and never on a Mac. Shutting down a real computer with it has not been tried.
 - Always open as administrator has only been tried by automatic tests.
-- The control site has been used by automated browsers on this network only: not by a person, not on a real phone, and not from the internet through Cloudflare or a router.
+- The control panel, the website and the page maker have been used by automated browsers on this network only: not by a person, not on a real phone, and not from the internet through Cloudflare or a router.
 - Linked managers have only been tried between two copies of the app on one computer, not between two real ones and not over the internet.
 - The crash detective has read real crashes from the real Windows event log and names a real mod that stops a real server, but it has not seen a real server crash in the middle of a game.
 - The protection watch and the player rules have been tested with stand-ins for attackers and players. On Windows the server does not write down wrong passwords, so there they are only noticed by the number of connections. Connections into a container cannot be seen, and a Mac does not list connections without administrator rights.

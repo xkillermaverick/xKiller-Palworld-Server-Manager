@@ -9,7 +9,7 @@ import { face } from "/site/pages/players.js";
 function invitation(strName, strInvite) {
   const strLink = `${location.origin}/control#invite=${strInvite}`;
   return open(`Invitation for ${strName}`, (close) => [
-    make("p", { class: "soft" }, "Works once, for three days. They choose their own password."),
+    make("p", { class: "soft" }, "It works once and for 7 days."),
     make("p", { class: "key" }, strLink),
     make("div", { class: "foot" }, button("Done", () => close()), button("Copy link", () => copy(strLink), "primary")),
   ]);

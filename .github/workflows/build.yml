@@ -211,8 +211,8 @@ jobs:
           path: dist
           compression-level: 0
 
-  # GitHub sometimes has no Mac free for hours. The page then goes up without that file, and running only the failed
-  # job again later adds it.
+  # GitHub sometimes has no Mac free for hours. The page then goes up without that file, and the last job
+  # here asks again until a Mac came and added it.
   release:
     if: >-
       !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.windows.result == 'success' &&
@@ -240,3 +240,18 @@ jobs:
             exit
           fi
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$NAME ${GITHUB_REF_NAME#v}" --notes-file ../notes.md ./*
+
+  # "cancelled" means that no Mac was free. A Mac that failed says "failure", and trying that again would not help.
+  mac-again:
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.mac.result == 'cancelled' && github.run_attempt < 40 }}
+    needs: [mac, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Ask for another try
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run mac-again.yml --field run=${{ github.run_id }}

@@ -12,6 +12,8 @@ New
 Better
 - What was called "control site" is the control panel now, everywhere.
 - Many texts are shorter.
+- "Running" at the top of the app and a few other words are translated now.
+- An invitation says the right number of days it works for.
 
 Safer
 - Uploads and packed files always leave a gigabyte free on the drive, so the server can go on saving.

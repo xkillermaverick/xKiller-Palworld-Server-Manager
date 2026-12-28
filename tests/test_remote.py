@@ -294,6 +294,8 @@ def test_offline_mode_sends_nothing(bench: Bench, site: Site) -> None:
     bench.objEngine.settings.objRemote.blnOffline = True
     bench.enable("app_updates", "notifications")
     until(lambda: "Offline mode" in bench.objEngine.objFeatures.get("remote").strProblem)
+    # A report that was on its way before that may still arrive.
+    until(lambda: not any(thrOne.name in ("remote", "website") for thrOne in threading.enumerate()))
     intCount = len(site.lstReceived)
     bench.objEngine.objWebsite.tick(time.time() + 9 * DAY)
     for fncAsk in (

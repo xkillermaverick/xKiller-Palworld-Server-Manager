@@ -1,0 +1,27 @@
+# GitHub often has no Mac free, and then ends the job without starting it. Build asks this workflow to run such a job
+# again. A run cannot restart itself while it is still going, so this waits for its end first.
+name: Mac again
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of the run whose Mac never came
+        required: true
+
+permissions:
+  actions: write
+
+jobs:
+  again:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Wait for its end, then run what is missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ inputs.run }}
+        run: |
+          gh run watch "$RUN" --interval 30 > /dev/null || true
+          gh run rerun "$RUN" --failed

@@ -78,11 +78,11 @@ Free for everybody, also for somebody with ten servers of their own. Each server
 
 ## 5c. Made for a business
 
-What makes a product key worth paying for. The ideas come from what [TCAdmin](https://www.tcadmin.com/features/), [AMP Enterprise](https://cubecoders.com/AMPNetworkEdition) and newer panels sell to hosting companies. Each part is a switch of its own, off until somebody turns it on, and has a name the website can use. Needs 5b and the control site first.
+What makes a product key worth paying for. The ideas come from what [TCAdmin](https://www.tcadmin.com/features/), [AMP Enterprise](https://cubecoders.com/AMPNetworkEdition) and newer panels sell to hosting companies. Each part is a switch of its own, off until somebody turns it on, and has a name the website can use. Needs 5b and the control panel first.
 
 Customers
 
-- [ ] Each customer signs in to the control site and sees only their own servers. They can invite friends and choose what those may do.
+- [ ] Each customer signs in to the control panel and sees only their own servers. They can invite friends and choose what those may do.
 - [ ] Limits for each server: players, memory, processor, disk space and number of backups.
 - [ ] Pause a customer in one step and bring everything back in one step. After a cancellation the last backup is kept for a number of days, and the customer can download it.
 - [ ] Staff can look at the site the way a customer sees it, to help them. The event log always says so.
@@ -105,7 +105,7 @@ Running many
 
 Looking professional
 
-- [ ] Own name, logo, colors, address and email texts on the control site.
+- [ ] Own name, logo, colors, address and email texts on the control panel.
 - [ ] A public status page with planned maintenance.
 - [ ] A monthly report for each customer: time online, players, restarts, backups and what was done.
 - [ ] Sign in with the company's own accounts (OpenID Connect).
@@ -138,7 +138,7 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [x] The app's own event log: everything the app did, when, and who asked for it (you, a schedule, Discord, Telegram or the website), and every setting that changed, without passwords. Search, filter by kind and by day, and save it as a file. The notification center reads from it.
 - [x] Crash detective: after a crash, collect what the system knows and explain it in plain words. It reads Palworld's own crash folder and log, the Windows Event Log and error reports, the Linux journal and out-of-memory kills, and Mac crash reports.
 - [x] Protection watch: informs, and never turns the server off. It looks for password guessing, strangers on the REST API and RCON ports, floods of connections, changed or unknown program files, programs started by the server, unknown mods, players with impossible values, and settings that leave the server open.
-- [x] Protection for everything, not only the server's programs: world settings, PalDefender, bans, the world, its backups, the control site with its accounts and plug-ins, and the app's own files, settings and passwords. The page Protection shows each part and whether it is on.
+- [x] Protection for everything, not only the server's programs: world settings, PalDefender, bans, the world, its backups, the control panel with its accounts and plug-ins, and the app's own files, settings and passwords. The page Protection shows each part and whether it is on.
 - [x] The watch knows what the app changed itself, so it only speaks up about what nobody can explain.
 - [x] Virus scanner: Microsoft Defender, ClamAV or both on Windows, and ClamAV on Linux and Mac. ClamAV works as the portable version this app sets up by itself and as the installed one. Each scanner has its own switch, so people use one, both or none. Shows which ones are installed, and helps to install ClamAV. When the two disagree about a file, it is held back and shows what each one said. Every mod, add-on, download and uploaded file is checked before it is used, and the server folder on request or on a schedule. Suspicious files are held back in a closed folder, never deleted without asking, and can be let through. Optional, with your own key: a look-up at VirusTotal by the file's fingerprint only, so the file itself is never sent. Off until you turn it on.
 
@@ -153,9 +153,9 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [x] Warnings for settings that would lock everyone out or work against each other.
 - [x] Say before installing it what it sends to its makers.
 
-## 8. Your own control site
+## 8. Your own control panel
 
-- [x] A control site served by the app itself, for people who do not want to use xkillerclan.com. Off until you turn it on.
+- [x] A control panel served by the app itself, for people who do not want to use xkillerclan.com. Off until you turn it on.
 - [x] The site's pages: state, players, console, messages, saves, updates, world settings, mods, backups, files, events and graphs. They fit a phone.
 - [ ] Schedules on the site: when it restarts, backs up and sends its messages. Today the site shows the next restart and backup, and can move the restart.
 - [x] Sign-in with accounts, permissions for each person, two-step codes, and a list of who is signed in.
@@ -174,10 +174,10 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [ ] Install UE4SS and PalDefender themselves from the site.
 
 - [x] A mod browser inside the app: search, pictures, what each mod needs, and whether it works on a server. Nexus Mods within its rules for apps, and Thunderstore, which allows direct downloads. Every source is off until you turn it on.
-- [ ] The same mod browser on the control site.
+- [ ] The same mod browser on the control panel.
 - [x] New versions of mods are found, installed when nobody plays if that is wanted, and can be undone.
 - [ ] Sign in with Nexus Mods in the browser. Premium accounts then download inside the app. Free accounts press "Mod Manager Download" on the mod's page, and the link comes back to the app. Needs a registration email from xKillerMaverick to Nexus Mods, which is ready in nexus.md. Until then everybody downloads with the browser and the app takes the file from there.
-- [x] A download manager: one list of every transfer (mods, updates, add-ons, worlds, files to and from a distant server), with progress, speed, pause, carry on after a lost connection, try again, cancel, a limit on speed and on how many run at once, and a history. Checksums are checked. Uploads join the same list with the control site.
+- [x] A download manager: one list of every transfer (mods, updates, add-ons, worlds, files to and from a distant server), with progress, speed, pause, carry on after a lost connection, try again, cancel, a limit on speed and on how many run at once, and a history. Checksums are checked. Uploads join the same list with the control panel.
 - [x] Put a downloaded mod in properly: see what kind it is, say what it still needs, put it in the right folder, keep what it replaces, and be able to undo it.
 
 ## 8b. The site as your own website
@@ -224,7 +224,7 @@ Asked for on December 27, 2026. No half measures.
 
 - [x] New look with landscapes, own artwork, accent colors, light and dark.
 - [x] Notices mouse, touch or keyboard and changes size by itself.
-- [x] Theme files: five themes, and one small file for own colors, for the app and the control site. Words stay readable whatever a file asks for. [themes.md](themes.md) says how.
+- [x] Theme files: five themes, and one small file for own colors, for the app and the control panel. Words stay readable whatever a file asks for. [themes.md](themes.md) says how.
 - [ ] Check every page and pop-up in light mode, with touch sizes and in a small window.
 - [x] The logo in the window and on the taskbar: the saved one from the website, else the built-in one, and never an empty picture.
 - [ ] New pictures for the README.
@@ -239,8 +239,8 @@ Asked for on December 27, 2026. No half measures.
 
 ## 12b. Languages
 
-- [x] The app and the control site in the 17 languages of Palworld, with times, dates and numbers the way each one writes them.
-- [x] Everybody on the control site chooses for themselves, and anybody can put a word right without an update touching it.
+- [x] The app and the control panel in the 17 languages of Palworld, with times, dates and numbers the way each one writes them.
+- [x] Everybody on the control panel chooses for themselves, and anybody can put a word right without an update touching it.
 - [ ] A language of its own for the messages that go to Discord, Telegram, phones and into the game, because the players there may speak another one.
 - [ ] Languages that Palworld itself does not have, such as Ukrainian, Dutch and Czech.
 - [ ] A native speaker reads each translation.
@@ -264,7 +264,7 @@ Asked for on December 27, 2026. No half measures.
 ## 15. At the very end
 
 - [ ] A final pass over everything with another model, which reads the code with fresh eyes.
-- [ ] An attack test of the control site with [Decepticon](https://github.com/BitterSecurity/Decepticon) or [Strix](https://github.com/usestrix/strix), on a test copy with a throwaway world. Never against the live server, and against rented web space only after the company agreed.
+- [ ] An attack test of the control panel with [Decepticon](https://github.com/BitterSecurity/Decepticon) or [Strix](https://github.com/usestrix/strix), on a test copy with a throwaway world. Never against the live server, and against rented web space only after the company agreed.
 
 ## Not for this release
 
