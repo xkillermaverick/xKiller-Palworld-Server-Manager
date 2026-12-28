@@ -74,6 +74,11 @@ def add_mods(bench: Bench, *strNames: str) -> None:
         (pthPaks / f"{strName}.pak").write_bytes(b"pak")
 
 
+def is_copy(lstCommand: list[str] | None) -> bool:
+    """Says if a command starts the copy. The path of a program is remembered by psutil, even from before it was loaded."""
+    return bool(lstCommand) and COPY_FOLDER in lstCommand[0]
+
+
 def wait(bench: Bench) -> None:
     """Waits until nothing is done any more."""
     until(lambda: not bench.objEngine.busy, 90)
@@ -87,7 +92,7 @@ def test_a_good_version_is_tried_and_installed(tried: Bench, tmp_path: Path) -> 
     bytSettings = objEngine.objLayout.world_settings.read_bytes()
     objEngine.try_update()
     until(lambda: (tried.pthRoot / COPY_FOLDER / "Pal/Saved/SaveGames/0").is_dir(), 30)
-    until(lambda: any("test-run" in (prcOne.info["exe"] or "") for prcOne in psutil.process_iter(["exe"])), 30)
+    until(lambda: any(is_copy(prcOne.info["cmdline"]) for prcOne in psutil.process_iter(["cmdline"])), 30)
     assert objEngine.objProcess.find().pid == intReal
     assert objEngine.objSnapshot.running
     wait(tried)
@@ -150,7 +155,7 @@ def test_cancelling_and_power_cuts_leave_nothing(tried: Bench) -> None:
     """The copy ends with the job, and one that was left behind goes away at the next start."""
     objEngine = tried.objEngine
     objTask = objEngine.try_update()
-    until(lambda: any("test-run" in (prcOne.info["exe"] or "") for prcOne in psutil.process_iter(["exe"])), 30)
+    until(lambda: any(is_copy(prcOne.info["cmdline"]) for prcOne in psutil.process_iter(["cmdline"])), 30)
     objTask.cancel()
     wait(tried)
     assert not (tried.pthRoot / COPY_FOLDER).exists() and objEngine.verdict is None
@@ -168,7 +173,7 @@ def test_a_real_crash_comes_first(tried: Bench) -> None:
     """When the real server closes during a test, the test ends so that it can be started again."""
     objEngine = tried.objEngine
     objTask = objEngine.try_update()
-    until(lambda: any("test-run" in (prcOne.info["exe"] or "") for prcOne in psutil.process_iter(["exe"])), 30)
+    until(lambda: any(is_copy(prcOne.info["cmdline"]) for prcOne in psutil.process_iter(["cmdline"])), 30)
     objEngine.objProcess.find().kill()
     wait(tried)
     assert "closed during the test" in objTask.strProblem

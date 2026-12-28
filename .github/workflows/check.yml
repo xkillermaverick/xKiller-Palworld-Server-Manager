@@ -61,7 +61,7 @@ jobs:
         run: python -m pytest tests/test_scanner.py -k real -s
       - name: Start it the way people do
         if: runner.os == 'macOS'
-        run: ./Launcher.command --version && grep -q 2. .venv/start.log
+        run: ./Launcher.command --version && grep -qE "[0-9]+\.[0-9]+\.[0-9]+" .venv/start.log
 
   scanners:
     strategy:
@@ -105,4 +105,4 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           ./Launcher.sh --version
-          grep -q 2. .venv/start.log
+          grep -qE "[0-9]+\.[0-9]+\.[0-9]+" .venv/start.log
