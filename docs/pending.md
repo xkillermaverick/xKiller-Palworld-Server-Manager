@@ -4,7 +4,7 @@
 
 December 28, 2026. The open jobs are in [todo.md](todo.md); this is the order for the next days.
 
-**3.1.0 is finished and only waits for its files.** Commit `300012c`. All checks passed (run 52249158236). In the build (run 52249159052) everything is done except the job for M-chip Macs, which waits for a computer at GitHub. When it is done: tag `v3.1.0` on `300012c`, wait for the draft page to hold every file, then publish it as the latest. A page cannot be changed after it is published, so the Mac files must be there first.
+**3.1.0 is released.** Made from commit `300012c`. All checks and the build passed (runs 52249158236 and 52249159052), and the files on the page are the ones of that build.
 
 **3.2.0, the new look, is half built and is on `main`.** It opens and works, but it is not ready to be released: until it is, commits here carry `[skip ci]`.
 
@@ -19,7 +19,7 @@ Next, in this order:
 5. Videos: keep QtMultimedia in the finished app (`tools/build_app.py`, `tools/pack_linux.py`) and name FFmpeg in the list of licenses.
 6. Every page in light and dark, small windows, fingers, German, Japanese and Russian. Then the translations (57 texts are missing), new pictures for the README, the changelog, the whole test suite, Check and Build, and version 3.2.0.
 
-**GitHub.** After the scan of `8467c70`: close what is left with a reason (`core/site/pages.py` 55 to 57, `assets/site/speech.js` 73 and 83 to 86, and folders given on the command line). More pages for the wiki, a public board with the plans, and the picture for shared links, which only the owner can upload.
+**GitHub.** Every finding of the code scan is fixed or closed with a reason, and no warning is open. Still to do: more pages for the wiki, a public board with the plans, a page of its own through GitHub Pages, and the picture for shared links, which only the owner can upload (Settings, General, Social preview).
 
 ## Needs the real thing
 

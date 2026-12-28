@@ -172,7 +172,7 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [x] Roles people make themselves: ready-made ones to start from (viewer, moderator, admin, owner), each right on or off, and own names for them. The same lists count for the site, the bots and chat commands.
 - [x] App to app: this app on your own computer connects to this app on the server's computer, and then has full control, also of the program itself. Without the app over there, only what the game allows from outside is shown, and force-closing, files, installing and updating are hidden.
 - [x] The site's own name, picture, color, welcome words and landscape, which pages it has, and how strict it is.
-- [ ] More of your own: what the dashboard shows, and the wording of every message.
+- [ ] More of your own: what the dashboard of the control panel shows, and the wording of every message.
 - [x] Plug-ins that add pages to the site, with a guide and an example.
 - [x] Mods from the site: pak files, and Lua mods for UE4SS.
 - [ ] Install UE4SS and PalDefender themselves from the site.
@@ -233,6 +233,25 @@ Asked for on December 27, 2026. No half measures.
 - [ ] Check every page and pop-up in light mode, with touch sizes and in a small window.
 - [x] The logo in the window and on the taskbar: the saved one from the website, else the built-in one, and never an empty picture.
 - [x] New pictures for the README.
+
+### The new look, for 3.2.0
+
+Half built and on `main`. [pending.md](pending.md) has the order.
+
+- [x] Sidebar, bar at the top, landscapes in layers that move with the mouse, smoother charts.
+- [x] Dashboard of cards: move, hide and add them.
+- [x] An engine for looks: colors, clear and frosted parts, shapes, order of the pages, and one file for all of it.
+- [x] A check for look files, pictures and videos from outside. Nothing in them can run.
+- [ ] Appearance page for all of that, with save, open, undo and reset, and a list of what is in a file before it is used.
+- [ ] Own pictures and videos as a moving background.
+- [ ] Busy hours: counted already, not shown yet. Best hour for a restart.
+- [ ] The same looks on the control panel and the website, each with a layout for phone, tablet and wide screen.
+- [ ] Every page once in light and dark, small, with fingers, and in German, Japanese and Russian.
+- [ ] 57 texts in 16 languages, new pictures in the README, the whole test suite, release 3.2.0.
+
+### The clan's own site
+
+- [ ] A design for xkillerclan.com from the templates xKillerMaverick bought. Their [license](https://themeforest.net/licenses/terms/regular/2.1) covers one site, so nothing of them comes into this repository. Here they are only ideas.
 
 ## 12. The community's tools
 
