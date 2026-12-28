@@ -87,6 +87,12 @@ NEEDED = {
     "libz.so.1": Library("zlib1g", "zlib"),
     "libzstd.so.1": Library("libzstd1", "zstd", True),
 }
+if ARM:
+    # Qt for ARM is built with the old way of saving a session too.
+    NEEDED |= {
+        "libICE.so.6": Library("libice6", "libice", True),
+        "libSM.so.6": Library("libsm6", "libsm", True),
+    }
 # Only desktops with Wayland load these, and such a desktop has them.
 WAYLAND = {
     "libwayland-client.so.0": Library("libwayland-client0", "wayland"),
