@@ -259,8 +259,12 @@ Asked for on December 27, 2026. No half measures.
 
 - [x] The finished program for Windows, Linux and Mac (Intel, AMD and ARM), as an installer and as a portable version that keeps its settings beside itself, so it can live on a USB stick. Nothing in it is packed or hidden, so antivirus programs have no reason to complain.
 - [x] The finished program updates itself and its packages, tries them out first, and goes back when they do not work.
+- [x] Every family of Linux: `.deb`, `.rpm`, `.pkg.tar.zst` and an AppImage for the rest. Each one is installed, opened and removed on 16 systems at GitHub before a release. In 3.1.0.
+- [ ] Linux app stores: Flathub, and the AUR for Arch. Both need an account of xKillerMaverick.
+- [ ] A package source for each family, so that the system updates the app along with everything else.
+- [ ] Sign the Linux packages. Needs a key that belongs to xKillerMaverick.
 - [ ] A paid certificate for the Windows and Mac files, so that neither system asks when the app is opened for the first time. Needs xKillerMaverick.
-- [x] Automatic checks green on Windows, Linux and macOS, with version 3.0.0.
+- [x] Automatic checks green on Windows, Linux and macOS, with version 3.1.0.
 - [x] Write down the lowest supported systems: they are in the README. Windows 7 cannot run this version of the app.
 - [x] Changelog, README and pending.md up to date.
 - [x] Publish release 2.0.0 for Windows and Linux.

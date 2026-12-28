@@ -12,12 +12,21 @@ Take the file for your computer from [the newest release](https://github.com/xki
 |---|---|---|
 | Windows 10 (1809 or newer) and 11 | `windows-x64-setup.exe` | `windows-x64-portable.zip` |
 | Windows 11 on ARM | `windows-arm64-setup.exe` | `windows-arm64-portable.zip` |
-| Debian, Ubuntu, Mint and relatives | `linux-x64.deb` or `linux-arm64.deb` | `linux-x64-portable.tar.gz` or `linux-arm64-portable.tar.gz` |
-| Other Linux systems with glibc 2.34 or newer (2.39 on ARM) | | the same `portable.tar.gz` |
+| Debian 12, Ubuntu 22.04, Mint, Pop!_OS and newer | `.deb` | `portable.tar.gz` or `.AppImage` |
+| Fedora, Red Hat 9, Rocky, AlmaLinux, openSUSE and newer | `.rpm` | the same |
+| Arch, Manjaro, EndeavourOS, CachyOS | `.pkg.tar.zst` | the same |
+| Steam Deck, Bazzite, Void and other Linux | `.AppImage` | the same |
 | macOS 14.4 or newer | `mac-arm64.dmg` (Apple processor) or `mac-intel.dmg` | `mac-arm64-portable.zip` or `mac-intel-portable.zip` |
 
 - **Installed:** Windows asks if the app is for you or for everybody on the computer. Settings and backups are kept in your own user folder, and stay when you uninstall it.
 - **Portable:** settings and backups are kept in the folder `data` beside the app. Unpack it anywhere and open it.
+- **Linux:** files for a normal computer have `linux-x64` in their name, files for ARM have `linux-arm64`. Double-click a package, or install it in a terminal:
+  - Debian and Ubuntu: `sudo apt install ./xKiller*.deb`
+  - Fedora and Red Hat: `sudo dnf install ./xKiller*.rpm`
+  - openSUSE: `sudo zypper install --allow-unsigned-rpm ./xKiller*.rpm`
+  - Arch: `sudo pacman -U ./xKiller*.pkg.tar.zst`
+- **AppImage:** allow it to run (Properties, Permissions), then open it. Nothing is installed. For a portable one, put an empty file called `portable.txt` beside it.
+- **Linux on ARM** needs glibc 2.39, so Ubuntu 24.04, Debian 13, Fedora 40 or newer. Alpine and NixOS need a container such as [Distrobox](https://distrobox.it).
 - **Mac:** `.dmg`, or the portable version. Choose arm64 for a Mac with an M chip and intel for one with an Intel processor.
 - **The first time you open it:** the files are not signed with a paid certificate, so Windows may say that it does not know the app. Choose More info, then Run anyway. On a Mac, open System Settings, Privacy & Security, and choose Open Anyway. `SHA256SUMS.txt` on the release page lets you check that a file arrived as it was built.
 - **Updates:** the app updates itself and its parts from inside. A new version is tried out first, and the one you installed is always there to come back to.
@@ -36,7 +45,7 @@ You need [Python](https://www.python.org/downloads/) 3.13 or newer. The newest v
 
 Everything the launcher downloads goes in a folder called `.venv` next to it. Settings and backups are kept in your own user folder.
 
-On Debian and Ubuntu, run `sudo apt install python3-venv libxcb-cursor0 libegl1` first. A new server on Linux also needs `lib32gcc-s1` for Valve's SteamCMD.
+On Debian and Ubuntu, run `sudo apt install python3-venv libxcb-cursor0 libegl1` first. Valve's SteamCMD is a 32-bit program. When Linux cannot start it, the app offers to add what is missing. Red Hat 10 and its relatives have no 32-bit programs any more, so choose "In a container" under Server setup there.
 
 ## What works where
 

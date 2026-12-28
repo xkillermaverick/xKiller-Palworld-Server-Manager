@@ -21,7 +21,7 @@ from ... import APP_NAME
 from .. import account, pieces
 from ..files import from_row, read_json, to_row, write_json
 from ..layout import LINUX, MAC, WINDOWS
-from ..paths import AppPaths, default_data_folder, is_finished, is_portable, program_folder
+from ..paths import AppPaths, appimage, default_data_folder, is_finished, is_portable, program_folder
 from ..settings import AppSettings
 from .deputy import FOLDER
 
@@ -145,7 +145,8 @@ def make(objPaths: AppPaths, objSettings: AppSettings) -> Plan:
         lstWrite=lstOwn,
         lstRead=[strFolder for strFolder in _tidy(lstRead) if strFolder not in lstOwn],
         intPort=objSettings.objSite.intPort if blnSite and objSettings.objSite.strReach != "here" else 0,
-        blnStrict=objServer.objWay.strWay == "direct" and not objServer.objWay.blnSandbox,
+        # An AppImage opens itself like a disk, which needs more rights for a moment too.
+        blnStrict=objServer.objWay.strWay == "direct" and not objServer.objWay.blnSandbox and appimage() is None,
     )
 
 

@@ -27,7 +27,7 @@ Is your work here and something is wrong or missing? [Write to us](https://githu
 
 These bring smaller packages along, all under MIT, BSD, Apache-2.0 or PSF licenses. The license of each one is in its own folder next to it. The downloads that need no Python of your own have all of them together, in the folder `licenses`.
 
-The Python in the downloads for Linux and Mac was built by [python-build-standalone](https://github.com/astral-sh/python-build-standalone) (MPL-2.0). The Windows installer is made with [Inno Setup](https://jrsoftware.org/isinfo.php) by Jordan Russell and Martijn Laan, under [its own free license](https://jrsoftware.org/files/is/license.txt).
+The Python in the downloads for Linux and Mac was built by [python-build-standalone](https://github.com/astral-sh/python-build-standalone) (MPL-2.0). The AppImage starts with the [AppImage runtime](https://github.com/AppImage/type2-runtime) (MIT, with parts of squashfuse, libfuse, zstd and musl). The portable version for Linux and the AppImage also bring small libraries from [Ubuntu](https://packages.ubuntu.com), unchanged, for systems without them: XCB, xkbcommon, Brotli, Zstandard and Kerberos. Their licenses are in the folder `licenses`. The Windows installer is made with [Inno Setup](https://jrsoftware.org/isinfo.php) by Jordan Russell and Martijn Laan, under [its own free license](https://jrsoftware.org/files/is/license.txt).
 
 Qt is used unchanged and stays in separate files, so you can replace it with your own build. Its source is at [download.qt.io](https://download.qt.io/official_releases/QtForPython/).
 

@@ -106,7 +106,9 @@ jobs:
       - name: Libraries the window needs
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-image0 libxcb-render-util0 libxcb-xkb1
+          sudo apt-get install -y xvfb libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-image0 libxcb-render-util0 libxcb-xkb1 libxcb-util1
+      - name: Programs that make the packages
+        run: sudo apt-get install -y rpm squashfs-tools libarchive-tools zstd
       - name: Build it
         run: python tools/build_app.py
       - name: Install the package, open it, take it away
@@ -122,6 +124,19 @@ jobs:
           tar xzf dist/*-portable.tar.gz -C "$RUNNER_TEMP/on a stick"
           xvfb-run -a "$RUNNER_TEMP/on a stick/$NAME/$NAME" --self-test "$RUNNER_TEMP/portable test"
           "$RUNNER_TEMP/on a stick/$NAME/python/bin/python3" tools/try_app.py
+      - name: Open the AppImage, and let it look after the computer from a folder of its own
+        run: |
+          sudo apt-get install -y fuse3 && sudo loginctl enable-linger "$USER"
+          mkdir "$RUNNER_TEMP/one file"
+          cp dist/*.AppImage "$RUNNER_TEMP/one file/"
+          xvfb-run -a "$RUNNER_TEMP/one file/"*.AppImage --self-test "$RUNNER_TEMP/one file test"
+          touch "$RUNNER_TEMP/one file/portable.txt"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          "$RUNNER_TEMP/one file/"*.AppImage --at-boot on
+          sleep 15
+          systemctl --user --no-pager status 'xkiller-palworld*'
+          ls "$RUNNER_TEMP/one file/data"
+          "$RUNNER_TEMP/one file/"*.AppImage --at-boot off
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os }}
@@ -129,33 +144,45 @@ jobs:
           compression-level: 0
 
   elsewhere:
-    # The same Linux files on other people's systems.
+    # The Linux files on other people's systems: install the package, open it, take it away, and open the AppImage.
     needs: linux
     strategy:
       fail-fast: false
       matrix:
+        image:
+          - debian:12
+          - debian:13
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - ubuntu:26.04
+          - linuxmintd/mint22-amd64
+          - fedora:latest
+          - rockylinux/rockylinux:9
+          - rockylinux/rockylinux:10
+          - almalinux:9
+          - almalinux:10
+          - opensuse/tumbleweed
+          - opensuse/leap:16.0
+          - archlinux:latest
+          - manjarolinux/base
+          - mageia:latest
+        processor: [x64]
         include:
-          - {image: "debian:12", get: "apt-get update && apt-get install -y ./dist/*.deb"}
-          - {image: "ubuntu:26.04", get: "apt-get update && apt-get install -y ./dist/*.deb"}
-          - {image: "fedora:latest", get: "dnf install -y tar gzip libglvnd-egl libglvnd-glx fontconfig glib2 libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-keysyms xcb-util-image xcb-util-renderutil dbus-libs krb5-libs libX11-xcb"}
-          - {image: "archlinux:latest", get: "pacman -Syu --noconfirm libglvnd fontconfig glib2 libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-keysyms dbus krb5 libx11"}
-    runs-on: ubuntu-latest
+          - {image: "debian:13", processor: arm64}
+          - {image: "fedora:latest", processor: arm64}
+          - {image: "almalinux:10", processor: arm64}
+          - {image: "opensuse/tumbleweed", processor: arm64}
+    runs-on: ${{ matrix.processor == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    name: elsewhere (${{ matrix.image }}, ${{ matrix.processor }})
     timeout-minutes: 20
-    container: ${{ matrix.image }}
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: ubuntu-22.04
+          name: ${{ matrix.processor == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-22.04' }}
           path: dist
-      - name: Get what it needs
-        run: ${{ matrix.get }}
-      - name: Open it
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: |
-          tar xzf dist/*-portable.tar.gz
-          "./$NAME/$NAME" --self-test test
-          if command -v xkiller-palworld; then xkiller-palworld --self-test test2; fi
+      - name: Try it
+        run: docker run --rm --volume "$PWD:/here:ro" "${{ matrix.image }}" sh /here/tools/try_package.sh
 
   mac:
     strategy:

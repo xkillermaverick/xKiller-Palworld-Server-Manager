@@ -28,10 +28,13 @@ One page for anyone who wants to change this app by hand. Two house rules, check
 - `src/xkpal/core/colors.py` has every color and keeps words readable on them, and `core/themefile.py` reads theme files from `assets/themes` and from the user. The site gets the same colors as `/theme.css`. [themes.md](themes.md) says what goes into such a file.
 - `src/xkpal/core/language.py` puts a finished sentence into the user's language, `src/xkpal/assets/languages` has the words, `ui/languages.py` changes the whole window, and `assets/site/speech.js` does the same in the browser. [languages.md](languages.md) says how it works.
 - `src/xkpal/core/macpackage.py` installs a maker's own package on a Mac. ClamAV comes that way on Intel Macs, where Homebrew no longer has it ready.
+- `src/xkpal/core/packages.py` asks the system's own store for a package: one line for each store, and one entry for each tool with its name there. `core/firewall.py` knows the firewalls of Windows and Linux, and `ui/wall.py` is their line in the window.
+- `src/xkpal/libraries.py` lends the window a library that a Linux system lacks. Only the portable version and the AppImage bring some.
 - `src/xkpal/core/catalog.py` lists every world setting with its name, limits and explanation.
 - `src/xkpal/core/settingnames.py` gives each choice of the app the name it has on the screen, for the event log and the protection watch.
 - `src/xkpal/ui/faces.py` draws the round badges with a player's first letters.
 - `src/xkpal/services.py` has the website's addresses.
+- `tools/build_app.py` builds the finished program, and `tools/pack_linux.py` packs it for each family of Linux. The table `NEEDED` there says which package brings which library. The texts of the packages are in `packaging`.
 - `tests` has the tests, with a stand-in server and a stand-in website, so nothing real is needed.
 
 ## How the parts talk

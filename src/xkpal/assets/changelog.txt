@@ -1,3 +1,16 @@
+Version 3.1.0
+
+New
+- Packages for more Linux systems: .rpm for Fedora, Red Hat, Rocky, AlmaLinux and openSUSE, and .pkg.tar.zst for Arch, Manjaro, EndeavourOS and CachyOS. The .deb for Debian, Ubuntu and Mint stays.
+- An AppImage for every other Linux: one file, nothing to install.
+- Firewalls on Linux: Server setup shows if firewalld or ufw lets players in, and opens the port for you. The control panel has the same.
+
+Better
+- When Linux is missing the 32-bit support that SteamCMD needs, the app installs it. Before, setting up a server failed without a reason.
+- The portable version for Linux brings the libraries that are often missing.
+- Installing Podman, Wine and ClamAV from the app also works on Void, Solus, Mageia and the read-only editions of Fedora and openSUSE.
+- When Linux lacks something the window needs, the app says what it is.
+
 Version 3.0.0
 
 New

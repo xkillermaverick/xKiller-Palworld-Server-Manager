@@ -11,7 +11,7 @@ from pathlib import Path
 from ..layout import CAN_HOST, LINUX, MAC, WINDOWS, ServerLayout
 from ..process import ServerProcess
 from ..settings import WaySettings
-from ..steamcmd import SteamCmd
+from ..steamcmd import SteamCmd, runs_here
 from .base import WayError, arm
 from .choices import WAYS, Way
 from .keeper import Keeper, Phase
@@ -82,8 +82,8 @@ def leave_sandbox(pthRoot: Path) -> None:
 
 
 def steamcmd(pthFolder: Path, objWay: WaySettings) -> SteamCmd:
-    """Valve's downloader. With a container on a Mac or an ARM processor, the one in the image does the work."""
-    if objWay.strWay == "container" and (MAC or (LINUX and arm())):
+    """Valve's downloader. With a container, the one in the image does the work where Valve's own cannot run."""
+    if objWay.strWay == "container" and (MAC or (LINUX and arm()) or not runs_here()):
         from .container import SteamInside
 
         return SteamInside(pthFolder)

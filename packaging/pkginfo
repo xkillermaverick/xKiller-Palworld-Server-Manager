@@ -1,0 +1,17 @@
+# The package for Arch and its relatives. tools/pack_linux.py fills in the words between two @.
+pkgname = xkiller-palworld-manager
+pkgbase = xkiller-palworld-manager
+xdata = pkgtype=pkg
+pkgver = @VERSION@-1
+pkgdesc = @ABOUT@
+url = @PAGE@
+builddate = @DATE@
+packager = @KEEPER@
+size = @SIZE@
+arch = @MACHINE@
+license = LicenseRef-PolyForm-Noncommercial-1.0.0
+@NEEDS@
+optdepend = podman: the server in a container
+optdepend = bubblewrap: the sandbox
+optdepend = wine: servers made for Windows
+optdepend = clamav: the virus scanner

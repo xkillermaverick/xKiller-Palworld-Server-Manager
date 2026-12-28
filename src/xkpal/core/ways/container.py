@@ -447,7 +447,7 @@ def fetch_image(objTool: Tool, strImage: str, objTask: Task) -> None:
 
 
 class SteamInside(SteamCmd):
-    """The download tool from the image, for computers Valve's own does not run on: a Mac, or an ARM processor.
+    """The download tool from the image, for computers Valve's own does not run on: a Mac, an ARM processor, some Linux.
 
     On a normal processor that is SteamCMD. On ARM it is DepotDownloader, because SteamCMD stops halfway in the
     translator there. The image's own scripts do the same.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from collections.abc import Callable
 from typing import Any
@@ -41,7 +42,9 @@ class _Job(QRunnable):
         except Exception as excError:
             logApp.exception("A window action failed")
             strProblem = f"Unexpected problem: {excError}"
-        self.sigDone(varResult, strProblem)
+        # The app was closed while this was still working, so nobody is left to tell.
+        with contextlib.suppress(RuntimeError):
+            self.sigDone(varResult, strProblem)
 
 
 class Bridge(QObject):

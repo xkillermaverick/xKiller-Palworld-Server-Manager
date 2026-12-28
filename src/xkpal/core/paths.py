@@ -27,10 +27,22 @@ def is_finished() -> bool:
     return finished_folder() is not None
 
 
+def appimage() -> Path | None:
+    """The one file the program came in, when it is an AppImage. Its insides are somewhere else each time it is opened."""
+    strFile, strInside = os.environ.get("APPIMAGE", ""), os.environ.get("APPDIR", "")
+    pthTop = finished_folder()
+    # Another program that is an AppImage passes these words on to everything it starts.
+    if pthTop is None or not strFile or not strInside or Path(strInside).resolve() not in pthTop.resolve().parents:
+        return None
+    return Path(strFile)
+
+
 def starter() -> Path:
     """The program that people open. Only the finished program has one."""
     pthTop = finished_folder()
     assert pthTop is not None
+    if (pthFile := appimage()) is not None:
+        return pthFile
     if sys.platform == "darwin":
         return pthTop.parent / "MacOS" / FOLDER_NAME
     return pthTop / (f"{FOLDER_NAME}.exe" if sys.platform == "win32" else FOLDER_NAME)
@@ -41,6 +53,8 @@ def program_folder() -> Path:
     pthTop = finished_folder()
     if pthTop is None:
         return Path(__file__).resolve().parents[3]
+    if (pthFile := appimage()) is not None:
+        return pthFile.parent
     # On a Mac all of it is inside the app, so the folder around that counts.
     return pthTop.parents[2] if sys.platform == "darwin" else pthTop
 

@@ -9,12 +9,13 @@ from typing import TYPE_CHECKING
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QMenu
 
-from ...core import addresses, firewall, ways
+from ...core import addresses, ways
 from ...core.language import shown
 from ...core.layout import WINDOWS
 from ..checks import FileCheck
 from ..forms import Form
 from ..links import show_place
+from ..wall import WallLine
 from ..ways import WayPicker
 from ..widgets import Ask, Group, Line, Page, button, label
 
@@ -65,9 +66,8 @@ class Server(Page):
                 self.btnAway,
             )
         )
-        self.btnWall = button("Allow it", self._allow)
-        self.wgtWallLine = Line("Windows Firewall", "", self.btnWall)
-        pnlJoin.add(self.wgtWallLine)
+        self.wgtWall = WallLine(frmWindow)
+        pnlJoin.add(self.wgtWall)
         self.add(pnlJoin)
 
         pnlStart = Form(self.objBridge, "Start options")
@@ -115,7 +115,6 @@ class Server(Page):
         self.pnlFiles = FileCheck(frmWindow)
         self.add(self.pnlFiles)
         self.finish()
-        self._intAskedPort = 0
 
     def shown(self) -> None:
         """The page is seen: checks the permissions, and which ways to run the server work here."""
@@ -142,27 +141,7 @@ class Server(Page):
                 objLaunch, blnMapData=self.objEngine.objFeatures.is_on("world_map")
             )
             self.lblCommand.setText(subprocess.list2cmdline(lstCommand))
-        if objLaunch.intPort != self._intAskedPort:
-            self._intAskedPort = objLaunch.intPort
-            self.objBridge.run(lambda: firewall.is_open(objLaunch.intPort), self._show_wall)
-
-    def _show_wall(self, blnIsOpen: bool | None) -> None:
-        """Shows if Windows lets players through."""
-        self.wgtWallLine.setVisible(blnIsOpen is not None)
-        self.wgtWallLine.lblHelp.setVisible(True)
-        self.wgtWallLine.lblHelp.setText(
-            shown("The game port is allowed." if blnIsOpen else "This app has not opened the game port yet.")
-        )
-        self.btnWall.setVisible(not blnIsOpen)
-
-    def _allow(self) -> None:
-        """Asks Windows to let players through."""
-        intPort = self.objEngine.settings.objServer.objLaunch.intPort
-        if firewall.open_port(intPort):
-            self._intAskedPort = 0
-            self.frmWindow.say("Windows is adding the rule.")
-        else:
-            self.frmWindow.say("Windows did not allow it, so nothing changed.", "warn")
+        self.wgtWall.look(objLaunch.intPort)
 
     def _look(self) -> None:
         """Looks up the address for friends elsewhere, only when asked."""

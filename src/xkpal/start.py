@@ -23,6 +23,7 @@ import traceback
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from . import libraries
 from .core.paths import default_data_folder, finished_folder, starter
 
 NAME = "xKiller Palworld Server Manager"
@@ -233,6 +234,17 @@ def _again(lstWords: list[str]) -> None:
     )
 
 
+def _in_words(strProblem: str) -> str:
+    """Why the app did not start, and what helps when that is known."""
+    if strLibrary := libraries.missing(strProblem):
+        return (
+            f"The app could not start, because this Linux does not have {strLibrary}.\n\n"
+            "The package made for your system brings everything it needs. "
+            "Without a screen, start the app with --no-window."
+        )
+    return f"The app could not start.\n\n{strProblem[-1200:].strip()}"
+
+
 def main() -> int:
     """Decides what to open and opens it."""
     lstWords = sys.argv[1:]
@@ -242,11 +254,13 @@ def main() -> int:
     if lstWords[:1] == ["--fixed"]:
         # For small jobs and services: only what was installed, never what was added later.
         return _open(Choice(), lstWords[1:])
+    # Without a window there is nobody to press OK, and whatever started the app starts it again.
+    blnSilent = not SILENT.isdisjoint(lstWords)
+    if sys.platform == "linux" and not blnSilent:
+        libraries.lend((finished_folder() or Path()) / libraries.FOLDER)
     if lstWords[:1] == ["--try"]:
         # The app tries something new with this, before it is chosen.
         return _open(Choice(lstWords[1].strip("-") and lstWords[1], lstWords[2].strip("-") and lstWords[2]), lstWords[3:])
-    # Without a window there is nobody to press OK, and whatever started the app starts it again.
-    blnSilent = not SILENT.isdisjoint(lstWords)
     objChoice = Choice()
     with contextlib.suppress(OSError):
         if failed():
@@ -266,5 +280,5 @@ def main() -> int:
                 if not blnSilent:
                     _again(lstWords)
                     return 1
-        tell(f"The app could not start.\n\n{strProblem[-1200:].strip()}", blnSilent)
+        tell(_in_words(strProblem), blnSilent)
         return 1

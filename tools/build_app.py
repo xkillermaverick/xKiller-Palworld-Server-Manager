@@ -10,31 +10,35 @@ There is no packer that hides what is inside, so antivirus programs have no reas
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
-import platform
 import plistlib
 import re
 import shutil
 import subprocess
-import sys
 import tarfile
 import urllib.request
 import zipfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(HERE / "src"))
-OUT, WORK = HERE / "dist", HERE / "build"
-NAME = "xKiller Palworld Server Manager"
-FILE = "xKiller-Palworld-Manager"
-IDENTITY = "com.xkillerclan.palworld"
-VERSION = re.search(r'^__version__ = "(.+)"', (HERE / "src/xkpal/__init__.py").read_text(encoding="utf-8"), re.MULTILINE)[1]
-WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
-SYSTEM = "windows" if WINDOWS else "mac" if MAC else "linux"
-ARM = platform.machine().lower() in ("arm64", "aarch64")
-MACHINE = "arm64" if ARM else "intel" if MAC else "x64"
+from building import (
+    ARM,
+    FILE,
+    HERE,
+    IDENTITY,
+    MAC,
+    MACHINE,
+    NAME,
+    OUT,
+    PORTABLE,
+    SYSTEM,
+    VERSION,
+    WINDOWS,
+    WORK,
+    fetch,
+    fingerprint,
+    run,
+)
 
 # Python as its makers built it, with the fingerprints they publish. Change all of them together.
 PYTHON = "3.15.3"
@@ -68,40 +72,14 @@ UNUSED_QT_PARTS = (
 UNUSED_QT = (
     "*.pyi", "*.exe", "assistant*", "designer*", "linguist*", "lrelease*", "lupdate*", "qml*", "svgtoqml*", "balsam*",
     "Assistant.app", "Designer.app", "Linguist.app",
-    "QtOpenGL.*", "doc", "glue", "include", "lib", "scripts", "typesystems", "metatypes", "resources", "opengl32sw.dll",
+    "QtOpenGL.*", "Qt/lib/libQt6WaylandEglCompositor*", "doc", "glue", "include", "lib", "scripts", "typesystems", "metatypes", "resources", "opengl32sw.dll",
     "libpyside6qml*", "pyside6qml*", "Qt/libexec", "Qt/metatypes", "Qt/qml",
     *(strFolder + strPlugin for strFolder in ("plugins/", "Qt/plugins/") for strPlugin in (
-        "designer", "qmltooling", "qmllint", "qmlls", "sqldrivers", "printsupport", "vectorimageformats",
+        "imageformats/*qpdf*", "platforminputcontexts/*virtualkeyboard*", "designer", "qmltooling", "qmllint", "qmlls", "sqldrivers", "printsupport", "vectorimageformats",
         "egldeviceintegrations", "wayland-graphics-integration-server", "assetimporters", "generic",
         "platforms/*eglfs*", "platforms/*linuxfb*", "platforms/*vkkhr*", "platforms/*vnc*", "platforms/*minimalegl*",
     )),
 )  # fmt: skip
-
-
-def run(*varWords: object, **dicMore) -> None:
-    """Runs a program and stops when it fails."""
-    print("+", *varWords, flush=True)
-    subprocess.run([str(varWord) for varWord in varWords], check=True, **dicMore)
-
-
-def fingerprint(pthFile: Path) -> str:
-    """The SHA-256 of a file."""
-    with pthFile.open("rb") as filData:
-        return hashlib.file_digest(filData, "sha256").hexdigest()
-
-
-def fetch(strAddress: str, strPrint: str) -> Path:
-    """Downloads a file once, and refuses it when it is not the one its makers published."""
-    pthFile = WORK / "downloads" / strAddress.rpartition("/")[2].replace("%2B", "+")
-    if not pthFile.is_file():
-        pthFile.parent.mkdir(parents=True, exist_ok=True)
-        print("Downloading", strAddress, flush=True)
-        with urllib.request.urlopen(strAddress, timeout=120) as filFrom, pthFile.open("wb") as filTo:
-            shutil.copyfileobj(filFrom, filTo)
-    if fingerprint(pthFile) != strPrint:
-        pthFile.unlink()
-        raise SystemExit(f"{pthFile.name} is not what its makers published.")
-    return pthFile
 
 
 # The parts of the finished program
@@ -303,12 +281,6 @@ def zip_up(pthFrom: Path, pthTo: Path, strMore: str = "") -> None:
             filArchive.writestr(f"{pthFrom.name}/{strMore}", PORTABLE)
 
 
-PORTABLE = (
-    "This file makes the app keep its settings, backups and downloads in the folder \"data\" beside it.\n"
-    "Delete this file to keep them among your user files instead.\n"
-)  # fmt: skip
-
-
 def pack_windows(pthShown: Path) -> None:
     """The portable copy, and the installer."""
     strFile = f"{FILE}-{VERSION}-windows-{MACHINE}"
@@ -316,48 +288,6 @@ def pack_windows(pthShown: Path) -> None:
     strTool = shutil.which("iscc") or os.path.expandvars(r"%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe")
     dicWords = {"Version": VERSION, "Source": pthShown, "Out": OUT, "OutName": f"{strFile}-setup", "Machine": MACHINE}
     run(strTool, "/Qp", *(f"/D{strName}={varValue}" for strName, varValue in dicWords.items()), HERE / "packaging/setup.iss")
-
-
-def pack_linux(pthShown: Path) -> None:
-    """The portable copy, and a package for Debian, Ubuntu, Mint and their relatives."""
-    strFile = f"{FILE}-{VERSION}-linux-{MACHINE}"
-    pthTree = WORK / "deb"
-    shutil.rmtree(pthTree, ignore_errors=True)
-    shutil.copytree(pthShown, pthTree / "opt" / FILE.lower(), symlinks=True)
-    (pthShown / "portable.txt").write_text(PORTABLE, encoding="utf-8")
-    with tarfile.open(OUT / f"{strFile}-portable.tar.gz", "w:gz") as filArchive:
-        filArchive.add(pthShown, NAME, filter=_nobody)
-    (pthShown / "portable.txt").unlink()
-    for strFolder in ("usr/bin", "usr/share/applications", "usr/share/icons/hicolor/256x256/apps", "DEBIAN"):
-        (pthTree / strFolder).mkdir(parents=True)
-    strProgram = f"/opt/{FILE.lower()}/{NAME}"
-    (pthTree / "usr/bin/xkiller-palworld").symlink_to(strProgram)
-    shutil.copy2(HERE / "packaging/app.png", pthTree / f"usr/share/icons/hicolor/256x256/apps/{IDENTITY}.png")
-    (pthTree / f"usr/share/applications/{IDENTITY}.desktop").write_text(
-        f'[Desktop Entry]\nType=Application\nName={NAME}\nComment=Runs and looks after a Palworld server\nExec="{strProgram}"\n'
-        f"Icon={IDENTITY}\nCategories=Utility;\nTerminal=false\nStartupWMClass={IDENTITY}\n",
-        encoding="utf-8",
-    )
-    intSize = sum(pthFile.lstat().st_size for pthFile in pthTree.rglob("*") if pthFile.is_file()) // 1024
-    strAbout = (HERE / "packaging/control").read_text(encoding="utf-8")
-    dicWords = {
-        "@VERSION@": VERSION,
-        "@SIZE@": str(intSize),
-        "@MACHINE@": "arm64" if ARM else "amd64",
-        # The oldest system Qt was built for.
-        "@GLIBC@": "2.39" if ARM else "2.34",
-    }
-    for strMark, strWord in dicWords.items():
-        strAbout = strAbout.replace(strMark, strWord)
-    (pthTree / "DEBIAN/control").write_text(strAbout, encoding="utf-8")
-    run("dpkg-deb", "--root-owner-group", "-Zxz", "--build", pthTree, OUT / f"{strFile}.deb")
-
-
-def _nobody(objItem: tarfile.TarInfo) -> tarfile.TarInfo:
-    """The files belong to whoever unpacks them, and not to whoever built them."""
-    objItem.uid = objItem.gid = 0
-    objItem.uname = objItem.gname = ""
-    return objItem
 
 
 def finish_mac_app(pthShown: Path) -> None:
@@ -465,7 +395,11 @@ def main() -> None:
     else:
         pthShown, pthProgram = build(WORK)
         check(pthProgram)
-        {"windows": pack_windows, "mac": pack_mac, "linux": pack_linux}[SYSTEM](pthShown)
+        if SYSTEM == "linux":
+            from pack_linux import pack as fncPack
+        else:
+            fncPack = pack_windows if SYSTEM == "windows" else pack_mac
+        fncPack(pthShown)
     for pthFile in sorted(OUT.iterdir()):
         print(f"{pthFile.stat().st_size / 1024**2:7.1f} MB  {fingerprint(pthFile)}  {pthFile.name}")
 

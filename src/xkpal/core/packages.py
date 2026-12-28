@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -15,14 +16,58 @@ from .tasks import Task
 
 _BREW_PLACES = ("/opt/homebrew/bin/brew", "/usr/local/bin/brew")
 INTEL = MAC and platform.machine() == "x86_64"
-# How each store is asked, by the program that asks it.
+_RELEASE = Path("/etc/os-release")
+_PACMAN = Path("/etc/pacman.conf")
+# How each store is asked, by the program that asks it. The first one that is there is used.
 _LINUX_STORES = {
+    # These two keep the system read-only. What they add is there after the next start.
+    "rpm-ostree": ("rpm-ostree", "install", "-y", "--idempotent"),
+    "transactional-update": ("transactional-update", "--non-interactive", "pkg", "install"),
     "apt-get": ("apt-get", "install", "-y"),
     "dnf": ("dnf", "install", "-y"),
+    "urpmi": ("urpmi", "--auto"),
     "pacman": ("pacman", "-S", "--noconfirm"),
     "zypper": ("zypper", "--non-interactive", "install"),
     "apk": ("apk", "add"),
+    "xbps-install": ("xbps-install", "-Sy"),
+    "eopkg": ("eopkg", "install", "-y"),
 }
+_AFTER_RESTART = ("rpm-ostree", "transactional-update")
+# These call every package the same as the store they are built on.
+_SAME_NAMES = {"rpm-ostree": "dnf", "transactional-update": "zypper"}
+
+
+def _linux_store() -> str:
+    """The program that installs packages on this Linux, or nothing."""
+    # Steam's own system throws away what is added to it with every update.
+    if shutil.which("steamos-readonly"):
+        return ""
+    # A normal Fedora or openSUSE can have the tools of the read-only ones too.
+    dicFits = {
+        "rpm-ostree": Path("/run/ostree-booted").exists(),
+        "transactional-update": bool(os.statvfs("/").f_flag & os.ST_RDONLY),
+    }
+    return next((strStore for strStore in _LINUX_STORES if dicFits.get(strStore, True) and shutil.which(strStore)), "")
+
+
+def has_multilib() -> bool:
+    """Arch keeps its 32-bit packages in a source that is off in a fresh install. No other system has this question."""
+    if _linux_store() != "pacman":
+        return True
+    try:
+        strSources = _PACMAN.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return True
+    return re.search(r"^\s*\[multilib\]", strSources, re.MULTILINE) is not None
+
+
+def release() -> dict[str, str]:
+    """What this Linux says about itself."""
+    try:
+        lstLines = _RELEASE.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return {}
+    return {strName: strWords.strip("\"' ") for strName, _, strWords in (strLine.partition("=") for strLine in lstLines)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,11 +96,9 @@ class Package:
             if not strBrew or not self.strMac or (INTEL and not self.strMac.startswith("--cask")):
                 return ()
             return (strBrew, "install", *self.strMac.split())
-        for strStore, tupAsk in _LINUX_STORES.items():
-            if shutil.which(strStore):
-                tupNames = self.dicLinux.get(strStore, (self.strLinux,) if self.strLinux else ())
-                return (*tupAsk, *tupNames) if tupNames else ()
-        return ()
+        strStore = _linux_store()
+        tupNames = self.dicLinux.get(_SAME_NAMES.get(strStore, strStore), (self.strLinux,) if self.strLinux else ())
+        return (*_LINUX_STORES[strStore], *tupNames) if strStore and tupNames else ()
 
     def allowed_command(self) -> tuple[tuple[str, ...], str]:
         """The command with a window that asks for the password, or what to type when there is no such window."""
@@ -79,6 +122,8 @@ class Package:
         if intCode:
             strLast = next((strLine for strLine in reversed(strOutput.splitlines()) if strLine.strip()), "")
             raise ProgramError(f"{self.strName} was not installed. {strLast.strip()[:200]}".strip())
+        if LINUX and _linux_store() in _AFTER_RESTART:
+            raise ProgramError(f"{self.strName} is installed. Restart the computer, then try again.")
 
 
 CLAMAV = Package(
@@ -92,9 +137,25 @@ PODMAN = Package("Podman", "https://podman.io/docs/installation", "podman", strM
 DOCKER = Package(
     "Docker",
     "https://docs.docker.com/get-started/get-docker/",
-    dicLinux={"apt-get": ("docker.io",), "pacman": ("docker",), "zypper": ("docker",), "apk": ("docker",)},
+    dicLinux={
+        "apt-get": ("docker.io",),
+        **dict.fromkeys(("pacman", "zypper", "apk", "urpmi", "xbps-install", "eopkg"), ("docker",)),
+    },
     strMac="--cask docker-desktop",
     strWindows="Docker.DockerDesktop",
 )
 WINE = Package("Wine", "https://gitlab.winehq.org/wine/wine/-/wikis/Download", "wine")
 BUBBLEWRAP = Package("Bubblewrap", "https://github.com/containers/bubblewrap", "bubblewrap")
+# SteamCMD is a 32-bit program, which most Linux systems cannot start on their own.
+STEAM_PARTS = Package(
+    "32-bit support",
+    "https://developer.valvesoftware.com/wiki/SteamCMD#Linux",
+    dicLinux={
+        "apt-get": ("lib32gcc-s1",),
+        "dnf": ("glibc.i686", "libgcc.i686"),
+        "zypper": ("glibc-32bit", "libgcc_s1-32bit"),
+        "pacman": ("lib32-glibc", "lib32-gcc-libs"),
+        "xbps-install": ("glibc-32bit", "libgcc-32bit"),
+        "eopkg": ("glibc-32bit",),
+    },
+)

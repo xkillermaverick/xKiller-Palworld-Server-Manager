@@ -12,9 +12,11 @@ import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
+from . import packages
 from .download import download
 from .layout import CAN_HOST, LINUX, MAC, SERVER_APP, WINDOWS, ServerLayout
 from .power import copy_file
+from .programs import ProgramError
 from .tasks import Cancelled, Task
 
 WINDOWS_PACKAGE = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
@@ -36,11 +38,43 @@ _WORDS = {
 
 Line = Callable[[str], None]
 
+# What starts 32-bit programs on Linux. SteamCMD is one, on every computer that is not ARM.
+_LOADER = Path("/lib/ld-linux.so.2")
+_NOT_STARTED = 127
+NEEDS_PARTS = "SteamCMD needs 32-bit support, which this Linux does not have yet."
+NO_PARTS = 'SteamCMD needs 32-bit support, which this Linux no longer has. Choose "In a container" under Server setup.'
+NO_SOURCE = "Turn on [multilib] in /etc/pacman.conf, then try again."
+
 
 class SteamError(RuntimeError):
     """SteamCMD did not work, in words the user can read."""
 
     pass
+
+
+class MissingParts(SteamError):
+    """SteamCMD is there, but this Linux cannot start 32-bit programs."""
+
+    pass
+
+
+def runs_here() -> bool:
+    """Says if this computer can start SteamCMD. Many Linux systems need another package first."""
+    return not LINUX or _LOADER.exists()
+
+
+def add_parts(objTask: Task) -> None:
+    """Lets the system install what SteamCMD needs, after it asked for the password."""
+    # Red Hat 10 and its relatives have no 32-bit packages at all any more.
+    mchRedHat = re.fullmatch(r"platform:el(\d+)", packages.release().get("PLATFORM_ID", ""))
+    if mchRedHat and int(mchRedHat[1]) >= 10:
+        raise SteamError(NO_PARTS)
+    if not packages.has_multilib():
+        raise SteamError(f"{NEEDS_PARTS} {NO_SOURCE}")
+    try:
+        packages.STEAM_PARTS.install(objTask)
+    except ProgramError as excError:
+        raise SteamError(f"{NEEDS_PARTS} {excError}") from excError
 
 
 def executable(pthFolder: Path) -> Path:
@@ -148,7 +182,10 @@ class SteamCmd:
                         dblIdle = 0.0
                 if dblIdle > dblIdleTimeout:
                     raise SteamError("SteamCMD stopped responding, so it was closed. Try again.")
-            return prcSteam.wait(timeout=30), lstLines
+            intCode = prcSteam.wait(timeout=30)
+            if LINUX and intCode == _NOT_STARTED:
+                raise MissingParts(NEEDS_PARTS)
+            return intCode, lstLines
         except (Cancelled, SteamError, subprocess.TimeoutExpired):
             self._end(prcSteam)
             raise
@@ -194,7 +231,11 @@ class SteamCmd:
         # A new SteamCMD updates itself first and can fail once while doing so.
         strProblem = ""
         for _ in range(3):
-            intCode, lstLines = self._run(lstArguments, objTask, follow)
+            try:
+                intCode, lstLines = self._run(lstArguments, objTask, follow)
+            except MissingParts:
+                add_parts(objTask)
+                intCode, lstLines = self._run(lstArguments, objTask, follow)
             blnFinished = any("Success! App" in strItem for strItem in lstLines)
             if blnFinished and objLayout.installed:
                 if LINUX and not objLayout.blnWindows:

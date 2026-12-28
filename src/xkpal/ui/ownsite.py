@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QCheckBox, QGridLayout, QLineEdit, QVBoxLayout, QW
 from ..core import colors, themefile
 from ..core.events import Kind
 from ..core.language import shown
+from ..core.layout import LINUX
 from ..core.site.certificate import fingerprint
 from ..core.site.host import PAGES
 from ..core.site.people import SiteError
@@ -20,6 +21,7 @@ from .forms import FeatureForm, Fold, Form, Lines
 from .links import go
 from .managers import LinkedManagers
 from .sitelists import Accounts, Blocked, PluginList
+from .wall import WallLine
 from .widgets import EDGE, Group, Line, Pane, Panes, Tabs, button, label, row, set_role
 
 if TYPE_CHECKING:
@@ -167,6 +169,8 @@ class OwnSite(QWidget):
         self.lblEverywhere = label("", "warn")
         pnlReach.add(self.lblEverywhere, blnJoined=True)
         pnlReach.number("Port", "", self.objOptions, "intPort")
+        self.wgtWall = WallLine(self.frmWindow, "tcp")
+        pnlReach.add(self.wgtWall)
         wgtNames = Lines(self.objOptions.lstNames, "palworld.example.com", self._list("lstNames"), "Add name")
         pnlReach.add(Line("Names", "A name of your own that leads to this computer.", wgtNames, blnStacked=True))
         wgtPane.layColumn.addWidget(pnlReach)
@@ -212,7 +216,13 @@ class OwnSite(QWidget):
         """Says what is dangerous about the choices, only when something is."""
         self.lblEverywhere.setText(shown(WARNINGS["everywhere"].format(port=self.objOptions.intPort)))
         self.lblEverywhere.setVisible(self.objOptions.strReach == "everywhere")
-        self.lblOpen.setVisible(not self.objOptions.blnSecure and self.objOptions.strReach != "here")
+        blnOthers = self.objOptions.strReach != "here"
+        self.lblOpen.setVisible(not self.objOptions.blnSecure and blnOthers)
+        # Windows asks about this by itself, the first time the port is used.
+        if LINUX and blnOthers:
+            self.wgtWall.look(self.objOptions.intPort)
+        elif self.wgtWall.intPort:
+            self.wgtWall.forget()
 
     def _show_certificate(self) -> None:
         """Shows the number to compare with the one in the browser."""
