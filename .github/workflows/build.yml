@@ -162,7 +162,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    # GitHub keeps its Macs in groups. Every second try asks another group, which may have one free.
+    runs-on: ${{ matrix.os == 'macos-latest' && contains(fromJSON('["2","4","6","8","10","12","14","16","18","20"]'), github.run_attempt) && 'macos-15' || matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
