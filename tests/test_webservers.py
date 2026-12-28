@@ -137,7 +137,8 @@ def office(tools: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 
 def _own_certificate(pthHere: Path) -> bytes:
-    """The certificate of the office itself."""
+    """The certificate of the office itself. The newest Python may have to wait for this package."""
+    pytest.importorskip("cryptography")
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec

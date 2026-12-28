@@ -5,4 +5,4 @@ APP_ID = "xKillerClan.PalworldServerManager"
 REPOSITORY = "xkillermaverick/xKiller-Palworld-Server-Manager"
 HOMEPAGE = f"https://github.com/{REPOSITORY}"
 
-__version__ = "3.2.0"
+__version__ = "3.3.0"

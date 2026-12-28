@@ -1,3 +1,15 @@
+Version 3.3.0
+
+New
+- A new look: one landscape behind the whole window, calm cards of glass, and a color for each page at the side. The control panel has it too, with the same landscape, corners and colors.
+- Nine landscapes that change with the time of the day, or your own picture or video. The player for videos is fetched the first time you choose one.
+- Appearance has pages for the look, colors, shapes, background and order of the pages. Undo, reset, save a look as a file, or open one from somebody else. The app checks such a file first and shows what is in it.
+- The dashboard is yours: move, hide and add cards.
+- Players shows when most people play, by day and hour, and a quiet hour for restarts.
+
+Better
+- The frame around a button shows only when you use the keyboard.
+
 Version 3.2.0
 
 Changed

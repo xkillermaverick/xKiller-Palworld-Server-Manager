@@ -49,7 +49,7 @@ The page with offers on xkillerclan.com has links that pay a commission. If you 
 These are asked directly by your computer, and see your IP address. Most of them only when you turn a part on or press a button.
 
 - **GitHub:** updates of the app and of tools, and the repair.
-- **python.org and Python's package list:** newer versions of Python and of the packages in the app.
+- **python.org and Python's package list, pypi.org:** newer versions of Python and of the packages in the app, and the player for video backgrounds.
 - **Steam:** the server and its updates.
 - **icanhazip.com:** your public address, when you ask the app for it.
 - **Mod sites:** Nexus Mods, Thunderstore and GitHub, when you look for mods.
