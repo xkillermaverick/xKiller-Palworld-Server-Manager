@@ -6,6 +6,7 @@ is only loaded when a video was chosen.
 
 from __future__ import annotations
 
+import logging
 import time
 from pathlib import Path
 
@@ -13,6 +14,8 @@ from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QUrl, Signal
 from PySide6.QtGui import QImage, QImageReader, QMovie, QPainter, QPixmap
 
 from ...core.skin import FILMS
+
+logApp = logging.getLogger(__name__)
 
 # No side of a picture is kept longer than this. A photo from a camera has more than any screen can show.
 LONGEST = 2560
@@ -29,6 +32,8 @@ class Media(QObject):
         """Starts without a frame."""
         super().__init__(objParent)
         self.strTrouble = ""
+        # The reason in the words of the computer, for the log.
+        self.strReason = ""
         self.pixFrame = QPixmap()
 
     @property
@@ -119,8 +124,9 @@ class Film(Media):
         self._dblLast = 0.0
         try:
             from PySide6.QtMultimedia import QMediaPlayer, QVideoSink
-        except ImportError:
-            self.strTrouble = NO_PLAYER
+        except ImportError as excError:
+            self.strTrouble, self.strReason = NO_PLAYER, str(excError)
+            logApp.warning("No player for videos: %s", excError)
             return
         self._objSink = QVideoSink(self)
         self._objSink.videoFrameChanged.connect(self._new)
@@ -146,9 +152,10 @@ class Film(Media):
             self._objPlayer.stop()
             self._objPlayer.setSource(QUrl())
 
-    def _failed(self, *_varWhat: object) -> None:
+    def _failed(self, _varCode: object, strReason: str) -> None:
         """The video can not be played."""
-        self.strTrouble = NO_PLAYER
+        self.strTrouble, self.strReason = NO_PLAYER, strReason
+        logApp.warning("The video does not play: %s", strReason)
         self.sigTrouble.emit()
 
     def _new(self, objFrame: object) -> None:

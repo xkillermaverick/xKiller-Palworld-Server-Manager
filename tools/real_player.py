@@ -37,10 +37,10 @@ def plays(pthTools: Path) -> str:
         while objFilm.pixFrame.isNull() and not objFilm.strTrouble and time.monotonic() < dblEnd:
             objApp.processEvents()
             time.sleep(0.01)
-        blnShown, strTrouble = not objFilm.pixFrame.isNull(), objFilm.strTrouble
+        blnShown, strReason = not objFilm.pixFrame.isNull(), objFilm.strReason
         objFilm.end()
         if not blnShown:
-            return f"{pthVideo.name} does not play. {strTrouble or extras.problem(extras.VIDEO)}"
+            return f"{pthVideo.name} does not play. {strReason}"
         print("Played:", pthVideo.name)
     return ""
 
