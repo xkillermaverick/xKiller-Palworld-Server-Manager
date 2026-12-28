@@ -4,11 +4,13 @@
 
 December 28, 2026. The open jobs are in [todo.md](todo.md); this is the order for the next days.
 
-Releases so far: 3.2.0 (agreement, product keys, timetable, dynamic DNS), 3.3.0 (the new look), 3.4.0 (save editor) and **3.5.0** (save editor and timetable in the control panel, seven-day graphs, what happens when the website is away). 3.3.0 and 3.5.0 have no file for Macs with an M chip, because GitHub had none of those computers free. Those people install 3.4.0, which updates itself.
+Releases so far: 3.2.0 (agreement, product keys, timetable, dynamic DNS), 3.3.0 (the new look), 3.4.0 (save editor), 3.5.0 (save editor and timetable in the control panel, seven-day graphs, what happens when the website is away) and **3.6.0** (websites of the user), published with every file, both Macs too. 3.3.0 and 3.5.0 have no file for Macs with an M chip, because GitHub had none of those computers free. Everybody should use 3.6.0.
 
 **3.6.0 is the websites of the user**: PHP, MariaDB, standard files, the security check and the repair of permissions (`core/websites`, `core/hosting`, `ui/websites.py`). Each one has backups with its database, and an empty folder can get a new WordPress. Still missing there: websites in the control panel, and texts for an own nginx, Apache or IIS in front.
 
 3.5.0 has a broken save editor in the window: Pals and items are not drawn. The one in the control panel works. 3.6.0 repairs it.
+
+At the end the whole suite passed on Windows, Linux and Mac (run 52374520491). The build of 3.6.0 needed a second try for two jobs (run 52374141293): a slow Windows computer, repaired on main, and the Intel Mac that stopped answering, see below.
 
 Another bot goes on from here. [AGENTS.md](../AGENTS.md) says how to work on this.
 
@@ -28,7 +30,7 @@ Small things left over:
 - [ ] The line about the agreement in `COMMERCIAL-USE.md`.
 - [ ] A hint for Xbox and PlayStation under "How players join".
 - [x] The self-test of a finished build does not say that the version runs well, so a slow computer could take a new version for a broken one. Repaired after 3.6.0 in `core/bundle.py`, part of the next release.
-- [ ] An Intel Mac stopped answering once in the self-test of 3.5.0. It did not happen again in 12 rounds, and the cause is not known.
+- [ ] An Intel Mac stopped answering in the self-test of 3.5.0 and once more in 3.6.0 (job 161997761339): the window was open, the main thread waited in `ui/app.py` line 215, and the time limit of 200 seconds ended it. The second try passed both times. The cause is not known.
 
 **GitHub.** Every finding of the code scan is fixed or closed with a reason, and no warning is open. Still to do: a public board with the plans, a page of its own through GitHub Pages, and the picture for shared links, which only the owner can upload (Settings, General, Social preview).
 
