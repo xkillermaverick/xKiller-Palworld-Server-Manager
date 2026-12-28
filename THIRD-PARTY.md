@@ -53,7 +53,7 @@ These are separate programs. They come from their own makers, are not part of ou
 | [Apache HTTP Server](https://httpd.apache.org), for Windows from [Apache Lounge](https://www.apachelounge.com) | Apache-2.0 | Yes |
 | [cloudflared](https://github.com/cloudflare/cloudflared) by Cloudflare | Apache-2.0, and [Cloudflare's terms](https://www.cloudflare.com/website-terms/) for the service | Yes |
 | [PHP](https://github.com/php/php-src/blob/master/LICENSE), for Linux and Mac built by [StaticPHP](https://static-php.dev) | PHP-3.01 or BSD-3-Clause, by version | Yes |
-| [MariaDB](https://mariadb.com/kb/en/mariadb-licenses/) | GPL-2.0 | Yes |
+| [MariaDB](https://github.com/MariaDB/server) | GPL-2.0 | Yes |
 
 ## Services it can ask
 
