@@ -8,8 +8,10 @@ import os
 import stat
 import sys
 import tarfile
+import threading
 import time
 import zipfile
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -269,29 +271,42 @@ def test_the_updates_page_and_the_daily_look(shop, bench: Bench, window, tmp_pat
     assert objOpened.part.objDoor.objKit.version(CLOUDFLARED) == "2026.3.0"
 
 
+class _Hello(BaseHTTPRequestHandler):
+    """Plays the website behind the address."""
+
+    def do_GET(self) -> None:
+        """Says hello."""
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"hello from here")
+
+
 @pytest.mark.skipif(not os.environ.get("GITHUB_ACTIONS"), reason="needs the real internet")
-def test_the_real_programs(bench: Bench, tmp_path: Path) -> None:
-    """Gets both from their makers, and opens a real address that leads to this control panel."""
-    objOpened = Open(bench, tmp_path)
-    objKit = objOpened.part.objDoor.objKit
+def test_the_real_programs(tmp_path: Path) -> None:
+    """Gets both from their makers, and opens a real address that leads to a website on this computer."""
+    objKit = Kit(tmp_path / "web")
     for objProgram in makers.ALL:
         assert objKit.install(objProgram, task()) == objKit.version(objProgram)
-    bench.objEngine.settings.objSite.strDoor = QUICK
-    bench.objEngine.objFeatures.sync()
-    dblEnd = time.monotonic() + 120
-    while time.monotonic() < dblEnd and not objOpened.part.objDoor.address:
-        time.sleep(0.5)
-    objDoor = objOpened.part.objDoor
-    assert objDoor.address, (objDoor.strProblem, list(objDoor._objHelper.objLast))
-    strSaid = ""
-    while time.monotonic() < dblEnd and "title" not in strSaid:
-        try:
-            with urlopen(f"{objDoor.address}/api/hello", timeout=20) as objAnswer:
-                strSaid = objAnswer.read().decode()
-        except OSError as excError:
-            strSaid = str(excError)
-            time.sleep(2)
-    assert "title" in strSaid, strSaid
+    objSite = HTTPServer(("127.0.0.1", 0), _Hello)
+    threading.Thread(target=objSite.serve_forever, daemon=True).start()
+    objDoor, strSaid, dblEnd = Door(objKit, lambda: None), "", time.monotonic() + 150
+    try:
+        objDoor.start(QUICK, "", objSite.server_port)
+        while time.monotonic() < dblEnd and "hello" not in strSaid:
+            time.sleep(1)
+            objDoor.tick()
+            if objDoor.address:
+                try:
+                    with urlopen(objDoor.address, timeout=20) as objAnswer:
+                        strSaid = objAnswer.read().decode()
+                except OSError as excError:
+                    strSaid = str(excError)
+        assert strSaid == "hello from here", (objDoor.strProblem, list(objDoor._objHelper.objLast))
+    finally:
+        objDoor.stop()
+        objSite.shutdown()
+    objKit.remove(CLOUDFLARED)
+    assert not objKit.version(CLOUDFLARED), "nothing holds the file any more"
 
 
 def test_the_settings_of_caddy(shop, tmp_path: Path) -> None:

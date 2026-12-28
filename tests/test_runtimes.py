@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import struct
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -174,3 +177,19 @@ def test_the_window_offers_it(computer: Computer, window, monkeypatch: pytest.Mo
     spin(lambda: not objEngine.busy and not objEngine.runtime_missing)
     window.page.refresh()
     assert "Version 14.52.7" in words(window.page)
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or not os.environ.get("GITHUB_ACTIONS"), reason="changes the real Windows it runs on"
+)
+def test_on_a_real_windows(tmp_path: Path) -> None:
+    """Takes Microsoft's part away if it is there, and installs the newest one again."""
+    objTask = Task("Trying")
+    pthInstaller = runtimes._installer(VISUAL, None, tmp_path, objTask)
+    subprocess.run([str(pthInstaller), "/uninstall", "/quiet", "/norestart"], check=False, timeout=300)
+    tupBefore = runtimes.version_here()
+    runtimes.add(VISUAL, None, tmp_path, objTask)
+    tupAfter = runtimes.version_here()
+    print(f"{tupBefore} became {tupAfter}")
+    assert not runtimes.missing(VISUAL)
+    assert tupAfter[:3] >= runtimes.newest()[:3]
