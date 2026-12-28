@@ -268,7 +268,7 @@ class SiteFinder:
                 intStop = self.strCode.find(strStop, self.intAt)
                 self.intAt = len(self.strCode) if intStop < 0 else intStop + len(strStop)
             elif strHere == "/" and ("".join(lstCode).rstrip() or "(")[-1] in _BEFORE_PATTERN:
-                self.intAt = re.compile(r"/(?:\\.|\[(?:\\.|[^\]])*\]|[^/\\\n])+/|/").match(self.strCode, self.intAt).end()
+                self.intAt = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/|/").match(self.strCode, self.intAt).end()
                 lstCode.append(" ")
             else:
                 intDeep += (strHere == "{") - (strHere == "}")

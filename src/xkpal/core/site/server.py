@@ -231,7 +231,8 @@ class Server:
         except TROUBLE as excError:
             objAnswer = said(409, str(excError) or "That did not work.")
         except Exception:
-            logApp.exception("The control panel could not answer %s", objRequest.path)
+            # Written with quotes, so that an address with a line break in it cannot make up a line of the log.
+            logApp.exception("The control panel could not answer %r", objRequest.path)
             objAnswer = said(500, "That did not work. The app's log says more.")
         if not objAnswer.prepared:
             self.add_headers(objRequest, objAnswer)

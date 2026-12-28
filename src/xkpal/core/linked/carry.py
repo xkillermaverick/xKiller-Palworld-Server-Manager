@@ -59,6 +59,9 @@ async def carry(
     matters for the news, because that answer never ends by itself.
     """
     objPlace = objLine.objPlace
+    # Anything else could turn the address in front of it into a name, and send the key to another computer.
+    if not strWhat.startswith("/"):
+        return web.json_response({"problem": "There is nothing here."}, status=404)
     if objPlace is None:
         return web.json_response({"problem": "There is no connection to this server."}, status=502)
     dicHeaders = {**_headers(objRequest, objPlace.headers), **(dicMore or {})}

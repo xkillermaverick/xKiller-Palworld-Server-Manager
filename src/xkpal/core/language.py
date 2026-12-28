@@ -77,8 +77,8 @@ _MOMENTS = (re.compile(_CLOCK), re.compile(rf"(?:{_DATE}|{_NEAR})(?:,? {_CLOCK})
 # A number with commas in it, or one with a unit after it. A bare 2.6 may be a version, so it is left alone.
 _NUMBER = re.compile(r"(?P<whole>\d{1,3}(?:,\d{3})+|\d+)(?:\.(?P<rest>\d+))?(?P<unit>%| (?:bytes|KB|MB|GB|TB))?")
 _UNITS = ("day", "hour", "minute", "second")
-_LENGTH = re.compile(rf"(\d+) ({'|'.join(_UNITS)})s?(?: (\d+) ({'|'.join(_UNITS)})s?)?")
-_SHORT_LENGTH = re.compile(r"(\d+)([dhms])(?: (\d+)([dhms]))?")
+_LENGTH = re.compile(rf"(\d{{1,9}}) ({'|'.join(_UNITS)})s?(?: (\d{{1,9}}) ({'|'.join(_UNITS)})s?)?")
+_SHORT_LENGTH = re.compile(r"(\d{1,9})([dhms])(?: (\d{1,9})([dhms]))?")
 # Korean words such as "is" have two forms, one after a consonant and one after a vowel. What stands in a gap is not known
 # beforehand, so the files have both, as in 을(를), and the right one is chosen once the sentence is finished.
 _ENDING = re.compile(r"(\w?\w|%)([\"'”’」)\]]*)(을\(를\)|이\(가\)|은\(는\)|과\(와\)|와\(과\)|\(으\)로|\(이\)(?=[라나]))")
@@ -356,7 +356,7 @@ def texts(strCode: str, pthOwn: Path | None = None) -> dict[str, str]:
         except FileNotFoundError:
             continue
         except (OSError, ValueError) as excError:
-            logApp.warning("The language file %s could not be read: %s", pthFile, excError)
+            logApp.warning("The language file %r could not be read: %s", str(pthFile), excError)
             continue
         if isinstance(varRead, dict):
             dicTexts.update(

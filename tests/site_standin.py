@@ -79,6 +79,7 @@ class Site:
 
         self.objServer = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         objContext = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        objContext.minimum_version = ssl.TLSVersion.TLSv1_2
         objContext.load_cert_chain(pthCertificate, pthPrivate)
         self.objServer.socket = objContext.wrap_socket(self.objServer.socket, server_side=True)
         self.strBase = f"https://localhost:{self.objServer.server_port}/api"
