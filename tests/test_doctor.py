@@ -331,3 +331,11 @@ def test_speeds_are_averaged_and_kept(tmp_path: Path) -> None:
     ]
     objLog.clear()
     assert SpeedLog(tmp_path / "speeds.json").rows() == []
+
+
+def test_a_text_always_gets_its_quotation_marks(desk: Desk) -> None:
+    """A name with a space and no marks makes the game ignore every setting, so it can never be written like that."""
+    desk.objWorld.write({"ServerName": "My server", "AdminPassword": "secret", "ServerPassword": '"kept"', "ExpRate": "2"})
+    strText = (desk.objLayout.config / "PalWorldSettings.ini").read_text(encoding="utf-8")
+    assert all(strPart in strText for strPart in ('ServerName="My server"', 'AdminPassword="secret"', "ExpRate=2,"))
+    assert 'ServerPassword="kept"' in strText

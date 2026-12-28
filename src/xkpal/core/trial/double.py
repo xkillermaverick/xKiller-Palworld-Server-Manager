@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 import psutil
 
-from .. import backup, versions, ways
+from .. import backup, ini, versions, ways
 from ..guard import Guard
 from ..layout import COPY_FOLDER, WINDOWS, ServerLayout
 from ..power import clone_file
@@ -178,10 +178,10 @@ class Double:
                 "RESTAPIEnabled": "True",
                 "RESTAPIPort": str(self._intRest),
                 "RCONEnabled": "False",
-                "AdminPassword": self._strPassword,
-                "ServerPassword": self._strPassword,
+                "AdminPassword": ini.quote(self._strPassword),
+                "ServerPassword": ini.quote(self._strPassword),
                 "PublicPort": str(self._intPort),
-                "ServerName": "Test run",
+                "ServerName": ini.quote("Test run"),
             }
         )
         if self.objGuard.installed:

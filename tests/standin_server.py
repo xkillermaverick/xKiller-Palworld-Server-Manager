@@ -29,6 +29,8 @@ SAVED = ROOT / "Pal" / "Saved"
 CONFIG = SAVED / "Config" / "LinuxServer"
 SETTINGS_FILE = CONFIG / "PalWorldSettings.ini"
 SETTINGS_TEXT = SETTINGS_FILE.read_text() if SETTINGS_FILE.exists() else ""
+# Like the game: one text without its quotation marks, and none of the settings count.
+BROKEN = re.search(r'(Name|Password|Description)=[^",)]*[ ]', SETTINGS_TEXT) is not None
 WORLD = SAVED / "SaveGames" / "0" / "0123456789ABCDEF0123456789ABCDEF"
 SAID = ROOT / "said.txt"
 VERSION = "v1.0.0-standin"
@@ -43,6 +45,8 @@ RCON_ANSWER, RCON_SIGNED_IN, RCON_SIGN_IN = 0, 2, 3
 
 def value(strName: str, strOther: str = "") -> str:
     """One setting from the settings file."""
+    if BROKEN:
+        return strOther
     mchFound = re.search(strName + r'=("[^"]*"|[^,)]*)', SETTINGS_TEXT)
     return mchFound[1].strip('"') if mchFound else strOther
 

@@ -34,6 +34,18 @@ def make_password(intLength: int = 20) -> str:
     return "".join(secrets.choice(strLetters) for _ in range(intLength))
 
 
+def _held(strKey: str, strValue: str) -> str:
+    """A text in its quotation marks. Without them, the game ignores every setting in the file after the first space."""
+    objSetting = catalog.BY_KEY.get(strKey)
+    if (
+        objSetting is None
+        or objSetting.enmType not in (catalog.Type.TEXT, catalog.Type.SECRET)
+        or strValue.strip().startswith('"')
+    ):
+        return strValue
+    return ini.quote(strValue)
+
+
 class WorldConfig:
     """The server reads this file once at start and writes its old values back when it closes.
 
@@ -140,7 +152,9 @@ class WorldConfig:
         pthLocation = self.objLayout.world_settings
         objFound = self.found()
         dicCurrent = {} if self.blnWhole else objFound.dicValues or self.defaults()
-        dicMerged = {**dicCurrent, **self.dicWaiting, **dicChanges}
+        dicMerged = {
+            strKey: _held(strKey, strValue) for strKey, strValue in {**dicCurrent, **self.dicWaiting, **dicChanges}.items()
+        }
         if pthLocation.is_file():
             for strEnding in (".previous", *([".before-repair"] if objFound.lstDamage or self.blnWhole else [])):
                 with contextlib.suppress(OSError):

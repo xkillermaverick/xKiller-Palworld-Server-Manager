@@ -17,57 +17,6 @@ from xkpal.core import versions
 from xkpal.core.layout import COPY_FOLDER
 
 
-def look_in(objEngine) -> None:
-    """Prints what the copy does while it is tried."""
-    import re
-    import time
-
-    import psutil
-
-    from xkpal.core.trial import double
-
-    fncOld, fncStart = double.Double.answer, double.Double.start
-    dicSeen: dict = {}
-
-    def start(objSelf, objTask) -> None:
-        dicSeen.clear()
-        dicSeen["at"] = time.monotonic()
-        dicSeen["steps"] = [15, 60, 110]
-        fncStart(objSelf, objTask)
-
-    def answer(objSelf):
-        varSaid = fncOld(objSelf)
-        dblAge = time.monotonic() - dicSeen["at"]
-        if varSaid and not dicSeen.get("said"):
-            dicSeen["said"] = True
-            print("ANSWER after", round(dblAge), varSaid, flush=True)
-        if dicSeen["steps"] and dblAge > dicSeen["steps"][0] and not varSaid:
-            dicSeen["steps"].pop(0)
-            print("AGE", round(dblAge), "ports", objSelf._intPort, objSelf._intRest, psutil.virtual_memory())
-            for prcOne in psutil.process_iter(["pid", "name", "cmdline", "cpu_times", "memory_info"]):
-                if "pal" in (prcOne.info["name"] or "").lower():
-                    print(prcOne.info)
-                    try:
-                        print("   ", [(str(c.type)[-6:], c.laddr, c.status) for c in prcOne.net_connections()])
-                    except Exception as exc:
-                        print("   ", exc)
-            try:
-                print("SAYS", objSelf.client().info())
-            except Exception as exc:
-                print("SAYS", repr(exc))
-            for pthIni in objSelf.objLayout.pthRoot.glob("Pal/Saved/Config/*/PalWorldSettings.ini"):
-                strText = pthIni.read_text(errors="replace")
-                print(pthIni, len(strText), re.findall(r"RESTAPI\w+=\w+|PublicPort=\d+|bUse\w+=\w+", strText))
-            print("WORLDS", [str(one) for one in objSelf.objLayout.worlds.glob("*/*")][:10])
-            for pthLog in [*(objEngine.objPaths.logs).rglob("*"), *objSelf.objLayout.pthRoot.glob("Pal/Saved/Logs/*")]:
-                if pthLog.is_file() and "test-run" in str(pthLog):
-                    print("LOG", pthLog, pthLog.stat().st_size, pthLog.read_text(errors="replace")[-3000:])
-            sys.stdout.flush()
-        return varSaid
-
-    double.Double.answer, double.Double.start = answer, start
-
-
 def main() -> None:
     """The whole way."""
     pthWork = Path(sys.argv[1]).resolve()
@@ -89,20 +38,7 @@ def main() -> None:
             print("Problem:", objTask.strProblem or "none", "Verdict:", objEngine.verdict)
             assert not (objLayout.pthRoot / COPY_FOLDER).exists(), "The copy was left behind"
 
-        from xkpal.core.trial import double, flight
-
-        flight.PATIENCE = 120
-        look_in(objEngine)
         tried("the installed version with its world", objEngine.try_update)
-        if not objEngine.verdict.blnGood:
-            fncSplit = double.split_arguments
-            double.split_arguments = lambda strWords: [*fncSplit(strWords), "-xqueryport=27099"]
-            double.Double.__init__.__globals__["_NOT_THESE"] = ("-port",)
-            double.split_arguments = lambda strWords: [*fncSplit(strWords), "-queryport=27099"]
-            tried("with a query port of its own", objEngine.try_update)
-        if not objEngine.verdict.blnGood:
-            objBench.stop()
-            tried("while the real one is closed", objEngine.try_update)
         assert objEngine.verdict.blnGood and objEngine.objProcess.find().pid == intReal
 
         # The real one says that it is older, so Steam has to bring the newest one into the copy.
