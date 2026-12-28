@@ -1,5 +1,7 @@
 """Lets the newest real server load worlds of an older Palworld and save them, to see today's format with people in it.
 
+After that the save editor changes every world, the server loads and saves it once more, and all changes have to be there.
+
 Run it with: python tools/real_world.py <folder to work in>. It downloads about 5 GB, so it is run at GitHub. The worlds
 are test worlds other projects published. They are fetched when needed and are not part of this app.
 """
@@ -17,7 +19,8 @@ from urllib.parse import quote
 from realbench import RealBench
 
 from xkpal.core import saves
-from xkpal.core.worlds.savefile import open_file
+from xkpal.core.worlds.edit import WorldEdit
+from xkpal.core.worlds.savefile import SaveError, open_file
 
 # A project, the exact state of it, and the folder of a world in it.
 WORLDS = (
@@ -50,6 +53,68 @@ def fetch(strProject: str, strState: str, strFolder: str, pthTo: Path) -> None:
         pthFile.write_bytes(ask(strUrl))
 
 
+def change(pthWorld: Path) -> WorldEdit:
+    """Makes one change of every kind. Whatever a world has no room for is left out."""
+    objEdit = WorldEdit(pthWorld)
+    objFirst = objEdit.objNow
+    lstPals = [objOne for objOne in objFirst.dicBeings.values() if not objOne.blnPerson]
+    objFolk = next(objOne for objOne in objFirst.dicFolks.values() if objOne.strPalbox in objFirst.dicBoxes)
+    strBag = objFolk.dicBags["bag"]
+    dicBest = {"level": 80, "stars": 4, "talents": {"health": 100, "attack": 99, "defense": 98}, "souls": {"work": 3}}
+    dicBest |= {"name": "Größe 日本", "passives": ["Legend", "Rare"], "moves": ["AcidRain"], "trust": 200_000, "heal": True}
+    lstWanted = [
+        {"do": "pal", "id": lstPals[0].strId, "set": dicBest},
+        {"do": "pal", "id": lstPals[0].strId, "set": {"lucky": True, "gender": "Male", "work": {"Handcraft": 5}}},
+        {"do": "clone", "id": lstPals[0].strId, "times": 3, "to": objFolk.strPalbox},
+        {"do": "add", "to": objFolk.strPalbox, "set": {"kind": "PinkCat", "level": 20, "passives": ["Legend"]}},
+        *({"do": "remove", "id": objPal.strId} for objPal in lstPals[3:5]),
+        *({"do": "move", "id": objPal.strId, "to": objFolk.strPalbox} for objPal in lstPals[1:2]),
+        *({"do": "add", "to": objBase.strBox, "set": {"kind": "Anubis", "level": 30}} for objBase in objEdit.lstBases[:2]),
+        {"do": "player", "id": objFolk.strId, "set": {"name": "New name", "level": 33, "points": 12, "heal": True}},
+        {"do": "player", "id": objFolk.strId, "set": {"technology": 500, "ancient": 70, "stats": {"health": 7}}},
+        {"do": "item", "in": strBag, "item": "Wood", "count": 500},
+        {"do": "item", "in": strBag, "item": "Shield_03"},
+        {"do": "item", "in": strBag, "item": "AssaultRifle_Default5"},
+        {"do": "item", "in": strBag, "place": min(objFirst.dicStores[strBag].dicStacks), "count": 0},
+        {"do": "repair", "in": objFolk.dicBags["armor"]},
+    ]
+    for dicOne in lstWanted:
+        try:
+            objEdit.apply(dicOne)
+        except SaveError as excWhy:
+            print(f"  left out: {dicOne['do']}: {excWhy}")
+    objEdit.write(pthWorld)
+    return objEdit
+
+
+def compare(objWanted: WorldEdit, pthWorld: Path) -> list[str]:
+    """What the server did not keep. It may heal, feed and pay out, so only what somebody chose is looked at."""
+    objSeen, lstLost = WorldEdit(pthWorld).objNow, []
+    setNow = {"exp", "food", "sanity", "health", "ill", "trust", "trust_rank", "known"}
+    for strId, objWish in objWanted.objNow.dicBeings.items():
+        objOne = objSeen.dicBeings.get(strId)
+        if objOne is None:
+            lstLost.append(f"{objWish.dicShown} is gone")
+            continue
+        for strName, varWish in objWish.dicShown.items():
+            if strName not in setNow and objOne.dicShown[strName] != varWish:
+                lstLost.append(f"{strId} {strName}: {varWish} became {objOne.dicShown[strName]}")
+        if (objOne.strBox, objOne.intPlace, objOne.strGroup) != (objWish.strBox, objWish.intPlace, objWish.strGroup):
+            lstLost.append(f"{strId} is at another place")
+    lstLost += [f"{strId} came back" for strId in objSeen.dicBeings if strId not in objWanted.objNow.dicBeings]
+    for strId, objStore in objWanted.objNow.dicStores.items():
+        dicSeen = objSeen.dicStores[strId].dicStacks if strId in objSeen.dicStores else {}
+        if strId in {strBag for objFolk in objSeen.dicFolks.values() for strBag in objFolk.dicBags.values()}:
+            lstLost += [
+                f"{strId} place {intPlace}: {objStack} became {dicSeen.get(intPlace)}"
+                for intPlace, objStack in objStore.dicStacks.items()
+                if dicSeen.get(intPlace) != objStack
+            ]
+    if objSeen.dicFolks != objWanted.objNow.dicFolks:
+        lstLost.append("a player's own file is different")
+    return lstLost
+
+
 def main() -> None:
     """Loads and saves every world, and keeps what the server wrote in the folder `saved`."""
     objBench = RealBench(Path(sys.argv[1]))
@@ -58,10 +123,14 @@ def main() -> None:
         objBench.install(objBench.pthFolder / "server")
         objLayout = objEngine.objLayout
         assert objLayout is not None
-        for strProject, strState, strFolder in WORLDS:
+        dicLost = {}
+        for strProject, strState, strFolder in (*WORLDS, ("", "", "tests/worlds/small")):
             strName = PurePosixPath(strFolder).name
             pthCame = objBench.pthFolder / "came" / strName
-            fetch(strProject, strState, strFolder, pthCame)
+            if strProject:
+                fetch(strProject, strState, strFolder, pthCame)
+            else:
+                shutil.copytree(strFolder, pthCame, ignore=shutil.ignore_patterns("WorldOption.sav"))
             objEngine.import_world(pthCame)
             objBench.until(f"{strName} to be added", lambda: not objEngine.busy, 5)
             pthWorld = objLayout.worlds / saves.active_world(objLayout)
@@ -76,6 +145,15 @@ def main() -> None:
             shutil.copytree(
                 pthWorld, objBench.pthFolder / "saved" / strName, ignore=shutil.ignore_patterns("backup"), dirs_exist_ok=True
             )
+            objEdit = change(pthWorld)
+            objBench.start(f"the server with the changed {strName}")
+            time.sleep(30)
+            objEngine.client().save()
+            time.sleep(15)
+            objBench.stop()
+            dicLost[strName] = compare(objEdit, pthWorld)
+            print(f"{strName}: {len(objEdit.lstChanges)} changes, not kept: {dicLost[strName] or 'none'}")
+        assert not any(dicLost.values()), dicLost
     finally:
         objBench.close()
 

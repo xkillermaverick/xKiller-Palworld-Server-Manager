@@ -54,6 +54,8 @@ class Tag(NamedTuple):
     intSize: int
     # Yes or no is written in the notes, not in the value.
     blnValue: bool = False
+    # Where the size itself is written, for whoever makes the value longer or shorter.
+    intSizeAt: int = 0
 
 
 def text_at(bytData: bytes | bytearray, intAt: int) -> tuple[str, int]:
@@ -126,6 +128,7 @@ def tags(bytData: bytes | bytearray, intAt: int, intEnd: int) -> Iterator[Tag]:
             (intSize,) = _LONG.unpack_from(bytData, intAt)
         except struct.error as excWhy:
             raise TagError("The save ends in the middle of a value.") from excWhy
+        intSizeAt = intAt
         intAt += 8
         strKind = strOther = ""
         blnValue = False
@@ -146,7 +149,7 @@ def tags(bytData: bytes | bytearray, intAt: int, intEnd: int) -> Iterator[Tag]:
         intAt += 1 + (ID_SIZE if bytData[intAt] else 0)
         if intSize < 0 or intAt + intSize > intEnd:
             raise TagError(f"The value {strName[:40]!r} is longer than the save.")
-        yield Tag(strName, strType, strKind, strOther, intAt, intSize, blnValue)
+        yield Tag(strName, strType, strKind, strOther, intAt, intSize, blnValue, intSizeAt)
         intAt += intSize
 
 
