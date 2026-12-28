@@ -113,6 +113,8 @@ def _try_out(objChoice: Choice, objTask: Task) -> None:
 
 def _choose(objChoice: Choice) -> None:
     """Uses something from the next start on, and remembers what was used until now."""
+    # An older change that never proved itself must not make this one look as if it had failed.
+    start.settle()
     start.write_choice(BEFORE, running())
     start.write_choice(USE, objChoice)
 

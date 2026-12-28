@@ -184,6 +184,17 @@ def test_a_start_that_never_finished_is_undone(pthHome: Path, monkeypatch: pytes
     ]
 
 
+def test_an_old_try_does_not_count_for_a_new_version(pthHome: Path) -> None:
+    """Something was opened and never proved itself. The next version still gets a try of its own."""
+    pthApp = make_app(pthHome / "app-2.0.1", "2.0.1")
+    start.write_choice(BEFORE, Choice())
+    start.write(pthHome / TRIED, "")
+    os.utime(pthHome / TRIED, (1, 1))
+    assert start.failed()
+    bundle.switch(pthApp)
+    assert not start.failed() and start.read_choice(USE).strApp == "app-2.0.1"
+
+
 def test_an_error_while_opening_goes_back_at_once(pthHome: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     make_app(pthHome / "app-2.0.1", "2.0.1")
     start.write_choice(BEFORE, Choice())

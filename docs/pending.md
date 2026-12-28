@@ -27,6 +27,7 @@ Small things left over:
 - [ ] A test that remote control is refused while the website is dark after a hack.
 - [ ] The line about the agreement in `COMMERCIAL-USE.md`.
 - [ ] A hint for Xbox and PlayStation under "How players join".
+- [x] The self-test of a finished build does not say that the version runs well, so a slow computer could take a new version for a broken one. Repaired after 3.6.0 in `core/bundle.py`, part of the next release.
 - [ ] An Intel Mac stopped answering once in the self-test of 3.5.0. It did not happen again in 12 rounds, and the cause is not known.
 
 **GitHub.** Every finding of the code scan is fixed or closed with a reason, and no warning is open. Still to do: a public board with the plans, a page of its own through GitHub Pages, and the picture for shared links, which only the owner can upload (Settings, General, Social preview).
