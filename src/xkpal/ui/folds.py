@@ -14,6 +14,7 @@ from .badges import BADGES
 from .bridge import Bridge
 from .closed import Closed
 from .flow import Flow
+from .focus import framed
 from .forms import Form
 from .widgets import Broad, Group, Icon, Line, Panel, Switch, Tile, button, label
 
@@ -39,7 +40,7 @@ class Arrow(QAbstractButton):
         """Paints the arrow, on a round ground under the mouse and with a ring for the keyboard."""
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pntCanvas.setPen(QPen(theme.color("ink"), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+        pntCanvas.setPen(QPen(theme.color("ink"), 2) if framed(self) else Qt.PenStyle.NoPen)
         pntCanvas.setBrush(theme.color("raised") if self.underMouse() else Qt.BrushStyle.NoBrush)
         pntCanvas.drawEllipse(QRectF(self.rect()).adjusted(1, 1, -1, -1))
         strIcon = "chevron-down" if self.isChecked() else "chevron-right"

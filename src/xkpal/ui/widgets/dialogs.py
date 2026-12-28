@@ -13,10 +13,11 @@ from PySide6.QtWidgets import (
 )
 
 from ...core.language import shown
+from ..focus import TabKey
 from .basics import button, label, row
 
 
-class Ask(QDialog):
+class Ask(TabKey, QDialog):
     """A question whose buttons say exactly what will happen."""
 
     def __init__(self, wgtParent: QWidget, strTitle: str, strText: str, strAction: str, *, blnDanger: bool = False) -> None:

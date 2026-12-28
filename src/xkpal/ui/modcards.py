@@ -26,6 +26,7 @@ from ..core.language import shown
 from ..core.modstore.goods import Found
 from ..core.modstore.judge import Fit
 from . import theme
+from .focus import framed
 from .widgets import corner, paint_card
 
 logApp = logging.getLogger(__name__)
@@ -248,7 +249,7 @@ class ModCard(QAbstractButton):
         pntCanvas.setPen(theme.color("text", 215))
         paint_lines(pntCanvas, recWords.adjusted(0, 43, 0, 0), self.objFound.strSummary, 2)
         self._paint_counts(pntCanvas, QRectF(recWords.x(), recWords.bottom() - 17, recWords.width(), 17))
-        if self.hasFocus():
+        if framed(self):
             pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
             pntCanvas.setPen(QPen(theme.color("ink"), 2))
             pntCanvas.drawRoundedRect(recCard, corner() - 1, corner() - 1)

@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 
 from ...core.language import shown
 from .. import theme
+from ..focus import framed
 from .basics import EDGE, label, set_role
 
 
@@ -90,7 +91,7 @@ class Switch(QAbstractButton):
         pntCanvas.drawEllipse(posSpot + QPointF(0, 0.8), 9.4, 9.4)
         pntCanvas.setBrush(theme.color("on_accent") if blnOn else QColor("#FFFFFF"))
         pntCanvas.drawEllipse(posSpot, 9, 9)
-        if self.hasFocus():
+        if framed(self):
             pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
             pntCanvas.setPen(QPen(theme.color("ink"), 2))
             pntCanvas.drawRoundedRect(QRectF(1, 1, 42, 26), 13, 13)
@@ -123,7 +124,7 @@ class Radio(QAbstractButton):
         if blnOn:
             pntCanvas.setBrush(theme.color("on_accent"))
             pntCanvas.drawEllipse(posMiddle, 3.8, 3.8)
-        if self.hasFocus():
+        if framed(self):
             pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
             pntCanvas.setPen(QPen(theme.color("ink"), 2))
             pntCanvas.drawEllipse(posMiddle, 12, 12)

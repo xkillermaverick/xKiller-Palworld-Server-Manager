@@ -17,6 +17,7 @@ from ..core import arrangement
 from ..core.language import Name, shown
 from ..core.layout import WINDOWS
 from . import logo, pages, search, theme
+from .focus import framed
 from .widgets import Ask, Nav, Search, paint_card
 
 if TYPE_CHECKING:
@@ -77,7 +78,7 @@ class Lens(QAbstractButton):
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
         pntCanvas.setPen(Qt.PenStyle.NoPen)
-        if self.underMouse() or self.hasFocus():
+        if self.underMouse() or framed(self):
             pntCanvas.setBrush(theme.color("raised", 120))
             dblCorner = min(float(theme.objSkin.intRows), self.height() / 2)
             pntCanvas.drawRoundedRect(QRectF(self.rect()), dblCorner, dblCorner)

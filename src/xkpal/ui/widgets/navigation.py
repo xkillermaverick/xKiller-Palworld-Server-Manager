@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from ...core.language import shown
 from .. import theme
+from ..focus import framed
 from .basics import Index
 
 ICON = Qt.ItemDataRole.UserRole + 1
@@ -60,7 +61,7 @@ class NavDelegate(QStyledItemDelegate):
         if blnChosen and objSkin.strChosen == "bar":
             pntCanvas.setBrush(theme.color("ink"))
             pntCanvas.drawRoundedRect(QRectF(recBox.left(), recBox.center().y() - 8, 3, 16), 1.5, 1.5)
-        if blnChosen and self.parent().hasFocus():
+        if blnChosen and framed(self.parent()):
             pntCanvas.setPen(QPen(theme.color("ink"), 1.5))
             pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
             pntCanvas.drawRoundedRect(recBox.adjusted(1, 1, -1, -1), max(0.0, dblCorner - 1), max(0.0, dblCorner - 1))
@@ -250,13 +251,13 @@ class Tab(QAbstractButton):
         recBox = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         blnChosen, blnUnder = self.isChecked(), self.underMouse()
         dblCorner = max(0.0, min(theme.objSkin.intButtons - 2, recBox.height() / 2))
-        pntCanvas.setPen(QPen(theme.color("ink"), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+        pntCanvas.setPen(QPen(theme.color("ink"), 2) if framed(self) else Qt.PenStyle.NoPen)
         if blnChosen:
             # The chosen one stands out from the ground like a key, so that color stays free for what matters.
             pntCanvas.setBrush(theme.color("hover" if theme.objCurrent.dark else "panel"))
         else:
             pntCanvas.setBrush(theme.color("hover", 90) if blnUnder else Qt.BrushStyle.NoBrush)
-        if blnChosen or blnUnder or self.hasFocus():
+        if blnChosen or blnUnder or framed(self):
             pntCanvas.drawRoundedRect(recBox, dblCorner, dblCorner)
         objWeight = theme.QFont.Weight.DemiBold if blnChosen else theme.QFont.Weight.Medium
         pntCanvas.setFont(theme.body_font(14, objWeight))

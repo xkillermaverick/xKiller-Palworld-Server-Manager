@@ -10,6 +10,7 @@ from ..core.paths import AppPaths
 from ..core.service.turn import Turn
 from ..core.settings import SettingsStore
 from . import theme
+from .focus import TabKey
 from .languages import speak
 from .widgets import button, label
 
@@ -18,7 +19,7 @@ _QUIET = 1500
 _LOOK = 100
 
 
-class TakeOver(QDialog):
+class TakeOver(TabKey, QDialog):
     """Says what the app waits for. Closing it means that the service goes on."""
 
     def __init__(self) -> None:

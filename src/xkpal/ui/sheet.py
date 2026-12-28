@@ -32,30 +32,30 @@ QPushButton, QToolButton {
   padding: 4px 15px; min-height: %(pill)spx; max-height: %(pill)spx; font-weight: 500; color: %(button_text)s;
 }
 QPushButton:hover, QToolButton:hover { background: %(hover)s; }
-QPushButton:focus, QToolButton:focus { border-color: %(ink)s; }
+QPushButton[keys="true"]:focus, QToolButton[keys="true"]:focus { border-color: %(ink)s; }
 QPushButton:pressed, QToolButton:pressed { background: %(field)s; }
 QPushButton:disabled, QToolButton:disabled { color: %(faint)s; background: %(field)s; }
 QPushButton[kind="primary"] { background: %(accent)s; color: %(on_accent)s; font-weight: 600; }
 QPushButton[kind="primary"]:hover { background: %(accent_hover)s; }
-QPushButton[kind="primary"]:focus { border-color: %(text)s; }
+QPushButton[kind="primary"][keys="true"]:focus { border-color: %(text)s; }
 QPushButton[kind="primary"]:disabled { background: %(field)s; color: %(faint)s; }
 QPushButton[kind="danger"] { background: transparent; border-color: %(raised)s; color: %(bad)s; font-weight: 600; }
 QPushButton[kind="danger"]:disabled { border-color: %(field)s; color: %(faint)s; }
 QPushButton[kind="danger"]:hover:enabled { background: %(danger)s; border-color: %(danger)s; color: #FFFFFF; }
-QPushButton[kind="danger"]:focus { border-color: %(bad)s; }
+QPushButton[kind="danger"][keys="true"]:focus { border-color: %(bad)s; }
 QPushButton[kind="destroy"] { background: %(danger)s; color: #FFFFFF; font-weight: 600; }
 QPushButton[kind="destroy"]:hover { background: %(danger_hover)s; }
-QPushButton[kind="destroy"]:focus { border-color: %(text)s; }
+QPushButton[kind="destroy"][keys="true"]:focus { border-color: %(text)s; }
 QPushButton[kind="link"] { background: transparent; color: %(ink)s; padding: 4px 0; text-align: left; }
 QPushButton[kind="link"]:hover { text-decoration: underline; }
 QPushButton[kind="sky"] { background: rgba(14, 18, 30, 120); color: #FFFFFF; font-weight: 600; }
 QPushButton[kind="sky"]:hover { background: rgba(14, 18, 30, 170); }
 QPushButton[kind="sky"]:pressed { background: rgba(14, 18, 30, 205); }
-QPushButton[kind="sky"]:focus { border-color: #FFFFFF; }
+QPushButton[kind="sky"][keys="true"]:focus { border-color: #FFFFFF; }
 QPushButton[kind="sky"]:disabled { background: rgba(14, 18, 30, 70); color: rgba(255, 255, 255, 130); }
 QPushButton[kind="sun"] { background: #FFFFFF; color: #10131A; font-weight: 600; padding: 4px 20px; }
 QPushButton[kind="sun"]:hover { background: #E6ECF5; }
-QPushButton[kind="sun"]:focus { border-color: %(accent)s; }
+QPushButton[kind="sun"][keys="true"]:focus { border-color: %(accent)s; }
 QPushButton[kind="sun"]:disabled { background: rgba(255, 255, 255, 60); color: rgba(255, 255, 255, 170); }
 QPushButton::menu-indicator { width: 0; image: none; }
 
@@ -66,7 +66,7 @@ QLineEdit, QPlainTextEdit, QTextBrowser, QSpinBox, QDoubleSpinBox, QComboBox, QT
 /* Not for the tall boxes: a height here wins over the one a page asks for. */
 QLineEdit, QComboBox { min-height: %(pill)spx; }
 QSpinBox, QDoubleSpinBox, QTimeEdit, QDateEdit { min-height: %(spin)spx; padding: 4px 9px; }
-QLineEdit:focus, QPlainTextEdit:focus, QTextBrowser:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QTimeEdit:focus,
+QLineEdit:focus, QPlainTextEdit:focus, QTextBrowser:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox[keys="true"]:focus, QTimeEdit:focus,
 QDateEdit:focus {
   border: 2px solid %(ink)s; padding: 4px 8px;
 }
@@ -107,7 +107,7 @@ QPlainTextEdit#log { font-family: "SF Mono", "Cascadia Mono", "Consolas", "DejaV
 QCheckBox { spacing: 9px; min-height: %(tick_row)spx; }
 QCheckBox::indicator { width: %(tick)spx; height: %(tick)spx; border: 1px solid %(line)s; border-radius: %(small)spx; background: %(see_box)s; }
 QCheckBox::indicator:checked { background: %(accent)s; border-color: %(accent)s; image: url("%(check)s"); }
-QCheckBox::indicator:focus { border: 2px solid %(ink)s; }
+QCheckBox[keys="true"]::indicator:focus { border: 2px solid %(ink)s; }
 
 QMenu { background: %(panel)s; border: 1px solid %(line)s; padding: 5px; }
 QMenu::item { padding: %(menu)spx 26px %(menu)spx 12px; border-radius: %(small)spx; }
@@ -136,7 +136,7 @@ QSlider { min-height: 28px; background: transparent; }
 QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: %(raised)s; }
 QSlider::sub-page:horizontal { background: %(accent)s; border-radius: 2px; }
 QSlider::handle:horizontal { width: 18px; height: 18px; margin: -8px 0; border-radius: 10px; background: #FFFFFF; border: 1px solid %(line)s; }
-QSlider::handle:horizontal:focus { border: 2px solid %(ink)s; width: 16px; height: 16px; }
+QSlider[keys="true"]::handle:horizontal:focus { border: 2px solid %(ink)s; width: 16px; height: 16px; }
 QSlider::handle:horizontal:disabled { background: %(faint)s; }
 QSlider::sub-page:horizontal:disabled { background: %(line)s; }
 

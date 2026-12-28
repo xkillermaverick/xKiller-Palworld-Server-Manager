@@ -14,6 +14,7 @@ from ...core.colors import DARK, LIGHT, THEME, Palette
 from ...core.language import shown
 from .. import scenery, theme
 from ..flow import Flow
+from ..focus import framed
 
 if TYPE_CHECKING:
     from ...core.themefile import ThemeFile
@@ -90,7 +91,7 @@ class Thumb(Choice):
         pntCanvas.setPen(QPen(theme.color("line"), 1))
         pntCanvas.drawRoundedRect(recBox, 9, 9)
         blnChosen = self.isChecked()
-        if blnChosen or self.hasFocus():
+        if blnChosen or framed(self):
             pntCanvas.setPen(QPen(theme.color("ink" if blnChosen else "soft"), 3 if blnChosen else 2))
             pntCanvas.drawRoundedRect(recBox.adjusted(-2.5, -2.5, 2.5, 2.5), 11.5, 11.5)
         pntCanvas.setFont(theme.body_font(13, theme.QFont.Weight.DemiBold if blnChosen else theme.QFont.Weight.Normal))
@@ -134,7 +135,7 @@ class Swatch(Choice):
                 brsWheel.setColorAt(intStep / 6, QColor.fromHsvF((intStep % 6) / 6, 0.72, 0.95))
             pntCanvas.setBrush(brsWheel)
         pntCanvas.drawEllipse(posMiddle, 11, 11)
-        if self.isChecked() or self.hasFocus():
+        if self.isChecked() or framed(self):
             pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
             pntCanvas.setPen(QPen(theme.color("text" if self.isChecked() else "soft"), 2))
             pntCanvas.drawEllipse(posMiddle, 15, 15)

@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from ...core.language import shown
 from .. import theme
+from ..focus import framed
 from .basics import EDGE, Icon, Tile, label
 
 
@@ -142,10 +143,10 @@ class Door(QAbstractButton):
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
         """Shows where the mouse or the keyboard is."""
-        if not (self.underMouse() or self.hasFocus() or self.isDown()):
+        if not (self.underMouse() or framed(self) or self.isDown()):
             return
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
         pntCanvas.setBrush(theme.color("raised"))
-        pntCanvas.setPen(QPen(theme.color("accent"), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+        pntCanvas.setPen(QPen(theme.color("accent"), 2) if framed(self) else Qt.PenStyle.NoPen)
         pntCanvas.drawRoundedRect(QRectF(self.rect()).adjusted(5, 2, -5, -2), 9, 9)

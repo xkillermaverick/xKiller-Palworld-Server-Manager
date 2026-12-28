@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QSlider, QWidget
 from ...core.language import shown
 from ...core.skin import BY_KEY, CAPSULE
 from .. import theme
+from ..focus import framed
 from ..forms import Choice, Form, NoWheel
 from ..widgets import Line, Switch, Tabs, label
 
@@ -45,7 +46,7 @@ class Glyph(QAbstractButton):
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
         blnOver = self.isEnabled() and (self.underMouse() or self.isDown())
-        pntCanvas.setPen(QPen(theme.color("ink"), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+        pntCanvas.setPen(QPen(theme.color("ink"), 2) if framed(self) else Qt.PenStyle.NoPen)
         pntCanvas.setBrush(theme.color("hover" if self.isDown() else "raised") if blnOver else Qt.BrushStyle.NoBrush)
         pntCanvas.drawEllipse(QRectF(self.rect()).adjusted(1, 1, -1, -1))
         intEdge = (self._intSize - 18) // 2

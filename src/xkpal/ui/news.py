@@ -14,6 +14,7 @@ from ..core import text
 from ..core.events import Event, Kind, Level
 from ..core.language import shown
 from . import greeting, theme
+from .focus import framed
 from .widgets import Tile, button, clear, label, row, set_role
 
 if TYPE_CHECKING:
@@ -85,7 +86,7 @@ class Bell(QAbstractButton):
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
         strShade = "#FFFFFF" if self._blnPicture else "button_text"
-        pntCanvas.setPen(QPen(theme.color(strShade), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+        pntCanvas.setPen(QPen(theme.color(strShade), 2) if framed(self) else Qt.PenStyle.NoPen)
         if self._blnPicture:
             pntCanvas.setBrush(QColor(14, 18, 30, 205 if self.isDown() else 170 if self.underMouse() else 120))
         else:
@@ -153,7 +154,7 @@ class Story(QAbstractButton):
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
         pntCanvas.setPen(Qt.PenStyle.NoPen)
-        if self.underMouse() or self.hasFocus():
+        if self.underMouse() or framed(self):
             pntCanvas.setBrush(theme.color("raised"))
             pntCanvas.drawRoundedRect(QRectF(self.rect()), 9, 9)
         if self._blnNew:

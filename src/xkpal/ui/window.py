@@ -32,6 +32,7 @@ from ..core.language import shown
 from ..core.uninstall import Way
 from . import greeting, logo, pages, renewing, theme
 from .bridge import Bridge
+from .focus import TabKey, follow
 from .languages import speak
 from .license import Reminding
 from .look.desk import Desk
@@ -71,7 +72,7 @@ class Ground(QWidget):
             pntCanvas.fillRect(evtQt.rect(), theme.color("window"))
 
 
-class Window(QMainWindow):
+class Window(TabKey, QMainWindow):
     """The app's one window."""
 
     def __init__(self, objEngine: Engine) -> None:
@@ -97,6 +98,7 @@ class Window(QMainWindow):
         strProfile = objEngine.objPaths.strProfile
         self.setWindowTitle(f"{APP_NAME}: {strProfile}" if strProfile else APP_NAME)
         self.setMinimumSize(720, 520)
+        follow()
         self.objStage = Stage(self)
         self.objStage.sigTrouble.connect(self.say)
         self.objDesk = Desk(self)

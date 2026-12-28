@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QHBoxLayout, QToolButton, QWidget
 
 from ..core.language import shown
 from . import theme
+from .focus import framed
 from .widgets import GAP, corner
 
 
@@ -101,7 +102,7 @@ class Cover(QWidget):
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
         pntCanvas.setBrush(theme.color("panel", 215))
-        blnMarked = self._blnHeld or self.hasFocus()
+        blnMarked = self._blnHeld or framed(self)
         pntCanvas.setPen(QPen(theme.color("ink" if blnMarked else "line"), 2 if blnMarked else 1))
         dblCorner = corner(self.height())
         pntCanvas.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), dblCorner, dblCorner)

@@ -13,6 +13,7 @@ from ...core.language import shown
 from ...core.layout import SYSTEM
 from .. import theme
 from ..flow import Flow
+from ..focus import framed
 from ..links import show_place
 from ..widgets import Ask, Line, button, clear, label
 from .controls import LookForm
@@ -208,8 +209,8 @@ class Well(QAbstractButton):
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
         dblMiddle = self.height() / 2
-        if self.underMouse() or self.hasFocus():
-            pntCanvas.setPen(QPen(theme.color("ink"), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+        if self.underMouse() or framed(self):
+            pntCanvas.setPen(QPen(theme.color("ink"), 2) if framed(self) else Qt.PenStyle.NoPen)
             pntCanvas.setBrush(theme.color("raised", 120))
             pntCanvas.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), dblMiddle - 1, dblMiddle - 1)
         pntCanvas.setPen(QPen(theme.color("faint"), 1))

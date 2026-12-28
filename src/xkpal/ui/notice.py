@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QWidget
 
 from ..core.language import shown
 from . import theme
+from .focus import framed
 from .widgets import GAP, SaveBar, Tile, corner, label, set_role
 
 if TYPE_CHECKING:
@@ -42,7 +43,7 @@ class Cross(QAbstractButton):
         """Paints the cross, on a round ground under the mouse and with a ring for the keyboard."""
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pntCanvas.setPen(QPen(theme.color("ink"), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+        pntCanvas.setPen(QPen(theme.color("ink"), 2) if framed(self) else Qt.PenStyle.NoPen)
         pntCanvas.setBrush(theme.color("hover") if self.underMouse() else Qt.BrushStyle.NoBrush)
         pntCanvas.drawEllipse(QRectF(self.rect()).adjusted(1, 1, -1, -1))
         pntCanvas.drawPixmap(5, 5, theme.icon("x", "soft", 16, self.devicePixelRatioF()))
