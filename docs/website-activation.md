@@ -372,6 +372,24 @@ Answer in less than 5 seconds. At a start the app waits that long before it does
 
 Changed code is the only thing that blocks by itself. `ignored` only puts the install at the top of the administrator's list, and a person decides.
 
+## When the website does not answer
+
+An app that gets no answer cannot tell if the website is away or if its own computer blocks it. So GitHub looks every two hours and writes down what it saw. The app reads that only when it got no answer itself.
+
+| What GitHub saw | What the app does |
+|---|---|
+| The website is away too, or nobody knows, for example without the internet | Everything that is free goes on for ever. Commercial features need a product key |
+| The website works, and this computer blocks it (hosts file, ad blocker, DNS, firewall, a false certificate) | It counts the days, warns from the second one on, and locks after 30. The first answer, offline mode or a product key ends that |
+
+**What that means for the website:**
+
+- **An error is never the person's fault.** 403, 429 and 500 do not count. Neither does a page without a signature, as long as GitHub gets the same.
+- **The settings file must be open to GitHub's computers.** A bot check or a country block in front of `/api/apps/` makes the website look away for everybody, and then nobody is counted.
+- **The settings reach blocked computers through GitHub,** with their signature. So a feature that damages saves is disabled there too, at most two hours later.
+- **There is nothing to build for this.** It is off while `activation` is off.
+
+GitHub's plan is `.github/workflows/outside.yml`. The answer is alone on the branch `outside`.
+
 ## Tables
 
 ```sql
@@ -552,4 +570,5 @@ Then activation:
 10. Set the end of that block to yesterday: `none` for everybody.
 11. Send HTML in `text` and `note`: the administrator's page shows it as plain text.
 12. Change a line in one of the app's `.py` files, with **Block changed copies** on: `blocked` with `changed` at the second question. Repair it: `none`.
-13. Ask `www.xkillerclan.com` and `http://`: neither matters to the app, but the real address must not redirect.
+13. Lead `xkillerclan.com` to `0.0.0.0` in the hosts file of a test computer, and press **Check activation**: it says that the hosts file blocks the website. Take the line out: all is well.
+14. Ask `www.xkillerclan.com` and `http://`: neither matters to the app, but the real address must not redirect.

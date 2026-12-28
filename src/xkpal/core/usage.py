@@ -21,7 +21,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from . import commercial, doubt, identity, ini, remote
+from . import commercial, doubt, identity, ini, outside, remote
 from .events import Kind, Level
 from .layout import MAC, WINDOWS
 
@@ -31,6 +31,9 @@ if TYPE_CHECKING:
 logApp = logging.getLogger(__name__)
 
 HOUR = 3600
+# How many days this computer can keep the website away before the app locks, and when it says so.
+KEPT_DAYS = 30
+_SAID = (KEPT_DAYS - 1, 20, 10, 5, 3, 2, 1)
 PERSONAL, BUSINESS = "personal", "business"
 
 
@@ -205,6 +208,11 @@ class Usage:
 
     @property
     def blocked(self) -> bool:
+        """Says if this install starts nothing new: the website blocked it, or this computer blocks the website."""
+        return self.locked or self._refused
+
+    @property
+    def _refused(self) -> bool:
         """Says if the website blocked this install. A license always counts more, and a hacked website counts nothing."""
         return (
             self.options.strVerdict == remote.BLOCKED
@@ -215,10 +223,71 @@ class Usage:
     @property
     def block(self) -> str:
         """The same in words."""
+        if self.locked:
+            return "This computer blocks xkillerclan.com, so the app is not activated any more."
         if self.options.blnForChanges:
             return "The code of this copy was changed, so it is blocked."
         strWhat = "This IP address" if self.options.blnByAddress else "This install"
         return f"Commercial use was detected. {strWhat} is blocked."
+
+    # A computer that keeps the website away
+
+    @property
+    def _kept(self) -> bool:
+        """Says if it matters that the website is kept away. It does only while installs have to activate themselves."""
+        return (
+            bool(self.options.strKeptAway)
+            and self.activation
+            and not self._objEngine.settings.objRemote.blnOffline
+            and not commercial.licensed(self._objEngine)
+        )
+
+    @property
+    def days_left(self) -> int:
+        """How many more days the app goes on without the website."""
+        return max(0, KEPT_DAYS + 1 - self.options.intKeptAway)
+
+    @property
+    def locked(self) -> bool:
+        """Says if this computer kept the website away for too long. Offline mode and a license end that at once."""
+        return self._kept and not self.days_left
+
+    @property
+    def away(self) -> str:
+        """What the owner has to read about it, from the second day on. One bad day can happen to anybody."""
+        if not self._kept or self.options.intKeptAway < 2 or self.locked:
+            return ""
+        intDays = self.days_left
+        return f"This computer blocks xkillerclan.com. Days until the app locks: {intDays}. {self.helps}"
+
+    @property
+    def helps(self) -> str:
+        """What to do so that this computer lets the app reach the website again."""
+        return outside.WHY.get(self.options.strKeptAway, "")
+
+    def keep_count(self, strWhy: str) -> None:
+        """The website did not answer. With a reason it was kept away from this computer, without one it is not known.
+
+        Only days on which it really was kept away are counted, so somebody without the internet loses none.
+        """
+        objOptions, blnWas = self.options, self.blocked
+        varBefore = objOptions.strKeptAway, objOptions.intKeptAway
+        objOptions.strKeptAway = strWhy if strWhy in outside.WHY else ""
+        # A little less than a day, so that a computer that is on every evening does not miss one.
+        if self._kept and abs(time.time() - objOptions.dblKeptAway) > 20 * HOUR:
+            objOptions.intKeptAway, objOptions.dblKeptAway = objOptions.intKeptAway + 1, time.time()
+            if self.away and self.days_left in _SAID:
+                self._objEngine.announce_event(Kind.NOTE, "xkillerclan.com is blocked", self.away, Level.WARNING)
+        if varBefore != (objOptions.strKeptAway, objOptions.intKeptAway):
+            self._objEngine.save_settings()
+        if self.locked and not blnWas:
+            self._objEngine.announce_event(Kind.NOTE, "Locked", self.block, Level.ERROR)
+
+    def reached(self) -> None:
+        """The website answered, so the days begin again the next time."""
+        if self.options.strKeptAway or self.options.intKeptAway:
+            self.options.strKeptAway, self.options.intKeptAway, self.options.dblKeptAway = "", 0, 0.0
+            self._objEngine.save_settings()
 
     def choose(self, strUse: str) -> None:
         """Keeps how the app is used."""
@@ -230,6 +299,8 @@ class Usage:
     @property
     def can_report(self) -> bool:
         """Says if somebody can still report a false alarm. Once it was looked at, the answer stands."""
+        if self.locked:
+            return False
         if self.blocked:
             return BLOCK.strId not in self.options.lstReported
         return bool(self.signs) and not self.judged
@@ -312,6 +383,8 @@ class Usage:
             return ""
         if self.blocked:
             return self.block
+        if self.away:
+            return self.away
         if self.options.dblActivated:
             return "Activated for personal use."
         if self._objEngine.settings.objRemote.blnOffline:
@@ -346,10 +419,11 @@ class Usage:
             logApp.info("The website did not say if this install may go on: %s", excError)
             self._objEngine.objWebsite.strProblem = str(excError)
             return excError.intStatus == 404  # A website that does not know the question yet is asked again tomorrow.
+        self.reached()
         if blnNew := not objOptions.dblActivated and objVerdict.strSaid != remote.BLOCKED:
             objOptions.dblActivated = time.time()
             self._objEngine.announce_event(Kind.NOTE, "Activated", "This install is activated for personal use.", Level.GOOD)
-        blnWas, blnJudged = self.blocked, self.judged
+        blnWas, blnJudged = self._refused, self.judged
         varBefore = blnNew, *self._decided()
         objOptions.strVerdict = "" if objVerdict.strSaid == remote.NONE else objVerdict.strSaid
         objOptions.lstCleared = list(objVerdict.tupCleared)
@@ -363,10 +437,10 @@ class Usage:
         }
         if self.judged and not blnJudged:
             self._objEngine.objReminder.hurry()
-        if not self.blocked and BLOCK.strId in objOptions.lstReported:
+        if not self._refused and BLOCK.strId in objOptions.lstReported:
             objOptions.lstReported.remove(BLOCK.strId)
         if varBefore != (False, *self._decided()):
             self._objEngine.save_settings()
-        if self.blocked and not blnWas:
+        if self._refused and not blnWas:
             self._objEngine.announce_event(Kind.NOTE, "Blocked", self.block, Level.ERROR)
         return True

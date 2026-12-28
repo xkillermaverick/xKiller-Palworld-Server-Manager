@@ -60,6 +60,11 @@ class UseSettings:
     blnPlayersRead: bool = False
     # How many daily reminders were closed one after the other.
     intClosed: int = 0
+    # What on this computer keeps the website away although it works for others, on how many days that was so, and when
+    # the last of them was counted. See core/outside.py.
+    strKeptAway: str = ""
+    intKeptAway: int = 0
+    dblKeptAway: float = 0.0
 
 
 @dataclass(slots=True)

@@ -1,6 +1,6 @@
 # User agreement
 
-Version 1, December 28, 2026
+Version 2, December 28, 2026
 
 This agreement is between you and xKillerMaverick, who makes xKiller Palworld Server Manager ("the app") and runs xkillerclan.com ("the website"). It covers both.
 
@@ -22,7 +22,9 @@ The website can ask every copy of the app to activate itself. That is free and n
 
 The website can block a copy when it is used for a business without a license, when its program code was changed, when a product key is false or was shared, or when it is used to attack or disturb the website or other people. A blocked copy starts nothing new. A server that is running goes on, you can still stop it and back it up, and your files stay yours. You can ask to be unblocked, and a person looks at it.
 
-The website is an extra. It can change, be away or end at any time.
+The website is an extra. It can change, be away or end at any time. While it is away, or while you have no internet or use offline mode, everything that is free goes on, however long that takes.
+
+When the website works for others and only your computer blocks it, the app tells you. After 30 such days it locks like a blocked copy, until it reaches the website again, you turn on offline mode, or you enter a product key. To see the difference, the app asks GitHub if the website works.
 
 ## 4. Changed copies
 

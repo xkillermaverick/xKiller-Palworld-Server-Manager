@@ -1,7 +1,8 @@
-"""Shown in place of everything else when the website's owner blocked this install.
+"""Shown in place of everything else when the website's owner blocked this install, or this computer blocks the website.
 
 A running server goes on, and nothing is deleted. Whoever looks after it can stop it, back it up, enter a product key, or
-ask to be unblocked. A copy with changed code can be put right by getting the original.
+ask to be unblocked. A copy with changed code can be put right by getting the original. When only the way to the website
+is blocked, the page says where, and it ends as soon as the website answers.
 """
 
 from __future__ import annotations
@@ -35,16 +36,26 @@ class Blocked(Page):
         self.pnlChanged.add_row(self.btnRepair, 1)
         self.add(self.pnlChanged)
 
+        self.pnlAway = Card("Let the app reach it")
+        self.lblHelps = label("")
+        self.pnlAway.add(self.lblHelps)
+        self.pnlAway.add(label("It works again with the first answer.", "soft"))
+        self.pnlAway.add_row(button("Check again", self._again, "primary"), 1)
+        self.add(self.pnlAway)
+        self.pnlOffline = Card("Or go on without it", "In offline mode, everything works except the commercial features.")
+        self.pnlOffline.add_row(button("Turn on offline mode", self._offline), 1)
+        self.add(self.pnlOffline)
+
         self.wgtLicense = License(frmWindow)
         self.add(self.wgtLicense)
 
-        pnlWrong = Card("Is this a mistake?", "Say so, and it is looked at by a person.")
+        self.pnlWrong = Card("Is this a mistake?", "Say so, and it is looked at by a person.")
         self.lblSent = label("", "soft")
-        pnlWrong.add(self.lblSent)
+        self.pnlWrong.add(self.lblSent)
         self.btnReport = button("Ask to be unblocked", self._report)
         self.btnAgain = button("Check again", self._again)
-        pnlWrong.add_row(self.btnReport, self.btnAgain, 1)
-        self.add(pnlWrong)
+        self.pnlWrong.add_row(self.btnReport, self.btnAgain, 1)
+        self.add(self.pnlWrong)
 
         pnlServer = Card("Your server", "Nothing was deleted, and a running server goes on.")
         self.btnStop = button("Stop server", lambda: frmWindow.objBridge.attempt(self.objEngine.stop_server))
@@ -63,7 +74,12 @@ class Blocked(Page):
     def refresh(self) -> None:
         """Shows what can be done now."""
         self.wgtLicense.refresh()
-        self.pnlChanged.setVisible(self.objEngine.objUsage.options.blnForChanges)
+        blnAway = self.objEngine.objUsage.locked
+        for pnlOne in (self.pnlAway, self.pnlOffline):
+            pnlOne.setVisible(blnAway)
+        self.pnlWrong.setVisible(not blnAway)
+        self.lblHelps.setText(shown(self.objEngine.objUsage.helps))
+        self.pnlChanged.setVisible(self.objEngine.objUsage.options.blnForChanges and not blnAway)
         self.lblChanged.setText(shown(changed(self.objEngine.objWebsite.objOwn)))
         self.lblChanged.setVisible(bool(self.lblChanged.text()))
         self.btnRepair.setEnabled(not self.frmWindow.blnUpdating)
@@ -102,6 +118,12 @@ class Blocked(Page):
                 self.frmWindow.say("Nothing has changed yet.")
 
         self.frmWindow.objBridge.run(self.objEngine.objWebsite.ask_now, done)
+
+    def _offline(self) -> None:
+        """Goes on without the website. What needs a license stays closed, and the rest is back at once."""
+        self.objEngine.settings.objRemote.blnOffline = True
+        self.objEngine.objWebsite.apply()
+        self.objEngine.save_settings()
 
     def _folder(self) -> None:
         """Opens the folder of the server, with its worlds in it."""

@@ -1,0 +1,41 @@
+# Looks at xkillerclan.com from outside, so that an app knows if the website is away or only blocked on its computer.
+# The answer is one small file, alone on the branch "outside". Each look takes the place of the one before.
+name: outside
+
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  # GitHub turns such a plan off when nothing changes in a repository for 60 days. Turning it on again prevents that.
+  actions: write
+
+concurrency: outside
+
+jobs:
+  look:
+    if: github.repository == 'xkillermaverick/xKiller-Palworld-Server-Manager'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - run: python tools/outside.py "$RUNNER_TEMP/website.json"
+      - name: Put it on its branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan outside
+          git rm -rfq .
+          cp "$RUNNER_TEMP/website.json" .
+          git add website.json
+          git commit -qm "What GitHub saw at $(date -u +%H:%M) [skip ci]"
+          git push -qf origin outside
+      - name: Keep looking
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/outside.yml/enable"

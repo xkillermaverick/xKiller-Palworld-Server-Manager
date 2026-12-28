@@ -330,6 +330,8 @@ class Window(TabKey, QMainWindow):
             self.wgtStanding.btnFirst.setVisible(self.strCurrent != "remote")
         elif self.needs_setup or self._strOnly:
             self.wgtStanding.hide()
+        elif strWords := self.objEngine.objUsage.away:
+            self._stand(strWords, ("Check again", self._reach))
         elif strWords := objLicense.notice:
             self._stand(strWords, tupKey, ("Later", lambda: self._settled(objLicense.read)))
         elif self.objEngine.objWebsite.changed and not self.blnUpdating:
@@ -341,6 +343,17 @@ class Window(TabKey, QMainWindow):
             )
         else:
             self.wgtStanding.hide()
+
+    def _reach(self) -> None:
+        """Asks the website now, because somebody opened the way to it. The words at the top go with its first answer."""
+
+        def done(blnReached: bool) -> None:
+            """Says what came out."""
+            objWebsite = self.objEngine.objWebsite
+            self.say("The website answers again." if blnReached else objWebsite.strProblem, "good" if blnReached else "warn")
+            self._refresh()
+
+        self.objBridge.run(self.objEngine.objWebsite.ask_now, done)
 
     def _remind(self) -> None:
         """Reminds a business of its license, once nothing else is asked and somebody can see it."""

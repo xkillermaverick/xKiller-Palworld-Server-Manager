@@ -1,6 +1,6 @@
 # Privacy
 
-Version 1, December 28, 2026
+Version 2, December 28, 2026
 
 xKillerMaverick makes this app and runs xkillerclan.com. This page says what stays with you, and what leaves your computer.
 
@@ -48,10 +48,11 @@ The page with offers on xkillerclan.com has links that pay a commission. If you 
 
 These are asked directly by your computer, and see your IP address. Most of them only when you turn a part on or press a button.
 
-- **GitHub:** updates of the app and of tools, and the repair.
+- **GitHub:** updates of the app and of tools, the repair, and if xkillerclan.com works when your computer cannot reach it.
 - **python.org and Python's package list, pypi.org:** newer versions of Python and of the packages in the app, and the player for video backgrounds.
 - **Steam:** the server and its updates.
 - **icanhazip.com:** your public address, when you ask the app for it.
+- **Your Dynamic DNS service:** your public address, when you turn that on.
 - **Mod sites:** Nexus Mods, Thunderstore and GitHub, when you look for mods.
 - **VirusTotal:** the fingerprint of a file, and the file itself only if you allow that.
 - **Discord, Telegram, Slack, Pushover, ntfy, email and webhooks:** the alerts and commands you set up.

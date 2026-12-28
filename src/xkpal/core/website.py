@@ -23,7 +23,22 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from .. import services
-from . import account, agreement, commercial, doubt, download, free, greetings, logo, ownfiles, proof, text, webpicture, whom
+from . import (
+    account,
+    agreement,
+    commercial,
+    doubt,
+    download,
+    free,
+    greetings,
+    logo,
+    outside,
+    ownfiles,
+    proof,
+    text,
+    webpicture,
+    whom,
+)
 from .download import DownloadError, fetch_changed
 from .events import Kind, Level
 from .proof import Signed
@@ -290,15 +305,21 @@ class Website:
             )
             if varAnswer is None:
                 self._heard()
+                self._objEngine.objUsage.reached()
                 return True
             objSigned = proof.read(services.SETTINGS, varAnswer)
+            self._objEngine.objUsage.reached()
         except DownloadError as excError:
             logApp.info("The website did not answer: %s", excError)
             self.strProblem = AWAY
+            self._ask_outside(excError)
             return False
         except proof.NotOurs as excError:
             logApp.warning("The switches were not taken over: %s", excError)
             self.strProblem = str(excError)
+            # The website signs for others, so it is something on this computer that answers in its place.
+            if self._ask_outside(excError):
+                return False
             # A website that signed before does not simply stop. Once can be an update of the website.
             self._intFalse += 1
             if self._known_at() and (self._intFalse > 1 or blnDark):
@@ -329,6 +350,27 @@ class Website:
             # Without the mark the file is read again, and the logo tried again.
             self._strMark = ""
             logApp.info("The logo was not changed: %s", excError)
+        return True
+
+    def _ask_outside(self, excError: Exception) -> bool:
+        """Finds out if the website is away for everybody, or kept away from this computer. True for the latter.
+
+        What it says about its switches comes from GitHub then, with the same signature.
+        """
+        if not (strWhy := outside.reason(excError)):
+            return False
+        objSeen = outside.ask()
+        if objSeen is None or objSeen.objSigned is None:
+            self._objEngine.objUsage.keep_count("")
+            return False
+        objSigned = objSeen.objSigned
+        if objSigned.dblAt >= self._known_at() and not self.hacked and not doubt.answer(objSigned.dicSaid):
+            if [objSigned.strText, objSigned.strSignature] != self._objEngine.settings.objRemote.lstSwitches:
+                self._take_switches(objSigned)
+            self._heard()
+            self._take_activation(objSigned.dicSaid.get("activation") is True)
+        self._objEngine.objUsage.keep_count(strWhy)
+        self.strProblem = f"This computer blocks xkillerclan.com. {outside.WHY[strWhy]}"
         return True
 
     @property

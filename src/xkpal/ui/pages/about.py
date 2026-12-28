@@ -292,7 +292,10 @@ class About(Page):
             """Says what came out."""
             self.refresh()
             if not blnReached:
-                self.frmWindow.say(f"{self.objEngine.objWebsite.strProblem} Everything works as before.", "warn")
+                strProblem = self.objEngine.objWebsite.strProblem
+                # When this computer keeps the website away, it does not go on like this for ever.
+                blnKept = bool(self.objEngine.objUsage.helps)
+                self.frmWindow.say(strProblem if blnKept else f"{strProblem} Everything works as before.", "warn")
             elif not self.objEngine.objUsage.blocked:
                 self.frmWindow.say(self.objEngine.objUsage.standing or "Nothing has to be activated now.", "good")
 

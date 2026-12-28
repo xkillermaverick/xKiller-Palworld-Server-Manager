@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from xkpal import services
 from xkpal.core import download as fetching
-from xkpal.core import greetings, remote, vault, website
+from xkpal.core import greetings, outside, remote, vault, website
 from xkpal.core.engine import Engine
 from xkpal.core.events import Event
 from xkpal.core.linked import neighbours
@@ -267,6 +267,7 @@ def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator:
     monkeypatch.setattr(remote, "check_use", _fncCheckUse)
     monkeypatch.setattr(website, "fetch_changed", fetching.fetch_changed)
     monkeypatch.setattr(services, "PICTURES", f"{objMade.strBase}/picture")
+    monkeypatch.setattr(outside, "PLACE", f"{objMade.strBase}/outside")
     monkeypatch.setattr(remote, "_objOpener", urllib.request.build_opener(remote._NoRedirects, objMade.objTrust))
     monkeypatch.setattr(fetching, "_objOpener", urllib.request.build_opener(objMade.objTrust))
     monkeypatch.setattr(fetching, "dicClosed", {})

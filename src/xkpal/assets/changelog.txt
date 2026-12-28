@@ -1,3 +1,8 @@
+Version 3.5.0
+
+New
+- When xkillerclan.com is away, everything free goes on, however long it takes. Only when this computer blocks the website does the app say so and lock after 30 days. A running server is never stopped, and offline mode ends the lock.
+
 Version 3.4.0
 
 New

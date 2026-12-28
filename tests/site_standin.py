@@ -54,6 +54,8 @@ class Site:
         self.dicTickets: dict[str, str] = {}
         self.dicSettings: dict = {"newest": "2.0.0", "logo": None, "free": {}, "activation": True}
         self.bytLogo = b""
+        # What GitHub saw when it looked at the website.
+        self.dicOutside: dict = {}
         # Pictures of messages by their SHA-256, and if the website says when nothing changed.
         self.dicPictures: dict[str, bytes] = {}
         self.blnMarks = False
@@ -71,6 +73,8 @@ class Site:
                 """The switches and the logo, which are asked without a token."""
                 strName = self.path.removeprefix("/api/")
                 objSite.lstReceived.append((strName, {}))
+                if strName == "outside":
+                    return self._send(objSite.dicOutside, strName)
                 if strName.startswith("picture/"):
                     return self._send(objSite.dicPictures.get(strName.partition("/")[2], b""), strName)
                 if strName == "logo":
