@@ -178,6 +178,7 @@ MARIADB = Program(
         strService="mariadb",
     ),
     ("mariadbd", "mysqld"),
+    strRival="MySQL",
     blnVisual=True,
     fncOffered=(
         (lambda: [objOne for strLine, _strEnd in _mariadb_lines() if (objOne := _mariadb(strLine)) is not None])

@@ -229,7 +229,9 @@ class House:
             return
         self._objServer.stop()
         self._strSettings, self._objProgram = strSettings, objProgram
-        self._objServer.start(lstCommand, pthSettings.parent, {**php.surroundings(pthSettings.parent)}, blnAlone=True)
+        # Caddy wants a home of its own for its small files, and would complain without one.
+        dicMore = {**php.surroundings(pthSettings.parent), "HOME": str(pthSettings.parent)}
+        self._objServer.start(lstCommand, pthSettings.parent, dicMore, blnAlone=True)
         self._dblStarted = time.monotonic()
 
     def _wait(self, lstPlaces: list[webserver.Place]) -> None:

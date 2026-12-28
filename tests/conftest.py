@@ -6,6 +6,7 @@ import json
 import socket
 import sys
 import time
+import traceback
 import urllib.request
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -294,6 +295,17 @@ def shop(monkeypatch: pytest.MonkeyPatch) -> Iterator:
     yield objMade
     objMade.objServer.shutdown()
     objMade.objServer.server_close()
+
+
+@pytest.fixture(autouse=True)
+def no_hidden_errors(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """An error while the window paints or answers a click goes to a hook and not to the test. Here it fails the test."""
+    lstCaught: list[str] = []
+    monkeypatch.setattr(
+        sys, "excepthook", lambda *varError: lstCaught.append("".join(traceback.format_exception(*varError)))
+    )
+    yield
+    assert not lstCaught, "\n".join(lstCaught[:3])
 
 
 @pytest.fixture

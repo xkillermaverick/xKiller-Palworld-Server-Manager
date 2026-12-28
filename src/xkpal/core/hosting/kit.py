@@ -122,6 +122,8 @@ class Kit:
             objTask.update(f"Looking for {objProgram.strName}")
             blnSystem = objProgram.objPackage is not None and not WINDOWS
             if blnSystem and objProgram.in_system() is None:
+                if strRival := objProgram.rival():
+                    raise KitError(f"{strRival} is on this computer, and {objProgram.strName} would replace it.")
                 try:
                     objProgram.objPackage.install(objTask)
                 except ProgramError as excError:

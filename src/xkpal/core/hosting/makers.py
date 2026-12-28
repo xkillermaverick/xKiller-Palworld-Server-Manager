@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
 import os
 import platform
@@ -71,6 +72,8 @@ class Program:
     fncOffered: Callable[[], list[Release]] | None = None
     # Runs from where the system's own store put it, so the store's updates count at once.
     blnInPlace: bool = False
+    # Another program that answers to one of these names, and cannot be on the same system.
+    strRival: str = ""
 
     @property
     def strFile(self) -> str:
@@ -79,13 +82,42 @@ class Program:
 
     def in_system(self) -> Path | None:
         """Where the system's own store put it, or nothing."""
+        return next(
+            (pthFound for pthFound in self._found() if not self.strRival or _is_really(pthFound, self.strName)), None
+        )
+
+    def rival(self) -> str:
+        """The name of the other program when that one is here, so this one must not be installed."""
+        return self.strRival if self.strRival and not WINDOWS and self.in_system() is None and self._found() else ""
+
+    def _found(self) -> list[Path]:
+        """Everything on this system that has one of its names."""
         strPlaces = os.pathsep.join(
             (os.environ.get("PATH", ""), "/usr/sbin", "/sbin", "/usr/local/sbin", "/opt/homebrew/bin")
         )
-        for strName in self.tupNames:
-            if strFound := shutil.which(strName, path=strPlaces):
-                return Path(strFound).resolve()
-        return None
+        return [Path(strFound).resolve() for strName in self.tupNames if (strFound := shutil.which(strName, path=strPlaces))]
+
+
+def _is_really(pthProgram: Path, strName: str) -> bool:
+    """Says if a program is the one its name promises. MariaDB can be called mysqld, just like MySQL."""
+    if strName.casefold() in pthProgram.name.casefold():
+        return True
+    try:
+        return strName.casefold() in _said(pthProgram, pthProgram.stat().st_mtime).casefold()
+    except OSError:
+        return False
+
+
+@functools.lru_cache(maxsize=16)
+def _said(pthProgram: Path, _dblChanged: float) -> str:
+    """What a program says about its version. It is only asked again after it changed."""
+    try:
+        objSaid = subprocess.run(
+            [str(pthProgram), "--version"], capture_output=True, text=True, errors="replace", timeout=20, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return objSaid.stdout + objSaid.stderr
 
 
 def _from_github(strRepository: str, dicFiles: dict[str, str], strWhich: str = "latest") -> Release | None:

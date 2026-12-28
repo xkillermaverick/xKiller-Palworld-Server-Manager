@@ -227,6 +227,11 @@ class Websites(BaseRuntime):
             return "WordPress needs PHP and a database."
         if objSite.blnSetup and backends.SYSTEM_PHP in backends.ALL_PHPS and objSite.strPhp != backends.SYSTEM_PHP.strId:
             return "WordPress needs the PHP of your system."
+        if objSite.strDatabase and (strRival := backends.MARIADB.rival()):
+            return (
+                f"{strRival} is on this computer, and {backends.MARIADB.strName} would replace it. "
+                "Turn the database off here, and use yours in the website itself."
+            )
         if self._holds_the_app(Path(objSite.strFolder)):
             return "The app keeps its own files in this folder. Choose another one."
         if objSite.intPort in (

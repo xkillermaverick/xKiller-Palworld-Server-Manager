@@ -21,9 +21,9 @@ from pathlib import Path
 import pytest
 
 from conftest import free_port
-from xkpal.core.hosting import front, letsencrypt, makers, renewal, words
+from xkpal.core.hosting import backends, front, letsencrypt, makers, renewal, words
 from xkpal.core.hosting.door import DIRECT, Door
-from xkpal.core.hosting.kit import Kit
+from xkpal.core.hosting.kit import Kit, KitError
 from xkpal.core.hosting.makers import CADDY
 from xkpal.core.tasks import Task
 
@@ -349,3 +349,25 @@ def test_a_folder_with_a_sign_that_means_something(tmp_path: Path, strBad: str) 
     """Settings are text, so a folder cannot add lines of its own to them."""
     with pytest.raises(front.KitError):
         front._for_nginx(tmp_path / strBad, {NAME: 1234})
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="On Windows the app brings its own MariaDB.")
+def test_mysql_is_never_replaced(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """MySQL answers to a name that MariaDB has too. It is not taken for it, and nothing is installed over it."""
+    pthPlace = tmp_path / "bin"
+    pthPlace.mkdir()
+    pthServer = pthPlace / "mysqld"
+    pthServer.write_text('#!/bin/sh\necho "mysqld  Ver 8.4.7-0ubuntu0.24.04.1 for Linux on x86_64 ((Ubuntu))"\n')
+    pthServer.chmod(0o755)
+    monkeypatch.setattr(makers.shutil, "which", lambda strName, **_dicMore: str(pthServer) if strName == "mysqld" else None)
+    assert backends.MARIADB.in_system() is None
+    assert backends.MARIADB.rival() == "MySQL"
+    with pytest.raises(KitError, match="MySQL is on this computer"):
+        Kit(tmp_path / "kit").install(backends.MARIADB, Task("Trying"))
+    # The same name, but this time it is MariaDB.
+    pthServer.write_text(
+        '#!/bin/sh\necho "mysqld  Ver 11.8.3-MariaDB-0+deb13u1 from Debian for debian-linux-gnu on x86_64"\n'
+    )
+    os.utime(pthServer, (time.time() + 5,) * 2)
+    assert backends.MARIADB.in_system() == pthServer.resolve()
+    assert not backends.MARIADB.rival()

@@ -207,9 +207,97 @@ def check(pthFile: Path) -> list[str]:
     return [f"{strFile}:{intLine}: {strWords}" for intLine, strWords in sorted(objReader.lstFound)]
 
 
+class Names(ast.NodeVisitor):
+    """What one file of the app has to offer to the others, and which modules of the app it knows by which name."""
+
+    def __init__(self, pthFile: Path) -> None:
+        """Reads the file."""
+        self.pthFile = pthFile
+        self.objTree = ast.parse(pthFile.read_text(encoding="utf-8"))
+        self.setOwn: set[str] = {"__name__", "__file__", "__doc__"}
+        self.dicModules: dict[str, Path] = {}
+        self.lstTaken: list[tuple[Path, str, int]] = []  # Names taken out of another file, and the line that does it.
+        self.blnOpen = False  # It makes names while it runs, so nothing can be said about it.
+        self.visit(self.objTree)
+
+    def visit_FunctionDef(self, objFunction: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        """Only its name counts. What is inside stays inside, except for the modules it imports."""
+        self.setOwn.add(objFunction.name)
+        self.blnOpen |= objFunction.name == "__getattr__"
+        for objInside in ast.walk(objFunction):
+            if isinstance(objInside, ast.ImportFrom):
+                self._learn(objInside)
+
+    def visit_AsyncFunctionDef(self, objFunction: ast.AsyncFunctionDef) -> None:
+        """The same for one that waits."""
+        self.visit_FunctionDef(objFunction)
+
+    def visit_ClassDef(self, objClass: ast.ClassDef) -> None:
+        """The same for a class."""
+        self.setOwn.add(objClass.name)
+        for objInside in ast.walk(objClass):
+            if isinstance(objInside, ast.ImportFrom):
+                self._learn(objInside)
+
+    def visit_Name(self, objName: ast.Name) -> None:
+        """A name that gets a value here."""
+        if isinstance(objName.ctx, ast.Store):
+            self.setOwn.add(objName.id)
+
+    def visit_Import(self, objImport: ast.Import) -> None:
+        """A whole module of somebody else."""
+        self.setOwn.update((objAlias.asname or objAlias.name).partition(".")[0] for objAlias in objImport.names)
+
+    def visit_ImportFrom(self, objImport: ast.ImportFrom) -> None:
+        """Names from another module."""
+        self.setOwn.update(objAlias.asname or objAlias.name for objAlias in objImport.names)
+        self._learn(objImport)
+
+    def _learn(self, objImport: ast.ImportFrom) -> None:
+        """Remembers which of the names are modules of this app."""
+        if not objImport.level:
+            return
+        pthFolder = self.pthFile.parents[objImport.level - 1].joinpath(*(objImport.module or "").split("."))
+        for objAlias in objImport.names:
+            for pthWhole in (pthFolder.with_suffix(".py"), pthFolder / "__init__.py"):
+                self.lstTaken.append((pthWhole, objAlias.name, objImport.lineno))
+            for pthFound in (pthFolder / f"{objAlias.name}.py", pthFolder / objAlias.name / "__init__.py"):
+                if pthFound.is_file():
+                    self.dicModules[objAlias.asname or objAlias.name] = pthFound
+
+
+def missing_names() -> list[str]:
+    """Names that one file of the app takes from another one that does not have them.
+
+    Python itself only notices when that line runs, which can be in the hands of the user.
+    """
+    dicFiles = {pthFile: Names(pthFile) for pthFile in (ROOT / "src").rglob("*.py")}
+
+    def has(pthOther: Path, strName: str) -> bool:
+        """If that file has it. A folder has its files as well."""
+        if pthOther not in dicFiles or dicFiles[pthOther].blnOpen or strName in {*dicFiles[pthOther].setOwn, "*"}:
+            return True
+        pthInside = pthOther.parent / strName
+        return pthOther.name == "__init__.py" and (pthInside.is_dir() or pthInside.with_suffix(".py").is_file())
+
+    lstFound = []
+    for pthFile, objFile in dicFiles.items():
+        lstTaken = list(objFile.lstTaken)
+        for objPart in ast.walk(objFile.objTree):
+            if isinstance(objPart, ast.Attribute) and isinstance(objPart.value, ast.Name):
+                pthOther = objFile.dicModules.get(objPart.value.id)
+                lstTaken += [(pthOther, objPart.attr, objPart.lineno)] if pthOther else []
+        lstFound += [
+            f"{pthFile.relative_to(ROOT)}:{intLine}: {pthOther.relative_to(ROOT / 'src')} has nothing called {strName}"
+            for pthOther, strName, intLine in lstTaken
+            if not has(pthOther, strName)
+        ]
+    return sorted(set(lstFound))
+
+
 def main() -> int:
     """Checks everything. The result is 1 when something is wrong, so that automatic checks stop."""
-    lstFound = [strWords for pthFile in files() for strWords in check(pthFile)]
+    lstFound = [strWords for pthFile in files() for strWords in check(pthFile)] + missing_names()
     print("\n".join(lstFound) if lstFound else "Every variable has a prefix and everything is explained.")
     return 1 if lstFound else 0
 

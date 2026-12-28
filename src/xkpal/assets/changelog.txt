@@ -10,6 +10,9 @@ New
 - robots.txt, sitemap.xml, llms.txt, security.txt and a page for wrong addresses, each made with one button.
 - Updates lists PHP, MariaDB and the web servers. When a new version does not start, the app goes back to the one before. Databases are copied before a big step.
 
+Fixed
+- The save editor in the window did not show its Pals and items in version 3.5.0. The one in the control panel was not affected.
+
 Version 3.5.0
 
 New

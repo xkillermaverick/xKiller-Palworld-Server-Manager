@@ -33,6 +33,10 @@ jobs:
       - name: Libraries the window needs on Linux
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -yq xvfb libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-image0 libxcb-render-util0 libxcb-xkb1 libxcb-util1
+      # GitHub's Ubuntu brings MySQL. The app leaves that alone, so MariaDB is only there after somebody makes room for it.
+      - name: MariaDB instead of MySQL
+        if: runner.os == 'Linux'
+        run: sudo apt-get remove -yq "mysql-*" && sudo apt-get install -yq mariadb-server && sudo systemctl disable --now mariadb
       - name: Tests
         env:
           QT_QPA_PLATFORM: offscreen

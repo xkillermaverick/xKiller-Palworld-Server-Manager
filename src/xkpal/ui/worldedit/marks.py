@@ -6,13 +6,45 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen
 
 from ...core.worlds.marks import (
+    ALPHA,
+    AWAKE,
+    FEMALE,
+    ILL,
+    ITEMS,
+    LUCKY,
+    MALE,
+    NEUTRAL,
+    ODD,
+    OTHER_ITEM,
+    RARE,
+    WORK,
     Mark,
+    elements,
+    rarity,
 )
 from .. import theme
 
+# One plain list. Names in a shorter form are taken for unused, and then the imports above are removed.
 __all__ = [
-    *("ALPHA", "AWAKE", "FEMALE", "ILL", "ITEMS", "LUCKY", "MALE", "NEUTRAL", "ODD", "OTHER_ITEM", "RARE", "WORK"),
-    *("Mark", "elements", "glyph", "ground", "orb", "rarity", "star"),
+    "ALPHA",
+    "AWAKE",
+    "FEMALE",
+    "ILL",
+    "ITEMS",
+    "LUCKY",
+    "MALE",
+    "NEUTRAL",
+    "ODD",
+    "OTHER_ITEM",
+    "RARE",
+    "WORK",
+    "Mark",
+    "elements",
+    "glyph",
+    "ground",
+    "orb",
+    "rarity",
+    "star",
 ]
 
 

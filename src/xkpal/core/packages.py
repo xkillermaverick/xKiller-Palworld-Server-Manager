@@ -24,7 +24,8 @@ _LINUX_STORES = {
     # These two keep the system read-only. What they add is there after the next start.
     "rpm-ostree": ("rpm-ostree", "install", "-y", "--idempotent"),
     "transactional-update": ("transactional-update", "--non-interactive", "pkg", "install"),
-    "apt-get": ("apt-get", "install", "-y"),
+    # With "--no-remove" it stops when something else would have to go.
+    "apt-get": ("apt-get", "install", "-y", "--no-remove"),
     "dnf": ("dnf", "install", "-y"),
     "urpmi": ("urpmi", "--auto"),
     "pacman": ("pacman", "-S", "--noconfirm"),

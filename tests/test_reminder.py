@@ -201,8 +201,9 @@ def test_nothing_is_sent_in_offline_mode_or_with_a_license(bench: Bench, site: S
     assert not ask(bench) and len(site.named("use")) == intBefore
     # The report waits until then.
     assert objEngine.settings.objUse.dicReports and not objEngine.objReminder.needed
-    objEngine.settings.objRemote.blnOffline = False
+    # The key comes first. The app works on beside this test, and would ask at once if it was online without one.
     account.use_key(objEngine, maker.key())
+    objEngine.settings.objRemote.blnOffline = False
     until(lambda: not objEngine.objWebsite._dblNext)
     objEngine.objWebsite.tick(time.time())
     time.sleep(0.3)

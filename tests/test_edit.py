@@ -19,6 +19,10 @@ from xkpal.core.worlds.sources import Place
 from xkpal.core.worlds.splice import Splice
 from xkpal.core.worlds.tools import Target
 from xkpal.ui.widgets import Ask
+from xkpal.ui.worldedit import pickers
+from xkpal.ui.worldedit.palsheet import PalSheet
+from xkpal.ui.worldedit.pickers import Pick, PickItem
+from xkpal.ui.worldedit.screen import newborn
 
 WORLDS = Path(__file__).parent / "worlds"
 
@@ -331,3 +335,37 @@ def test_the_editor_in_the_window(filled: Bench, window, monkeypatch: pytest.Mon
     objNow = WorldEdit(objEngine.objEditing.own_world().pthFrom).objNow
     assert objNow.dicBeings[objPal.strId].dicShown["level"] == 33
     assert objNow.dicStores[strBag].dicStacks[20].intCount == 5
+
+
+def test_every_part_of_the_editor_is_painted(filled: Bench, window, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each part is drawn once, and so is every sheet that opens over it."""
+    lstSeen: list[str] = []
+
+    def drawn(wgtSheet: Ask) -> int:
+        """Looks at the sheet and closes it."""
+        wgtSheet.show()
+        lstSeen.append(type(wgtSheet).__name__)
+        assert not wgtSheet.grab().isNull()
+        wgtSheet.close()
+        return 0
+
+    monkeypatch.setattr(Ask, "exec", drawn)
+    window.open("worldtools:edit")
+    objEditor = window.page.wgtTool
+    spin(lambda: objEditor.objSession is not None)
+    for objSomebody in list(objEditor._dicPeople.values()):
+        objEditor.open_somebody(objSomebody.strId)
+        for intPart in range(1 if objSomebody.blnBase else 3):  # A base has nothing but Pals.
+            objEditor.wgtParts.pick(intPart)
+            objEditor._show_part(intPart)
+            assert not window.grab().isNull()
+    lstPals = pals(objEditor.objSession.objEdit)
+    PalSheet(objEditor, lstPals[:1]).ask()
+    PalSheet(objEditor, lstPals[:2]).ask()
+    PalSheet(objEditor, [Being("", False, newborn("Anubis"))], "Add", blnNew=True).ask()
+    Pick(objEditor, "Add a Pal", "Next", pickers.pals(), "Search Pals").ask()
+    Pick(objEditor, "Where to?", "Move", pickers.places(objEditor.objSession.places()), "Search").ask()
+    Pick(objEditor, "Passive skills", "Add", pickers.passives(set()), "Search").ask()
+    Pick(objEditor, "Attacks", "Add", pickers.moves(set()), "Search").ask()
+    PickItem(objEditor).ask_item()
+    assert lstSeen == ["PalSheet"] * 3 + ["Pick"] * 4 + ["PickItem"]
