@@ -7,7 +7,7 @@ on:
       system:
         description: Where to run
         type: choice
-        options: [windows-latest, windows-11-arm, ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+        options: [windows-latest, windows-11-arm, ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-14, macos-15, macos-26, macos-15-intel]
       tests:
         description: "What to run, for example: tests/test_ways.py -k windows"
         default: tests
