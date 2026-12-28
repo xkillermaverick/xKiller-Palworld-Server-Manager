@@ -9,24 +9,27 @@ from collections.abc import Callable
 
 from ..layout import WINDOWS
 from ..tasks import Task
-from . import front, tunnel
+from . import front, tunnel, words
 from .helper import Helper
 from .kit import Kit, KitError
 from .makers import CADDY, CLOUDFLARED, Program
+from .renewal import Renewal
 
 logApp = logging.getLogger(__name__)
 
 QUICK, TUNNEL, DIRECT = "quick", "tunnel", "direct"
-WAYS = ("", QUICK, TUNNEL, DIRECT)
+WAYS = ("", DIRECT, QUICK, TUNNEL)
 # How long to wait before the next try, longer each time. Cloudflare refuses who asks for too many addresses.
 _PAUSES = (5.0, 20.0, 60.0, 300.0)
 _PATIENCE = 60.0  # Seconds until something has to work.
 _PROVED = 600.0  # Seconds a new version has to work before the old one goes.
 
 
-def program_for(strWay: str) -> Program:
-    """The program behind one kind of address."""
-    return CADDY if strWay == DIRECT else CLOUDFLARED
+def program_for(strWay: str, strServer: str = "") -> Program:
+    """The program behind one kind of address. ``strServer`` is the web server the user chose."""
+    if strWay != DIRECT:
+        return CLOUDFLARED
+    return next((objOne for objOne in front.SERVERS if objOne.strId == strServer), CADDY)
 
 
 class Door:
@@ -36,6 +39,7 @@ class Door:
         """``fncChanged`` is called when the address or its state is another one."""
         self.objKit, self._fncChanged = objKit, fncChanged
         self.strWay = ""
+        self.objProgram = CLOUDFLARED
         # The name visitors type, as soon as it is known.
         self.strName = ""
         self.strProblem = ""
@@ -44,6 +48,7 @@ class Door:
         self._intFailed = 0
         self._dblStarted = self._dblAgain = self._dblOpened = 0.0
         self._objHelper = Helper("door", self._heard)
+        self._objRenewal = Renewal(self._new_certificate, self._say)
         self._lckWork = threading.RLock()
         self._blnProving = False
 
@@ -52,14 +57,15 @@ class Door:
         """What visitors type, or nothing while it does not work."""
         return f"https://{self.strName}" if self.blnOpen and self.strName else ""
 
-    def start(self, strWay: str, strName: str, intPort: int) -> None:
+    def start(self, strWay: str, strName: str, intPort: int, strServer: str = "") -> None:
         """Opens the address and leads it to ``intPort`` on this computer."""
         with self._lckWork:
             self.stop()
-            self.strWay, self._intPort = strWay, intPort
+            self.strWay, self._intPort, self.objProgram = strWay, intPort, program_for(strWay, strServer)
             self._intFailed = 0
             self.strName = "" if strWay == QUICK else strName
-            self.objKit.end_leftovers(program_for(strWay))
+            self.objKit.end_leftovers(self.objProgram)
+            self._objRenewal.start()
             self._begin()
 
     def _begin(self) -> None:
@@ -67,24 +73,25 @@ class Door:
         self.blnOpen, self._dblStarted, self._dblAgain = False, time.monotonic(), 0.0
         try:
             if self.strWay == DIRECT:
-                lstWords, dicMore = front.command(self.objKit, self.strName, self._intPort), None
+                lstWords, dicMore = front.command(self.objKit, self.objProgram, self.strName, self._intPort), None
             else:
                 strName = "" if self.strWay == QUICK else self.strName
                 lstWords = tunnel.command(self.objKit, strName, self._intPort)
                 dicMore = tunnel.surroundings(self.objKit.data(CLOUDFLARED))
-            self._objHelper.start(lstWords, self.objKit.data(program_for(self.strWay)), dicMore)
+            self._objHelper.start(lstWords, self.objKit.data(self.objProgram), dicMore)
         except (KitError, OSError) as excError:
             self._fail(str(excError) if isinstance(excError, KitError) else self._refused(excError))
 
     def _refused(self, excError: OSError) -> str:
         """Words for a program that the system does not start."""
-        strWho = program_for(self.strWay).strName
+        strWho = self.objProgram.strName
         strGuess = " A virus scanner may have removed it." if WINDOWS else ""
         return f"{strWho} could not be started: {excError.strerror or excError}.{strGuess}"
 
     def stop(self) -> None:
         """Closes the address."""
         with self._lckWork:
+            self._objRenewal.stop()
             self._objHelper.stop()
             self.strWay, self.strName, self.strProblem, self.blnOpen = "", "", "", False
 
@@ -93,7 +100,7 @@ class Door:
     def _heard(self, strLine: str) -> None:
         """Reads from one line how it is going."""
         if self.strWay == DIRECT:
-            if strProblem := front.problem_in(strLine):
+            if strProblem := words.problem_in(strLine):
                 self._say(strProblem)
             return
         if self.strWay == QUICK and (objFound := tunnel.QUICK.search(strLine)):
@@ -123,8 +130,8 @@ class Door:
         self._dblAgain = time.monotonic() + _PAUSES[min(self._intFailed, len(_PAUSES) - 1)]
         self._intFailed += 1
         # A version that never worked goes, and the one before comes back.
-        if self._intFailed == 2 and (strBefore := self.objKit.back(program_for(self.strWay))):
-            logApp.warning("Back to %s %s", program_for(self.strWay).strName, strBefore)
+        if self._intFailed == 2 and (strBefore := self.objKit.back(self.objProgram)):
+            logApp.warning("Back to %s %s", self.objProgram.strName, strBefore)
             self._dblAgain = time.monotonic()
         self._say(self.strProblem if self.strWay == DIRECT and self.strProblem else strProblem)
 
@@ -143,12 +150,14 @@ class Door:
             if not self._objHelper.running:
                 self._fail(self._why_ended())
                 return
+            if self.objProgram in front.HELPED:
+                self._objRenewal.look(self.objKit.data(self.objProgram), self.strName)
             if self.strWay == DIRECT and not self._blnProving and (not self.blnOpen or dblNow - self._dblOpened > 60):
                 self._blnProving = True
                 threading.Thread(target=self._prove, args=(self.strName,), name="door-proof", daemon=True).start()
             if self.blnOpen:
                 if dblNow - self._dblStarted > _PROVED:
-                    self.objKit.settle(program_for(self.strWay))
+                    self.objKit.settle(self.objProgram)
             elif self.strWay != DIRECT and dblNow - self._dblStarted > _PATIENCE:
                 self._fail("Cloudflare cannot be reached. A firewall may block port 7844.")
 
@@ -166,12 +175,21 @@ class Door:
             self.blnOpen = False
             self._say("The website has no valid certificate any more.")
 
+    def _new_certificate(self) -> None:
+        """Starts the web server again, because it reads its certificate only then."""
+        with self._lckWork:
+            if self.objProgram in front.HELPED and self.strWay == DIRECT:
+                self._objHelper.stop()
+                self.strProblem = ""
+                self._begin()
+
     def _why_ended(self) -> str:
         """Words for a program that ended by itself."""
         strAll = "\n".join(self._objHelper.objLast)
         if self.strWay == DIRECT:
-            lstFound = [strWords for strLine in self._objHelper.objLast if (strWords := front.problem_in(strLine))]
-            return lstFound[-1] if lstFound else "Caddy ended. The app starts it again."
+            lstLines = [*self._objHelper.objLast, *front.last_words(self.objKit, self.objProgram)]
+            lstFound = [strWords for strLine in lstLines if (strWords := words.problem_in(strLine))]
+            return lstFound[-1] if lstFound else f"{self.objProgram.strName} ended. The app starts it again."
         if self.strWay == QUICK and "quick Tunnel" in strAll and not self.strName:
             return "Cloudflare gave no address. The app tries again."
         if "SRV" in strAll or "dial" in strAll or "lookup" in strAll:
@@ -183,12 +201,11 @@ class Door:
     def update(self, objTask: Task) -> str:
         """Gets the newest version of the program behind it, and starts it with that."""
         with self._lckWork:
-            strWay, strName, intPort = self.strWay, self.strName, self._intPort
-        objProgram = program_for(strWay)
+            strWay, strName, intPort, objProgram = self.strWay, self.strName, self._intPort, self.objProgram
         strVersion = self.objKit.install(objProgram, objTask)
         if strWay == DIRECT:
-            front.give_rights(self.objKit, objTask)
+            front.give_rights(self.objKit, objProgram, objTask)
         with self._lckWork:
-            if strWay and self.strWay == strWay:
-                self.start(strWay, "" if strWay == QUICK else strName, intPort)
+            if strWay and self.strWay == strWay and self.objProgram is objProgram:
+                self.start(strWay, "" if strWay == QUICK else strName, intPort, objProgram.strId)
         return strVersion

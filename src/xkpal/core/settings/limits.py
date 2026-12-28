@@ -85,6 +85,7 @@ CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
     (EmailSettings, "strSecurity"): ("starttls", "tls", "none"),
     (SiteSettings, "strReach"): ("here", "home", "everywhere"),
     (SiteSettings, "strDoor"): ("", "quick", "tunnel", "direct"),
+    (SiteSettings, "strWebServer"): ("caddy", "nginx", "apache"),
     (SiteSettings, "strTwoStep"): ("offered", "needed"),
     **{
         (RuleSettings, strName): ("tell", "warn", "kick", "ban")

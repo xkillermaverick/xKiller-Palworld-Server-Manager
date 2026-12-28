@@ -9,10 +9,12 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QWidget
 
 from ..core.hosting import door, front
+from ..core.hosting.makers import CLOUDFLARED
 from ..core.hosting.tunnel import NameTaken
 from ..core.language import shown
 from ..core.tasks import Cancelled, Task
 from .links import go
+from .programs import ask_install, ask_server, needs
 from .widgets import EDGE, Ask, Group, Option, button, label, row, set_role
 
 if TYPE_CHECKING:
@@ -23,9 +25,9 @@ logApp = logging.getLogger(__name__)
 
 WAYS = (
     ("", "None", "Only this network, or a port you forward yourself."),
-    (door.QUICK, "Free address", "Ready in a minute, without an account. It changes each time the app starts."),
-    (door.TUNNEL, "Your domain at Cloudflare", "Nothing to change in your router."),
-    (door.DIRECT, "Your domain, straight to this computer", "Your router has to forward the ports 80 and 443."),
+    (door.DIRECT, "Your domain", "Your router has to forward the ports 80 and 443."),
+    (door.TUNNEL, "Your domain through Cloudflare", "Nothing to change in your router."),
+    (door.QUICK, "Free address from Cloudflare", "No account needed. It changes each time the app starts."),
 )
 # What Cloudflare says about the free one. People should know it before they build on it.
 _FREE = "Cloudflare means it for trying things out, and does not promise that it is always there."
@@ -50,8 +52,9 @@ class WebAddress(Group):
         self.add(self.lblState)
         self.btnPage = button("Open the page", lambda: go(self._strPage), "primary")
         self.btnName = button("Change name", lambda: self._pick(self.objOptions.strDoor, blnAgain=True))
+        self.btnServer = button("Change web server", self._change_server)
         self.btnCancel = button("Cancel", self._cancel)
-        self.lstButtons = [self.btnPage, self.btnName, self.btnCancel]
+        self.lstButtons = [self.btnPage, self.btnName, self.btnServer, self.btnCancel]
         self.wgtButtons = QWidget()
         layButtons = row(*self.lstButtons, 1)
         layButtons.setContentsMargins(EDGE[0], 1, EDGE[2], EDGE[3] + 2)
@@ -74,6 +77,7 @@ class WebAddress(Group):
         self.btnPage.setVisible(blnBusy and bool(self._strPage))
         self.btnCancel.setVisible(blnBusy)
         self.btnName.setVisible(not blnBusy and self.objOptions.strDoor in (door.TUNNEL, door.DIRECT))
+        self.btnServer.setVisible(not blnBusy and self.objOptions.strDoor == door.DIRECT)
         self.wgtButtons.setVisible(any(not btnOne.isHidden() for btnOne in self.lstButtons))
 
     def _words(self) -> tuple[str, str]:
@@ -96,16 +100,34 @@ class WebAddress(Group):
         if objSite is None or self._objTask is not None or (strWay == self.objOptions.strDoor and not blnAgain):
             self.refresh()
             return
-        strName = ""
-        if strWay in (door.TUNNEL, door.DIRECT):
-            strName = self._ask_name(strWay)
-            if not strName:
-                self.refresh()
-                return
-        elif strWay == door.QUICK and not Ask.sure(self.frmWindow, "Use a free address?", _FREE, "Use it"):
+        strName = self._ask_name(strWay) if strWay in (door.TUNNEL, door.DIRECT) else ""
+        strServer: str | None = self.objOptions.strWebServer
+        objKit = objSite.objDoor.objKit
+        tupNew = () if objKit.version(CLOUDFLARED) else (CLOUDFLARED,)
+        # Nothing is installed without a question, and only what was picked needs something.
+        if strWay == door.QUICK:
+            strText = " ".join(shown(strPart) for strPart in (_FREE, needs(tupNew)) if strPart)
+            blnGo = Ask.sure(self.frmWindow, "Use a free address?", strText, "Install" if tupNew else "Use it")
+        elif strWay == door.TUNNEL:
+            blnGo = bool(strName) and ask_install(self.frmWindow, tupNew)
+        elif strWay == door.DIRECT and strName and not blnAgain:
+            strServer = ask_server(self.frmWindow, objKit, strServer or "")
+            blnGo = strServer is not None
+        else:
+            blnGo = bool(strName) or not strWay
+        if blnGo:
+            self._set_up(objSite, strWay, strName, strServer or "")
+        else:
             self.refresh()
+
+    def _change_server(self) -> None:
+        """Lets another web server do the same."""
+        objSite = self._fncSite()
+        if objSite is None or self._objTask is not None:
             return
-        self._set_up(objSite, strWay, strName)
+        strServer = ask_server(self.frmWindow, objSite.objDoor.objKit, self.objOptions.strWebServer)
+        if strServer is not None and strServer != self.objOptions.strWebServer:
+            self._set_up(objSite, door.DIRECT, self.objOptions.strDoorName, strServer)
 
     def _ask_name(self, strWay: str) -> str:
         """Asks for the name until it is one, or until the user backs out."""
@@ -123,7 +145,7 @@ class WebAddress(Group):
             strText, strStart = "That is not a name. It looks like play.example.com.", strTyped
         return ""
 
-    def _set_up(self, objSite: Site, strWay: str, strName: str, *, blnReplace: bool = False) -> None:
+    def _set_up(self, objSite: Site, strWay: str, strName: str, strServer: str = "", *, blnReplace: bool = False) -> None:
         """Gets the program and opens the address, on another thread."""
         objTask = self._objTask = Task("Opening the address")
         lstTaken: list[str] = []
@@ -131,7 +153,7 @@ class WebAddress(Group):
         def work() -> None:
             """The slow part."""
             try:
-                objSite.set_address(strWay, strName, objTask, blnReplace=blnReplace)
+                objSite.set_address(strWay, strName, objTask, strServer=strServer, blnReplace=blnReplace)
             except NameTaken as excError:
                 lstTaken.append(str(excError))
             except Cancelled:
@@ -149,7 +171,7 @@ class WebAddress(Group):
                 "Lead it here",
                 blnDanger=True,
             ):
-                self._set_up(objSite, strWay, strName, blnReplace=True)
+                self._set_up(objSite, strWay, strName, strServer, blnReplace=True)
 
         self.objBridge.run(work, fncEnded=ended)
         self.refresh()

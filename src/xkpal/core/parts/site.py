@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from dataclasses import asdict
 
-from .. import firewall
+from .. import administrator, firewall, runtimes
 from ..download import DownloadError
 from ..engine import Engine
 from ..events import Kind
@@ -13,8 +13,8 @@ from ..features import BaseRuntime
 from ..hosting import front, tunnel
 from ..hosting.door import DIRECT, QUICK, TUNNEL, Door, program_for
 from ..hosting.kit import Kit, KitError
-from ..hosting.makers import ALL, CADDY, Program
-from ..layout import LINUX
+from ..hosting.makers import ALL, Program
+from ..layout import LINUX, WINDOWS
 from ..site.host import Host
 from ..site.server import Server
 from ..tasks import Task
@@ -32,8 +32,21 @@ _DEEP = (
     "lstProxies",
     "strDoor",
     "strDoorName",
+    "strWebServer",
 )
 _TIDY = 3600.0
+
+
+def _old_visual() -> bool:
+    """Says if Windows lacks the newest Visual C++, which programs made with it want."""
+    return WINDOWS and runtimes.version_here() < runtimes.newest()
+
+
+def _needs_somebody(objProgram: Program) -> bool:
+    """Says if installing a program brings up a question, which has to wait until somebody is there."""
+    if objProgram in front.SERVERS and front.needs_rights():
+        return True
+    return objProgram.blnVisual and not administrator.all_rights() and _old_visual()
 
 
 class Site(BaseRuntime):
@@ -68,9 +81,11 @@ class Site(BaseRuntime):
         objOptions = self.objHost.options
         if objOptions.strDoor and self.objServer.intDoorPort:
             self.objHost.strDoorName = objOptions.strDoorName if objOptions.strDoor != QUICK else ""
-            if not self.objDoor.objKit.version(program_for(objOptions.strDoor)):
+            if not self.objDoor.objKit.version(program_for(objOptions.strDoor, objOptions.strWebServer)):
                 self.objEngine.background(self._bring_back, "door-program")
-            self.objDoor.start(objOptions.strDoor, objOptions.strDoorName, self.objServer.intDoorPort)
+            self.objDoor.start(
+                objOptions.strDoor, objOptions.strDoorName, self.objServer.intDoorPort, objOptions.strWebServer
+            )
 
     def _door_changed(self) -> None:
         """The address on the internet opened, closed or is another one."""
@@ -80,41 +95,52 @@ class Site(BaseRuntime):
             self._strTold = self.objDoor.address
             self.objEngine.announce_event(Kind.NOTE, "Your website has a new address", self._strTold)
 
-    def set_address(self, strWay: str, strName: str, objTask: Task, *, blnReplace: bool = False) -> None:
+    def set_address(
+        self, strWay: str, strName: str, objTask: Task, *, strServer: str = "", blnReplace: bool = False
+    ) -> None:
         """Gets what one kind of address needs, and uses it from now on. Without one, visitors need another way in."""
         objOptions, objKit = self.objHost.options, self.objDoor.objKit
-        if strWay and not objKit.version(program_for(strWay)):
-            objKit.install(program_for(strWay), objTask)
+        objProgram = program_for(strWay, strServer or objOptions.strWebServer)
+        if strWay and not objKit.version(objProgram):
+            self.install_program(objProgram, objTask)
         if strWay == TUNNEL:
             tunnel.connect(objKit, strName, objTask, blnReplace=blnReplace)
         elif strWay == DIRECT:
-            front.give_rights(objKit, objTask)
+            front.give_rights(objKit, objProgram, objTask)
             for intPort in front.PORTS if LINUX else ():
                 firewall.allow(intPort, "tcp")
         objTask.check()
         objOptions.strDoor, objOptions.strDoorName = strWay, strName or objOptions.strDoorName
+        if strWay == DIRECT:
+            objOptions.strWebServer = objProgram.strId
         self.objEngine.save_settings()
 
     def _bring_back(self) -> None:
         """Gets the program again when it is gone, for example after the settings moved to another computer."""
         objOptions = self.objHost.options
         try:
-            self.objDoor.objKit.install(program_for(objOptions.strDoor), Task("Opening the address"))
-        except (KitError, DownloadError) as excError:
+            self.install_program(program_for(objOptions.strDoor, objOptions.strWebServer), Task("Opening the address"))
+        except (KitError, DownloadError, runtimes.RuntimeProblem) as excError:
             self.objEngine.report_problem("The address on the internet does not work", str(excError))
+
+    def install_program(self, objProgram: Program, objTask: Task) -> str:
+        """Gets a program, and before that what it needs from Windows."""
+        if objProgram.blnVisual and _old_visual():
+            runtimes.add(runtimes.VISUAL, None, self.objEngine.objPaths.downloads, objTask)
+        return self.objDoor.objKit.install(objProgram, objTask)
 
     def update_program(self, objProgram: Program, objTask: Task) -> str:
         """Gets the newest version of one of the programs. The one in use starts again with it."""
-        if self.objDoor.strWay and program_for(self.objDoor.strWay) is objProgram:
+        if self.objDoor.strWay and self.objDoor.objProgram is objProgram:
             return self.objDoor.update(objTask)
-        return self.objDoor.objKit.install(objProgram, objTask)
+        return self.install_program(objProgram, objTask)
 
     def look_for_programs(self, *, blnInstall: bool) -> None:
         """Looks for newer versions, and gets them when the user wants that and nobody has to type a password."""
         objKit = self.objDoor.objKit
         objKit.look()
         for objProgram in ALL if blnInstall else ():
-            if objKit.newer(objProgram) and not (objProgram is CADDY and front.needs_rights()):
+            if objKit.newer(objProgram) and not _needs_somebody(objProgram):
                 self.update_program(objProgram, Task("Updating"))
 
     def reload(self) -> None:

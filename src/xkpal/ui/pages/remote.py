@@ -14,6 +14,7 @@ from ...core.features import BY_ID
 from ...core.language import shown
 from ...core.settings import StandingSettings
 from ..forms import FeatureForm, Form
+from ..ownsite import TABS as OWN_TABS
 from ..ownsite import OwnSite
 from ..signin import SignInPanel
 from ..widgets import EDGE, Ask, Card, Icon, Page, Pane, Panel, Panes, Section, Tabs, button, label, row, set_role
@@ -78,7 +79,9 @@ class Remote(Page):
 
     def show_detail(self, strName: str) -> None:
         """Opens the tab that has what was searched for."""
-        self.wgtTabs.pick(0 if strName in ("own", BY_ID["site"].strTitle) else 1)
+        self.wgtTabs.pick(0 if strName in ("own", BY_ID["site"].strTitle, *OWN_TABS) else 1)
+        if strName in OWN_TABS:
+            self.pnlOwn.wgtTabs.pick(OWN_TABS.index(strName))
         super().show_detail(strName)
 
     # The website

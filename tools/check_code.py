@@ -92,6 +92,7 @@ GIVEN = {
     "daemon_threads",
     "server_name",
     "server_port",
+    "protocol_version",
     "server_version",
     "sys_version",
     # Python calls these by name.

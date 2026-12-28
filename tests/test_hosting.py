@@ -19,7 +19,7 @@ import pytest
 
 from conftest import Bench, until
 from test_site_server import Open
-from xkpal.core.hosting import front, kit, makers, tunnel
+from xkpal.core.hosting import front, kit, tunnel
 from xkpal.core.hosting.door import DIRECT, QUICK, TUNNEL, Door
 from xkpal.core.hosting.kit import Kit, KitError
 from xkpal.core.hosting.makers import CADDY, CLOUDFLARED, Release
@@ -197,16 +197,6 @@ def test_a_version_that_does_not_work_goes_back(shop, tmp_path: Path, monkeypatc
     assert not objDoor.address
 
 
-def test_what_caddy_says() -> None:
-    """Its words become ones that help."""
-    strLine = '{"level":"error","msg":"could not get certificate from issuer","error":"%s"}'
-    assert "does not lead to this computer" in front.problem_in(strLine % "urn:ietf:params:acme:error:dns - NXDOMAIN")
-    assert "router" in front.problem_in(strLine % "urn:ietf:params:acme:error:connection - Timeout during connect")
-    assert "Another program" in front.problem_in("Error: listen tcp :443: bind: address already in use")
-    assert "does not let" in front.problem_in("Error: listen tcp :80: bind: permission denied")
-    assert front.problem_in('{"level":"info","msg":"serving initial configuration"}') == ""
-
-
 def test_visitors_through_the_address(shop, bench: Bench, tmp_path: Path) -> None:
     """They come from anywhere, although the port is only for this computer, and count under their own address."""
     objOpened = Open(bench, tmp_path)
@@ -285,7 +275,7 @@ class _Hello(BaseHTTPRequestHandler):
 def test_the_real_programs(tmp_path: Path) -> None:
     """Gets both from their makers, and opens a real address that leads to a website on this computer."""
     objKit = Kit(tmp_path / "web")
-    for objProgram in makers.ALL:
+    for objProgram in (CADDY, CLOUDFLARED):
         assert objKit.install(objProgram, task()) == objKit.version(objProgram)
     objSite = HTTPServer(("127.0.0.1", 0), _Hello)
     threading.Thread(target=objSite.serve_forever, daemon=True).start()
@@ -316,7 +306,7 @@ def test_the_settings_of_caddy(shop, tmp_path: Path) -> None:
     pthFile.parent.mkdir(parents=True)
     pthFile.write_bytes(b"")
     objKit._keep(CADDY, {"version": "2.0.0"})
-    front.command(objKit, "play.example.com", 4321)
+    front.command(objKit, CADDY, "play.example.com", 4321)
     strText = (objKit.data(CADDY) / "Caddyfile").read_text()
     assert "admin off" in strText
     assert "play.example.com {" in strText

@@ -62,6 +62,8 @@ ALSO = {
 }
 # Tabs that people look for by other words than those on them.
 PARTS = {
+    "remote:Address": "domain name own website internet https certificate let's encrypt web server caddy nginx apache cloudflare "
+    "tunnel dns port forward 80 443",
     "about:Commercial license": "product key activate activation business customers rent hosting shop",
     "tuneup:This computer": "recommended recommend suggest hardware requirements ram memory cpu players how many people ssd disk "
     "size fit capacity strong weak",

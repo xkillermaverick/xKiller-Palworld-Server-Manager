@@ -1,24 +1,29 @@
-"""Caddy: a domain of the user's own that leads straight to this computer, with a certificate from Let's Encrypt."""
+"""A domain of the user's own that leads straight to this computer, through the web server the user chose."""
 
 from __future__ import annotations
 
 import contextlib
-import json
 import os
 import re
+import shlex
 import shutil
 import socket
 import ssl
 from pathlib import Path
 
 from ..files import write_atomic
-from ..layout import LINUX
+from ..layout import LINUX, WINDOWS
 from ..programs import run_long
 from ..tasks import Task
+from . import letsencrypt
 from .kit import Kit, KitError
-from .makers import CADDY
+from .makers import APACHE, CADDY, NGINX, Program
 
 PORTS = (80, 443)
+# The web servers people can choose from. Caddy needs the least, so it is the first one.
+SERVERS = (CADDY, NGINX, APACHE)
+# The ones whose certificate the app looks after.
+HELPED = (NGINX, APACHE)
 _NAME = re.compile(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}")
 
 
@@ -30,57 +35,183 @@ def clean_name(strName: str) -> str:
     return strPlain if _NAME.fullmatch(strPlain) else ""
 
 
-def command(objKit: Kit, strName: str, intPort: int) -> list[str]:
-    """What to start so that ``strName`` gets a certificate and leads to ``intPort``."""
-    pthData = objKit.data(CADDY)
-    # Quotes keep a folder with a space or a brace in its name in one piece.
-    strStore = str(pthData / "certificates").replace("\\", "/").replace('"', "")
-    strText = f"""# Written by the app at each start. Changes here are lost.
-{{
-	admin off
-	persist_config off
-	skip_install_trust
-	storage file_system "{strStore}"
-	http_port {PORTS[0]}
-	https_port {PORTS[1]}
-	log default {{
-		output stderr
-		format json
-	}}
+def command(objKit: Kit, objProgram: Program, strName: str, intPort: int) -> list[str]:
+    """What to start so that ``strName`` leads to ``intPort``, with a certificate."""
+    pthData = objKit.data(objProgram)
+    pthProgram = objKit.file(objProgram)
+    if objProgram is CADDY:
+        pthSettings = pthData / "Caddyfile"
+        write_atomic(pthSettings, _for_caddy(pthData, strName, intPort).encode())
+        return [str(pthProgram), "run", "--config", str(pthSettings), "--adapter", "caddyfile"]
+    # These two do not get certificates by themselves, and do not start without one.
+    letsencrypt.stand_in(pthData / "certificates", strName)
+    (pthData / "proof").mkdir(exist_ok=True)
+    (pthData / "temp").mkdir(exist_ok=True)
+    pthSettings = pthData / f"{objProgram.strId}.conf"
+    if objProgram is NGINX:
+        write_atomic(pthSettings, _for_nginx(pthData, strName, intPort).encode())
+        # What goes wrong before it has read its settings goes to the same place as the rest.
+        return [str(pthProgram), "-p", str(pthData), "-c", str(pthSettings), "-e", "stderr"]
+    (pthData / "mime.types").touch()
+    write_atomic(pthSettings, _for_apache(pthData, pthProgram, strName, intPort).encode())
+    lstStay = [] if WINDOWS else ["-D", "FOREGROUND"]
+    return [str(pthProgram), "-f", str(pthSettings), *lstStay]
+
+
+def _quoted(pthOne: Path) -> str:
+    """A place as it is written in settings. Quotes keep one with a space in its name in one piece."""
+    strPlace = str(pthOne).replace("\\", "/")
+    if re.search(r'["$\r\n{}]', strPlace):
+        raise KitError("The app's folder has a sign in its name that web servers do not understand.")
+    return f'"{strPlace}"'
+
+
+_FIRST = "# Written by the app at each start. Changes here are lost.\n"
+
+
+def _for_caddy(pthData: Path, strName: str, intPort: int) -> str:
+    """The settings of Caddy."""
+    return f"""{_FIRST}{{
+\tadmin off
+\tpersist_config off
+\tskip_install_trust
+\tstorage file_system {_quoted(pthData / "certificates")}
+\thttp_port {PORTS[0]}
+\thttps_port {PORTS[1]}
+\tlog default {{
+\t\toutput stderr
+\t\tformat json
+\t}}
 }}
 
 {strName} {{
-	reverse_proxy 127.0.0.1:{intPort}
+\treverse_proxy 127.0.0.1:{intPort}
 }}
 """
-    write_atomic(pthData / "Caddyfile", strText.encode())
-    return [
-        str(objKit.file(CADDY)), "run", "--config", str(pthData / "Caddyfile"), "--adapter", "caddyfile",
-    ]  # fmt: skip
 
 
-def problem_in(strLine: str) -> str:
-    """What is wrong, from one line that Caddy wrote, or nothing."""
+def _for_nginx(pthData: Path, strName: str, intPort: int) -> str:
+    """The settings of nginx. A name nobody chose gets no answer."""
+    pthChain, pthKey = letsencrypt.files(pthData / "certificates", strName)
+    strTemps = "\n".join(
+        f"    {strKind}_temp_path {_quoted(pthData / 'temp' / strKind)};"
+        for strKind in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi")
+    )
+    return f"""{_FIRST}daemon off;
+worker_processes 1;
+pid {_quoted(pthData / "nginx.pid")};
+error_log stderr warn;
+events {{ worker_connections 1024; }}
+http {{
+    access_log off;
+    server_tokens off;
+    client_max_body_size 0;
+{strTemps}
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:door:2m;
+    server {{
+        listen {PORTS[0]} default_server;
+        location /{letsencrypt.PROOF}/ {{ root {_quoted(pthData / "proof")}; default_type text/plain; }}
+        location / {{ return 301 https://{strName}$request_uri; }}
+    }}
+    server {{
+        listen {PORTS[1]} ssl default_server;
+        ssl_reject_handshake on;
+    }}
+    server {{
+        listen {PORTS[1]} ssl;
+        server_name {strName};
+        ssl_certificate {_quoted(pthChain)};
+        ssl_certificate_key {_quoted(pthKey)};
+        location / {{
+            proxy_pass http://127.0.0.1:{intPort};
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_read_timeout 1h;
+        }}
+    }}
+}}
+"""
+
+
+# What Apache needs for this, in the order it wants. Some systems have a part of it built in already.
+_PARTS = (
+    "mpm_event", "unixd", "authn_core", "authz_core", "mime", "log_config", "alias", "headers", "socache_shmcb", "ssl",
+    "proxy", "proxy_http",
+)  # fmt: skip
+_PART_PLACES = (
+    "/usr/lib/apache2/modules", "/usr/lib64/httpd/modules", "/etc/httpd/modules", "/usr/lib/httpd/modules",
+    "/usr/lib64/apache2", "/usr/lib/apache2", "/opt/homebrew/lib/httpd/modules", "/usr/local/lib/httpd/modules",
+)  # fmt: skip
+
+
+def _for_apache(pthData: Path, pthProgram: Path, strName: str, intPort: int) -> str:
+    """The settings of Apache, with only the parts it needs."""
+    pthChain, pthKey = letsencrypt.files(pthData / "certificates", strName)
+    pthParts = pthProgram.parents[1] / "modules"
+    if not WINDOWS:
+        pthParts = next((Path(strOne) for strOne in _PART_PLACES if Path(strOne, "mod_ssl.so").is_file()), pthParts)
+    strParts = "\n".join(
+        f"LoadModule {strPart}_module {_quoted(pthParts / f'mod_{strPart}.so')}"
+        for strPart in _PARTS
+        if (pthParts / f"mod_{strPart}.so").is_file()
+    )
+    # Two lines for the errors: the ones before the settings are read, and the ones after.
+    strErrors = _quoted(pthData / "errors.log")
+    return rf"""{_FIRST}ServerRoot {_quoted(pthProgram.parents[1] if WINDOWS else pthData)}
+{strParts}
+DefaultRuntimeDir {_quoted(pthData / "temp")}
+PidFile {_quoted(pthData / "apache.pid")}
+TypesConfig {_quoted(pthData / "mime.types")}
+ServerName {strName}
+ServerTokens Prod
+ServerSignature Off
+TraceEnable Off
+Timeout 60
+LogLevel warn
+ErrorLog {strErrors if WINDOWS else '"/dev/stderr"'}
+Listen {PORTS[0]}
+Listen {PORTS[1]}
+SSLProtocol -all +TLSv1.2 +TLSv1.3
+SSLSessionCache "shmcb:{str(pthData / "temp" / "sessions").replace(chr(92), "/")}(512000)"
+<Directory />
+    AllowOverride None
+    Require all denied
+</Directory>
+<Directory {_quoted(pthData / "proof")}>
+    Require all granted
+</Directory>
+<VirtualHost *:{PORTS[0]}>
+    Alias /{letsencrypt.PROOF}/ {_quoted(pthData / "proof" / letsencrypt.PROOF)[:-1]}/"
+    RedirectMatch 301 "^/(?!\.well-known/acme-challenge/)(.*)$" "https://{strName}/$1"
+</VirtualHost>
+<VirtualHost *:{PORTS[1]}>
+    SSLEngine on
+    SSLCertificateFile {_quoted(pthChain)}
+    SSLCertificateKeyFile {_quoted(pthKey)}
+    ProxyPreserveHost On
+    ProxyRequests Off
+    ProxyTimeout 3600
+    RequestHeader unset X-Forwarded-For
+    RequestHeader set X-Forwarded-Proto https
+    ProxyPass / http://127.0.0.1:{intPort}/ flushpackets=on
+    ProxyPassReverse / http://127.0.0.1:{intPort}/
+</VirtualHost>
+"""
+
+
+def last_words(objKit: Kit, objProgram: Program) -> list[str]:
+    """What a web server wrote down before it ended. Apache on Windows has no other way to say it."""
     try:
-        dicLine = json.loads(strLine)
-    except ValueError:
-        # Mistakes before the start are plain text.
-        strLow = strLine.lower()
-        if "permission denied" in strLow or "forbidden by its access permissions" in strLow:
-            return "This system does not let programs use the ports 80 and 443."
-        if "address already in use" in strLow or "only one usage of each socket" in strLow:
-            return "Another program uses port 80 or 443, such as IIS, Apache or Skype."
-        return ""
-    if not isinstance(dicLine, dict) or dicLine.get("msg") != "could not get certificate from issuer":
-        return ""
-    strWhy = str(dicLine.get("error") or "")
-    if re.search(r"NXDOMAIN|no valid A records|:dns\b", strWhy):
-        return "The name does not lead to this computer yet. After a change at your domain it can take an hour."
-    if re.search(r":connection\b|Timeout|refused|:tls\b|:unauthorized\b", strWhy):
-        return "Let's Encrypt could not reach this computer. Forward the ports 80 and 443 to it in your router."
-    if "rateLimited" in strWhy:
-        return "Let's Encrypt gave too many certificates for this name lately. Wait a day."
-    return "Let's Encrypt did not give a certificate for this name."
+        bytAll = (objKit.data(objProgram) / "errors.log").read_bytes()
+    except OSError:
+        return []
+    return bytAll[-8192:].decode("utf-8", "replace").splitlines()[-10:]
 
 
 def proved(strName: str, intPort: int = PORTS[1]) -> bool:
@@ -105,11 +236,11 @@ def needs_rights() -> bool:
         return True
 
 
-def give_rights(objKit: Kit, objTask: Task) -> None:
-    """Lets Caddy, and nothing else, use the two ports. Linux asks for the password."""
+def give_rights(objKit: Kit, objProgram: Program, objTask: Task) -> None:
+    """Lets this web server, and nothing else, use the two ports. Linux asks for the password."""
     if not needs_rights():
         return
-    pthProgram = objKit.file(CADDY)
+    pthProgram = objKit.file(objProgram)
     strTool = shutil.which("setcap", path=f"{os.environ.get('PATH', '')}:/usr/sbin:/sbin") or "/usr/sbin/setcap"
     strGet = shutil.which("getcap", path=f"{os.environ.get('PATH', '')}:/usr/sbin:/sbin")
     if strGet and "cap_net_bind_service" in run_long([strGet, str(pthProgram)], objTask, dblLimit=15)[1]:
@@ -120,4 +251,6 @@ def give_rights(objKit: Kit, objTask: Task) -> None:
         objTask.update("Asking for the ports 80 and 443")
         if not run_long([strAsk, *lstWords], objTask, dblLimit=300)[0]:
             return
-    raise KitError(f"Caddy may not use the ports 80 and 443 yet. Open a terminal and run: sudo {' '.join(lstWords)}")
+    raise KitError(
+        f"{objProgram.strName} may not use the ports 80 and 443 yet. Open a terminal and run: sudo {shlex.join(lstWords)}"
+    )

@@ -194,11 +194,12 @@ def test_an_address_on_the_internet(page, bench: Bench, window, monkeypatch: pyt
     from xkpal.ui.webaddress import WebAddress
     from xkpal.ui.widgets import Ask
 
-    lstAsked, lstSet = [], []
+    lstAsked, lstSet, lstServers, lstAnswers = [], [], [], [True, False]
     lstTyped = ["not a name", "Play.Example.com"]
 
-    def set_address(strWay: str, strName: str, _objTask, *, blnReplace: bool = False) -> None:
+    def set_address(strWay: str, strName: str, _objTask, *, strServer: str = "", blnReplace: bool = False) -> None:
         """Stands in for the programs."""
+        lstServers.append(strServer)
         lstSet.append((strWay, strName, blnReplace))
         if strWay == "tunnel" and not blnReplace:
             raise NameTaken("play.example.com leads somewhere else.")
@@ -206,7 +207,14 @@ def test_an_address_on_the_internet(page, bench: Bench, window, monkeypatch: pyt
 
     monkeypatch.setattr(page.objSite, "set_address", set_address)
     monkeypatch.setattr(Ask, "words", lambda *_varAll, **_dicMore: lstTyped.pop(0) if lstTyped else None)
-    monkeypatch.setattr(Ask, "sure", lambda _wgtParent, strTitle, *_varMore, **_dicMore: lstAsked.append(strTitle) or True)
+    monkeypatch.setattr(
+        Ask,
+        "sure",
+        lambda _wgtParent, strTitle, *varMore, **_dicMore: (
+            lstAsked.append((strTitle, varMore[-1])),
+            lstAnswers.pop(0) if lstAnswers else True,
+        )[1],
+    )
     pnlAddress = page.pnlAddress
     assert isinstance(pnlAddress, WebAddress)
     assert pnlAddress.dicWays[""].chkMark.isChecked()
@@ -214,7 +222,7 @@ def test_an_address_on_the_internet(page, bench: Bench, window, monkeypatch: pyt
 
     pnlAddress.dicWays["quick"].chkMark.click()
     spin(lambda: pnlAddress._objTask is None and lstSet)
-    assert lstAsked == ["Use a free address?"]
+    assert lstAsked == [("Use a free address?", "Install")]
     assert lstSet == [("quick", "", False)]
     assert "Opening the address" in words(pnlAddress)
     monkeypatch.setattr(type(page.objSite.objDoor), "address", property(lambda _objDoor: "https://a-b.trycloudflare.com"))
@@ -222,16 +230,65 @@ def test_an_address_on_the_internet(page, bench: Bench, window, monkeypatch: pyt
     assert "Opening the address" not in words(pnlAddress) or pnlAddress.lblState.isHidden()
     assert page._address() == "https://a-b.trycloudflare.com"
 
+    # A no to the program leaves everything as it was, and nothing was installed.
+    lstTyped.insert(0, "play.example.com")
+    pnlAddress.dicWays["tunnel"].chkMark.click()
+    assert lstAsked[-1] == ("Install Cloudflare Tunnel?", "Install")
+    assert len(lstSet) == 1
+    assert pnlAddress.dicWays["quick"].chkMark.isChecked()
+
     pnlAddress.dicWays["tunnel"].chkMark.click()
     spin(lambda: len(lstSet) == 3 and pnlAddress._objTask is None)
     assert lstSet[1:] == [("tunnel", "play.example.com", False), ("tunnel", "play.example.com", True)]
-    assert lstAsked[-1] == "Lead the name here?"
+    assert lstAsked[-1][0] == "Lead the name here?"
     assert not pnlAddress.btnName.isHidden()
 
     # Backing out of the question for the name leaves everything as it was.
     pnlAddress.dicWays["direct"].chkMark.click()
     assert len(lstSet) == 3
     assert pnlAddress.dicWays["tunnel"].chkMark.isChecked()
+
+    # A domain that leads straight here asks which web server to use, and that can be changed later.
+    lstPicked = [None, "apache", "nginx"]
+    monkeypatch.setattr("xkpal.ui.webaddress.ask_server", lambda *_varAll: lstPicked.pop(0))
+    for intTimes in (3, 4):
+        lstTyped[:] = ["play.example.com"]
+        pnlAddress.dicWays["direct"].chkMark.click()
+        spin(lambda intTimes=intTimes: len(lstSet) == intTimes and pnlAddress._objTask is None)
+    assert (lstSet[-1], lstServers[-1]) == (("direct", "play.example.com", False), "apache")
+    assert not pnlAddress.btnServer.isHidden()
+    pnlAddress.btnServer.click()
+    spin(lambda: len(lstSet) == 5 and pnlAddress._objTask is None)
+    assert (lstSet.pop(), lstServers[-1]) == (("direct", "play.example.com", False), "nginx")
     pnlAddress.dicWays[""].chkMark.click()
-    spin(lambda: len(lstSet) == 4 and pnlAddress._objTask is None)
+    spin(lambda: len(lstSet) == 5 and pnlAddress._objTask is None)
     assert page.objOptions.strDoor == ""
+
+
+def test_which_web_server(page, window, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The one in use is marked, the button says if something gets installed, and backing out gives nothing."""
+    from PySide6.QtWidgets import QDialog
+
+    from xkpal.core.hosting import letsencrypt
+    from xkpal.ui import programs
+    from xkpal.ui.widgets import Ask, Option
+
+    dicHave, lstSeen, lstAnswers = {"caddy": "2.10.0"}, [], [True, True, False]
+    objKit = type("Kit", (), {"version": lambda _objSelf, objProgram: dicHave.get(objProgram.strId, "")})()
+
+    def answer(frmAsk: Ask) -> QDialog.DialogCode:
+        """Looks at the question, and picks the last web server that can be picked."""
+        lstRows = frmAsk.findChildren(Option)
+        lstSeen.append([wgtRow.chkMark.isChecked() for wgtRow in lstRows])
+        lstSeen.append(frmAsk.btnGo.text())
+        [wgtRow for wgtRow in lstRows if wgtRow.isEnabled()][-1].chkMark.click()
+        lstSeen.append(frmAsk.btnGo.text())
+        return QDialog.DialogCode.Accepted if lstAnswers.pop(0) else QDialog.DialogCode.Rejected
+
+    monkeypatch.setattr(Ask, "exec", answer)
+    assert programs.ask_server(window, objKit, "caddy") == "apache"
+    assert lstSeen == [[True, False, False], "Use it", "Install"]
+    # The other two need a certificate that this app gets for them, which an old Mac cannot do.
+    monkeypatch.setattr(letsencrypt, "possible", lambda: False)
+    assert programs.ask_server(window, objKit, "caddy") == "caddy"
+    assert programs.ask_server(window, objKit, "nonsense") is None

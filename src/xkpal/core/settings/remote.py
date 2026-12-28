@@ -80,6 +80,8 @@ class SiteSettings:
     # your own through Cloudflare ("tunnel"), or a name of your own that leads straight here ("direct").
     strDoor: str = ""
     strDoorName: str = ""
+    # The web server for a name that leads straight here.
+    strWebServer: str = "caddy"
     # What it looks like. Empty means the same as the app.
     strTitle: str = ""
     strWelcome: str = ""

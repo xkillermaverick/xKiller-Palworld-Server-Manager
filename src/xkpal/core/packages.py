@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import platform
 import re
+import shlex
 import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -78,9 +79,11 @@ class Package:
     strPage: str
     strLinux: str = ""
     # Stores that call it something else, or need more than one package.
-    dicLinux: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    dicLinux: Mapping[str, tuple[str, ...]] = field(default_factory=dict, hash=False)
     strMac: str = ""
     strWindows: str = ""
+    # Debian and its relatives start what they install at once. This one is turned off again, because the app starts it.
+    strService: str = ""
 
     def command(self) -> tuple[str, ...]:
         """The command that installs it here, or nothing when there is none this app knows."""
@@ -98,7 +101,13 @@ class Package:
             return (strBrew, "install", *self.strMac.split())
         strStore = store()
         tupNames = self.dicLinux.get(_SAME_NAMES.get(strStore, strStore), (self.strLinux,) if self.strLinux else ())
-        return (*_LINUX_STORES[strStore], *tupNames) if strStore and tupNames else ()
+        if not strStore or not tupNames:
+            return ()
+        tupCommand = (*_LINUX_STORES[strStore], *tupNames)
+        if strStore != "apt-get" or not self.strService:
+            return tupCommand
+        strOff = f"systemctl disable --now {self.strService}"
+        return ("sh", "-c", f"{' '.join(tupCommand)} && {{ {strOff} || true; }}")
 
     def allowed_command(self) -> tuple[tuple[str, ...], str]:
         """The command with a window that asks for the password, or what to type when there is no such window."""
@@ -108,7 +117,7 @@ class Package:
         if LINUX and os.geteuid():
             strHelper = shutil.which("pkexec")
             if strHelper is None or not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
-                return (), f"Open a terminal and run: sudo {' '.join(tupCommand)}"
+                return (), f"Open a terminal and run: sudo {shlex.join(tupCommand)}"
             return (strHelper, *tupCommand), ""
         return tupCommand, ""
 

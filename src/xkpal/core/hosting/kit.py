@@ -92,6 +92,12 @@ class Kit:
         """Gets the newest version, tries it, and uses it from now on. Returns its number."""
         with self._lckWork:
             objTask.update(f"Looking for {objProgram.strName}")
+            blnSystem = objProgram.objPackage is not None and not WINDOWS
+            if blnSystem and objProgram.in_system() is None:
+                try:
+                    objProgram.objPackage.install(objTask)
+                except ProgramError as excError:
+                    raise KitError(str(excError)) from excError
             objRelease = latest(objProgram)
             self.dicNewest[objProgram.strId] = objRelease.strVersion
             strHave = self.version(objProgram)
@@ -100,18 +106,25 @@ class Kit:
             pthTarget = self._file(objProgram, objRelease.strVersion).parent
             pthPacked = self.pthFolder / objProgram.strId / f"{objRelease.strVersion}.part"
             try:
-                download(
-                    objRelease.strUrl,
-                    pthPacked,
-                    objTask,
-                    strSha256=objRelease.strSha256,
-                    intSize=objRelease.intSize,
-                    intLimit=_LARGEST,
-                    strName=objProgram.strName,
-                )
+                if not blnSystem:
+                    download(
+                        objRelease.strUrl,
+                        pthPacked,
+                        objTask,
+                        strSha256=objRelease.strSha256,
+                        intSize=objRelease.intSize,
+                        intLimit=_LARGEST,
+                        dicHeaders=objRelease.dicHeaders,
+                        strName=objProgram.strName,
+                    )
                 objTask.update(f"Trying {objProgram.strName}")
                 remove_tree(pthTarget)
-                _lay_out(pthPacked, objRelease.strUrl, pthTarget, objProgram)
+                if blnSystem:
+                    # A copy, so that the right to use the ports 80 and 443 is only for this one.
+                    pthTarget.mkdir(parents=True)
+                    shutil.copy(objProgram.in_system(), pthTarget / objProgram.strFile)
+                else:
+                    _lay_out(pthPacked, objRelease.strUrl, pthTarget, objProgram)
                 self._try(objProgram, objRelease.strVersion, objTask)
             except BaseException:
                 with contextlib.suppress(OSError):
