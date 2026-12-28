@@ -34,10 +34,18 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-15-intel]
         python: ["3.13", "3.15"]
+        # The tests with a server run on Linux and take the longest, so three machines share them there.
+        part: ["1/1", "1/3", "2/3", "3/3"]
         # GitHub has few Macs to lend, so one of them does everything.
         exclude:
-          - os: macos-15-intel
-            python: "3.13"
+          - {os: macos-15-intel, python: "3.13"}
+          - {os: ubuntu-latest, part: "1/1"}
+          - {os: windows-latest, part: "1/3"}
+          - {os: windows-latest, part: "2/3"}
+          - {os: windows-latest, part: "3/3"}
+          - {os: macos-15-intel, part: "1/3"}
+          - {os: macos-15-intel, part: "2/3"}
+          - {os: macos-15-intel, part: "3/3"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     steps:
@@ -56,7 +64,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0
       - name: Tests
-        run: python -m pytest
+        run: python -m pytest --part ${{ matrix.part }}
       - name: Open every page
         if: runner.os != 'Linux'
         run: python -m xkpal --self-test selftest

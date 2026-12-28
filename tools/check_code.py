@@ -102,6 +102,9 @@ GIVEN = {
     # The prepared parts of the tests. pytest hands them over by name.
     "bench",
     "monkeypatch",
+    "parser",
+    "config",
+    "items",
     "site",
     # pytest reads this name to know which tests to leave out.
     "pytestmark",

@@ -284,6 +284,7 @@ def test_what_web_servers_say() -> None:
 
 def test_no_certificate_waits_longer_each_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Let's Encrypt counts the tries that fail, so the app does not try all the time."""
+    pytest.importorskip("cryptography")
     lstTries: list[str] = []
 
     def refuse(_pthFolder: Path, strName: str, *_tupMore: object, **_dicMore: object) -> None:
@@ -307,6 +308,7 @@ def test_no_certificate_waits_longer_each_time(tmp_path: Path, monkeypatch: pyte
 
 def test_one_that_no_browser_trusts_is_replaced(tmp_path: Path) -> None:
     """A web server starts with a stand-in, which counts as missing and is only for the owner to read."""
+    pytest.importorskip("cryptography")
     letsencrypt.stand_in(tmp_path, NAME)
     pthChain, pthKey = letsencrypt.files(tmp_path, NAME)
     bytFirst = pthChain.read_bytes()

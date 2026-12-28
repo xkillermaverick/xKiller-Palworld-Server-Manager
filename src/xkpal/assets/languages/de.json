@@ -5159,7 +5159,5 @@
 "Forest": "Wald",
 "High contrast": "Hoher Kontrast",
 "Midnight": "Mitternacht",
-"Paper": "Papier",
-" A virus scanner may have removed it.": " Vielleicht hat ein Virenscanner es entfernt.",
-"{who} could not be started: {strerror}.{guess}": "{who} konnte nicht gestartet werden: {strerror}.{guess}"
+"Paper": "Papier"
 }

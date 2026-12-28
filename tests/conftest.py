@@ -31,6 +31,19 @@ MAVERICK = {"name": "Maverick", "userId": "steam_1", "level": 22, "ping": 31.0, 
 }
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """Several computers can share the work: "--part 2/3" does every third test, starting with the second."""
+    parser.addoption("--part", default="1/1", help="which share of the tests to run, for example 2/3")
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Leaves the tests of the other computers out."""
+    intPart, intAll = (int(strNumber) for strNumber in config.getoption("--part").split("/"))
+    lstOthers = [objTest for intAt, objTest in enumerate(items) if intAt % intAll != intPart - 1]
+    items[:] = items[intPart - 1 :: intAll]
+    config.hook.pytest_deselected(items=lstOthers)
+
+
 def until(fncCheck: Callable[[], object], dblSeconds: float = 25) -> None:
     """Waits until something is true, and fails when that takes too long."""
     dblEnd = time.monotonic() + dblSeconds
