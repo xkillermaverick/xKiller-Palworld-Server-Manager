@@ -31,6 +31,9 @@ Safer
 - When xkillerclan.com looks hacked, the app stays away from it for 48 hours and then looks again. It checks every message, picture and update for that. Nothing in a message can be clicked, opened or run.
 - A copy with changed program code can be blocked while activation is on. Repairing it ends the block, and you can ask to be unblocked.
 
+Fixed
+- Started from PowerShell 7, the app could not check who signed a program, so it refused to install Microsoft Visual C++ and newer versions of itself.
+
 Version 3.1.0
 
 New

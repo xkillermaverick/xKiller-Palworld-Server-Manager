@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from conftest import Bench, until
+from xkpal.core import agreement
 from xkpal.core.engine import Engine
 from xkpal.core.files import read_json
 from xkpal.core.paths import AppPaths
@@ -266,6 +267,7 @@ def test_a_server_that_was_off_stays_off(bench: Bench, start_alone: Callable[[],
 
 def test_no_window_means_no_qt(tmp_path: Path) -> None:
     """A computer without a screen may not even be able to load the parts for windows."""
+    agreement.accept(AppPaths(tmp_path))
     strCode = (
         "import sys, threading; sys.modules['PySide6'] = None;"
         "from xkpal.core.service import runner;"

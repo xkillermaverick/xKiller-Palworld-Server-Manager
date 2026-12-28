@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import os
 import re
 import subprocess
 from pathlib import Path
 
-from .layout import WINDOWS, of_windows
+from .layout import WINDOWS, for_powershell, of_windows
 
 # The path is handed over beside the command, so nothing in it can become part of the command.
 _SCRIPT = (
@@ -27,7 +26,7 @@ def signer(pthProgram: Path) -> str:
             stdin=subprocess.DEVNULL,
             capture_output=True,
             timeout=60,
-            env={**os.environ, "XKPAL_FILE": str(pthProgram)},
+            env=for_powershell(XKPAL_FILE=str(pthProgram)),
             creationflags=subprocess.CREATE_NO_WINDOW,
             check=False,
         )

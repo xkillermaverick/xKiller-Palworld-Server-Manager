@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -25,6 +26,17 @@ def of_windows(strName: str) -> str:
     objFolder = ctypes.create_unicode_buffer(260)
     ctypes.windll.kernel32.GetSystemDirectoryW(objFolder, len(objFolder))
     return f"{objFolder.value}\\{strName}"
+
+
+def for_powershell(**dicMore: str) -> dict[str, str]:
+    """The surroundings for the PowerShell of Windows, with what is handed over to it.
+
+    PowerShell 7 tells everything it starts where its own modules are. The older one would load those and fail.
+    """
+    return {
+        **{strName: strValue for strName, strValue in os.environ.items() if strName.upper() != "PSMODULEPATH"},
+        **dicMore,
+    }
 
 
 # A copy of the server that a test run makes, inside the server's own folder.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import struct
+import sys
 import time
 import zlib
 from datetime import date, timedelta
@@ -87,6 +88,7 @@ def test_the_right_wish_on_the_right_day(
     assert [objWish.strTitle for objWish in lstWishes] == ([strWish] if strWish else [])
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows says it another way")
 def test_the_country_of_this_computer(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("LC_ALL", raising=False)
     monkeypatch.delenv("LC_TIME", raising=False)

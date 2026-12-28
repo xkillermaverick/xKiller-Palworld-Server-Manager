@@ -12,7 +12,7 @@ from pathlib import Path
 
 import psutil
 
-from ..layout import LINUX, MAC, WINDOWS, of_windows
+from ..layout import LINUX, MAC, WINDOWS, for_powershell, of_windows
 
 Trace = tuple[Path, str]
 
@@ -97,6 +97,7 @@ def _ask(lstCommand: list[str], *, dblLimit: float = 20) -> str:
             stdin=subprocess.DEVNULL,
             capture_output=True,
             timeout=dblLimit,
+            env=for_powershell(),
             creationflags=subprocess.CREATE_NO_WINDOW if WINDOWS else 0,
             check=False,
         )
