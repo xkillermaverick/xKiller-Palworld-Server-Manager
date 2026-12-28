@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import subprocess
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -10,9 +11,9 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QPlainTextEdit, QVBoxLayout, QWidget
 
 from ... import APP_NAME, __version__
-from ...core import addons, pieces, text
+from ...core import addons, pieces, runtimes, text
 from ...core.language import shown
-from ...core.layout import LINUX
+from ...core.layout import LINUX, WINDOWS
 from ...core.paths import is_finished
 from ..forms import FeatureForm, Form
 from ..links import go
@@ -126,6 +127,12 @@ class Updates(Page):
             self.wgtMods = Row("Mods", "puzzle", "pink")
             pnlAll.add(self.wgtMods)
             self.objBridge.sigMods.connect(self._show_mods)
+        # Microsoft's parts for the server exist on Windows only.
+        self.dicRuntimes = {
+            objRuntime: Row(objRuntime.strName, "app-window", "indigo") for objRuntime in runtimes.ALL if WINDOWS and blnHere
+        }
+        for wgtItem in self.dicRuntimes.values():
+            pnlAll.add(wgtItem)
         self.wgtApp = Row(APP_NAME, "house", "blue")
         self.wgtPython = Row("Python", "square-terminal", "yellow")
         self.wgtPieces = Row("Packages", "package", "purple")
@@ -198,6 +205,7 @@ class Updates(Page):
             self._show_server()
             self._show_addons()
             self._show_mods()
+            self._show_runtimes()
         self._show_app()
         self._show_python()
         self._show_pieces()
@@ -278,6 +286,26 @@ class Updates(Page):
             self.wgtMods.show_for(f"{strHave} Nothing newer. Checked {text.when(objStore.dblCheckedAt)}.")
         else:
             self.wgtMods.show_for(f"{strHave} {objStore.strProblem or 'Not checked yet.'}")
+
+    def _show_runtimes(self) -> None:
+        """Shows Microsoft's parts for the server. The one that is not really needed shows only while it is missing."""
+        objUpdates, objLayout = self.objEngine.objFeatures.get("piece_updates"), self.objEngine.objLayout
+        for objRuntime, wgtItem in self.dicRuntimes.items():
+            tupHave, blnMissing = runtimes.version_here(objRuntime), runtimes.missing(objRuntime, objLayout)
+            tupNewest = objUpdates.tupVisual if objUpdates is not None and objRuntime is runtimes.VISUAL else ()
+            fncAdd = functools.partial(self._add_runtime, objRuntime)
+            wgtItem.setVisible(blnMissing or objRuntime is runtimes.VISUAL)
+            if not tupHave:
+                blnNeeded = objRuntime is runtimes.VISUAL
+                strWhy = "The server cannot start without it." if blnNeeded else "Palworld uses it to report a crash."
+                wgtItem.show_for(f"Not installed. {strWhy}", "Install", fncAdd)
+            elif blnMissing:
+                wgtItem.show_for(f"Version {runtimes.said(tupHave)}. The server needs a newer one.", "Update", fncAdd)
+            elif tupNewest > tupHave:
+                strWords = f"Version {runtimes.said(tupHave)}. Version {runtimes.said(tupNewest)} is out."
+                wgtItem.show_for(strWords, "Update", fncAdd)
+            else:
+                wgtItem.show_for(f"Version {runtimes.said(tupHave)}. {self._checked(objUpdates)}")
 
     def _show_app(self) -> None:
         """Shows the version of this app."""
@@ -410,6 +438,15 @@ class Updates(Page):
         ):
             return
         self.objBridge.attempt(lambda: self.objEngine.install_addon(objAddon))
+
+    def _add_runtime(self, objRuntime: runtimes.Runtime) -> None:
+        """Installs one of Microsoft's parts, after asking when the server has to restart."""
+        blnRestart = self.frmWindow.objLatest.running
+        if blnRestart and not Ask.sure(
+            self.frmWindow, f"Update {objRuntime.strName}?", "The server restarts for it.", "Update"
+        ):
+            return
+        self.objBridge.attempt(lambda: self.objEngine.add_runtime(objRuntime, intSeconds=60 if blnRestart else 0))
 
     def _update_pieces(self) -> None:
         """Gets the newest packages ready."""

@@ -146,7 +146,7 @@ class Automation(Page):
 
         pnlForm.choice(
             "Keep",
-            "All of today, then one a day, then one a week.",
+            "All of two days, one a day for a month, then one a month.",
             objOptions,
             "strKeep",
             (("spread", "Fewer as they get older"), ("count", "Newest only")),

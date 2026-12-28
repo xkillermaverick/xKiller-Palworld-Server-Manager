@@ -130,6 +130,7 @@ class Trying(Steps):
                             objCopy.objProcess.install(
                                 self.steamcmd, objTask, lambda strLine: self.objBus.publish(LogLine(strLine))
                             )
+                        self._need_runtime(objTask, objCopy.objLayout)
                         self._renew_guard_of(objCopy, Path(strFolder), objTask)
 
                 objVerdict = Flight(objDouble, objWorld, objTask, look).run(update)

@@ -7,10 +7,11 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout
 
-from ...core import arrangement, text
+from ...core import arrangement, runtimes, text
 from ...core.engine import Link, State
 from .. import homecards
 from ..board import Board, Tile
+from ..links import go
 from ..widgets import Banner, Page, button, clear
 
 if TYPE_CHECKING:
@@ -107,7 +108,15 @@ class Dashboard(Page):
         """Shows the one message that matters most now."""
         objEngine, frmWindow, objNow = self.objEngine, self.frmWindow, self.frmWindow.objLatest
         objUpdates, varNews = objEngine.objFeatures.get("app_updates"), objEngine.objFeatures.get("server_updates")
-        if objNow.enmLink is Link.OFF and objEngine.objWorld is not None:
+        if not objNow.running and objEngine.runtime_missing and not objEngine.busy:
+            strName = runtimes.VISUAL.strName
+            strWhich = f"a newer {strName}" if runtimes.version_here() else strName
+            self.wgtBanner.show_for(
+                f"The server needs {strWhich} to start. It is free.",
+                ("Install", lambda: frmWindow.objBridge.attempt(lambda: objEngine.add_runtime(runtimes.VISUAL))),
+                ("Get it yourself", lambda: go(runtimes.VISUAL.strPage)),
+            )
+        elif objNow.enmLink is Link.OFF and objEngine.objWorld is not None:
             self.wgtBanner.show_for(
                 "The app cannot see players or save. REST API is off.",
                 ("Turn on", self._connect),

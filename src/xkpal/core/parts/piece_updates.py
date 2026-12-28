@@ -1,15 +1,16 @@
-"""Looks for a newer Python and newer packages, once a day."""
+"""Looks for a newer Python, newer packages and newer parts from Microsoft, once a day."""
 
 from __future__ import annotations
 
 import threading
 import time
 
-from .. import pieces
+from .. import pieces, runtimes
 from ..download import DownloadError
 from ..engine import Engine
 from ..events import Kind, Level
 from ..features import BaseRuntime
+from ..layout import WINDOWS
 from ..tasks import Task
 
 DAY = 86400
@@ -23,6 +24,7 @@ class PieceUpdates(BaseRuntime):
         super().__init__(objEngine)
         self.lstPieces: list[pieces.Piece] = []
         self.strPython = ""
+        self.tupVisual: runtimes.Version = ()
         self.strProblem = ""
         self.strBusy = ""
         self.dblCheckedAt: float | None = None
@@ -55,7 +57,7 @@ class PieceUpdates(BaseRuntime):
         """Asks for the newest version of everything the app is made of."""
         with self._lckWork:
             self.strProblem = ""
-            for fncLook in (self._look_for_packages, self._look_for_python):
+            for fncLook in (self._look_for_packages, self._look_for_python, self._look_for_visual):
                 try:
                     fncLook()
                 except DownloadError as excError:
@@ -66,6 +68,11 @@ class PieceUpdates(BaseRuntime):
     def _look_for_packages(self) -> None:
         """Finds newer packages."""
         self.lstPieces = pieces.look()
+
+    def _look_for_visual(self) -> None:
+        """Finds a newer Microsoft Visual C++, which the server needs on Windows."""
+        if WINDOWS and not self.objEngine.distant:
+            self.tupVisual = runtimes.newest()
 
     def _look_for_python(self) -> None:
         """Finds a newer Python, and says so once. The finished program brings its own, which comes with its download."""

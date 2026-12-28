@@ -66,8 +66,12 @@ class Installing(Trying):
                     self._backup_or_warn(objTask, "update")
                 if not blnFresh:
                     self._keep_version(objTask)
+                # Windows asks for permission at the beginning, while somebody still sits here.
+                blnFine = self._offer_runtime(objTask, objTarget)
                 with self.lckSteamLock:
                     objWorker.install(self.steamcmd, objTask, lambda strLine: self.objBus.publish(LogLine(strLine)))
+                if blnFine:
+                    self._offer_runtime(objTask, objTarget)
                 if self.objLayout is not None and strBefore != self.objLayout.installed_build():
                     self._renew_guard(objTask)
             if blnFresh:

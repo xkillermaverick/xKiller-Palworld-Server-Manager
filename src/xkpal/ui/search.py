@@ -51,7 +51,7 @@ ALSO = {
     "choices": "theme dark light color startup shortcut start menu desktop taskbar pin dock",
     "server": "port folder install update password firewall permissions chmod owner group root rights quarantine docker podman "
     "container wine proton sandbox bubblewrap amp cubecoders pelican pterodactyl linuxgsm systemd service panel steamcmd",
-    "updates": "upgrade new version python packages steam build check",
+    "updates": "upgrade new version python packages steam build check visual c++ runtime redistributable directx missing dll",
     "distant": "permissions address remote computer rights quarantine amp cubecoders pelican pterodactyl panel",
     "remote": "sign in login account website activate activation pair code offline mode control panel browser phone "
     "web panel https certificate two-step invite accounts plug-ins upload files block bots firewall",

@@ -19,7 +19,7 @@ from ..rest import RestClient, RestError
 from ..schedule import warning_marks
 from ..tasks import Task
 from ..worldconfig import WorldConfig
-from .distant import Distant
+from .runtimejobs import RuntimeJobs
 from .states import State
 
 if TYPE_CHECKING:
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 logApp = logging.getLogger(__name__)
 
 
-class Steps(Distant):
+class Steps(RuntimeJobs):
     """What several jobs have in common: ending the server, starting it again, and a backup in between."""
 
     def _note_values(
@@ -109,6 +109,7 @@ class Steps(Distant):
             raise LaunchError(f"Port {intPort} is already in use by another program.")
         if strProblem := objProcess.problem():
             raise LaunchError(strProblem)
+        self._need_runtime(objTask, self.objLayout)
         objProcess.get_ready(objTask)
         objProcess.tupInnerPorts = self._inner_ports(objWorld)
         objTask.update("Starting", blnCanCancel=False)
