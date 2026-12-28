@@ -10,9 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-# What the values of a field are. "rows" is a list of entries with fields of their own.
-LINE, TEXT, NUMBER, SWITCH, CHOICE, PICTURE, FILE, LINK, WHEN, ICON, KEYS, ROWS = (
-    *("line", "text", "number", "switch", "choice", "picture", "file", "link", "when", "icon", "keys", "rows"),
+# What the values of a field are. "link" can also lead to a page of this website, "address" is always
+# somewhere else, and "rows" is a list of entries with fields of their own.
+LINE, TEXT, NUMBER, SWITCH, CHOICE, PICTURE, FILE, LINK, ADDRESS, WHEN, ICON, KEYS, ROWS = (
+    *("line", "text", "number", "switch", "choice", "picture", "file", "link", "address", "when", "icon", "keys", "rows"),
 )
 MOST_ROWS = 100
 ALIGN = (("left", "Left"), ("center", "Center"))
@@ -51,7 +52,7 @@ class Element:
 TITLE = Field("title", "Title")
 WORDS = Field("text", "Text", TEXT)
 SIDE = Field("align", "Align", CHOICE, "left", ALIGN)
-PLACE = Field("link", "Link", LINK)
+PLACE = Field("link", "Link to", LINK)
 IMAGE = Field("picture", "Picture", PICTURE)
 
 # The landscapes of the app. Without a choice it is the one the app shows.
@@ -86,7 +87,7 @@ ELEMENTS: tuple[Element, ...] = (
             Field("button", "Button"),
             PLACE,
             Field("button2", "Second button"),
-            Field("link2", "Link", LINK),
+            Field("link2", "Link to", LINK),
             Field(
                 "back",
                 "Background",
@@ -136,7 +137,7 @@ ELEMENTS: tuple[Element, ...] = (
         "Video",
         "video",
         CONTENT,
-        (TITLE, Field("address", "YouTube or Vimeo link", LINK), Field("film", "Or a file", FILE)),
+        (TITLE, Field("address", "YouTube or Vimeo link", ADDRESS), Field("film", "Or a file", FILE)),
         6,
     ),
     Element(
@@ -218,7 +219,7 @@ ELEMENTS: tuple[Element, ...] = (
         "Discord",
         "messages-square",
         CONTENT,
-        (TITLE, WORDS, Field("link", "Invite link", LINK), Field("server", "Server ID for the live list")),
+        (TITLE, WORDS, Field("link", "Invite link", ADDRESS), Field("server", "Server ID for the live list")),
         6,
         "card",
     ),
@@ -228,7 +229,7 @@ ELEMENTS: tuple[Element, ...] = (
         "Other website",
         "app-window",
         CONTENT,
-        (TITLE, Field("address", "Address", LINK), Field("high", "Height", NUMBER, 480, tupRange=(120, 2000))),
+        (TITLE, Field("address", "Address", ADDRESS), Field("high", "Height", NUMBER, 480, tupRange=(120, 2000))),
     ),
     Element(
         "space",

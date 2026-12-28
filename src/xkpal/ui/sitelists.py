@@ -173,7 +173,7 @@ class Accounts(_Changing):
         objDialog = Ask(self.frmWindow, f"A link for {strName}", "It works once and for 7 days.", "Copy")
         txtLink = QLineEdit(strLink)
         txtLink.setReadOnly(True)
-        txtLink.setAccessibleName(shown("Link"))
+        txtLink.setAccessibleName(shown("Invite link"))
         txtLink.setCursorPosition(0)
         objDialog.layFields.addWidget(txtLink)
         objDialog.btnBack.setText(shown("Close"))

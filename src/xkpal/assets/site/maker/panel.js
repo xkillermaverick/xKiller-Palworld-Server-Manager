@@ -5,7 +5,7 @@ import { get, save as saveFile } from "/site/link.js";
 import { shown } from "/site/speech.js";
 import { ago } from "/site/words.js";
 import { fresh, twin } from "/site/maker/draft.js";
-import { amount, entries, flip, leads, media, moment, named, pickOne, several, sign, typing, writing } from "/site/maker/fields.js";
+import { amount, entries, flip, leads, media, moment, named, pickOne, several, sign, typing, webAddress, writing } from "/site/maker/fields.js";
 import { unpack } from "/site/maker/files.js";
 
 const TABS = [["add", "Add"], ["element", "Element"], ["page", "Pages"], ["site", "Design"]];
@@ -97,6 +97,8 @@ export class Panel {
         return media(this.draft, strTitle, varValue, "picture", changed);
       case "file":
         return media(this.draft, strTitle, varValue, dicField.id === "film" ? "video" : "", changed);
+      case "address":
+        return webAddress(strTitle, varValue, changed);
       case "link":
         return leads(this.draft, strTitle, varValue, changed);
       case "when":
@@ -292,12 +294,12 @@ export class Panel {
         media(this.draft, "Browser tab icon", dicTop.tab, "picture", frame(dicTop, "tab")),
         pickOne("Style", dicTop.kind, [["bar", "Bar"], ["center", "Centered"], ["clear", "Clear"], ["none", "None"]], frame(dicTop, "kind")),
         typing("Button", own(dicTop.button), frame(dicTop, "button", true), { maxlength: 40 }),
-        leads(this.draft, "Link", dicTop.link, frame(dicTop, "link")),
+        leads(this.draft, "Link to", dicTop.link, frame(dicTop, "link")),
         flip("Light or dark", dicTop.looks, frame(dicTop, "looks")),
         flip("Languages", dicTop.languages, frame(dicTop, "languages")),
         flip("Sign in", dicTop.control, frame(dicTop, "control")),
       ),
-      fold("Footer", "separator-horizontal", writing("Text", own(dicFoot.text), frame(dicFoot, "text", true)), entries(this.draft, { id: "links", title: "Links", fields: [{ id: "title", title: "Text", kind: "line", usual: "" }, { id: "link", title: "Link", kind: "link", usual: "" }] }, dicFoot.links, (fncDo = () => {}, strWhat = "", blnWords = false) => this.draft.change(`foot ${strWhat || fresh()}`, fncDo, { strTell: "frame", blnWords }), (...lstMore) => this.control(...lstMore))),
+      fold("Footer", "separator-horizontal", writing("Text", own(dicFoot.text), frame(dicFoot, "text", true)), entries(this.draft, { id: "links", title: "Links", fields: [{ id: "title", title: "Text", kind: "line", usual: "" }, { id: "link", title: "Link to", kind: "link", usual: "" }] }, dicFoot.links, (fncDo = () => {}, strWhat = "", blnWords = false) => this.draft.change(`foot ${strWhat || fresh()}`, fncDo, { strTell: "frame", blnWords }), (...lstMore) => this.control(...lstMore))),
       fold("Loading screen", "refresh-cw", pickOne("Animation", dicLoader.kind, LOADERS, load("kind")), flip("Logo", dicLoader.logo, load("logo")), typing("Text", own(dicLoader.text), load("text"), { maxlength: 80 }), button("Preview", () => this.play(), "", "play")),
       fold(
         "Advanced",

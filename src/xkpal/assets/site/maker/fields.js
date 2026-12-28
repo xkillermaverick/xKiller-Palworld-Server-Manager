@@ -4,7 +4,7 @@ import { choice, icon, make, open, picture, tabs, toggle } from "/site/dom.js";
 import { shown } from "/site/speech.js";
 import { library } from "/site/maker/files.js";
 
-const SIGNS = [["bold", "Bold", "**", "**"], ["italic", "Italic", "*", "*"], ["link", "Link", "[", "](https://)"], ["heading", "Heading", "\n## ", ""], ["list", "List", "\n- ", ""]];
+const SIGNS = [["bold", "Bold", "**", "**"], ["italic", "Italic", "*", "*"], ["link", "Add link", "[", "](https://)"], ["heading", "Heading", "\n## ", ""], ["list", "List", "\n- ", ""]];
 
 /** A control with its name above it, or beside it when it is small. */
 export function named(strTitle, elmControl, blnBeside = false) {
@@ -56,10 +56,20 @@ export function amount(strTitle, intValue, [intLeast, intMost], changed, strUnit
 /** A switch with its name beside it. */
 export const flip = (strTitle, blnOn, changed) => named(strTitle, toggle(blnOn, strTitle, changed), true);
 
+/** How much room some words take, counted in letters. One of Japanese, Korean or Chinese is as wide as two others. */
+const space = (strWords) => [...strWords].reduce((intAll, strOne) => intAll + (strOne >= "\u2e80" ? 2 : 1), 0);
+
 /** One of a few. Up to three short ones stand side by side. */
 export function pickOne(strTitle, strValue, lstChoices, changed) {
-  const blnShort = lstChoices.length < 4 && lstChoices.reduce((intAll, [, strWords]) => intAll + shown(strWords).length + 4, 0) < 38;
+  const blnShort = lstChoices.length < 4 && lstChoices.reduce((intAll, [, strWords]) => intAll + space(shown(strWords)) + 4, 0) < 38;
   return named(strTitle, blnShort ? tabs(lstChoices, strValue, changed) : choice(lstChoices, strValue, strTitle, changed));
+}
+
+/** An address on another website. */
+export function webAddress(strTitle, strValue, changed) {
+  const elmBox = make("input", { class: "field", type: "url", autocomplete: "off", spellcheck: "false", "aria-label": strTitle, placeholder: "https://", value: strValue });
+  elmBox.addEventListener("input", () => changed(elmBox.value.trim()));
+  return named(strTitle, elmBox);
 }
 
 /** Where a link leads: a page of this website, an element on it, or any address. */

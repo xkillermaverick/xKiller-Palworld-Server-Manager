@@ -73,6 +73,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Virus scanners:** Microsoft Defender, ClamAV or both look at mods and downloads.
 - **Sleep when empty:** closes an empty server and wakes it when someone tries to join.
 - **Messages:** a welcome, repeating messages, and theme days that switch presets.
+- **Your website:** a website for your players that you build by dragging, with a control panel for you and the people you invite.
 - **Alerts:** Discord, Slack, Telegram, email, phone through ntfy or Pushover, or any web address.
 - **Discord bot:** check and control the server from your own Discord.
 - **Mods:** search Nexus Mods and Thunderstore, see what works on a server and what each mod needs, and add, update, turn off or undo mods. Each one goes in its right folder.
@@ -84,21 +85,29 @@ Every part can be turned off. A part that is off uses no memory.
 
 ![World settings, with groups, search and plain names](docs/world-settings.png)
 
+![The dashboard in Japanese, with the light look](docs/japanese.png)
+
+![The page Players with the theme Forest](docs/theme-forest.png)
+
 ## Remote control
 
 ### Your website
 
 The app has a website for your players: who is online, the live map, rules, news, and how to join. Build it by dragging elements onto the page, or start from one of seven ready-made designs. [How it works](docs/website.md).
 
+![A website made with the design Clan](docs/website.png)
+
+![The page maker, with the list of elements beside the page](docs/page-maker.png)
+
 Behind it is a control panel for you. The people you invite sign in with a browser, also on a phone, and see only what you allow each of them. Pages that others made can be added as [plug-ins](docs/plug-ins.md).
 
 It runs on your own computer, and only opens there at first. Let others in under **Remote control**, **Your website**. To reach it from outside, use Cloudflare Tunnel, Caddy or nginx, or open the port in your router.
 
-![The first page of the control panel, with the server, its numbers, who plays and what comes next](docs/control-site.png)
+![The first page of the control panel, with the server, its numbers, who plays and what comes next](docs/control-panel.png)
 
 ### Several computers
 
-Two copies of this app can be linked, so that one of them looks after the servers of both. On the computer with the server, open its own site and turn on **Other managers** under People. It makes a code that works once. Paste it on the page **Servers** of the other computer. You choose what the other manager may do, and either side can end the link at any time. The connection is direct and encrypted, and nothing goes through a website.
+Two copies of this app can be linked, so that one of them looks after the servers of both. On the computer with the server, open **Remote control**, **Your website** and turn on **Other managers** under People. It makes a code that works once. Paste it on the page **Servers** of the other computer. You choose what the other manager may do, and either side can end the link at any time. The connection is direct and encrypted, and nothing goes through a website.
 
 ### The xKiller Clan website
 

@@ -60,7 +60,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bo
 .thumb { display: grid; place-items: center; overflow: hidden; width: 112px; height: 72px; padding: 0; border: 1px solid var(--edge); border-radius: 10px; background: var(--field); color: var(--soft); cursor: pointer; font: 12px/1.2 Inter, var(--others), sans-serif; }
 .thumb :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
 .thumb.small { width: 40px; height: 40px; color: var(--text); }
-.several { display: grid; gap: 2px; max-height: 260px; overflow-y: auto; }
+.several { display: grid; gap: 2px; max-height: 340px; overflow-y: auto; }
 .found { display: grid; gap: 8px; }
 .several label { display: flex; align-items: center; gap: 9px; padding: 5px 2px; font-weight: 400; cursor: pointer; }
 .several input, .checks input { width: 17px; height: 17px; accent-color: var(--accent); flex: none; }

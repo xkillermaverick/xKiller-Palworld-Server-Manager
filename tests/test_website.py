@@ -88,7 +88,15 @@ def test_nonsense_becomes_an_empty_website(varBad: object) -> None:
 
 @pytest.mark.parametrize(
     "strBad",
-    ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x", "vbscript:x", "//evil.example", "file:///etc"],
+    [
+        "javascript:alert(1)",
+        " JavaScript:alert(1)",
+        "data:text/html,x",
+        "vbscript:x",
+        "//evil.example",
+        "/\t/evil.example",
+        "file:///etc",
+    ],
 )
 def test_a_link_can_only_open_a_page(strBad: str) -> None:
     """A link that would run something is dropped."""

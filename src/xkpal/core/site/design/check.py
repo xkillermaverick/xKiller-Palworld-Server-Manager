@@ -42,7 +42,8 @@ def words(varValue: Any, intMost: int = LINE) -> str:
 
 def link(varValue: Any) -> str:
     """An address that is safe to follow: a page of this site, or one of the known kinds."""
-    strLink = words(varValue, 1000).strip()
+    # A browser leaves out tabs and line ends inside an address, so they could hide where it leads.
+    strLink = re.sub(r"[\x00-\x1f]", "", words(varValue, 1000)).strip()
     if not strLink or strLink.startswith(("/", "#")):
         # Two slashes would lead to another site while looking like this one.
         return "" if strLink.startswith(("//", "/\\")) else strLink
@@ -104,7 +105,7 @@ def _value(objField: Field, varValue: Any) -> Any:
             return one_of(varValue, [strOne for strOne, _strWords in objField.tupChoices], objField.varUsual)
         case elements.PICTURE | elements.FILE:
             return media(varValue)
-        case elements.LINK:
+        case elements.LINK | elements.ADDRESS:
             return link(varValue)
         case elements.ICON:
             return varValue if isinstance(varValue, str) and re.fullmatch(r"[a-z0-9-]{1,40}", varValue) else ""
