@@ -38,4 +38,16 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           CHOSEN: ${{ inputs.tests }}
         shell: bash
+        if: "!startsWith(inputs.tests, 'self-test')"
         run: python -m pytest -p no:cacheprovider -rs $CHOSEN
+      # With "self-test 9" the app opens every page nine times, on a real screen where the system has one.
+      - name: Open every page again and again
+        if: startsWith(inputs.tests, 'self-test')
+        env:
+          CHOSEN: ${{ inputs.tests }}
+        shell: bash
+        run: |
+          strFirst=""; [ "$RUNNER_OS" = "Linux" ] && strFirst="xvfb-run -a"
+          for intTime in $(seq "${CHOSEN#self-test }"); do
+            echo "Time $intTime"; $strFirst python -m xkpal --self-test "$RUNNER_TEMP/try $intTime" || exit 1
+          done

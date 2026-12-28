@@ -124,9 +124,7 @@ def test_files(objServer: Program, programs: Kit, house: House, tmp_path: Path) 
 
 
 @pytest.mark.parametrize("objServer", [CADDY, NGINX, APACHE], ids=lambda objOne: objOne.strId)
-def test_php(
-    objServer: Program, programs: Kit, house: House, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_php(objServer: Program, programs: Kit, house: House, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """PHP runs, knows who asks, and stays in its folder. It does not run where visitors put files."""
     import json
 
@@ -163,7 +161,13 @@ def test_php(
     assert (dicSaid["https"], dicSaid["who"], dicSaid["host"]) == ("on", "203.0.113.7", "a.example")
     assert json.loads(ask(intPort, "/code.php", strMethod="POST", bytBody=b"a=5")[1])["posted"] == "5"
     assert "<?php" in ask(intPort, "/picture.jpg")[1], "a picture is never run"
-    for strBad in ("/picture.jpg/x.php", "/folder/uploads/bad.php", "/folder/Uploads/bad.php/x", "/nothing.php", "/phpinfo.phtml"):
+    for strBad in (
+        "/picture.jpg/x.php",
+        "/folder/uploads/bad.php",
+        "/folder/Uploads/bad.php/x",
+        "/nothing.php",
+        "/phpinfo.phtml",
+    ):
         intCode, strText, _dicHeaders = ask(intPort, strBad)
         assert intCode in (403, 404), (strBad, intCode, strText)
         assert "<?php" not in strText and '"script"' not in strText, strBad

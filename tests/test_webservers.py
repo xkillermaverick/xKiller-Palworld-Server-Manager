@@ -300,7 +300,7 @@ def test_no_certificate_waits_longer_each_time(tmp_path: Path, monkeypatch: pyte
     objRenewal.start()
     dblEnd = time.monotonic() + 1.5
     while time.monotonic() < dblEnd:
-        objRenewal.look(tmp_path, NAME)
+        objRenewal.look(tmp_path, [NAME])
         time.sleep(0.01)
     assert lstTries == [NAME, NAME]
     assert lstSaid == ["Not today.", "Not today."]
@@ -348,4 +348,4 @@ def test_where_apache_for_windows_comes_from(monkeypatch: pytest.MonkeyPatch) ->
 def test_a_folder_with_a_sign_that_means_something(tmp_path: Path, strBad: str) -> None:
     """Settings are text, so a folder cannot add lines of its own to them."""
     with pytest.raises(front.KitError):
-        front._for_nginx(tmp_path / strBad, NAME, 1234)
+        front._for_nginx(tmp_path / strBad, {NAME: 1234})

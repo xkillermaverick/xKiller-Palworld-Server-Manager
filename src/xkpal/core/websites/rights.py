@@ -124,32 +124,32 @@ def crowds_that_write(strRights: str) -> list[tuple[str, bool]]:
 if sys.platform == "win32":
     from ctypes import wintypes
 
-    _dllRights = ctypes.WinDLL("advapi32", use_last_error=True)
-    _dllBase = ctypes.WinDLL("kernel32", use_last_error=True)
-    _dllBase.LocalFree.argtypes = (ctypes.c_void_p,)
-    _dllRights.GetFileSecurityW.argtypes = (
+    _objRights = ctypes.WinDLL("advapi32", use_last_error=True)
+    _objBase = ctypes.WinDLL("kernel32", use_last_error=True)
+    _objBase.LocalFree.argtypes = (ctypes.c_void_p,)
+    _objRights.GetFileSecurityW.argtypes = (
         wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
     )  # fmt: skip
-    _dllRights.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = (
+    _objRights.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = (
         ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p,
     )  # fmt: skip
 
     def _written(pthOne: Path) -> str:
         """The rights of a file the way Windows writes them down, or nothing."""
         intWhat, intSize = 0x4, wintypes.DWORD(0)
-        _dllRights.GetFileSecurityW(str(pthOne), intWhat, None, 0, ctypes.byref(intSize))
+        _objRights.GetFileSecurityW(str(pthOne), intWhat, None, 0, ctypes.byref(intSize))
         objRaw = ctypes.create_string_buffer(intSize.value or 1)
-        if not _dllRights.GetFileSecurityW(str(pthOne), intWhat, objRaw, intSize.value, ctypes.byref(intSize)):
+        if not _objRights.GetFileSecurityW(str(pthOne), intWhat, objRaw, intSize.value, ctypes.byref(intSize)):
             return ""
         ptrText = ctypes.c_void_p()
-        if not _dllRights.ConvertSecurityDescriptorToStringSecurityDescriptorW(
+        if not _objRights.ConvertSecurityDescriptorToStringSecurityDescriptorW(
             objRaw, 1, intWhat, ctypes.byref(ptrText), None
         ):
             return ""
         try:
             return ctypes.wstring_at(ptrText.value or 0) if ptrText.value else ""
         finally:
-            _dllBase.LocalFree(ptrText)
+            _objBase.LocalFree(ptrText)
 
 else:
 

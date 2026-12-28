@@ -13,7 +13,7 @@ from ..features import BaseRuntime
 from ..hosting import front, tunnel
 from ..hosting.door import DIRECT, QUICK, TUNNEL, Door, program_for
 from ..hosting.kit import Kit, KitError
-from ..hosting.makers import ALL, Program
+from ..hosting.makers import DOORS, Program
 from ..layout import LINUX, WINDOWS
 from ..site.host import Host
 from ..site.server import Server
@@ -151,7 +151,7 @@ class Site(BaseRuntime):
         """Looks for newer versions, and gets them when the user wants that and nobody has to type a password."""
         objKit = self.objDoor.objKit
         objKit.look()
-        for objProgram in ALL if blnInstall else ():
+        for objProgram in DOORS if blnInstall else ():
             if objKit.newer(objProgram) and not _needs_somebody(objProgram):
                 self.update_program(objProgram, Task("Updating"))
 

@@ -32,8 +32,8 @@ _MARIADB = "https://downloads.mariadb.org/rest-api/mariadb"
 
 def ended(objProgram: Program) -> bool:
     """Says if nobody closes the security holes of this PHP any more."""
-    datEnd = PHP_UNTIL.get(objProgram.strId.removeprefix("php-"))
-    return datEnd is not None and date.today() > datEnd
+    dtmEnd = PHP_UNTIL.get(objProgram.strId.removeprefix("php-"))
+    return dtmEnd is not None and date.today() > dtmEnd
 
 
 def _php_for_windows(strLine: str) -> Release | None:

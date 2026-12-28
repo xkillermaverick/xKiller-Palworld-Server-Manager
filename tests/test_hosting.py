@@ -169,7 +169,7 @@ def test_connecting_a_domain(shop, tmp_path: Path) -> None:
     tunnel.connect(objKit, "taken.example.com", task(), blnReplace=True)
     assert tunnel.connected(objKit)
     assert not (pthData / ".cloudflared" / "cert.pem").exists()
-    lstWords = tunnel.command(objKit, "taken.example.com", 1234)
+    lstWords = tunnel.command(objKit, {"taken.example.com": 1234})
     strSettings = (pthData / "settings.yml").read_text()
     assert lstWords[-1] == "run"
     assert "http://127.0.0.1:1234" in strSettings
@@ -351,7 +351,7 @@ def test_the_settings_of_caddy(shop, tmp_path: Path) -> None:
     pthFile.parent.mkdir(parents=True)
     pthFile.write_bytes(b"")
     objKit._keep(CADDY, {"version": "2.0.0"})
-    front.command(objKit, CADDY, "play.example.com", 4321)
+    front.command(objKit, CADDY, {"play.example.com": 4321})
     strText = (objKit.data(CADDY) / "Caddyfile").read_text()
     assert "admin off" in strText
     assert "play.example.com {" in strText

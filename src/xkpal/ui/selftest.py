@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import faulthandler
 import logging
 import os
 import sys
@@ -17,6 +18,9 @@ from . import logo
 from .pages import PAGES
 from .pages.trouble import Trouble
 from .window import Window
+
+# Seconds until a test that stands still says where, and ends. The slowest computer needs about 60.
+_LONGEST = 200
 
 
 def check_logo(frmWindow: Window) -> list[str]:
@@ -71,6 +75,8 @@ def begin(frmWindow: Window) -> None:
 
     from ..core import vault
 
+    if sys.stderr is not None:
+        faulthandler.dump_traceback_later(_LONGEST, exit=True)
     lstFailed: list[str] = []
 
     class Watch(logging.Handler):

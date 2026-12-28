@@ -139,7 +139,7 @@ class Updates(Page):
         for wgtItem in self.dicRuntimes.values():
             pnlAll.add(wgtItem)
         # What gives the website its address on the internet.
-        self.dicPrograms = {objProgram: Row(objProgram.strName, "globe", "green") for objProgram in makers.ALL if blnHere}
+        self.dicPrograms = {objProgram: Row(objProgram.strName, "globe", "green") for objProgram in makers.DOORS if blnHere}
         for wgtItem in self.dicPrograms.values():
             pnlAll.add(wgtItem)
         self.wgtApp = Row(APP_NAME, "house", "blue")
