@@ -11,6 +11,9 @@ Better
 - Installing Podman, Wine and ClamAV from the app also works on Void, Solus, Mageia and the read-only editions of Fedora and openSUSE.
 - When Linux lacks something the window needs, the app says what it is.
 
+Fixed
+- The website for visitors stays on after the app restarts. Before, it switched itself off.
+
 Version 3.0.0
 
 New

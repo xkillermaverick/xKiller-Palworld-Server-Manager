@@ -397,3 +397,11 @@ def test_whoever_used_the_control_site_before_finds_it_as_it_was(tmp_path: Path)
         pthFile = tmp_path / f"{blnOn}.json"
         pthFile.write_text(json.dumps(dicOld))
         assert SettingsStore(pthFile).objValue.objSite.blnWebsite is not blnOn
+
+
+def test_the_website_stays_on_when_the_app_starts_again(tmp_path: Path) -> None:
+    """Whoever turned the website on finds it on the next day."""
+    objStore = SettingsStore(tmp_path / "settings.json")
+    objStore.objValue.dicFeatures["site"] = True
+    objStore.save()
+    assert SettingsStore(tmp_path / "settings.json").objValue.objSite.blnWebsite
