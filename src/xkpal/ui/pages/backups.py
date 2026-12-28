@@ -57,7 +57,7 @@ class Backups(Page):
         )
         self.add(wgtKept)
 
-        pnlPlaces = Form(self.objBridge, "Backup folder")
+        pnlPlaces = Form(self.objBridge, "Location")
         pnlPlaces.folder(
             "Folder",
             "Old backups stay where they are.",

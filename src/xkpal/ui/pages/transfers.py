@@ -125,9 +125,9 @@ class Transfers(Page):
         super().__init__("Downloads")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self._dicRows: dict[str, Moving] = {}
-        self._lstShown: list[str] = []
+        self._lstShown: list[str] | None = None
         self.pnlNow = Group("Now", wgtSide=button("Add download", self._add))
-        self.wgtNone = Empty("download", "Nothing is moving.")
+        self.wgtNone = Empty("download", "No downloads")
         self.pnlNow.add(self.wgtNone)
         self.add(self.pnlNow)
         self.pnlPast = Group("Finished", wgtSide=button("Clear", self.objEngine.objTransfers.forget))

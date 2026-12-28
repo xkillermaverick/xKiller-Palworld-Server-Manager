@@ -276,7 +276,7 @@ class TopBar(QWidget):
         if objLive is not None:
             lstFacts = [
                 f"{objLive.intPlayers} of {text.count(objLive.intMaxPlayers, 'player')}",
-                f"World day {objLive.intDays:,}",
+                f"day {objLive.intDays:,}",
             ]
         if objNow.objInfo is not None and objNow.objInfo.strVersion:
             lstFacts.append(f"Palworld {objNow.objInfo.strVersion.removeprefix('v')}")

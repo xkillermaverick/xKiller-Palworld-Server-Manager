@@ -1,6 +1,6 @@
 """Where people choose how the server runs: by itself, with Wine, in a container, or through a program that keeps it.
 
-Nothing changes while somebody looks around here. The choices are kept in a draft until "Use this" is pressed.
+Nothing changes while somebody looks around here. The choices are kept in a draft until "Apply" is pressed.
 """
 
 from __future__ import annotations
@@ -242,7 +242,7 @@ class WayPicker(Section):
         self.layOuter.addSpacing(8)
         self.layMore = QVBoxLayout()
         self.layOuter.addLayout(self.layMore)
-        self.btnUse = button("Use this", self._use, "primary")
+        self.btnUse = button("Apply", self._use, "primary")
         self.lblState = label("", "soft")
         self.add_row(self.btnUse, self.lblState)
         self._show()

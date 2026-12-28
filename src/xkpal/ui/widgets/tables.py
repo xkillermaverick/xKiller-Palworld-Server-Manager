@@ -16,7 +16,9 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QKeyEvent,
+    QPainter,
     QPaintEvent,
+    QPen,
     QPixmap,
 )
 from PySide6.QtWidgets import (
@@ -24,6 +26,8 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLineEdit,
     QScroller,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableView,
     QVBoxLayout,
     QWidget,
@@ -105,6 +109,17 @@ def _key(varItem: object) -> object:
     return None
 
 
+class _Lines(QStyledItemDelegate):
+    """Draws a thin line between the rows. The last row has none, because the card ends there."""
+
+    def paint(self, pntCanvas: QPainter, objHow: QStyleOptionViewItem, objIndex: Index) -> None:
+        """Draws the cell, and a line above it unless it is in the first row, which has the header there."""
+        super().paint(pntCanvas, objHow, objIndex)
+        if objIndex.row():
+            pntCanvas.setPen(QPen(theme.color("hair"), 1))
+            pntCanvas.drawLine(objHow.rect.topLeft(), objHow.rect.topRight())
+
+
 class Table(Broad):
     """A sortable list, as tall as its rows until it reaches ``height``. Empty, it says what to do instead."""
 
@@ -141,6 +156,7 @@ class Table(Broad):
         self.tblView.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.tblView.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.tblView.setShowGrid(False)
+        self.tblView.setItemDelegate(_Lines(self.tblView))
         self.tblView.setTabKeyNavigation(False)
         self.tblView.setWordWrap(False)
         self.tblView.verticalHeader().hide()

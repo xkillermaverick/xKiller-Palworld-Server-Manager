@@ -48,7 +48,11 @@ class Row(QWidget):
 
     def show_for(self, strWords: str, strAction: str = "", fncAction: Callable[[], object] | None = None) -> None:
         """Shows the state, and a button only when there is something to do."""
-        self.lblState.setText(shown(strWords))
+        strShown = shown(strWords).strip()
+        # One short sentence is a value and gets no full stop. Two are read as a text.
+        if ". " not in strShown and "。" not in strShown[:-1]:
+            strShown = strShown.rstrip(".。")
+        self.lblState.setText(strShown)
         self._fncAction = fncAction
         self.btnAct.setVisible(fncAction is not None)
         self.btnAct.setText(shown(strAction))
@@ -91,7 +95,7 @@ class Updates(Page):
         """The tab with every version in use, and when to look for new ones."""
         wgtPane.layColumn.setSpacing(26)
         self.btnCheck = button("Check now", self._check)
-        pnlAll = Group("What is in use", wgtSide=self.btnCheck)
+        pnlAll = Group("Versions", wgtSide=self.btnCheck)
         blnHere = not self.objEngine.distant
         if blnHere:
             self.wgtServer = Row("Palworld server", "server", "orange")
@@ -277,7 +281,7 @@ class Updates(Page):
         lstPieces = (objUpdates.lstPieces if objUpdates else []) or pieces.installed()
         lstMain = [f"{objPiece.strName} {objPiece.strHave}" for objPiece in lstPieces if objPiece.blnMain]
         intMore = len(lstPieces) - len(lstMain)
-        strAll = ", ".join(lstMain) + (f", and {intMore} more that they need" if intMore else "")
+        strAll = ", ".join(lstMain) + (f" and {intMore} more" if intMore else "")
         self.wgtPieces.setToolTip(shown("\n".join(f"{objPiece.strName} {objPiece.strHave}" for objPiece in lstPieces)))
         lstNewer = objUpdates.newer if objUpdates else []
         if objUpdates is not None and objUpdates.strBusy:

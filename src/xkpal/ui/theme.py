@@ -153,8 +153,8 @@ QTableView {
   background: %(panel)s; border: none; border-radius: 12px; gridline-color: transparent;
   selection-background-color: %(accent)s; selection-color: %(on_accent)s; alternate-background-color: %(panel)s;
 }
-QTableView::item { padding: 6px 10px; border-bottom: 1px solid %(hair)s; }
-QTableView::item:selected { background: %(accent)s; color: %(on_accent)s; border-bottom-color: %(accent)s; }
+QTableView::item { padding: 6px 10px; border: none; }
+QTableView::item:selected { background: %(accent)s; color: %(on_accent)s; }
 QHeaderView { background: transparent; border: none; }
 QHeaderView::section {
   background: transparent; color: %(soft)s; border: none; border-bottom: 1px solid %(hair)s;

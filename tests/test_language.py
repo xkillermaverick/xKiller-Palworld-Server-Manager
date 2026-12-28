@@ -94,7 +94,7 @@ def test_the_site_says_the_same(strCode: str) -> None:
     lstAsked += ["2 hours 5 minutes", "12 minutes left", "Maverick left", "Start server. Players", "Nobody ever wrote this."]
     lstAsked += [
         "Players, Start server, Something new",
-        "6 of 32 players, World day 41, Palworld 1.0.0",
+        "6 of 32 players, day 41, Palworld 1.0.0",
         "Alerts: Discord. Off → On",
         "Discord: Off",
         "App settings: Language",
@@ -260,7 +260,7 @@ def test_lists_and_colons_have_the_signs_of_the_language() -> None:
     assert objJapanese.shown("Dec 3, 3:05 PM") == "12月3日 15:05"
     assert objJapanese.shown("3 hours 21 minutes") == "3時間21分"
     assert objJapanese.shown("Alerts: Discord. Off → On") == "通知：Discord。オフ → オン"
-    assert of("ru").shown("6 of 32 players, World day 41") == "Игроков: 6 из 32, День мира 41"
+    assert of("ru").shown("6 of 32 players, day 41") == "Игроков: 6 из 32, день 41"
     assert objGerman.shown("Dec 3, 3:05 PM") == "3. Dez., 15:05"
 
 
