@@ -88,7 +88,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Discord bot:** check and control the server from your own Discord.
 - **Mods:** search Nexus Mods and Thunderstore, see what works on a server and what each mod needs, and add, update, turn off or undo mods. Each one goes in its right folder.
 - **More than one server:** each has its own window, and the page Servers shows them all, also those on other computers. Start, stop, restart, update or back up several in one step, one after the other, and share their bans.
-- **Renting out servers:** each customer sees only their own servers on the control panel, and paid orders from Stripe, WHMCS or your own shop set themselves up. This one is for a business and needs a product key.
+- **Renting out servers:** each customer sees only their own servers on the control panel, and paid orders from Stripe, WHMCS or your own shop set themselves up. Read [what a business has to ask first](COMMERCIAL-USE.md).
 - **Themes:** the app's own look in light and dark, five more (Midnight, Forest, Dusk, Paper and High contrast), or one small file with [your own colors](docs/themes.md) for the app and the control panel. Words stay readable whatever the colors are.
 - **Languages:** the app and the control panel speak all 17 languages of Palworld. A machine made the translations, and [you can put a word right](docs/languages.md) without waiting for an update.
 
@@ -134,7 +134,7 @@ The app works fully without an account. There are three ways to connect it with 
 
 - **Sign in.** Your browser opens the website, you say yes there, and the app goes on by itself. It never sees your password.
 - **Pair code.** The app shows a short code, and you type it at xkillerclan.com/pair on your phone or another computer.
-- **Product key.** For somebody without an account. It activates the app on one computer and gives nobody remote control.
+- **Product key.** Activates the app on one computer for somebody without an account. That is all it does: it unlocks nothing, because nothing is locked, and it gives nobody remote control.
 
 Whoever is signed in can start, stop, restart, save, update and back up the server from the website, and send its players a message, but only after you allowed it in the app. You can turn it off at any time. The website is not online yet, so none of this can be used today.
 
@@ -165,7 +165,7 @@ Thank you to everyone whose projects showed what server owners need: thijsvanloe
 
 ## License
 
-Free for everyone who runs a server for fun: friends, clans, public communities of any size, schools and charities. Donations and memberships that help pay for the server are fine. Only a business needs a product key: renting out servers, running one for a company, or earning more than the server costs. [What counts as a business](COMMERCIAL-USE.md) says it in full.
+Free for everyone who runs a server for fun: friends, clans, public communities of any size, schools and charities. Donations and memberships that help pay for the server are fine. Only a business has to ask first: renting out servers, running one for a company, or earning more than the server costs. The app itself locks nothing. [What counts as a business](COMMERCIAL-USE.md) says it in full.
 
 The legal text is the [PolyForm Noncommercial License 1.0.0](LICENSE). Copies of version 2 published here before that license was added, on December 27, 2026, were under the MIT License and stay under it.
 

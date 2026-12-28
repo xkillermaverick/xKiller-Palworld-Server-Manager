@@ -2,7 +2,7 @@
 
 **Customers** in the control panel gives other people their own servers: they sign in, see only what is theirs, and invite their friends. You can add customers by hand, or let a shop do it. Then a paid order becomes a customer, an unpaid one is paused, and nobody has to press a button.
 
-Renting out servers is business use, so you need a product key for this app and a license from Pocketpair, who make Palworld.
+Everything on this page works for everybody. Renting out servers is business use, though, so ask xKillerMaverick for [permission](../COMMERCIAL-USE.md) first, and Pocketpair, who make Palworld.
 
 ## Before a shop can reach you
 

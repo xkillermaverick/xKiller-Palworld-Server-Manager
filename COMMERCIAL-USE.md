@@ -1,6 +1,8 @@
-# What is free, and what needs a product key
+# What is free, and what a business has to ask
 
-The app is free for everyone who runs a server for fun. Only a business needs a product key.
+The app is free for everyone who runs a server for fun. Only a business has to ask xKillerMaverick for permission.
+
+Every part of the app works for everybody. Nothing in it is locked, and no product key is needed for any of it.
 
 The size of your server never matters. Two friends or two thousand members, one server or ten, it stays free.
 
@@ -13,7 +15,7 @@ The size of your server never matters. Two friends or two thousand members, one 
 - Schools, charities, public bodies and other noncommercial organizations.
 - Trying the app out, learning from its code, and changing it for yourself.
 
-## Needs a product key
+## Ask first
 
 - Renting or selling servers to other people, or looking after their servers for money.
 - Running a server as part of a business, for example at a paid event, for paying guests or to advertise something.
@@ -22,7 +24,13 @@ The size of your server never matters. Two friends or two thousand members, one 
 
 Costs are what you pay for the server and the community around it: hosting, hardware, electricity, a website, plug-ins. Money that is left over and goes into next month's bills is not profit.
 
-Not sure? Then it is most likely free. [Ask on GitHub](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/issues) if you want to be certain.
+To ask for permission, or when you are not sure, [write on GitHub](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/discussions). Most things people ask about turn out to be free.
+
+## What a product key does
+
+It activates the app on one computer, for somebody without an account at xkillerclan.com. The app does the same with it and without it. It is not a license for a business and not a receipt.
+
+That website is not online yet, so nobody can get a key today.
 
 ## How the app notices
 
@@ -34,17 +42,17 @@ Commercial use can only really be known by asking, so that is what the app does.
 
 The number of players or servers, donations, a rented computer and AMP, Pelican or Pterodactyl are not signs. Your answer stays on your computer, and nothing about this is sent anywhere. A wrong guess costs one click, and the same question is never asked again.
 
-A business without a key sees a reminder. Nothing is switched off.
+A business is told about this page once. Nothing is switched off.
 
 ## The legal part
 
 The app is under the [PolyForm Noncommercial License 1.0.0](LICENSE). In addition, xKillerMaverick, the licensor, permits every use listed under "Always free" above.
 
-A product key from xKillerMaverick permits commercial use on the computer where it is used, for as long as the key is active. Keys come from xkillerclan.com, which is not online yet.
+Every other use needs written permission from xKillerMaverick.
 
 Copies of version 2 published here before that license was added, on December 27, 2026, were under the MIT License and stay under it. The older versions in the history were made by Andrew Rutherford, who keeps all rights to them.
 
-A product key covers this app and nothing else. A business also has to look at these:
+That permission covers this app and nothing else. A business also has to look at these:
 
 - **Palworld:** [its agreement](https://eula.pocketpair.jp/eula-pdf/common/eula_20250318_en.pdf) allows personal, noncommercial use, and names internet cafés, gaming centers and renting out as not allowed. Ask Pocketpair first.
 - **Steam:** [its agreement](https://store.steampowered.com/subscriber_agreement/) is for personal, noncommercial use too. The server is downloaded with Valve's SteamCMD, so ask Valve as well.

@@ -1,4 +1,4 @@
-"""Whether this app is used for fun or for a business. Only a business needs a product key.
+"""Whether this app is used for fun or for a business. Only a business has to ask for permission.
 
 Nobody can prove this from the outside, so a sign never decides anything: it only makes the app ask, once. The answer
 stays on this computer and nothing is switched off. What counts as a business is written in COMMERCIAL-USE.md.
@@ -28,7 +28,8 @@ logApp = logging.getLogger(__name__)
 
 HOUR = 3600
 PERSONAL, BUSINESS = "personal", "business"
-NEEDS_KEY = "A server that is run as a business needs a product key. Everything keeps working in the meantime."
+NOTICE = "A business asks xKillerMaverick for permission to use this app. Everything keeps working in the meantime."
+_TOLD = "told"
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,7 +214,13 @@ class Usage:
         self.options.strUse = strUse
         self._objEngine.save_settings()
 
-    def notices(self) -> list[str]:
-        """What a business without a key should know."""
-        blnNeeded = self.options.strUse == BUSINESS and not account.activated(self._objEngine)
-        return [NEEDS_KEY] if blnNeeded else []
+    @property
+    def notice(self) -> str:
+        """What a business should know, until it was read once."""
+        return NOTICE if self.options.strUse == BUSINESS and _TOLD not in self.options.lstAnswered else ""
+
+    def read(self) -> None:
+        """Somebody read the notice, so it does not come again."""
+        if _TOLD not in self.options.lstAnswered:
+            self.options.lstAnswered.append(_TOLD)
+            self._objEngine.save_settings()

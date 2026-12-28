@@ -12,14 +12,13 @@ from ...core import usage
 from ...core.language import shown
 from ...core.paths import asset
 from .. import logo
-from ..links import go
+from ..links import USE_GUIDE, go
 from ..widgets import EDGE, Card, Group, Option, Page, Section, button, label, row
 
 if TYPE_CHECKING:
     from ..window import Window
 
 ORIGINAL = "https://github.com/Andrew1175/Palworld-Dedicated-Server-Manager"
-USE_GUIDE = f"{HOMEPAGE}/blob/main/COMMERCIAL-USE.md"
 LICENSES = f"{HOMEPAGE}/blob/main/THIRD-PARTY.md"
 # Name, license, address and what it inspired. No code from any of these is in this app.
 PROJECTS = (
@@ -131,7 +130,7 @@ PARTS = (
 
 
 class Use(Group):
-    """How the app is used. It is free for fun, and a business needs a product key."""
+    """How the app is used. It is free for fun, and a business asks first."""
 
     def __init__(self, frmWindow: Window) -> None:
         """Shows the two ways with what belongs to each."""
@@ -149,7 +148,8 @@ class Use(Group):
             (
                 usage.BUSINESS,
                 "For a business",
-                "Needs a product key. Renting out servers, running one for a company, or earning more than the server costs.",
+                "Ask xKillerMaverick for permission first. Renting out servers, running one for a company, or earning more than "
+                "the server costs.",
             ),
         ):
             wgtOption = Option(strTitle, strHelp, lambda strUse=strUse: self._pick(strUse))
@@ -160,7 +160,7 @@ class Use(Group):
         self.refresh()
 
     def _pick(self, strUse: str) -> None:
-        """Keeps the choice. A business without a key sees the message at the top of the window."""
+        """Keeps the choice. A business is told once at the top of the window what to do."""
         self.objUsage.choose(strUse)
 
     def refresh(self) -> None:

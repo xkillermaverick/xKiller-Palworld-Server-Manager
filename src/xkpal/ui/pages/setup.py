@@ -49,7 +49,7 @@ class Setup(Page):
         wgtAway.add(Connect(frmWindow, self._connected))
         self.add(wgtAway)
         self._add_extras()
-        self.add(label("The app is free for everyone who plays for fun. A business needs a product key.", "soft"))
+        self.add(label("The app is free for everyone who plays for fun. A business asks for permission first.", "soft"))
         self.finish()
 
     def _add_local(self) -> None:

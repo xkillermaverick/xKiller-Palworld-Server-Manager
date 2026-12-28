@@ -66,7 +66,7 @@ def test_the_app_asks_once_and_believes_the_answer(bench: Bench, private: None) 
     assert "earn more than the server costs" in objUsage.question
     objUsage.answer(blnBusiness=False)
     objUsage.look()
-    assert not objUsage.question and not objUsage.notices()
+    assert not objUsage.question and not objUsage.notice
     # Another kind of sign is another question.
     bench.objEngine.settings.objMessages.lstLines.append("Servers for rent")
     objUsage.look()
@@ -76,10 +76,13 @@ def test_the_app_asks_once_and_believes_the_answer(bench: Bench, private: None) 
 def test_a_business_is_reminded_and_keeps_everything(bench: Bench, site: Site, private: None) -> None:
     objEngine = bench.objEngine
     objEngine.objUsage.choose(usage.BUSINESS)
-    assert objEngine.objUsage.notices() == [usage.NEEDS_KEY]
+    assert objEngine.objUsage.notice == usage.NOTICE
     assert all(account.works(objEngine, strName) for strName in account.FREE)
+    # A product key only activates the app. It is no permission for a business, so it changes nothing here.
     account.use_key(objEngine, KEY)
-    assert not objEngine.objUsage.notices()
+    assert objEngine.objUsage.notice == usage.NOTICE
+    objEngine.objUsage.read()
+    assert not objEngine.objUsage.notice
     # Nothing about it is told to the website.
     assert "business" not in str(site.named("activate")) + str(site.named("activate/look"))
 

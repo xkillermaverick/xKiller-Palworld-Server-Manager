@@ -31,6 +31,7 @@ from ..core.language import shown
 from . import logo, pages, theme
 from .bridge import Bridge
 from .languages import speak
+from .links import USE_GUIDE, go
 from .pointer import Watcher
 from .scenery import Stage
 from .sidebar import Sidebar
@@ -296,9 +297,12 @@ class Window(QMainWindow):
     def _show_standing(self) -> None:
         """Shows what has to be read about the account or the product key, on every page until it is over."""
         objUsage = self.objEngine.objUsage
-        strWords = "\n".join([*account.notices(self.objEngine), *objUsage.notices()])
-        if not strWords and not self.needs_setup and objUsage.question:
-            self._ask_use(objUsage.question)
+        strWords = "\n".join(account.notices(self.objEngine))
+        if not strWords and not self.needs_setup and (objUsage.question or objUsage.notice):
+            if objUsage.question:
+                self._ask_use(objUsage.question)
+            else:
+                self._tell_business(objUsage.notice)
             return
         if not strWords:
             self.wgtStanding.hide()
@@ -316,6 +320,18 @@ class Window(QMainWindow):
 
         if shown(strQuestion) != self.wgtStanding.lblWords.text() or self.wgtStanding.isHidden():
             self.wgtStanding.show_for(strQuestion, ("No", lambda: answer(False)), ("Yes", lambda: answer(True)))
+        self.wgtStanding.btnFirst.show()
+
+    def _tell_business(self, strWords: str) -> None:
+        """Says once what a business has to do. Nothing is switched off."""
+        if shown(strWords) != self.wgtStanding.lblWords.text() or self.wgtStanding.isHidden():
+
+            def read() -> None:
+                """Takes the words away for good."""
+                self.objEngine.objUsage.read()
+                self._refresh()
+
+            self.wgtStanding.show_for(strWords, ("What counts as a business", lambda: go(USE_GUIDE)), ("OK", read))
         self.wgtStanding.btnFirst.show()
 
     def _new_event(self, objEvent: Event) -> None:

@@ -32,7 +32,7 @@ Safer
 - Events about accounts and signing in are only shown to people who manage accounts.
 
 Good to know
-- Customers and the shop are for a business and need a product key. Everything else stays free, with as many servers and linked managers as you like.
+- Customers and the shop are for people who rent out servers. Nothing is locked, and you can have as many servers and linked managers as you like.
 - The test needs disk space and memory for a second server. It is off until you turn it on under Updates.
 
 Version 2.9.0
@@ -251,7 +251,7 @@ New
 
 License
 - Every part, tool and service with its license, and a thank-you to everyone whose ideas helped, in one file.
-- Free for everyone who plays for fun, with any number of friends, players or servers. A business needs a product key. The app asks when something looks like a business, and never switches anything off because of it.
+- Free for everyone who plays for fun, with any number of friends, players or servers. A business asks for permission first. The app asks when something looks like a business, and never switches anything off because of it.
 
 Changed
 - Every part can be turned off, and a part that is off uses no memory.

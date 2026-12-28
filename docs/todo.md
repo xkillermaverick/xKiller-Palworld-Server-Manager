@@ -87,7 +87,7 @@ Free for everybody, also for somebody with ten servers of their own. Each server
 
 ## 5c. Made for a business
 
-What makes a product key worth paying for. The ideas come from what [TCAdmin](https://www.tcadmin.com/features/), [AMP Enterprise](https://cubecoders.com/AMPNetworkEdition) and newer panels sell to hosting companies. Each part is a switch of its own, off until somebody turns it on, and has a name the website can use. Needs 5b and the control panel first.
+For people who look after servers for others. The ideas come from what [TCAdmin](https://www.tcadmin.com/features/), [AMP Enterprise](https://cubecoders.com/AMPNetworkEdition) and newer panels sell to hosting companies. Each part is a switch of its own, off until somebody turns it on, and has a name the website can use. Needs 5b and the control panel first.
 
 Customers
 
@@ -130,11 +130,11 @@ Events and schools
 
 Next level: things no other panel does
 
-This app already reads saved worlds, explains crashes and measures what a server needs. These build on that. What helps somebody with their own server stays free. The key pays for doing it for other people.
+This app already reads saved worlds, explains crashes and measures what a server needs. These build on that. None of it is locked.
 
 - [x] Test an update on a hidden copy of the server, with its world and mods: does it open, how fast does it run, which mod breaks it. Free for everybody. In 3.0.0.
 - [ ] The same test for a new version of a mod.
-- [ ] Bring back one player: take one character with Pals and items out of an older copy, without setting anybody else back. Free by hand. The key lets customers do it themselves, within limits you set.
+- [ ] Bring back one player: take one character with Pals and items out of an older copy, without setting anybody else back. Free by hand. Customers can do it themselves, within limits you set.
 - [ ] A help desk that answers first: a customer presses "Something is wrong", the app looks at the server, repairs what it knows and explains the rest in the customer's language. Only what is left becomes a ticket, with all the facts in it.
 - [ ] A spare computer: it always has a fresh copy of the worlds. When the first computer goes silent, the servers start there, and the first one is kept from starting them too.
 - [ ] Servers move by themselves to a computer with more room, at night and while nobody plays.
@@ -181,6 +181,19 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [x] Roles people make themselves: ready-made ones to start from (viewer, moderator, admin, owner), each right on or off, and own names for them. The same lists count for the site, the bots and chat commands.
 - [x] App to app: this app on your own computer connects to this app on the server's computer, and then has full control, also of the program itself. Without the app over there, only what the game allows from outside is shown, and force-closing, files, installing and updating are hidden.
 - [x] The site's own name, picture, color, welcome words and landscape, which pages it has, and how strict it is.
+
+Files from outside. Asked for on December 28, 2026.
+
+- [ ] Every file somebody brings in is looked at first: is it whole, is it what its name says, is it safe. This counts for settings, presets, saves, backups, mods, looks, languages, pictures and videos.
+- [ ] A damaged one is not simply refused. Whatever can still be read is taken out and listed, with what is lost, and the original stays as it was.
+- [ ] One window for all of them, so it always looks and works the same.
+
+The website on rented web space, for 3.3.0. Asked for on December 28, 2026.
+
+- [ ] Find out what ordinary web hosting allows and forbids: PHP versions, database, how long a page may run, scheduled jobs, connections that stay open, and which orders their firewalls block.
+- [ ] The website and the control panel as a folder to upload, made with PHP and a database, for people who do not reach the server's computer directly. The app calls the site, never the other way around, so no port has to be opened.
+- [ ] What such a host cannot do is replaced by something slower or hidden, with the reason beside it.
+- [ ] The same protection as on the app's own site: strict browser rules, limits for guessing and floods, sessions that can be ended, sealed messages between the site and the app that cannot be sent twice, uploads that can never run, and a check of its own files for changes.
 
 Accounts, for 3.3.0. Asked for on December 28, 2026.
 
@@ -299,7 +312,7 @@ Half built and on `main`. [pending.md](pending.md) has the order.
 
 ## 13. License
 
-- [x] PolyForm Noncommercial: free for everyone who plays for fun, and a business needs a product key. [COMMERCIAL-USE.md](../COMMERCIAL-USE.md) says what counts.
+- [x] PolyForm Noncommercial: free for everyone who plays for fun, and a business asks for permission. A product key only activates the app. [COMMERCIAL-USE.md](../COMMERCIAL-USE.md) says what counts.
 - [x] Signs of a business make the app ask once. They never decide anything, nothing is switched off, and nothing is sent.
 
 ## 14. Release

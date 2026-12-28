@@ -20,7 +20,7 @@ Next, in this order:
 5. Videos: keep QtMultimedia in the finished app (`tools/build_app.py`, `tools/pack_linux.py`) and name FFmpeg in the list of licenses.
 6. Every page in light and dark, small windows, fingers, German, Japanese and Russian. Then the translations (57 texts are missing), new pictures for the README, the changelog, the whole test suite, Check and Build, and version 3.2.0.
 
-**3.3.0 comes right after it:** accounts on a real database, ranks and better names for the roles (section 8), and the app on rented servers, in containers and in the panels of hosting companies (section 10).
+**3.3.0 comes right after it:** accounts on a real database, ranks and better names for the roles (section 8), the website as a PHP package for rented web space (section 8), and the app on rented servers, in containers and in the panels of hosting companies (section 10).
 
 **GitHub.** Every finding of the code scan is fixed or closed with a reason, and no warning is open. Still to do: more pages for the wiki, a public board with the plans, a page of its own through GitHub Pages, and the picture for shared links, which only the owner can upload (Settings, General, Social preview).
 
@@ -44,7 +44,7 @@ Next, in this order:
 ## Needs a word from the owner
 
 - Nexus Mods has to register the app before people can sign in there from inside the app. The mail is ready in [nexus.md](nexus.md). They may say no. Until then everybody downloads with the browser, which works without registration.
-- Before product keys are sold, somebody who knows the law should read COMMERCIAL-USE.md. Palworld's and Steam's own agreements do not allow commercial use without asking them.
+- Before a business gets permission, somebody who knows the law should read COMMERCIAL-USE.md. Palworld's and Steam's own agreements do not allow commercial use without asking them.
 
 ## Ideas that are not built
 

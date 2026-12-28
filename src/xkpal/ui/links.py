@@ -8,7 +8,11 @@ from pathlib import Path
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
+from .. import HOMEPAGE
+
 logApp = logging.getLogger(__name__)
+
+USE_GUIDE = f"{HOMEPAGE}/blob/main/COMMERCIAL-USE.md"
 
 
 def go(strAddress: str) -> bool:

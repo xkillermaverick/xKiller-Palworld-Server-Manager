@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QBoxLayout, QCheckBox, QHBoxLayout, QMenu, QVBoxLayout, QWidget
 
-from ...core import skin, text
+from ...core import account, skin, text
 from ...core.language import shown
 from ...core.linked import neighbours
 from ...core.linked.line import Reach
@@ -188,8 +188,8 @@ class ServersPage(Page):
         lstNeeded = [strId for strId in ("servers", "site", "customers") if not self.objEngine.objFeatures.is_on(strId)]
         if lstNeeded:
             if not self.objEngine.objFeatures.may_use("customers"):
-                self.frmWindow.say("Renting out servers needs a product key.", "warn")
-                self.frmWindow.open("about")
+                self.frmWindow.say(account.NOT_FREE, "warn")
+                self.frmWindow.open("remote")
                 return
             strText = "This turns on your website, where you and your customers sign in."
             if not Ask.sure(self.frmWindow, "Rent out servers?", strText, "Turn on"):
