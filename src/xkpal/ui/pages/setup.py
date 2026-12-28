@@ -21,7 +21,6 @@ if TYPE_CHECKING:
 
 
 PROGRAM = ServerLayout(Path()).launcher.name
-HOST = "Use a server you already have, or let the app download a new one from Steam."
 MAC_HOST = (
     "Palworld has no server for the Mac. This Mac can look after one on another computer, or run the one for Linux in a "
     "container."
@@ -33,7 +32,7 @@ class Setup(Page):
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the page."""
-        super().__init__("Set up your server", MAC_HOST if MAC else HOST)
+        super().__init__("Set up your server", MAC_HOST if MAC else "")
         self.frmWindow = frmWindow
         self.objEngine = frmWindow.objEngine
         self.tupOld = migrate.find_old_settings(program_folder())
@@ -46,34 +45,22 @@ class Setup(Page):
             )
 
         self._add_local()
-        wgtAway = Section("Use a server on another computer", CONNECT_HELP)
+        wgtAway = Section("On another computer", CONNECT_HELP)
         wgtAway.add(Connect(frmWindow, self._connected))
         self.add(wgtAway)
-        self._add_website()
+        self._add_extras()
         self.add(label("The app is free for everyone who plays for fun. A business needs a product key.", "soft"))
         self.finish()
 
     def _add_local(self) -> None:
         """The three ways to begin on this computer: found, chosen or new."""
-        pnlExtras = Card("Turn on while you are here", "Both can be changed later under Automation.")
-        self.dicExtras: dict[str, QCheckBox] = {}
-        for strFeatureId in ("backups", "crash_restart"):
-            objFeature = BY_ID[strFeatureId]
-            chkBox = QCheckBox(shown(f"{objFeature.strTitle}. {objFeature.strHelp}"))
-            chkBox.setChecked(True)
-            self.dicExtras[strFeatureId] = chkBox
-            pnlExtras.add(chkBox)
-
-        self.pnlFound = Group("Use a server on this computer")
+        self.pnlFound = Group("On this computer")
         self.wgtPlaces = self.pnlFound.add(label("Looking for servers.", "soft"))
         self.add(self.pnlFound)
 
-        pnlFresh = Card(
-            "Install a new server",
-            "Needs about 5 GB. No Steam account is needed.",
-        )
-        self.btnWays = button("Choose how it runs", self._show_ways)
-        pnlFresh.add_row(button("Choose where to install", self._install, "primary"), self.btnWays, 1)
+        pnlFresh = Card("Install a new server", "About 5 GB. No Steam account needed.")
+        self.btnWays = button("How it runs", self._show_ways)
+        pnlFresh.add_row(button("Install", self._install, "primary"), self.btnWays, 1)
         self.lblWay = label("", "soft")
         pnlFresh.add(self.lblWay)
         self.add(pnlFresh)
@@ -81,20 +68,23 @@ class Setup(Page):
         self.wgtWays.setVisible(False)
         self.add(self.wgtWays)
         self._say_way()
-        self.add(pnlExtras)
         self.frmWindow.objBridge.run(find_installed_servers, self._show_found)
 
-    def _add_website(self) -> None:
-        """The website of the app, the one of the clan, or both."""
+    def _add_extras(self) -> None:
+        """What is turned on together with the server: the usual helpers, and the app's website, the clan's, or both."""
         dicOn = self.objEngine.settings.dicFeatures
-        pnlSites = Card("Website", "Only this computer can open it until you let others in.")
+        pnlExtras = Card("Also turn on")
+        self.dicExtras = {strName: QCheckBox(shown(BY_ID[strName].strTitle)) for strName in ("backups", "crash_restart")}
+        for chkBox in self.dicExtras.values():
+            chkBox.setChecked(True)
         self.chkOwn = QCheckBox(shown("Your website"))
+        self.chkOwn.setToolTip(shown("Only this computer can open it until you let others in."))
         self.chkOwn.setChecked(dicOn.get("site", True))
         self.chkClan = QCheckBox("xkillerclan.com")
         self.chkClan.setChecked(dicOn.get("remote", False))
-        pnlSites.add(self.chkOwn)
-        pnlSites.add(self.chkClan)
-        self.add(pnlSites)
+        for chkBox in (*self.dicExtras.values(), self.chkOwn, self.chkClan):
+            pnlExtras.add(chkBox)
+        self.add(pnlExtras)
 
     def _turn_on_website(self) -> None:
         """Turns on the websites that were checked. A new one is only open for this computer."""
@@ -133,7 +123,7 @@ class Setup(Page):
 
     def _show_found(self, lstFolders: list[Path]) -> None:
         """Shows the servers that were found in Steam."""
-        self.wgtPlaces.setText(shown("" if lstFolders else "None was found in your Steam libraries."))
+        self.wgtPlaces.setText(shown("" if lstFolders else "None found in Steam."))
         self.wgtPlaces.setVisible(not lstFolders)
         for pthFolder in lstFolders:
             lblWords = label(str(pthFolder))
