@@ -1,0 +1,278 @@
+"""The programs a website needs: installing, going back, and the address on the internet they give."""
+
+from __future__ import annotations
+
+import hashlib
+import http.client
+import os
+import stat
+import sys
+import tarfile
+import time
+import zipfile
+from pathlib import Path
+from urllib.request import urlopen
+
+import pytest
+
+from conftest import Bench, until
+from test_site_server import Open
+from xkpal.core.hosting import front, kit, makers, tunnel
+from xkpal.core.hosting.door import DIRECT, QUICK, TUNNEL, Door
+from xkpal.core.hosting.kit import Kit, KitError
+from xkpal.core.hosting.makers import CADDY, CLOUDFLARED, Release
+from xkpal.core.tasks import Task
+
+# Plays Cloudflare's program: it says its version, makes tunnels, and says that it is ready.
+PLAYS = """#!{python}
+import json, pathlib, sys, time
+strVersion, lstSaid = "{version}", sys.argv[1:]
+pthHome = pathlib.Path(__import__("os").environ["HOME"])
+if "--version" in lstSaid:
+    print("cloudflared version " + strVersion + " (built today)")
+elif "login" in lstSaid:
+    print("https://dash.cloudflare.com/argotunnel?callback=1", flush=True)
+    (pthHome / ".cloudflared").mkdir(exist_ok=True)
+    (pthHome / ".cloudflared" / "cert.pem").write_text("the key")
+elif "create" in lstSaid:
+    pathlib.Path(lstSaid[lstSaid.index("--credentials-file") + 1]).write_text(
+        json.dumps({{"TunnelID": "11111111-2222-3333-4444-555555555555"}})
+    )
+elif "route" in lstSaid:
+    strName = lstSaid[-1]
+    if strName.startswith("taken") and "--overwrite-dns" not in lstSaid:
+        print("Failed to add route: An A, AAAA, or CNAME record with that host already exists.")
+        sys.exit(1)
+    print("Added CNAME " + strName + (".mine.com" if "other" in strName else "") + " which will route to this tunnel")
+elif {broken}:
+    print("ERR it broke")
+    sys.exit(1)
+else:
+    if "--url" in lstSaid:
+        print("INF |  https://four-nice-words-here.trycloudflare.com  |", flush=True)
+    print("INF Registered tunnel connection connIndex=0", flush=True)
+    time.sleep(600)
+"""
+
+
+def task() -> Task:
+    """A job nobody watches."""
+    return Task("Trying")
+
+
+@pytest.fixture
+def shop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Publishes a version of Cloudflare's program. The app gets it as if it came from GitHub."""
+    if sys.platform == "win32":
+        pytest.skip("The stand-in is a script, which Windows does not start as a program.")
+    dicNow: dict[str, Release] = {}
+    dicFiles: dict[str, bytes] = {}
+
+    def publish(strVersion: str, *, blnBroken: bool = False, strSays: str = "") -> None:
+        """Puts out a new version."""
+        bytProgram = PLAYS.format(python=sys.executable, version=strSays or strVersion, broken=blnBroken).encode()
+        strUrl = f"https://github.com/cloudflare/cloudflared/{strVersion}/cloudflared-linux-amd64"
+        dicFiles[strUrl] = bytProgram
+        dicNow["now"] = Release(strVersion, strUrl, hashlib.sha256(bytProgram).hexdigest(), len(bytProgram))
+
+    def fetch(strUrl: str, pthTarget: Path, _objTask: Task, **_dicMore: object) -> Path:
+        """Stands in for the download."""
+        pthTarget.parent.mkdir(parents=True, exist_ok=True)
+        pthTarget.write_bytes(dicFiles[strUrl])
+        return pthTarget
+
+    monkeypatch.setattr(kit, "latest", lambda _objProgram: dicNow["now"])
+    monkeypatch.setattr(kit, "download", fetch)
+    publish("2026.1.0")
+    return publish
+
+
+def test_a_new_version_is_tried_before_it_is_used(shop, tmp_path: Path) -> None:
+    """One that does not start never replaces the one in use, and one that fails later can be undone."""
+    objKit = Kit(tmp_path / "web")
+    assert objKit.version(CLOUDFLARED) == ""
+    assert objKit.install(CLOUDFLARED, task()) == "2026.1.0"
+    pthFirst = objKit.file(CLOUDFLARED)
+    assert pthFirst.stat().st_mode & stat.S_IXUSR
+    shop("2026.2.0", strSays="something else")
+    objKit.look()
+    assert objKit.newer(CLOUDFLARED) == "2026.2.0"
+    with pytest.raises(KitError, match="does not start here"):
+        objKit.install(CLOUDFLARED, task())
+    assert objKit.version(CLOUDFLARED) == "2026.1.0"
+    assert not (pthFirst.parents[1] / "2026.2.0").exists()
+    shop("2026.10.0")
+    assert objKit.install(CLOUDFLARED, task()) == "2026.10.0"
+    assert pthFirst.is_file()
+    assert objKit.back(CLOUDFLARED) == "2026.1.0"
+    assert objKit.newer(CLOUDFLARED) == "", "a version that failed is not offered again"
+    assert objKit.back(CLOUDFLARED) == ""
+
+
+def test_the_old_version_goes_when_the_new_one_works(shop, tmp_path: Path) -> None:
+    """Not before, and what the program keeps for itself stays."""
+    objKit = Kit(tmp_path / "web")
+    objKit.install(CLOUDFLARED, task())
+    (objKit.data(CLOUDFLARED) / "tunnel.json").write_text("{}")
+    shop("2026.2.0")
+    objKit.install(CLOUDFLARED, task())
+    objKit.settle(CLOUDFLARED)
+    assert {pthOne.name for pthOne in (tmp_path / "web" / "cloudflared").iterdir()} == {"2026.2.0", "data"}
+    assert (objKit.data(CLOUDFLARED) / "tunnel.json").is_file()
+    assert objKit.data(CLOUDFLARED).stat().st_mode & 0o077 == 0
+    objKit.remove(CLOUDFLARED)
+    assert not (tmp_path / "web" / "cloudflared").exists()
+
+
+def test_packed_downloads(tmp_path: Path) -> None:
+    """A zip and a tar, with and without a folder around everything."""
+    for intAt, (strEnding, strInside) in enumerate(((".zip", "a/"), (".zip", ""), (".tar.gz", ""), (".tgz", "b/"))):
+        pthMain = tmp_path / "source" / CADDY.strFile
+        pthMain.parent.mkdir(exist_ok=True)
+        pthMain.write_bytes(b"program")
+        pthPacked = tmp_path / f"packed{intAt}"
+        if strEnding == ".zip":
+            with zipfile.ZipFile(pthPacked, "w") as filZip:
+                filZip.write(pthMain, f"{strInside}{CADDY.strFile}")
+        else:
+            with tarfile.open(pthPacked, "w:gz") as filTar:
+                filTar.add(pthMain, f"{strInside}{CADDY.strFile}")
+        pthTarget = tmp_path / f"out{intAt}"
+        kit._lay_out(pthPacked, f"https://example.com/caddy{strEnding}", pthTarget, CADDY)
+        assert (pthTarget / CADDY.strFile).read_bytes() == b"program"
+
+
+def test_names() -> None:
+    """What people type becomes a name, and what cannot be one does not."""
+    assert front.clean_name(" https://Palworld.Example.com/ ") == "palworld.example.com"
+    assert front.clean_name("münchen.de") == "xn--mnchen-3ya.de"
+    for strBad in ("", "localhost", "192.168.1.5", "a b.com", "x.com {\n admin", "-a.com", "a..com"):
+        assert front.clean_name(strBad) == "", strBad
+
+
+def test_connecting_a_domain(shop, tmp_path: Path) -> None:
+    """The key for the whole domain is gone afterwards, and a name that is in use is never taken without asking."""
+    objKit = Kit(tmp_path / "web")
+    objKit.install(CLOUDFLARED, task())
+    pthData = objKit.data(CLOUDFLARED)
+    with pytest.raises(tunnel.NameTaken):
+        tunnel.connect(objKit, "taken.example.com", task())
+    assert not tunnel.connected(objKit)
+    with pytest.raises(KitError, match="does not belong to the domain"):
+        tunnel.connect(objKit, "palworld.other.com", task())
+    tunnel.connect(objKit, "taken.example.com", task(), blnReplace=True)
+    assert tunnel.connected(objKit)
+    assert not (pthData / ".cloudflared" / "cert.pem").exists()
+    lstWords = tunnel.command(objKit, "taken.example.com", 1234)
+    strSettings = (pthData / "settings.yml").read_text()
+    assert lstWords[-1] == "run"
+    assert "http://127.0.0.1:1234" in strSettings
+    assert "taken.example.com" in strSettings
+
+
+def test_a_version_that_does_not_work_goes_back(shop, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The address opens again with the version before, by itself."""
+    monkeypatch.setattr("xkpal.core.hosting.door._PAUSES", (0.05,))
+    objKit = Kit(tmp_path / "web")
+    objKit.install(CLOUDFLARED, task())
+    objDoor = Door(objKit, lambda: None)
+    try:
+        objDoor.start(QUICK, "", 1234)
+        until(lambda: objDoor.address)
+        assert objDoor.address == "https://four-nice-words-here.trycloudflare.com"
+        shop("2026.2.0", blnBroken=True)
+        assert objDoor.update(task()) == "2026.2.0"
+
+        def works() -> bool:
+            """Looks after it like the app does."""
+            objDoor.tick()
+            return bool(objDoor.address)
+
+        until(works)
+        assert objKit.version(CLOUDFLARED) == "2026.1.0"
+    finally:
+        objDoor.stop()
+    assert not objDoor.address
+
+
+def test_what_caddy_says() -> None:
+    """Its words become ones that help."""
+    strLine = '{"level":"error","msg":"could not get certificate from issuer","error":"%s"}'
+    assert "does not lead to this computer" in front.problem_in(strLine % "urn:ietf:params:acme:error:dns - NXDOMAIN")
+    assert "router" in front.problem_in(strLine % "urn:ietf:params:acme:error:connection - Timeout during connect")
+    assert "Another program" in front.problem_in("Error: listen tcp :443: bind: address already in use")
+    assert "does not let" in front.problem_in("Error: listen tcp :80: bind: permission denied")
+    assert front.problem_in('{"level":"info","msg":"serving initial configuration"}') == ""
+
+
+def test_visitors_through_the_address(shop, bench: Bench, tmp_path: Path) -> None:
+    """They come from anywhere, although the port is only for this computer, and count under their own address."""
+    opened = Open(bench, tmp_path)
+    Kit(bench.objEngine.objPaths.programs).install(CLOUDFLARED, task())
+    bench.objEngine.settings.objSite.strDoor = QUICK
+    bench.objEngine.objFeatures.sync()
+    until(lambda: opened.part.objDoor.address and opened.server.intDoorPort)
+    assert "Your website has a new address" in bench.titles()
+    strName = opened.part.objDoor.strName
+
+    def ask(strPath: str, **dicMore: str) -> tuple[int, bytes]:
+        """Asks like Cloudflare's program does."""
+        objLink = http.client.HTTPConnection("127.0.0.1", opened.server.intDoorPort, timeout=20)
+        objLink.request("GET", strPath, headers={strOne.replace("_", "-"): strTwo for strOne, strTwo in dicMore.items()})
+        objAnswer = objLink.getresponse()
+        return objAnswer.status, objAnswer.read()
+
+    dicVisitor = {"Host": strName, "X_Forwarded_For": "1.1.1.1, 203.0.113.9", "X_Forwarded_Proto": "https"}
+    assert ask("/api/hello", **dicVisitor)[0] == 200
+    assert ask("/api/hello", **{**dicVisitor, "Host": "evil.example.com"})[0] == 421
+    assert ask("/api/hello", Host=strName)[0] == 403, "nobody gets in without saying for whom"
+    assert ask("/api/hello", **{**dicVisitor, "X_Forwarded_For": "127.0.0.1"})[0] == 403
+    # The other way in is as closed as before.
+    assert opened.browser().ask("GET", "/api/hello", X_Forwarded_For="203.0.113.9")[0] == 403
+    objOwner = opened.browser("owner")
+    dicNow = objOwner.ask("GET", "/api/live?once=1")[1]
+    assert "state" in dicNow
+    bench.objEngine.settings.objSite.strDoor = ""
+    bench.objEngine.objFeatures.sync()
+    until(lambda: opened.server.open and not opened.server.intDoorPort)
+    assert not opened.part.objDoor.address
+
+
+@pytest.mark.skipif(not os.environ.get("GITHUB_ACTIONS"), reason="needs the real internet")
+def test_the_real_programs(bench: Bench, tmp_path: Path) -> None:
+    """Gets both from their makers, and opens a real address that leads to this control panel."""
+    opened = Open(bench, tmp_path)
+    objKit = opened.part.objDoor.objKit
+    for objProgram in makers.ALL:
+        assert objKit.install(objProgram, task()) == objKit.version(objProgram)
+    bench.objEngine.settings.objSite.strDoor = QUICK
+    bench.objEngine.objFeatures.sync()
+    dblEnd = time.monotonic() + 120
+    while time.monotonic() < dblEnd and not opened.part.objDoor.address:
+        time.sleep(0.5)
+    objDoor = opened.part.objDoor
+    assert objDoor.address, (objDoor.strProblem, list(objDoor._objHelper.objLast))
+    strSaid = ""
+    while time.monotonic() < dblEnd and "title" not in strSaid:
+        try:
+            with urlopen(f"{objDoor.address}/api/hello", timeout=20) as objAnswer:
+                strSaid = objAnswer.read().decode()
+        except OSError as excError:
+            strSaid = str(excError)
+            time.sleep(2)
+    assert "title" in strSaid, strSaid
+
+
+def test_the_settings_of_caddy(shop, tmp_path: Path) -> None:
+    """The name and the port are in them, and nobody else can change them while it runs."""
+    objKit = Kit(tmp_path / "web")
+    pthFile = tmp_path / "web" / "caddy" / "2.0.0" / CADDY.strFile
+    pthFile.parent.mkdir(parents=True)
+    pthFile.write_bytes(b"")
+    objKit._keep(CADDY, {"version": "2.0.0"})
+    front.command(objKit, "play.example.com", 4321)
+    strText = (objKit.data(CADDY) / "Caddyfile").read_text()
+    assert "admin off" in strText
+    assert "play.example.com {" in strText
+    assert "127.0.0.1:4321" in strText
+    assert {DIRECT, TUNNEL, QUICK} == {"direct", "tunnel", "quick"}

@@ -120,6 +120,14 @@ class Live:
             if lstPlayers is not None:
                 objEar.tell("players", lstPlayers)
 
+    def now(self, objCaller: Caller) -> dict[str, Any]:
+        """The same for a browser that asks again and again, because it cannot listen."""
+        objNow, objPerson = self._objEngine.objSnapshot, self._objHost.person(objCaller.objMember)
+        if not objPerson.may("view"):
+            return {}
+        lstPlayers = None if objNow.tupPlayers is None else [player_row(objPlayer) for objPlayer in objNow.tupPlayers]
+        return {"state": state_row(self._objEngine, objNow), **({} if lstPlayers is None else {"players": lstPlayers})}
+
     # The server's log
 
     def _follow_log(self, objEar: Ear) -> None:

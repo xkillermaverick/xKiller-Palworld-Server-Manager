@@ -103,6 +103,8 @@ class Host:
         self._lckFolder = threading.Lock()
         self._objFolder: SafeFolder | None = None
         self._strFolder = ""
+        # The name of the address on the internet that the app looks after, while there is one.
+        self.strDoorName = ""
 
     @property
     def options(self) -> SiteSettings:
@@ -230,7 +232,7 @@ class Host:
         try:
             ipaddress.ip_address(strPlain.split("%")[0])
         except ValueError:
-            return strPlain in self.names()
+            return strPlain in self.names() or (bool(self.strDoorName) and strPlain == self.strDoorName)
         return True
 
     def address(self) -> str:

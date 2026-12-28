@@ -31,7 +31,8 @@ class Connection(asyncio.Protocol):
         dicCount = self._objServer.dicConnections
         dicCount[self._strFrom] += 1
         # A program that passes visitors on brings all of them from one address.
-        blnMany = dicCount[self._strFrom] > MOST_EACH and not self._objServer.trusted(plain(self._strFrom))
+        blnPassing = self._objServer.trusted(plain(self._strFrom)) or self._objServer.at_door(objTransport)
+        blnMany = dicCount[self._strFrom] > MOST_EACH and not blnPassing
         self._objInner.connection_made(objTransport)
         if blnMany or sum(dicCount.values()) > MOST_CONNECTIONS:
             objTransport.abort()

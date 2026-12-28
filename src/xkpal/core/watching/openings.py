@@ -89,8 +89,8 @@ def find(objEngine: Engine) -> list[Opening]:
     if objEngine.objWorld is not None:
         lstFound += _passwords(objEngine.objWorld.raw())
     objSite = objEngine.settings.objSite
-    if objEngine.objFeatures.is_on("site") and objSite.strReach == "everywhere":
-        if not objSite.blnSecure:
+    if objEngine.objFeatures.is_on("site") and objSite.public:
+        if objSite.strReach == "everywhere" and not objSite.blnSecure:
             strWords = "Passwords travel to it in the open. Turn on the secure connection, or let only this network in."
             lstFound.append(
                 Opening("The control panel is on the internet without protection", strWords, "remote:own", "Change")

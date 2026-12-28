@@ -71,6 +71,9 @@ class Server:
         self.pthCertificate: Path | None = None
         self.strSeal = ""
         self.intPort = 0
+        # A second way in, only for the program behind the address on the internet. Visitors who come here are told apart
+        # from everybody else for certain, and no other setting is needed for it.
+        self.intDoorPort = 0
         self._lstProxies = networks(objHost.options.lstProxies)
         self._objLoop: asyncio.AbstractEventLoop | None = None
         self._objEnd: asyncio.Event | None = None
@@ -152,6 +155,12 @@ class Server:
         await objRunner.setup()
         objDoor = await self._open_door(objRunner, self.objHost.options.strReach == "here", objContext)
         self.intPort = objDoor.sockets[0].getsockname()[1]
+        objSide: asyncio.Server | None = None
+        if self.objHost.options.strDoor:
+            fncTalk = objRunner.server
+            assert fncTalk is not None
+            objSide = await self._objLoop.create_server(lambda: Connection(self, fncTalk()), host="127.0.0.1", port=0)
+            self.intDoorPort = objSide.sockets[0].getsockname()[1]
         self.objLive.begin()
         self._objReady.set()
         try:
@@ -162,6 +171,8 @@ class Server:
             self._objSigning.end()
             await self._objPassing.end()
             objDoor.close()
+            if objSide is not None:
+                objSide.close()
             await objRunner.cleanup()
 
     async def _open_door(self, objRunner: web.AppRunner, blnHere: bool, objContext: ssl.SSLContext | None) -> asyncio.Server:
@@ -204,10 +215,19 @@ class Server:
         """Says if this is a program that the user lets pass visitors on."""
         return objAddress is not None and inside(objAddress, self._lstProxies)
 
+    def at_door(self, objTransport: asyncio.BaseTransport | None) -> bool:
+        """Says if a connection comes from the program behind the address on the internet."""
+        tupHere = objTransport.get_extra_info("sockname") if objTransport is not None and self.intDoorPort else None
+        return bool(tupHere) and tupHere[1] == self.intDoorPort
+
+    def passed_on(self, objRequest: web.Request) -> bool:
+        """Says if somebody trustworthy passes this visitor on."""
+        return self.at_door(objRequest.transport) or self.trusted(plain(objRequest.remote or ""))
+
     def _where_from(self, objRequest: web.Request) -> tuple[Address | None, str]:
         """The address of the visitor and the country, if somebody trustworthy says so."""
-        objNear = plain(objRequest.remote or "")
-        if not self.trusted(objNear):
+        objNear, blnDoor = plain(objRequest.remote or ""), self.at_door(objRequest.transport)
+        if not blnDoor and not self.trusted(objNear):
             return objNear, ""
         strCountry = objRequest.headers.get("CF-IPCountry", "")[:2].upper()
         # The last address in the line that is not one of ours. Whatever stands before it, anybody can make up.
@@ -215,8 +235,10 @@ class Server:
             objOne = plain(strOne.strip())
             if objOne is None:
                 break
-            if not self.trusted(objOne):
+            if not self.trusted(objOne) and not (blnDoor and objOne.is_loopback):
                 return objOne, strCountry
+        if blnDoor:
+            return None, ""  # It always says who it is for. Another program on this computer does not get in here.
         return plain(objRequest.headers.get("X-Real-IP", "").strip()) or objNear, strCountry
 
     async def _check(self, objRequest: web.Request, fncHandler: Handler) -> web.StreamResponse:
@@ -262,14 +284,20 @@ class Server:
         objAddress, strCountry = self._where_from(objRequest)
         if objAddress is None:
             return said(403, "This site does not know where you are.")
-        if not self.trusted(plain(objRequest.remote or "")) and any(strOne in objRequest.headers for strOne in PASSED_ON):
+        if not self.passed_on(objRequest) and any(strOne in objRequest.headers for strOne in PASSED_ON):
             # Otherwise every visitor would count as this computer itself, which is never blocked.
             return said(
                 403,
                 f"A program at {objRequest.remote} passes visitors on to this site, but the site was not told to trust it. "
                 "Add that address in the app, under Remote control.",
             )
-        objVerdict = await asyncio.to_thread(self.objHost.objShield.look, objAddress, objRequest.raw_path, strCountry)
+        objVerdict = await asyncio.to_thread(
+            self.objHost.objShield.look,
+            objAddress,
+            objRequest.raw_path,
+            strCountry,
+            blnDoor=self.at_door(objRequest.transport),
+        )
         if objVerdict.intStatus:
             objAnswer = said(objVerdict.intStatus, objVerdict.strWords, wait=round(objVerdict.dblWait))
             if objVerdict.dblWait:
@@ -294,15 +322,15 @@ class Server:
 
     def safe(self, objRequest: web.Request) -> bool:
         """Says if the visitor's browser uses https, here or up to a program that passes it on."""
-        strWay = objRequest.headers.get("X-Forwarded-Proto", "") if self.trusted(plain(objRequest.remote or "")) else ""
-        return self.objHost.options.blnSecure or strWay.lower() == "https"
+        strWay = objRequest.headers.get("X-Forwarded-Proto", "") if self.passed_on(objRequest) else ""
+        return strWay.lower() == "https" or (self.objHost.options.blnSecure and not self.at_door(objRequest.transport))
 
-    @staticmethod
-    def near(objRequest: web.Request) -> bool:
+    def near(self, objRequest: web.Request) -> bool:
         """Says if the browser is on this computer. A program that passes visitors on is here too, but it says so."""
         objNear = plain(objRequest.remote or "")
         blnPassed = any(strName in objRequest.headers for strName in ("X-Forwarded-For", "X-Real-IP", "Forwarded", "Via"))
-        return objNear is not None and objNear.is_loopback and not blnPassed and "CF-Ray" not in objRequest.headers
+        blnPassed = blnPassed or "CF-Ray" in objRequest.headers or self.at_door(objRequest.transport)
+        return objNear is not None and objNear.is_loopback and not blnPassed
 
     def cookie(self, objRequest: web.Request) -> str:
         """The name of the cookie. The prefix makes the browser guard it more strictly, but only works with https."""
@@ -422,6 +450,8 @@ class Server:
         self.add_headers(objRequest, objAnswer)
         lstPages = self.objHost.pages(objCaller.objPerson)
         blnLog = objRequest.query.get("log") == "1" and "console" in lstPages
+        if objRequest.query.get("once") == "1":
+            return self._live_once(objRequest, objCaller)
         # Somebody who closes the page cuts the connection. That is how it ends, and nothing is wrong then.
         with contextlib.suppress(ConnectionResetError), self.objLive.listen(objCaller, blnLog=blnLog) as objEar:
             await objAnswer.prepare(objRequest)
@@ -443,4 +473,10 @@ class Server:
                 else:
                     continue
                 dblSent = dblNow
+        return objAnswer
+
+    def _live_once(self, objRequest: web.Request, objCaller: Caller) -> web.StreamResponse:
+        """How things are now, for a browser behind a program that does not let an open connection through."""
+        objAnswer = web.json_response(self.objLive.now(objCaller))
+        self.add_headers(objRequest, objAnswer)
         return objAnswer

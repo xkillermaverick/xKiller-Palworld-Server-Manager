@@ -123,6 +123,8 @@ export class News {
     this.objSource = null;
     this.blnLog = false;
     this.intAgain = 0;
+    this.intAsking = 0;
+    this.blnDeaf = false;
   }
 
   /** Hears one kind of news. Gives a function that ends it. */
@@ -141,10 +143,22 @@ export class News {
   open(blnLog = this.blnLog) {
     this.close();
     this.blnLog = blnLog;
+    if (this.blnDeaf) {
+      this.ask();
+      return;
+    }
+    // Some ways to this site keep an open connection back until its end. Then this asks every few seconds instead.
+    this.intAsking = setTimeout(() => {
+      this.blnDeaf = true;
+      this.open();
+    }, 8000);
     this.objSource = new EventSource(where(`/api/live${blnLog ? "?log=1" : ""}`));
     this.objSource.addEventListener("open", () => this.tell("link", true));
     for (const strKind of ["state", "players", "event", "log", "log-new", "transfers"]) {
-      this.objSource.addEventListener(strKind, (objEvent) => this.tell(strKind, JSON.parse(objEvent.data)));
+      this.objSource.addEventListener(strKind, (objEvent) => {
+        clearTimeout(this.intAsking);
+        this.tell(strKind, JSON.parse(objEvent.data));
+      });
     }
     this.objSource.addEventListener("error", () => {
       this.tell("link", false);
@@ -159,6 +173,21 @@ export class News {
     });
   }
 
+  /** Asks how things are, and again a little later. */
+  async ask() {
+    const intMine = (this.intTurn = (this.intTurn || 0) + 1);
+    try {
+      const dicNow = await get("/api/live?once=1");
+      if (intMine !== this.intTurn) return;
+      this.tell("link", true);
+      for (const [strKind, varWhat] of Object.entries(dicNow)) this.tell(strKind, varWhat);
+    } catch {
+      if (intMine !== this.intTurn) return;
+      this.tell("link", false);
+    }
+    this.intAsking = setTimeout(() => this.ask(), document.hidden ? 15000 : 3000);
+  }
+
   /** Begins anew with another server. Nothing of the one before may show up on its pages. */
   turn() {
     this.dicLast = {};
@@ -167,6 +196,8 @@ export class News {
 
   close() {
     clearTimeout(this.intAgain);
+    clearTimeout(this.intAsking);
+    this.intTurn = (this.intTurn || 0) + 1;
     this.objSource?.close();
     this.objSource = null;
   }

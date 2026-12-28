@@ -244,6 +244,11 @@ class AppPaths:
         return self.pthRoot / "tools"
 
     @property
+    def programs(self) -> Path:
+        """The folder for the programs a website needs."""
+        return self.pthRoot / "web-programs"
+
+    @property
     def downloads(self) -> Path:
         """The folder for downloads."""
         return self.pthRoot / "downloads"

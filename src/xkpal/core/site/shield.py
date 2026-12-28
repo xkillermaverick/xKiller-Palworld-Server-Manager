@@ -130,12 +130,12 @@ class Shield:
 
     # Asking
 
-    def look(self, objAddress: Address, strPath: str, strCountry: str = "") -> Verdict:
-        """Decides about one request."""
+    def look(self, objAddress: Address, strPath: str, strCountry: str = "", *, blnDoor: bool = False) -> Verdict:
+        """Decides about one request. Whoever comes through the website's address on the internet may be anywhere."""
         objOptions = self._objOptions
-        if objOptions.strReach == "here" and not objAddress.is_loopback:
+        if objOptions.strReach == "here" and not blnDoor and not objAddress.is_loopback:
             return Verdict(403, "This site can only be used on its own computer.")
-        if objOptions.strReach == "home" and not at_home(objAddress):
+        if objOptions.strReach == "home" and not blnDoor and not at_home(objAddress):
             return Verdict(403, "This site can only be used on its own network.")
         if objAddress.is_loopback or not objOptions.blnShield:
             return OPEN

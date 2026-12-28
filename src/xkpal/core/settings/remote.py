@@ -76,6 +76,10 @@ class SiteSettings:
     # Names the site is reached under, such as palworld.example.com, and programs that pass visitors on to it.
     lstNames: list[str] = field(default_factory=list)
     lstProxies: list[str] = field(default_factory=list)
+    # The address on the internet that the app looks after: none, one from Cloudflare that changes ("quick"), a name of
+    # your own through Cloudflare ("tunnel"), or a name of your own that leads straight here ("direct").
+    strDoor: str = ""
+    strDoorName: str = ""
     # What it looks like. Empty means the same as the app.
     strTitle: str = ""
     strWelcome: str = ""
@@ -111,3 +115,8 @@ class SiteSettings:
     intBinDays: int = 30
     # Managers on other computers may link themselves, each with a role. They need no account.
     blnManagers: bool = False
+
+    @property
+    def public(self) -> bool:
+        """Says if everybody on the internet can reach it."""
+        return self.strReach == "everywhere" or bool(self.strDoor)
