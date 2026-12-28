@@ -8,14 +8,28 @@ Releases so far: 3.2.0 (agreement, product keys, timetable, dynamic DNS), 3.3.0 
 
 **3.6.0 is the websites of the user**: PHP, MariaDB, standard files, the security check and the repair of permissions (`core/websites`, `core/hosting`, `ui/websites.py`). Each one has backups with its database, and an empty folder can get a new WordPress. Still missing there: websites in the control panel, and texts for an own nginx, Apache or IIS in front.
 
+3.5.0 has a broken save editor in the window: Pals and items are not drawn. The one in the control panel works. 3.6.0 repairs it.
+
+Another bot goes on from here. [AGENTS.md](../AGENTS.md) says how to work on this.
+
 Next, in this order:
 
-1. The installer that leaves out what nobody uses, fetches it later, works offline and takes a product key.
-2. Guilds, chests of a base, taking a Pal out as a file, missions, a breeding calculator.
-3. The small ideas under "Ideas from other tools" that need no account and no other program.
-4. Accounts on a real database, ranks and better names for the roles (section 8), and the app on rented servers and in containers (section 10).
+1. **Parts on demand.** The installer leaves out what nobody uses and fetches it later from GitHub, has an offline mode, and takes a product key. A signed list of the parts (`core/packs.py`, not there yet). The commercial code comes only after a valid key. The window always shows everything.
+2. **Save editor:** guilds, chests of a base, taking a Pal out as a file and bringing one in, missions, a breeding calculator, and the raw data for people who know what they do.
+3. **Websites:** in the control panel too, texts for an own nginx, Apache, IIS or Caddy in front, favicon, manifest, humans.txt and ads.txt, and a database that already runs on the computer (MySQL on Linux cannot be beside MariaDB, so the app leaves it alone).
+4. **The look:** more landscapes and a storm, and the control panel, the website and the page maker with the same care as the window: a grid of 4 pixels, equal rows, one accent, one bright thing on each screen, contrast of at least 4.5 to 1. The timetable and the save editor in German and Japanese.
+5. The small ideas under "Ideas from other tools" that need no account and no other program.
+6. Accounts on SQLite, ranks and better names for the roles (section 8 of the list), settings in from old INI files and out to AMP (section 2), and the app on rented servers and in containers (section 10).
+7. A last pass for bugs, speed and security, new pictures for the README, and then a report to xKillerMaverick.
 
-**GitHub.** Every finding of the code scan is fixed or closed with a reason, and no warning is open. Still to do: more pages for the wiki, a public board with the plans, a page of its own through GitHub Pages, and the picture for shared links, which only the owner can upload (Settings, General, Social preview).
+Small things left over:
+
+- [ ] A test that remote control is refused while the website is dark after a hack.
+- [ ] The line about the agreement in `COMMERCIAL-USE.md`.
+- [ ] A hint for Xbox and PlayStation under "How players join".
+- [ ] An Intel Mac stopped answering once in the self-test of 3.5.0. It did not happen again in 12 rounds, and the cause is not known.
+
+**GitHub.** Every finding of the code scan is fixed or closed with a reason, and no warning is open. Still to do: a public board with the plans, a page of its own through GitHub Pages, and the picture for shared links, which only the owner can upload (Settings, General, Social preview).
 
 ## Needs the real thing
 
@@ -54,10 +68,10 @@ Next, in this order:
 - [x] An own save editor for players, Pals and items. Ideas from PalStudio, PalworldSaveTools, Pal Editor and Save Studio.
 - [x] The save editor on the control panel, also on a phone.
 - [ ] The save editor for guilds, bases and their chests.
-- [ ] Websites of the user: folder, PHP with a choice of versions, database, address.
-- [ ] File permissions for websites, checked and repaired, on Linux and Windows.
-- [ ] Protection of a website's files, and robots.txt, llms.txt, security.txt and the other standard files from simple choices.
-- [ ] Go through the bots, server managers and tools for Palworld that nobody looks after any more, and take over every idea that is missing here.
+- [x] Websites of the user: folder, PHP with a choice of versions, database, address.
+- [x] File permissions for websites, checked and repaired, on Linux and Windows.
+- [x] Protection of a website's files, and robots.txt, llms.txt, security.txt and the other standard files from simple choices.
+- [ ] Take over every idea that is missing here from the bots, managers and tools nobody looks after any more. They are read; what is open stands below.
 - [x] Activation when xkillerclan.com does not answer (`core/outside.py`). The site is down, there is no internet, or offline mode is on: everything stays on except the commercial parts, however long it takes. The site works for others but this computer blocks it: warnings, and after 30 days it locks. A running server is never stopped.
 - [ ] The installer offers offline mode and takes a product key. It leaves out the engine code of the commercial parts. Their pages show, and the code is fetched after the key is accepted.
 - [ ] Parts nobody uses need not be installed. They are fetched from GitHub when somebody turns them on.
