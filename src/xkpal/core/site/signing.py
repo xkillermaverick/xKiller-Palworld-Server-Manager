@@ -94,7 +94,7 @@ class Signing:
         dicSaid: dict[str, Any] = {
             "title": self._objHost.title,
             "welcome": objOptions.strWelcome,
-            "landscape": self._objEngine.settings.objInterface.strLandscape,
+            **await asyncio.to_thread(self._objHost.scenery),
             "picture": bool(objOptions.strPicture.strip()),
             "signed": await self._objServer.caller(objRequest) is not None,
             "empty": not self._objHost.objPeople.everyone(),

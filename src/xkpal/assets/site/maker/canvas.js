@@ -98,7 +98,7 @@ export class Canvas {
 
   /** The drawing of one page of a design, as visitors get it. */
   viewOf(dicDesign, dicPage, dicValues) {
-    const { name: strName, landscape: strLandscape } = this.draft.all;
+    const { name: strName, landscape: strLandscape, moves: blnMoves } = this.draft.all;
     const { top: dicTop } = dicDesign;
     return new View(
       {
@@ -109,6 +109,7 @@ export class Canvas {
         name: dicTop.name || strName,
         logo: dicTop.logo ? `/media/${dicTop.logo}` : "/images/mark.png",
         landscape: strLandscape,
+        moves: blnMoves,
         values: dicValues,
       },
       { blnEdit: true },

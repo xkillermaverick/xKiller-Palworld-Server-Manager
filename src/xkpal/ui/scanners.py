@@ -145,6 +145,10 @@ class Scanners(Pane):
                 strZero="Only when asked",
             )
         self.layColumn.addWidget(self.pnlChoices)
+        pnlPictures = Form(self.objBridge)
+        strWhy = "Nothing hidden in a picture gets through."
+        pnlPictures.switch("Redraw added pictures", strWhy, objChoice, "blnRedraw")
+        self.layColumn.addWidget(pnlPictures)
 
     # Keeping up to date
 

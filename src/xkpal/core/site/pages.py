@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from aiohttp import web
 
-from .. import greetings, language, themefile
+from .. import greetings, language
 from ..paths import asset
 from .people import SiteError
 from .plugins import TYPES
@@ -16,7 +16,7 @@ from .plugins import TYPES
 if TYPE_CHECKING:
     from .server import Server
 
-FOLDERS = ("pages", "home", "maker")  # The parts of the site that have a folder of their own.
+FOLDERS = ("pages", "home", "maker", "sky")  # The parts of the site that have a folder of their own.
 PACKED = frozenset([".html", ".js", ".css", ".svg"])  # Text gets much shorter on the way. Pictures and fonts already are.
 # A plug-in runs in a closed frame with no access to the rest, and cannot send anything anywhere.
 PLUGIN_RULES = (
@@ -82,8 +82,8 @@ class Pages:
         return self._file(pthFolder, strName, blnKeep=strName.endswith(".woff2"))
 
     async def _theme(self, _objRequest: web.Request) -> web.Response:
-        """The colors of the page. They hold nothing but colors, whatever a theme file says."""
-        strSheet = themefile.style_sheet(*await asyncio.to_thread(self._objHost.colors))
+        """The colors and shapes of the page. They hold nothing but colors, numbers and our own words, whatever a theme file says."""
+        strSheet = await asyncio.to_thread(self._objHost.style_sheet)
         objAnswer = web.Response(text=strSheet, content_type="text/css", charset="utf-8")
         objAnswer.headers["Cache-Control"] = "no-cache"
         return objAnswer

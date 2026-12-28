@@ -2,7 +2,7 @@
 
 import { button, choice, field, icon, make, say, sure } from "/site/dom.js";
 import { News, get, post, use, whenSignedOut } from "/site/link.js";
-import { mood, sky } from "/site/sky.js";
+import { Backdrop, mood, sky } from "/site/sky.js";
 import { NAMES, choose, chosen, learn, shown } from "/site/speech.js";
 import { date } from "/site/words.js";
 
@@ -29,6 +29,7 @@ let dicHello = {};
 let dicMe = null;
 let dicServer = null; // The row of the chosen server.
 let fncLeave = null;
+let objBackdrop = null; // The landscape behind every page, unless it only stands on the overview.
 
 /** A mark and a name, as it stands on every screen. */
 function brand() {
@@ -50,8 +51,8 @@ function languages() {
 function view() {
   if (dicHello.picture) return make("img", { class: "view", src: "/picture", alt: "" });
   const strMood = mood({ state: dicHello.public && !dicHello.public.up ? "stopped" : "running" });
-  const elmSky = sky(strMood, dicHello.public?.players || 0, dicHello.landscape);
-  elmSky.setAttribute("class", "view");
+  const elmSky = sky(strMood, dicHello.public?.players || 0, dicHello.landscape, dicHello.moves);
+  elmSky.classList.add("view");
   return elmSky;
 }
 
@@ -65,9 +66,7 @@ function outside(...lstInside) {
   const lstPublic = dicHello.public
     ? [make("p", { class: `pill ${dicHello.public.up ? "good" : ""}` }, dicHello.public.up ? `Online, ${dicHello.public.players} of ${dicHello.public.most} playing` : "Offline")]
     : [];
-  const elmView = view();
-  document.body.replaceChildren(make("main", { class: "outside" }, elmView, make("div", { class: "card door" }, brand(), ...lstPublic, ...lstInside, make("div", { class: "tongue" }, icon("globe"), languages()))));
-  elmView.parentElement.style.backgroundColor = elmView.dataset.top || "";
+  document.body.replaceChildren(make("main", { class: "outside" }, view(), make("div", { class: "card door" }, brand(), ...lstPublic, ...lstInside, make("div", { class: "tongue" }, icon("globe"), languages()))));
   document.title = dicHello.title;
   document.querySelector("input")?.focus();
 }
@@ -231,12 +230,14 @@ function frame() {
   const elmLost = make("div", { class: "lost", role: "status", hidden: true }, icon("wifi"), "The connection is gone. Trying again.");
   const elmChooser = servers();
   const lstBottom = [...dicMe.pages.slice(0, ON_PHONE).map((strId) => entry(strId, ...PAGES[strId], true)), entry("more", "More", "ellipsis", true)];
+  document.documentElement.dataset.whole = dicMe.whole;
   document.body.replaceChildren(
     make("a", { class: "skip", href: "#page", onclick: (objEvent) => (objEvent.preventDefault(), document.querySelector("main").focus()) }, "Skip to content"),
     make("nav", { class: "side", "aria-label": "Pages" }, brand(), servers(), make("div", { class: "pages" }, ...lstPages, lstPlugins.length ? make("h3", {}, "Plug-ins") : null, ...lstPlugins), elmMe),
     make("main", { tabindex: "-1" }, elmChooser && make("div", { class: "chooser" }, elmChooser), plan(), elmLost, make("div", { class: "page" })),
     make("nav", { class: "bottom", "aria-label": "Pages" }, ...lstBottom),
   );
+  if (dicMe.whole) (objBackdrop ??= new Backdrop(dicMe)).place();
   let intLost = 0;
   objNews.on("link", (blnThere) => {
     clearTimeout(intLost);
@@ -349,6 +350,16 @@ async function begin() {
   else signIn();
 }
 
+/** Says which system this is and how its lists look, so that the style sheet can follow it. */
+function dress() {
+  const dicRoot = document.documentElement.dataset;
+  const strAgent = navigator.userAgent;
+  const lstSystems = [[/iPhone|iPad/, "ios"], [/Android/, "android"], [/Macintosh/, navigator.maxTouchPoints > 1 ? "ios" : "mac"], [/Windows/, "windows"], [/./, "gnome"]];
+  dicRoot.os = lstSystems.find(([rgxSystem]) => rgxSystem.test(strAgent))?.[1] ?? "gnome";
+  for (const strOne of ["mark", "icons"]) dicRoot[strOne] = getComputedStyle(document.documentElement).getPropertyValue(`--${strOne}`).trim();
+}
+dress();
+
 /** Gives the bar of the browser the color of the window behind the page, in light and in dark. */
 function tint() {
   const strWindow = getComputedStyle(document.documentElement).getPropertyValue("--window").trim();
@@ -357,6 +368,7 @@ function tint() {
 tint();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", tint);
 
+objNews.on("state", (dicState) => objBackdrop?.follow(dicState));
 whenSignedOut(() => {
   if (!dicMe) return;
   signIn("You were signed out.");

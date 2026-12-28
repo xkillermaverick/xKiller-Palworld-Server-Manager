@@ -65,7 +65,7 @@ def everything(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str,
         "settings": [[objOne.strKey, objOne.strLabel] for objOne in catalog.SETTINGS if objOne.strKey not in CLOSED],
         "starts": [{"id": strId, "title": strTitle} for strId, strTitle, _fncMake in starts.STARTS],
         "name": objHost.title,
-        "landscape": objHost.objEngine.settings.objInterface.strLandscape,
+        **objHost.scenery(),
     }
 
 

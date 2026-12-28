@@ -256,8 +256,17 @@ WEB_FONTS = {
     "gnome": '"Adwaita Sans", "Cantarell", "Inter"',
     "android": 'Roboto, "Inter"',
 }
+# The same for titles.
+WEB_TITLES = {"windows": '"Segoe UI Variable Display", "Segoe UI", "Inter Display"'}
 WEB_CHOSEN = {"inter": '"Inter"', "serif": 'ui-serif, Georgia, "Times New Roman"', "mono": "ui-monospace, Consolas"}
 SPACES = {"compact": 10, "normal": 14, "roomy": 20}
+
+
+def _titles(objSkin: Skin) -> str:
+    """The letters for large words. Inter has a kind of its own for them."""
+    if objSkin.strFont == "inter":
+        return '"Inter Display"'
+    return WEB_CHOSEN.get(objSkin.strFont) or WEB_TITLES.get(objSkin.strStyle) or WEB_FONTS[objSkin.strStyle]
 
 
 def _variables(objSkin: Skin) -> str:
@@ -270,6 +279,10 @@ def _variables(objSkin: Skin) -> str:
         "corner-row": f"{objSkin.intRows}px",
         "gap": f"{SPACES[objSkin.strSpace]}px",
         "letters": WEB_CHOSEN.get(objSkin.strFont) or WEB_FONTS[objSkin.strStyle],
+        "titles": _titles(objSkin),
+        # How the chosen page is marked, and if small pictures stand on colored tiles. The page asks for these two.
+        "mark": objSkin.strChosen,
+        "icons": objSkin.strIcons,
         "solid-card": f"{100 - objSkin.intSeeCards}%",
         "solid-side": f"{100 - objSkin.intSeeSide}%",
         "solid-box": f"{100 - objSkin.intSeeBoxes}%",

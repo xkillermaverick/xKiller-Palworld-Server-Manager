@@ -1,153 +1,146 @@
-/* The view behind the server's name. It shows how the server is doing, as a weather app shows the weather.
+/* The landscape of the app, in the light that fits the server and the time of day.
  *
- * It is the same view as in the app: running follows the time of day and lights a lantern for each player, stopped is a
- * quiet night, starting is dawn, stopping is dusk, and a server that does not answer is under gray cloud.
+ * `sky` makes one for a banner. `Backdrop` puts it behind the whole page, under as much of a quiet color as the words need.
+ * What is in the landscapes stands in the folder `sky`.
  */
 
-import { draw } from "/site/dom.js";
+import { blend, colors, mood, paint, parts } from "/site/sky/moods.js";
+import { build, fitting, known } from "/site/sky/scenes.js";
+import { Sheets } from "/site/sky/sheets.js";
+import { contrast, lightness, washed, wheel } from "/site/sky/tones.js";
 
-const WIDE = 1000;
-const HIGH = 240;
-const GROUND = 214;
-const RISE = 46;
-// The sky from top to bottom, the far and the near hills, the glow, and what is in the sky.
-const MOODS = {
-  day: { sky: ["#0A4FA8", "#2378CF", "#7DBBEC"], far: "#2F6FA6", near: "#17496B", glow: "#FFF3C4", sun: 0.74, clouds: "#FFFFFF", lit: true },
-  morning: { sky: ["#1D4C94", "#5F7FBE", "#F6C08E"], far: "#6C6A97", near: "#2C3A63", glow: "#FFD9A0", sun: 0.2, clouds: "#FFE7D2", lit: true },
-  evening: { sky: ["#2A2A6E", "#9A4778", "#F79A5B"], far: "#6B3B6C", near: "#2B2147", glow: "#FFC27A", sun: 0.14, clouds: "#FFC9A3", lit: true },
-  night: { sky: ["#0B1744", "#1E3677", "#4F6BB0"], far: "#24407E", near: "#101E49", glow: "#9DB7FF", stars: 0.8, lit: true },
-  asleep: { sky: ["#0D0F1C", "#1B1F36", "#33395A"], far: "#222742", near: "#10121F", stars: 1 },
-  dawn: { sky: ["#1F2458", "#6C4482", "#F29A76"], far: "#4E3A6E", near: "#211F42", glow: "#FFB98A", stars: 0.35, sun: 0.02 },
-  dusk: { sky: ["#17153C", "#4B2A5E", "#B9566A"], far: "#38264F", near: "#17132C", glow: "#E58A7A", stars: 0.5, sun: -0.12 },
-  storm: { sky: ["#22272E", "#3A424C", "#5C6672"], far: "#39424C", near: "#1C2127", clouds: "#8A949F" },
-};
-const SOIL = { hills: ["#2F8F5B", 0.24], snow: ["#C9DCF2", 0.3], desert: ["#E0A35A", 0.3], volcano: ["#7A2B22", 0.3] };
+export { mood };
 
-/** The sky that fits what the server is doing and the time of day. */
-export function mood(dicState) {
-  if (dicState.asleep || ["stopped", "no_server"].includes(dicState.state)) return "asleep";
-  if (["starting", "installing"].includes(dicState.state)) return "dawn";
-  if (dicState.state === "stopping") return "dusk";
-  if (dicState.state === "away") return "storm";
-  const dblHour = new Date().getHours() + new Date().getMinutes() / 60;
-  if (dblHour >= 5 && dblHour < 9) return "morning";
-  if (dblHour >= 9 && dblHour < 17) return "day";
-  return dblHour >= 17 && dblHour < 20.5 ? "evening" : "night";
+const STRIPS = 8; // The veil is worked out for so many strips, one below the other, as the sky is darker than the horizon.
+const ENOUGH = 4.5; // The contrast that words need.
+
+/** A color of the page, such as --window, as its parts. */
+function shade(strName, strOther = "#0A84FF") {
+  const strColor = getComputedStyle(document.documentElement).getPropertyValue(strName).trim();
+  return parts(/^#[0-9a-f]{6}$/i.test(strColor) ? strColor : strOther);
 }
 
-/** Mixes two colors such as #0A4FA8. */
-function blend(strFirst, strSecond, dblShare) {
-  const part = (strColor, intAt) => parseInt(strColor.slice(intAt, intAt + 2), 16);
-  return `#${[1, 3, 5].map((intAt) => Math.round(part(strFirst, intAt) * (1 - dblShare) + part(strSecond, intAt) * dblShare).toString(16).padStart(2, "0")).join("")}`;
+/** A number the style sheet has under this name, such as 74% or 8px. */
+const amount = (strName) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(strName)) || 0;
+
+/** Calls something when a place has a new size, and once at the start. A phone's address bar alone does not count. */
+function sized(elmPlace, fncDraw) {
+  let [intWide, intHigh, intLater] = [0, 0, 0];
+  const objWatch = new ResizeObserver(() => {
+    const [intNewWide, intNewHigh] = [elmPlace.clientWidth, elmPlace.clientHeight];
+    if (!intNewWide || !intNewHigh || (intNewWide === intWide && intNewHigh <= intHigh && intNewHigh > intHigh * 0.8)) return;
+    const blnFirst = !intWide;
+    [intWide, intHigh] = [intNewWide, intNewHigh];
+    clearTimeout(intLater);
+    // While somebody drags the edge of the window, it is drawn once at the end.
+    if (blnFirst) fncDraw(intWide, intHigh);
+    else intLater = setTimeout(() => fncDraw(intWide, intHigh), 160);
+  });
+  objWatch.observe(elmPlace);
 }
 
-/** The height of a hill at one point. */
-function height(dblX, dblBase, dblRise, dblSeed) {
-  const dblBack = (WIDE - dblX) / 100;
-  const dblWave = Math.sin(dblBack * 0.62 + dblSeed) * 0.55 + Math.sin(dblBack * 1.31 + dblSeed * 2.3) * 0.3 + Math.sin(dblBack * 2.9 + dblSeed) * 0.1;
-  return dblBase - dblRise * (0.5 + 0.5 * dblWave);
+/** Fills a place with a landscape. */
+function paintInto(elmPlace, intWide, intHigh, { mood: strMood, players: intPlayers, land: strLand, window: strWindow, moves: blnMoves }) {
+  const strKnown = known(strLand);
+  elmPlace.replaceChildren();
+  const objSheets = new Sheets(elmPlace, intWide, intHigh, blnMoves);
+  build({ sheets: objSheets, mood: colors(fitting(strKnown, strMood), strWindow), players: intPlayers, land: strKnown, accent: shade("--accent") });
+  objSheets.begin();
 }
 
-/** One row of hills. */
-function ridge(dblBase, dblRise, dblSeed, strColor) {
-  let strPath = `M0 ${HIGH + 10}`;
-  for (let dblX = 0; dblX <= WIDE; dblX += 10) strPath += `L${dblX} ${height(dblX, dblBase, dblRise, dblSeed).toFixed(1)}`;
-  return draw("path", { d: `${strPath}L${WIDE} ${HIGH + 10}Z`, fill: strColor });
+/** A place that is filled edge to edge and that nobody can touch or hear. */
+function place(strClass) {
+  const elmPlace = document.createElement("div");
+  elmPlace.className = strClass;
+  elmPlace.setAttribute("aria-hidden", "true");
+  Object.assign(elmPlace.style, { position: "absolute", inset: "0", overflow: "hidden", pointerEvents: "none" });
+  return elmPlace;
 }
 
-const dot = (dblX, dblY, dblWide, dblHigh, strColor, dblStrong = 1) => draw("ellipse", { cx: dblX.toFixed(1), cy: dblY.toFixed(1), rx: dblWide.toFixed(1), ry: dblHigh.toFixed(1), fill: strColor, "fill-opacity": dblStrong });
-
-/** The thing on the horizon: a great tree, peaks, flat rocks or a volcano. */
-function landmark(strWhich, dblX, dblFoot, strColor, blnLit) {
-  if (strWhich === "snow") {
-    return [[-150, 96, 148], [136, 110, 158], [0, 163, 172]].flatMap(([dblAt, dblTall, dblBroad]) => [
-      draw("path", { d: `M${dblX + dblAt} ${dblFoot - dblTall}l${dblBroad} ${dblTall}h${-2 * dblBroad}Z`, fill: strColor }),
-      draw("path", { d: `M${dblX + dblAt} ${dblFoot - dblTall}l${dblBroad * 0.3} ${dblTall * 0.3}l${-dblBroad * 0.14} ${-dblTall * 0.06}l${-dblBroad * 0.1} ${dblTall * 0.1}l${-dblBroad * 0.11} ${-dblTall * 0.11}l${-dblBroad * 0.11} ${dblTall * 0.1}l${-dblBroad * 0.14} ${-dblTall * 0.03}Z`, fill: "#FFFFFF", "fill-opacity": blnLit ? 0.62 : 0.25 }),
-    ]);
-  }
-  if (strWhich === "desert") {
-    return [[-200, 82, 72], [190, 100, 82], [0, 134, 100]].map(([dblAt, dblTall, dblBroad]) =>
-      draw("path", { d: `M${dblX + dblAt - dblBroad * 0.62} ${dblFoot - dblTall}h${dblBroad * 1.24}l${dblBroad * 0.16} ${dblTall * 0.24}l${dblBroad * 0.06} ${dblTall * 0.34}l${dblBroad * 0.6} ${dblTall * 0.42}h${-dblBroad * 2.9}l${dblBroad * 0.63} ${-dblTall * 0.44}l${dblBroad * 0.06} ${-dblTall * 0.34}Z`, fill: strColor }),
-    );
-  }
-  if (strWhich === "volcano") {
-    const dblTop = dblFoot - 144;
-    return [
-      blnLit ? draw("circle", { cx: dblX, cy: dblTop, r: 100, fill: "url(#lava)" }) : null,
-      draw("path", { d: `M${dblX - 31} ${dblTop}l19 8h26l17 -8C${dblX + 72} ${dblTop + 77} ${dblX + 120} ${dblFoot - 29} ${dblX + 228} ${dblFoot}H${dblX - 228}C${dblX - 120} ${dblFoot - 29} ${dblX - 72} ${dblTop + 77} ${dblX - 31} ${dblTop}Z`, fill: strColor }),
-    ].filter(Boolean);
-  }
-  const dblTall = 158;
-  const lstCrown = [[-0.36, -0.57, 0.2, 0.1], [0.37, -0.6, 0.21, 0.107], [-0.2, -0.7, 0.235, 0.133], [0.2, -0.74, 0.235, 0.133], [0, -0.82, 0.224, 0.133], [0, -0.64, 0.33, 0.12]];
-  return [
-    draw("path", { d: `M${dblX - 21} ${dblFoot + 16}C${dblX - 5} ${dblFoot - 8} ${dblX - 5} ${dblFoot - 66} ${dblX - 19} ${dblFoot - 98}H${dblX + 19}C${dblX + 5} ${dblFoot - 63} ${dblX + 5} ${dblFoot - 16} ${dblX + 24} ${dblFoot + 16}Z`, fill: strColor }),
-    ...lstCrown.map(([dblAt, dblUp, dblWide, dblHigh]) => dot(dblX + dblAt * dblTall, dblFoot + dblUp * dblTall, dblWide * dblTall, dblHigh * dblTall, strColor)),
-  ];
-}
-
-/** Colors that run into one another. Each stop is [place, color, strength]. */
-function fade(strId, strTag, dicLook, lstStops) {
-  return draw(strTag, { id: strId, ...dicLook }, ...lstStops.map(([dblPlace, strColor, dblStrong]) => draw("stop", { offset: dblPlace, "stop-color": strColor, "stop-opacity": dblStrong })));
-}
-
-/** The whole view, for one mood, a number of players and a landscape. */
-export function sky(strMood, intPlayers, strLandscape) {
-  const dicLook = MOODS[strMood];
-  const strWhich = SOIL[strLandscape] ? strLandscape : "hills";
-  const [strSoil, dblShare] = SOIL[strWhich];
-  const tint = (dblNear) => blend(blend(dicLook.far, dicLook.near, dblNear), strSoil, dblShare * (dicLook.lit ? 1 : 0.35));
-  const [dblLightX, dblLightY] = dicLook.sun === undefined ? [900, 72] : [620, GROUND - dicLook.sun * HIGH * 0.85];
-  // The right side with the landmark always stays in sight. On a phone the left side is cut off.
-  const elmSky = draw("svg", { viewBox: `0 0 ${WIDE} ${HIGH}`, preserveAspectRatio: "xMaxYMax slice", "aria-hidden": "true" });
-  elmSky.dataset.top = dicLook.sky[0]; // For a page that goes on above the view.
-  elmSky.append(
-    draw(
-      "defs",
-      {},
-      fade("air", "linearGradient", { x2: 0, y2: 1 }, dicLook.sky.map((strColor, intAt) => [intAt / 2, strColor, 1])),
-      fade("halo", "radialGradient", {}, [[0, dicLook.glow || "#fff", 0.6], [0.25, dicLook.glow || "#fff", 0.27], [1, dicLook.glow || "#fff", 0]]),
-      fade("lava", "radialGradient", {}, [[0, "#FF7832", 0.8], [1, "#FF5A28", 0]]),
-      fade("lamp", "radialGradient", {}, [[0, "#FFCD6E", 0.75], [1, "#FFCD6E", 0]]),
-      fade("words", "linearGradient", {}, [[0, "#000", 0.42], [0.45, "#000", 0.34], [0.75, "#000", 0]]),
-    ),
-    draw("rect", { width: WIDE, height: HIGH, fill: "url(#air)" }),
-  );
-  for (let intStar = 0; dicLook.stars && intStar < 110; intStar += 1) {
-    const dblBright = 0.35 + 0.65 * ((intStar * 0.5698402909) % 1);
-    const dblSize = 0.5 + 0.7 * dblBright;
-    elmSky.append(dot(((intStar * 0.6180339887) % 1) * WIDE, ((intStar * 0.7548776662) % 1) ** 1.3 * HIGH * 0.75, dblSize, dblSize, "#FFFFFF", (0.82 * dicLook.stars * dblBright).toFixed(2)));
-  }
-  if (dicLook.glow) elmSky.append(draw("circle", { cx: dblLightX, cy: dblLightY, r: dicLook.sun === undefined ? 216 : 360, fill: "url(#halo)" }));
-  if (dicLook.sun !== undefined) elmSky.append(dot(dblLightX, dblLightY, 21, 21, dicLook.glow));
-  else if (dicLook.stars) elmSky.append(draw("path", { d: `M${dblLightX - 4} ${dblLightY - 18}a18 18 0 1 1 -14 26a16 16 0 0 0 14 -26Z`, fill: "#EEF2FF" }));
-  if (dicLook.clouds) {
-    const lstClouds = strMood === "storm" ? [[520, 58, 46], [700, 31, 62], [920, 65, 74], [360, 24, 40]] : [[550, 48, 34], [945, 48, 44]];
-    for (const [dblX, dblY, dblSize] of lstClouds) {
-      const strCloud = `M${dblX - dblSize} ${dblY + dblSize * 0.42}a${dblSize * 0.2} ${dblSize * 0.2} 0 0 1 ${dblSize * 0.22} ${-dblSize * 0.38}a${dblSize * 0.34} ${dblSize * 0.34} 0 0 1 ${dblSize * 0.42} ${-dblSize * 0.22}a${dblSize * 0.46} ${dblSize * 0.46} 0 0 1 ${dblSize * 0.86} ${dblSize * 0.04}a${dblSize * 0.28} ${dblSize * 0.28} 0 0 1 ${dblSize * 0.5} ${dblSize * 0.56}Z`;
-      elmSky.append(draw("path", { d: strCloud, fill: dicLook.clouds, "fill-opacity": 0.4 }));
-    }
-  }
-  elmSky.append(
-    ridge(GROUND - RISE * 0.9, RISE * 1.1, 1, tint(0)),
-    ...landmark(strWhich, 800, GROUND - (strWhich === "hills" ? RISE * 0.95 : RISE * 0.6), tint(0.3), dicLook.lit),
-    ridge(GROUND - RISE * 0.25, RISE * 0.95, 3.4, tint(0.5)),
-    ridge(GROUND + RISE * 0.35, RISE * 0.8, 5.1, tint(1)),
-  );
-  // The base on the near hill: its windows are lit while the server runs, with a lantern for each player.
-  const strWall = blend(tint(1), "#000000", 0.22);
-  const elmBase = draw("g", { class: "base" });
-  const top = (dblX) => height(dblX, GROUND + RISE * 0.35, RISE * 0.8, 5.1);
-  for (const [intOffset, intSize] of [[0, 26], [38, 19], [68, 23]]) {
-    const [dblX, dblWall] = [830 + intOffset, intSize * 0.72];
-    const dblY = top(dblX + intSize / 2) + 3;
-    elmBase.append(draw("path", { d: `M${dblX} ${dblY}v${-dblWall}l${intSize / 2} ${-dblWall * 0.75}l${intSize / 2} ${dblWall * 0.75}v${dblWall}Z`, fill: strWall }));
-    for (const dblPane of [0.24, 0.58]) elmBase.append(draw("rect", { x: dblX + intSize * dblPane, y: dblY - dblWall * 0.72, width: 4.6, height: 4.6, rx: 0.8, fill: dicLook.lit ? "#FFD27A" : "#FFFFFF", "fill-opacity": dicLook.lit ? 1 : 0.1 }));
-  }
-  for (let intLamp = 0; dicLook.lit && intLamp < Math.min(intPlayers, 32); intLamp += 1) {
-    const dblX = 814 - intLamp * 15;
-    const dblY = top(dblX) - 9;
-    elmBase.append(draw("path", { d: `M${dblX} ${dblY}v12`, stroke: strWall, "stroke-width": 1.4 }), draw("circle", { cx: dblX, cy: dblY, r: 11, fill: "url(#lamp)" }), dot(dblX, dblY, 2.3, 2.3, "#FFE9B8"));
-  }
-  elmSky.append(elmBase, draw("rect", { width: WIDE, height: HIGH, fill: "url(#words)" }));
+/** A landscape for one mood and a number of players. It fills the element it is put in. */
+export function sky(strMood, intPlayers, strLandscape, blnMoves = true) {
+  const elmSky = place("sky");
+  sized(elmSky, (intWide, intHigh) => paintInto(elmSky, intWide, intHigh, { mood: strMood, players: intPlayers, land: strLandscape, window: "", moves: blnMoves }));
   return elmSky;
+}
+
+/** The landscape behind the whole page. */
+export class Backdrop {
+  /** Puts it into the page. `dicLook` is what the server says about the look of the app. */
+  constructor(dicLook) {
+    this.dicLook = dicLook;
+    this.strMood = mood({ state: "running" });
+    this.intPlayers = 0;
+    this.elmAll = place("backdrop");
+    Object.assign(this.elmAll.style, { position: "fixed", zIndex: "-1" });
+    this.elmVeil = place("veil");
+    sized(this.elmAll, () => this.draw());
+    // The names of both looks are the same, but not their colors.
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => this.elmAll.isConnected && this.draw());
+  }
+
+  /** Takes over what the server is doing. */
+  follow(dicState) {
+    const [strMood, intPlayers] = [mood(dicState), dicState.players || 0];
+    if (strMood === this.strMood && intPlayers === this.intPlayers) return;
+    [this.strMood, this.intPlayers] = [strMood, intPlayers];
+    if (this.elmAll.childElementCount) this.draw();
+  }
+
+  /** Puts it into the page. Whatever moves in it stopped when it was taken away, so then it is drawn anew. */
+  place() {
+    const blnAgain = !this.elmAll.isConnected && this.elmAll.childElementCount;
+    document.body.prepend(this.elmAll);
+    if (blnAgain) this.draw();
+  }
+
+  /** Draws it anew. The one before stays until the new one has come up over it. */
+  draw() {
+    const [intWide, intHigh] = [this.elmAll.clientWidth, this.elmAll.clientHeight];
+    if (!intWide || !intHigh) return;
+    const lstOld = [...this.elmAll.querySelectorAll(".sky")];
+    const elmNew = place("sky");
+    this.elmAll.append(elmNew, this.elmVeil);
+    const blnDark = lightness(shade("--window", "#18181A")) < 0.18;
+    paintInto(elmNew, intWide, intHigh, { mood: this.strMood, players: this.intPlayers, land: this.dicLook.landscape, window: blnDark ? "dark" : "light", moves: this.dicLook.moves });
+    if (amount("--blur")) elmNew.style.filter = `blur(${amount("--blur")}px)`;
+    this.#cover(elmNew);
+    const clear = () => lstOld.forEach((elmOne) => elmOne.remove());
+    if (lstOld.length) elmNew.animate({ opacity: [0, 1] }, { duration: 700 }).finished.then(clear, clear);
+  }
+
+  /** Lays the color of the window over it, strip by strip, only as strong as the words need. */
+  #cover(elmSky) {
+    const objSmall = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    [objSmall.canvas.width, objSmall.canvas.height] = [24, STRIPS * 4];
+    objSmall.imageSmoothingQuality = "high";
+    const [dblAcross, dblDown] = [24 / elmSky.clientWidth, (STRIPS * 4) / elmSky.clientHeight];
+    for (const elmSheet of elmSky.children) {
+      const { left, top, width, height } = elmSheet.style;
+      objSmall.drawImage(elmSheet, parseFloat(left) * dblAcross, parseFloat(top) * dblDown, parseFloat(width) * dblAcross, parseFloat(height) * dblDown);
+    }
+    const [lstWindow, lstPanel, lstText, lstSoft] = ["--window", "--panel", "--text", "--soft"].map((strOne) => shade(strOne));
+    const dblSee = 1 - amount("--solid-card") / 100;
+    const reads = (lstBase, lstShown) => [[lstBase, 1], [lstPanel, dblSee]].every(([lstGround, dblThrough]) => {
+      const lstUnder = blend(lstGround, lstShown, dblThrough);
+      return Math.min(contrast(lstText, lstUnder), contrast(lstSoft, lstUnder)) >= ENOUGH;
+    });
+    const dblMost = lightness(lstWindow) < 0.18 ? 0.62 : 0.95;
+    const lstVeil = Array.from({ length: STRIPS }, (_, intStrip) => {
+      const objDots = objSmall.getImageData(0, intStrip * 4, 24, 4).data;
+      const lstDots = Array.from({ length: objDots.length / 4 }, (_none, intAt) => [...objDots.slice(intAt * 4, intAt * 4 + 3)]).sort((lstOne, lstTwo) => lightness(lstOne) - lightness(lstTwo));
+      // The color of the window takes on the hue of what it lies over: blue over the sky, green over the grass.
+      const lstMiddle = [0, 1, 2].map((intPart) => lstDots.reduce((dblSum, lstOne) => dblSum + lstOne[intPart], 0) / lstDots.length);
+      const lstBase = washed(lstWindow, lstMiddle, Math.min(dblMost, wheel(lstMiddle)[1] * 1.4));
+      let dblVeil = this.dicLook.dim / 100;
+      while (dblVeil < 1 && ![lstDots[0], lstDots.at(-1)].every((lstOne) => reads(lstBase, blend(lstOne, lstBase, dblVeil)))) dblVeil += 0.02;
+      return [lstBase, Math.min(1, dblVeil)];
+    });
+    // Between two strips the stronger one counts, so words can be read everywhere.
+    const lstStops = Array.from({ length: STRIPS + 1 }, (_, intEdge) => {
+      const [[lstUpper, dblUpper], [lstLower, dblLower]] = [lstVeil[Math.max(0, intEdge - 1)], lstVeil[Math.min(STRIPS - 1, intEdge)]];
+      return paint(blend(lstUpper, lstLower, 0.5), Math.max(dblUpper, dblLower));
+    });
+    this.elmVeil.style.background = `linear-gradient(${lstStops.join(", ")})`;
+  }
 }

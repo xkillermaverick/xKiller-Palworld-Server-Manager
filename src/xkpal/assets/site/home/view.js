@@ -68,9 +68,7 @@ export class View {
   /** The landscape of the app or another one, in the light that fits the server and the time of day. */
   landscape(strWhich = "") {
     const dicStatus = Object.values(this.values).find((varOne) => varOne?.state);
-    const elmSky = sky(mood({ state: dicStatus?.state || "running", asleep: dicStatus?.asleep }), dicStatus?.players || 0, strWhich || this.site.landscape);
-    elmSky.setAttribute("class", "sky");
-    return elmSky;
+    return sky(mood({ state: dicStatus?.state || "running", asleep: dicStatus?.asleep }), dicStatus?.players || 0, strWhich || this.site.landscape, this.site.moves);
   }
 
   /** A video that plays by itself without a sound, as a background. */

@@ -69,6 +69,7 @@ export async function show(elmPage, objSite) {
   let lstPast = [];
   let dicNow = null;
   let strDrawn = "";
+  let strView = ""; // The landscape that stands here now.
   let strPlanned = "";
 
   /** Says if the server runs but has not answered for minutes, so that nothing else can stop it. */
@@ -106,11 +107,17 @@ export async function show(elmPage, objSite) {
     }
     if (blnStuck && objSite.may("force")) lstButtons.push(button("Force stop", end));
     if (objSite.may("save") && blnUp && !blnStuck) lstButtons.push(button("Save the world", () => act("save")));
-    elmHero.replaceChildren(
-      sky(strMood, intPlayers, objSite.me.landscape),
+    // With the landscape behind the whole page, it is not shown here a second time.
+    if (!objSite.me.whole && strView !== `${strMood} ${intPlayers}`) {
+      strView = `${strMood} ${intPlayers}`;
+      elmHero.querySelector(".sky")?.remove();
+      elmHero.prepend(sky(strMood, intPlayers, objSite.me.landscape, objSite.me.moves));
+    }
+    elmHero.querySelector(".about")?.remove();
+    elmHero.append(
       make(
         "div",
-        {},
+        { class: "about" },
         make("p", { class: `pill ${strGood}` }, strUp),
         make("h1", { translate: "no" }, dicNow.name || objSite.title),
         make("p", {}, lstAbout.filter(Boolean).join(", ")),

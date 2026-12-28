@@ -115,7 +115,7 @@ class Home:
             "name": strName,
             "logo": strLogo,
             "stamp": dicLive["stamp"],
-            "landscape": self._objEngine.settings.objInterface.strLandscape,
+            **self._objHost.scenery(),
             "locked": blnThere and dicPage is None,
             "values": self.objValues.of_page(dicPage) if dicPage else {},
             "reminder": WORDS if self._objEngine.objReminder.public else "",

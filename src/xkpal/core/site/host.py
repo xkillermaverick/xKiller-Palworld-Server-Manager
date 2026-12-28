@@ -135,9 +135,35 @@ class Host:
         dicMixed = {} if strOwnFile or strOwnAccent else objApp.dicColors
         # The light of the landscape is only right where the landscape can be seen.
         blnSeen = dicLook is None or dicLook.get("back") == "landscape"
-        strScene = skin.worn(objApp, objFile).tint if blnSeen else ""
+        strScene = str(self.scenery()["landscape"]) if blnSeen else ""
         objLight, objDark = (colors.look(blnDark, strAccent, objFile, dicMixed, strScene) for blnDark in (False, True))
         return objLight, objDark, objFile.only if objFile is not None else ""
+
+    def _dressed(self) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
+        """What the theme file says about shapes and the background, and what the user changed by hand on top of it."""
+        strOwnFile, objApp = self.options.strThemeFile, self.objEngine.settings.objInterface
+        objFile = themefile.find(strOwnFile or objApp.strThemeFile, self.objEngine.objPaths.themes)
+        # With a theme of its own, the control panel does not follow what was changed in the app.
+        return objFile.dicSkin if objFile is not None else {}, {} if strOwnFile else skin.checked(objApp.dicLook)
+
+    def style_sheet(self) -> str:
+        """The colors and shapes of the control panel, for a browser. Every system gets the corners it is known for."""
+        return themefile.style_sheet(*self.colors()) + skin.style_sheet(*self._dressed())
+
+    def scenery(self) -> dict[str, Any]:
+        """What a page has to know about the landscape behind it.
+
+        A picture of the user's own stays in the app. Whoever opens the site sees the usual landscape instead.
+        """
+        objApp = self.objEngine.settings.objInterface
+        objSkin = skin.dressed(skin.here(), *self._dressed())
+        blnOurs = objApp.strLandscape in skin.SCENES
+        return {
+            "landscape": objApp.strLandscape if blnOurs else objSkin.strScene,
+            "whole": objSkin.whole,
+            "moves": objSkin.blnMotion,
+            "dim": objSkin.intDim,
+        }
 
     def _blocked(self, strAddress: str, strWhy: str) -> None:
         """Writes down that an address is kept out."""

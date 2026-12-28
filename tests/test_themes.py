@@ -8,7 +8,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from xkpal.core import colors, themefile
+from xkpal.core import colors, skin, themefile
 from xkpal.core.colors import DARK, LIGHT
 from xkpal.core.paths import asset
 from xkpal.core.themefile import ThemeError
@@ -133,6 +133,10 @@ def test_the_style_sheet_only_holds_colors():
     strSheet = themefile.style_sheet(LIGHT, DARK)
     assert "prefers-color-scheme: dark" in strSheet
     assert re.fullmatch(r"[\w\s{}():;#@=\[\]-]+", strSheet)
+    # The shapes come with them. They are numbers and our own words.
+    strShapes = skin.style_sheet({}, {})
+    assert re.fullmatch(r"[\w\s{}():;%.,\"=\[\]-]+", strShapes)
+    strSheet += strShapes
     # Every variable the page uses is there.
     setGiven = set(re.findall(r"--([\w-]+):", strSheet))
     strPage = "".join(asset("site", f"{strOne}.css").read_text(encoding="utf-8") for strOne in ("site", "fonts"))

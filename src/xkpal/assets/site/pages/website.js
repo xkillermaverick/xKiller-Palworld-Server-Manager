@@ -11,7 +11,7 @@ const SCREEN = 1280; // The preview is drawn as wide as a computer and then made
 function preview(dicAll, objSite) {
   const elmFrame = make("div", { class: "website-preview" });
   if (!dicAll.on) {
-    elmFrame.append(sky(mood({}), 0, objSite.me.landscape));
+    elmFrame.append(sky(mood({}), 0, objSite.me.landscape, objSite.me.moves));
     return elmFrame;
   }
   const elmInside = make("iframe", { src: "/", title: "Preview", tabindex: "-1", "aria-hidden": "true" });

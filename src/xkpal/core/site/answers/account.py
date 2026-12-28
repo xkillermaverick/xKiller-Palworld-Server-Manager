@@ -54,7 +54,7 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
         "upload": objHost.options.blnUpload,
         "remove": objHost.options.blnRemove,
         "largest": objHost.options.intFileMb,
-        "landscape": objHost.objEngine.settings.objInterface.strLandscape,
+        **objHost.scenery(),
         "license": None if blnMissing else license.to_read(objHost, objCaller),
     }
 

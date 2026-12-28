@@ -123,7 +123,7 @@ def test_a_visitor_learns_next_to_nothing(opened: Open) -> None:
     objBrowser = opened.browser()
     intStatus, dicSaid = objBrowser.ask("GET", "/api/hello")
     assert intStatus == 200
-    assert set(dicSaid) == {"title", "welcome", "landscape", "picture", "signed", "empty"}
+    assert set(dicSaid) == {"title", "welcome", "landscape", "whole", "moves", "dim", "picture", "signed", "empty"}
     assert not dicSaid["signed"]
     for objRoute in server.routes():
         intStatus, dicSaid = objBrowser.ask(objRoute.strWay, objRoute.strPath, {} if objRoute.strWay == "POST" else None)
@@ -628,13 +628,41 @@ def test_the_site_brings_the_colors(opened: Open) -> None:
         assert intStatus == 200
         return bytSaid.decode()
 
-    assert colors.LIGHT.window in sheet()
+    # The landscape behind the page gives the standard colors its light.
+    strUsual = colors.look(False, colors.THEME, None, {}, "hills").window
+    assert strUsual in sheet()
     objSettings.objInterface.strThemeFile = "midnight"
     assert "#0B1020" in sheet()
     objSettings.objSite.strThemeFile = "none"
-    assert colors.LIGHT.window in sheet()
+    assert strUsual in sheet()
     objSettings.objSite.strThemeFile = "forest"
     assert "#111712" in sheet()
+
+
+def test_shapes_and_background_follow_the_app(opened: Open) -> None:
+    """Each system gets its own corners, the landscape is the one of the app, and a picture of the user's own stays there."""
+    objBrowser, objSettings = opened.browser(), opened.objEngine.settings
+    objLook = objSettings.objInterface
+
+    def sheet() -> str:
+        """The shapes as a browser gets them."""
+        return objBrowser.ask("GET", "/theme.css")[1].decode()
+
+    assert ":root[data-os=ios]" in sheet()
+    assert ":root[data-os=windows]" in sheet()
+    objLook.dicLook = {"shape.cards": 31, "background.place": "header", "background.dim": 20, "background.motion": False}
+    assert "--corner: 31px;" in sheet()
+    objLook.strLandscape = "sea"
+    dicSaid = objBrowser.ask("GET", "/api/hello")[1]
+    assert [dicSaid[strOne] for strOne in ("landscape", "whole", "moves", "dim")] == ["sea", False, False, 20]
+    objLook.strLandscape, objLook.strPicture = "own", "/home/annie/family.jpg"
+    objAnswer = objBrowser.ask("GET", "/api/hello")[1]
+    assert objAnswer["landscape"] == "hills"
+    assert "annie" not in str(objAnswer)
+    # With a theme of its own, the control panel does not follow what was changed by hand in the app.
+    objSettings.objSite.strThemeFile = "forest"
+    assert "--corner: 31px;" not in sheet()
+    assert objBrowser.ask("GET", "/api/hello")[1]["whole"]
 
 
 def test_a_flood_of_sign_ins_holds_nothing_up(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
