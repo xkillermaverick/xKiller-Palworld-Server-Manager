@@ -150,7 +150,7 @@ export async function show(elmPage, objSite) {
   /** What is planned, and what can be done early. */
   function drawPlans() {
     const lstPlans = [
-      dicNow.newer ? ["Palworld update", "Ready to install"] : null,
+      dicNow.newer ? ["Palworld update", dicNow.tested ? (dicNow.tested.good ? "Passed the test" : "Failed the test") : "Ready to install"] : null,
       dicNow.restart ? ["Restart", ago(dicNow.restart)] : null,
       dicNow.backup ? ["Backup", ago(dicNow.backup)] : null,
       dicNow.waiting ? ["Waiting for a restart", count(dicNow.waiting, "change")] : null,
@@ -159,6 +159,7 @@ export async function show(elmPage, objSite) {
     const lstButtons = [
       blnServer && dicNow.restart && objSite.may("power") ? button("Restart later", later) : null,
       blnServer && objSite.may("update") ? button("Update the server", update, dicNow.newer ? "primary" : "") : null,
+      blnServer && dicNow.newer && dicNow.testable && !dicNow.tested && objSite.may("update") ? button("Test the update", () => act("test")) : null,
       blnServer && objSite.may("save") ? button("Back up now", () => act("backup")) : null,
     ].filter(Boolean);
     const strLook = JSON.stringify([lstPlans, lstButtons.map((elmOne) => elmOne.textContent)]);
@@ -179,7 +180,10 @@ export async function show(elmPage, objSite) {
 
   /** Installs the newest Palworld. The world is backed up first. */
   async function update() {
-    if (dicNow.running) await warned(dicNow.players, "update", "Update the server?", "Update", false, "The world is backed up and players are warned.");
+    if (dicNow.tested && !dicNow.tested.good) {
+      const strText = dicNow.running ? "The world is backed up and players get a minute." : "The world is backed up first.";
+      if (await sure("Update anyway?", make("span", {}, shown(dicNow.tested.words), " ", shown(strText)), "Update anyway", true)) await act("update", { minutes: dicNow.running ? 1 : 0, untested: 1 });
+    } else if (dicNow.running) await warned(dicNow.players, "update", "Update the server?", "Update", false, "The world is backed up and players are warned.");
     else if (await sure("Update the server?", "The world is backed up first.", "Update")) await act("update", { minutes: 0 });
   }
 

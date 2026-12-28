@@ -10,6 +10,9 @@ const GUIDE = "https://github.com/xkillermaverick/xKiller-Palworld-Server-Manage
 const toCopy = (strLabel, strText) =>
   make("div", { class: "named" }, make("span", {}, strLabel), make("div", { class: "copied" }, make("code", { class: "key", translate: "no" }, strText), button("Copy", () => copy(strText))));
 
+/** Opened on the owner's own computer, the address in the bar is not the one a shop can use. */
+const reachable = () => (location.protocol === "https:" ? null : make("p", { class: "wrong" }, "A shop cannot reach this address. Open this page with your https address."));
+
 const guide = () => make("a", { class: "button", href: GUIDE, target: "_blank", rel: "noopener noreferrer" }, "Guide");
 
 /** Chooses the servers for new orders. A server is handed out once, so nobody ever finds the world of somebody else. */
@@ -32,7 +35,7 @@ async function choose(lstServers, lstReady) {
 const stripe = (dicShop) =>
   open(dicShop.name, (close) => {
     const objKey = field("Signing secret", { type: "password", placeholder: "whsec_…", maxlength: 200, required: true });
-    const elmForm = make("form", { method: "dialog" }, toCopy("Webhook address", `${location.origin}/shop/stripe`), objKey.elmAll, toCopy("Page after the payment", `${location.origin}/control?order={CHECKOUT_SESSION_ID}`));
+    const elmForm = make("form", { method: "dialog" }, reachable(), toCopy("Webhook address", `${location.origin}/shop/stripe`), objKey.elmAll, toCopy("Page after the payment", `${location.origin}/control?order={CHECKOUT_SESSION_ID}`));
     elmForm.append(make("div", { class: "foot" }, guide(), button("Cancel", () => close()), make("button", { type: "submit", class: "button primary" }, "Save")));
     elmForm.addEventListener("submit", (objEvent) => {
       objEvent.preventDefault();
@@ -44,6 +47,7 @@ const stripe = (dicShop) =>
 /** Every other shop gets a key from here. */
 const other = (dicShop) =>
   open(dicShop.name, (close) => [
+    reachable(),
     toCopy("Address", `${location.origin}/shop/${dicShop.id}`),
     dicShop.key ? make("p", { class: "soft" }, "A new key replaces the old one.") : null,
     make("div", { class: "foot" }, guide(), button("Cancel", () => close()), button(dicShop.key ? "New key" : "Create key", () => close({}), "primary")),

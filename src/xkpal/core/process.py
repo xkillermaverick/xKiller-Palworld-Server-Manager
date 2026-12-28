@@ -22,7 +22,7 @@ from typing import IO, TYPE_CHECKING, Protocol
 import psutil
 
 from . import administrator
-from .layout import CAN_HOST, WINDOWS, ServerLayout
+from .layout import CAN_HOST, COPY_FOLDER, WINDOWS, ServerLayout
 from .settings import LaunchSettings
 from .signals import ask_to_close
 
@@ -151,12 +151,17 @@ class ServerProcess:
                 pass
             self._prcServer = None
         strRoot = os.path.normcase(str(_resolve(self.objLayout.pthRoot)))
+        strCopy = f"{strRoot}{os.sep}{os.path.normcase(COPY_FOLDER)}{os.sep}"
         lstFound: list[psutil.Process] = []
         for prcServer in psutil.process_iter(["name"]):
             with contextlib.suppress(psutil.Error, OSError, IndexError):
                 if not self._name_of(prcServer).lower().startswith("palserver-"):
                     continue
-                if self._program_of(prcServer).startswith(strRoot + os.sep) and prcServer.status() != psutil.STATUS_ZOMBIE:
+                strProgram = self._program_of(prcServer)
+                # The copy of a test run is in the same folder, but it is another server.
+                if strProgram.startswith(strCopy):
+                    continue
+                if strProgram.startswith(strRoot + os.sep) and prcServer.status() != psutil.STATUS_ZOMBIE:
                     lstFound.append(prcServer)
         if lstFound:
             # The console build can start the real server as a child, so prefer the largest.

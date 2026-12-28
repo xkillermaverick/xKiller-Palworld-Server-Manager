@@ -1,0 +1,113 @@
+# Rent out servers
+
+**Customers** in the control panel gives other people their own servers: they sign in, see only what is theirs, and invite their friends. You can add customers by hand, or let a shop do it. Then a paid order becomes a customer, an unpaid one is paused, and nobody has to press a button.
+
+Renting out servers is business use, so you need a product key for this app and a license from Pocketpair, who make Palworld.
+
+## Before a shop can reach you
+
+A shop sends messages to your control panel, so the panel needs an address that works from the internet and starts with `https`. Two ways:
+
+- Put the website behind a tunnel or a proxy with a certificate, such as Cloudflare Tunnel, Caddy or HAProxy.
+- Give the app a certificate of your own: **Remote control**, **Your own certificate**. One the app made itself is not enough, because a shop does not trust it.
+
+Open the control panel at that address before you set up a shop. The dialogs then show the right addresses to copy.
+
+## Servers for new orders
+
+Set up some servers in advance: **Servers**, **Add server** in the app. Then choose them under **Customers**, **Servers for new orders**. A new order takes the first free one. When none is left the order waits, you are told, and it gets a server as soon as you choose another.
+
+A shop hands out each server only once, because the world of the last customer is still on it. Clear a server before you choose it again.
+
+## Stripe
+
+You need no website for this, only a [payment link](https://docs.stripe.com/payment-links).
+
+1. In the control panel: **Customers**, **Stripe**, **Set up**. Copy the webhook address.
+2. In Stripe, open [Webhooks](https://dashboard.stripe.com/webhooks) and create a destination: **Your account**, **Snapshot**, then **Webhook endpoint** with the address you copied. Choose these events:
+   - `checkout.session.completed`
+   - `checkout.session.async_payment_succeeded`
+   - `invoice.paid`
+   - `invoice.payment_failed`
+   - `customer.subscription.updated`
+   - `customer.subscription.deleted`
+3. Copy the signing secret from Stripe (it starts with `whsec_`) into the dialog and save.
+4. Make a payment link for your product and add [metadata](https://docs.stripe.com/metadata) to it:
+
+| Name | What it means | Without it |
+|---|---|---|
+| `servers` | How many servers. Needed, because links without it are left alone | |
+| `players` | Most players on each server | 32 |
+| `people` | How many people the customer can invite | 5 |
+| `days` | For a single payment: how long it lasts | No end |
+
+5. Under **After payment**, choose to send people to your own page and paste the second address from the dialog. Buyers then make their password right after paying.
+
+What happens later:
+
+| In Stripe | In the app |
+|---|---|
+| A payment fails and Stripe tries again | You are told. Nothing is paused |
+| Stripe gives up | The servers close and the customer is paused |
+| Paid after all | The customer can start the servers again |
+| The subscription ends | Paused. You decide when to remove the customer |
+
+## WHMCS
+
+1. Copy the folder `modules` from `shop/whmcs` into the folder of WHMCS. It adds the module **Palworld (xKiller)**.
+2. In the control panel: **Customers**, **WHMCS and others**, **Set up**, **Create key**. The key is shown once.
+3. In WHMCS, add a server: the name of your control panel's address as **Hostname**, the type **Palworld (xKiller)**, the key as **Access Hash**, and **Secure** turned on. **Test connection** has to say that it worked.
+4. Make a product with this module and fill in **Servers**, **Players** and **People**.
+
+WHMCS then makes, pauses, resumes and removes customers by its own rules. Your buyers get a button **Open control panel** on their product page. The first time it leads them to their password, later to the sign-in.
+
+## Your own shop
+
+Every other shop can send the same messages: `POST` to `/shop/order`, with a small JSON text and a signature.
+
+```json
+{"do": "create", "order": "1007", "name": "Clan Wolf", "servers": 1, "players": 32, "people": 5, "once": "f3a9"}
+```
+
+| `do` | What happens |
+|---|---|
+| `test` | Nothing. The answer says that the key is right |
+| `create` | A new customer. `servers`, `players`, `people` and `until` (seconds since 1970) are the plan |
+| `change` | Another plan. What you leave out stays |
+| `pause` | The servers close. `why` is the reason the customer sees |
+| `resume` | The servers can start again |
+| `open` | A `link` for the buyer to their panel |
+| `look` | How the order is doing |
+| `remove` | The customer goes. The servers and their worlds stay with you, turned off |
+
+`order` is your own number for the order, up to 100 letters. Sending `create` twice with the same number makes one customer. `once` can be anything that is different each time, so that two equal messages in the same second have different signatures.
+
+The answer has `order`, `name`, `servers`, `waiting` (how many servers are still missing), `paused`, `joined` (the buyer has a password), and after `create` and `open` also `link`.
+
+The signature goes into the header `X-Palworld-Signature`. It is made of the time, a dot and the exact text you send, with HMAC SHA-256 and your key. A message counts for five minutes and works once.
+
+```php
+$strBody = json_encode(['do' => 'look', 'order' => '1007', 'once' => bin2hex(random_bytes(8))]);
+$strTime = (string) time();
+$strSeal = hash_hmac('sha256', "$strTime.$strBody", $strKey);
+$strHeader = "X-Palworld-Signature: t=$strTime,v1=$strSeal";
+```
+
+```python
+strBody = json.dumps({"do": "look", "order": "1007", "once": secrets.token_hex(8)})
+strTime = str(int(time.time()))
+strSeal = hmac.new(strKey.encode(), f"{strTime}.{strBody}".encode(), hashlib.sha256).hexdigest()
+dicHeaders = {"X-Palworld-Signature": f"t={strTime},v1={strSeal}"}
+```
+
+## When it does not work
+
+**Customers** shows for each shop when the last message came and what was wrong with it.
+
+- **Nothing arrived yet:** the address cannot be reached from outside, or it is another one than you copied.
+- **The signature is wrong:** the key or the secret is not the one from the dialog.
+- **The message is too old, or a clock is wrong:** set the clocks of both computers.
+
+## In the code
+
+`core/business/customers.py` is the list of customers and what belongs to them, `shop.py` turns an order into a customer, `signed.py` checks signatures, and `shops` has one file for each kind of shop. `core/site/shopdoor.py` takes the messages. To add a shop, write a file like `shops/stripe.py` and add it to the list in `shops/__init__.py`.

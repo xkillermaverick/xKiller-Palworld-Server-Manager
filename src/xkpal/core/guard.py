@@ -354,6 +354,12 @@ class Guard:
         """Takes this app's key away again. Other programs keep theirs."""
         self.token_file.unlink(missing_ok=True)
 
+    def move_line(self, intPort: int) -> None:
+        """Gives the line another port, for a copy of the server that runs beside the real one."""
+        varFound = read_json(self.line_config)
+        if isinstance(varFound, dict):
+            write_json(self.line_config, {**varFound, "Port": intPort})
+
     def line_port(self) -> int:
         """The port of the private line."""
         varFound = read_json(self.line_config)

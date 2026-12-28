@@ -16,6 +16,8 @@ class ServerUpdateSettings:
     blnGuardToo: bool = True
     # No new version until this is turned off, not even by hand.
     blnStay: bool = False
+    # A new version has to run on a copy of the server first, with its world and its mods.
+    blnTryFirst: bool = False
     # How many older versions stay on the disk to go back to.
     intKeepVersions: int = 1
     # Steam gives older servers only to an account that owns the game. The password is never here.

@@ -232,7 +232,13 @@ def _back_up(objEngine: Engine, _dicWith: dict[str, str | int]) -> Task:
 
 def _update(objEngine: Engine, dicWith: dict[str, str | int]) -> Task:
     """Updates the server."""
-    return objEngine.install_server(intSeconds=_seconds(dicWith) if objEngine.objSnapshot.running else 0)
+    intSeconds = _seconds(dicWith) if objEngine.objSnapshot.running else 0
+    return objEngine.install_server(intSeconds=intSeconds, blnTry=not dicWith["untested"])
+
+
+def _test(objEngine: Engine, _dicWith: dict[str, str | int]) -> Task:
+    """Tries the newest version on a copy."""
+    return objEngine.try_update()
 
 
 def _command(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
@@ -364,7 +370,15 @@ ACTIONS: tuple[Action, ...] = (
     ),
     Action("save", "Save the world now", "save", _save),
     Action("backup", "Back up the world now", "save", _back_up, strBegun="Backing up the world."),
-    Action("update", "Update the server", "update", _update, (_MINUTES,), "Updating the server."),
+    Action(
+        "update",
+        "Update the server",
+        "update",
+        _update,
+        (_MINUTES, Ask("untested", "1 updates even when the test failed", "number", 0, 1)),
+        "Updating the server.",
+    ),
+    Action("test", "Test the update on a copy", "update", _test, strBegun="Testing the update."),
     Action(
         "say",
         "Send a message to everyone in the game",

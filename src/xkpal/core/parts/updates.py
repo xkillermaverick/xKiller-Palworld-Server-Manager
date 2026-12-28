@@ -21,6 +21,8 @@ class ServerUpdates(BaseRuntime):
         self._objTask: Task | None = None
         self._strFound = ""
         self.dblCheckedAt: float | None = None
+        # When to see again if a version that failed its test can work now, because a mod was changed.
+        self._dblTryAgain = 0.0
 
     @property
     def available(self) -> str:
@@ -40,8 +42,11 @@ class ServerUpdates(BaseRuntime):
         objEngine = self.objEngine
         objOptions = objEngine.settings.objServerUpdate
         if self.available and objOptions.blnInstall and not objOptions.blnStay and not objEngine.busy:
-            self._install()
-            return
+            if dblNow >= self._dblTryAgain and not objEngine.refused(self.available):
+                self._dblTryAgain = dblNow + objOptions.dblCheckHours * 3600
+                self._install()
+                return
+            self._dblTryAgain = max(self._dblTryAgain, dblNow + 300)
         if dblNow < self._dblNextCheck or self._blnChecking or objEngine.busy or objEngine.objLayout is None:
             return
         if not objEngine.objLayout.installed:
@@ -86,8 +91,7 @@ class ServerUpdates(BaseRuntime):
         try:
             self.objEngine.install_server(intSeconds=intWarn if intOnline else 0)
         except Busy:
-            return
-        self._strFound = ""
+            self._dblTryAgain = 0.0
 
     def stop(self) -> None:
         """Stops a check that is still running."""

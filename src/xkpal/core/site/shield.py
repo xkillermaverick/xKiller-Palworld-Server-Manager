@@ -166,6 +166,16 @@ class Shield:
             objVisitor.dblLeft -= 1
         return OPEN
 
+    def uncount(self, objAddress: Address) -> None:
+        """Takes the last question out of the count again.
+
+        A manager with a right key asks for many people at once, so the limit for one visitor does not fit it.
+        """
+        with self._lckGuard:
+            objVisitor = self._dicVisitors.get(group(objAddress))
+            if objVisitor is not None:
+                objVisitor.dblLeft = min(float(self._objOptions.intPerMinute), objVisitor.dblLeft + 1)
+
     def _visitor(self, objGroup: Network) -> _Visitor:
         """What is known about an address. The one that was quiet the longest is forgotten first."""
         objVisitor = self._dicVisitors.pop(objGroup, None) or _Visitor()

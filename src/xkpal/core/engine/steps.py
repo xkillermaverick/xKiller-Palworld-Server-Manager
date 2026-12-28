@@ -236,14 +236,18 @@ class Steps(Distant):
             objTask.update(f"{strMessage} in {text.duration(dblLeft)}")
             objTask.sleep(min(1.0, dblLeft))
 
+    def _save_now(self, objTask: Task) -> None:
+        """Lets a running server write its world to the disk."""
+        with contextlib.suppress(RestError):
+            objTask.update("Saving the world")
+            self.client().save()
+            objTask.sleep(1)
+
     def _backup(self, objTask: Task, strReason: str) -> Backup:
         """Makes a backup, tidies old ones and copies it to the second folder."""
         objLayout, objProcess, _ = self._need()
         if objProcess.running():
-            with contextlib.suppress(RestError):
-                objTask.update("Saving the world")
-                self.client().save()
-                objTask.sleep(1)
+            self._save_now(objTask)
         objMade = backup.create(objLayout, self.backup_folder, strReason, objTask)
         objOptions = self.settings.objBackup
         backup.tidy(self.backup_folder, objOptions)

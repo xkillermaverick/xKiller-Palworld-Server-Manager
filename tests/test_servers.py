@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import gzip
+import ipaddress
 import json
 import time
 import urllib.error
@@ -23,9 +24,10 @@ from xkpal.core.linked.line import Line, Place, Reach
 from xkpal.core.linked.sharing import agree
 from xkpal.core.parts import servers
 from xkpal.core.parts.servers import HERE
-from xkpal.core.settings import AppSettings
+from xkpal.core.settings import AppSettings, SiteSettings
 from xkpal.core.site.managers import Managers
 from xkpal.core.site.people import SiteError
+from xkpal.core.site.shield import Shield
 
 
 def test_a_code_survives_copying() -> None:
@@ -347,3 +349,14 @@ def test_the_switch_is_off_at_first(bench: Bench) -> None:
     assert isinstance(bench.objEngine, Engine)
     assert not bench.objEngine.objDoor.open
     assert HERE == "here:"
+
+
+def test_the_limit_is_for_visitors_and_not_for_managers(tmp_path: Path) -> None:
+    """A stranger who asks too much has to wait. A manager with a right key takes its questions out of the count."""
+    objShield = Shield(tmp_path / "blocks.json", SiteSettings(strReach="world", intPerMinute=60), lambda _strNet, _strWhy: None)
+    objStranger, objManager = ipaddress.ip_address("203.0.113.1"), ipaddress.ip_address("203.0.113.2")
+    for _intTime in range(200):
+        assert not objShield.look(objManager, "/api/state").intStatus
+        objShield.uncount(objManager)
+    lstSaid = [objShield.look(objStranger, "/api/state").intStatus for _intTime in range(80)]
+    assert lstSaid[:60] == [0] * 60 and lstSaid[-1] == 429

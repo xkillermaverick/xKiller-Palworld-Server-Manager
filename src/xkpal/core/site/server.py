@@ -336,6 +336,7 @@ class Server:
         if objManager is None:
             await asyncio.to_thread(objHost.objShield.wrong, objAddress, "")
             return None
+        objHost.objShield.uncount(objAddress)
         if strNote := objRequest.headers.get(acting.HEADER, ""):
             objManager = acting.read(objManager, strNote)
             if objManager is None:

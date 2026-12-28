@@ -17,7 +17,7 @@ from ..steamcmd import SteamCmd, SteamError, check_space
 from ..tasks import Task
 from ..versions import VersionError
 from .states import LogLine, SettingsChanged, State
-from .steps import Steps
+from .trying import Trying
 
 if TYPE_CHECKING:
     pass
@@ -25,11 +25,14 @@ if TYPE_CHECKING:
 logApp = logging.getLogger(__name__)
 
 
-class Installing(Steps):
+class Installing(Trying):
     """Installs and updates the server, and goes back to an older version of it."""
 
-    def install_server(self, pthFolder: Path | None = None, *, intSeconds: int = 0) -> Task:
-        """Install, update or repair. A running server is stopped first and started again after."""
+    def install_server(self, pthFolder: Path | None = None, *, intSeconds: int = 0, blnTry: bool = True) -> Task:
+        """Install, update or repair. A running server is stopped first and started again after.
+
+        ``blnTry`` off skips the test on a copy, for an owner who wants the new version anyway.
+        """
         if self.distant and pthFolder is None:
             return self._update_distant(intSeconds)
         if self.settings.objServerUpdate.blnStay and pthFolder is None and self.objLayout and self.objLayout.installed:
@@ -53,6 +56,10 @@ class Installing(Steps):
         def work(objTask: Task) -> None:
             """The job itself: stop, back up, install, and start again if it was running."""
             strBefore = self.objLayout.installed_build() if self.objLayout else ""
+            if blnTry and not blnFresh:
+                # The real server goes on as usual until the new version has passed.
+                self._enmTaskState = None
+                self._try_first(objTask)
             with self._pause(objTask, "Server updating", intSeconds, blnStartAnyway=True):
                 self._enmTaskState = State.INSTALLING
                 if not blnFresh and self.objLayout is not None and saves.list_worlds(self.objLayout):

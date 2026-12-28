@@ -384,6 +384,11 @@ class Dashboard(Page):
                 ("Restart now", lambda: frmWindow.objBridge.attempt(objEngine.restart_server)),
                 ("Review", lambda: frmWindow.open("world" if objEngine.objWorld.dicWaiting else "tuneup")),
             )
+        elif varNews is not None and varNews.available and objEngine.refused(varNews.available):
+            self.wgtBanner.show_for(
+                "The newer Palworld server failed the test, so yours stays as it is.",
+                ("Show", lambda: frmWindow.open("updates")),
+            )
         elif varNews is not None and varNews.available and objNow.enmState is not State.INSTALLING:
             self.wgtBanner.show_for(
                 "A newer Palworld server is out. Players with the new version cannot join until you update.",

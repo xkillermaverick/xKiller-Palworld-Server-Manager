@@ -212,7 +212,7 @@ function servers() {
 
 /** What a customer has to know about the chosen server: that it is paused, or until when it is paid. */
 function plan() {
-  if (dicServer?.paused) return make("div", { class: "lost", role: "status" }, icon("clock"), make("span", {}, "This server is paused."), make("span", {}, dicServer.paused));
+  if (dicServer?.paused) return make("div", { class: "lost", role: "status" }, icon("clock"), make("div", {}, make("span", {}, "This server is paused."), " ", make("span", {}, dicServer.paused)));
   return null;
 }
 

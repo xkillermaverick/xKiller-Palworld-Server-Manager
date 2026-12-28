@@ -243,7 +243,7 @@ jobs:
 
   # "cancelled" means that no Mac was free. A Mac that failed says "failure", and trying that again would not help.
   mac-again:
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.mac.result == 'cancelled' && github.run_attempt < 40 }}
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') && needs.release.result == 'success' && needs.mac.result != 'success' && github.run_attempt < 40 }}
     needs: [mac, release]
     runs-on: ubuntu-latest
     timeout-minutes: 5

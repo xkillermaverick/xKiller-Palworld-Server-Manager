@@ -38,6 +38,8 @@ class Watching(Jobs):
             self._blnStartRequested = blnBack or (blnFirst and self.settings.objServer.blnStartWithApp)
             if self.objPaths.linked_players.is_file():
                 self.objLinks.watch()
+            if blnFirst:
+                self._forget_copy()
             self._thrWorker = threading.Thread(target=self._loop, name="engine", daemon=True)
             self._thrWorker.start()
 
@@ -48,6 +50,10 @@ class Watching(Jobs):
         objTask = self._objTask
         if objTask is not None:
             objTask.cancel()
+            if self.copied:
+                # A second server that nobody sees must not go on without this app.
+                objTask.objFinished.wait(20)
+                self._forget_copy()
         self.objTransfers.close()
         if self._thrWorker is not None:
             self._thrWorker.join(timeout=10)

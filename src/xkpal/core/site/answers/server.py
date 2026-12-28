@@ -22,7 +22,8 @@ if TYPE_CHECKING:
 def state_row(objEngine: Engine, objNow: Snapshot) -> dict[str, Any]:
     """The server at one moment, for the pages."""
     objInfo, objMetrics, objTask = objNow.objInfo, objNow.objMetrics, objNow.objTask
-    objNews = objEngine.objFeatures.get("server_updates")
+    strNewer = getattr(objEngine.objFeatures.get("server_updates"), "available", "")
+    objVerdict = objEngine.verdict_on(strNewer) if strNewer else None
     return {
         "state": str(objNow.enmState),
         "words": actions.LABELS.get(objNow.enmState, "Away"),
@@ -44,7 +45,9 @@ def state_row(objEngine: Engine, objNow: Snapshot) -> dict[str, Any]:
         "restart": objNow.dblRestartAt,
         "backup": objNow.dblBackupAt,
         "waiting": objNow.intSettingsWaiting,
-        "newer": bool(getattr(objNews, "available", "")),
+        "newer": bool(strNewer),
+        "tested": {"good": objVerdict.blnGood, "words": objVerdict.words} if objVerdict else None,
+        "testable": objEngine.can_try,
         "ended": {"number": objEngine.objEnded.intNumber, "problem": objEngine.objEnded.strProblem},
         "app": __version__,
         "paused": objEngine.settings.objServer.strHeld,

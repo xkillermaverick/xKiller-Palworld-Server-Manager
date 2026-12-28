@@ -27,6 +27,10 @@ def of_windows(strName: str) -> str:
     return f"{objFolder.value}\\{strName}"
 
 
+# A copy of the server that a test run makes, inside the server's own folder.
+COPY_FOLDER = "test-run"
+
+
 @dataclass(frozen=True, slots=True)
 class ServerLayout:
     """Knows where everything is inside a server folder."""

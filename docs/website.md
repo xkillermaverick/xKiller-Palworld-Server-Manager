@@ -3,7 +3,7 @@
 The app has a website for your players, with a control panel for you. It runs on the computer of the app and needs no other service. In the app: **Remote control**, **Your website**.
 
 - `/` is the website for visitors.
-- `/control` is the control panel. People see there what you allow them.
+- `/control` is the control panel. People see there what you allow them. [shop.md](shop.md) is about customers with servers of their own.
 
 A new website only opens on its own computer. Under **Open for** you let in your network or the internet. For that, make an account with a strong password first.
 

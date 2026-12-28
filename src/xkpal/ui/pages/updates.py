@@ -32,6 +32,7 @@ class Row(QWidget):
         """Starts a row without a button. show_for fills it."""
         super().__init__()
         self._fncAction: Callable[[], object] | None = None
+        self._fncMore: Callable[[], object] | None = None
         layAcross = QHBoxLayout(self)
         layAcross.setContentsMargins(*EDGE)
         layAcross.setSpacing(14)
@@ -42,6 +43,10 @@ class Row(QWidget):
         self.lblState = label("", "soft")
         layWords.addWidget(self.lblState)
         layAcross.addLayout(layWords, 1)
+        self.btnMore = button("", self._more)
+        self.btnMore.setAccessibleDescription(shown(strName))
+        self.btnMore.hide()
+        layAcross.addWidget(self.btnMore)
         self.btnAct = button("", self._act)
         self.btnAct.setAccessibleDescription(shown(strName))
         layAcross.addWidget(self.btnAct)
@@ -56,6 +61,17 @@ class Row(QWidget):
         self._fncAction = fncAction
         self.btnAct.setVisible(fncAction is not None)
         self.btnAct.setText(shown(strAction))
+
+    def offer_more(self, strAction: str, fncAction: Callable[[], object] | None) -> None:
+        """Shows a second button beside the first one, or takes it away."""
+        self._fncMore = fncAction
+        self.btnMore.setVisible(fncAction is not None)
+        self.btnMore.setText(shown(strAction))
+
+    def _more(self) -> None:
+        """Does what the second button says."""
+        if self._fncMore is not None:
+            self._fncMore()
 
     def _act(self) -> None:
         """Does what the button says."""
@@ -150,6 +166,13 @@ class Updates(Page):
             objOptions,
             "blnInstall",
         )
+        if self.objEngine.can_try:
+            pnlForm.switch(
+                "Test first",
+                "On a copy, with your world and mods. A version that fails is not installed.",
+                objOptions,
+                "blnTryFirst",
+            )
         pnlForm.number("Check every", "", objOptions, "dblCheckHours", "hours")
         pnlForm.number("Warn players", "", objOptions, "intWarnMinutes", "minutes before", strZero="No warning")
         pnlForm.switch(
@@ -190,6 +213,7 @@ class Updates(Page):
     def _show_server(self) -> None:
         """Shows the build of the server."""
         objLayout, objUpdates = self.objEngine.objLayout, self.objEngine.objFeatures.get("server_updates")
+        self.wgtServer.offer_more("", None)
         strBuild = objLayout.installed_build() if objLayout is not None and objLayout.installed else ""
         if objLayout is None or not objLayout.installed:
             self.wgtServer.show_for("Not installed.", "Server setup", lambda: self.frmWindow.open("server"))
@@ -205,7 +229,18 @@ class Updates(Page):
                 lambda: self.show_detail(TABS[1]),
             )
         elif objUpdates is not None and objUpdates.available:
-            self.wgtServer.show_for(f"{strHave} Build {objUpdates.available} is out.", "Update", self._update_server)
+            strNew, objVerdict = (
+                f"{strHave} Build {objUpdates.available} is out.",
+                self.objEngine.verdict_on(objUpdates.available),
+            )
+            if objVerdict is None:
+                self.wgtServer.show_for(strNew, "Update", self._update_server)
+            elif objVerdict.blnGood:
+                self.wgtServer.show_for(f"{strNew} It passed the test.", "Update", self._update_server)
+            else:
+                self.wgtServer.show_for(f"{strNew} {objVerdict.words}", "Update anyway", self._update_anyway)
+            blnOffer = objVerdict is None and self.objEngine.can_try and not self.objEngine.busy
+            self.wgtServer.offer_more("Test", self._test if blnOffer else None)
         else:
             self.wgtServer.show_for(f"{strHave} {self._checked(objUpdates)}")
 
@@ -346,6 +381,21 @@ class Updates(Page):
         ):
             return
         self.objBridge.attempt(lambda: self.objEngine.install_server(intSeconds=intMinutes * 60 if intOnline else 0))
+
+    def _test(self) -> None:
+        """Tries the new version on a copy."""
+        self.objBridge.attempt(self.objEngine.try_update)
+
+    def _update_anyway(self) -> None:
+        """Installs a version that failed its test."""
+        blnRunning = self.frmWindow.objLatest.running
+        if Ask.sure(
+            self.frmWindow,
+            "Update anyway?",
+            "The world is backed up first.",
+            "Update anyway",
+        ):
+            self.objBridge.attempt(lambda: self.objEngine.install_server(intSeconds=60 if blnRunning else 0, blnTry=False))
 
     def _update_addon(self, objAddon: addons.Addon) -> None:
         """Installs the new version of an add-on, after asking when the server has to restart."""
