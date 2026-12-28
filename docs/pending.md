@@ -4,19 +4,16 @@
 
 December 28, 2026. The open jobs are in [todo.md](todo.md); this is the order for the next days.
 
-**3.2.0 is released**: agreement and privacy, product keys, timetable, events, dynamic DNS, backups beside Palworld's own. It has no files for Macs with an M chip, because GitHub had none free. Those people install 3.1.0, which updates itself.
+Releases so far: 3.2.0 (agreement, product keys, timetable, dynamic DNS), 3.3.0 (the new look), 3.4.0 (save editor) and **3.5.0** (save editor and timetable in the control panel, seven-day graphs, what happens when the website is away). 3.3.0 and 3.5.0 have no file for Macs with an M chip, because GitHub had none of those computers free. Those people install 3.4.0, which updates itself.
 
-**3.3.0 is released**: one landscape behind the whole window, glass cards, the Appearance page, the same look on the control panel, video backgrounds, and every text in all 16 languages.
-
-**3.4.0 is the save editor**: players, Pals and items (`core/worlds/edit.py`, `ui/worldedit`). The real server of Palworld 1.1.1 loaded four changed worlds and saved them again, and every change was still there (`tools/real_world.py`).
+**3.6.0 is the websites of the user**: PHP, MariaDB, standard files, the security check and the repair of permissions (`core/websites`, `core/hosting`, `ui/websites.py`). Still missing there: a backup of a website with its database, setting up a new WordPress, websites in the control panel, and texts for an own nginx, Apache or IIS in front.
 
 Next, in this order:
 
-1. Guilds, chests of a base, taking a Pal out as a file, missions, a breeding calculator.
-2. The small ideas under "Ideas from other tools" that need no account and no other program.
-3. The installer that leaves out what nobody uses.
-4. Websites of the user: PHP, database, file permissions, protection of the files.
-5. Accounts on a real database, ranks and better names for the roles (section 8), and the app on rented servers and in containers (section 10).
+1. The installer that leaves out what nobody uses, fetches it later, works offline and takes a product key.
+2. Guilds, chests of a base, taking a Pal out as a file, missions, a breeding calculator.
+3. The small ideas under "Ideas from other tools" that need no account and no other program.
+4. Accounts on a real database, ranks and better names for the roles (section 8), and the app on rented servers and in containers (section 10).
 
 **GitHub.** Every finding of the code scan is fixed or closed with a reason, and no warning is open. Still to do: more pages for the wiki, a public board with the plans, a page of its own through GitHub Pages, and the picture for shared links, which only the owner can upload (Settings, General, Social preview).
 

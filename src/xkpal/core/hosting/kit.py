@@ -73,6 +73,10 @@ class Kit:
         """The line somebody chose to stay on. Empty means always the newest."""
         return self._row(objProgram).get("line", "")
 
+    def stay(self, objProgram: Program, strLine: str) -> None:
+        """Keeps a program that is here on one line from now on."""
+        self._keep(objProgram, {**self._row(objProgram), "line": strLine})
+
     def file(self, objProgram: Program) -> Path:
         """The file to start."""
         if not (strFolder := self._folder(objProgram)):

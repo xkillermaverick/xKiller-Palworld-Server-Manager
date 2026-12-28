@@ -7,7 +7,7 @@ import logging
 import threading
 from pathlib import Path
 
-from .. import runtimes
+from .. import firewall, runtimes
 from ..download import DownloadError
 from ..engine import Engine
 from ..events import Kind
@@ -17,6 +17,7 @@ from ..hosting import backends, front, getting, tunnel
 from ..hosting.door import DIRECT, TUNNEL, Door, program_for
 from ..hosting.kit import Kit, KitError
 from ..hosting.makers import Program
+from ..layout import LINUX, WINDOWS
 from ..settings import WebsiteSettings, WebsitesSettings
 from ..tasks import Task
 from ..websites import database, house, ports
@@ -67,6 +68,8 @@ class Websites(BaseRuntime):
         self.objDoor.tick()
         if self.objHouse.due():
             self.objEngine.background(self._bring, "websites")
+        elif self.objHouse.proved():
+            self.objEngine.background(self.objHouse.settle, "websites-settle")
 
     def stop(self) -> None:
         """Ends them all."""
@@ -246,13 +249,49 @@ class Websites(BaseRuntime):
         """Prepares the way in for the name of a website, when it has a new one."""
         objBefore = next((objOne for objOne in self.options.lstSites if objOne.strId == objSite.strId), None)
         blnNew = objBefore is None or objBefore.strAddress != objSite.strAddress
-        if not objSite.strAddress or self.options.strWay not in _WAYS:
-            return
-        if self.options.strWay == TUNNEL:
-            if blnNew or not tunnel.connected(self.objKit):
-                tunnel.connect(self.objKit, objSite.strAddress, objTask, blnReplace=blnReplace)
-        elif front.needs_rights():
+        if objSite.strAddress and self.options.strWay in _WAYS:
+            self._let_in(self.options.strWay, [objSite.strAddress] if blnNew else [], objTask, blnReplace=blnReplace)
+
+    def _let_in(self, strWay: str, lstNames: list[str], objTask: Task, *, blnReplace: bool) -> None:
+        """Gets everything ready that new names need to lead here."""
+        if strWay == TUNNEL:
+            for strName in lstNames:
+                tunnel.connect(self.objKit, strName, objTask, blnReplace=blnReplace)
+        elif strWay == DIRECT:
             front.give_rights(self.objKit, program_for(DIRECT, self.options.strWebServer), objTask)
+            for intPort in front.PORTS if LINUX else ():
+                firewall.allow(intPort, "tcp")
+
+    def way_needs(self, strWay: str) -> list[Program]:
+        """The program that a way for the names needs and that is not here yet."""
+        if strWay not in _WAYS or not any(objSite.strAddress for objSite in self.options.lstSites):
+            return []
+        objProgram = program_for(strWay, self.options.strWebServer)
+        return [] if self.objKit.version(objProgram) else [objProgram]
+
+    def set_way(self, strWay: str, objTask: Task, *, blnReplace: bool = False) -> None:
+        """Leads the names here in another way from now on."""
+        lstNames = [objSite.strAddress for objSite in self.options.lstSites if objSite.strAddress]
+        for objProgram in self.way_needs(strWay):
+            self.install_program(objProgram, objTask)
+        if lstNames:
+            self._let_in(strWay, lstNames, objTask, blnReplace=blnReplace)
+        objTask.check()
+        self.options.strWay = strWay
+        self.objEngine.save_settings()
+
+    def set_server(self, strServer: str, strLine: str, objTask: Task) -> None:
+        """Lets another web server do it, or another version of it."""
+        objProgram = next(objOne for objOne in front.SERVERS if objOne.strId == strServer)
+        if not self.objKit.version(objProgram):
+            self.install_program(objProgram, objTask, strLine)
+        elif strLine != self.objKit.line(objProgram):
+            self.update_program(objProgram, objTask, strLine)
+        if self.options.strWay == DIRECT and self.names():
+            front.give_rights(self.objKit, objProgram, objTask)
+        objTask.check()
+        self.options.strWebServer = strServer
+        self.objEngine.save_settings()
 
     def remove(self, objSite: WebsiteSettings, *, blnDatabase: bool) -> None:
         """Takes a website out of the list. Its folder always stays, and its database unless somebody wants it gone."""
@@ -270,7 +309,11 @@ class Websites(BaseRuntime):
 
     def install_program(self, objProgram: Program, objTask: Task, strLine: str | None = None) -> str:
         """Gets one of the programs."""
-        return getting.install(self.objKit, objProgram, self.objEngine.objPaths.downloads, objTask, strLine)
+        strVersion = getting.install(self.objKit, objProgram, self.objEngine.objPaths.downloads, objTask, strLine)
+        if objProgram is backends.MARIADB and WINDOWS:
+            # A newer line changes the databases for good. So it stays on this one while that gets its fixes.
+            self.objKit.stay(objProgram, ".".join(strVersion.split(".")[:2]))
+        return strVersion
 
     def update_program(self, objProgram: Program, objTask: Task, strLine: str | None = None) -> str:
         """Gets the newest version of a program. What uses it starts again with that, the control panel's way too."""
@@ -287,13 +330,28 @@ class Websites(BaseRuntime):
         return strVersion
 
     def in_use(self, objProgram: Program) -> bool:
-        """Says if a website needs a program, so that it cannot be taken away."""
-        return objProgram in house.needed(self.options) or (bool(self.names()) and objProgram is self.door().objProgram)
+        """Says if a website needs a program, so that it cannot be taken away. One that is turned off counts too."""
+        lstSites = self.options.lstSites
+        if objProgram is backends.MARIADB:
+            return any(objSite.strDatabase for objSite in lstSites)
+        if lstSites and objProgram is house.server_for(self.options.strWebServer):
+            return True
+        return any(objSite.strPhp == objProgram.strId for objSite in lstSites) or (
+            bool(self.names()) and objProgram is self.door().objProgram
+        )
+
+    def remove_program(self, objProgram: Program) -> None:
+        """Takes a program away that no website needs any more."""
+        if self.in_use(objProgram):
+            raise KitError(f"A website uses {objProgram.strName}.")
+        self.objKit.remove(objProgram)
 
     def look_for_programs(self, *, blnInstall: bool) -> None:
         """Looks for newer versions, and gets them when the user wants that and nobody has to type a password."""
         self.objKit.look()
-        for objProgram in (*backends.ALL_PHPS, backends.MARIADB) if blnInstall else ():
+        # The control panel looks after the web servers itself, when it is on.
+        tupOurs = backends.ALL if self._panel() is None else (*backends.ALL_PHPS, backends.MARIADB)
+        for objProgram in tupOurs if blnInstall else ():
             blnAsks = objProgram.objPackage is not None and objProgram.blnInPlace
             if self.objKit.newer(objProgram) and not blnAsks and not getting.needs_somebody(objProgram):
                 try:

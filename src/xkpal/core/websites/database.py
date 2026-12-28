@@ -7,6 +7,7 @@ and locks the user that could otherwise get in without one.
 from __future__ import annotations
 
 import contextlib
+import logging
 import re
 import secrets
 import shutil
@@ -23,6 +24,8 @@ from ..programs import run_long
 from ..tasks import Task
 from .php import surroundings
 from .ports import answers, is_free
+
+logApp = logging.getLogger(__name__)
 
 _PATIENCE = 60.0  # Seconds until it has to answer. After a power cut it repairs itself first.
 _KEEPER = "xkpal_keeper"
@@ -127,6 +130,7 @@ class Database:
         with contextlib.suppress(OSError):
             self.pthOwn.chmod(0o700)
         self._make()
+        self._copy_before_step()
         self._strKeeper, self._dicUsers = new_password(), dict(dicUsers)
         self.intPort, self.pthSocket = intPort, None if WINDOWS else pthRun / "db.sock"
         pthOrders, pthOut = self.pthOwn / "orders.sql", self.pthOwn / "out"
@@ -171,10 +175,33 @@ class Database:
         finally:
             pthWho.unlink(missing_ok=True)
 
+    def _copy_before_step(self) -> None:
+        """Copies the files before a newer line changes them, because no line can go back. Only the last copy stays."""
+        pthFiles, strBefore = self.pthOwn / "files", ""
+        with contextlib.suppress(OSError):
+            strBefore = (self.pthOwn / "line.txt").read_text("utf-8").strip()
+        if strBefore in ("", self._line()) or not re.fullmatch(r"[\d.]+", strBefore):
+            return
+        pthCopy, pthNew = self.pthOwn / f"before-{strBefore}", self.pthOwn / "copying"
+        shutil.rmtree(pthNew, ignore_errors=True)
+        try:
+            shutil.copytree(pthFiles, pthNew, ignore=shutil.ignore_patterns("*.sock"))
+        except OSError as excError:
+            # A full disk is no reason to keep every website closed. The step itself is safe.
+            shutil.rmtree(pthNew, ignore_errors=True)
+            logApp.warning("The databases were not copied before the step to %s: %s", self._line(), excError)
+            return
+        for pthOld in self.pthOwn.glob("before-*"):
+            shutil.rmtree(pthOld, ignore_errors=True)
+        pthNew.rename(pthCopy)
+
+    def _line(self) -> str:
+        """The line in use, such as 11.8."""
+        return ".".join(self.objKit.version(MARIADB).split(".")[:2])
+
     def _fit(self) -> None:
         """After a step to a newer line its own tables need a change, which this small program knows."""
-        pthLine = self.pthOwn / "line.txt"
-        strLine = ".".join(self.objKit.version(MARIADB).split(".")[:2])
+        pthLine, strLine = self.pthOwn / "line.txt", self._line()
         with contextlib.suppress(OSError):
             if pthLine.read_text("utf-8") == strLine:
                 return

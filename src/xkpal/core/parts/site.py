@@ -83,6 +83,11 @@ class Site(BaseRuntime):
             self._strTold = self.objDoor.address
             self.objEngine.announce_event(Kind.NOTE, "Your website has a new address", self._strTold)
 
+    @property
+    def objKit(self) -> Kit:
+        """The programs for the address on the internet."""
+        return self.objDoor.objKit
+
     def set_address(
         self,
         strWay: str,

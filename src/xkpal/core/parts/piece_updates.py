@@ -78,10 +78,11 @@ class PieceUpdates(BaseRuntime):
             self.tupVisual = runtimes.newest()
 
     def _look_for_programs(self, *, blnDaily: bool) -> None:
-        """Finds newer programs for the website. Once a day they are installed too, when the user chose that."""
-        objSite = self.objEngine.objFeatures.get("site")
-        if objSite is not None:
-            objSite.look_for_programs(blnInstall=blnDaily and self.objEngine.settings.objPieceUpdate.blnInstall)
+        """Finds newer programs for the websites. Once a day they are installed too, when the user chose that."""
+        for strFeature in ("site", "websites"):
+            objPart = self.objEngine.objFeatures.get(strFeature)
+            if objPart is not None:
+                objPart.look_for_programs(blnInstall=blnDaily and self.objEngine.settings.objPieceUpdate.blnInstall)
 
     def _look_for_python(self) -> None:
         """Finds a newer Python, and says so once. The finished program brings its own, which comes with its download."""

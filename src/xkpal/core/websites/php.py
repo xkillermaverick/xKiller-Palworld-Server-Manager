@@ -18,6 +18,7 @@ from ..hosting import backends
 from ..hosting.kit import Kit, KitError
 from ..layout import WINDOWS
 from ..settings import WebsiteSettings
+from .kinds import root
 from .ports import free_port
 from .webserver import Place
 
@@ -76,7 +77,7 @@ def surroundings(pthTemp: Path) -> dict[str, str]:
 def _ini(objSite: WebsiteSettings, pthProgram: Path, pthOwn: Path, intDatabase: int, pthDatabase: Path | None) -> str:
     """The settings of PHP itself."""
     pthTemp = pthOwn / "temp"
-    strAllowed = os.pathsep.join((str(Path(objSite.strFolder).resolve()) + os.sep, str(pthTemp.resolve()) + os.sep))
+    strAllowed = os.pathsep.join((str(root(Path(objSite.strFolder).resolve())) + os.sep, str(pthTemp.resolve()) + os.sep))
     dicAll: dict[str, str | int] = {
         "memory_limit": f"{objSite.intMemoryMb}M",
         "upload_max_filesize": f"{objSite.intUploadMb}M",

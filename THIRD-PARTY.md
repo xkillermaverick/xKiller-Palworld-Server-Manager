@@ -1,6 +1,6 @@
 # The work of others
 
-What this app is built with, what it can fetch for you, and who it learned from. Every license here was checked on December 27, 2026.
+What this app is built with, what it can fetch for you, and who it learned from. Every license here was checked in December 2026.
 
 Our own [license](LICENSE) covers our own code only. Everything below stays under the license its makers chose, and no rule of ours limits what theirs allow.
 
@@ -48,6 +48,12 @@ These are separate programs. They come from their own makers, are not part of ou
 | [PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools) by Pylar and contributors | MIT, with GPL-3.0 parts | Yes |
 | [Container image](https://github.com/thijsvanloef/palworld-server-docker) by thijsvanloef | MIT | Yes |
 | [ClamAV](https://github.com/Cisco-Talos/clamav) by Cisco Talos | GPL-2.0 | Yes |
+| [Caddy](https://github.com/caddyserver/caddy) | Apache-2.0 | Yes |
+| [nginx](https://nginx.org/LICENSE) | BSD-2-Clause | Yes |
+| [Apache HTTP Server](https://httpd.apache.org), for Windows from [Apache Lounge](https://www.apachelounge.com) | Apache-2.0 | Yes |
+| [cloudflared](https://github.com/cloudflare/cloudflared) by Cloudflare | Apache-2.0, and [Cloudflare's terms](https://www.cloudflare.com/website-terms/) for the service | Yes |
+| [PHP](https://github.com/php/php-src/blob/master/LICENSE), for Linux and Mac built by [StaticPHP](https://static-php.dev) | PHP-3.01 or BSD-3-Clause, by version | Yes |
+| [MariaDB](https://mariadb.com/kb/en/mariadb-licenses/) | GPL-2.0 | Yes |
 
 ## Services it can ask
 

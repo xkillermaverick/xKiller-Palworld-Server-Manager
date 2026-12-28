@@ -18,13 +18,14 @@ from ..forms import Form
 from ..ownsite import TABS as OWN_TABS
 from ..ownsite import OwnSite
 from ..signin import SignInPanel
+from ..websites import OtherSites
 from ..widgets import EDGE, Ask, Card, Icon, Page, Pane, Panel, Panes, Section, button, label, row, set_role
 
 if TYPE_CHECKING:
     from ..window import Window
 
 
-TABS = ("Your website", "xkillerclan.com")
+TABS = ("Your website", "Other websites", "xkillerclan.com")
 CAN = (
     "See the server's name, version, and whether it is running",
     "See how many people are playing",
@@ -66,7 +67,7 @@ class Remote(Page):
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.objOptions = self.objEngine.settings.objRemote
         self.wgtTabs = self.add_tabs(TABS)
-        self.add(Panes(self.wgtTabs, (self._own, self._website)))
+        self.add(Panes(self.wgtTabs, (self._own, self._others, self._website)))
         self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
         self.finish()
 
@@ -77,9 +78,18 @@ class Remote(Page):
         self.pnlOwn = OwnSite(self.frmWindow)
         wgtPane.layColumn.addWidget(self.pnlOwn)
 
+    def _others(self, wgtPane: Pane) -> None:
+        """The websites of the user."""
+        self.pnlOthers = OtherSites(self.frmWindow)
+        wgtPane.layColumn.addWidget(self.pnlOthers)
+
     def show_detail(self, strName: str) -> None:
         """Opens the tab that has what was searched for."""
-        self.wgtTabs.pick(0 if strName in ("own", BY_ID["site"].strTitle, *OWN_TABS) else 1)
+        if strName in ("own", BY_ID["site"].strTitle, *OWN_TABS):
+            intTab = 0
+        else:
+            intTab = 1 if strName in ("websites", BY_ID["websites"].strTitle) else 2
+        self.wgtTabs.pick(intTab)
         if strName in OWN_TABS:
             self.pnlOwn.wgtTabs.pick(OWN_TABS.index(strName))
         super().show_detail(strName)
@@ -164,6 +174,8 @@ class Remote(Page):
         """Shows how the open tab is doing."""
         if self.wgtTabs.current == 0:
             self.pnlOwn.refresh()
+        elif self.wgtTabs.current == 1:
+            self.pnlOthers.refresh()
         else:
             self._show_website()
 

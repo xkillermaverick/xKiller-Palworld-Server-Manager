@@ -31,6 +31,7 @@ logApp = logging.getLogger(__name__)
 
 _PAUSES = (5.0, 20.0, 60.0, 300.0)  # Seconds until the next try, longer each time.
 _WORDS = 15.0  # Seconds the web server has to answer.
+_PROVED = 600.0  # Seconds everything has to run before the versions before are deleted.
 
 
 @dataclass(slots=True)
@@ -84,6 +85,9 @@ class House:
         # The programs in use with their versions. The control panel can update the one they share.
         self._lstPrograms: list[Program] = []
         self._tupVersions: tuple[str, ...] = ()
+        # How often each program did not start in a row, and since when all of them run. Nothing means they do not.
+        self._dicFailed: dict[str, int] = {}
+        self._dblWell = 0.0
 
     def own(self, strId: str) -> Path:
         """The folder of the app for one website: its settings, its errors and what it keeps for a moment."""
@@ -130,8 +134,10 @@ class House:
                 dicProblems[strId] = self.strProblem or dicProblems.get(strId) or self._ask(objPlace)
             if strDatabase or any(not self.works_now(objPlace) for objPlace in lstPlaces):
                 self._later()
+                self._dblWell = 0.0
             else:
                 self._intFailed = 0
+                self._dblWell = time.monotonic()
             self.dicStates, dicBefore = dicProblems, self.dicStates
             self._note()
         if dicBefore != dicProblems:
@@ -188,9 +194,19 @@ class House:
             if self._evtEnding.is_set() or not objHelper.running or time.monotonic() > dblEnd:
                 strLast = objHelper.objLast[-1] if objHelper.objLast else ""
                 objHelper.stop()
+                self._did_not_start(objProgram)
                 raise KitError(f"{objProgram.strName} does not start. {strLast}".strip())
             time.sleep(0.05)
+        self._dicFailed.pop(objProgram.strId, None)
         return objReady.objPlace
+
+    def _did_not_start(self, objProgram: Program) -> None:
+        """Counts it. A new version that does not start twice in a row gives way to the one before."""
+        if self._evtEnding.is_set():
+            return
+        intTimes = self._dicFailed[objProgram.strId] = self._dicFailed.get(objProgram.strId, 0) + 1
+        if intTimes == 2 and (strBefore := self.objKit.back(objProgram)):
+            logApp.warning("Back to %s %s", objProgram.strName, strBefore)
 
     def _php_open(self, objPlace: webserver.Place) -> bool:
         """Says if the PHP of a website can be reached."""
@@ -216,8 +232,10 @@ class House:
         dblEnd = time.monotonic() + _WORDS
         while lstPlaces and not all(answers(objPlace.objSite.intPort) for objPlace in lstPlaces):
             if self._evtEnding.is_set() or not self._objServer.running or time.monotonic() > dblEnd:
+                self._did_not_start(self._objProgram)
                 raise KitError(f"{self._objProgram.strName} does not start. {self._last_words()}".strip())
             time.sleep(0.05)
+        self._dicFailed.pop(self._objProgram.strId, None)
 
     def _last_words(self) -> str:
         """What the web server said last. Apache on Windows writes it down instead."""
@@ -275,6 +293,16 @@ class House:
         finally:
             self._lckWork.release()
 
+    def proved(self) -> bool:
+        """Says if everything has run long enough that nobody has to go back. Only once for each start."""
+        return bool(self._dblWell) and time.monotonic() - self._dblWell > _PROVED
+
+    def settle(self) -> None:
+        """Deletes the versions before the ones in use."""
+        self._dblWell = 0.0
+        for objProgram in self._lstPrograms:
+            self.objKit.settle(objProgram)
+
     def _versions(self) -> tuple[str, ...]:
         """What is installed of the programs in use."""
         return tuple(self.objKit.version(objProgram) for objProgram in self._lstPrograms)
@@ -307,7 +335,7 @@ class House:
                 objOne.objHelper.stop()
             self._dicPhps.clear()
             self.objDatabase.stop()
-            self.dicStates, self._strSettings, self.strProblem = {}, "", ""
+            self.dicStates, self._strSettings, self.strProblem, self._dblWell = {}, "", "", 0.0
             if self._pthRun is not None:
                 shutil.rmtree(self._pthRun, ignore_errors=True)
                 self._pthRun = None

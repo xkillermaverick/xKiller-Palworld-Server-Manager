@@ -1,3 +1,13 @@
+Version 3.6.0
+
+New
+- Other websites, under Remote control: run your own websites on this computer, next to the one of the server. Plain pages, web apps, PHP and WordPress. The app looks into the folder and chooses what fits.
+- PHP and MariaDB are fetched only when a website needs them, and the app asks first. Each website can have its own version of PHP and its own database.
+- Check security: finds back doors, old versions, forgotten installers and files with passwords, and shows who can change the files. Repair sets the permissions right, and Undo puts them back.
+- Visitors cannot open passwords, databases, backups or hidden files of a website, and PHP does not run in upload folders.
+- robots.txt, sitemap.xml, llms.txt, security.txt and a page for wrong addresses, each made with one button.
+- Updates lists PHP, MariaDB and the web servers. When a new version does not start, the app goes back to the one before. Databases are copied before a big step.
+
 Version 3.5.0
 
 New

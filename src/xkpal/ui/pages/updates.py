@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QPlainTextEdit, QVBoxLa
 
 from ... import APP_NAME, __version__
 from ...core import addons, pieces, runtimes, text
-from ...core.hosting import makers
+from ...core.hosting import backends, makers
 from ...core.language import shown
 from ...core.layout import LINUX, WINDOWS
 from ...core.paths import is_finished
@@ -29,6 +29,8 @@ if TYPE_CHECKING:
     from ..window import Window
 
 TABS = ("In use", "Palworld versions")
+
+_PROGRAM_ICONS = {**dict.fromkeys(makers.DOORS, "globe"), backends.MARIADB: "database"}
 
 
 class Row(QWidget):
@@ -138,8 +140,12 @@ class Updates(Page):
         }
         for wgtItem in self.dicRuntimes.values():
             pnlAll.add(wgtItem)
-        # What gives the website its address on the internet.
-        self.dicPrograms = {objProgram: Row(objProgram.strName, "globe", "green") for objProgram in makers.DOORS if blnHere}
+        # What gives the websites their addresses on the internet, their PHP and their database.
+        self.dicPrograms = {
+            objProgram: Row(objProgram.strName, _PROGRAM_ICONS.get(objProgram, "code"), "green")
+            for objProgram in backends.ALL
+            if blnHere
+        }
         for wgtItem in self.dicPrograms.values():
             pnlAll.add(wgtItem)
         self.wgtApp = Row(APP_NAME, "house", "blue")
@@ -327,22 +333,40 @@ class Updates(Page):
             else:
                 wgtItem.show_for(f"Version {runtimes.said(tupHave)}. {self._checked(objUpdates)}")
 
+    def _part_of(self, objProgram: makers.Program):
+        """The feature that looks after a program: the control panel or the other websites, when it is on."""
+        objSite, objOthers = (self.objEngine.objFeatures.get(strOne) for strOne in ("site", "websites"))
+        return (objSite or objOthers) if objProgram in makers.DOORS else objOthers
+
     def _show_programs(self) -> None:
-        """Shows the programs behind the website's address, once they are installed."""
-        objSite, objUpdates = self.objEngine.objFeatures.get("site"), self.objEngine.objFeatures.get("piece_updates")
+        """Shows the programs behind the websites, once they are installed."""
+        objUpdates = self.objEngine.objFeatures.get("piece_updates")
         for objProgram, wgtItem in self.dicPrograms.items():
-            strHave = objSite.objDoor.objKit.version(objProgram) if objSite is not None else ""
+            objPart = self._part_of(objProgram)
+            strHave = objPart.objKit.version(objProgram) if objPart is not None else ""
             wgtItem.setVisible(bool(strHave))
             if not strHave:
                 continue
-            strNewest = objSite.objDoor.objKit.newer(objProgram)
+            strNewest = objPart.objKit.newer(objProgram)
+            blnSpare = objProgram not in makers.DOORS and not objPart.in_use(objProgram)
+            fncRemove = functools.partial(self._remove_program, objProgram)
+            wgtItem.offer_more("Remove", fncRemove if blnSpare and self._objTask is None else None)
             if self._objTask is not None:
                 wgtItem.show_for(f"Version {strHave}. {self._objTask.strDetail if strNewest else ''}")
             elif strNewest:
                 fncUpdate = functools.partial(self._update_program, objProgram)
                 wgtItem.show_for(f"Version {strHave}. Version {strNewest} is out.", "Update", fncUpdate)
-            elif strGone := objSite.objDoor.objKit.dicGone.get(objProgram.strId):
-                wgtItem.show_for(f"Version {strHave}. {strGone}", "Choose", lambda: self.frmWindow.open("remote:Address"))
+            elif (strGone := objPart.objKit.dicGone.get(objProgram.strId)) and objProgram is backends.MARIADB:
+                # Only the database has one line to go to. The app copies everything before that.
+                fncUpdate = functools.partial(self._update_program, objProgram, "")
+                wgtItem.show_for(f"Version {strHave}. {strGone}", "Update", fncUpdate)
+            elif strGone:
+                strPlace = "remote:Address" if self.objEngine.objFeatures.get("site") else "remote:Other websites"
+                wgtItem.show_for(
+                    f"Version {strHave}. {strGone}", "Choose", lambda strPlace=strPlace: self.frmWindow.open(strPlace)
+                )
+            elif blnSpare:
+                wgtItem.show_for(f"Version {strHave}. No website uses it.")
             else:
                 wgtItem.show_for(f"Version {strHave}. {self._checked(objUpdates)}")
 
@@ -486,10 +510,10 @@ class Updates(Page):
             return
         self.objBridge.attempt(lambda: self.objEngine.add_runtime(objRuntime, intSeconds=60 if blnRestart else 0))
 
-    def _update_program(self, objProgram: makers.Program) -> None:
-        """Gets the newest version of one of the website's programs. The address is away for a few seconds."""
-        objSite = self.objEngine.objFeatures.get("site")
-        if objSite is None or self._objTask is not None:
+    def _update_program(self, objProgram: makers.Program, strLine: str | None = None) -> None:
+        """Gets the newest version of one of these programs. What uses it is away for a few seconds."""
+        objPart = self._part_of(objProgram)
+        if objPart is None or self._objTask is not None:
             return
         objTask = self._objTask = Task("Updating")
 
@@ -499,7 +523,13 @@ class Updates(Page):
             self.refresh()
 
         self.refresh()
-        self.objBridge.run(lambda: objSite.update_program(objProgram, objTask), fncEnded=ended)
+        self.objBridge.run(lambda: objPart.update_program(objProgram, objTask, strLine), fncEnded=ended)
+
+    def _remove_program(self, objProgram: makers.Program) -> None:
+        """Takes a program away that no website uses any more. The databases stay in their own folder."""
+        objPart = self._part_of(objProgram)
+        if objPart is not None:
+            self.objBridge.run(lambda: objPart.remove_program(objProgram), fncEnded=self.refresh)
 
     def _update_pieces(self) -> None:
         """Gets the newest packages ready."""

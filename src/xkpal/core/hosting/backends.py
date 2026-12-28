@@ -130,13 +130,16 @@ ALL_PHPS = PHPS if WINDOWS else (*PHPS, SYSTEM_PHP)
 
 
 def _mariadb_lines() -> list[tuple[str, str]]:
-    """The lines of MariaDB that get fixes for years, the newest first, each with the last day of that."""
+    """The lines of MariaDB that get fixes for years and still do, the newest first, each with the last day of that."""
+    strToday = date.today().isoformat()
     varRaw = fetch_json(f"{_MARIADB}/")
     lstLines = varRaw.get("major_releases") if isinstance(varRaw, dict) else None
     return [
         (str(dicOne.get("release_id") or ""), str(dicOne.get("release_eol_date") or ""))
         for dicOne in (lstLines if isinstance(lstLines, list) else [])
-        if dicOne.get("release_status") == "Stable" and dicOne.get("release_support_type") == "Long Term Support"
+        if dicOne.get("release_status") == "Stable"
+        and dicOne.get("release_support_type") == "Long Term Support"
+        and str(dicOne.get("release_eol_date") or strToday) >= strToday
     ]
 
 
