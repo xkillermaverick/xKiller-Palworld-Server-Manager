@@ -1,0 +1,19 @@
+name: Idea
+description: Suggest something new or better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should it do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it help with?
+  - type: input
+    id: seen
+    attributes:
+      label: Have you seen it somewhere else?
+      description: A link helps.

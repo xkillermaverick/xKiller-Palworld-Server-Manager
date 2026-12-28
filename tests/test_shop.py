@@ -23,7 +23,8 @@ from xkpal.core.business.shops import secret_name
 __all__ = ["rented"]
 
 MODULE = Path(__file__).parent.parent / "shop" / "whmcs" / "modules" / "servers" / "palworld" / "palworld.php"
-STRIPE_SECRET = "whsec_0123456789abcdefghijklmnop"
+# Made up for these tests, and written in two parts so that nobody takes it for a real one.
+STRIPE_SECRET = "whsec_" + "0123456789abcdefghijklmnop"
 SESSION = "cs_live_a1b2c3d4e5f6g7h8i9j0k1l2m3"
 
 

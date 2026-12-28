@@ -1,0 +1,11 @@
+# How GitHub sorts the changes when it writes the notes of a release by itself.
+changelog:
+  categories:
+    - title: New
+      labels: [enhancement]
+    - title: Fixed
+      labels: [bug, security]
+    - title: Languages
+      labels: [translation]
+    - title: Everything else
+      labels: ["*"]

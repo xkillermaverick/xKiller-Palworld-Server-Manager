@@ -19,6 +19,15 @@ env:
   GITHUB_TOKEN: ${{ github.token }}
 
 jobs:
+  # A pull request that brings a part with a known security hole is stopped here.
+  parts:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
+
   check:
     strategy:
       fail-fast: false

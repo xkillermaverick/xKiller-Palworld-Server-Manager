@@ -1,0 +1,14 @@
+# GitHub looks for newer parts once a week and puts them into one pull request, so there is little to read.
+# A part with a security hole gets its own at once.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      parts: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }

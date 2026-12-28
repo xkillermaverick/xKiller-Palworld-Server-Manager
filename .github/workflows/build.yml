@@ -246,8 +246,8 @@ jobs:
           path: dist
           compression-level: 0
 
-  # GitHub sometimes has no Mac free for hours. The page then goes up without that file, and the last job
-  # here asks again until a Mac came and added it.
+  # GitHub sometimes has no Mac free for hours. The draft then waits without that file, and the last job here asks
+  # again until a Mac came and added it. Publish the draft only when every file is there: a published release is locked.
   release:
     if: >-
       !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.windows.result == 'success' &&
@@ -257,12 +257,18 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
+      # Anyone can then ask GitHub if a file was really built here: gh attestation verify FILE --repo OWNER/NAME
+      - uses: actions/attest@v4
+        with:
+          subject-path: dist/*
       - name: Put the files on the release page, which starts as a draft
         env:
           GH_TOKEN: ${{ github.token }}

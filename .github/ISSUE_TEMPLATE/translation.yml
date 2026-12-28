@@ -1,0 +1,17 @@
+name: Translation
+description: A word is wrong or missing in your language.
+labels: [translation]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language
+    validations:
+      required: true
+  - type: textarea
+    id: words
+    attributes:
+      label: What does it say, and what should it say?
+      description: A picture helps.
+    validations:
+      required: true
