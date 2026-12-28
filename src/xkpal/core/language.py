@@ -406,6 +406,18 @@ def of_computer() -> str:
     return fitting(strAsked)
 
 
+def country() -> str:
+    """The country this computer is set to, in two letters. Empty when it does not say."""
+    if sys.platform == "win32":
+        import ctypes
+
+        strAsked = locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultLCID(), "")
+    else:
+        strAsked = next((os.environ[strName] for strName in ("LC_ALL", "LC_TIME", "LANG") if os.environ.get(strName)), "")
+    strCountry = strAsked.partition(".")[0].partition("@")[0].replace("-", "_").rpartition("_")[2]
+    return strCountry if len(strCountry) == 2 and strCountry.isupper() else ""
+
+
 _objCurrent = Language(ENGLISH)
 
 

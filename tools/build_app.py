@@ -362,7 +362,7 @@ def make_package() -> None:
     """The app itself without Python: for people who have Python, and as the update for every kind of copy."""
     from xkpal.core.bundle import KEEPS
     from xkpal.core.free import FREE, usual
-    from xkpal.core.ownfiles import seal
+    from xkpal.core.ownfiles import code, seal
 
     pthPackage = OUT / f"{FILE}-{VERSION}.zip"
     lstFiles = ["Launcher.cmd", "Launcher.sh", "Launcher.command", "launch.py", *KEEPS]
@@ -386,6 +386,7 @@ def make_package() -> None:
             "sha256": fingerprint(pthPackage),
             # Every untouched copy of this version tells the website the same. See docs/website-activation.md.
             "seal": seal(json.loads(own_list())),
+            "code": code(json.loads(own_list())),
             "notes": newest_notes(),
             "sign": "",
         },

@@ -317,17 +317,23 @@ class FeatureForm(Fold):
         super().__init__(
             objBridge, strTitle or objFeature.strTitle, objFeature.strHelp, bool(dicFeatures.get(strFeatureId)), flip
         )
-        self._fncWorks = lambda: account.works(objBridge.objEngine, objFeature.strSwitch)
-        self.lblClosed = label(account.NOT_FREE, "warn")
-        self.lblClosed.setVisible(not self._fncWorks())
+        self._fncRefusal = lambda: account.refusal(objBridge.objEngine, objFeature.strSwitch)
+        self.lblClosed = label("", "warn")
+        self._say_closed()
         self.add(self.lblClosed, blnJoined=True)
         # It belongs right below the switch.
         self._layColumn.removeWidget(self.lblClosed)
         self._layColumn.insertWidget(1, self.lblClosed)
 
+    def _say_closed(self) -> None:
+        """Says why this part does not work at the moment, whether it is on or not."""
+        strRefusal = self._fncRefusal()
+        self.lblClosed.setText(shown(strRefusal))
+        self.lblClosed.setVisible(bool(strRefusal))
+
     def showEvent(self, evtShown: QShowEvent) -> None:
-        """Says if this part is free at the moment, whether it is on or not."""
-        self.lblClosed.setVisible(not self._fncWorks())
+        """Looks again each time it comes into view."""
+        self._say_closed()
         super().showEvent(evtShown)
 
 

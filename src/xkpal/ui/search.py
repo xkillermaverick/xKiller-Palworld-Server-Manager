@@ -46,7 +46,7 @@ ALSO = {
     "protection": "attack attacker intruder ddos flood brute force password guessing open port firewall fingerprint tampered "
     "changed files rules bad words name filter spam speed hack cheater level idle afk kick antivirus anti-virus defender clamav virustotal malware trojan threat scan quarantine held back security",
     "mods": "nexus nexusmods thunderstore ue4ss palschema lua pak script browser download addon add-on plug-in workshop loader",
-    "alerts": "pushover telegram slack email ntfy webhook phone notification",
+    "alerts": "pushover telegram slack email ntfy webhook phone notification greetings holiday christmas message news",
     "bot": "discord telegram chat commands token permissions roles people rights in-game admin",
     "choices": "theme dark light color startup shortcut start menu desktop taskbar pin dock",
     "server": "port folder install update password firewall permissions chmod owner group root rights quarantine docker podman "
@@ -57,7 +57,7 @@ ALSO = {
     "web panel https certificate two-step invite accounts plug-ins upload files block bots firewall",
     "servers": "more add another second multiple many link manager group fleet network customers rolling all at once shared bans copy",
     "transfers": "upload transfer queue speed limit bandwidth pause resume checksum sha256",
-    "about": "licenses credits version coffee usage",
+    "about": "licenses credits version coffee usage repair damaged changed files reinstall original agreement privacy",
     "console": "log command rcon event events history record who did what csv export",
 }
 # Tabs that people look for by other words than those on them.

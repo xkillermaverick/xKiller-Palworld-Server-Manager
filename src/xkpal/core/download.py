@@ -28,8 +28,9 @@ PAUSE = 1.0  # Seconds before the first new try. Each next one waits twice as lo
 USER_AGENT = f"xKiller-Palworld-Server-Manager/{__version__}"
 
 
-# Hosts the user does not want this app to contact. Offline mode puts the website here.
-setClosed: set[str] = set()
+# Hosts this app stays away from, each with the reason. Offline mode puts the website here, and so does ``Website`` when it
+# looks hacked.
+dicClosed: dict[str, str] = {}
 
 
 class DownloadError(RuntimeError):
@@ -57,9 +58,9 @@ class _SecureRedirects(urllib.request.HTTPRedirectHandler):
 _objOpener = urllib.request.build_opener(_SecureRedirects)
 
 
-def closed(strUrl: str) -> bool:
-    """Says if this address belongs to a host the user does not want to be contacted."""
-    return (urlsplit(strUrl).hostname or "") in setClosed
+def closed(strUrl: str) -> str:
+    """Why this app stays away from the host of this address. Empty when it does not."""
+    return dicClosed.get(urlsplit(strUrl).hostname or "", "")
 
 
 def _too_often(excError: urllib.error.HTTPError) -> str:
@@ -78,13 +79,18 @@ def _too_often(excError: urllib.error.HTTPError) -> str:
 
 
 def _open(
-    strUrl: str, dblTimeout: float = 30, dicHeaders: dict[str, str] | None = None, bytBody: bytes | None = None
+    strUrl: str,
+    dblTimeout: float = 30,
+    dicHeaders: dict[str, str] | None = None,
+    bytBody: bytes | None = None,
+    *,
+    blnEven: bool = False,
 ) -> Any:
-    """Opens a secure address and turns every failure into plain words."""
+    """Opens a secure address and turns every failure into plain words. ``blnEven`` also opens one that is closed."""
     if not strUrl.lower().startswith("https://"):
         raise DownloadError("Downloads must use a secure https address.")
-    if closed(strUrl):
-        raise DownloadError("Offline mode is on, so the website is not contacted.")
+    if (strWhy := closed(strUrl)) and not blnEven:
+        raise DownloadError(strWhy)
     objRequest = urllib.request.Request(strUrl, bytBody, {"User-Agent": USER_AGENT, **(dicHeaders or {})})
     # GitHub answers a stranger only sixty times an hour. Many programs share this name for a key that lifts that.
     if objRequest.host == "api.github.com" and (strKey := os.environ.get("GITHUB_TOKEN")):
@@ -134,6 +140,30 @@ def fetch_json(
     bytData = fetch_bytes(strUrl, intLimit=intLimit, dicHeaders=dicHeaders, dblTimeout=dblTimeout, bytBody=bytBody)
     try:
         return json.loads(bytData)
+    except ValueError as excError:
+        raise DownloadError("The answer could not be read.") from excError
+
+
+def fetch_changed(
+    strUrl: str, strMark: str, *, intLimit: int, dblTimeout: float = 30, blnEven: bool = False
+) -> tuple[Any, str]:
+    """Reads a JSON answer only when it is another one than last time, and gives its mark for the next time.
+
+    Without a change there is nothing to read, so the answer is None. That costs the other side almost nothing.
+    """
+    try:
+        with _open(strUrl, dblTimeout, {"If-None-Match": strMark} if strMark else None, blnEven=blnEven) as objResponse:
+            bytData, strNew = objResponse.read(intLimit + 1), objResponse.headers.get("ETag") or ""
+    except DownloadError as excError:
+        if isinstance(excError.__cause__, urllib.error.HTTPError) and excError.__cause__.code == 304:
+            return None, strMark
+        raise
+    except OSError as excError:
+        raise DownloadError("The download was interrupted.") from excError
+    if len(bytData) > intLimit:
+        raise DownloadError("The answer was larger than expected.")
+    try:
+        return json.loads(bytData), strNew
     except ValueError as excError:
         raise DownloadError("The answer could not be read.") from excError
 

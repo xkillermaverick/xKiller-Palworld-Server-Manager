@@ -164,7 +164,10 @@ def report(frmWindow: Window) -> bool:
     strText = "xKillerMaverick looks at it himself. He gets this install's ID and what the app found."
     if not objEngine.objUsage.blocked:
         strText = f"{shown(strText)} {shown('Until then you are not reminded.')}"
-    strNote = Ask.words(frmWindow, "Report a false alarm", strText, "Send", strHint="What is the server for? (optional)")
+    strTitle = "Ask to be unblocked" if objEngine.objUsage.blocked else "Report a false alarm"
+    blnChanges = objEngine.objUsage.blocked and objEngine.objUsage.options.blnForChanges
+    strHint = "What did you change? (optional)" if blnChanges else "What is the server for? (optional)"
+    strNote = Ask.words(frmWindow, strTitle, strText, "Send", strHint=strHint)
     if strNote is None:
         return False
     objEngine.objUsage.report(strNote)

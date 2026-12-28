@@ -88,6 +88,7 @@ def event_row(objEvent: Event, objPerson: Person) -> dict[str, Any]:
         "title": objEvent.strTitle,
         "detail": objEvent.strDetail if blnShown else "",
         "by": objEvent.strBy,
+        "picture": objEvent.strPicture,
     }
 
 

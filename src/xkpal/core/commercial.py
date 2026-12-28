@@ -52,7 +52,10 @@ def grace_ends(objEngine: Engine, dblNow: float | None = None) -> float:
 
 def may_use(objEngine: Engine, strFeatureId: str) -> bool:
     """Says if a commercial part works now. Without a license only one that is on already goes on, for a while."""
-    if licensed(objEngine) or free.is_free(objEngine, BY_ID[strFeatureId].strSwitch):
+    strSwitch = BY_ID[strFeatureId].strSwitch
+    if strSwitch in free.paused(objEngine):
+        return False
+    if licensed(objEngine) or free.is_free(objEngine, strSwitch):
         return True
     return bool(objEngine.settings.dicFeatures.get(strFeatureId)) and time.time() < grace_ends(objEngine)
 

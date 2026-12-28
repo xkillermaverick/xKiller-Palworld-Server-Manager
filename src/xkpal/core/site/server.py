@@ -377,8 +377,8 @@ class Server:
             objCaller.objPerson.need(objRoute.strRight)
         if objRoute.strPage in objOptions.lstHidden and objRoute.strPage:
             raise NotAllowed("This page is turned off on this site.")
-        if objRoute.strPage in free.closed_pages(self.objEngine):
-            raise NotAllowed(account.NOT_FREE)
+        if objRoute.strPage in free.PAGES and (strRefusal := account.refusal(self.objEngine, f"page.{objRoute.strPage}")):
+            raise NotAllowed(strRefusal)
         return objCaller
 
     def _answer(self, objRoute: Route) -> Handler:

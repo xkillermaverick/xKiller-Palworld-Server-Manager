@@ -61,6 +61,14 @@ class Alerts(Page):
         self.add(self.wgtWays)
         for fncBuild in (self._discord, self._pushover, self._ntfy, self._telegram, self._slack, self._email, self._webhook):
             fncBuild()
+        pnlGreetings = Form(self.objBridge)
+        pnlGreetings.switch(
+            "Greetings",
+            "Holiday wishes and messages from xKiller Clan, here in the app.",
+            self.objEngine.settings.objInterface,
+            "blnGreetings",
+        )
+        self.add(pnlGreetings)
         self.finish()
 
     def _kinds(self) -> None:
@@ -110,8 +118,8 @@ class Alerts(Page):
         """The fields for a Discord channel."""
         objTarget = self.objEngine.settings.objNotifications.objDiscord
         pnlInside = self._way("Discord channel", "", objTarget)
-        if not account.works(self.objEngine, "discord.alerts"):
-            pnlInside.add(label(account.NOT_FREE, "warn"))
+        if strRefusal := account.refusal(self.objEngine, "discord.alerts"):
+            pnlInside.add(label(strRefusal, "warn"))
         pnlInside.secret(
             "Webhook address",
             "In Discord, open the channel's settings, then Integrations, then Webhooks.",

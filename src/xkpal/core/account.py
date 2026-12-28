@@ -13,7 +13,7 @@ import time
 import uuid
 from typing import TYPE_CHECKING
 
-from . import free, productkey, proof, remote, text, vault
+from . import doubt, free, productkey, proof, remote, text, vault
 from .events import Kind, Level
 from .files import write_atomic
 from .layout import MAC, SYSTEM, WINDOWS
@@ -31,6 +31,7 @@ SIGN_IN, KEY = "sign-in", "key"
 
 SIGNED_OUT = "You were signed out on the website."
 NOT_FREE = "This needs a license or an activated account."
+PAUSED = "Paused for everybody at the moment."
 
 
 def machine(objEngine: Engine) -> str:
@@ -114,7 +115,7 @@ def _note(objSaid: StandingSettings, objStanding: Standing) -> None:
     objSaid.strAccount = objStanding.strAccount
     objSaid.blnActive = objStanding.blnActive
     objSaid.intOfflineDays = objStanding.intOfflineDays
-    objSaid.strWarning = objStanding.strWarning
+    objSaid.strWarning = "" if doubt.words(objStanding.strWarning) else objStanding.strWarning
     objSaid.blnCommercial, objSaid.dblUntil = objStanding.blnCommercial, objStanding.dblUntil
     objSaid.dblAnswered = time.time()
     objSaid.strRefused = ""
@@ -316,6 +317,9 @@ def look(objEngine: Engine, *, blnAll: bool) -> bool:
             else:
                 blnAnswered, objEngine.objWebsite.strProblem = False, str(excError)
             continue
+        if strWrong := doubt.words(objStanding.strWarning):
+            objEngine.objWebsite.go_dark(strWrong, objStanding.tupProof)
+            return False
         _note(objSaid, objStanding)
         if strKind == SIGN_IN:
             objOptions.blnWebsiteCan = objStanding.blnRemote
@@ -345,14 +349,23 @@ def counts(objSaid: StandingSettings, dblNow: float | None = None) -> bool:
 
 
 def activated(objEngine: Engine) -> bool:
-    """One of the ways is enough."""
+    """One of the ways is enough. While the website looks hacked, nobody loses a license because it cannot be asked."""
     objOptions = objEngine.settings.objRemote
-    return counts(objOptions.objAccount) or counts(objOptions.objKey)
+    dblNow = doubt.hacked_at(objOptions) or None
+    return counts(objOptions.objAccount, dblNow) or counts(objOptions.objKey, dblNow)
 
 
 def works(objEngine: Engine, strName: str) -> bool:
     """Says if one of the parts with a switch on the website can be used now."""
-    return free.is_free(objEngine, strName) or activated(objEngine)
+    return strName not in free.paused(objEngine) and (free.is_free(objEngine, strName) or activated(objEngine))
+
+
+def refusal(objEngine: Engine, strName: str) -> str:
+    """Why a part does not work now, with the website's own words when there are any. Empty when it works."""
+    if works(objEngine, strName):
+        return ""
+    strWhat = PAUSED if strName in free.paused(objEngine) else NOT_FREE
+    return f"{strWhat} {free.why(objEngine, strName)}".rstrip()
 
 
 def describe(objSaid: StandingSettings) -> tuple[str, str]:
@@ -394,6 +407,8 @@ def _connect_soon(objSaid: StandingSettings, dblNow: float, *, blnOffline: bool)
 def notices(objEngine: Engine, dblNow: float | None = None) -> list[str]:
     """What has to be read at the top of the window: words from the website's owner, and a limit that comes near."""
     objOptions, dblNow = objEngine.settings.objRemote, dblNow or time.time()
+    if objEngine.objWebsite.hacked:
+        return [objEngine.objWebsite.hacked]
     lstSaid = [objOptions.objAccount.strWarning, objOptions.objKey.strWarning]
     # A limit of one of them does not matter while the other still counts for good.
     if not any(objSaid.blnActive and not objSaid.intOfflineDays for objSaid in (objOptions.objAccount, objOptions.objKey)):

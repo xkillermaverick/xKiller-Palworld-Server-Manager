@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from aiohttp import web
 
-from .. import language, themefile
+from .. import greetings, language, themefile
 from ..paths import asset
 from .people import SiteError
 from .plugins import TYPES
@@ -45,6 +45,7 @@ class Pages:
         objRouter.add_get("/images/{name}", self._shared)
         objRouter.add_get("/languages/{name}", self._words)
         objRouter.add_get("/picture", self._picture)
+        objRouter.add_get("/greeting/{name}", self._greeting)
         objRouter.add_get("/site.webmanifest", self._manifest)
         objRouter.add_get("/plug-ins/{id}/{place:.+}", self._plugin)
 
@@ -101,6 +102,14 @@ class Pages:
         objAnswer.headers["Cache-Control"] = "no-cache"
         objAnswer.enable_compression()
         return objAnswer
+
+    async def _greeting(self, objRequest: web.Request) -> web.StreamResponse:
+        """The picture of a message to everybody. It is public on the owner's website too."""
+        strName = objRequest.match_info["name"]
+        if not greetings.rgxPicture.fullmatch(strName):
+            raise web.HTTPNotFound
+        pthPicture = greetings.picture(self._objEngine.objPaths.pthRoot, strName)
+        return self._file(pthPicture.parent, pthPicture.name, blnKeep=True)
 
     async def _picture(self, _objRequest: web.Request) -> web.StreamResponse:
         """The picture the user chose for the site."""

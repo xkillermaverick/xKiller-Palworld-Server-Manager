@@ -1,7 +1,7 @@
 """Shown in place of everything else when the website's owner blocked this install.
 
 A running server goes on, and nothing is deleted. Whoever looks after it can stop it, back it up, enter a product key, or
-say that this is a mistake.
+ask to be unblocked. A copy with changed code can be put right by getting the original.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from ...core.language import shown
 from ..license import License, report
 from ..links import show_place
+from ..renewing import changed, repair
 from ..widgets import Card, Page, button, label
 
 if TYPE_CHECKING:
@@ -25,13 +26,22 @@ class Blocked(Page):
         self.objEngine = frmWindow.objEngine
         super().__init__(self.objEngine.objUsage.block)
         self.frmWindow = frmWindow
+        self.pnlChanged = Card(
+            "Get the original", "The app downloads it, starts again, and the block ends. Your settings and saves stay."
+        )
+        self.lblChanged = label("", "soft")
+        self.pnlChanged.add(self.lblChanged)
+        self.btnRepair = button("Repair the app", lambda: repair(frmWindow), "primary")
+        self.pnlChanged.add_row(self.btnRepair, 1)
+        self.add(self.pnlChanged)
+
         self.wgtLicense = License(frmWindow)
         self.add(self.wgtLicense)
 
-        pnlWrong = Card("Is this a mistake?", "Several people can share one IP address, and the app can be wrong.")
-        self.lblSent = label("Your report is waiting for an answer.", "soft")
+        pnlWrong = Card("Is this a mistake?", "Say so, and it is looked at by a person.")
+        self.lblSent = label("", "soft")
         pnlWrong.add(self.lblSent)
-        self.btnReport = button("Report a false alarm", self._report)
+        self.btnReport = button("Ask to be unblocked", self._report)
         self.btnAgain = button("Check again", self._again)
         pnlWrong.add_row(self.btnReport, self.btnAgain, 1)
         self.add(pnlWrong)
@@ -53,8 +63,17 @@ class Blocked(Page):
     def refresh(self) -> None:
         """Shows what can be done now."""
         self.wgtLicense.refresh()
+        self.pnlChanged.setVisible(self.objEngine.objUsage.options.blnForChanges)
+        self.lblChanged.setText(shown(changed(self.objEngine.objWebsite.objOwn)))
+        self.lblChanged.setVisible(bool(self.lblChanged.text()))
+        self.btnRepair.setEnabled(not self.frmWindow.blnUpdating)
         blnCan = self.objEngine.objUsage.can_report
         self.btnReport.setVisible(blnCan)
+        blnRefused = self.objEngine.objUsage.options.blnRefused
+        strSent = (
+            "A person looked at your request. It stays blocked." if blnRefused else "Your request is waiting for an answer."
+        )
+        self.lblSent.setText(shown(strSent))
         self.lblSent.setVisible(not blnCan)
         blnOffline = self.objEngine.settings.objRemote.blnOffline
         self.btnAgain.setText(shown("Turn off offline mode and check" if blnOffline else "Check again"))

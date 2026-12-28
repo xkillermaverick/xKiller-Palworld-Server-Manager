@@ -326,7 +326,14 @@ Half built and on `main`. [pending.md](pending.md) has the order.
 - [x] A switch on the website turns activation on or off for every install at once. While it is off, no ID is sent.
 - [x] Switches on xkillerclan.com decide which parts are free, one list for everybody. The app looks at each start, once a day, with "Check activation" on About, and with every check for updates. In 3.2.0.
 - [x] The website signs its answers and the app ignores the rest, so nobody can put a false website in between. Updates are signed with another key that is not on the website.
-- [x] The app sees when its own files were changed, and says so on About. Nothing stops.
+- [x] The app compares its own files with the original at each start and once a day, and asks GitHub if the list is right. It offers to replace only the changed files or the whole app, and keeps the changed ones (`core/ownfiles.py`, `core/repair.py`).
+- [ ] The same repair when the app cannot open any more: from the launcher and from the installer.
+- [x] A copy with changed code can be blocked by the website while activation is on. Its page offers the repair and a request to be unblocked, and says when the answer was no.
+- [x] Everybody hears when a part is paused, works again, becomes free or needs a license, with the reason.
+- [x] Messages to everybody with a picture, and good wishes on holidays (`core/greetings.py`).
+- [x] A website that looks hacked is left alone for 48 hours: links, questions for passwords, commands, infected pictures, wrong signatures, false updates (`core/doubt.py`, `assets/doubt.json`).
+- [ ] A user agreement: in the installers, and once at the first start of the other downloads. A privacy page beside it.
+- [ ] A message to one person or one install only, as an answer to a request.
 - [ ] The website's side of that: the switches, the signature, the address the app asks, and a page for the administrator. [What it needs](website-activation.md).
 - [ ] More that only a business needs: own name and logo on the control panel of customers, reports about availability, invoices, more than one shop.
 - [x] A product key is a commercial license. Customers and the shop are locked without one, everything else is free. Keys are signed and work without the internet. [How to make them](product-keys.md). In 3.2.0.

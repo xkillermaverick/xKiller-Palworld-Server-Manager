@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPoint, QRectF, Qt
 from PySide6.QtGui import QColor, QHideEvent, QPainter, QPaintEvent, QPen
-from PySide6.QtWidgets import QAbstractButton, QFrame, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QAbstractButton, QFrame, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from ..core import text
 from ..core.events import Event, Kind, Level
 from ..core.language import shown
-from . import theme
-from .widgets import button, clear, label, row, set_role
+from . import greeting, theme
+from .widgets import Tile, button, clear, label, row, set_role
 
 if TYPE_CHECKING:
     from .window import Window
@@ -112,8 +113,8 @@ class Bell(QAbstractButton):
 class Story(QAbstractButton):
     """One event in the list. A click opens the page that has more about it."""
 
-    def __init__(self, objEvent: Event, blnNew: bool) -> None:
-        """Shows what happened and when."""
+    def __init__(self, objEvent: Event, blnNew: bool, pthRoot: Path) -> None:
+        """Shows what happened and when. A message to everybody has a picture."""
         super().__init__()
         self._blnNew = blnNew
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
@@ -121,8 +122,14 @@ class Story(QAbstractButton):
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
         strAt = text.when(objEvent.dblAt)
         self.setAccessibleName(shown(f"{objEvent.strTitle}. {objEvent.strDetail} {strAt}"))
-        layMain = QVBoxLayout(self)
-        layMain.setContentsMargins(24, 8, 12, 9)
+        layAcross = QHBoxLayout(self)
+        layAcross.setContentsMargins(24, 8, 12, 9)
+        layAcross.setSpacing(11)
+        if objEvent.strKind == Kind.GREETING:
+            wgtPicture = greeting.show_on(Tile("", "", 36), objEvent.strPicture, pthRoot)
+            layAcross.addWidget(wgtPicture, 0, Qt.AlignmentFlag.AlignTop)
+        layMain = QVBoxLayout()
+        layAcross.addLayout(layMain, 1)
         layMain.setSpacing(2)
         lblTitle = label(objEvent.strTitle, "name")
         set_role(
@@ -198,7 +205,7 @@ class News(QFrame):
                 lblDay = label(strDay, "soft")
                 lblDay.setContentsMargins(10, 8, 0, 3)
                 self._layList.addWidget(lblDay)
-            btnStory = Story(objEvent, objEvent.dblAt > dblReadAt)
+            btnStory = Story(objEvent, objEvent.dblAt > dblReadAt, objEngine.objPaths.pthRoot)
             btnStory.clicked.connect(lambda _blnOn=False, objEvent=objEvent: self._go(objEvent))
             self._layList.addWidget(btnStory)
         if not lstEvents:

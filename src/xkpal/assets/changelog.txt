@@ -9,12 +9,16 @@ Changed
 - About has "Check activation". The app also asks at each start, once a day, and when it checks for updates.
 
 New
+- The app tells you when a part is paused, works again, becomes free or needs a license, and why.
+- Good wishes on holidays, and now and then a message from xKiller Clan with a small picture. Turn them off under Alerts.
+- The app checks its own files at each start and once a day. When something was changed or is damaged, it offers to repair itself from GitHub: only those files, or the whole app. The changed files are kept.
 - The app finds servers and SteamCMD that are already on the computer: in Steam's folders, in the places Windows and Linux remember, and in the usual folders. Setup lists them. If there are none, you choose what to install and where.
 
 Safer
 - xkillerclan.com signs its answers, and the app ignores everything that is not signed. A false website in between can change nothing.
 - An update from the website needs a second signature that is not made there. Without it, the update comes from GitHub.
-- The app sees when its own files were changed, and says so on About.
+- When xkillerclan.com looks hacked, the app stays away from it for 48 hours and then looks again. It checks every message, picture and update for that. Nothing in a message can be clicked, opened or run.
+- A copy with changed program code can be blocked while activation is on. Repairing it ends the block, and you can ask to be unblocked.
 
 Version 3.1.0
 

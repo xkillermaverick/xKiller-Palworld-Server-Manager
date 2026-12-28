@@ -77,6 +77,8 @@ class Remote(BaseRuntime):
             return "", f"{strAccount} is not allowed to control this app. Turn this off and on."
         if objOptions.blnOffline:
             return "", "Offline mode is on, so the website cannot control this app."
+        if strHacked := self.objEngine.objWebsite.hacked:
+            return "", strHacked
         if objOptions.objAccount.strRefused:
             return "", objOptions.objAccount.strRefused
         if not objOptions.blnWebsiteCan:
@@ -155,7 +157,8 @@ class Remote(BaseRuntime):
             }
             for intNumber in lstSending
         ]
-        dblEvery, lstOrders = remote.report(self._strToken, self.servers(), lstDone)
+        dblEvery, lstOrders, dblSettings = remote.report(self._strToken, self.servers(), lstDone)
+        self.objEngine.objWebsite.hear(dblSettings)
         self._lstUnsent = [intNumber for intNumber in self._lstUnsent if intNumber not in lstSending]
         for intNumber in lstSending:
             self._dicResults[str(intNumber)]["sent"] = True

@@ -12,6 +12,8 @@ UPDATE_FILES = f"{WEBSITE}/api/apps/file/"
 # The newest version, the logo and the switches. Asked without a key, and nothing about anybody is sent.
 SETTINGS = f"{BASE}/settings"
 LOGO = f"{BASE}/logo"
+# Pictures of messages to everybody, each under its own SHA-256.
+PICTURES = f"{BASE}/picture"
 
 # Signing in. The password is typed on the website only, never in this app.
 PAIR = f"{BASE}/pair"

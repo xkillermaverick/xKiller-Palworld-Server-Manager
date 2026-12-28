@@ -17,9 +17,108 @@ It has to be [signed](#every-answer-is-signed), like every other answer.
 - **`false`, or not there:** the app sends no install ID, no computer mark and no reports. It shows nothing about activation. Nobody can be blocked, and blocks that were there end.
 - **`true`:** every app activates itself with its next look, so all of them are in the list within a day of being open. Nothing has to be installed for that.
 
-The answer is the same for everybody and nothing about anybody is in the question. So sign it and write it to a plain file whenever the administrator changes something, and let the web server hand that out. PHP and the database then have no work with it. With the switch off, that is one small file for each start and day, and nothing else below is needed.
+The answer is the same for everybody and nothing about anybody is in the question. So sign it and write it to a plain file whenever the administrator changes something, and let the web server hand that out. PHP and the database then have no work with it. With the switch off, this file is all the website needs.
 
 From "The idea" on, everything is only for this switch being on.
+
+## The whole file
+
+```json
+{
+  "newest": "3.2.0",
+  "logo": {"sha256": "…"},
+  "activation": false,
+  "every": 15,
+  "free": {"part.backups": true},
+  "paused": ["part.mods"],
+  "why": {"part.mods": "The new Palworld broke it. Fixed in a few days."},
+  "messages": [
+    {
+      "id": "christmas-2026",
+      "title": {"en": "Merry Christmas", "de": "Frohe Weihnachten"},
+      "text": "Thank you for playing with us.",
+      "picture": "3f1c…",
+      "from": "2026-12-24",
+      "until": "2026-12-26"
+    }
+  ]
+}
+```
+
+| Field | What |
+|---|---|
+| `every` | Minutes between two looks at this file, 5 to 1440. Without it, once a day. 15 is a good start |
+| `free` | See [What is free](#what-is-free) |
+| `paused` | Parts that are off for everybody, also with a license. Same names as in `free` |
+| `why` | A reason for a paused part, or for one that needs a license now. Up to 300 letters |
+| `messages` | See [Messages to everybody](#messages-to-everybody) |
+
+**The app tells everybody about each change by itself:** paused, works again, needs a license now, free for everybody now. The reason stands beside it. So there is nothing to send for that.
+
+A pause ends by itself when an app has not heard from the website for 14 days. So a website that is gone turns nothing off for good.
+
+## Messages to everybody
+
+A message is a title, a text and a small picture. It arrives with the next look at the file, so within `every` minutes. There is no open connection to each app, because [Namecheap allows only 20 to 40 PHP programs at once](https://www.namecheap.com/support/knowledgebase/article.aspx/1127/103/a-handy-guide-to-resource-limits-or-what-is-lve/). One plain file costs nearly nothing: 1,000 apps every 15 minutes are about one small question per second.
+
+- **`id`:** up to 60 small letters, digits and lines (`-`). Each app shows an `id` once. For a correction, take a new one.
+- **`title`** up to 80 letters, **`text`** up to 300. Either one text for all, or one for each language (`en`, `de`, `fr`, …). `en` has to be there.
+- **`from`, `until`:** days, both included. Without them it counts from now on. Take messages out of the file when they are over.
+- **At most 20** in the file. An app shows at most three a day.
+- **Holidays** are built into the app. A message with the same `id` as a holiday, such as `christmas-2026`, takes its place.
+
+Not everybody wants messages, and the app has a switch for them. News about paused parts and licenses always come.
+
+### Pictures
+
+`GET https://xkillerclan.com/api/apps/palworld-manager/picture/<sha256>`, a plain file too.
+
+- A square PNG of 16 to 512 pixels and up to 300 KB.
+- When the administrator uploads one, **draw it again on the website** (`imagecreatefrompng`, then `imagepng`) and keep only the new file. Its SHA-256 is the name.
+- The app checks the fingerprint, scans the file, and draws it once more before anybody sees it.
+
+### Before it is sent
+
+**Nothing in a message can be clicked, opened or run in the app.** It shows letters and a picture, and that is all. Links stay plain text.
+
+- The administrator's page shows the message as the app will, with a **Send** button that asks for the two-step code again.
+- **Test the words with the same list as the app:** `src/xkpal/assets/doubt.json`. A message that fails must not be sent, because every app would think the website was hacked. The same goes for the reasons in `why`.
+
+```php
+// Says what is wrong with a text, or nothing. $list is doubt.json, read with json_decode(…, true).
+function doubt(array $list, string $text): string
+{
+    foreach ($list["signs"] as $sign) {
+        $look = "~" . str_replace("~", "\\~", implode("|", $sign["look"])) . "~iu";
+        if (preg_match($look, $text) !== 0) {
+            return $sign["about"];
+        }
+    }
+    return "";
+}
+```
+
+It finds links to other websites, questions for passwords or codes, gift cards and cryptocurrency, commands and programs, threats, hidden signs, and code.
+
+## When the website is hacked
+
+Each of these makes an app **stay away from the website for 48 hours**:
+
+- words that the list above finds, in a message, a reason, a warning or an error
+- a picture or logo with a program in it
+- a settings file without the right signature, twice in a row
+- an update that the makers of the app did not sign
+
+Meanwhile there are no switches, messages, updates or remote control from the website, and it blocks nobody. Licenses go on. The app tells the person, and updates still come from GitHub.
+
+After 48 hours the app reads the settings file alone. Only when that is clean, everything goes on. Otherwise it waits another 48 hours. **Check activation** looks at once.
+
+**After a break-in:**
+
+1. Take the website offline and clean it. Change all passwords.
+2. Make a new `website-signer.pem`. Release a version of the app with its public half, and without the old one.
+3. Write a clean settings file, signed with the new secret.
+4. Look at every block and message since the break-in.
 
 ## Every answer is signed
 
@@ -65,7 +164,7 @@ The app keeps the signed answers and reads them again at each start, so writing 
 
 ### The other direction
 
-The website cannot be sure that a question comes from an untouched app, because the app is open source. So nothing in a question is a proof except for a secret the website gave out itself: the token of a sign-in or a key, and the ticket of an install. Everything else is only a claim, and a person decides before anybody is blocked.
+The website cannot be sure that a question comes from an untouched app, because the app is open source. So nothing in a question is a proof except for a secret the website gave out itself: the token of a sign-in or a key, and the ticket of an install. Everything else is only a claim.
 
 ### New versions of the app
 
@@ -150,6 +249,7 @@ None of these is a proof, because a person can change every one of them, and the
   "version": "3.2.0",
   "once": "8f14e45fceea167a5a36dedd4bea2543",
   "seal": "9b74c9897bac770ffc029102a200c5de…",
+  "code": "1f3870be274f6c49b3e31a0c6728957f…",
   "changed": ["src/xkpal/core/free.py"],
   "reports": [{"sign": "rent", "text": "Servers for rent"}],
   "note": "For my clan only",
@@ -165,6 +265,7 @@ None of these is a proof, because a person can change every one of them, and the
 | `version` | always | The version of the app |
 | `once` | always | A new number for each question, to send back [signed](#every-answer-is-signed) |
 | `seal` | for a finished download | A SHA-256 of all files of the app as they are now, 64 letters from 0 to f. Missing for somebody who runs the source |
+| `code` | with `seal` | The same for the program code alone, without colors, pictures and words |
 | `changed` | when files were changed | The first 20 of them, 120 letters each |
 | `ticket` | once the app has one | Exactly what the website gave out |
 | `computer` | nearly always | 32 letters from 0 to f. Missing in a container, or when the system has no ID |
@@ -180,7 +281,7 @@ The signs are `customers`, `shop`, `rent`, `panel`, `work` and `said` (the perso
 Status 200, with JSON:
 
 ```json
-{"verdict": "none", "cleared": [], "by": "install", "ticket": "…"}
+{"verdict": "none", "cleared": [], "by": "install", "why": "", "ticket": "…"}
 ```
 
 - `verdict`
@@ -190,6 +291,8 @@ Status 200, with JSON:
   - `blocked`: the app starts nothing new. A running server goes on, and stopping and backups still work.
 - `cleared`: the signs that were a false alarm here. The app never brings them up again. Send the whole list each time.
 - `by`: `address` when an IP address is blocked. Otherwise `install`, also when the computer is blocked.
+- `why`: `changed` when it is blocked because its code was changed. The app then offers to repair itself. Otherwise empty.
+- `refused`: `true` when somebody asked to be unblocked and the administrator said no. Otherwise leave it out.
 - `ticket`: for a new install only. 32 to 200 letters and digits without spaces, for example `bin2hex(random_bytes(32))`. Keep only its SHA-256.
 
 Other statuses:
@@ -213,11 +316,12 @@ Answer in less than 5 seconds. At a start the app waits that long before it does
    2. The install is blocked: `blocked`.
    3. The computer is blocked: `blocked`.
    4. The IP address is blocked and the block has not ended: `blocked`, with `by` as `address`.
-   5. A report is open: `open`.
-   6. The administrator called it commercial: `business`.
-   7. Everything else: `none`.
+   5. Its code was changed, and [Changed copies](#changed-copies) says to block it: `blocked`, with `why` as `changed`.
+   6. A report is open: `open`.
+   7. The administrator called it commercial: `business`.
+   8. Everything else: `none`.
 
-Never block by itself. `ignored` only puts the install at the top of the administrator's list. Everything the app sends can be made up, so a person decides.
+Changed code is the only thing that blocks by itself. `ignored` only puts the install at the top of the administrator's list, and a person decides.
 
 ## Tables
 
@@ -228,6 +332,8 @@ CREATE TABLE installs (
   computer     CHAR(32) NULL,
   version      VARCHAR(20) NOT NULL,
   seal         CHAR(64) NULL,
+  code         CHAR(64) NULL,
+  code_since   DATETIME NULL,
   changed      TEXT NULL,
   address      VARBINARY(16) NOT NULL,
   first_seen   DATETIME NOT NULL,
@@ -257,15 +363,33 @@ CREATE TABLE install_blocks (
   until   DATETIME NULL,
   UNIQUE (kind, value)
 );
+CREATE TABLE app_versions (
+  version  VARCHAR(20) PRIMARY KEY,
+  seal     CHAR(64) NOT NULL,
+  code     CHAR(64) NOT NULL
+);
 ```
+
+`code_since` is when an install sent this `code` for the first time.
 
 `cleared` is every `sign` of this install with the decision `false_alarm`, without `block`. When `signs` is missing in a question and no report is open, empty the three columns `signs`, `reminders` and `ignored`.
 
 ## Changed copies
 
-`palworld-manager.json` has the `seal` of each release, under `any`. Keep one for each version. Show **Changed copy** and the file names when the `seal` of an install is another one, or when `changed` has something in it.
+`palworld-manager.json` has the `seal` and the `code` of each release, under `any`. Keep both for each version. An install is a changed copy when it sends another `code` than its version has.
 
-It is a hint and never a reason to block by itself. The license allows changes, and somebody who wants to hide one can.
+The administrator has a switch **Block changed copies**, off at first. When it is on:
+
+1. **Only `code` counts.** With another `seal` but the right `code`, somebody has only other colors, pictures or words. Show that, and do nothing.
+2. **Block at the second question,** at least ten minutes after the first one. An update that was half finished is over by then.
+3. **A version the website does not know is no changed copy.** Otherwise every new release would be blocked until its line is there.
+4. **It ends by itself** as soon as `code` is right again. Do not write such a block into `decision`, just decide it anew with each question.
+5. **Always allow** counts more. So somebody who changed the app with a good reason can go on.
+6. Without `seal` and `code`, somebody runs the source or an older version. That is no changed copy.
+
+The person sees why, with two buttons. **Repair the app** gets the original from GitHub: the changed files alone, or the whole app. **Ask to be unblocked** sends a report `block` with a note. Show it together with the changed files, and answer with **Always allow** or **Leave blocked**.
+
+This stops people who change a file or two. It does not stop somebody who also changes what the app sends. The license allows changes for private use, so such a block closes xkillerclan.com for that copy and says nothing about the rights of its owner.
 
 ## The administrator's page
 
@@ -278,7 +402,8 @@ A list of installs: ID, version, changed or not, last contact, IP address, signs
 | Block install | The first choice |
 | Block computer | For somebody who installed the app again. Off when more than three installs at different IP addresses share the mark |
 | Block IP address | The last choice. It needs a reason, and ends after 30 days |
-| Always allow | For somebody who shares a blocked computer or IP address |
+| Always allow | For somebody who shares a blocked computer or IP address, or may change the app |
+| Leave blocked | The report `block` becomes `right`. From then on the answer has `"refused": true`, and the person reads that it was looked at |
 | Unblock | Takes the block back, and removes the report `block` |
 
 Write down who pressed what and when. This page needs two-step sign-in, because it can stop every install.
@@ -319,17 +444,20 @@ At home, a proxy such as HAProxy on pfSense may stand in front. Then `REMOTE_ADD
 - **Sodium for signing:** nothing works without it, and it is [off at first](https://www.namecheap.com/support/knowledgebase/article.aspx/9697/2219/php-modules-limits-and-extensions-on-shared-hosting-servers/). Turn it on in cPanel under Select PHP Version.
 - **Protection by the hosting company:** if an app gets a page with a bot check or a 403, ask Namecheap to leave `/api/apps/` out.
 
-The switch as a file, in the `.htaccess` of the website's main folder, before its other rules:
+The settings and pictures as files, in the `.htaccess` of the website's main folder, before its other rules:
 
 ```apache
 RewriteEngine On
 RewriteRule ^api/apps/palworld-manager/settings$ /app-settings/palworld-manager.json [L]
+RewriteRule ^api/apps/palworld-manager/picture/([0-9a-f]{64})$ /app-settings/pictures/$1.png [L]
+FileETag MTime Size
 <Files "palworld-manager.json">
   Header set Cache-Control "no-cache"
 </Files>
 ```
 
-Write the new content to a second file in the same folder and rename it, so nobody gets half a file.
+- **`ETag`:** the app sends it back as `If-None-Match`, and the web server answers 304 with nothing in it when the file is the same.
+- **Whole files only:** write the new content to a second file in the same folder and rename it, so nobody gets half a file.
 
 ## Privacy
 
@@ -349,6 +477,12 @@ Signing first, because nothing else works without it:
 - Send the same `once` twice: both answers are signed, each with its own `at`.
 - Leave `once` out: 400.
 
+Messages and pauses:
+
+- Pause a part with a reason: the app says so within `every` minutes, and that it is back afterwards.
+- Send a message with a picture: it comes once.
+- Write "Send us your password" into the file by hand: the app says that the website may have been hacked, and stays away. Put it right and press **Check activation**: all is well again.
+
 Then activation:
 
 1. With `activation` off or missing, the app never asks for `use`.
@@ -362,4 +496,5 @@ Then activation:
 9. Block the IP address: `blocked` with `address`. Always allow this install: `none`.
 10. Set the end of that block to yesterday: `none` for everybody.
 11. Send HTML in `text` and `note`: the administrator's page shows it as plain text.
-12. Ask `www.xkillerclan.com` and `http://`: neither matters to the app, but the real address must not redirect.
+12. Change a line in one of the app's `.py` files, with **Block changed copies** on: `blocked` with `changed` at the second question. Repair it: `none`.
+13. Ask `www.xkillerclan.com` and `http://`: neither matters to the app, but the real address must not redirect.

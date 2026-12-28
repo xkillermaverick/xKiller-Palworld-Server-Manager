@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .. import __version__, services
-from . import proof
+from . import doubt, proof
 from .download import USER_AGENT, closed
 from .proof import Signed
 
@@ -143,8 +143,8 @@ def _post(strUrl: str, dicBody: dict[str, Any], dicReasons: dict[int, str] | Non
     """
     if not strUrl.startswith("https://"):
         raise RemoteError("The website is only used over a secure address.")
-    if closed(strUrl):
-        raise RemoteError("Offline mode is on, so the website is not contacted.")
+    if strWhy := closed(strUrl):
+        raise RemoteError(strWhy)
     strOnce = secrets.token_hex(16)
     bytData = json.dumps({**dicBody, "once": strOnce}, ensure_ascii=False).encode("utf-8")
     dicHeaders = {"User-Agent": USER_AGENT, "Content-Type": "application/json", "Accept": "application/json"}
@@ -155,7 +155,9 @@ def _post(strUrl: str, dicBody: dict[str, Any], dicReasons: dict[int, str] | Non
     except urllib.error.HTTPError as excError:
         with excError:
             try:
+                # These words are not signed, so they are left out as soon as something is wrong with them.
                 strWebsite = plain((_read(excError.read(MAX_ANSWER + 1)) or {}).get("error"))
+                strWebsite = "" if doubt.words(strWebsite) else strWebsite
             except OSError:
                 strWebsite = ""
         strOurs = (dicReasons or {}).get(excError.code, f"The website answered with error {excError.code}.")
@@ -277,6 +279,10 @@ class Verdict:
     blnByAddress: bool = False
     # Proves with the next question that it comes from the same install.
     strTicket: str = ""
+    # The block is there because the code of this copy was changed.
+    blnForChanges: bool = False
+    # Somebody asked to be unblocked, and the answer was no.
+    blnRefused: bool = False
 
 
 def check_use(strInstall: str, strTicket: str, strComputer: str, dicMore: dict[str, Any]) -> Verdict:
@@ -289,14 +295,23 @@ def check_use(strInstall: str, strTicket: str, strComputer: str, dicMore: dict[s
         raise RemoteError("The website sent an answer this app could not read.")
     lstCleared = [plain(varOne, 20) for varOne in varCleared[:20]] if isinstance(varCleared, list) else []
     strGiven = _token(dicAnswer, "ticket") if dicAnswer.get("ticket") else ""
-    return Verdict(strSaid, tuple(filter(None, lstCleared)), dicAnswer.get("by") == "address", strGiven)
+    return Verdict(
+        strSaid,
+        tuple(filter(None, lstCleared)),
+        dicAnswer.get("by") == "address",
+        strGiven,
+        dicAnswer.get("why") == "changed",
+        dicAnswer.get("refused") is True,
+    )
 
 
 # Remote control
 
 
-def report(strToken: str, lstServers: list[dict[str, Any]], lstDone: list[dict[str, Any]]) -> tuple[float, list[Order]]:
-    """Returns how long to wait before the next report, and what the website asks for."""
+def report(
+    strToken: str, lstServers: list[dict[str, Any]], lstDone: list[dict[str, Any]]
+) -> tuple[float, list[Order], float]:
+    """Returns how long to wait before the next report, what the website asks for, and from when its settings are."""
     dicAnswer = _post(
         services.REPORT, {"token": strToken, "version": __version__, "servers": lstServers, "done": lstDone}
     ).dicSaid
@@ -306,7 +321,7 @@ def report(strToken: str, lstServers: list[dict[str, Any]], lstDone: list[dict[s
         if isinstance(varRaw, dict) and isinstance(varRaw.get("id"), int) and not isinstance(varRaw["id"], bool):
             itrWords = (str(varRaw.get(strName) or "") for strName in ("server", "do", "text"))
             lstOrders.append(Order(varRaw["id"], *itrWords))
-    return _number(dicAnswer.get("every"), 5, 300, 20), lstOrders
+    return _number(dicAnswer.get("every"), 5, 300, 20), lstOrders, _number(dicAnswer.get("settings"), 0, 1e11, 0)
 
 
 def leave(strToken: str) -> None:

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QBoxLayout, QCheckBox, QHBoxLayout, QMenu, QVBoxLayout, QWidget
 
-from ...core import account, commercial, skin, text
+from ...core import account, commercial, free, skin, text
 from ...core.language import shown
 from ...core.linked import neighbours
 from ...core.linked.line import Reach
@@ -189,13 +189,14 @@ class ServersPage(Page):
         dicFeatures = self.objEngine.settings.dicFeatures
         lstNeeded = [strId for strId in ("servers", "site", "customers") if not self.objEngine.objFeatures.is_on(strId)]
         if lstNeeded:
-            if not commercial.may_use(self.objEngine, "customers"):
+            blnPaused = "business.customers" in free.paused(self.objEngine)
+            if not blnPaused and not commercial.may_use(self.objEngine, "customers"):
                 from ..license import NeedsLicense
 
                 if NeedsLicense(self.frmWindow).exec() != NeedsLicense.DialogCode.Accepted:
                     return
             if not self.objEngine.objFeatures.may_use("customers"):
-                self.frmWindow.say(account.NOT_FREE, "warn")
+                self.frmWindow.say(account.refusal(self.objEngine, "business.customers") or account.NOT_FREE, "warn")
                 return
             # A key was all that was missing, and it brought everything back.
             if all(dicFeatures.get(strId) for strId in lstNeeded):

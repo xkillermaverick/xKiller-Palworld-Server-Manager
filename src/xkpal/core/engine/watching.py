@@ -88,6 +88,7 @@ class Watching(Jobs):
                     self._start_with_app()
                 self.objFeatures.tick(time.time())
                 self.objWebsite.tick(time.time())
+                self.objGreetings.tick(time.time())
                 self.objUsage.tick(time.time())
                 self.objLicense.tick()
                 self.objReminder.tick(time.time())

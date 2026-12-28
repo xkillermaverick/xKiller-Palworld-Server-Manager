@@ -418,10 +418,10 @@ def test_a_blocked_install_has_one_page(window: Window) -> None:
     assert "This install is blocked" in words(window.page)
     window.open("world")
     window.page.refresh()
-    assert "Report a false alarm" in words(window.page)
+    assert "Ask to be unblocked" in words(window.page)
     objEngine.settings.objUse.lstReported.append("block")
     window.page.refresh()
-    assert "waiting for an answer" in words(window.page) and "Report a false alarm" not in words(window.page)
+    assert "waiting for an answer" in words(window.page) and "Ask to be unblocked" not in words(window.page)
     objEngine.settings.objUse.strVerdict = ""
     window._refresh()
     assert window.wgtSide.isVisible() and window.strCurrent == "dashboard" and "blocked" not in words(window.page)

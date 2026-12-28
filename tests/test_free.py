@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,12 @@ def ask(bench: Bench, site: Site, **dicFree: bool) -> None:
     """The owner turns switches, and the app asks."""
     site.dicSettings["free"] = {strName.replace("__", "."): blnFree for strName, blnFree in dicFree.items()}
     assert bench.objEngine.objWebsite.ask_now()
+
+
+def said(bench: Bench) -> list[tuple[str, str]]:
+    """What the app announced about the parts, oldest first."""
+    setTitles = {"Free for everybody now", "Needs a license now", "Paused for now", "Works again"}
+    return [(objEvent.strTitle, objEvent.strDetail) for objEvent in bench.lstEvents if objEvent.strTitle in setTitles]
 
 
 # The list
@@ -75,14 +82,14 @@ def test_an_old_name_does_not_open_the_business_parts(bench: Bench, site: Site) 
 def test_whoever_loses_a_part_reads_about_it_once(bench: Bench, site: Site) -> None:
     bench.enable("backups")
     ask(bench, site, part__backups=False, part__sleep=False, page__world=False)
-    lstSaid = [objEvent for objEvent in bench.lstEvents if objEvent.strTitle == "No longer free"]
+    lstSaid = [objEvent for objEvent in bench.lstEvents if objEvent.strTitle == "Needs a license now"]
     # What was never turned on is not missed.
-    assert [objEvent.strDetail for objEvent in lstSaid] == ["Scheduled backups, World settings"]
+    assert [objEvent.strDetail for objEvent in lstSaid] == ["Scheduled backups, World settings."]
     ask(bench, site, part__backups=False, part__sleep=False, page__world=False)
-    assert bench.titles().count("No longer free") == 1
+    assert bench.titles().count("Needs a license now") == 1
     until(lambda: bench.objEngine.objFeatures.get("backups") is None)
     ask(bench, site)
-    assert bench.titles().count("Free again") == 1
+    assert bench.titles().count("Free for everybody now") == 1
     until(lambda: bench.objEngine.objFeatures.get("backups") is not None)
 
 
@@ -164,7 +171,7 @@ def published(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         (pthApp / strName).write_bytes(strText.encode())
     (pthApp / "assets" / ownfiles.LIST).write_text(json.dumps(ownfiles.fingerprints(pthApp)))
     fncLook: Callable[..., ownfiles.Look] = ownfiles.look
-    monkeypatch.setattr(ownfiles, "look", lambda: fncLook(pthApp / "assets" / ownfiles.LIST))
+    monkeypatch.setattr(ownfiles, "look", lambda **dicMore: fncLook(pthApp / "assets" / ownfiles.LIST, **dicMore))
     return pthApp
 
 
@@ -200,8 +207,54 @@ def test_the_website_hears_of_changes_only_with_activation(bench: Bench, site: S
     assert bench.objEngine.objWebsite.ask_now()
     dicSent = site.named("use")[-1]
     assert dicSent["changed"] == ["core/a.py"] and dicSent["seal"] == ownfiles.look().strSeal
-    # Changing the app is allowed, so nothing stops.
+    assert dicSent["code"] == ownfiles.look().strCode
+    # What happens next is decided by the website alone.
     assert not bench.objEngine.objUsage.blocked
+
+
+def test_only_the_code_counts_as_code(published: Path) -> None:
+    objWhole = ownfiles.look()
+    (published / "assets/c.json").write_text('{"color": "red"}\n')
+    assert ownfiles.look().strCode == objWhole.strCode and ownfiles.look().tupChanged == ("assets/c.json",)
+    (published / "core/a.py").write_text("changed\n")
+    assert ownfiles.look().strCode != objWhole.strCode
+
+
+def test_a_changed_copy_is_blocked_until_it_is_the_original_again(
+    bench: Bench, site: Site, window: Any, published: Path
+) -> None:
+    objEngine = bench.objEngine
+    (published / "core/a.py").write_text("changed\n")
+    site.strVerdict, site.strWhy = "blocked", "changed"
+    assert objEngine.objWebsite.ask_now() and objEngine.objUsage.blocked
+    spin(lambda: "The code of this copy was changed" in words(window))
+    assert "This copy was changed: core/a.py." in words(window)
+    lstShown = [btnOne.text() for btnOne in _buttons(window.page)]
+    assert "Repair the app" in lstShown and "Ask to be unblocked" in lstShown
+    # Somebody asks to be unblocked. The note arrives, and so does the answer.
+    objEngine.objUsage.report("I only changed a color")
+    assert objEngine.objWebsite.ask_now()
+    dicSent = site.named("use")[-1]
+    assert dicSent["reports"][0]["sign"] == "block" and dicSent["note"] == "I only changed a color"
+    window.page.refresh()
+    assert "waiting for an answer" in words(window.page)
+    site.blnRefused = True
+    assert objEngine.objWebsite.ask_now()
+    window.page.refresh()
+    assert "It stays blocked." in words(window.page)
+    # The original is back, and the website sees it.
+    (published / "core/a.py").write_text("one\n")
+    site.strVerdict, site.strWhy = "none", ""
+    assert objEngine.objWebsite.ask_now() and not objEngine.objUsage.blocked
+    assert "changed" not in site.named("use")[-1] or not site.named("use")[-1]["changed"]
+
+
+def test_a_list_that_was_changed_as_well(published: Path) -> None:
+    strRight = ownfiles.look().strSeal
+    (published / "core/a.py").write_text("changed\n")
+    (published / "assets" / ownfiles.LIST).write_text(json.dumps(ownfiles.fingerprints(published)))
+    assert not ownfiles.look().tupChanged
+    assert ownfiles.look(strPublished=strRight).tupChanged == (f"assets/{ownfiles.LIST}",)
 
 
 def test_a_release_brings_its_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -231,3 +284,60 @@ def test_a_switch_says_that_its_part_is_not_free(bench: Bench, site: Site, windo
     window.open("dashboard")
     window.open("automation")
     assert account.NOT_FREE in words(window)
+
+
+# What everybody hears
+
+
+def test_everybody_hears_about_a_change(bench: Bench, site: Site) -> None:
+    ask(bench, site)
+    assert not said(bench)
+    # Nobody here uses either of them, and still everybody is told, with the owner's reason.
+    site.dicSettings["why"] = {"part.sleep": "It is part of  the license from today."}
+    ask(bench, site, part__sleep=False, part__theme_days=False)
+    assert said(bench) == [
+        ("Needs a license now", "Sleep when empty. It is part of the license from today."),
+        ("Needs a license now", "Theme days."),
+    ]
+    ask(bench, site, part__sleep=False, part__theme_days=False)
+    assert len(said(bench)) == 2
+    site.dicSettings["why"] = {}
+    ask(bench, site)
+    assert said(bench)[2:] == [("Free for everybody now", "Sleep when empty, Theme days.")]
+
+
+def test_a_paused_part_stops_for_everybody(bench: Bench, site: Site, window: Any) -> None:
+    objEngine = bench.objEngine
+    bench.enable("sleep")
+    account.use_key(objEngine, KEY)
+    ask(bench, site)
+    until(lambda: objEngine.objFeatures.get("sleep") is not None)
+    site.dicSettings |= {"paused": ["part.sleep", "page.world"], "why": {"part.sleep": "It fails with Palworld 1.2."}}
+    ask(bench, site)
+    # A license does not help here, and what was turned on stays turned on.
+    until(lambda: objEngine.objFeatures.get("sleep") is None)
+    assert objEngine.settings.dicFeatures["sleep"]
+    assert account.refusal(objEngine, "part.sleep") == f"{account.PAUSED} It fails with Palworld 1.2."
+    assert ("Paused for now", "Sleep when empty. It fails with Palworld 1.2.") in said(bench)
+    window.open("world")
+    assert account.PAUSED in words(window) and "Product key" not in words(window)
+    site.dicSettings |= {"paused": [], "why": {}}
+    ask(bench, site)
+    until(lambda: objEngine.objFeatures.get("sleep") is not None)
+    assert said(bench)[-1] == ("Works again", "Sleep when empty, World settings.")
+
+
+def test_a_pause_ends_when_the_website_is_gone(bench: Bench, site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    site.dicSettings["paused"] = ["part.sleep", "part.app_updates", 7]
+    ask(bench, site)
+    assert free.paused(bench.objEngine) == {"part.sleep"}
+    dblNow = time.time()
+    monkeypatch.setattr(time, "time", lambda: dblNow + 15 * 86400)
+    assert not free.paused(bench.objEngine)
+
+
+def test_a_license_covers_what_is_not_free_any_more(bench: Bench, site: Site) -> None:
+    account.use_key(bench.objEngine, KEY)
+    ask(bench, site)
+    ask(bench, site, part__sleep=False)
+    assert said(bench) == [("Needs a license now", "Sleep when empty. Your license covers it.")]

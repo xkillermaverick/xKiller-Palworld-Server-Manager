@@ -27,6 +27,7 @@ logApp = logging.getLogger(__name__)
 DAY = 86400
 GITHUB = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 RELEASES = f"{HOMEPAGE}/releases/latest"
+ABOUT = "palworld-manager.json"  # Comes with every release and describes it.
 LARGEST = 512 * 1024**2
 
 
@@ -84,6 +85,11 @@ def from_website(varRaw: Any) -> Release:
     )
 
 
+def false_update(varRaw: Any) -> bool:
+    """Says if somebody put a package with a wrong signature on the website. One without any is only not used."""
+    return isinstance(varRaw, dict) and bool(varRaw.get("sign")) and not proof.signed_update(varRaw)
+
+
 def _fits(strFile: str) -> bool:
     """Says if a file is the package with the app itself. It is the same for every system and every kind of copy.
 
@@ -134,8 +140,8 @@ def hand_over(pthNew: Path, strProfile: str = "") -> None:
     pieces.use_update(pthNew, strProfile)
 
 
-def fetch(objRelease: Release, pthDownloads: Path, objTask: Task) -> Path:
-    """Download, check and unpack. Returns the folder with the new program."""
+def unpacked(objRelease: Release, pthDownloads: Path, objTask: Task) -> Path:
+    """Downloads a version, checks and unpacks it. Gives its folder."""
     if not objRelease.strUrl:
         raise DownloadError("This version has no package the app can check, so it was not installed.")
     pthPackage = pthDownloads / "update.zip"
@@ -149,10 +155,25 @@ def fetch(objRelease: Release, pthDownloads: Path, objTask: Task) -> Path:
             strName=f"This app, version {objRelease.strVersion}",
         )
         objTask.update("Unpacking")
-        pthNew = unpack(pthPackage, pthDownloads / "update", (pieces.LAUNCHER, "src"))
-        return bundle.take_in(pthNew, objTask) if is_finished() else pthNew
+        return unpack(pthPackage, pthDownloads / "update", (pieces.LAUNCHER, "src"))
     finally:
         pthPackage.unlink(missing_ok=True)
+
+
+def fetch(objRelease: Release, pthDownloads: Path, objTask: Task, *, blnRepair: bool = False) -> Path:
+    """Gets a version ready to take over. Returns the folder with the new program."""
+    pthNew = unpacked(objRelease, pthDownloads, objTask)
+    return bundle.take_in(pthNew, objTask, blnRepair=blnRepair) if is_finished() else pthNew
+
+
+def published_seal() -> str:
+    """The fingerprint of all files of this version, as it stands on GitHub. Empty when GitHub does not say."""
+    try:
+        varAbout = fetch_json(f"{HOMEPAGE}/releases/download/v{__version__}/{ABOUT}", intLimit=256 * 1024)
+        strSeal = str(varAbout["any"]["seal"])
+    except (DownloadError, KeyError, TypeError):
+        return ""
+    return strSeal if re.fullmatch(r"[0-9a-f]{64}", strSeal) else ""
 
 
 class AppUpdates(BaseRuntime):
@@ -169,7 +190,8 @@ class AppUpdates(BaseRuntime):
 
     def tick(self, dblNow: float) -> None:
         """Looks for a new version once a day."""
-        if dblNow < self._dblNext:
+        # Two days without the website are also two days without looking for updates by itself. A click still asks GitHub.
+        if dblNow < self._dblNext or self.objEngine.objWebsite.hacked:
             return
         self._dblNext = dblNow + DAY
         self.objEngine.background(self.check, "app-update-check")
@@ -181,12 +203,20 @@ class AppUpdates(BaseRuntime):
         with self._lckChecking:
             # A sign-in or a product key that counts for good is only asked about here, never in between.
             account.look(self.objEngine, blnAll=True)
+            varAnswer = ask_website()
+            if false_update(varAnswer):
+                self.objEngine.objWebsite.go_dark("It offered an update that the makers of this app did not sign.")
+                varAnswer = None
             try:
-                objRelease = latest_release(ask_website())
+                objRelease = latest_release(varAnswer)
             except DownloadError as excError:
                 self.strProblem = str(excError)
                 return self.objRelease
             self.strProblem, self.dblCheckedAt = "", time.time()
+            # GitHub knows how this version has to be, also when somebody changed the list that lies beside it.
+            if self.objEngine.objWebsite.objOwn.blnPublished and not self.objEngine.objWebsite.strPublished:
+                self.objEngine.objWebsite.strPublished = published_seal()
+                self.objEngine.objWebsite.compare()
             if objRelease is None or not is_newer(objRelease.strVersion):
                 self.objRelease = None
             elif objRelease != self.objRelease:

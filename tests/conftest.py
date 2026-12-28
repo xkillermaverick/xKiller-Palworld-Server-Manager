@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from xkpal import services
 from xkpal.core import download as fetching
-from xkpal.core import remote, vault, website
+from xkpal.core import greetings, remote, vault, website
 from xkpal.core.engine import Engine
 from xkpal.core.events import Event
 from xkpal.core.linked import neighbours
@@ -206,7 +206,9 @@ def _alone(monkeypatch: pytest.MonkeyPatch) -> None:
         raise fetching.DownloadError("The website is not answering.")
 
     monkeypatch.setattr(remote, "check_use", away)
-    monkeypatch.setattr(website, "fetch_json", silent)
+    monkeypatch.setattr(website, "fetch_changed", silent)
+    # On a holiday there would be one event more than on other days.
+    monkeypatch.setattr(greetings, "HOLIDAYS", ())
 
 
 @pytest.fixture
@@ -250,10 +252,11 @@ def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator:
     monkeypatch.setattr(services, "WEBSITE", objMade.strBase)
     monkeypatch.setattr(services, "WEBSITE_KEYS", (objMade.strPublic,))
     monkeypatch.setattr(remote, "check_use", _fncCheckUse)
-    monkeypatch.setattr(website, "fetch_json", fetching.fetch_json)
+    monkeypatch.setattr(website, "fetch_changed", fetching.fetch_changed)
+    monkeypatch.setattr(services, "PICTURES", f"{objMade.strBase}/picture")
     monkeypatch.setattr(remote, "_objOpener", urllib.request.build_opener(remote._NoRedirects, objMade.objTrust))
     monkeypatch.setattr(fetching, "_objOpener", urllib.request.build_opener(objMade.objTrust))
-    monkeypatch.setattr(fetching, "setClosed", set())
+    monkeypatch.setattr(fetching, "dicClosed", {})
     monkeypatch.setattr(vault, "_varStore", MemoryStore())
     yield objMade
     objMade.close()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import shutil
 import ssl
@@ -45,10 +46,16 @@ class Site:
         self.dicMe = {"account": "xKiller", "active": True, "offline_days": 0, "warning": "", "remote": True}
         self.dicKey = {"offline_days": 0, "warning": ""}
         self.strVerdict, self.strBlockedBy = "none", "install"
+        self.strWhy, self.blnRefused = "", False
         self.lstCleared: list[str] = []
         self.dicTickets: dict[str, str] = {}
         self.dicSettings: dict = {"newest": "2.0.0", "logo": None, "free": {}, "activation": True}
         self.bytLogo = b""
+        # Pictures of messages by their SHA-256, and if the website says when nothing changed.
+        self.dicPictures: dict[str, bytes] = {}
+        self.blnMarks = False
+        # How often it had nothing new to say.
+        self.intEmpty = 0
         self.objSecret = Ed25519PrivateKey.generate()
         # What a false website would get wrong: the answer after it was signed, as the test changes it.
         self.fncTamper = lambda dicAnswer: dicAnswer
@@ -61,7 +68,14 @@ class Site:
                 """The switches and the logo, which are asked without a token."""
                 strName = self.path.removeprefix("/api/")
                 objSite.lstReceived.append((strName, {}))
-                self._send(objSite.bytLogo if strName == "logo" else objSite.signed(strName, objSite.dicSettings), strName)
+                if strName.startswith("picture/"):
+                    return self._send(objSite.dicPictures.get(strName.partition("/")[2], b""), strName)
+                if strName == "logo":
+                    return self._send(objSite.bytLogo, strName)
+                if objSite.blnMarks and self.headers.get("If-None-Match") == objSite.mark:
+                    objSite.intEmpty += 1
+                    return self._send(b"", strName, 304)
+                return self._send(objSite.signed(strName, objSite.dicSettings), strName)
 
             def do_POST(self) -> None:
                 """Remembers what was sent and answers as the test wants."""
@@ -71,15 +85,22 @@ class Site:
                 dicAnswer = objSite.answer(strName, varBody)
                 self._send(objSite.signed(strName, {**dicAnswer, "once": varBody["once"]}), strName)
 
-            def _send(self, varReply: dict | bytes, strName: str) -> None:
+            def _send(self, varReply: dict | bytes, strName: str, intCode: int = 0) -> None:
                 """Sends the answer, or the error the test wants."""
-                intCode = objSite.dicStatus.get(strName) or (isinstance(varReply, dict) and varReply.get("status")) or 200
-                if intCode != 200:
+                intCode = (
+                    intCode
+                    or objSite.dicStatus.get(strName)
+                    or (isinstance(varReply, dict) and varReply.get("status"))
+                    or 200
+                )
+                if intCode not in (200, 304):
                     varReply = {"error": objSite.dicErrors[strName]} if strName in objSite.dicErrors else {}
                 bytData = varReply if isinstance(varReply, bytes) else json.dumps(varReply).encode()
                 self.send_response(intCode)
                 if intCode == 302:
                     self.send_header("Location", f"{objSite.strBase}/elsewhere")
+                if objSite.blnMarks:
+                    self.send_header("ETag", objSite.mark)
                 self.send_header("Content-Length", str(len(bytData)))
                 self.end_headers()
                 self.wfile.write(bytData)
@@ -102,6 +123,11 @@ class Site:
     def strPublic(self) -> str:
         """The half of its key that the app knows."""
         return self.objSecret.public_key().public_bytes_raw().hex()
+
+    @property
+    def mark(self) -> str:
+        """What a web server sends along with a file, so that the next question can name it."""
+        return f'"{hashlib.sha256(json.dumps(self.dicSettings).encode()).hexdigest()[:16]}"'
 
     def signed(self, strName: str, dicAnswer: dict) -> dict:
         """The answer the way the website sends it. The plain fields beside it are for versions before 3.2.0."""
@@ -136,6 +162,8 @@ class Site:
                     "verdict": self.strVerdict,
                     "cleared": self.lstCleared,
                     "by": self.strBlockedBy,
+                    "why": self.strWhy,
+                    "refused": self.blnRefused,
                     "ticket": strTicket,
                 }
             case "report":

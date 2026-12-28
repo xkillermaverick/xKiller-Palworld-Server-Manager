@@ -40,9 +40,11 @@ class Jobs(Base):
         if objView != objCurrent.objTask:
             self._publish(replace(objCurrent, objTask=objView, enmState=self._enmTaskState or objCurrent.enmState))
 
-    def announce_event(self, strKind: str, strTitle: str, strDetail: str = "", strLevel: str = Level.INFO) -> None:
+    def announce_event(
+        self, strKind: str, strTitle: str, strDetail: str = "", strLevel: str = Level.INFO, *, strPicture: str = ""
+    ) -> None:
         """Records an event and sends it to everyone who listens."""
-        objEvent = Event(strKind, strTitle, strDetail, strLevel, strBy=whom.who())
+        objEvent = Event(strKind, strTitle, strDetail, strLevel, strBy=whom.who(), strPicture=strPicture)
         self.objHistory.add(objEvent)
         logApp.info("%s: %s %s", strKind, strTitle, strDetail)
         self.objBus.publish(objEvent)

@@ -147,8 +147,8 @@ class Installing(Trying):
 
     def _need_license_for(self, strName: str) -> None:
         """Stops here when the website's owner keeps this for activated apps."""
-        if not account.works(self, strName):
-            raise LaunchError(account.NOT_FREE)
+        if strRefusal := account.refusal(self, strName):
+            raise LaunchError(strRefusal)
 
     def use_version(self, objKept: versions.Kept, objWorld: Backup | None = None) -> Task:
         """Goes back to an older version, and to the world of that time when a backup is given."""

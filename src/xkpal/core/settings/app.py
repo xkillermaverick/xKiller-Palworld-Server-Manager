@@ -42,6 +42,10 @@ class UseSettings:
     # "business" or "blocked". A block can be for the address on the internet instead of this install.
     strVerdict: str = ""
     blnByAddress: bool = False
+    # The block is there because the code of this copy was changed.
+    blnForChanges: bool = False
+    # The website's owner looked at a request to be unblocked and said no.
+    blnRefused: bool = False
     # Signs of a business that somebody here reported as a false alarm, and the ones the website's owner agreed with.
     lstReported: list[str] = field(default_factory=list)
     lstCleared: list[str] = field(default_factory=list)
@@ -61,6 +65,8 @@ class UseSettings:
 class InterfaceSettings:
     """How the app looks and behaves."""
 
+    # Changes to the app's own files that somebody wants to keep. See Look.mark in core/ownfiles.py.
+    strKeptChanges: str = ""
     # The language of the window. "auto" follows the computer.
     strLanguage: str = "auto"
     strTheme: str = "dark"
@@ -92,6 +98,8 @@ class InterfaceSettings:
     strMapPicture: str = ""
     # Everything older than this was seen in the notification list.
     dblReadAt: float = 0.0
+    # Wishes on holidays, and messages from the website's owner.
+    blnGreetings: bool = True
 
 
 @dataclass(slots=True)

@@ -61,6 +61,7 @@ class Kind(StrEnum):
     PERSON = "people.changed"
     SIGN_IN = "site.sign_in"
     NOTE = "note"
+    GREETING = "greeting"
 
 
 # Written down for later, but nothing anybody has to be told about.
@@ -78,6 +79,8 @@ class Event:
     dblAt: float = field(default_factory=time.time)
     # Who asked for it. Empty when the app or the server did it by itself.
     strBy: str = ""
+    # For messages of the website: the fingerprint of their picture, or an icon and its color.
+    strPicture: str = ""
 
     @property
     def worth_telling(self) -> bool:

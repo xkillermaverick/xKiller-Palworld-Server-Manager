@@ -21,7 +21,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from . import commercial, identity, ini, remote
+from . import commercial, doubt, identity, ini, remote
 from .events import Kind, Level
 from .layout import MAC, WINDOWS
 
@@ -205,12 +205,18 @@ class Usage:
 
     @property
     def blocked(self) -> bool:
-        """Says if the website's owner blocked this install. A license always counts more."""
-        return self.options.strVerdict == remote.BLOCKED and not commercial.licensed(self._objEngine)
+        """Says if the website blocked this install. A license always counts more, and a hacked website counts nothing."""
+        return (
+            self.options.strVerdict == remote.BLOCKED
+            and not commercial.licensed(self._objEngine)
+            and not doubt.hacked_at(self._objEngine.settings.objRemote)
+        )
 
     @property
     def block(self) -> str:
         """The same in words."""
+        if self.options.blnForChanges:
+            return "The code of this copy was changed, so it is blocked."
         strWhat = "This IP address" if self.options.blnByAddress else "This install"
         return f"Commercial use was detected. {strWhat} is blocked."
 
@@ -258,6 +264,7 @@ class Usage:
         """Ends everything that the website decided, because it does not look after installs any more."""
         objOptions = self.options
         objOptions.dblActivated, objOptions.strVerdict, objOptions.blnByAddress = 0.0, "", False
+        objOptions.blnForChanges = objOptions.blnRefused = False
         objOptions.dicReports, objOptions.strNote = {}, ""
         # What was no business stays none.
         setReported = {*objOptions.lstReported, *objOptions.lstCleared} - {BLOCK.strId}
@@ -270,7 +277,7 @@ class Usage:
         """
         objOptions, objReminder = self.options, self._objEngine.objReminder
         objOwn = self._objEngine.objWebsite.objOwn
-        dicMore: dict[str, Any] = {"seal": objOwn.strSeal} if objOwn.blnPublished else {}
+        dicMore: dict[str, Any] = {"seal": objOwn.strSeal, "code": objOwn.strCode} if objOwn.blnPublished else {}
         if objOwn.tupChanged:
             dicMore["changed"] = [strName[:120] for strName in objOwn.tupChanged[:20]]
         if objOptions.dicReports:
@@ -314,6 +321,19 @@ class Usage:
         strWhy = self._objEngine.objWebsite.strProblem or "The website is not answering."
         return f"Not activated yet. {strWhy} Everything works, and the app tries again."
 
+    def _decided(self) -> tuple[Any, ...]:
+        """Everything the website decided, to see if it has to be saved."""
+        objNow = self.options
+        return (
+            objNow.strVerdict,
+            objNow.lstCleared,
+            objNow.blnByAddress,
+            objNow.blnForChanges,
+            objNow.blnRefused,
+            objNow.dicReports,
+            objNow.lstReported.copy(),
+        )
+
     def ask(self) -> bool:
         """Asks if this install may go on, and tells what there is to tell. False when the website was not reached.
 
@@ -330,10 +350,11 @@ class Usage:
             objOptions.dblActivated = time.time()
             self._objEngine.announce_event(Kind.NOTE, "Activated", "This install is activated for personal use.", Level.GOOD)
         blnWas, blnJudged = self.blocked, self.judged
-        varBefore = blnNew, objOptions.strVerdict, objOptions.lstCleared, objOptions.blnByAddress, objOptions.dicReports
+        varBefore = blnNew, *self._decided()
         objOptions.strVerdict = "" if objVerdict.strSaid == remote.NONE else objVerdict.strSaid
         objOptions.lstCleared = list(objVerdict.tupCleared)
-        objOptions.blnByAddress = objVerdict.blnByAddress
+        objOptions.blnByAddress, objOptions.blnForChanges = objVerdict.blnByAddress, objVerdict.blnForChanges
+        objOptions.blnRefused = objVerdict.blnRefused
         # What was added while the website was asked goes with the next question.
         objOptions.dicReports = {
             strSign: strText
@@ -344,13 +365,7 @@ class Usage:
             self._objEngine.objReminder.hurry()
         if not self.blocked and BLOCK.strId in objOptions.lstReported:
             objOptions.lstReported.remove(BLOCK.strId)
-        if varBefore != (
-            False,
-            objOptions.strVerdict,
-            objOptions.lstCleared,
-            objOptions.blnByAddress,
-            objOptions.dicReports,
-        ):
+        if varBefore != (False, *self._decided()):
             self._objEngine.save_settings()
         if self.blocked and not blnWas:
             self._objEngine.announce_event(Kind.NOTE, "Blocked", self.block, Level.ERROR)

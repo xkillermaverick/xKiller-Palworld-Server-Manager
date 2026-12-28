@@ -15,10 +15,10 @@ from ...core.paths import asset
 from .. import logo
 from ..license import License
 from ..links import go
+from ..renewing import changed, repair
 from ..widgets import EDGE, Card, Group, Option, Page, Section, button, label, row
 
 if TYPE_CHECKING:
-    from ...core.ownfiles import Look
     from ..window import Window
 
 ORIGINAL = "https://github.com/Andrew1175/Palworld-Dedicated-Server-Manager"
@@ -133,15 +133,6 @@ PARTS = (
 )
 
 
-def _changes(objOwn: Look) -> str:
-    """Says which files of this app are not as they were published. Nothing when all of them are."""
-    if not objOwn.tupChanged:
-        return ""
-    strNames = ", ".join(objOwn.tupChanged[:5])
-    strMore = f" and {len(objOwn.tupChanged) - 5} more" if len(objOwn.tupChanged) > 5 else ""
-    return f"This copy was changed: {strNames}{strMore}. Download the app again to get the original."
-
-
 class Use(Group):
     """How the app is used. It is free for fun, and a business needs a license."""
 
@@ -196,6 +187,8 @@ class About(Page):
         self.lblChanged = label("", "warn")
         self.lblChanged.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         wgtApp.add(self.lblChanged)
+        self.btnRepair = button("Repair the app", lambda: repair(frmWindow))
+        wgtApp.add_row(self.btnRepair, 1)
         lblInstall = label(f"Install ID {identity.read(self.objEngine)[0]}", "soft")
         lblInstall.setWordWrap(False)
         lblInstall.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -275,8 +268,10 @@ class About(Page):
         """Shows how the app is used now, and the license."""
         self.lblStanding.setText(shown(self.objEngine.objUsage.standing))
         self.lblStanding.setVisible(bool(self.lblStanding.text()))
-        self.lblChanged.setText(shown(_changes(self.objEngine.objWebsite.objOwn)))
+        self.lblChanged.setText(shown(changed(self.objEngine.objWebsite.objOwn)))
         self.lblChanged.setVisible(bool(self.lblChanged.text()))
+        self.btnRepair.setVisible(bool(self.lblChanged.text()))
+        self.btnRepair.setEnabled(not self.frmWindow.blnUpdating)
         self.wgtUse.refresh()
         self.wgtLicense.refresh()
 

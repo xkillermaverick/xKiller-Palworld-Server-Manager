@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 from .. import start
-from ..start import APP, BEFORE, MADE_FOR, PARTS, REFUSED, USE, Choice
+from ..start import APP, BEFORE, MADE_FOR, PARTS, REFUSED, REPAIRED, USE, Choice
 from .download import DownloadError
 from .files import remove_tree
 from .paths import finished_folder
@@ -135,11 +135,16 @@ def prepare(objTask: Task) -> None:
     (start.home() / REFUSED).unlink(missing_ok=True)
 
 
-def take_in(pthNew: Path, objTask: Task) -> Path:
-    """Puts an unpacked new version of the app beside the one in use, and tries it out. Gives its folder."""
+def take_in(pthNew: Path, objTask: Task, *, blnRepair: bool = False) -> Path:
+    """Puts an unpacked new version of the app beside the one in use, and tries it out. Gives its folder.
+
+    A repair brings the same version again. It gets a name of its own, because the one in use cannot be replaced.
+    """
     tupVersion = start.version_in(pthNew)
     _check_python(pthNew)
     strApp = APP + ".".join(map(str, tupVersion))
+    if blnRepair:
+        strApp += REPAIRED if running().strApp != strApp + REPAIRED else f"{REPAIRED}_again"
     pthApp = start.home() / strApp
     if not tupVersion or pthApp == Path(__file__).parents[3]:
         raise DownloadError("The update does not say which version it is, or it is the one in use.")

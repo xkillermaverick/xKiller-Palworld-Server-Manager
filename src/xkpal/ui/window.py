@@ -27,9 +27,9 @@ from PySide6.QtWidgets import (
 from .. import APP_NAME
 from ..core import account, arrangement, desktop, free
 from ..core.engine import Engine, Snapshot
-from ..core.events import Event, Level
+from ..core.events import Event, Kind, Level
 from ..core.language import shown
-from . import logo, pages, theme
+from . import greeting, logo, pages, renewing, theme
 from .bridge import Bridge
 from .languages import speak
 from .license import Reminding
@@ -318,6 +318,13 @@ class Window(QMainWindow):
             self.wgtStanding.hide()
         elif strWords := objLicense.notice:
             self._stand(strWords, tupKey, ("Later", lambda: self._settled(objLicense.read)))
+        elif self.objEngine.objWebsite.changed and not self.blnUpdating:
+            strWords = "This app was changed or damaged. It can download the original and repair itself. Your settings stay."
+            self._stand(
+                strWords,
+                ("Repair the app", lambda: renewing.repair(self)),
+                ("Keep it", lambda: self._settled(self._keep_changes)),
+            )
         else:
             self.wgtStanding.hide()
 
@@ -367,6 +374,11 @@ class Window(QMainWindow):
             self.wgtStanding.show_for(strWords, *tupActions)
         self.wgtStanding.btnFirst.show()
 
+    def _keep_changes(self) -> None:
+        """Somebody wants the app as it is. Another change asks again."""
+        self.objEngine.settings.objInterface.strKeptChanges = self.objEngine.objWebsite.objOwn.mark
+        self.objBridge.save_soon()
+
     def _settled(self, fncAnswer: Callable[[], None]) -> None:
         """Somebody answered at the top. The next thing to read, if there is one, takes its place."""
         fncAnswer()
@@ -375,11 +387,16 @@ class Window(QMainWindow):
     def _new_event(self, objEvent: Event) -> None:
         """Something happened: shows it here and beside the clock."""
         dicRoles = {Level.GOOD: "good", Level.WARNING: "warn", Level.ERROR: "bad"}
-        if objEvent.strLevel in dicRoles:
+        # The page of a blocked install says it already, in large letters.
+        blnShown = bool(objEvent.strDetail) and objEvent.strDetail == self.objEngine.objUsage.block
+        if objEvent.strLevel in dicRoles and not blnShown:
             self.say(
                 f"{objEvent.strTitle}. {objEvent.strDetail}" if objEvent.strDetail else f"{objEvent.strTitle}.",
                 dicRoles[objEvent.strLevel],
             )
+        elif objEvent.strKind == Kind.GREETING:
+            self.say(f"{objEvent.strTitle}. {objEvent.strDetail}" if objEvent.strDetail else f"{objEvent.strTitle}.")
+            greeting.show_on(self.wgtNotice.wgtIcon, objEvent.strPicture, self.objEngine.objPaths.pthRoot)
         self.wgtTop.btnBell.count()
         self.wgtTray.tell(objEvent)
         self._refresh()

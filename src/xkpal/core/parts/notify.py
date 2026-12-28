@@ -76,8 +76,8 @@ def plain(strText: str) -> str:
 
 def send_discord(objEngine: Engine, objEvent: Event) -> None:
     """Sends an alert to a Discord channel."""
-    if not account.works(objEngine, "discord.alerts"):
-        raise AlertError(account.NOT_FREE)
+    if strRefusal := account.refusal(objEngine, "discord.alerts"):
+        raise AlertError(strRefusal)
     strUrl = objEngine.objSecrets.get("discord_webhook")
     strHost = urllib.parse.urlsplit(strUrl).hostname or ""
     if not strUrl.startswith("https://") or not (

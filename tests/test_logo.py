@@ -3,6 +3,7 @@
 import hashlib
 import os
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -11,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication
 
-from xkpal.core import desktop
+from xkpal.core import desktop, webpicture
 from xkpal.core import logo as store
 from xkpal.core.download import DownloadError
 from xkpal.core.paths import AppPaths, asset
@@ -75,6 +76,11 @@ def test_bad_saved_logo_is_not_used(tmp_path, kind):
     assert logo._pthSaved is None and not logo.empty(logo.picture(32).toImage())
 
 
+def engine(pthRoot):
+    """All that is needed to keep a logo."""
+    return SimpleNamespace(objPaths=SimpleNamespace(pthRoot=pthRoot), fncCheckOwn=None)
+
+
 def offered(objPatch, bytData):
     """Lets the website offer this picture. Gives its answer and the addresses that were asked."""
     lstAsked = []
@@ -82,22 +88,23 @@ def offered(objPatch, bytData):
     def download(strUrl, pthTarget, _objTask, *, strSha256, intLimit):
         """Stands in for the real download."""
         lstAsked.append(strUrl)
-        assert intLimit == store.LARGEST
+        assert intLimit == webpicture.LARGEST
         if hashlib.sha256(bytData).hexdigest() != strSha256:
             raise DownloadError("wrong checksum")
         pthTarget.write_bytes(bytData)
 
-    objPatch.setattr(store, "download", download)
+    objPatch.setattr(webpicture, "download", download)
     return {"sha256": hashlib.sha256(bytData).hexdigest(), "size": len(bytData)}, lstAsked
 
 
 def test_website_can_change_the_logo(monkeypatch, tmp_path):
     bytData = picture(tmp_path / "source.png")
     dicAnswer, lstAsked = offered(monkeypatch, bytData)
-    assert store.refresh(dicAnswer, tmp_path) is True
-    assert (tmp_path / store.NAME).read_bytes() == bytData
+    assert store.refresh(dicAnswer, engine(tmp_path)) is True
+    # It was painted again, so the file is another one and the picture the same.
+    assert QImage(str(tmp_path / store.NAME)).pixelColor(4, 64) == QColor("#00FF00")
     # The same one again is not downloaded a second time.
-    assert store.refresh(dicAnswer, tmp_path) is False
+    assert store.refresh(dicAnswer, engine(tmp_path)) is False
     assert lstAsked == ["https://xkillerclan.com/api/apps/palworld-manager/logo"]
 
 
@@ -106,15 +113,15 @@ def test_website_can_change_the_logo(monkeypatch, tmp_path):
 )
 def test_an_offer_without_a_checksum_is_refused(monkeypatch, tmp_path, offer):
     _, lstAsked = offered(monkeypatch, b"x")
-    assert store.refresh(offer, tmp_path) is False
+    assert store.refresh(offer, engine(tmp_path)) is False
     assert not lstAsked
 
 
 def test_no_logo_on_the_website_brings_back_the_built_in_one(tmp_path):
     picture(tmp_path / store.NAME)
-    assert store.refresh(None, tmp_path) is True
+    assert store.refresh(None, engine(tmp_path)) is True
     assert not (tmp_path / store.NAME).exists()
-    assert store.refresh(None, tmp_path) is False
+    assert store.refresh(None, engine(tmp_path)) is False
 
 
 @pytest.mark.parametrize(
@@ -124,20 +131,20 @@ def test_the_size_of_a_logo(tmp_path, size, fine):
     imgPicture = QImage(*size, QImage.Format.Format_ARGB32)
     imgPicture.fill(QColor("#112233"))
     assert imgPicture.save(str(tmp_path / "logo.png"), "PNG")
-    assert store.usable(tmp_path / "logo.png") is fine
+    assert webpicture.usable(tmp_path / "logo.png") is fine
 
 
 def test_a_bad_picture_does_not_replace_the_old_one(monkeypatch, tmp_path):
     bytOld = picture(tmp_path / store.NAME)
     dicAnswer, _ = offered(monkeypatch, b"\x89PNG\r\n\x1a\n and then nothing")
     with pytest.raises(DownloadError):
-        store.refresh(dicAnswer, tmp_path)
+        store.refresh(dicAnswer, engine(tmp_path))
     assert (tmp_path / store.NAME).read_bytes() == bytOld
     assert sorted(pthFile.name for pthFile in tmp_path.iterdir()) == [store.NAME]
 
 
 def test_built_in_logo_passes_the_same_check():
-    assert store.usable(asset("images", "crest.png")) and store.usable(asset("images", "mark.png"))
+    assert webpicture.usable(asset("images", "crest.png")) and webpicture.usable(asset("images", "mark.png"))
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="only Linux has these files")

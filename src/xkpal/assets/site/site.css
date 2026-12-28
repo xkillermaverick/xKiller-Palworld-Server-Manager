@@ -52,6 +52,12 @@ main:focus { outline: none; }
 /* Every page has its own small colored tile, as in the app. */
 .tile { width: 23px; height: 23px; flex: none; border-radius: 6px; display: grid; place-items: center; color: #fff; background: var(--gray); }
 .tile .icon { width: 15px; height: 15px; }
+.greeting { width: 36px; height: 36px; flex: none; }
+.tile.greeting { border-radius: 10px; }
+.tile.yellow { background: #d9a400; }
+.greeting .icon { width: 22px; height: 22px; }
+.greeting + .words { flex: 1; }
+.greeting + .words .pill::before { display: none; }
 a[data-page="overview"] .tile, .tile.blue { background: var(--blue); }
 a[data-page="players"] .tile, .tile.green { background: #28b14c; }
 a[data-page="world"] .tile, .tile.indigo { background: var(--indigo); }

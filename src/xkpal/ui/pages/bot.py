@@ -204,11 +204,11 @@ class Bot(Page):
     def refresh(self) -> None:
         """Shows if the bots are connected, and what the website keeps for activated apps."""
         lstClosed = [
-            free.FREE[strName]
+            f"{shown(free.FREE[strName])}: {shown(strRefusal)}"
             for strName in ("discord.status", "discord.commands")
-            if not account.works(self.objEngine, strName)
+            if (strRefusal := account.refusal(self.objEngine, strName))
         ]
-        self.lblFree.setText(shown(f"Off until this app is activated, under Remote control: {', '.join(lstClosed)}."))
+        self.lblFree.setText("\n".join(lstClosed))
         self.lblFree.setVisible(bool(lstClosed))
         self._tell(self.lblDiscord, self.objEngine.objFeatures.get("discord_bot"), "Discord")
         self._tell(self.lblTelegram, self.objEngine.objFeatures.get("telegram_bot"), "Telegram")

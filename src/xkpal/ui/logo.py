@@ -12,7 +12,7 @@ from pathlib import Path
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QImage, QImageReader, QPainter, QPixmap
 
-from ..core import logo
+from ..core import logo, webpicture
 from ..core.language import shown
 from ..core.paths import asset
 
@@ -28,7 +28,7 @@ def use(pthRoot: Path) -> None:
     """Uses the logo saved in this folder, if there is a good one, for everything from now on."""
     global _pthSaved
     pthLogo = pthRoot / logo.NAME
-    _pthSaved = pthLogo if logo.usable(pthLogo) and not empty(QImage(str(pthLogo))) else None
+    _pthSaved = pthLogo if webpicture.usable(pthLogo) and not empty(QImage(str(pthLogo))) else None
     _drawn.cache_clear()
 
 

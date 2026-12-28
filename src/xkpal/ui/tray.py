@@ -9,12 +9,16 @@ from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 from .. import APP_NAME
 from ..core import text
 from ..core.engine import Snapshot, State
-from ..core.events import Event, Level
+from ..core.events import Event, Kind, Level
 from ..core.language import shown
-from . import logo
+from . import greeting, logo
 
 if TYPE_CHECKING:
+    from PySide6.QtGui import QIcon
+
     from .window import Window
+
+_PLAIN = str.maketrans("<>", "()")
 
 
 class Tray(QSystemTrayIcon):
@@ -80,9 +84,19 @@ class Tray(QSystemTrayIcon):
             strWords += f", {text.count(objNow.objMetrics.intPlayers, 'player')}"
         self.setToolTip(shown(f"{self.frmWindow.server_name()[:60]}\n{strWords}"))
 
+    def _show(self, objEvent: Event, varPicture: QIcon | QSystemTrayIcon.MessageIcon) -> None:
+        """Hands plain words to the system. Some of them on Linux read what stands between < and > as orders."""
+        strTitle, strDetail = (shown(strPart).translate(_PLAIN) for strPart in (objEvent.strTitle, objEvent.strDetail))
+        self.showMessage(strTitle, strDetail or APP_NAME, varPicture)
+
     def tell(self, objEvent: Event) -> None:
-        """Only problems are worth an interruption, and only when the window is out of sight."""
-        if objEvent.strLevel in (Level.ERROR, Level.WARNING) and self.blnReady and not self.frmWindow.isActiveWindow():
-            self.showMessage(
-                shown(objEvent.strTitle), shown(objEvent.strDetail) or APP_NAME, QSystemTrayIcon.MessageIcon.Warning
-            )
+        """Only problems and greetings are worth an interruption, and only when the window is out of sight."""
+        if not self.blnReady or self.frmWindow.isActiveWindow():
+            return
+        objPaths = self.frmWindow.objEngine.objPaths
+        # With several servers there are several of these icons, and one wish is enough.
+        if objEvent.strKind == Kind.GREETING and not objPaths.strProfile:
+            icoPicture = greeting.icon(objEvent.strPicture, objPaths.pthRoot)
+            self._show(objEvent, icoPicture)
+        elif objEvent.strLevel in (Level.ERROR, Level.WARNING):
+            self._show(objEvent, QSystemTrayIcon.MessageIcon.Warning)

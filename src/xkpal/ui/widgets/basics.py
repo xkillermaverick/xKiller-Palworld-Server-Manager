@@ -12,6 +12,7 @@ from PySide6.QtCore import (
     Qt,
 )
 from PySide6.QtGui import (
+    QImage,
     QPainter,
     QPaintEvent,
     QPen,
@@ -139,13 +140,27 @@ class Tile(QWidget):
         """A white icon on a colored square."""
         super().__init__()
         self._strName, self._strShade = strName, strShade
+        self._imgPicture = QImage()
         self.setFixedSize(intSize, intSize)
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
-        """Paints the square and the icon."""
+        """Paints the square and the icon, or the picture in their place."""
+        if not self._imgPicture.isNull():
+            pntCanvas = QPainter(self)
+            pntCanvas.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            pntCanvas.drawImage(QRectF(self.rect()), self._imgPicture)
+            return
         theme.draw_tile(QPainter(self), QRectF(self.rect()), self._strName, self._strShade)
 
     def show_as(self, strName: str, strShade: str) -> None:
         """Shows another icon."""
-        self._strName, self._strShade = strName, strShade
+        self._strName, self._strShade, self._imgPicture = strName, strShade, QImage()
+        self.update()
+
+    def show_picture(self, imgPicture: QImage) -> None:
+        """Shows a picture in place of the square and its icon."""
+        intSide = round(self.width() * self.devicePixelRatioF())
+        self._imgPicture = imgPicture.scaled(
+            intSide, intSide, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+        )
         self.update()

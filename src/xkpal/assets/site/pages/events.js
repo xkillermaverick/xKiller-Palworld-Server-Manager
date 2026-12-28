@@ -1,6 +1,6 @@
 /* What happened, and who asked for it. */
 
-import { button, card, empty, make } from "/site/dom.js";
+import { button, card, empty, icon, make } from "/site/dom.js";
 import { get } from "/site/link.js";
 import { day, hour } from "/site/words.js";
 
@@ -11,11 +11,19 @@ export async function show(elmPage, objSite) {
   let lstShown = [];
   let intAsked = 0;
 
+  /** The picture of a message to everybody: one from its sender, or an icon with a color. */
+  function picture(strPicture) {
+    if (/^[0-9a-f]{64}$/.test(strPicture)) return make("img", { class: "greeting", src: `/greeting/${strPicture}`, alt: "" });
+    const [strIcon, strShade] = (strPicture || "megaphone:blue").split(":");
+    return make("span", { class: `tile greeting ${strShade}` }, icon(strIcon));
+  }
+
   /** One event. */
   const row = (dicOne) =>
     make(
       "div",
       { class: "line" },
+      dicOne.kind === "greeting" ? picture(dicOne.picture) : null,
       make("div", { class: "words" }, make("span", { class: `pill ${dicOne.level}` }, dicOne.title), dicOne.detail ? make("small", { class: "soft" }, dicOne.detail) : null, dicOne.by ? make("small", { class: "soft" }, `Requested by ${dicOne.by}`) : null),
       make("small", { class: "soft number" }, hour(dicOne.at)),
     );

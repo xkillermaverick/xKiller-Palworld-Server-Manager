@@ -61,7 +61,9 @@ Enter a product key, and the messages end at once. While activation is on, whoev
 
 ### Blocking
 
-While activation is on, xKillerMaverick can block an install, a computer or an IP address on xkillerclan.com. Only he can. The app never does it by itself. A blocked app starts nothing new. A running server goes on, stopping and backing up still work, and nothing is deleted. A mistake can be reported from there, and a product key ends the block.
+While activation is on, xKillerMaverick can block an install, a computer or an IP address on xkillerclan.com. Only he can, with one exception: he can switch on that copies with changed program code are blocked by themselves. A blocked app starts nothing new. A running server goes on, stopping and backing up still work, and nothing is deleted. From there you can ask to be unblocked, and a product key ends the block.
+
+**A changed copy** can repair itself with one click: only the changed files, or the whole app, from GitHub. Then the block ends by itself. Other colors, pictures or words are no change. You may change the app for yourself, as [the license](LICENSE) says; the block only closes xkillerclan.com for that copy.
 
 ### Activation
 
@@ -73,20 +75,29 @@ While it is on, every install activates itself, for free and without an account.
 
 xKillerMaverick decides on xkillerclan.com which parts are free, for everybody at once and never for one person. A part that is no longer free shows a lock and says why. Your servers and your files stay as they are. Starting and stopping your server, updates of the app and getting your files back always stay free.
 
-The app looks at each start, once a day, when it checks for updates, and when you press **Check activation** under About. Every answer is signed by the website, and the app ignores one that is not.
+A part can also be paused for everybody, for example when a new Palworld broke it. The app tells you about every change, with the reason.
+
+The app looks at each start, every few minutes to once a day, when it checks for updates, and when you press **Check activation** under About. Every answer is signed by the website, and the app ignores one that is not.
+
+### Messages, and a website that was hacked
+
+xkillerclan.com can send a short message with a small picture to everybody, for example at Christmas. You can turn that off under Alerts. Nothing in a message can be clicked, opened or run.
+
+When a message, a picture or an update looks like somebody broke into the website, the app stays away from it for 48 hours, tells you, and then looks again. Your server and your license go on.
 
 ### What the website hears
 
 | When | What is sent |
 |---|---|
-| At each start and once a day | A question for the switches, with nothing about you in it |
+| At each start, and every few minutes to once a day | A question for the switches and messages, with nothing about you in it |
 
 Only while activation is on, and without a license:
 
 | When | What is sent |
 |---|---|
-| At each start and once a day | A random ID of this install, a mark of the computer, and the version of the app |
-| When you report a false alarm | Also the kind of sign, the text it was found in, and your note |
+| At each start and once a day | A random ID of this install, a mark of the computer, the version of the app, and a fingerprint of its files |
+| When files of the app were changed | Also the names of those files |
+| When you report a false alarm or ask to be unblocked | Also the kind of sign, the text it was found in, and your note |
 | From the second reminder on | Also the kinds of signs, how many reminders there were, and if they were ignored |
 
 The mark of the computer is made from the ID that Windows, Linux or macOS gave it. It is scrambled with a key of this app, so the real one never leaves the computer and nobody can find it out. It stays the same when the app is installed again.

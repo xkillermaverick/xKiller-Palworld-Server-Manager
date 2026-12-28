@@ -1,8 +1,11 @@
 """What everybody may use without a license. The website's owner decides it with one switch for each part, for all apps.
 
-``assets/free.json`` says what counts until the website has answered. It can be changed by hand: ``true`` is free for
+``assets/free.json`` says what counts until the website has answered. ``true`` is free for
 everybody, ``false`` needs a license or an activated account. The website answers with the same names, and what it says
 counts more. A name never changes once it was in a release.
+
+The website can also pause a part for everybody, with or without a license, for example when it does damage. It says why.
+A pause ends by itself when the website has not repeated it for some time, so a website that is gone holds nothing back.
 
 A few things have no switch, so that nobody is ever shut out of an own server: starting and stopping it, its folder and
 how it runs, going back to a backup, app updates, and everything that leads to a license.
@@ -11,6 +14,7 @@ how it runs, going back to a backup, app updates, and everything that leads to a
 from __future__ import annotations
 
 import functools
+import time
 from typing import TYPE_CHECKING
 
 from .features import FEATURES
@@ -44,6 +48,9 @@ FREE = {
     "tool.trial": "Testing updates on a copy",
 }
 
+# How long a pause counts after the website said so for the last time, in seconds.
+_PAUSE = 14 * 86400
+
 
 @functools.cache
 def usual() -> dict[str, bool]:
@@ -58,10 +65,19 @@ def is_free(objEngine: Engine, strName: str) -> bool:
     return objEngine.settings.objRemote.dicFree.get(strName, usual().get(strName, True))
 
 
+def paused(objEngine: Engine) -> set[str]:
+    """The parts that nobody can use at the moment."""
+    objRemote = objEngine.settings.objRemote
+    return set(objRemote.lstPaused) if time.time() - objRemote.dblHeard < _PAUSE else set()
+
+
+def why(objEngine: Engine, strName: str) -> str:
+    """The website's own words about a part, or nothing."""
+    return objEngine.settings.objRemote.dicWhy.get(strName, "")
+
+
 def closed_pages(objEngine: Engine) -> set[str]:
     """The pages that this app may not open now."""
     from . import account
 
-    if account.activated(objEngine):
-        return set()
-    return {strPage for strPage in PAGES if not is_free(objEngine, f"page.{strPage}")}
+    return {strPage for strPage in PAGES if not account.works(objEngine, f"page.{strPage}")}

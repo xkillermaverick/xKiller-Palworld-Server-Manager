@@ -227,6 +227,7 @@ NAMES = {
     "interface.start_with_windows": "Open at sign-in",
     "interface.picture": "Picture",
     "interface.map_picture": "Map",
+    "interface.greetings": "Greetings",
 }
 
 _THEN = {"tell": "Only tell me", "warn": "Warn the player", "kick": "Kick", "ban": "Ban for a while"}

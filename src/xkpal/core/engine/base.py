@@ -17,6 +17,7 @@ from ..commercial import License
 from ..door import Door
 from ..events import EventBus, History, Kind
 from ..features import FeatureHost
+from ..greetings import Greetings
 from ..guard import Guard
 from ..heldback import HeldFiles
 from ..layout import ServerLayout, carry_settings
@@ -61,6 +62,7 @@ class Base:
         self.objMetrics = MetricHistory()
         self.objFeatures = FeatureHost(self)
         self.objWebsite = Website(self)
+        self.objGreetings = Greetings(self)
         self.objUsage = Usage(self)
         self.objReminder = Reminder(self)
         self.objLicense = License(self)

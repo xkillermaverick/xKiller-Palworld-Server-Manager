@@ -324,6 +324,7 @@ def test_switches_count_until_activated(bench: Bench, site: Site) -> None:
     assert account.works(bench.objEngine, "discord.status")
     site.dicSettings["free"] = {"discord.commands": False, "discord.status": True, "something.else": False}
     bench.enable("discord_bot")
+    bench.objEngine.objWebsite.ask_soon()
     until(lambda: not account.works(bench.objEngine, "discord.commands"))
     assert account.works(bench.objEngine, "discord.status") and account.works(bench.objEngine, "discord.alerts")
     assert bench.objEngine.settings.objRemote.dicFree == {"discord.commands": False, "discord.status": True}
@@ -334,11 +335,12 @@ def test_switches_count_until_activated(bench: Bench, site: Site) -> None:
 def test_the_owner_can_limit_any_part_or_none(bench: Bench, site: Site) -> None:
     objFeatures = bench.objEngine.objFeatures
     bench.enable("player_log", "world_map", "app_updates")
+    bench.objEngine.objWebsite.ask_soon()
     until(lambda: objFeatures.get("player_log") is not None and site.named("settings"))
     # Nothing is limited as long as the owner limits nothing, activated or not.
     assert [strName for strName in free.FREE if not account.works(bench.objEngine, strName)] == ["business.customers"]
     site.dicSettings["free"] = dict.fromkeys(free.FREE, False)
-    bench.objEngine.objWebsite._dblNext = 0.0
+    bench.objEngine.objWebsite.ask_soon()
     until(lambda: objFeatures.get("player_log") is None)
     assert not objFeatures.is_on("world_map") and objFeatures.get("app_updates") is not None
     # Everything comes back by itself, because the user's own choice was never touched.

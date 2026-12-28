@@ -47,7 +47,16 @@ class RemoteSettings:
     blnActivation: bool = False
     # What the website lets everybody use before the app is activated.
     dicFree: dict[str, bool] = field(default_factory=dict)
-    # The signed words both of these come from. They are read again when the app starts.
+    # Parts that are paused for everybody at the moment, and the website's words about parts that changed.
+    lstPaused: list[str] = field(default_factory=list)
+    dicWhy: dict[str, str] = field(default_factory=dict)
+    # When the website said so for the last time, to a day. A pause ends when it is silent for too long.
+    dblHeard: float = 0.0
+    # The website looks hacked: why, when the app looks at it again, and the signed words that prove it.
+    strHacked: str = ""
+    dblLookAgain: float = 0.0
+    lstHackProof: list[str] = field(default_factory=list)
+    # The signed words all of these come from. They are read again when the app starts.
     lstSwitches: list[str] = field(default_factory=list)
 
 

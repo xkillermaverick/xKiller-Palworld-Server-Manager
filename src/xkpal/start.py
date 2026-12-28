@@ -30,6 +30,7 @@ NAME = "xKiller Palworld Server Manager"
 WINDOWS = sys.platform == "win32"
 FOLDER = "program"
 APP, PARTS = "app-", "parts-"
+REPAIRED = "_repaired"  # Belongs to the name of a version that takes the place of the same one, because that was changed.
 
 # Small notes in that folder.
 USE = "use.json"  # what to open
@@ -130,7 +131,9 @@ def fingerprint(pthApp: Path) -> str:
 
 def usable(objChoice: Choice) -> Choice:
     """Leaves out what cannot be used any more. After a newer download was installed, that one counts."""
-    strApp = objChoice.strApp if version_in(home() / objChoice.strApp) > version_in(own_app()) else ""
+    tupChosen, tupOwn = version_in(home() / objChoice.strApp), version_in(own_app())
+    blnRepaired = REPAIRED in objChoice.strApp and tupChosen == tupOwn
+    strApp = objChoice.strApp if tupChosen > tupOwn or blnRepaired else ""
     blnFits = read(home() / objChoice.strParts / MADE_FOR) == fingerprint(app_folder(strApp))
     return Choice(strApp, objChoice.strParts if objChoice.strParts and blnFits else "")
 

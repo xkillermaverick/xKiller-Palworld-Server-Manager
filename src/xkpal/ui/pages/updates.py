@@ -17,6 +17,7 @@ from ...core.paths import is_finished
 from ..forms import FeatureForm, Form
 from ..links import go
 from ..olderversions import OlderVersions
+from ..renewing import install
 from ..widgets import EDGE, Ask, Group, Page, Pane, Panes, Tabs, Tile, button, label
 
 if TYPE_CHECKING:
@@ -463,36 +464,7 @@ class Updates(Page):
         if not blnItself:
             go(updater.RELEASES)
             return
-        self._install(objRelease)
-
-    def _install(self, objRelease) -> None:
-        """Downloads the new version and lets it take over."""
-        from ...core.parts import updater
-        from ...core.tasks import Task
-
-        # Kept by the window, because this page can be built again before the download ends.
-        self.frmWindow.blnUpdating = True
-        self.refresh()
-        self.frmWindow.say(f"Downloading version {objRelease.strVersion}.")
-
-        def ready(pthFolder) -> None:
-            """The download is checked: closes the app and lets the new version take over."""
-            self.frmWindow.save_now()
-            updater.hand_over(pthFolder, self.objEngine.objPaths.strProfile)
-            QApplication.quit()
-
-        def ended() -> None:
-            """The download ended, well or not."""
-            self.frmWindow.blnUpdating = False
-            self.frmWindow._refresh()
-
-        objTask = Task("Updating the app")
-        objTask.objTransfers = self.objEngine.objTransfers
-        self.objBridge.run(
-            lambda: updater.fetch(objRelease, self.objEngine.objPaths.downloads, objTask),
-            ready,
-            fncEnded=ended,
-        )
+        install(self.frmWindow, objRelease)
 
 
 create = Updates
