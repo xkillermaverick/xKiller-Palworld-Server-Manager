@@ -232,7 +232,7 @@ Asked for on December 27, 2026. No half measures.
 - [x] Theme files: five themes, and one small file for own colors, for the app and the control panel. Words stay readable whatever a file asks for. [themes.md](themes.md) says how.
 - [ ] Check every page and pop-up in light mode, with touch sizes and in a small window.
 - [x] The logo in the window and on the taskbar: the saved one from the website, else the built-in one, and never an empty picture.
-- [ ] New pictures for the README.
+- [x] New pictures for the README.
 
 ## 12. The community's tools
 
@@ -260,11 +260,11 @@ Asked for on December 27, 2026. No half measures.
 - [x] The finished program for Windows, Linux and Mac (Intel, AMD and ARM), as an installer and as a portable version that keeps its settings beside itself, so it can live on a USB stick. Nothing in it is packed or hidden, so antivirus programs have no reason to complain.
 - [x] The finished program updates itself and its packages, tries them out first, and goes back when they do not work.
 - [ ] A paid certificate for the Windows and Mac files, so that neither system asks when the app is opened for the first time. Needs xKillerMaverick.
-- [ ] Automatic checks green on Windows, Linux and macOS.
-- [ ] Write down the lowest supported systems. Windows 7 cannot run this version of the app.
+- [x] Automatic checks green on Windows, Linux and macOS, with version 3.0.0.
+- [x] Write down the lowest supported systems: they are in the README. Windows 7 cannot run this version of the app.
 - [x] Changelog, README and pending.md up to date.
 - [x] Publish release 2.0.0 for Windows and Linux.
-- [x] Mac files on the release page, for Intel since 2.3.0 and for M chips since 2.4.0.
+- [x] Mac files on the release page, for Intel since 2.3.0 and for M chips since 2.4.0. Version 2.7.0 lacks the Intel files and 2.9.0 the ones for M chips; 3.0.0 has both.
 
 ## 15. At the very end
 
