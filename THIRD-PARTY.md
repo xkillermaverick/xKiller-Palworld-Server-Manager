@@ -54,6 +54,7 @@ These are separate programs. They come from their own makers, are not part of ou
 | [cloudflared](https://github.com/cloudflare/cloudflared) by Cloudflare | Apache-2.0, and [Cloudflare's terms](https://www.cloudflare.com/website-terms/) for the service | Yes |
 | [PHP](https://github.com/php/php-src/blob/master/LICENSE), for Linux and Mac built by [StaticPHP](https://static-php.dev) | PHP-3.01 or BSD-3-Clause, by version | Yes |
 | [MariaDB](https://github.com/MariaDB/server) | GPL-2.0 | Yes |
+| [WordPress](https://wordpress.org/about/license/) | GPL-2.0 or later | Yes |
 
 ## Services it can ask
 

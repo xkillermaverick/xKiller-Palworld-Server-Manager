@@ -84,6 +84,7 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (WebsiteSettings, "intMemoryMb"): (32, 8192),
     (WebsiteSettings, "intSeconds"): (5, 3600),
     (WebsiteSettings, "intWorkers"): (1, 64),
+    (WebsiteSettings, "intCopyDays"): (0, 365),
     (WebsitesSettings, "intDatabasePort"): (1, 65535),
     (WebsitesSettings, "intDatabaseMb"): (16, 16384),
     (InterfaceSettings, "intScale"): (70, 200),

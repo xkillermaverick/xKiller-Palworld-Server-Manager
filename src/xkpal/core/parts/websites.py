@@ -18,11 +18,12 @@ from ..hosting import backends, front, getting, tunnel
 from ..hosting.door import DIRECT, TUNNEL, Door, program_for
 from ..hosting.kit import Kit, KitError
 from ..hosting.makers import Program
+from ..language import current
 from ..layout import LINUX, WINDOWS
 from ..settings import WebsiteSettings, WebsitesSettings
 from ..tasks import Task
 from ..text import when
-from ..websites import copies, database, house, kinds, ports
+from ..websites import copies, database, house, kinds, ports, wordpress
 
 logApp = logging.getLogger(__name__)
 
@@ -30,6 +31,8 @@ _WAYS = (DIRECT, TUNNEL)
 # Seconds before the first look for due backups, and between two of them.
 _FIRST_LOOK, _NEXT_LOOK = 300, 600
 _DAY = 86400
+# Seconds between two looks if somebody has set up a new WordPress.
+_NEXT_ASK = 5
 
 
 def _secret(strId: str) -> str:
@@ -52,6 +55,7 @@ class Websites(BaseRuntime):
         self._dicTold: dict[str, str] = {}
         self._lckCopies = threading.Lock()
         self._dblLook = time.monotonic() + _FIRST_LOOK
+        self._dblAsked = 0.0
         # When the backup of a website failed, so that it is tried again tomorrow and not every few minutes.
         self._dicMissed: dict[str, float] = {}
 
@@ -85,6 +89,19 @@ class Websites(BaseRuntime):
         if time.monotonic() >= self._dblLook:
             self._dblLook = time.monotonic() + _NEXT_LOOK
             self.objEngine.background(self._copy_due, "websites-backups", blnHeavy=True)
+        if time.monotonic() >= self._dblAsked and any(objSite.blnSetup for objSite in self.options.lstSites):
+            self._dblAsked = time.monotonic() + _NEXT_ASK
+            self.objEngine.background(self._open_finished, "websites-setup")
+
+    def _open_finished(self) -> None:
+        """Lets everybody in as soon as a new WordPress has an owner."""
+        for objSite in self.options.lstSites:
+            if not objSite.blnSetup or not objSite.blnOn or not self.objHouse.objDatabase.running:
+                continue
+            with contextlib.suppress(KitError, OSError, programs.ProgramError):
+                if wordpress.has_owner(self.objHouse.objDatabase, objSite):
+                    objSite.blnSetup = False
+                    self.objEngine.save_settings()
 
     def stop(self) -> None:
         """Ends them all."""
@@ -139,7 +156,10 @@ class Websites(BaseRuntime):
         return {
             objSite.strAddress: objSite.intPort
             for objSite in self.options.lstSites
-            if objSite.blnOn and objSite.strAddress and front.clean_name(objSite.strAddress) == objSite.strAddress
+            if objSite.blnOn
+            and not objSite.blnSetup
+            and objSite.strAddress
+            and front.clean_name(objSite.strAddress) == objSite.strAddress
         }
 
     def _lead(self) -> None:
@@ -203,6 +223,10 @@ class Websites(BaseRuntime):
             return "Another website has this name."
         if not objSite.strFolder or not Path(objSite.strFolder).is_dir():
             return "Choose its folder."
+        if objSite.blnSetup and not (objSite.strPhp and objSite.strDatabase):
+            return "WordPress needs PHP and a database."
+        if objSite.blnSetup and backends.SYSTEM_PHP in backends.ALL_PHPS and objSite.strPhp != backends.SYSTEM_PHP.strId:
+            return "WordPress needs the PHP of your system."
         if self._holds_the_app(Path(objSite.strFolder)):
             return "The app keeps its own files in this folder. Choose another one."
         if objSite.intPort in (
@@ -252,6 +276,8 @@ class Websites(BaseRuntime):
             lstTaken = [objOne.intPort for objOne in self.options.lstSites] + [objSite.intPort]
             self.options.intDatabasePort = ports.next_free(self.options.intDatabasePort, lstTaken)
         lstSites = self.options.lstSites
+        if objSite.blnSetup and objSite.strId not in [objOther.strId for objOther in lstSites]:
+            wordpress.set_up(objSite, self.password(objSite), current(), objTask)
         for intAt, objOther in enumerate(lstSites):
             if objOther.strId == objSite.strId:
                 lstSites[intAt] = objSite
@@ -365,7 +391,8 @@ class Websites(BaseRuntime):
     def _copy_due(self) -> None:
         """Makes the backups that are due, one after the other."""
         for objSite in list(self.options.lstSites):
-            if not self._blnOn or not objSite.blnOn or not objSite.intCopyDays:
+            # One from before a WordPress has an owner would open it to strangers when it comes back.
+            if not self._blnOn or not objSite.blnOn or not objSite.intCopyDays or objSite.blnSetup:
                 continue
             lstHave = [objCopy for objCopy in copies.all_in(self.kept(objSite)) if objCopy.strWhy != copies.BEFORE]
             dblLast = max(self._dicMissed.get(objSite.strId, 0.0), lstHave[0].dblMadeAt if lstHave else 0.0)

@@ -417,5 +417,12 @@
     "    server {\n        listen {listens}:{port};\n        server_name _;\n        root {quoted};\n        index index.html index.htm;\n        client_max_body_size {upload_mb}8m;\n        add_header X-Content-Type-Options $x_content_type_options always;\n        add_header X-Frame-Options $x_frame_options always;\n        add_header Referrer-Policy $referrer_policy always;\n        error_page 404 /404.html;\n        location ~* \"{all_refused}\" { return 404; }\n        location / { try_files $uri $uri/ {last}; }{php}\n    }",
     "Listen {listens}:{port}",
     "\n        RewriteEngine On\n        RewriteCond %{REQUEST_FILENAME} !-f\n        RewriteCond %{REQUEST_FILENAME} !-d\n        RewriteRule ^ {start} [L,NS]",
-    "remote:Other websites"
+    "remote:Other websites",
+    "DROP DATABASE IF EXISTS test;",
+    "DELETE FROM mysql.db WHERE User IN ('', 'PUBLIC') AND Db LIKE 'test%';",
+    "FLUSH PRIVILEGES;",
+    "DROP DATABASE IF EXISTS `{name}`; CREATE DATABASE `{name2}` CHARACTER SET utf8mb4",
+    "source {as_posix}",
+    "define( '{key}', '{token_urlsafe}' );",
+    "SHOW TABLES IN `{database}` LIKE 'wp_users'"
 ]

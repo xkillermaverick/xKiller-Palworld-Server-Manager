@@ -12,7 +12,8 @@ from conftest import spin, until
 from xkpal.core.hosting import backends
 from xkpal.core.hosting.tunnel import NameTaken
 from xkpal.core.settings import WebsiteSettings
-from xkpal.ui import websitecheck, websiteform
+from xkpal.core.websites import wordpress
+from xkpal.ui import websitecheck, websitecopies, websiteform
 from xkpal.ui import websites as page
 from xkpal.ui.programs import Pick
 from xkpal.ui.widgets import Ask
@@ -67,6 +68,81 @@ def test_a_website_is_added(sites, tmp_path: Path, monkeypatch: pytest.MonkeyPat
     objSite = sites.objOptions.lstSites[0]
     assert (objSite.strName, objSite.strPhp, objSite.strDatabase, objSite.blnOn) == ("clan", "php-8.4", "clan", True)
     assert _buttons(sites, "More")
+
+
+def test_an_empty_folder_can_get_wordpress(sites, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The switch chooses everything it needs. Until somebody has set it up, only this computer can open it."""
+    monkeypatch.setattr(sites.objWork, "needed", lambda _objSite: [])
+    lstMade: list[str] = []
+    monkeypatch.setattr(
+        wordpress, "set_up", lambda objSite, _strPassword, _strLanguage, _objTask: lstMade.append(objSite.strId)
+    )
+    (tmp_path / "press").mkdir()
+    frmAsk = websiteform.WebsiteForm(sites.frmWindow, sites.objWork, WebsiteSettings("a", ""), blnNew=True)
+    frmAsk._folder(str(_folder(tmp_path)))
+    assert frmAsk.wgtPressLine.isHidden()
+    frmAsk._folder(str(tmp_path / "press"))
+    assert not frmAsk.wgtPressLine.isHidden()
+    frmAsk.chkPress.setChecked(True)
+    objDraft = frmAsk.objDraft
+    assert (objDraft.blnSetup, objDraft.strDatabase, objDraft.blnFirstPage) == (True, "clan", True)
+    assert objDraft.strPhp in {objOne.strId for objOne in backends.ALL_PHPS}
+    frmAsk.chkData.setChecked(False)
+    assert sites.objWork.why_not(objDraft) == "WordPress needs PHP and a database."
+    frmAsk.chkPress.setChecked(False)
+    assert (objDraft.blnSetup, objDraft.strPhp) == (False, "")
+    frmAsk.chkPress.setChecked(True)
+    frmAsk.txtAddress.setText("www.example.com")
+    frmAsk.accept()
+    assert frmAsk.result()
+
+    sites._save(sites.objWork, objDraft)
+    spin(lambda: sites.objOptions.lstSites and sites._objTask is None)
+    assert lstMade == ["a"]
+    sites.objOptions.strWay = "direct"
+    assert sites.objWork.names() == {}
+    sites.objWork.objHouse.dicStates = {"a": ""}
+    sites.refresh()
+    assert "only this computer" in sites._about(sites.objWork, objDraft)[0]
+    monkeypatch.setattr(type(sites.objWork.objHouse.objDatabase), "running", property(lambda _objSelf: True))
+    monkeypatch.setattr(wordpress, "has_owner", lambda _objDatabase, _objSite: False)
+    sites.objWork._open_finished()
+    assert objDraft.blnSetup
+    monkeypatch.setattr(wordpress, "has_owner", lambda _objDatabase, _objSite: True)
+    sites.objWork._open_finished()
+    assert sites.objWork.names() == {"www.example.com": objDraft.intPort}
+    sites.refresh()
+    assert "only this computer" not in sites._about(sites.objWork, objDraft)[0]
+
+
+def test_backups_of_a_website(sites, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """One is made, the website changes, and it comes back. What was there is backed up before that."""
+    pthFolder = _folder(tmp_path)
+    objSite = WebsiteSettings("a", "A", str(pthFolder), strPhp="php-8.4")
+    sites.objOptions.lstSites = [objSite]
+    lstSaid: list[str] = []
+    monkeypatch.setattr(sites.frmWindow, "say", lambda strText, _strRole: lstSaid.append(strText))
+    monkeypatch.setattr(Ask, "sure", lambda *_tupMore, **_dicMore: True)
+
+    def sheet() -> websitecopies.WebsiteCopies:
+        """The list as it is now."""
+        return websitecopies.WebsiteCopies(sites.frmWindow, sites.objWork, objSite, sites._start_job)
+
+    frmList = sheet()
+    assert not _buttons(frmList, "Restore")
+    _buttons(frmList, "Back up now")[0].click()
+    spin(lambda: lstSaid and sites._objTask is None)
+    (pthFolder / "index.php").write_text("<?php echo 2;", "utf-8")
+    frmList = sheet()
+    assert len(_buttons(frmList, "Restore")) == 1
+    _buttons(frmList, "Restore")[0].click()
+    spin(lambda: sites._objTask is None and (pthFolder / "index.php").read_text("utf-8") == "<?php echo 1;")
+    assert lstSaid[0] == "Backup finished"
+    frmList = sheet()
+    assert len(_buttons(frmList, "Restore")) == 2
+    _buttons(frmList, "Delete")[0].click()
+    assert len(_buttons(frmList.pnlList, "Restore")) == 1
+    frmList.close()
 
 
 def test_an_old_php_is_asked_about(sites, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

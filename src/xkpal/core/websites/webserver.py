@@ -224,7 +224,7 @@ def _place_for_caddy(objPlace: Place) -> str:
 
 def _listens(objSite: WebsiteSettings) -> str:
     """The address it listens on: this computer alone, or this network too."""
-    return "0.0.0.0" if objSite.blnHome else "127.0.0.1"
+    return "0.0.0.0" if objSite.blnHome and not objSite.blnSetup else "127.0.0.1"
 
 
 def _sources(objPlace: Place) -> str:

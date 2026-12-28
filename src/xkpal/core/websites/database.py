@@ -159,9 +159,23 @@ class Database:
         except OSError as excError:
             raise KitError(f"{MARIADB.strName} could not be started: {excError.strerror or excError}.") from excError
         finally:
-            pthOrders.unlink(missing_ok=True)
+            self._take_away(pthOrders)
         self._tupChoice = tupChoice
         self._fit()
+
+    def _take_away(self, pthOrders: Path) -> None:
+        """Deletes the file with the passwords. Windows only lets that happen once the database has read it."""
+        dblEnd = time.monotonic() + _PATIENCE
+        while True:
+            try:
+                pthOrders.unlink(missing_ok=True)
+                return
+            except PermissionError:
+                if time.monotonic() > dblEnd or not self.running:
+                    self.stop()
+                    pthOrders.unlink(missing_ok=True)
+                    return
+                time.sleep(0.1)
 
     def _last_words(self) -> str:
         """The error it wrote last."""

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..files import write_atomic
-from ..hosting import backends
+from ..hosting import backends, front
 from ..hosting.kit import Kit, KitError
 from ..layout import WINDOWS
 from ..settings import WebsiteSettings
@@ -107,6 +107,9 @@ def _ini(objSite: WebsiteSettings, pthProgram: Path, pthOwn: Path, intDatabase: 
         "cgi.fix_pathinfo": 1,
         "cgi.force_redirect": 0,
         "default_charset": '"UTF-8"',
+        # Not for PHP. A website can ask for them, as the WordPress of this app does.
+        "xkpal.website": 1,
+        "xkpal.address": f'"{front.clean_name(objSite.strAddress)}"',
     }
     if not objSite.blnStartsPrograms:
         dicAll["disable_functions"] = f'"{_STARTERS}"'

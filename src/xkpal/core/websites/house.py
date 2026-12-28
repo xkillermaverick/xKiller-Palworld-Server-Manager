@@ -179,7 +179,9 @@ class House:
         if objProgram is None or not self.objKit.version(objProgram):
             raise KitError(f"{objProgram.strName if objProgram else 'This PHP'} is not installed.")
         intDatabase = self.objDatabase.intPort if objSite.strDatabase and self.objDatabase.running else 0
-        tupChoice = (asdict(objSite), str(self.objKit.file(objProgram)), self.objKit.version(objProgram), intDatabase)
+        # A WordPress that is set up now goes on without a break. Somebody is looking at it at this moment.
+        dicChoice = {**asdict(objSite), "blnSetup": False}
+        tupChoice = (dicChoice, str(self.objKit.file(objProgram)), self.objKit.version(objProgram), intDatabase)
         objHave = self._dicPhps.get(objSite.strId)
         if objHave is not None and objHave.objHelper.running and objHave.tupChoice == tupChoice:
             return objHave.objPlace

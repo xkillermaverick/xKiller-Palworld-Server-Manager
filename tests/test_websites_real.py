@@ -5,18 +5,21 @@ from __future__ import annotations
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 import pytest
 
 from conftest import free_port
+from xkpal.core.download import DownloadError
 from xkpal.core.hosting import backends
 from xkpal.core.hosting.kit import Kit, KitError
 from xkpal.core.hosting.makers import APACHE, CADDY, NGINX, Program
 from xkpal.core.layout import WINDOWS
 from xkpal.core.settings import WebsiteSettings, WebsitesSettings
 from xkpal.core.tasks import Task
+from xkpal.core.websites import copies, wordpress
 from xkpal.core.websites.house import House
 
 pytestmark = pytest.mark.skipif(
@@ -47,7 +50,12 @@ def have(objKit: Kit, *tupPrograms: Program) -> None:
         if sys.platform == "darwin" and objProgram.objPackage and objProgram.in_system() is None:
             pytest.skip("Homebrew needs too long for this.")
         if not objKit.version(objProgram):
-            objKit.install(objProgram, Task("Installing"))
+            try:
+                objKit.install(objProgram, Task("Installing"))
+            except DownloadError as excError:
+                if sys.platform == "darwin" and "has no download" in str(excError):
+                    pytest.skip("Nobody makes this PHP for Intel Macs at the moment.")
+                raise
 
 
 def ask(intPort: int, strPath: str, *, strMethod: str = "GET", bytBody: bytes | None = None, **dicMore: str):
@@ -261,3 +269,49 @@ def test_database(programs: Kit, house: House, tmp_path: Path) -> None:
     house.objDatabase.forget("other")
     assert ask(lstSites[1].intPort, "/localhost.php")[1].startswith("no: ")
     assert ask(lstSites[0].intPort, "/localhost.php")[1] == "5 2 kept"
+
+
+def test_wordpress(programs: Kit, house: House, tmp_path: Path) -> None:
+    """A new one is fetched, connected and set up, answers under each of its addresses, and comes back from a backup."""
+    objPhp = backends.php(PHP if WINDOWS else "php-system")
+    assert objPhp is not None
+    have(programs, CADDY, objPhp, backends.MARIADB)
+    pthFolder = tmp_path / "press"
+    pthFolder.mkdir()
+    objSite = WebsiteSettings("press", "Press", str(pthFolder), intPort=free_port(), strPhp=objPhp.strId, blnFirstPage=True)
+    objSite.strDatabase, objSite.strAddress, objSite.blnSetup, objSite.blnHome = "press", "www.example.com", True, True
+    wordpress.set_up(objSite, "aPasswordForTests123", "de", Task("Setting up"))
+    assert not (pthFolder / ".xk-new").exists() and (pthFolder / "wp-content" / "languages" / "de_DE.mo").is_file()
+    with pytest.raises(KitError, match="empty"):
+        wordpress.set_up(objSite, "aPasswordForTests123", "de", Task("Setting up"))
+    objAll = WebsitesSettings(intDatabasePort=free_port(), lstSites=[objSite])
+    house.bring(objAll)
+    assert house.dicStates == {"press": ""}, house._last_words()
+    intPort = objSite.intPort
+    assert not wordpress.has_owner(house.objDatabase, objSite)
+    assert 'name="admin_password"' in ask(intPort, "/")[1]
+    dicForm = {"weblog_title": "Clan Grün", "user_name": "boss", "admin_email": "boss@example.com", "blog_public": "0"}
+    dicForm |= {"admin_password": "Long-Password-7731", "admin_password2": "Long-Password-7731", "language": "de_DE"}
+    bytForm = urllib.parse.urlencode(dicForm).encode()
+    assert ask(intPort, "/wp-admin/install.php?step=2", strMethod="POST", bytBody=bytForm)[0] == 200
+    assert wordpress.has_owner(house.objDatabase, objSite)
+    objSite.blnSetup = False
+    intPid = house._dicPhps["press"].objHelper.pid
+    house.bring(objAll)
+    assert house._dicPhps["press"].objHelper.pid == intPid, "PHP goes on without a break"
+    strPage = ask(intPort, "/")[1]
+    assert "Clan Grün" in strPage and f"http://127.0.0.1:{intPort}/" in strPage
+    # Its name counts, and one that somebody made up does not.
+    assert "https://www.example.com/" in ask(intPort, "/", Host="www.example.com", X_Forwarded_Proto="https")[1]
+    strPage = ask(intPort, "/", Host="evil.example.net")[1]
+    assert "evil.example.net" not in strPage
+    assert ask(intPort, "/wp-config.php")[1] == ""
+
+    objCopy = copies.make(objSite, house.objDatabase, tmp_path / "kept", Task("Saving"))
+    assert objCopy is not None
+    house.objDatabase.tell("UPDATE press.wp_options SET option_value='Hacked' WHERE option_name='blogname'")
+    (pthFolder / "wp-content" / "themes").rename(tmp_path / "themes")
+    assert "Hacked" in ask(intPort, "/feed/")[1] or "Clan Grün" not in ask(intPort, "/")[1]
+    copies.put_back(objSite, "aPasswordForTests123", house.objDatabase, objCopy, tmp_path / "kept", Task("Restoring"))
+    house.bring(objAll)
+    assert "Clan Grün" in ask(intPort, "/")[1]

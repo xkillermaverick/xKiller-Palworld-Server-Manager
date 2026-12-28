@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..hosting import backends
@@ -36,6 +36,9 @@ class Kind:
         }.get(self.strName, f"{self.strName} was found in it.")
 
 
+WORDPRESS = Kind("WordPress", Path(), blnPhp=True, blnFirstPage=True, blnDatabase=True)
+
+
 def _composer(pthFolder: Path) -> str:
     """The names of everything a PHP website is made of, or nothing."""
     with contextlib.suppress(OSError, ValueError):
@@ -57,7 +60,7 @@ def look(pthFolder: Path) -> Kind:
         if (pthRoot / "symfony.lock").is_file() or "symfony/" in _composer(pthRoot):
             return Kind("Symfony", pthPublic, blnPhp=True, blnFirstPage=True, blnDatabase=True)
     if (pthFolder / "wp-includes").is_dir():
-        return Kind("WordPress", pthFolder, blnPhp=True, blnFirstPage=True, blnDatabase=True)
+        return replace(WORDPRESS, pthFolder=pthFolder)
     if (pthFolder / "core" / "lib" / "Drupal.php").is_file():
         return Kind("Drupal", pthFolder, blnPhp=True, blnFirstPage=True, blnDatabase=True)
     if (pthFolder / "administrator").is_dir() and (pthFolder / "libraries").is_dir():

@@ -54,6 +54,9 @@ These are asked directly by your computer, and see your IP address. Most of them
 - **icanhazip.com:** your public address, when you ask the app for it.
 - **Your Dynamic DNS service:** your public address, when you turn that on.
 - **Mod sites:** Nexus Mods, Thunderstore and GitHub, when you look for mods.
+- **The makers of Caddy, nginx, Apache, PHP, MariaDB and WordPress:** these programs and their newer versions, when a website on this computer needs them. A WordPress also asks its makers for updates by itself.
+- **Let's Encrypt or ZeroSSL:** the name of your website, for its certificate. These names are public.
+- **Cloudflare:** everything visitors send and see, when you lead the control panel or a website through Cloudflare.
 - **VirusTotal:** the fingerprint of a file, and the file itself only if you allow that.
 - **Discord, Telegram, Slack, Pushover, ntfy, email and webhooks:** the alerts and commands you set up.
 

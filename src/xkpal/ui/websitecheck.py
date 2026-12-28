@@ -40,7 +40,7 @@ _ASKS = {
 _TALLEST = 480
 
 
-class _Sheet(Ask):
+class Sheet(Ask):
     """A window with only a way out, for lists that somebody looks at."""
 
     def __init__(self, frmWindow: Window, strTitle: str) -> None:
@@ -76,7 +76,7 @@ class _Sheet(Ask):
         self.fit()
 
 
-class SecurityCheck(_Sheet):
+class SecurityCheck(Sheet):
     """Looks through a website, shows what is wrong, and repairs the permissions."""
 
     def __init__(self, frmWindow: Window, objWork: Websites, objSite: WebsiteSettings) -> None:
@@ -151,7 +151,7 @@ class SecurityCheck(_Sheet):
         self.frmWindow.objBridge.run(fncWork, fncEnded=lambda: (ended(), isValid(self) and self.pnlRights.setEnabled(True)))
 
 
-class StandardFiles(_Sheet):
+class StandardFiles(Sheet):
     """The files every website is asked for, each with a button to make or open it."""
 
     def __init__(self, frmWindow: Window, objSite: WebsiteSettings) -> None:
@@ -175,7 +175,7 @@ class StandardFiles(_Sheet):
             if objFile.strFile == rootfiles.SECURITY and rootfiles.runs_out(self.objSite):
                 strText = "It has expired or soon will. Make it again."
             wgtButtons = QWidget()
-            layButtons = _across(wgtButtons)
+            layButtons = across(wgtButtons)
             if blnThere:
                 # A page would open in the browser, where nobody can change it. Its folder is of more use.
                 blnText = pthFile.suffix == ".txt"
@@ -230,7 +230,7 @@ class StandardFiles(_Sheet):
         return str(cboWho.currentData()) if frmAsk.exec() else None
 
 
-def _across(wgtBox: QWidget) -> QHBoxLayout:
+def across(wgtBox: QWidget) -> QHBoxLayout:
     """A row without edges."""
     layMain = QHBoxLayout(wgtBox)
     layMain.setContentsMargins(0, 0, 0, 0)
@@ -238,7 +238,7 @@ def _across(wgtBox: QWidget) -> QHBoxLayout:
     return layMain
 
 
-class DatabaseAccess(_Sheet):
+class DatabaseAccess(Sheet):
     """What a website has to be told to get to its database."""
 
     def __init__(self, frmWindow: Window, objWork: Websites, objSite: WebsiteSettings) -> None:
@@ -260,7 +260,7 @@ class DatabaseAccess(_Sheet):
     def _line(self, strTitle: str, strValue: str) -> Line:
         """One of them, with a button that copies it."""
         wgtBox = QWidget()
-        layMain = _across(wgtBox)
+        layMain = across(wgtBox)
         txtValue = QLineEdit(strValue)
         txtValue.setReadOnly(True)
         txtValue.setMinimumWidth(230)

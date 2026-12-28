@@ -15,7 +15,7 @@ from ..core.language import Name, shown
 from ..core.settings import WebsiteSettings
 from ..core.tasks import Cancelled, Task
 from ..core.websites.php import errors_file
-from . import names, websitecheck, websiteform
+from . import names, websitecheck, websitecopies, websiteform
 from .folds import FeatureForm
 from .links import go, show_place
 from .programs import ask_install, ask_server
@@ -130,7 +130,8 @@ class OtherSites(QWidget):
             (objSite.strId, objSite.strName, self._about(objWork, objSite), objSite.blnOn, objWork.address(objSite))
             for objSite in self.objOptions.lstSites
         ]
-        if (varNow := (lstRows, strBusy, self._strPage)) == self._varDrawn:
+        lstNew = [objSite.strId for objSite in self.objOptions.lstSites if objSite.blnSetup]
+        if (varNow := (lstRows, lstNew, strBusy, self._strPage)) == self._varDrawn:
             return
         self._varDrawn = varNow
         self.pnlSites.empty()
@@ -154,6 +155,8 @@ class OtherSites(QWidget):
         strState, strWhy = objWork.state(objSite)
         if strWhy:
             return shown(strWhy), "warn"
+        if objSite.blnSetup and strState == "Running":
+            return shown("Open it to finish the setup. Until then only this computer can."), "warn"
         objProgram = backends.php(objSite.strPhp)
         lstParts = [shown(strState), objWork.address(objSite).partition("://")[2]]
         if objProgram is not None:
@@ -169,7 +172,8 @@ class OtherSites(QWidget):
         layMain.setContentsMargins(0, 0, 0, 0)
         layMain.setSpacing(8)
         if objWork.state(objSite)[0] == "Running":
-            btnOpen = button("Open", lambda: go(objWork.address(objSite)))
+            strRole = "primary" if objSite.blnSetup else ""
+            btnOpen = button("Open", lambda: go(objWork.address(objSite)), strRole)
             btnOpen.setAccessibleName(shown(f"Open {objSite.strName}"))
             layMain.addWidget(btnOpen)
         btnMore = button("More")
@@ -179,6 +183,9 @@ class OtherSites(QWidget):
         mnuMore.addAction(shown("Open folder"), lambda: show_place(objSite.strFolder))
         if objSite.strDatabase:
             mnuMore.addAction(shown("Database"), lambda: websitecheck.show_database(self.frmWindow, objWork, objSite))
+        mnuMore.addAction(
+            shown("Backups"), lambda: websitecopies.show(self.frmWindow, objWork, objSite, self._start_job)
+        ).setEnabled(not objSite.blnSetup)
         pthErrors = errors_file(objWork.objHouse.own(objSite.strId))
         if pthErrors.is_file() and pthErrors.stat().st_size:
             mnuMore.addAction(shown("Errors"), lambda: show_place(pthErrors))
@@ -229,15 +236,22 @@ class OtherSites(QWidget):
         if ask_install(self.frmWindow, objWork.needed(objSite)):
             self._work(lambda objTask, blnReplace: objWork.save(objSite, objTask, blnReplace=blnReplace))
 
-    def _work(self, fncWork, *, blnReplace: bool = False) -> None:
+    def _start_job(self, fncWork, strSaid: str) -> None:
+        """Does something with the backups of a website, unless another job is on its way."""
+        if self._objTask is None:
+            self._work(lambda objTask, _blnReplace: fncWork(objTask), strSaid=strSaid)
+
+    def _work(self, fncWork, *, blnReplace: bool = False, strSaid: str = "") -> None:
         """Does something slow, and asks when a name leads somewhere else."""
         objTask = self._objTask = Task("Getting the website ready")
         lstTaken: list[str] = []
+        lstDone: list[bool] = []
 
         def work() -> None:
             """The slow part."""
             try:
                 fncWork(objTask, blnReplace)
+                lstDone.append(True)
             except NameTaken as excError:
                 lstTaken.append(str(excError))
             except Cancelled:
@@ -247,6 +261,8 @@ class OtherSites(QWidget):
             """Shows how it went."""
             self._objTask, self._strPage = None, ""
             self.refresh()
+            if lstDone and strSaid:
+                self.frmWindow.say(strSaid, "good")
             if lstTaken and Ask.sure(
                 self.frmWindow,
                 "Lead the name here?",

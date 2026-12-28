@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QDialog
 from ..core.hosting import backends
 from ..core.language import shown
 from ..core.settings import WebsiteSettings
-from ..core.websites import kinds
+from ..core.websites import kinds, wordpress
 from ..core.websites.database import clean_name
 from .forms import Form
 from .widgets import Ask, Pane, Panes, Tabs
@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from .window import Window
 
 TABS = ("Website", "Details")
+_COPIES = (("0", "Never"), ("1", "Every day"), ("7", "Every week"))
 
 
 def php_choices() -> tuple[tuple[str, str], ...]:
@@ -41,6 +42,8 @@ class WebsiteForm(Ask):
         self.setMinimumWidth(580)
         self.frmWindow, self.objWork, self.blnNew = frmWindow, objWork, blnNew
         self.objBefore, self.objDraft = objSite, copy.deepcopy(objSite)
+        # Says if the chosen folder has nothing in it.
+        self._blnEmpty = False
         self.wgtTabs = Tabs(TABS)
         self.layFields.addWidget(self.wgtTabs)
         self.layFields.addSpacing(6)
@@ -55,6 +58,10 @@ class WebsiteForm(Ask):
             "Folder", "Visitors can open what is in it.", self.objDraft.strFolder, self._folder, "Choose"
         )
         self.wgtFolderLine = self.txtFolder.parentWidget().parentWidget()
+        self.chkPress = frmRows.switch(
+            "Set up WordPress", "The app downloads it and connects its database.", self, "blnWordPress", self._press
+        )
+        self.wgtPressLine = self.chkPress.parentWidget()
         self.txtName = frmRows.text("Name", "", self.objDraft, "strName", "My website", intLimit=60)
         self.txtName.textChanged.connect(lambda strText: self._typed("strName", strText))
         self.cboPhp = frmRows.choice("PHP", "", self.objDraft, "strPhp", php_choices())
@@ -78,6 +85,7 @@ class WebsiteForm(Ask):
             "blnFirstPage",
         )
         frmRows.number("Largest upload", "", self.objDraft, "intUploadMb", "MB")
+        frmRows.choice("Automatic backups", "", self, "strCopies", _COPIES)
         lstPhp = [
             frmRows.number("Memory for a page", "", self.objDraft, "intMemoryMb", "MB"),
             frmRows.number("Time for a page", "", self.objDraft, "intSeconds", "seconds"),
@@ -109,6 +117,39 @@ class WebsiteForm(Ask):
         )
         self.objDraft.strDatabase = clean_name(strName) if blnOn else ""
 
+    @property
+    def blnWordPress(self) -> bool:
+        """Says if a new WordPress goes into the folder."""
+        return self.objDraft.blnSetup
+
+    @blnWordPress.setter
+    def blnWordPress(self, blnOn: bool) -> None:
+        """Keeps the wish."""
+        self.objDraft.blnSetup = blnOn
+
+    def _press(self, blnOn: bool) -> None:
+        """Chooses everything WordPress needs, or takes it back."""
+        objKind = kinds.WORDPRESS if blnOn else kinds.look(Path(self.objDraft.strFolder))
+        self._choose_for(objKind)
+        self._show()
+
+    def _choose_for(self, objKind: kinds.Kind) -> None:
+        """Chooses what a website of this kind needs."""
+        self.cboPhp.setCurrentIndex(max(0, self.cboPhp.findData(kinds.best_php(self.objWork.objKit, objKind))))
+        self.objDraft.strPhp = str(self.cboPhp.currentData())
+        self.chkData.setChecked(objKind.blnDatabase)
+        self.chkFirst.setChecked(objKind.blnFirstPage)
+
+    @property
+    def strCopies(self) -> str:
+        """How often backups are made, as the list has it."""
+        return str(self.objDraft.intCopyDays)
+
+    @strCopies.setter
+    def strCopies(self, strDays: str) -> None:
+        """Keeps what was chosen."""
+        self.objDraft.intCopyDays = int(strDays)
+
     def _folder(self, strFolder: str) -> None:
         """Takes a folder, and chooses what a website of its kind needs."""
         objKind = kinds.look(Path(strFolder))
@@ -118,10 +159,10 @@ class WebsiteForm(Ask):
             self.txtName.setText(Path(strFolder).name[:60])
             self.objDraft.strName = self.txtName.text()
         if self.blnNew:
-            self.cboPhp.setCurrentIndex(max(0, self.cboPhp.findData(kinds.best_php(self.objWork.objKit, objKind))))
-            self.chkData.setChecked(objKind.blnDatabase)
-            self.chkFirst.setChecked(objKind.blnFirstPage)
-        self.wgtFolderLine.lblHelp.setText(shown(objKind.strWords))
+            self._blnEmpty = wordpress.fits(Path(strFolder))
+            self.chkPress.setChecked(False)
+            self._choose_for(objKind)
+        self.wgtFolderLine.lblHelp.setText(shown("It is empty." if self._blnEmpty else objKind.strWords))
         self._show()
 
     def _typed(self, strField: str, strText: str) -> None:
@@ -136,6 +177,7 @@ class WebsiteForm(Ask):
         objProgram = backends.php(self.objDraft.strPhp)
         for wgtLine in (*self.lstPhpLines, self.wgtDataLine):
             wgtLine.setVisible(objProgram is not None)
+        self.wgtPressLine.setVisible(self.blnNew and self._blnEmpty)
         self._explain(self.wgtPhpLine, self._about_php(objProgram))
         strData = "" if not self.objDraft.strDatabase else "Its name and password are under More, Database."
         self._explain(self.wgtDataLine, strData)

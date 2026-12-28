@@ -32,6 +32,8 @@ class WebsiteSettings:
     blnPhpInUploads: bool = False
     # The name of its database, and of the user who may use it. Empty means it has none.
     strDatabase: str = ""
+    # A new WordPress that nobody has set up yet. Until then only this computer can open it.
+    blnSetup: bool = False
     # Days between two backups. 0 means never.
     intCopyDays: int = 1
 

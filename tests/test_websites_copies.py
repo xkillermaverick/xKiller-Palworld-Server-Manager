@@ -137,7 +137,7 @@ def test_nothing_new_makes_no_backup(objSite: WebsiteSettings, tmp_path: Path) -
         """Says if there is one more."""
         for objCopy in copies.all_in(pthKept):
             # Two in the same second would have the same name.
-            objCopy.pthFile.rename(pthKept / "20250101-120000.zip")
+            objCopy.pthFile.replace(pthKept / "20250101-120000.zip")
         return copies.make(objSite, objData, pthKept, Task("Saving"), blnEvenSame=blnEvenSame) is not None
 
     assert again()

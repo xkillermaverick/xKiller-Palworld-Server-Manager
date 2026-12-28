@@ -6,7 +6,7 @@ December 28, 2026. The open jobs are in [todo.md](todo.md); this is the order fo
 
 Releases so far: 3.2.0 (agreement, product keys, timetable, dynamic DNS), 3.3.0 (the new look), 3.4.0 (save editor) and **3.5.0** (save editor and timetable in the control panel, seven-day graphs, what happens when the website is away). 3.3.0 and 3.5.0 have no file for Macs with an M chip, because GitHub had none of those computers free. Those people install 3.4.0, which updates itself.
 
-**3.6.0 is the websites of the user**: PHP, MariaDB, standard files, the security check and the repair of permissions (`core/websites`, `core/hosting`, `ui/websites.py`). Still missing there: a backup of a website with its database, setting up a new WordPress, websites in the control panel, and texts for an own nginx, Apache or IIS in front.
+**3.6.0 is the websites of the user**: PHP, MariaDB, standard files, the security check and the repair of permissions (`core/websites`, `core/hosting`, `ui/websites.py`). Each one has backups with its database, and an empty folder can get a new WordPress. Still missing there: websites in the control panel, and texts for an own nginx, Apache or IIS in front.
 
 Next, in this order:
 

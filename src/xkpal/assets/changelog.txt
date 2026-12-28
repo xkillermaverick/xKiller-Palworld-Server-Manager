@@ -3,6 +3,8 @@ Version 3.6.0
 New
 - Other websites, under Remote control: run your own websites on this computer, next to the one of the server. Plain pages, web apps, PHP and WordPress. The app looks into the folder and chooses what fits.
 - PHP and MariaDB are fetched only when a website needs them, and the app asks first. Each website can have its own version of PHP and its own database.
+- Set up WordPress in an empty folder: the app downloads it and connects its database. Until you have finished its setup, only this computer can open it.
+- Backups of each website, files and database together, every day by default. Going back to one makes a backup of what is there first.
 - Check security: finds back doors, old versions, forgotten installers and files with passwords, and shows who can change the files. Repair sets the permissions right, and Undo puts them back.
 - Visitors cannot open passwords, databases, backups or hidden files of a website, and PHP does not run in upload folders.
 - robots.txt, sitemap.xml, llms.txt, security.txt and a page for wrong addresses, each made with one button.
