@@ -19,6 +19,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from importlib import metadata
 from pathlib import Path
+from typing import Any
 
 from . import bundle
 from .download import DownloadError, fetch_json
@@ -156,13 +157,13 @@ def installed() -> list[Piece]:
     return sorted(dicFound.values(), key=lambda objPiece: objPiece.strName.lower())
 
 
-def _ask_pip(*strArguments: str) -> dict[str, str]:
+def _planned(*strArguments: str) -> list[dict[str, Any]]:
     """Asks Python's own installer what it would install, without installing it."""
     pthAdded = bundle.parts_folder() if is_finished() else None
     lstCommand = [sys.executable, "-m", "pip", "--disable-pip-version-check", "install", "--dry-run", "--quiet"]
     try:
         objAnswer = subprocess.run(
-            [*lstCommand, "--report", "-", *strArguments, *_asked_for()],
+            [*lstCommand, "--report", "-", *strArguments],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             env={**os.environ, "PYTHONPATH": str(pthAdded)} if pthAdded else None,
@@ -175,9 +176,27 @@ def _ask_pip(*strArguments: str) -> dict[str, str]:
     if objAnswer.returncode:
         raise DownloadError("The newest packages could not be looked up.")
     try:
-        lstPlanned = json.loads(objAnswer.stdout)["install"]
-        return {_plain(dicItem["metadata"]["name"]): str(dicItem["metadata"]["version"]) for dicItem in lstPlanned}
+        return list(json.loads(objAnswer.stdout)["install"])
     except (ValueError, KeyError, TypeError) as excError:
+        raise DownloadError("The list of newest packages could not be read.") from excError
+
+
+def _ask_pip(*strArguments: str) -> dict[str, str]:
+    """The newest versions of everything the app asks for, by their plain names."""
+    try:
+        lstMeta = [dicItem["metadata"] for dicItem in _planned(*strArguments, *_asked_for())]
+        return {_plain(dicMeta["name"]): str(dicMeta["version"]) for dicMeta in lstMeta}
+    except (KeyError, TypeError) as excError:
+        raise DownloadError("The list of newest packages could not be read.") from excError
+
+
+def file_of(strPackage: str, strVersion: str) -> tuple[str, str]:
+    """Where the file of a package for this computer is, and its SHA-256."""
+    lstFound = _planned("--no-deps", "--ignore-installed", "--only-binary=:all:", f"{strPackage}=={strVersion}")
+    try:
+        dicFrom = lstFound[0]["download_info"]
+        return str(dicFrom["url"]), str(dicFrom["archive_info"]["hashes"]["sha256"])
+    except (IndexError, KeyError, TypeError) as excError:
         raise DownloadError("The list of newest packages could not be read.") from excError
 
 

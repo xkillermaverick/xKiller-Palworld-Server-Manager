@@ -35,6 +35,7 @@ from .bridge import Bridge
 from .languages import speak
 from .license import Reminding
 from .look.desk import Desk
+from .look.player import Player
 from .notice import Notice
 from .pointer import Watcher
 from .scenery import Stage
@@ -99,6 +100,7 @@ class Window(QMainWindow):
         self.objStage = Stage(self)
         self.objStage.sigTrouble.connect(self.say)
         self.objDesk = Desk(self)
+        self.objPlayer = Player(self)
         # The page that was open last behind each entry at the side.
         self._dicLast: dict[str, str] = {}
 
@@ -141,6 +143,7 @@ class Window(QMainWindow):
         layAcross.addLayout(layMain, 1)
         self.setCentralWidget(wgtHolder)
         self.wgtSide.tblNav.sigChosen.connect(self._chosen)
+        self.objPlayer.begin()
         self.objStage.wear(theme.objSkin, theme.objCurrent.accent)
         self._show_frame()
 

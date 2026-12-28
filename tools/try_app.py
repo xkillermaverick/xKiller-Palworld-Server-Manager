@@ -16,8 +16,10 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(sys.base_prefix).parent
-sys.path.insert(0, str(HERE / "app" / "src"))
+sys.path[:0] = [str(HERE / "app" / "src"), str(Path(__file__).parent)]
 sys.stdout.reconfigure(line_buffering=True)
+
+import real_player  # noqa: E402
 
 from xkpal import start  # noqa: E402
 from xkpal.core import bundle, paths  # noqa: E402
@@ -90,6 +92,7 @@ def main() -> None:
             expect("keeps what it has" in str(excError), "a version that cannot run is refused")
         else:
             expect(False, "a version that cannot run is refused")
+        expect(not (strWrong := real_player.plays(pthWork / "tools")), strWrong or "the video player is fetched and plays")
 
 
 if __name__ == "__main__":

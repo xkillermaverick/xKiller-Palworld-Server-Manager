@@ -29,6 +29,8 @@ These bring smaller packages along, all under MIT, BSD, Apache-2.0 or PSF licens
 
 The Python in the downloads for Linux and Mac was built by [python-build-standalone](https://github.com/astral-sh/python-build-standalone) (MPL-2.0). The AppImage starts with the [AppImage runtime](https://github.com/AppImage/type2-runtime) (MIT, with parts of squashfuse, libfuse, zstd and musl). The portable version for Linux and the AppImage also bring small libraries from [Ubuntu](https://packages.ubuntu.com), unchanged, for systems without them: XCB, xkbcommon, Brotli, Zstandard and Kerberos, and on ARM libSM, libICE and libuuid. Their licenses are in the folder `licenses`. The Windows installer is made with [Inno Setup](https://jrsoftware.org/isinfo.php) by Jordan Russell and Martijn Laan, under [its own free license](https://jrsoftware.org/files/is/license.txt).
 
+The player for video backgrounds is fetched from [pypi.org](https://pypi.org/project/PySide6-Addons/) when you first choose a video. It is Qt Multimedia (LGPL-3.0) with [FFmpeg](https://ffmpeg.org/legal.html) (LGPL-2.1 or later), both unchanged and in separate files.
+
 Qt is used unchanged and stays in separate files, so you can replace it with your own build. Its source is at [download.qt.io](https://download.qt.io/official_releases/QtForPython/).
 
 ## Fetched only when you ask

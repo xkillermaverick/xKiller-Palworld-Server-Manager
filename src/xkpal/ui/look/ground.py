@@ -10,19 +10,19 @@ from PySide6.QtWidgets import QFileDialog, QVBoxLayout, QWidget
 
 from ...core import skin
 from ...core.language import shown
+from ...core.skin import FILMS
 from .. import theme
 from ..widgets import Line, button, clear
 from .controls import LookForm
 from .desk import Desk
 from .pictures import Gallery, paint_scene
 
-_FILMS = (".mp4", ".webm")
-_KINDS = "*.png *.jpg *.jpeg *.webp *.gif *.avif *.mp4 *.m4v *.webm"
+_KINDS = "*.png *.jpg *.jpeg *.webp *.gif *.avif *.mp4 *.webm"
 
 
 def paint_file(pntCanvas: QPainter, recBox: QRectF, pthFile: Path | None) -> None:
     """The middle of a picture as large as fits, or a sign for a video and for nothing at all."""
-    blnFilm = pthFile is not None and pthFile.suffix.lower() in _FILMS
+    blnFilm = pthFile is not None and pthFile.suffix.lower() in FILMS
     pixFile = QPixmap(str(pthFile)) if pthFile is not None and not blnFilm else QPixmap()
     if pixFile.isNull():
         pntCanvas.fillRect(recBox, theme.color("raised"))
@@ -46,7 +46,10 @@ class Ground(LookForm):
         self.layScenes = QVBoxLayout(wgtHolder)
         self.layScenes.setContentsMargins(0, 0, 0, 0)
         self.add(Line("Landscape", "", wgtHolder, blnStacked=True))
-        self.add_row(button("Choose picture or video", self._ask), 1)
+        self.btnChoose = button("Choose picture or video", self._ask)
+        self.add_row(self.btnChoose, 1)
+        objDesk.frmWindow.objPlayer.sigWorking.connect(self._working)
+        self._working(objDesk.frmWindow.objPlayer.blnWorking)
         self._tupSeen: tuple[object, ...] = ()
         self.follows(self._show_scenes)
         self.segments("background.place")
@@ -77,7 +80,7 @@ class Ground(LookForm):
                 lstScenes.insert(0, (skin.FROM_THEME, objFile.strName, paint))
             pthOwn = Path(strOwn) if strOwn else None
             if pthOwn is not None:
-                strWords = "Your video" if pthOwn.suffix.lower() in _FILMS else "Your picture"
+                strWords = "Your video" if pthOwn.suffix.lower() in FILMS else "Your picture"
                 lstScenes.append((skin.OWN, strWords, lambda pntOne, recBox, _strKey: paint_file(pntOne, recBox, pthOwn)))
             self.wgtScenes = Gallery("Landscape", lstScenes, "", self._scene)
             self.layScenes.addWidget(self.wgtScenes)
@@ -86,14 +89,27 @@ class Ground(LookForm):
     def _scene(self, strScene: str) -> None:
         """Uses another landscape, or the picture that was chosen before."""
         self.objDesk.change("scene", strLandscape=strScene)
+        strOwn = self.objDesk.options.strPicture
+        if strScene == skin.OWN and Path(strOwn).suffix.lower() in FILMS and self.objDesk.frmWindow.objStage.trouble:
+            self.objDesk.frmWindow.objPlayer.offer(self.objDesk.frmWindow.objStage.again)
 
     def _ask(self) -> None:
         """Lets the user choose a file of their own."""
         strPath, _strKind = QFileDialog.getOpenFileName(
             self.objDesk.frmWindow, shown("Choose picture or video"), "", f"{shown('Pictures and videos')} ({_KINDS})"
         )
-        if strPath:
-            self.objDesk.take_picture(Path(strPath))
+        if not strPath:
+            return
+        pthFile = Path(strPath)
+        if pthFile.suffix.lower() in FILMS:
+            self.objDesk.frmWindow.objPlayer.offer(lambda: self.objDesk.take_picture(pthFile))
+        else:
+            self.objDesk.take_picture(pthFile)
+
+    def _working(self, blnNow: bool) -> None:
+        """While the player is on its way, the button says so."""
+        self.btnChoose.setEnabled(not blnNow)
+        self.btnChoose.setText(shown("Getting the video player" if blnNow else "Choose picture or video"))
 
 
 class Through(LookForm):

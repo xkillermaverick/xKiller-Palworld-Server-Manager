@@ -37,7 +37,7 @@ SCENES = {
 }
 PICTURES = (".png", ".jpg", ".jpeg", ".webp")
 MOVING = (".gif", ".webp")
-FILMS = (".mp4", ".webm", ".mov")
+FILMS = (".mp4", ".webm")
 
 
 @dataclass(frozen=True, slots=True)

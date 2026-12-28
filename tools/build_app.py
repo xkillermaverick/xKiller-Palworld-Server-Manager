@@ -70,7 +70,7 @@ QT_WORDS = {
     f"qtbase_{strCode}" for strCode in ("de", "es", "fr", "it", "ja", "ko", "pl", "pt_BR", "ru", "tr", "zh_CN", "zh_TW")
 }
 UNUSED_QT_PARTS = (
-    "Quick", "Qml", "Labs", "Designer", "Help", "Lottie", "Sql", "Test", "UiTools", "WaylandCompositor", "Concurrent",
+    "Quick", "Qml", "Labs", "Designer", "Help", "Lottie", "Sql", "Test", "UiTools", "WaylandCompositor", *(() if MAC else ("Concurrent",)),
     "PrintSupport", "EglFS", "EglFs", "Xml", "OpenGLWidgets", "SvgWidgets",
 )  # fmt: skip
 UNUSED_QT = (

@@ -101,6 +101,14 @@ class Stage(QObject):
         self._weigh()
         self.sigFrame.emit()
 
+    def again(self) -> None:
+        """Opens the user's file once more, now that there is a player for it."""
+        if self._objMedia is not None:
+            self._objMedia.end()
+            self._objMedia.deleteLater()
+        self._objMedia, self._pthMedia = None, None
+        self.wear(self._objSkin, self._strAccent)
+
     def set_state(self, strMood: str, intPlayers: int) -> None:
         """Takes over what the server is doing."""
         if (strMood, intPlayers) != (self._strMood, self._intPlayers):
