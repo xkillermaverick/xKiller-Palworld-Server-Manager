@@ -27,7 +27,10 @@ export const NAMES = {
 };
 const GAP = /\{([a-z][a-z0-9_]*)\}/g;
 const JOINTS = /(\n+|(?<=[.:?])\s+| {2,}| · | → )/;
+const BEHIND = /^\{([a-z][a-z0-9_]*)\} ?([^\sa-z{][^{]*[.。])$/;
 const LONGEST = 900;
+// How many sentences are tried as one text, counted with what stands between them.
+const TOGETHER = 11;
 // Some languages write these two signs in another way. The file of the language says how.
 const ENDS = { ".": "@stop", ":": "@colon" };
 // What may stand in a gap with this name. Everything else may be any text.
@@ -77,11 +80,21 @@ export async function learn() {
   }
 }
 
+/** A text without the spaces around it. */
+const bare = (strText) => strText.replace(/^ +| +$/g, "");
+
 /** Sorts the texts: plain ones by themselves, and those with gaps by a word that occurs in them. */
 function use(dicRead) {
-  dicTexts = dicRead;
-  dicPatterns = {};
+  // The code may add a sentence to another one, with the space between them. It is also found without that space.
+  const dicBare = Object.fromEntries(Object.entries(dicRead).map(([strEnglish, strShown]) => [bare(strEnglish), bare(strShown)]));
+  // The same goes for a sentence behind a gap that holds another whole sentence.
   for (const [strEnglish, strShown] of Object.entries(dicRead)) {
+    const [mchBehind, mchNew] = [strEnglish.match(BEHIND), strShown.match(BEHIND)];
+    if (mchBehind && mchNew && mchBehind[1] === mchNew[1]) dicBare[mchBehind[2]] ??= mchNew[2];
+  }
+  dicTexts = { ...dicBare, ...dicRead };
+  dicPatterns = {};
+  for (const [strEnglish, strShown] of Object.entries(dicTexts)) {
     if (!strEnglish.match(GAP)) continue;
     const lstWords = strEnglish.replace(GAP, "\0").match(/(?<![\0A-Za-z'])[A-Za-z']+(?![\0A-Za-z'])/g) || [];
     const strWord = lstWords.reduce((strBest, strOne) => (strOne.length > strBest.length ? strOne : strBest), "");
@@ -139,9 +152,10 @@ function find(strText) {
   // "Start {name}" would also fit two lines that begin with this word, so a title counts for one piece only.
   const strWhole = one(strText, lstParts.length > 1);
   if (strWhole !== null) return strWhole;
-  let blnFound = false;
+  const setDone = joinKnown(lstParts);
+  let blnFound = setDone.size > 0;
   for (let intAt = 0; intAt < lstParts.length; intAt += 2) {
-    const strNew = lstParts[intAt] && (one(lstParts[intAt]) ?? listed(lstParts[intAt]));
+    const strNew = lstParts[intAt] && !setDone.has(intAt) && (one(lstParts[intAt]) ?? listed(lstParts[intAt]));
     if (!strNew) continue;
     lstParts[intAt] = strNew;
     blnFound = true;
@@ -157,6 +171,22 @@ function find(strText) {
     lstParts[intAt + 1] = dicTexts["@space"] ?? " ";
   }
   return lstParts.join("");
+}
+
+/** Puts sentences that stand in the file together back into one part, already translated. Says which parts those are. */
+function joinKnown(lstParts) {
+  const setDone = new Set();
+  for (let intAt = 0; intAt < lstParts.length; intAt += 2) {
+    for (let intEnd = Math.min(lstParts.length, intAt + TOGETHER); intEnd > intAt + 2; intEnd -= 2) {
+      const strNew = one(lstParts.slice(intAt, intEnd).join(""), true);
+      if (strNew === null) continue;
+      lstParts.splice(intAt, intEnd - intAt, strNew);
+      setDone.add(intAt);
+      if (lstParts[intAt + 1] === " ") lstParts[intAt + 1] = dicTexts["@space"] ?? " ";
+      break;
+    }
+  }
+  return setDone;
 }
 
 /** Several things with commas between them, when at least one of them is known. */

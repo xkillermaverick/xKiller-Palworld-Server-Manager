@@ -64,7 +64,7 @@ ALSO = {
     "console": "log command rcon event events history record who did what csv export",
 }
 # Tabs that people look for by other words than those on them.
-PARTS = {
+INSIDE = {
     "remote:Address": "domain name own website internet https certificate let's encrypt web server caddy nginx apache cloudflare "
     "tunnel dns port forward 80 443",
     "about:Commercial license": "product key activate activation business customers rent hosting shop",
@@ -102,7 +102,7 @@ def find(
     for objPage in lstPages:
         if fits(f"{objPage.strTitle}\n{ALSO.get(objPage.strId, '')}"):
             add(objPage.strId, objPage.strTitle, objPage, "Page")
-    for strTarget, strWords in PARTS.items():
+    for strTarget, strWords in INSIDE.items():
         strPage, _, strTab = strTarget.partition(":")
         if strPage in dicEntries and fits(f"{strTab}\n{strWords}"):
             add(strTarget, strTab, dicEntries[strPage], dicEntries[strPage].strTitle)

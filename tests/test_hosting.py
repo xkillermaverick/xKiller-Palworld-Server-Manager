@@ -201,6 +201,27 @@ def test_a_version_that_does_not_work_goes_back(shop, tmp_path: Path, monkeypatc
     assert not objDoor.address
 
 
+def test_a_name_that_nobody_finds(shop, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Cloudflare gives out names that never work. The app asks for others, and tells the last one anyway."""
+    lstAsked: list[str] = []
+    monkeypatch.setattr("xkpal.core.hosting.door._KNOWN", 0.2)
+    monkeypatch.setattr(tunnel, "known", lambda strName: bool(lstAsked.append(strName)))
+    objKit = Kit(tmp_path / "web")
+    objKit.install(CLOUDFLARED, task())
+    objDoor = Door(objKit, lambda: None)
+    try:
+        objDoor.start(QUICK, "", 1234)
+        while not objDoor.address:
+            assert objDoor._intOthers <= 2
+            objDoor.tick()
+            time.sleep(0.1)
+            assert len(lstAsked) < 200
+        assert objDoor._intOthers == 2
+        assert objDoor.address == "https://four-nice-words-here.trycloudflare.com"
+    finally:
+        objDoor.stop()
+
+
 def test_visitors_through_the_address(shop, bench: Bench, tmp_path: Path) -> None:
     """They come from anywhere, although the port is only for this computer, and count under their own address."""
     objOpened = Open(bench, tmp_path)
@@ -300,7 +321,7 @@ def test_the_real_programs(tmp_path: Path) -> None:
         assert objKit.install(objProgram, task()) == objKit.version(objProgram)
     objSite = HTTPServer(("127.0.0.1", 0), _Hello)
     threading.Thread(target=objSite.serve_forever, daemon=True).start()
-    objDoor, strSaid, dblEnd = Door(objKit, lambda: None), "", time.monotonic() + 150
+    objDoor, strSaid, dblEnd = Door(objKit, lambda: None), "", time.monotonic() + 200
     try:
         objDoor.start(QUICK, "", objSite.server_port)
         while time.monotonic() < dblEnd and "hello" not in strSaid:

@@ -16,7 +16,7 @@ THANKS = (HERE / "THIRD-PARTY.md").read_text(encoding="utf-8")
 
 def test_the_page_and_the_file_name_the_same_people() -> None:
     objAbout = pytest.importorskip("xkpal.ui.pages.about")
-    for *_, strAddress in (*objAbout.TOOLS, *objAbout.PARTS, *(tupOne[:3] for tupOne in objAbout.PROJECTS)):
+    for *_, strAddress in (*objAbout.TOOLS, *objAbout.PACKAGES, *(tupOne[:3] for tupOne in objAbout.PROJECTS)):
         assert strAddress.removeprefix("https://www.").removeprefix("https://") in THANKS or "python" in strAddress
 
 

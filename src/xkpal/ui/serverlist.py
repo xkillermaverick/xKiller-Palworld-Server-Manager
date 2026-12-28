@@ -79,6 +79,10 @@ def words_of(objServer: Server) -> tuple[str, str]:
     return f"{dicState.get('words', 'Closed')}.", "soft"
 
 
+# What a server is called while nobody has given it a name, from core/parts/servers.py.
+UNNAMED = ("First server", "Linked server")
+
+
 class View(QWidget):
     """A small picture of the server's landscape. Its sky says how the server is doing, and so do the words beside it."""
 
@@ -179,8 +183,10 @@ class ServerLine(QWidget):
     def show_server(self, objServer: Server, objTurn: Turn | None) -> None:
         """Shows the server as it is now, or how far it is in the round that is going on."""
         dicState = objServer.dicState
-        self.lblName.setText(objServer.strTitle)
-        self.lblWhere.setText(objServer.strWhere)
+        # A name somebody gave stays as it is.
+        blnNamed = objServer.strTitle not in UNNAMED
+        self.lblName.setText(objServer.strTitle if blnNamed else shown(objServer.strTitle))
+        self.lblWhere.setText(shown(objServer.strWhere))
         self.wgtView.show_mood(sky_of(objServer))
         if objTurn is not None:
             strNote = f"{objTurn.strNote.rstrip('.')}." if objTurn.strNote else ""

@@ -4,25 +4,17 @@
 
 December 28, 2026. The open jobs are in [todo.md](todo.md); this is the order for the next days.
 
-**3.1.0 is released.** Made from commit `300012c`. All checks and the build passed (runs 52249158236 and 52249159052), and the files on the page are the ones of that build.
+**3.2.0 is released**: agreement and privacy, product keys, timetable, events, dynamic DNS, backups beside Palworld's own. It has no files for Macs with an M chip, because GitHub had none free. Those people install 3.1.0, which updates itself.
 
-**3.2.0, the new look, is half built and is on `main`.** It opens and works, but it is not ready to be released: until it is, commits here carry `[skip ci]`.
-
-Done: the engine for looks (`core/skin.py`, `core/colors.py`, `core/arrangement.py`, `core/themefile.py`), one file for the whole look (`core/lookfile.py`) and the check for files from outside (`core/airlock/`); in the window the new sidebar, the bar at the top, the layered landscapes (`ui/scenery/`), the dashboard with cards that can be moved, hidden and added, and the counting of busy hours (`core/busyhours.py`).
-
-Done as well, with tests: the commercial license (`core/commercial.py`, `core/productkey.py`, `ui/license.py`), the reminders (`core/reminder.py`), false alarms and blocking (`core/usage.py`, `ui/pages/blocked.py`). [product-keys.md](product-keys.md) says how keys are made. The website's side is described below.
+**3.3.0 is the new look**: one landscape behind the whole window, glass cards, the Appearance page, the same look on the control panel, video backgrounds, and every text in all 16 languages.
 
 Next, in this order:
 
-0. Settings from an old file and the link with AMP (section 2 of the list). AMP writes `PalWorldSettings.ini` again at every start, so changes have to go to AMP as well.
-1. Appearance page (`ui/look/form.py`, `ui/pages/appearance.py`). It has the old choices only. Missing: tabs for colors, shapes, background and pages; own pictures and videos through `lookfile.take_background`; the sliders that fill `dicLook`; Save look, Open look, Undo and Reset; the window that shows what is in a file before it is used.
-2. Players page: busy hours by weekday and hour with a quiet hour for restarts, from `objHours` of the player history; details of the chosen player; less empty room.
-3. The frame around "Dashboard" at the start should only show for people who use the keyboard. A switch "Redraw added pictures" on the Protection page.
-4. The control panel and the website: the same looks, order and backgrounds, and a layout of its own for phones, tablets and wide screens.
-5. Videos: keep QtMultimedia in the finished app (`tools/build_app.py`, `tools/pack_linux.py`) and name FFmpeg in the list of licenses.
-6. Every page in light and dark, small windows, fingers, German, Japanese and Russian. Then the translations (57 texts are missing), new pictures for the README, the changelog, the whole test suite, Check and Build, and version 3.2.0.
-
-**3.3.0 comes right after it:** accounts on a real database, ranks and better names for the roles (section 8), the website as a PHP package for rented web space (section 8), and the app on rented servers, in containers and in the panels of hosting companies (section 10).
+1. The own save editor (`core/worlds/values.py` is written, the rest is not): players, Pals, items, guilds, bases.
+2. The small ideas under "Ideas from other tools" that need no account and no other program.
+3. Activation when xkillerclan.com does not answer, and the installer that leaves out what nobody uses.
+4. Websites of the user: PHP, database, file permissions, protection of the files.
+5. Accounts on a real database, ranks and better names for the roles (section 8), and the app on rented servers and in containers (section 10).
 
 **GitHub.** Every finding of the code scan is fixed or closed with a reason, and no warning is open. Still to do: more pages for the wiki, a public board with the plans, a page of its own through GitHub Pages, and the picture for shared links, which only the owner can upload (Settings, General, Social preview).
 

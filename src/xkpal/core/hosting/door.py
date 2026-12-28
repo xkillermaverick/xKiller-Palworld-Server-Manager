@@ -21,7 +21,8 @@ QUICK, TUNNEL, DIRECT = "quick", "tunnel", "direct"
 WAYS = ("", DIRECT, QUICK, TUNNEL)
 # How long to wait before the next try, longer each time. Cloudflare refuses who asks for too many addresses.
 _PAUSES = (5.0, 20.0, 60.0, 300.0)
-_KNOWN = 45.0  # Seconds until a new name is told, even when it cannot be found yet.
+_KNOWN = 45.0  # Seconds until a new name has to be found. Some that Cloudflare gives never are.
+_OTHERS = 2  # How many other names are asked for then. The last one is told even when it cannot be found yet.
 _PATIENCE = 60.0  # Seconds until something has to work.
 _PROVED = 600.0  # Seconds a new version has to work before the old one goes.
 
@@ -46,7 +47,7 @@ class Door:
         self.strProblem = ""
         self.blnOpen = False
         self._intPort = 0
-        self._intFailed = 0
+        self._intFailed = self._intOthers = 0
         self._dblStarted = self._dblAgain = self._dblOpened = self._dblReady = 0.0
         self._objHelper = Helper("door", self._heard)
         self._objRenewal = Renewal(self._new_certificate, self._say)
@@ -63,7 +64,7 @@ class Door:
         with self._lckWork:
             self.stop()
             self.strWay, self._intPort, self.objProgram = strWay, intPort, program_for(strWay, strServer)
-            self._intFailed = 0
+            self._intFailed = self._intOthers = 0
             self.strName = "" if strWay == QUICK else strName
             self.objKit.end_leftovers(self.objProgram)
             self._objRenewal.start()
@@ -175,9 +176,21 @@ class Door:
             blnKnown = tunnel.known(strName)
         finally:
             self._blnProving = False
-        dblWaited = time.monotonic() - self._dblReady
-        if strName == self.strName and self._dblReady and (blnKnown or dblWaited > (_KNOWN if blnKnown is False else 10)):
-            self._opened()
+        with self._lckWork:
+            if strName != self.strName or not self._dblReady or self.strWay != QUICK:
+                return
+            dblWaited = time.monotonic() - self._dblReady
+            if blnKnown or (blnKnown is None and dblWaited > 10):
+                self._opened()
+            elif blnKnown is False and dblWaited > _KNOWN:
+                if self._intOthers >= _OTHERS:
+                    self._opened()
+                    return
+                self._intOthers += 1
+                logApp.warning("Nobody can find %s, so Cloudflare is asked for another name", strName)
+                self._objHelper.stop()
+                self.strName = ""
+                self._begin()
 
     def _prove(self, strName: str) -> None:
         """Asks the website for its certificate, like a browser would."""

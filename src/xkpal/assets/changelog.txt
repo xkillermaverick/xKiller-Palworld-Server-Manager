@@ -14,6 +14,10 @@ Better
 - The frame around a button shows only when you use the keyboard.
 - Words on the pictures of your website are easier to read.
 
+Fixed
+- A free Cloudflare address that never starts working is replaced by another one. The app used to show it anyway.
+- Some sentences stayed in English in other languages, mostly names of choices and texts put together from several parts.
+
 Version 3.2.0
 
 Changed

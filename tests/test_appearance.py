@@ -115,6 +115,31 @@ def test_an_own_picture_goes_through_the_airlock(look, bench, tmp_path):
     assert objOptions.strLandscape == skin.OWN
 
 
+@pytest.mark.parametrize("blnRedraw", [True, False])
+def test_added_pictures_are_redrawn_only_when_wanted(look, bench, tmp_path, blnRedraw):
+    """The switch on the Protection page decides if a picture is painted again. It works either way."""
+    from xkpal.core.airlock import redraw
+
+    lstPainted = []
+    fncReal = redraw.redraw
+
+    def watched(pthFrom, pthTo):
+        """Paints as always, and writes down that it was asked."""
+        lstPainted.append(pthFrom.name)
+        return fncReal(pthFrom, pthTo)
+
+    with pytest.MonkeyPatch.context() as objPatch:
+        objPatch.setattr(redraw, "redraw", watched)
+        bench.objEngine.settings.objScanner.blnRedraw = blnRedraw
+        imgOwn = QImage(64, 40, QImage.Format.Format_RGB32)
+        imgOwn.fill(QColor("#204080"))
+        pthOwn = tmp_path / "lake.png"
+        imgOwn.save(str(pthOwn))
+        look.objDesk.take_picture(pthOwn)
+        spin(lambda: bench.objEngine.settings.objInterface.strLandscape == skin.OWN)
+    assert bool(lstPainted) is blnRedraw
+
+
 def test_a_whole_look_is_saved_and_opened_again(look, window, bench, tmp_path, monkeypatch):
     from xkpal.ui.look import sharing
 

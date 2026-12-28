@@ -61,7 +61,7 @@ _SILENT = {
 # Files whose texts are commands, names or programs.
 _SKIPPED = ("ui/theme.py", "ui/style.py", "core/standin")
 # Lists of words that are only searched, never shown.
-_HIDDEN = {"ALSO", "PARTS", "__all__"}
+_HIDDEN = {"ALSO", "INSIDE", "PACKAGES", "__all__"}
 # Words that the app puts together from pieces, so the code never holds them whole.
 _PIECED = (
     *("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
@@ -80,7 +80,7 @@ _PIECED = (
     # The colors, from core/colors.py.
     *("Blue", "Purple", "Pink", "Clan red", "Orange", "Yellow", "Green", "Ice"),
     # The names of the ready themes, from assets/themes.
-    *("Dusk", "Forest", "High contrast", "Midnight", "Paper"),
+    *("Blossom", "Dusk", "Ember", "Forest", "Frost", "High contrast", "Lagoon", "Midnight", "Paper"),
 )
 _WORDS = re.compile(r"[A-Za-z]{2,}")
 _ONE_WORD = re.compile(r"[A-Z][a-z]+(?:-[a-z]+)*[.:?]?")

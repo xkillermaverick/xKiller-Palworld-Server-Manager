@@ -282,20 +282,18 @@ Everywhere, for 3.3.0. Asked for on December 28, 2026.
 - [x] The logo in the window and on the taskbar: the saved one from the website, else the built-in one, and never an empty picture.
 - [x] New pictures for the README.
 
-### The new look, for 3.2.0
-
-Half built and on `main`. [pending.md](pending.md) has the order.
+### The new look, 3.3.0
 
 - [x] Sidebar, bar at the top, landscapes in layers that move with the mouse, smoother charts.
 - [x] Dashboard of cards: move, hide and add them.
 - [x] An engine for looks: colors, clear and frosted parts, shapes, order of the pages, and one file for all of it.
 - [x] A check for look files, pictures and videos from outside. Nothing in them can run.
-- [ ] Appearance page for all of that, with save, open, undo and reset, and a list of what is in a file before it is used.
-- [ ] Own pictures and videos as a moving background.
-- [ ] Busy hours: counted already, not shown yet. Best hour for a restart.
-- [ ] The same looks on the control panel and the website, each with a layout for phone, tablet and wide screen.
+- [x] Appearance page for all of that, with save, open, undo and reset, and a list of what is in a file before it is used.
+- [x] Own pictures and videos as a moving background.
+- [x] Busy hours on the Players page, with the best hour for a restart.
+- [x] The same looks on the control panel and the website, each with a layout for phone, tablet and wide screen.
 - [ ] Every page once in light and dark, small, with fingers, and in German, Japanese and Russian.
-- [ ] 57 texts in 16 languages, new pictures in the README, the whole test suite, release 3.2.0.
+- [x] Every text in 16 languages, and new pictures in the README.
 
 ### The clan's own site
 

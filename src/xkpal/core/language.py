@@ -59,6 +59,7 @@ NAMES = {
 # Where a language looks when it has no words of its own for something.
 _NEXT = {"es-419": "es", "es": "es-419"}
 _GAP = re.compile(r"\{([a-z][a-z0-9_]*)\}")
+_BEHIND = re.compile(r"\{(?P<gap>[a-z][a-z0-9_]*)\} ?(?P<rest>[^\sa-z{][^{]*[.。])")
 _WORD = re.compile(r"[A-Za-z']+")
 # What may stand in a gap with this name. Everything else may be any text.
 _FITS = {"duration": r"\d.*?", "count": r"\d(?:(?!, ).)*?", "when": r"[^.]*?"}
@@ -95,6 +96,8 @@ _FORMS = {
 # A sentence may be longer, but a pattern is not looked for in a whole page of text.
 _LONGEST = 900
 _REMEMBERED = 6000
+# How many sentences are tried as one text, counted with what stands between them.
+_TOGETHER = 11
 
 
 @dataclass(slots=True)
@@ -125,7 +128,14 @@ class Language:
         """Gets a list of texts ready to be used."""
         objLanguage = cls(strCode)
         dicPatterns: dict[str, list[Pattern]] = defaultdict(list)
+        # The code may add a sentence to another one, with the space between them. It is also found without that space.
+        dicBare = {strEnglish.strip(" "): strShown.strip(" ") for strEnglish, strShown in dicTexts.items()}
+        # The same goes for a sentence behind a gap that holds another whole sentence.
         for strEnglish, strShown in dicTexts.items():
+            mchBehind, mchNew = _BEHIND.fullmatch(strEnglish), _BEHIND.fullmatch(strShown)
+            if mchBehind and mchNew and mchBehind["gap"] == mchNew["gap"]:
+                dicBare.setdefault(mchBehind["rest"], mchNew["rest"])
+        for strEnglish, strShown in (dicBare | dicTexts).items():
             if _GAP.search(strEnglish):
                 objPattern, strWord = _pattern(strEnglish, strShown)
                 dicPatterns[strWord].append(objPattern)
@@ -156,11 +166,12 @@ class Language:
         # "Start {name}" would also fit two lines that begin with this word, so a title counts for one piece only.
         if (strWhole := self._one(strText, blnPieces=len(lstParts) > 1)) is not None:
             return strWhole
-        blnFound = False
+        setDone = self._join_known(lstParts)
+        blnFound = bool(setDone)
         # Every second part is what stood between two texts.
         for intAt in range(0, len(lstParts), 2):
             strPart = lstParts[intAt]
-            if strPart and (strNew := self._one(strPart) or self._listed(strPart)):
+            if strPart and intAt not in setDone and (strNew := self._one(strPart) or self._listed(strPart)):
                 lstParts[intAt], blnFound = strNew, True
                 if intAt + 1 < len(lstParts) and lstParts[intAt + 1] == " ":
                     lstParts[intAt + 1] = self.dicTexts.get("@space", " ")
@@ -174,6 +185,24 @@ class Language:
                 lstParts[intAt] = strPart[:-1] + strEnd
                 lstParts[intAt + 1] = self.dicTexts.get("@space", " ")
         return "".join(lstParts)
+
+    def _join_known(self, lstParts: list[str]) -> set[int]:
+        """Puts sentences that stand in the file together back into one part, already translated. Says which parts those are.
+
+        A title and its explanation are often shown as one text, and the explanation may have two sentences itself.
+        """
+        setDone: set[int] = set()
+        intAt = 0
+        while intAt < len(lstParts):
+            for intEnd in range(min(len(lstParts), intAt + _TOGETHER), intAt + 2, -2):
+                if (strNew := self._one("".join(lstParts[intAt:intEnd]), blnPieces=True)) is not None:
+                    lstParts[intAt:intEnd] = [strNew]
+                    setDone.add(intAt)
+                    if intAt + 1 < len(lstParts) and lstParts[intAt + 1] == " ":
+                        lstParts[intAt + 1] = self.dicTexts.get("@space", " ")
+                    break
+            intAt += 2
+        return setDone
 
     def _listed(self, strText: str) -> str | None:
         """Several things with commas between them, when at least one of them is known."""

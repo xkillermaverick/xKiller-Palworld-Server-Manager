@@ -99,6 +99,8 @@ def test_the_site_says_the_same(strCode: str) -> None:
         "Discord: Off",
         "App settings: Language",
         "Maverick left. Something new: Players",
+        "This computer may go to sleep. The system did not let the app keep it awake. Change its sleep settings.",
+        "Something new. A USB drive or a synced folder is safer.",
     ]
     # Words before a Korean ending: after a consonant, a vowel, a number, Latin letters and a closing quote.
     lstAsked += [
@@ -159,6 +161,14 @@ def test_a_sentence_is_put_together() -> None:
     assert objGerman.shown("Start server\nPlayers") == f"{strStart}\n{strPlayers}"
     assert objGerman.shown("Start server · Something new") == f"{strStart} · Something new"
     assert objGerman.shown("Something new") == "Something new"
+    # An explanation of two sentences stands in the file as one text, and is shown behind a title.
+    strTitle, strMore = (
+        "This computer may go to sleep",
+        "The system did not let the app keep it awake. Change its sleep settings.",
+    )
+    assert objGerman.shown(f"{strTitle}. {strMore}") == f"{objGerman.shown(strTitle)}. {objGerman.shown(strMore)}"
+    # The code adds this one to another sentence, so it stands in the file with a space before it.
+    assert objGerman.shown("Start server. A USB drive or a synced folder is safer.").endswith("Ordner ist sicherer.")
     # Japanese has no space between sentences.
     objJapanese = of("ja")
     strFirst, strNext = objJapanese.shown("Nobody is banned."), objJapanese.shown("Try again.")

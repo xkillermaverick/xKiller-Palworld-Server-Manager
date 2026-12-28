@@ -121,7 +121,7 @@ TOOLS = (
         "https://github.com/thijsvanloef/palworld-server-docker",
     ),
 )
-PARTS = (
+PACKAGES = (
     ("Python", "PSF", "https://www.python.org"),
     ("Qt and PySide6", "LGPL-3.0", "https://www.qt.io/qt-for-python"),
     ("psutil", "BSD-3-Clause", "https://github.com/giampaolo/psutil"),
@@ -251,7 +251,7 @@ class About(Page):
             pnlTools.add(self._credit(strName, strLicense, strAddress))
         self.add(pnlTools)
         pnlParts = Group("Built with")
-        for strName, strLicense, strAddress in PARTS:
+        for strName, strLicense, strAddress in PACKAGES:
             pnlParts.add(self._credit(strName, strLicense, strAddress))
         pnlParts.add_row(button("All licenses", lambda: go(LICENSES)), 1, blnJoined=False)
         self.add(pnlParts)
