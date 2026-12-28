@@ -5,6 +5,7 @@ Run it with: python tools/real_trial.py <folder to work in>. It downloads about 
 
 from __future__ import annotations
 
+import struct
 import sys
 from pathlib import Path
 
@@ -15,6 +16,16 @@ from realbench import RealBench
 
 from xkpal.core import versions
 from xkpal.core.layout import COPY_FOLDER
+
+
+def broken_mod() -> bytes:
+    """A mod that was cut off while it was downloaded. Its last lines point to a list of files that is not there.
+
+    The game skips a file that is no mod at all, but it cannot go on with one like this.
+    """
+    intMagic, intFormat, intListAt, intListSize = 0x5A6F12E1, 11, 1 << 40, 4096
+    bytEnd = bytes(17) + struct.pack("<IIqq", intMagic, intFormat, intListAt, intListSize) + bytes(20) + bytes(5 * 32)
+    return bytes(90_000) + bytEnd
 
 
 def main() -> None:
@@ -44,7 +55,7 @@ def main() -> None:
         # The real one says that it is older, so Steam has to bring the newest one into the copy.
         versions.write_record(objLayout, "100", "100")
         pthMod = objLayout.paks / "Broken_P.pak"
-        pthMod.write_bytes(b"This is not a mod." * 5000)
+        pthMod.write_bytes(broken_mod())
         objEngine.settings.objServerUpdate.blnTryFirst = True
         tried("an update with a broken mod", objEngine.install_server)
         print("The one to blame:", objEngine.verdict.strCulprit)

@@ -7,13 +7,14 @@ import os
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 import psutil
 import pytest
 
 from conftest import Bench, until
-from xkpal.core import versions
+from xkpal.core import report, versions
 from xkpal.core.layout import COPY_FOLDER
 from xkpal.core.steamcmd import SteamCmd
 from xkpal.core.trial import Verdict, clear, flight
@@ -78,7 +79,7 @@ def wait(bench: Bench) -> None:
     until(lambda: not bench.objEngine.busy, 90)
 
 
-def test_a_good_version_is_tried_and_installed(tried: Bench) -> None:
+def test_a_good_version_is_tried_and_installed(tried: Bench, tmp_path: Path) -> None:
     """The real server keeps running while the copy is tried, and the copy leaves nothing behind."""
     objEngine = tried.objEngine
     objEngine.settings.objServerUpdate.blnTryFirst = True
@@ -96,6 +97,10 @@ def test_a_good_version_is_tried_and_installed(tried: Bench) -> None:
     assert not (tried.pthRoot / COPY_FOLDER).exists()
     assert objEngine.objLayout.installed_build() == "100" and objEngine.objProcess.find().pid == intReal
     assert objEngine.objLayout.world_settings.read_bytes() == bytSettings
+    # What the copy said goes into the report for helpers, because its own folder is gone.
+    pthZip = report.save(objEngine, tmp_path / "report.zip")
+    with zipfile.ZipFile(pthZip) as filZip:
+        assert "update-test.log" in filZip.namelist()
     # The answer is still good a moment later, so the update does not need another test.
     objEngine.install_server()
     tried.ready()

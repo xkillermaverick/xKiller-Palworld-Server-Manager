@@ -13,6 +13,7 @@ from .. import __version__
 from . import catalog, text
 from .detective import Case
 from .engine import Engine
+from .layout import COPY_FOLDER
 
 _HIDE = (
     (re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b"), "[address]"),
@@ -110,6 +111,9 @@ def save(objEngine: Engine, pthTarget: Path) -> Path:
         "app.log": _tail(objEngine.objPaths.logs / "app.log"),
         "server.log": _tail(objEngine.objProcess.pthLogFile if objEngine.objProcess else None),
     }
+    # What the copy said when an update was tried last. It is in no folder of the server any more.
+    if lstTests := sorted((objEngine.objPaths.logs / COPY_FOLDER).glob("server-*.log")):
+        dicParts["update-test.log"] = _tail(lstTests[-1])
     if (objDetective := objEngine.objFeatures.get("crash_detective")) is not None:
         dicParts["crashes.txt"] = "\n\n----\n\n".join(
             crash_words(objEngine, objCase) for objCase in objDetective.cases()[:5]
