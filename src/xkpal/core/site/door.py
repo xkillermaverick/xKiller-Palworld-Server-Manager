@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from ..access import ALL, Person
 from ..settings import SiteSettings
+from .acting import Acting
 from .host import Host
 from .managers import OneKey
 from .people import Member
@@ -29,5 +30,8 @@ class DoorHost(Host):
         return self._objOptions
 
     def person(self, objMember: Member) -> Person:
-        """The user, in another window."""
+        """The user in another window, or somebody that window asks for."""
+        if isinstance(objMember, Acting):
+            setAll = frozenset(ALL if objMember.objBehind.strRole else ())
+            return Person(objMember.strName, setAll & objMember.setOnly, objMember.intPlayers)
         return Person("You, in another window", frozenset(ALL if objMember.strRole else ()))

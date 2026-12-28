@@ -54,7 +54,7 @@ class Accounts(_Changing):
             return
         if blnAgain:
             self._tupShown = None
-        lstAll = objHost.objPeople.everyone()
+        lstAll = [objOne for objOne in objHost.objPeople.everyone() if not objOne.strCustomer]
         lstRoles = [(objRole.strId, objRole.strName) for objRole in self.frmWindow.objEngine.settings.objAccess.lstRoles]
         lstNow = [
             (objOne.strId, objOne.strRole, objOne.blnStopped, objOne.two_step, bool(objOne.strProof), self._seen(objOne))

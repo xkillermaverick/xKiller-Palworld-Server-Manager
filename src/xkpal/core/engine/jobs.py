@@ -12,7 +12,7 @@ from .. import power, whom
 from ..events import Event, Kind, Level
 from ..tasks import Cancelled, Task
 from .base import Base
-from .states import PROBLEMS, Busy, Ended, Snapshot, State, TaskView
+from .states import PROBLEMS, Busy, Ended, Held, Snapshot, State, TaskView
 
 if TYPE_CHECKING:
     pass
@@ -93,7 +93,7 @@ class Jobs(Base):
             except Cancelled:
                 objTask.strProblem = "It was cancelled."
                 self.announce_event(Kind.NOTE, f"{strName} was cancelled")
-            except PROBLEMS as excError:
+            except (Held, *PROBLEMS) as excError:
                 logApp.warning("%s failed", strName, exc_info=True)
                 objTask.strProblem = str(excError) or "It did not finish."
                 self._job_failed(strName, str(excError))

@@ -1,9 +1,10 @@
 /* The frame of the site: signing in, the list of pages, and which one is open. */
 
 import { button, choice, field, icon, make, say, sure } from "/site/dom.js";
-import { News, get, post, whenSignedOut } from "/site/link.js";
+import { News, get, post, use, whenSignedOut } from "/site/link.js";
 import { mood, sky } from "/site/sky.js";
 import { NAMES, choose, chosen, learn, shown } from "/site/speech.js";
+import { date } from "/site/words.js";
 
 // Every page of the site: its words, its picture and its file.
 const PAGES = {
@@ -17,6 +18,8 @@ const PAGES = {
   events: ["Events", "bell"],
   website: ["Website", "app-window"],
   people: ["People", "key-round"],
+  friends: ["People", "key-round"],
+  customers: ["Customers", "users-round"],
   account: ["Your account", "user"],
 };
 const ON_PHONE = 4; // Pages in the bar at the bottom of a phone. The rest is behind "More".
@@ -24,6 +27,7 @@ const ON_PHONE = 4; // Pages in the bar at the bottom of a phone. The rest is be
 const objNews = new News();
 let dicHello = {};
 let dicMe = null;
+let dicServer = null; // The row of the chosen server.
 let fncLeave = null;
 
 /** A mark and a name, as it stands on every screen. */
@@ -133,6 +137,18 @@ async function invitation(strInvite) {
   outside(make("h1", {}, `Welcome, ${strName}`), elmForm);
 }
 
+/** Somebody comes back from the checkout. The shop's message about it can take a moment longer. */
+async function bought(strOrder) {
+  outside(make("h1", {}, "Thank you"), make("p", { class: "soft", role: "status" }, "Your server is being set up."), make("div", { class: "busy" }));
+  for (let intTry = 0; intTry < 30; intTry += 1) {
+    const dicSaid = await post("/api/claim", { order: strOrder }).catch(() => ({}));
+    if (dicSaid.invite) return invitation(dicSaid.invite);
+    if (dicSaid.name) return signIn();
+    await new Promise((fncDone) => setTimeout(fncDone, 2000));
+  }
+  return outside(make("h1", {}, "This takes longer"), make("p", { class: "soft" }, "Your payment is safe. Try again in a few minutes."), button("Try again", () => bought(strOrder), "primary"));
+}
+
 /* The frame */
 
 /** Everything a page gets to work with. */
@@ -146,16 +162,59 @@ const objSite = {
   get title() {
     return dicHello.title;
   },
-  may: (strRight) => dicMe.rights.includes(strRight),
+  may: (strRight) => (dicServer?.rights ?? dicMe.rights).includes(strRight),
   go: (strPage) => (location.hash = strPage),
   languages,
   /** Reads again who is signed in, after something about the account changed. */
   async renew() {
-    dicMe = await get("/api/me");
+    await meet();
     frame();
     await show();
   },
 };
+
+/** Reads who is signed in, and finds the server they looked at last. */
+async function meet() {
+  dicMe = await get("/api/me");
+  let strLast = "";
+  try {
+    strLast = localStorage.getItem("palworld-server") || "";
+  } catch {
+    /* A browser that keeps nothing begins with the first server. */
+  }
+  dicServer = dicMe.servers.find((dicOne) => dicOne.id === strLast) ?? dicMe.servers[0] ?? null;
+  const blnAway = dicServer && !dicServer.own;
+  use(blnAway ? dicServer.id : "", dicMe.passes);
+  dicMe.pages = [...(dicServer?.pages ?? dicMe.pages), ...(dicMe.friends ? ["friends"] : [])];
+}
+
+/** The list of servers. There is nothing to choose with only one. */
+function servers() {
+  if (dicMe.servers.length < 2) return null;
+  const elmList = choice(dicMe.servers.map((dicOne) => [dicOne.id, dicOne.name, "no"]), dicServer.id, "Server", async (strId) => {
+    if (objSite.unsaved?.() && !(await sure("Leave without saving?", "What you changed on this page is lost.", "Leave", true))) {
+      elmList.value = dicServer.id;
+      return;
+    }
+    try {
+      localStorage.setItem("palworld-server", strId);
+    } catch {
+      /* Then it counts until the page is loaded again. */
+    }
+    objSite.unsaved = null;
+    await meet();
+    frame();
+    objNews.turn();
+    await show();
+  });
+  return elmList;
+}
+
+/** What a customer has to know about the chosen server: that it is paused, or until when it is paid. */
+function plan() {
+  if (dicServer?.paused) return make("div", { class: "lost", role: "status" }, icon("clock"), make("span", {}, "This server is paused."), make("span", {}, dicServer.paused));
+  return null;
+}
 
 /** One entry of the list of pages. In the bar of a phone its picture stands without the colored tile. */
 function entry(strId, strWords, strIcon, blnPlain = false) {
@@ -167,13 +226,15 @@ function frame() {
   const lstPages = dicMe.pages.map((strId) => entry(strId, ...PAGES[strId]));
   const lstPlugins = dicMe.plugins.map((dicOne) => entry(`plug-in-${dicOne.id}`, dicOne.name, dicOne.icon));
   const elmMe = entry("account", dicMe.name, "user");
-  elmMe.append(make("small", { class: "soft" }, dicMe.role));
+  if (dicServer?.until) elmMe.querySelector(".label").append(make("small", { class: "soft" }, `Paid until ${date(dicServer.until)}`));
+  else elmMe.append(make("small", { class: "soft" }, dicMe.role));
   const elmLost = make("div", { class: "lost", role: "status", hidden: true }, icon("wifi"), "The connection is gone. Trying again.");
+  const elmChooser = servers();
   const lstBottom = [...dicMe.pages.slice(0, ON_PHONE).map((strId) => entry(strId, ...PAGES[strId], true)), entry("more", "More", "ellipsis", true)];
   document.body.replaceChildren(
     make("a", { class: "skip", href: "#page", onclick: (objEvent) => (objEvent.preventDefault(), document.querySelector("main").focus()) }, "Skip to content"),
-    make("nav", { class: "side", "aria-label": "Pages" }, brand(), make("div", { class: "pages" }, ...lstPages, lstPlugins.length ? make("h3", {}, "Plug-ins") : null, ...lstPlugins), elmMe),
-    make("main", { tabindex: "-1" }, elmLost, make("div", { class: "page" })),
+    make("nav", { class: "side", "aria-label": "Pages" }, brand(), servers(), make("div", { class: "pages" }, ...lstPages, lstPlugins.length ? make("h3", {}, "Plug-ins") : null, ...lstPlugins), elmMe),
+    make("main", { tabindex: "-1" }, elmChooser && make("div", { class: "chooser" }, elmChooser), plan(), elmLost, make("div", { class: "page" })),
     make("nav", { class: "bottom", "aria-label": "Pages" }, ...lstBottom),
   );
   let intLost = 0;
@@ -227,7 +288,7 @@ async function show() {
 
 /** Opens the site for whoever is signed in. */
 async function inside() {
-  dicMe = await get("/api/me");
+  await meet();
   frame();
   objNews.open(false);
   await show();
@@ -239,8 +300,9 @@ async function begin() {
   const strInvite = location.hash.startsWith("#invite=") ? location.hash.slice(8) : "";
   // The app opened the browser: the key, and then the page to show.
   const [strKey, strPage] = location.hash.startsWith("#here=") ? location.hash.slice(6).split("/") : [];
+  const strOrder = new URLSearchParams(location.search).get("order");
   // The secret does not stay in the address or in the history.
-  if (strInvite || strKey) history.replaceState(null, "", strPage ? `${location.pathname}#${strPage}` : location.pathname);
+  if (strInvite || strKey || strOrder) history.replaceState(null, "", strPage ? `${location.pathname}#${strPage}` : location.pathname);
   await learn();
   if (strKey) await post("/api/here", { key: strKey }).catch(() => {});
   if (strPage === "maker") {
@@ -254,6 +316,7 @@ async function begin() {
     return;
   }
   if (strInvite) await invitation(strInvite);
+  else if (strOrder) await bought(strOrder);
   else if (dicHello.signed) await inside().catch(() => signIn());
   else signIn();
 }

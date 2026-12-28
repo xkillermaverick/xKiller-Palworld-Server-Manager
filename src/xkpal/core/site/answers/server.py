@@ -10,6 +10,7 @@ from ...engine import Engine, Snapshot
 from ...events import Event, Kind
 from ...rest import Player
 from ...tasks import Task
+from ..acting import Acting
 from ..people import SiteError
 from . import Asked, Route, number_of, text_of
 
@@ -46,6 +47,7 @@ def state_row(objEngine: Engine, objNow: Snapshot) -> dict[str, Any]:
         "newer": bool(getattr(objNews, "available", "")),
         "ended": {"number": objEngine.objEnded.intNumber, "problem": objEngine.objEnded.strProblem},
         "app": __version__,
+        "paused": objEngine.settings.objServer.strHeld,
         "job": {
             "name": objTask.strName,
             "detail": objTask.strDetail,
@@ -66,6 +68,11 @@ def player_row(objPlayer: Player) -> dict[str, Any]:
         "ping": round(objPlayer.dblPing),
         "buildings": objPlayer.intBuildings,
     }
+
+
+def may_see(objEvent: Event, objPerson: Person) -> bool:
+    """Says if an event is for somebody. Who signs in and from where is only for people who manage accounts."""
+    return objPerson.may("people" if objEvent.strKind in (Kind.PERSON, Kind.SIGN_IN) else "events")
 
 
 def event_row(objEvent: Event, objPerson: Person) -> dict[str, Any]:
@@ -155,7 +162,7 @@ def events(objHost: Host, objCaller: Caller, dicAsked: Asked) -> list[dict[str, 
     dblBefore = number_of(dicAsked, "before") or 1e15
     lstFound = []
     for objEvent in reversed(objHost.objEngine.objHistory.recent()):
-        if objEvent.dblAt >= dblBefore:
+        if objEvent.dblAt >= dblBefore or not may_see(objEvent, objCaller.objPerson):
             continue
         # The search looks at the finished line, so it cannot find out what is not shown.
         dicRow = event_row(objEvent, objCaller.objPerson)
@@ -166,7 +173,17 @@ def events(objHost: Host, objCaller: Caller, dicAsked: Asked) -> list[dict[str, 
     return lstFound
 
 
+def hold(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Pauses the server, or ends that. Only the owner and the owner's managers can do this, never one of their people."""
+    if isinstance(objCaller.objMember, Acting) or objCaller.objMember.strCustomer:
+        raise SiteError("Only the owner can do this.")
+    strWhy = " ".join(text_of(dicAsked, "why", 200).split())
+    blnStart = dicAsked.get("start") is not False
+    objHost.do(objCaller, lambda: objHost.objEngine.hold(strWhy, blnStart=blnStart) and None)
+
+
 ROUTES = (
+    Route("POST", "/api/hold", hold, "power", blnProof=True),
     Route("GET", "/api/state", state, "view"),
     Route("GET", "/api/graph", graph, "view", "overview"),
     # What each action needs is checked by the action itself.

@@ -64,6 +64,10 @@ class Busy(RuntimeError):
     """Another job is still running."""
 
 
+class Held(Busy):
+    """The owner paused the server. Everything that starts it by itself waits, as it does for a job."""
+
+
 @dataclass(frozen=True, slots=True)
 class TaskView:
     """The running job, in the form the window shows."""

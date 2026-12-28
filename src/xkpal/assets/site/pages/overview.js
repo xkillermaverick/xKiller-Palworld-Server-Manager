@@ -3,7 +3,7 @@
 import { button, card, draw, empty, form, icon, make, say, sure } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { mood, sky } from "/site/sky.js";
-import { ago, lasting, number, size } from "/site/words.js";
+import { ago, count, lasting, number, size } from "/site/words.js";
 import { face } from "/site/pages/players.js";
 import { shown } from "/site/speech.js";
 
@@ -81,21 +81,27 @@ export async function show(elmPage, objSite) {
     if (await sure("End the server without saving?", "Everything since its last save is lost.", "Force stop", true)) await act("kill");
   }
 
+  /** Starts the server. One that is paused is asked about first. */
+  async function start() {
+    if (!dicNow.paused) await act("start");
+    else if (await sure("Start anyway?", dicNow.paused, "Start")) say((await post("/api/hold", { why: "" })).said);
+  }
+
   /** The view with the name, and the buttons that fit what the server is doing. */
   function drawHero() {
     const blnUp = dicNow.state === "running";
     const strMood = mood(dicNow);
     const intPlayers = dicNow.players;
-    const strLook = [strMood, intPlayers, dicNow.words, dicNow.name, dicNow.day, dicNow.link, dicNow.restart, Boolean(dicNow.job), stuck(), Math.floor(Date.now() / 60000)].join();
+    const strLook = [strMood, intPlayers, dicNow.words, dicNow.paused, dicNow.name, dicNow.day, dicNow.link, dicNow.restart, Boolean(dicNow.job), stuck(), Math.floor(Date.now() / 60000)].join();
     if (strLook === strDrawn) return; // Otherwise a button would be replaced while somebody presses it.
     strDrawn = strLook;
     const blnStuck = stuck();
-    const strUp = blnStuck ? "The server does not answer" : blnUp && dicNow.since ? `Running for ${lasting(Date.now() / 1000 - dicNow.since)}` : dicNow.words;
+    const strUp = blnStuck ? "The server does not answer" : blnUp && dicNow.since ? `Running for ${lasting(Date.now() / 1000 - dicNow.since)}` : dicNow.paused && !blnUp ? "Paused" : dicNow.words;
     const strGood = blnUp && dicNow.link === "ready" ? "good" : blnUp || dicNow.job ? "warning" : "";
     const lstAbout = blnUp ? [`${intPlayers} of ${dicNow.most || "?"} players`, dicNow.day ? `day ${dicNow.day}` : "", dicNow.version ? `Palworld ${dicNow.version.replace(/^v/, "")}` : ""] : [dicNow.asleep ? "Starts when someone joins" : dicNow.state === "no_server" ? "Set up the server in the app first" : ""];
     const lstButtons = [];
     if (objSite.may("power")) {
-      if (dicNow.state === "stopped" || dicNow.asleep) lstButtons.push(button("Start", () => act("start"), "", "play"));
+      if (dicNow.state === "stopped" || dicNow.asleep) lstButtons.push(button("Start", start, "", "play"));
       if (blnUp) lstButtons.push(button("Restart", () => warned(intPlayers, "restart", "Restart the server?", "Restart")), button("Stop", () => warned(intPlayers, "stop", "Stop the server?", "Stop", true)));
     }
     if (blnStuck && objSite.may("force")) lstButtons.push(button("Force stop", end));
@@ -147,7 +153,7 @@ export async function show(elmPage, objSite) {
       dicNow.newer ? ["Palworld update", "Ready to install"] : null,
       dicNow.restart ? ["Restart", ago(dicNow.restart)] : null,
       dicNow.backup ? ["Backup", ago(dicNow.backup)] : null,
-      dicNow.waiting ? ["Pending changes", `${dicNow.waiting} count after the next restart`] : null,
+      dicNow.waiting ? ["Waiting for a restart", count(dicNow.waiting, "change")] : null,
     ].filter(Boolean);
     const blnServer = dicNow.state !== "no_server" && !dicNow.job;
     const lstButtons = [

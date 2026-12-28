@@ -1,0 +1,250 @@
+"""The book of customers: which servers each one rents, what the plan allows, and until when it is paid."""
+
+from __future__ import annotations
+
+import secrets
+import threading
+import time
+from collections.abc import Iterable
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+from ..access import Role
+from ..files import read_json, write_json
+from ..settings import from_dict, to_dict
+
+SWITCH = "customers"  # What this part is called in the features and in the switches of the website.
+ROLE = "customer"
+# What a new customer may do on their own servers. The owner can change it like every other role.
+FIRST_ROLE = Role(ROLE, "Customer", ["view", "power", "save", "talk", "kick", "ban", "settings", "world", "events"])
+# These are about the owner's website and computer, so no customer ever gets them, whatever the role says.
+NEVER = frozenset({"people", "design", "files", "files_add", "files_remove"})
+NOT_PAID = "The paid time is over."
+MOST_PLAYERS = 1000
+NAME_LIMIT = 40
+ENDED_KEPT = 2000
+
+
+class CustomerError(ValueError):
+    """Something about a customer that cannot be done, in words for the owner."""
+
+
+@dataclass(slots=True)
+class Customer:
+    """Somebody who rents servers."""
+
+    strId: str = ""
+    strName: str = ""
+    # The servers, by the ID they have on the Servers page. A server belongs to one customer at most.
+    lstServers: list[str] = field(default_factory=list)
+    # How many players each server may have, and how many people the customer may invite. 0 players means no limit.
+    intPlayers: int = 0
+    intPeople: int = 5
+    # Until when it is paid. 0 means there is no end.
+    dblUntil: float = 0.0
+    blnPaused: bool = False
+    strWhy: str = ""
+    # The order in the owner's shop, so that the same order is never carried out twice.
+    strOrder: str = ""
+    # Why the shop wants the servers off, apart from what the owner decided. A payment never ends the owner's pause.
+    strOwed: str = ""
+    # How many servers are paid but not handed out yet, because none was free.
+    intWaiting: int = 0
+    # What somebody who just paid shows to get in, as a hash. It works until they chose a password.
+    strClaim: str = ""
+    # When the shop said the last thing about this order. Messages can overtake each other.
+    dblHeard: float = 0.0
+    dblMade: float = 0.0
+
+    @property
+    def over(self) -> bool:
+        """Says if the paid time has ended."""
+        return bool(self.dblUntil) and self.dblUntil < time.time()
+
+    @property
+    def pause(self) -> str:
+        """Why the servers are paused, or nothing when they are not."""
+        if self.blnPaused:
+            return self.strWhy or "Paused by the owner."
+        if self.strOwed:
+            return self.strOwed
+        return NOT_PAID if self.over else ""
+
+
+@dataclass(slots=True)
+class ShopRules:
+    """What the owner allows the shop."""
+
+    # The kinds of shop that may send orders. None may until the owner turns one on.
+    lstShops: list[str] = field(default_factory=list)
+    # Servers nobody used yet. The shop hands out each one once, so nobody ever gets the world of somebody else.
+    lstReady: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class Kept:
+    """Everything in the file."""
+
+    lstCustomers: list[Customer] = field(default_factory=list)
+    # The servers this manager paused, and why. Only these are started again when the reason is gone.
+    dicHeld: dict[str, str] = field(default_factory=dict)
+    objShop: ShopRules = field(default_factory=ShopRules)
+    # Orders that ended. A late copy of an old message must not bring one back.
+    lstEnded: list[str] = field(default_factory=list)
+
+
+class Customers:
+    """The customers of one website. Every method can be used from any thread."""
+
+    def __init__(self, pthLocation: Path) -> None:
+        """Reads the book. A damaged file means nobody rents anything, so nobody gets in by mistake."""
+        self._pthLocation = pthLocation
+        self._lckGuard = threading.RLock()
+        self._objKept: Kept = from_dict(Kept, read_json(pthLocation))
+
+    def _save(self) -> None:
+        """Writes the file, for this user only."""
+        write_json(self._pthLocation, to_dict(self._objKept), blnPrivate=True)
+
+    def everyone(self) -> list[Customer]:
+        """Every customer, by name."""
+        with self._lckGuard:
+            return sorted(self._objKept.lstCustomers, key=lambda objOne: objOne.strName.casefold())
+
+    def find(self, strId: str) -> Customer:
+        """One customer."""
+        for objOne in self.everyone():
+            if objOne.strId == strId:
+                return objOne
+        raise CustomerError("This customer is not in the list any more.")
+
+    def get(self, strId: str) -> Customer | None:
+        """One customer, or nobody."""
+        return next((objOne for objOne in self.everyone() if objOne.strId == strId), None) if strId else None
+
+    def ordered(self, strOrder: str) -> Customer | None:
+        """The customer an order in the shop belongs to."""
+        return next((objOne for objOne in self.everyone() if objOne.strOrder == strOrder), None) if strOrder else None
+
+    def owner_of(self, strServer: str) -> Customer | None:
+        """Who rents a server."""
+        return next((objOne for objOne in self.everyone() if strServer in objOne.lstServers), None)
+
+    def add(self, strName: str, itrServers: Iterable[str] = (), *, strOrder: str = "") -> Customer:
+        """Writes down a new customer."""
+        with self._lckGuard:
+            objCustomer = Customer(
+                secrets.token_hex(8), self._free_name(strName), strOrder=strOrder[:80], dblMade=time.time()
+            )
+            self._take(objCustomer, itrServers)
+            self._objKept.lstCustomers.append(objCustomer)
+            self._save()
+        return objCustomer
+
+    def change(self, strId: str, **dicWith: object) -> Customer:
+        """Changes one customer. Everything is checked before the first thing counts."""
+        with self._lckGuard:
+            objCustomer = self.find(strId)
+            objNew = replace(objCustomer, **dicWith)  # type: ignore[arg-type]
+            if objNew.strName != objCustomer.strName:
+                objNew.strName = self._free_name(objNew.strName, strId)
+            objNew.intPlayers = max(0, min(MOST_PLAYERS, int(objNew.intPlayers)))
+            objNew.intPeople = max(0, min(100, int(objNew.intPeople)))
+            objNew.strWhy = " ".join(objNew.strWhy.split())[:200]
+            self._take(objNew, objNew.lstServers)
+            self._objKept.lstCustomers[self._objKept.lstCustomers.index(objCustomer)] = objNew
+            self._save()
+        return objNew
+
+    def remove(self, strId: str) -> Customer:
+        """Takes a customer out of the book. The servers and their worlds stay as they are."""
+        with self._lckGuard:
+            objCustomer = self.find(strId)
+            self._objKept.lstCustomers.remove(objCustomer)
+            if objCustomer.strOrder:
+                self._objKept.lstEnded = [*self._objKept.lstEnded[-ENDED_KEPT:], objCustomer.strOrder]
+            self._save()
+        return objCustomer
+
+    def held(self) -> dict[str, str]:
+        """The servers this manager paused, and why."""
+        with self._lckGuard:
+            return dict(self._objKept.dicHeld)
+
+    def mark(self, strServer: str, strWhy: str) -> None:
+        """Remembers that a server is paused now, or with no reason that it is not any more."""
+        with self._lckGuard:
+            if strWhy:
+                self._objKept.dicHeld[strServer] = strWhy
+            else:
+                self._objKept.dicHeld.pop(strServer, None)
+            self._save()
+
+    def _take(self, objCustomer: Customer, itrServers: Iterable[str]) -> None:
+        """Gives servers to a customer. One that another customer rents cannot be given away."""
+        lstServers = list(dict.fromkeys(itrServers))
+        for strServer in lstServers:
+            objOther = self.owner_of(strServer)
+            if objOther is not None and objOther.strId != objCustomer.strId:
+                raise CustomerError(f"{objOther.strName} already rents one of these servers.")
+            if strServer in self._objKept.objShop.lstReady:
+                self._objKept.objShop.lstReady.remove(strServer)
+        objCustomer.lstServers = lstServers
+
+    # The shop
+
+    def rules(self) -> ShopRules:
+        """What the shop may do now."""
+        with self._lckGuard:
+            objRules = self._objKept.objShop
+            return replace(objRules, lstShops=list(objRules.lstShops), lstReady=list(objRules.lstReady))
+
+    def set_rules(self, **dicWith: object) -> None:
+        """Changes that. A server somebody rents cannot be handed out."""
+        with self._lckGuard:
+            objNew = replace(self._objKept.objShop, **dicWith)  # type: ignore[arg-type]
+            objNew.lstReady = [strId for strId in dict.fromkeys(objNew.lstReady) if self.owner_of(strId) is None]
+            self._objKept.objShop = objNew
+            self._save()
+
+    def end(self, strOrder: str) -> None:
+        """Writes down that an order is over, also one that never became a customer."""
+        with self._lckGuard:
+            if strOrder not in self._objKept.lstEnded:
+                self._objKept.lstEnded = [*self._objKept.lstEnded[-ENDED_KEPT:], strOrder]
+                self._save()
+
+    def ended(self, strOrder: str) -> bool:
+        """Says if an order was there before and is over."""
+        with self._lckGuard:
+            return strOrder in self._objKept.lstEnded
+
+    def claimed_by(self, strClaim: str) -> Customer | None:
+        """The customer who shows this after paying."""
+        return next((objOne for objOne in self.everyone() if objOne.strClaim == strClaim), None) if strClaim else None
+
+    def hand_out(self) -> list[Customer]:
+        """Gives free servers to whoever paid and waits, the longest first. Gives those who got everything now."""
+        lstDone = []
+        with self._lckGuard:
+            for objOne in sorted(self._objKept.lstCustomers, key=lambda objOne: objOne.dblMade):
+                lstReady = self._objKept.objShop.lstReady[: objOne.intWaiting]
+                if not lstReady:
+                    continue
+                objNew = self.change(
+                    objOne.strId,
+                    lstServers=[*objOne.lstServers, *lstReady],
+                    intWaiting=objOne.intWaiting - len(lstReady),
+                )
+                if not objNew.intWaiting:
+                    lstDone.append(objNew)
+        return lstDone
+
+    def _free_name(self, strName: str, strId: str = "") -> str:
+        """The name in one line, when nobody else has it."""
+        strPlain = " ".join("".join(strOne for strOne in strName if strOne.isprintable()).split())[:NAME_LIMIT]
+        if len(strPlain) < 2:
+            raise CustomerError("Type a name.")
+        if any(objOne.strName.casefold() == strPlain.casefold() and objOne.strId != strId for objOne in self.everyone()):
+            raise CustomerError(f"There is already a customer called {strPlain}.")
+        return strPlain

@@ -56,6 +56,8 @@ class ServerSettings:
     strSteamcmdFolder: str = ""
     blnStartWithApp: bool = False
     intStopTimeout: int = 90
+    # Why the server is paused. Nothing can start it while there is something here.
+    strHeld: str = ""
     # On Linux: a group of people who look after the server's files together.
     strGroup: str = ""
     objLaunch: LaunchSettings = field(default_factory=LaunchSettings)

@@ -14,20 +14,26 @@ from typing import TYPE_CHECKING, Any
 
 from .. import access, addresses, colors, themefile
 from ..access import Person
+from ..business.customers import SWITCH
+from ..business.desk import Desk
+from ..business.shop import Heard
 from ..colors import Palette
 from ..events import Kind, Level
 from ..settings import SiteSettings
 from ..tasks import Task
 from ..whom import asked_by
+from .acting import Acting
 from .design.kept import Kept
 from .folder import SafeFolder, check_root
 from .here import ID, Here
 from .managers import Manager, Managers
 from .people import Member, People, SiteError, Visit
 from .plugins import Plugins
+from .shares import Shares
 from .shield import Address, Shield
 
 if TYPE_CHECKING:
+    from ..business.customers import Customers
     from ..engine import Engine
     from .design.values import Values
 
@@ -46,6 +52,7 @@ PAGES = (
     ("events", "Events"),
     ("website", "Website"),
     ("people", "People"),
+    ("customers", "Customers"),
 )
 
 
@@ -84,12 +91,15 @@ class Host:
         self.pthArriving = self.pthKeep / "arriving"
         self.objPeople = People(self.pthKeep / "people.json")
         self.objManagers = Managers(self.pthKeep / "managers.json")
+        self.objShares = Shares(self)
         self.objHere = Here()
         self.objShield = Shield(self.pthKeep / "blocks.json", self.options, self._blocked)
         self.objPlugins = Plugins(self.pthKeep / "plug-ins")
         self.objDesign = Kept(self.pthKeep / "website")
         # The live values of the website, while the site is open.
         self.objValues: Values | None = None
+        # The last message of each kind of shop.
+        self.dicHeard: dict[str, Heard] = {}
         self._lckFolder = threading.Lock()
         self._objFolder: SafeFolder | None = None
         self._strFolder = ""
@@ -131,10 +141,29 @@ class Host:
 
     def person(self, objMember: Member) -> Person:
         """What an account may do now. A change of its list counts at once, and so does keeping it out."""
-        strRole = "" if objMember.blnStopped else objMember.strRole
-        setRights = access.rights(strRole, self.objEngine.settings.objAccess.lstRoles)
-        strWhere = "another manager" if isinstance(objMember, Manager) else "on the control panel"
-        return Person(f"{objMember.strName}, {strWhere}", setRights)
+        if isinstance(objMember, Acting):
+            objBehind = self.person(objMember.objBehind)
+            return Person(objMember.strName, objBehind.setRights & objMember.setOnly, objMember.intPlayers)
+        if isinstance(objMember, Manager):
+            return Person(f"{objMember.strName}, another manager", self.objShares.main(objMember).setRights)
+        objShare = self.objShares.on(objMember, self.objShares.strOwn)
+        return Person(self.who(objMember), objShare.setRights, objShare.intPlayers)
+
+    @staticmethod
+    def who(objMember: Member) -> str:
+        """What the event log calls somebody who signed in here."""
+        return f"{objMember.strName}, on the control panel"
+
+    @property
+    def objDesk(self) -> Desk:
+        """Everything that is done with customers, for the page, the shop and the app."""
+        return Desk(self)
+
+    @property
+    def objCustomers(self) -> Customers | None:
+        """The book of customers. None while that part is off, and then no customer gets in."""
+        objRenting = self.objEngine.objFeatures.get(SWITCH)
+        return objRenting.objBook if objRenting is not None else None
 
     def role_name(self, strRole: str) -> str:
         """The name of a role."""
@@ -154,6 +183,7 @@ class Host:
             "events": "events",
             "website": "design",
             "people": "people",
+            "customers": "people",
         }
         blnFiles = self.options.blnLook and bool(self.options.strFolder.strip())
         return [
@@ -162,6 +192,7 @@ class Host:
             if strId not in self.options.lstHidden
             and (objPerson.may(dicNeeds[strId]) or (strId == "backups" and objPerson.may("save")))
             and (strId != "files" or blnFiles)
+            and (strId != "customers" or self.objCustomers is not None)
         ]
 
     # Files

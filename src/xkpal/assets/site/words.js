@@ -12,6 +12,8 @@ function tool(strName, fncMake) {
 const whenTool = () => tool("when", (strCode) => new Intl.DateTimeFormat(strCode, { dateStyle: "medium", timeStyle: "short" }));
 const hourTool = () => tool("hour", (strCode) => new Intl.DateTimeFormat(strCode, { timeStyle: "short" }));
 const dayTool = () => tool("day", (strCode) => new Intl.DateTimeFormat(strCode, { weekday: "long", day: "numeric", month: "long" }));
+const dateTool = () => tool("date", (strCode) => new Intl.DateTimeFormat(strCode, { day: "numeric", month: "short" }));
+const longTool = () => tool("long", (strCode) => new Intl.DateTimeFormat(strCode, { dateStyle: "medium" }));
 const yearTool = () => tool("year", (strCode) => new Intl.DateTimeFormat(strCode, { dateStyle: "long" }));
 const numberTool = () => tool("number", (strCode) => new Intl.NumberFormat(strCode));
 const tenthTool = () => tool("tenth", (strCode) => new Intl.NumberFormat(strCode, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
@@ -30,6 +32,9 @@ export function day(dblAt) {
   const strSaid = intFar === 0 || intFar === -1 ? agoTool().format(intFar, "day") : (dtmThen.getFullYear() === dtmNow.getFullYear() ? dayTool() : yearTool()).format(dtmThen);
   return strSaid[0].toUpperCase() + strSaid.slice(1);
 }
+
+/** A date that fits beside a name. */
+export const date = (dblAt) => (new Date(dblAt * 1000).getFullYear() === new Date().getFullYear() ? dateTool() : longTool()).format(dblAt * 1000);
 
 /** Only the time. */
 export const hour = (dblAt) => hourTool().format(dblAt * 1000);

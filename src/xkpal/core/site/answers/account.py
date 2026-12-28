@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import codes, people
 from ..people import SiteError
-from . import Asked, Route, text_of
+from . import Asked, Route, for_every_server, text_of
 
 if TYPE_CHECKING:
     from ..host import Caller, Host
@@ -26,10 +26,13 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
             "page": objPlugin.strPage,
             "rights": [strRight for strRight in objPlugin.lstRights if objCaller.objPerson.may(strRight)],
         }
-        for objPlugin in objHost.objPlugins.all()
+        for objPlugin in (objHost.objPlugins.all() if not objMember.strCustomer else ())
         if f"plugin:{objPlugin.strId}" not in objHost.options.lstHidden
     ]
+    lstServers = [] if blnMissing or objCaller.linked else objHost.objShares.rows(objMember)
     return {
+        # This manager understands a note that says for whom another one asks.
+        "as": 1,
         "name": objMember.strName,
         # Another manager has a key and no password, so there is nothing to change about its account.
         "linked": objCaller.linked,
@@ -39,6 +42,11 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
         "rights": sorted(objCaller.objPerson.setRights),
         "pages": [] if blnMissing else objHost.pages(objCaller.objPerson),
         "plugins": [] if blnMissing else lstPlugins,
+        "servers": lstServers,
+        # What a page asks the chosen server for, instead of this one.
+        "passes": sorted({objRoute.strPath for objRoute in for_every_server()}) if lstServers else [],
+        "customer": bool(objMember.strCustomer),
+        "friends": not blnMissing and objHost.objShares.may_invite(objMember),
         "two_step": objMember.two_step,
         "needs_two_step": blnMissing,
         "spares": len(objMember.lstSpares),

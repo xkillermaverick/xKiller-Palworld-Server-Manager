@@ -65,6 +65,8 @@ def words_of(objServer: Server) -> tuple[str, str]:
     if dicJob := dicState.get("job"):
         strPercent = f", {dicJob['percent']:.0f}%" if dicJob.get("percent") else ""
         return f"{dicJob.get('name', 'Working')}{strPercent}.", "busy"
+    if dicState.get("paused") and not dicState.get("running"):
+        return f"Paused. {dicState['paused']}", "warn"
     if dicState.get("asleep"):
         return "Asleep until somebody joins.", "soft"
     if dicState.get("running") and dicState.get("link") == "ready":

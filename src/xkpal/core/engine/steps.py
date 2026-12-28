@@ -86,6 +86,7 @@ class Steps(Distant):
 
     def _bring_up(self, objTask: Task, strTitle: str) -> None:
         """Writes the waiting settings, starts the server and waits until it runs."""
+        self._check_hold()
         _, objProcess, objWorld = self._need()
         self._enmTaskState = State.STARTING
         self._blnExpectExit = True

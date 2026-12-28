@@ -1,0 +1,85 @@
+"""The page where the owner manages customers."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from ..people import SiteError
+from . import Asked, Route, number_of, shop, text_of
+
+if TYPE_CHECKING:
+    from ..host import Caller, Host
+
+
+def _plan(dicAsked: Asked) -> dict[str, Any]:
+    """What a page sent about a plan."""
+    varServers = dicAsked.get("servers")
+    if not isinstance(varServers, list) or len(varServers) > 200:
+        raise SiteError("Choose the servers again.")
+    return {
+        "lstServers": [str(varOne)[:120] for varOne in varServers],
+        "intPlayers": int(number_of(dicAsked, "players")),
+        "intPeople": int(number_of(dicAsked, "people")),
+        "dblUntil": number_of(dicAsked, "until"),
+    }
+
+
+def _id(dicAsked: Asked) -> str:
+    """Which customer is meant."""
+    return text_of(dicAsked, "id", 40)
+
+
+def everyone(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
+    """Every customer, and the servers there are."""
+    return {
+        "customers": objHost.objDesk.rows(),
+        "servers": objHost.objDesk.servers(),
+        "ready": objHost.objDesk.book.rules().lstReady,
+        "shops": shop.rows(objHost),
+    }
+
+
+def add(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Takes a customer on, and gives the invitation, once."""
+    objCustomer, strInvite = objHost.objDesk.take_on(text_of(dicAsked, "name", 80), **_plan(dicAsked))
+    objHost.note(objCaller, f"New customer: {objCustomer.strName}")
+    return {"name": objCustomer.strName, "invite": strInvite}
+
+
+def change(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Changes a plan."""
+    objCustomer = objHost.objDesk.change(_id(dicAsked), **_plan(dicAsked))
+    objHost.note(objCaller, f"Plan changed: {objCustomer.strName}")
+
+
+def pause(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Pauses the servers of a customer, or ends that."""
+    if dicAsked.get("paused") is True:
+        objCustomer = objHost.objDesk.pause(_id(dicAsked), text_of(dicAsked, "why", 200))
+        objHost.note(objCaller, f"Customer paused: {objCustomer.strName}", objCustomer.strWhy)
+        return
+    objCustomer = objHost.objDesk.resume(_id(dicAsked))
+    objHost.note(objCaller, f"Customer resumed: {objCustomer.strName}")
+
+
+def invite(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """A new invitation for a customer."""
+    objCustomer, strInvite = objHost.objDesk.invite(_id(dicAsked))
+    objHost.note(objCaller, f"{objCustomer.strName} was invited again")
+    return {"name": objCustomer.strName, "invite": strInvite}
+
+
+def remove(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Lets a customer go."""
+    objCustomer = objHost.objDesk.remove(_id(dicAsked))
+    objHost.note(objCaller, f"Customer removed: {objCustomer.strName}")
+
+
+ROUTES = (
+    Route("GET", "/api/customers", everyone, "people", "customers"),
+    Route("POST", "/api/customers/add", add, "people", "customers", blnProof=True),
+    Route("POST", "/api/customers/change", change, "people", "customers", blnProof=True),
+    Route("POST", "/api/customers/pause", pause, "people", "customers", blnProof=True),
+    Route("POST", "/api/customers/invite", invite, "people", "customers", blnProof=True),
+    Route("POST", "/api/customers/remove", remove, "people", "customers", blnProof=True),
+)

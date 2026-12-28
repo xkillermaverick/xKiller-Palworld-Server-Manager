@@ -1,18 +1,15 @@
 /* The accounts of the site, and the addresses that are kept out. */
 
-import { button, card, choice, copy, empty, form, line, make, open, say, sure, table, tabs } from "/site/dom.js";
+import { button, card, choice, empty, form, line, make, say, sure, table, tabs } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { ago, when } from "/site/words.js";
+import { invitation } from "/site/pages/invitation.js";
 import { face } from "/site/pages/players.js";
 
-/** Shows an invitation. It can only be seen once. */
-function invitation(strName, strInvite) {
-  const strLink = `${location.origin}/control#invite=${strInvite}`;
-  return open(`Invitation for ${strName}`, (close) => [
-    make("p", { class: "soft" }, "It works once and for 7 days."),
-    make("p", { class: "key" }, strLink),
-    make("div", { class: "foot" }, button("Done", () => close()), button("Copy link", () => copy(strLink), "primary")),
-  ]);
+/** Which role somebody has on each of the other servers. Gives what was chosen, or nothing. */
+function elsewhere(dicOne, lstServers, lstRoles) {
+  const lstAsked = lstServers.map((dicServer) => ({ name: dicServer.id, label: dicServer.name, choices: [["", "No access"], ...lstRoles], value: dicOne.servers[dicServer.id] ?? "" }));
+  return form(`Servers of ${dicOne.name}`, "", lstAsked, "Save");
 }
 
 export async function show(elmPage) {
@@ -25,7 +22,7 @@ export async function show(elmPage) {
   };
 
   /** One account. */
-  function row(dicOne, lstRoles) {
+  function row(dicOne, lstRoles, lstServers) {
     const elmRole = dicOne.you || !dicOne.mine ? dicOne.role_name : choice(lstRoles, dicOne.role, `Role of ${dicOne.name}`, async (strRole) => {
       await change("/api/people/role", { id: dicOne.id, role: strRole }, "Saved.").catch(async (objError) => (await read(), Promise.reject(objError)));
     });
@@ -37,11 +34,15 @@ export async function show(elmPage) {
       await read();
     };
     const remove = async () => (await sure(`Remove ${dicOne.name}?`, "They are signed out everywhere and cannot come back.", "Remove", true)) && change("/api/people/remove", { id: dicOne.id }, "Removed.");
+    const servers = async () => {
+      const dicChosen = await elsewhere(dicOne, lstServers, lstRoles);
+      if (dicChosen) await change("/api/people/servers", { id: dicOne.id, servers: dicChosen }, "Saved.");
+    };
     return [
       make("div", { class: "who" }, face(dicOne.name), make("div", { class: "words" }, make("span", { translate: dicOne.you ? null : "no" }, dicOne.you ? `${dicOne.name} (you)` : dicOne.name), make("small", { class: "soft" }, strNote))),
       elmRole,
       ago(dicOne.seen),
-      make("div", { class: "controls" }, ...(dicOne.you || !dicOne.mine ? [] : [button("Reset password", again), button(dicOne.stopped ? "Allow" : "Suspend", () => change("/api/people/stop", { id: dicOne.id, stopped: !dicOne.stopped }, "Saved.")), button("Remove", remove)])),
+      make("div", { class: "controls" }, ...(dicOne.you || !dicOne.mine ? [] : [lstServers.length ? button("Servers", servers) : null, button("Reset password", again), button(dicOne.stopped ? "Allow" : "Suspend", () => change("/api/people/stop", { id: dicOne.id, stopped: !dicOne.stopped }, "Saved.")), button("Remove", remove)])),
     ];
   }
 
@@ -67,7 +68,7 @@ export async function show(elmPage) {
     const [dicAll, lstManagers] = await Promise.all([get("/api/people"), get("/api/managers")]);
     const lstRoles = dicAll.roles.filter((dicRole) => dicRole.mine).map((dicRole) => [dicRole.id, dicRole.name]);
     elmBody.replaceChildren(
-      card("", "", table(["Name", "Role", "Last seen", ""], dicAll.people.map((dicOne) => row(dicOne, lstRoles))), make("div", { class: "foot" }, button("Invite", () => invite(lstRoles), "primary"))),
+      card("", "", table(["Name", "Role", "Last seen", ""], dicAll.people.map((dicOne) => row(dicOne, lstRoles, dicAll.servers))), make("div", { class: "foot" }, button("Invite", () => invite(lstRoles), "primary"))),
       managers(lstManagers),
       card("Roles", "Make your own in the app.", ...dicAll.roles.map((dicRole) => line(dicRole.name, dicRole.rights.join(" · ")))),
     );

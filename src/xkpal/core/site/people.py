@@ -68,6 +68,10 @@ class Member:
     dblMade: float = 0.0
     dblSeen: float = 0.0
     blnStopped: bool = False
+    # Set for a customer and the friends of one, who only see the servers this customer rents.
+    strCustomer: str = ""
+    # The role on servers other than the main one, by the ID each has on the Servers page.
+    dicServers: dict[str, str] = field(default_factory=dict)
     # The browsers and networks this person signed in from before.
     lstPlaces: list[str] = field(default_factory=list)
 
@@ -192,7 +196,7 @@ class People:
         strWanted = strName.strip().casefold()
         return next((objItem for objItem in self._objKept.lstMembers if objItem.strName.casefold() == strWanted), None)
 
-    def add(self, strName: str, strRole: str, strPassword: str = "") -> tuple[Member, str]:
+    def add(self, strName: str, strRole: str, strPassword: str = "", *, strCustomer: str = "") -> tuple[Member, str]:
         """Adds an account. Without a password it comes with an invitation, which is given back once."""
         strName = tidy_name(strName)
         if strPassword:
@@ -201,7 +205,9 @@ class People:
         with self._lckGuard:
             if self._named(strName):
                 raise SiteError(f"{strName} already has an account.")
-            objMember = Member(secrets.token_hex(8), strName, strRole, strProof, dblMade=time.time())
+            objMember = Member(
+                secrets.token_hex(8), strName, strRole, strProof, dblMade=time.time(), strCustomer=strCustomer
+            )
             self._objKept.lstMembers.append(objMember)
             strInvite = "" if strPassword else self._invite(objMember)
             self._save()
@@ -265,6 +271,16 @@ class People:
         with self._lckGuard:
             self.find(strId).strRole = strRole
             self._save()
+
+    def set_servers(self, strId: str, dicServers: dict[str, str]) -> None:
+        """Says which role somebody has on each of the other servers."""
+        with self._lckGuard:
+            self.find(strId).dicServers = dict(dicServers)
+            self._save()
+
+    def of_customer(self, strCustomer: str) -> list[Member]:
+        """The accounts of one customer and of their friends."""
+        return [objOne for objOne in self.everyone() if strCustomer and objOne.strCustomer == strCustomer]
 
     def stop(self, strId: str, blnStopped: bool) -> None:
         """Keeps somebody out without losing the account, or lets them in again."""

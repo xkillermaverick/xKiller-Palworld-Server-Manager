@@ -13,7 +13,7 @@ from ..engine import LogLine, Snapshot
 from ..events import Event
 from ..logs import LogTail
 from ..transfers import TransfersChanged
-from .answers.server import event_row, player_row, state_row
+from .answers.server import event_row, may_see, player_row, state_row
 
 if TYPE_CHECKING:
     from .host import Caller, Host
@@ -101,7 +101,7 @@ class Live:
         for objEar in lstEars:
             # Looked up each time, so that a right that was taken away counts at once.
             objPerson = self._objHost.person(objEar.objCaller.objMember)
-            if isinstance(varMessage, Event) and objPerson.may("events"):
+            if isinstance(varMessage, Event) and may_see(varMessage, objPerson):
                 objEar.tell("event", event_row(varMessage, objPerson))
             elif isinstance(varMessage, LogLine) and objEar.blnLog and objPerson.may("command"):
                 objEar.tell("log", [varMessage.strText])

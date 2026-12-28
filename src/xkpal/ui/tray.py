@@ -41,7 +41,7 @@ class Tray(QSystemTrayIcon):
         self.mnuChoices.clear()
         self.mnuChoices.addAction(shown("Open"), frmWindow.bring_forward)
         self.mnuChoices.addSeparator()
-        self.actStart = self.mnuChoices.addAction(shown("Start server"), lambda: fncAttempt(objEngine.start_server))
+        self.actStart = self.mnuChoices.addAction(shown("Start server"), self.frmWindow.start_server)
         self.actRestart = self.mnuChoices.addAction(
             shown("Restart after a 1 minute warning"), lambda: fncAttempt(lambda: objEngine.restart_server(60))
         )

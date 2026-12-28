@@ -25,7 +25,7 @@ from aiohttp import web
 from ..access import NotAllowed
 from ..actions import TROUBLE
 from ..linked.code import read_key_line
-from . import certificate, people
+from . import acting, certificate, people
 from .answering import ADDRESS, answered, said
 from .answers import Route, routes
 from .connection import Connection
@@ -33,8 +33,10 @@ from .home import Home
 from .host import Caller, Host
 from .live import Live
 from .pages import Pages
+from .passing import Passing
 from .people import SiteError
 from .shield import Address, inside, networks, plain
+from .shopdoor import PLACE, ShopDoor
 from .signing import Signing
 from .uploads import Uploads
 
@@ -75,7 +77,8 @@ class Server:
         self._objReady = threading.Event()
         self.objLive = Live(objHost)
         self.objPages, self.objHome = Pages(self), Home(self)
-        self._objSigning, self._objUploads = Signing(self), Uploads(self)
+        self._objSigning, self._objUploads, self._objPassing = Signing(self), Uploads(self), Passing(self)
+        self._objShopDoor = ShopDoor(self)
 
     # Starting and stopping
 
@@ -156,6 +159,7 @@ class Server:
             self.objLive.end()
             self.objHome.objValues.end()
             self._objSigning.end()
+            await self._objPassing.end()
             objDoor.close()
             await objRunner.cleanup()
 
@@ -183,7 +187,14 @@ class Server:
         for objRoute in routes():
             objRouter.add_route(objRoute.strWay, objRoute.strPath, self._answer(objRoute))
         objRouter.add_get("/api/live", self._live)
-        for objPart in (self.objPages, self.objHome, self._objSigning, self._objUploads):
+        for objPart in (
+            self.objPages,
+            self.objHome,
+            self._objSigning,
+            self._objUploads,
+            self._objPassing,
+            self._objShopDoor,
+        ):
             objPart.add_routes(objRouter)
 
     # Who asks
@@ -223,10 +234,10 @@ class Server:
             logApp.exception("The control panel could not answer %s", objRequest.path)
             objAnswer = said(500, "That did not work. The app's log says more.")
         if not objAnswer.prepared:
-            self._add_headers(objRequest, objAnswer)
+            self.add_headers(objRequest, objAnswer)
         return objAnswer
 
-    def _add_headers(self, objRequest: web.Request, objAnswer: web.StreamResponse) -> None:
+    def add_headers(self, objRequest: web.Request, objAnswer: web.StreamResponse) -> None:
         """What every answer tells the browser to refuse."""
         dicHeaders = objAnswer.headers
         dicHeaders.setdefault("Content-Security-Policy", RULES)
@@ -265,7 +276,9 @@ class Server:
         strName = (urlsplit(f"//{objRequest.host}").hostname or "") if objRequest.host else ""
         if not self.objHost.knows(strName):
             return said(421, f"This site does not know the name {strName[:100]}. Add it in the app, under Remote control.")
-        if objRequest.method not in ("GET", "HEAD") and not self._from_our_page(objRequest):
+        # A shop has no page of ours. It signs every message instead, and gets nothing without that.
+        blnShop = objRequest.path.startswith(PLACE)
+        if objRequest.method not in ("GET", "HEAD") and not blnShop and not self._from_our_page(objRequest):
             return said(403, "This was not asked for by a page of this site.")
         objRequest[ADDRESS] = objAddress
         return await fncHandler(objRequest)
@@ -323,6 +336,10 @@ class Server:
         if objManager is None:
             await asyncio.to_thread(objHost.objShield.wrong, objAddress, "")
             return None
+        if strNote := objRequest.headers.get(acting.HEADER, ""):
+            objManager = acting.read(objManager, strNote)
+            if objManager is None:
+                return None
         objVisit = people.Visit(
             objManager.strId, objManager.strId, "Another manager", str(objAddress), dblProved=time.time()
         )
@@ -397,7 +414,7 @@ class Server:
         objAnswer.headers["Content-Type"] = "text/event-stream"
         # Some programs that pass visitors on would otherwise keep everything until the end.
         objAnswer.headers["X-Accel-Buffering"] = "no"
-        self._add_headers(objRequest, objAnswer)
+        self.add_headers(objRequest, objAnswer)
         lstPages = self.objHost.pages(objCaller.objPerson)
         blnLog = objRequest.query.get("log") == "1" and "console" in lstPages
         # Somebody who closes the page cuts the connection. That is how it ends, and nothing is wrong then.

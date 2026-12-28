@@ -179,7 +179,7 @@ def test_two_managers(pair: Pair) -> None:
     # More rights count from the next connection on, and less at once.
     pair.host.objManagers.set_role(lstManagers[0].strId, "viewer")
     with pytest.raises(LinkError):
-        pair.part.ask(pair.far.strId, "POST", "/api/act", {"action": "say", "with": {"text": "Hello"}})
+        pair.part.ask(pair.far.strId, "POST", "/api/act", {"action": "say", "with": {"message": "Hello"}})
     pair.part.unlink(pair.far.strId)
     until(lambda: not pair.host.objManagers.everyone())
     assert all(objOne.blnHere for objOne in pair.part.everyone())

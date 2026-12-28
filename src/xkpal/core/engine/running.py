@@ -5,18 +5,16 @@ from __future__ import annotations
 import contextlib
 import logging
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 from ..events import Kind, Level
 from ..rest import RestError
 from ..tasks import Task
-from .states import State
+from .states import Busy, State
 from .steps import Steps
 
-if TYPE_CHECKING:
-    pass
-
 logApp = logging.getLogger(__name__)
+
+HOLD_SECONDS = 60  # So long do the players get before a paused server closes.
 
 
 class Running(Steps):
@@ -35,8 +33,26 @@ class Running(Steps):
 
     def start_server(self) -> Task:
         """Starts the server."""
+        self._check_hold()
         fncUp = self._bring_up_distant if self.distant else self._bring_up
         return self._begin("Starting the server", State.STARTING, lambda objTask: fncUp(objTask, "Server started"))
+
+    def hold(self, strWhy: str, *, blnStart: bool = True) -> Task | None:
+        """Pauses the server: it stops, and nothing can start it until this is asked again without a reason.
+
+        It starts again then, unless ``blnStart`` says that it only may.
+        """
+        strBefore = self.settings.objServer.strHeld
+        if strBefore and not strWhy and self._objTask is not None:
+            # It may still be closing. Whoever asks tries again, otherwise it would be free but stay off.
+            raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
+        self.settings.objServer.strHeld = strWhy
+        if strBefore != strWhy:
+            self.objStore.save()
+            self.announce_event(Kind.SETTING, "Server paused" if strWhy else "Server resumed", strWhy)
+        if strWhy:
+            return self.stop_server(HOLD_SECONDS, strReason=strWhy) if self.objSnapshot.running else None
+        return self.start_server() if blnStart and strBefore and self.can_start and not self.objSnapshot.running else None
 
     @property
     def can_start(self) -> bool:
@@ -85,6 +101,7 @@ class Running(Steps):
 
     def restart_server(self, intSeconds: int = 0, *, strReason: str = "", blnBackUp: bool | None = None) -> Task:
         """Stops and starts the server, with a backup in between if the user wants one."""
+        self._check_hold()
         if blnBackUp is None:
             blnBackUp = self.objFeatures.is_on("backups") and self.settings.objBackup.blnBeforeRestart
 

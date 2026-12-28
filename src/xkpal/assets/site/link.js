@@ -12,6 +12,20 @@ export class Refused extends Error {
   }
 }
 
+// The server that was chosen, when it is not the one this website runs on, and what is asked of it.
+const dicChosen = { server: "", passes: new Set() };
+
+/** Chooses the server that everything about a server is asked of. Nothing means the one this website runs on. */
+export function use(strServer, lstPasses) {
+  dicChosen.server = strServer;
+  dicChosen.passes = new Set(lstPasses);
+}
+
+/** The address for a question. What is about accounts and the website always stays here. */
+function where(strPath) {
+  return dicChosen.server && dicChosen.passes.has(strPath.split("?")[0]) ? `/at/${encodeURIComponent(dicChosen.server)}${strPath}` : strPath;
+}
+
 let fncSignedOut = () => {};
 
 /** What to do when the sign-in has ended. */
@@ -26,7 +40,7 @@ export async function ask(strWay, strPath, dicWhat = null) {
   }
   let objAnswer;
   try {
-    objAnswer = await fetch(strPath, dicAsk);
+    objAnswer = await fetch(where(strPath), dicAsk);
   } catch {
     throw new Refused("The site does not answer.");
   }
@@ -72,7 +86,7 @@ export function send(strPath, filWhat, fncMoved, objStop = null) {
   return new Promise((fncDone, fncFailed) => {
     // fetch cannot say how far an upload is, so this one uses the older way.
     const objLink = new XMLHttpRequest();
-    objLink.open("PUT", strPath);
+    objLink.open("PUT", where(strPath));
     objLink.setRequestHeader("X-Palworld-Site", "1");
     objLink.setRequestHeader("Content-Type", "application/octet-stream");
     objLink.upload.addEventListener("progress", (objEvent) => fncMoved(objEvent.loaded, objEvent.total || filWhat.size));
@@ -95,7 +109,7 @@ export function send(strPath, filWhat, fncMoved, objStop = null) {
 
 /** Saves a file of the server on this computer or phone. */
 export function save(strPath) {
-  const elmLink = make("a", { href: strPath, download: "" });
+  const elmLink = make("a", { href: where(strPath), download: "" });
   document.body.append(elmLink);
   elmLink.click();
   elmLink.remove();
@@ -127,7 +141,7 @@ export class News {
   open(blnLog = this.blnLog) {
     this.close();
     this.blnLog = blnLog;
-    this.objSource = new EventSource(`/api/live${blnLog ? "?log=1" : ""}`);
+    this.objSource = new EventSource(where(`/api/live${blnLog ? "?log=1" : ""}`));
     this.objSource.addEventListener("open", () => this.tell("link", true));
     for (const strKind of ["state", "players", "event", "log", "log-new", "transfers"]) {
       this.objSource.addEventListener(strKind, (objEvent) => this.tell(strKind, JSON.parse(objEvent.data)));
@@ -143,6 +157,12 @@ export class News {
         }, 5000);
       }
     });
+  }
+
+  /** Begins anew with another server. Nothing of the one before may show up on its pages. */
+  turn() {
+    this.dicLast = {};
+    this.open(false);
   }
 
   close() {

@@ -205,6 +205,12 @@ FEATURES: tuple[Feature, ...] = (
         "servers",
     ),
     Feature(
+        "customers",
+        "Customers",
+        "Rent out servers. Each customer only sees their own.",
+        "customers",
+    ),
+    Feature(
         "app_updates",
         "App updates",
         "Checks once a day. Always asks first.",
@@ -238,11 +244,13 @@ class FeatureHost:
 
     def is_on(self, strFeatureId: str) -> bool:
         """Says if the user wants a feature and may use it now. By default nobody is limited, activated or not."""
+        return bool(self._objEngine.settings.dicFeatures.get(strFeatureId)) and self.may_use(strFeatureId)
+
+    def may_use(self, strFeatureId: str) -> bool:
+        """Says if a feature works here once it is turned on."""
         from . import account
 
-        objEngine = self._objEngine
-        blnWanted = bool(objEngine.settings.dicFeatures.get(strFeatureId))
-        return blnWanted and account.works(objEngine, BY_ID[strFeatureId].strSwitch)
+        return account.works(self._objEngine, BY_ID[strFeatureId].strSwitch)
 
     def get(self, strFeatureId: str) -> Any | None:
         """A running feature, or None when it is off."""

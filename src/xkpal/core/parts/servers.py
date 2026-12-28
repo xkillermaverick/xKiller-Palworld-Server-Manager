@@ -317,6 +317,18 @@ class Servers(BaseRuntime):
             )
         return sorted(lstAll, key=lambda objOne: (not objOne.blnThis, not objOne.blnHere, objOne.strTitle.casefold()))
 
+    def title(self, strId: str) -> str:
+        """What the page calls a server."""
+        return self._title(strId)
+
+    def line(self, strId: str) -> Line | None:
+        """The connection to a server, for the control panel, which passes questions on over it."""
+        return self._dicLines.get(strId)
+
+    def ids(self) -> list[str]:
+        """The ID of every server in the list."""
+        return list(self._dicLines)
+
     def look_now(self) -> None:
         """Tries every connection that is broken again, without waiting for its turn."""
         if self._objLoop is not None:

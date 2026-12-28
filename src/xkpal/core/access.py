@@ -97,6 +97,8 @@ class Person:
 
     strName: str
     setRights: frozenset[str]
+    # The most players this person may allow on the server. 0 means there is no limit.
+    intPlayers: int = 0
 
     def may(self, strRight: str) -> bool:
         """Says if this person has a right."""

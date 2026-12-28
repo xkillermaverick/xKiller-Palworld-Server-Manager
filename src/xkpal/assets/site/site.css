@@ -48,6 +48,7 @@ main:focus { outline: none; }
 }
 .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side a small { margin-left: auto; font-weight: 400; white-space: nowrap; }
+.side .label small { display: block; }
 /* Every page has its own small colored tile, as in the app. */
 .tile { width: 23px; height: 23px; flex: none; border-radius: 6px; display: grid; place-items: center; color: #fff; background: var(--gray); }
 .tile .icon { width: 15px; height: 15px; }
@@ -58,12 +59,13 @@ a[data-page="backups"] .tile, a[data-page="events"] .tile, .tile.orange { backgr
 a[data-page="mods"] .tile, .tile.purple { background: #a64bd6; }
 a[data-page="website"] .tile { background: #0c8f83; }
 a[data-page="files"] .tile { background: #1f9fb8; }
-a[data-page="people"] .tile { background: #dd3a31; }
+a[data-page="people"] .tile, a[data-page="friends"] .tile { background: #dd3a31; }
+a[data-page="customers"] .tile { background: #28b14c; }
 @media (hover: hover) { .side a:hover, .pages a:hover { background: var(--raised); } }
 .side a[aria-current], .side a[aria-current]:hover { background: var(--accent); color: var(--on-accent); }
 .side a[aria-current] small { color: inherit; opacity: 0.85; }
 .side a[aria-current] .tile { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35); }
-.bottom { display: none; }
+.bottom, .chooser { display: none; }
 
 /* A page */
 
@@ -134,6 +136,10 @@ textarea.field { resize: vertical; min-height: 84px; }
 select.field { width: auto; max-width: 100%; }
 .named { display: flex; flex-direction: column; gap: 5px; font-weight: 500; }
 .named small { font-weight: 400; }
+.servers { border: 0; padding: 0; margin: 0; min-width: 0; font-weight: 500; }
+.copied { display: flex; align-items: center; gap: 10px; }
+.copied .key { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; letter-spacing: 0; background: var(--field, var(--window)); border-radius: 10px; padding: 7px 11px; }
+.servers legend { padding: 0; }
 input.number { width: 120px; text-align: right; }
 .toggle {
   appearance: none; -webkit-appearance: none; width: 46px; height: 28px; border-radius: 14px; background: var(--faint); position: relative;
@@ -232,7 +238,7 @@ dialog {
 dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 dialog, dialog form { gap: 14px; }
 dialog[open], dialog form { display: flex; flex-direction: column; }
-.foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 .said {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); translate: -50% 30px; opacity: 0; pointer-events: none; z-index: 20;
   display: flex; align-items: flex-start; gap: 10px; max-width: min(520px, calc(100vw - 28px)); padding: 12px 18px; border-radius: 14px;
@@ -260,6 +266,7 @@ img.view { height: 100%; mask-image: none; }
 @media (max-width: 760px) {
   body { flex-direction: column; }
   .side { display: none; }
+  .chooser { display: grid; margin-bottom: 6px; }
   main { padding: 6px 12px 24px; }
   .field { font-size: 16px; } /* Smaller text makes an iPhone zoom in when it is touched. */
   .bottom {
@@ -300,6 +307,8 @@ img.view { height: 100%; mask-image: none; }
   td:last-child:has(.button:nth-child(3)) { grid-column: 1 / -1; grid-row: auto; padding-top: 8px; }
   td:last-child:has(.button:nth-child(3)) .controls { justify-content: stretch; flex-wrap: wrap; }
   td:last-child .button:nth-last-child(n + 3), td:last-child .button:nth-last-child(n + 3) ~ .button { flex: 1 1 auto; padding-inline: 10px; }
+  /* Four of them stand in two even rows. */
+  td:last-child .controls:has(> .button:nth-child(4):last-child) { display: grid; grid-template-columns: 1fr 1fr; }
   /* In such a table every value stands at the right, with its name at the left, as in the settings of a phone. */
   table:has(td:last-child .button:nth-child(3)) td:not(:first-child, :last-child, :empty) {
     grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; color: var(--text);

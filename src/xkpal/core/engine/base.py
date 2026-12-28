@@ -36,7 +36,7 @@ from ..usage import Usage
 from ..versions import VersionLog
 from ..website import Website
 from ..worldconfig import WorldConfig
-from .states import Busy, Ended, SettingsChanged, Snapshot, State
+from .states import Busy, Ended, Held, SettingsChanged, Snapshot, State
 
 if TYPE_CHECKING:
     from ..service.deputy import Deputy
@@ -266,6 +266,11 @@ class Base:
     def wake(self) -> None:
         """Makes the background loop look now instead of in a few seconds."""
         self._objWake.set()
+
+    def _check_hold(self) -> None:
+        """Stops here while the server is paused."""
+        if strWhy := self.settings.objServer.strHeld:
+            raise Held(f"This server is paused. {strWhy}")
 
     def _need(self) -> tuple[ServerLayout, ServerProcess, WorldConfig]:
         """The parts that only exist for a server on this computer, or a clear reason why not."""

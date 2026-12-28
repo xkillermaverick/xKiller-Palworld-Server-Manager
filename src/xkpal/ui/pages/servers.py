@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -73,6 +74,8 @@ class ServersPage(Page):
         self.pnlMore.add(self.dorLink)
         self.dorBans = Door("shield", "red", "Shared bans", "", self._share)
         self.pnlMore.add(self.dorBans)
+        self.dorCustomers = Door("crown", "orange", "Customers", "", self._customers)
+        self.pnlMore.add(self.dorCustomers)
         self.add(self.pnlMore)
         self.finish()
         self.objBridge.sigServers.connect(self._heard)
@@ -151,6 +154,13 @@ class ServersPage(Page):
         self.wgtTools.setVisible(bool(lstServers))
         self.dorLink.setVisible(objPart is not None)
         self.dorBans.setVisible(len(lstServers) > 1)
+        objRenting = self.objEngine.objFeatures.get("customers")
+        lstCustomers = objRenting.objBook.everyone() if objRenting is not None else []
+        self.dorCustomers.tell(
+            f"{text.count(len(lstCustomers), 'customer')}. Managed on your website."
+            if lstCustomers
+            else "Rent out servers. Each customer only sees their own."
+        )
         self._show_round(objPart)
         if objPart is None:
             self._list_windows()
@@ -171,6 +181,35 @@ class ServersPage(Page):
             else "Whoever is banned on one server is banned on the others too."
         )
         self._show_picked()
+
+    def _customers(self) -> None:
+        """Opens the customers in the browser. What they need is turned on first, when the user agrees."""
+        dicFeatures = self.objEngine.settings.dicFeatures
+        lstNeeded = [strId for strId in ("servers", "site", "customers") if not self.objEngine.objFeatures.is_on(strId)]
+        if lstNeeded:
+            if not self.objEngine.objFeatures.may_use("customers"):
+                self.frmWindow.say("Renting out servers needs a product key.", "warn")
+                self.frmWindow.open("about")
+                return
+            strText = "This turns on your website, where you and your customers sign in."
+            if not Ask.sure(self.frmWindow, "Rent out servers?", strText, "Turn on"):
+                return
+            dicFeatures.update(dict.fromkeys(lstNeeded, True))
+            self.objBridge.attempt(self.objEngine.save_settings)
+        self.objBridge.run(self._customers_page, go)
+
+    def _customers_page(self) -> str:
+        """Waits until the website is open, which takes a moment when it was just turned on, and gives the address."""
+        dblUntil = time.monotonic() + 20
+        while time.monotonic() < dblUntil:
+            objSite = self.objEngine.objFeatures.get("site")
+            if objSite is not None and objSite.objServer is not None and objSite.objServer.open:
+                if self.objEngine.objFeatures.get("customers") is not None:
+                    return objSite.objHost.own_address("customers")
+            elif objSite is not None and objSite.strProblem:
+                raise RuntimeError(objSite.strProblem)
+            time.sleep(0.2)
+        raise RuntimeError("Your website did not open.")
 
     def _list_windows(self) -> None:
         """While the page is off, it only lists the servers on this computer, so that their windows can be opened."""

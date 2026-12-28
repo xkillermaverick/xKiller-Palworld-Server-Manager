@@ -7,35 +7,19 @@ browser never sees the key, and no certificate has to be accepted by hand. The w
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import hmac
-import logging
 import secrets
 import time
-from collections.abc import AsyncIterator
-from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 import aiohttp
 from aiohttp import web
 
-from .line import SITE_MARK, Line, words_for
-
-if TYPE_CHECKING:
-    from yarl import URL
-
-logApp = logging.getLogger(__name__)
+from .carry import carry
+from .line import Line
 
 WORD_FOR = 60.0
 STAYS_FOR = 12 * 3600.0
-# What a browser may send along, and what it gets to see. Cookies and keys stay on their own side.
-_IN = ("Accept", "Accept-Encoding", "Content-Type", "Range", "If-None-Match", "If-Modified-Since", "Sec-Fetch-Site")
-_OUT = (
-    *("Content-Type", "Content-Disposition", "Content-Range", "Accept-Ranges", "Cache-Control", "ETag", "Last-Modified"),
-    *("X-Content-Type-Options", "Referrer-Policy", "X-Frame-Options", "Cross-Origin-Resource-Policy", "Retry-After"),
-    *("Cross-Origin-Opener-Policy", "Permissions-Policy", "Access-Control-Allow-Origin", "X-Accel-Buffering"),
-    *("Content-Encoding", "Vary"),
-)
 
 
 class Gateway:
@@ -103,10 +87,11 @@ class Gateway:
         if objRequest.method not in ("GET", "HEAD") and strOrigin not in ("", f"http://127.0.0.1:{self.intPort}"):
             return web.Response(status=403, text="This was not asked for by this page.")
         self._dblUsed = time.monotonic()
-        objPlace = self._objLine.objPlace
-        if objPlace is None or self._objSession is None:
+        if self._objLine.objPlace is None or self._objSession is None:
             return web.json_response({"problem": "There is no connection to this server."}, status=502)
-        return await self._fetch(objRequest, objRequest.rel_url, objPlace.strAddress, objPlace.headers)
+        return await carry(
+            objRequest, self._objSession, self._objLine, objRequest.rel_url.raw_path_qs, fncReady=self._add_rules
+        )
 
     def _enter(self, strWord: str) -> web.Response:
         """Trades the word for a cookie. The word is worth nothing after that."""
@@ -117,55 +102,11 @@ class Gateway:
         objAnswer.set_cookie(self._strCookie, self._strPass, httponly=True, samesite="Strict", path="/")
         return objAnswer
 
-    async def _fetch(
-        self, objRequest: web.Request, objWhat: URL, strAddress: str, dicKey: dict[str, str]
-    ) -> web.StreamResponse:
-        """One question to the other computer."""
-        assert self._objSession is not None
-        dicHeaders = {strName: objRequest.headers[strName] for strName in _IN if strName in objRequest.headers}
-        # Answers are passed on as they arrive, so they may only be packed in a way this browser can unpack.
-        dicHeaders.setdefault("Accept-Encoding", "identity")
-        dicHeaders |= {strName: strValue for strName, strValue in dicKey.items() if strName not in SITE_MARK}
-        for strName in SITE_MARK:
-            # Whether a page of the site asked is for the other side to judge, so its mark is passed on and never added.
-            if strName in objRequest.headers:
-                dicHeaders[strName] = objRequest.headers[strName]
-        varBody: AsyncIterator[bytes] | None = None
-        if objRequest.can_read_body:
-            varBody = objRequest.content.iter_chunked(256 * 1024)
-            if objRequest.content_length is not None:
-                dicHeaders["Content-Length"] = str(objRequest.content_length)
-        try:
-            async with self._objSession.request(
-                objRequest.method,
-                f"{strAddress}{objWhat.raw_path_qs}",
-                headers=dicHeaders,
-                data=varBody,
-                ssl=self._objLine.varPin,
-                allow_redirects=False,
-                timeout=aiohttp.ClientTimeout(total=None, sock_connect=8, sock_read=600),
-            ) as objThere:
-                objAnswer = web.StreamResponse(status=objThere.status)
-                for strName in _OUT:
-                    if strName in objThere.headers:
-                        objAnswer.headers[strName] = objThere.headers[strName]
-                self._add_rules(objAnswer, objThere, strAddress)
-                if objThere.content_length is not None:
-                    objAnswer.content_length = objThere.content_length
-                with contextlib.suppress(ConnectionResetError):
-                    await objAnswer.prepare(objRequest)
-                    async for bytPiece in objThere.content.iter_any():
-                        await objAnswer.write(bytPiece)
-                    await objAnswer.write_eof()
-                return objAnswer
-        except (aiohttp.ClientError, TimeoutError, OSError) as excError:
-            logApp.info("A linked server could not be shown: %s", type(excError).__name__)
-            return web.json_response({"problem": words_for(excError)}, status=502)
-
-    def _add_rules(self, objAnswer: web.StreamResponse, objThere: aiohttp.ClientResponse, strAddress: str) -> None:
+    def _add_rules(self, objAnswer: web.StreamResponse, objThere: aiohttp.ClientResponse) -> None:
         """Keeps the other side's rules for the browser. The frames of plug-ins name an address, which is this one here."""
         strRules = objThere.headers.get("Content-Security-Policy", "default-src 'none'; sandbox")
-        strThere = urlsplit(strAddress).netloc
+        objPlace = self._objLine.objPlace
+        strThere = urlsplit(objPlace.strAddress).netloc if objPlace is not None else ""
         for strWay in ("https", "http"):
             strRules = strRules.replace(f"{strWay}://{strThere}/", f"http://127.0.0.1:{self.intPort}/")
         objAnswer.headers["Content-Security-Policy"] = strRules

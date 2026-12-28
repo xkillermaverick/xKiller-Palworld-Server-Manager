@@ -101,7 +101,7 @@ class TopBar(QWidget):
         self._objMove.setDuration(260)
         self._objMove.setEasingCurve(QEasingCurve.Type.InOutCubic)
 
-        self.btnStart = button("Start server", lambda: frmWindow.objBridge.attempt(objEngine.start_server), "sun")
+        self.btnStart = button("Start server", frmWindow.start_server, "sun")
         self.btnRestart = self._menu("Restart", objEngine.restart_server)
         self.btnStop = self._menu("Stop", objEngine.stop_server)
         self.btnStop.menu().addSeparator()
@@ -263,6 +263,8 @@ class TopBar(QWidget):
         strWords, strRole = WORDS[objNow.enmState]
         if objNow.blnAsleep:
             strWords = "Asleep until someone joins"
+        elif objNow.enmState is State.STOPPED and self.frmWindow.objEngine.settings.objServer.strHeld:
+            strWords, strRole = "Paused", "warn"
         elif objNow.enmState is State.AWAY and objNow.enmLink is Link.REFUSED:
             strWords = "It refused the admin password"
         elif objNow.enmState is State.RUNNING and objNow.dblStartedAt:

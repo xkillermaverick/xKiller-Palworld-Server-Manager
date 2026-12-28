@@ -30,6 +30,7 @@ CLOSED = catalog.SECRET_KEYS | {
     "BanListURL",
     "bUseAuth",
 }
+PLAYERS = "ServerPlayerMaxNum"
 
 
 def _world(objHost: Host) -> WorldConfig:
@@ -111,6 +112,9 @@ def change_settings(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[s
             dicChanges[strKey] = catalog.to_raw(objSetting, varValue)
         except TypeError as excError:
             raise SiteError(f"{objSetting.strLabel} has a value that cannot be used.") from excError
+    intMost = objCaller.objPerson.intPlayers
+    if intMost and PLAYERS in dicChanges and float(dicChanges[PLAYERS] or 0) > intMost:
+        raise SiteError(f"Your plan allows {intMost} players.")
     blnNow = objHost.do(objCaller, lambda: objHost.objEngine.change_world_settings(dicChanges))
     return {"said": "Saved." if blnNow else "Saved. It counts after the next restart."}
 

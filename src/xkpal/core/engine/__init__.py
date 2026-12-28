@@ -28,7 +28,7 @@ from .guardjobs import GuardJobs
 from .installing import Installing
 from .modjobs import ModJobs
 from .running import Running
-from .states import PROBLEMS, Busy, Ended, Link, LogLine, SettingsChanged, Snapshot, State, TaskView
+from .states import PROBLEMS, Busy, Ended, Held, Link, LogLine, SettingsChanged, Snapshot, State, TaskView
 from .watching import Watching
 from .worldjobs import WorldJobs
 
@@ -37,6 +37,7 @@ __all__ = [
     "Busy",
     "Ended",
     "Engine",
+    "Held",
     "Link",
     "LogLine",
     "SettingsChanged",

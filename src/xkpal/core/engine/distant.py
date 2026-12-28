@@ -50,6 +50,7 @@ class Distant(Jobs):
 
     def _bring_up_distant(self, objTask: Task, strTitle: str) -> None:
         """Lets the panel on the other computer start the server, and waits until it answers."""
+        self._check_hold()
         if self.objHelper is None:
             raise LaunchError(
                 "This server runs on another computer. To start it from here, connect AMP or a panel on Server setup."

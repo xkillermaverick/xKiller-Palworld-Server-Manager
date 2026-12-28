@@ -16,11 +16,17 @@ if TYPE_CHECKING:
     from ..host import Caller, Host
 
 
-def _within(objHost: Host, objCaller: Caller, strRole: str) -> None:
-    """Stops here when a role allows more than the person who asks may do."""
+def _known_role(objHost: Host, strRole: str) -> list[access.Role]:
+    """Stops here when there is no such role. Gives the roles the owner made."""
     lstOwn = objHost.objEngine.settings.objAccess.lstRoles
     if strRole not in [objRole.strId for objRole in access.roles(lstOwn)]:
         raise SiteError("There is no such role.")
+    return lstOwn
+
+
+def _within(objHost: Host, objCaller: Caller, strRole: str) -> None:
+    """Stops here when a role allows more than the person who asks may do."""
+    lstOwn = _known_role(objHost, strRole)
     if not access.rights(strRole, lstOwn) <= objCaller.objPerson.setRights:
         raise SiteError("That role allows more than yours.")
 
@@ -28,11 +34,20 @@ def _within(objHost: Host, objCaller: Caller, strRole: str) -> None:
 def _other(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Member:
     """The account that is meant. Nobody can change their own, or one that may do more."""
     objMember = objHost.objPeople.find(text_of(dicAsked, "id", 40))
+    if objMember.strCustomer:
+        raise SiteError("This account belongs to a customer.")
     if objMember.strId == objCaller.objMember.strId:
         raise SiteError("You cannot change your own account here.")
     if not objHost.person(objMember).setRights <= objCaller.objPerson.setRights:
         raise SiteError(f"{objMember.strName} may do more than you, so you cannot change that account.")
     return objMember
+
+
+def _servers(objHost: Host) -> list[dict[str, str]]:
+    """The other servers somebody can have a role on."""
+    objShares = objHost.objShares
+    lstIds = objShares.servers.ids() if objShares.servers is not None else []
+    return [{"id": strId, "name": objShares.title(strId)} for strId in lstIds if strId != objShares.strOwn]
 
 
 def everyone(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
@@ -52,9 +67,12 @@ def everyone(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, An
                 "seen": objOne.dblSeen,
                 "you": objOne.strId == objCaller.objMember.strId,
                 "mine": objHost.person(objOne).setRights <= setMine,
+                "servers": objOne.dicServers,
             }
             for objOne in objHost.objPeople.everyone()
+            if not objOne.strCustomer
         ],
+        "servers": _servers(objHost),
         "roles": [
             {
                 "id": objRole.strId,
@@ -90,6 +108,30 @@ def set_role(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     _within(objHost, objCaller, strRole)
     objHost.objPeople.set_role(objMember.strId, strRole)
     objHost.note(objCaller, f"Control panel: {objMember.strName}", f"Role now: {objHost.role_name(strRole)}")
+
+
+def set_servers(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Gives somebody a role on the other servers. No role means they do not see it."""
+    objMember, varServers = _other(objHost, objCaller, dicAsked), dicAsked.get("servers")
+    lstOwn, setKnown = objHost.objEngine.settings.objAccess.lstRoles, {dicOne["id"] for dicOne in _servers(objHost)}
+    if not isinstance(varServers, dict) or not set(varServers) <= setKnown:
+        raise SiteError("This server is not in the list any more.")
+    # A server that is out of the list for now keeps its role.
+    dicServers = {strId: strRole for strId, strRole in objMember.dicServers.items() if strId not in varServers}
+    for strId, varRole in varServers.items():
+        strRole = str(varRole)
+        if strRole == objMember.dicServers.get(strId, ""):
+            pass
+        elif (
+            not access.rights(strRole or objMember.dicServers[strId], lstOwn)
+            <= objHost.objShares.on(objCaller.objMember, strId).setRights
+        ):
+            raise SiteError("That role allows more than yours.")
+        if strRole:
+            _known_role(objHost, strRole)
+            dicServers[strId] = strRole
+    objHost.objPeople.set_servers(objMember.strId, dicServers)
+    objHost.note(objCaller, f"Control panel: {objMember.strName}", "Other servers changed")
 
 
 def stop(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
@@ -152,6 +194,7 @@ ROUTES = (
     Route("POST", "/api/people/add", add, "people", "people", blnProof=True),
     Route("POST", "/api/people/invite", invite, "people", "people", blnProof=True),
     Route("POST", "/api/people/role", set_role, "people", "people", blnProof=True),
+    Route("POST", "/api/people/servers", set_servers, "people", "people", blnProof=True),
     Route("POST", "/api/people/stop", stop, "people", "people", blnProof=True),
     Route("POST", "/api/people/remove", remove, "people", "people", blnProof=True),
     Route("GET", "/api/blocks", blocks, "people", "people"),

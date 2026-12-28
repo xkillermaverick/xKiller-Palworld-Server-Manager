@@ -295,6 +295,14 @@ class Window(QMainWindow):
         self.wgtTray.tell(objEvent)
         self._refresh()
 
+    def start_server(self) -> None:
+        """Starts the server. One that is paused, because a customer did not pay for example, is asked about first."""
+        strHeld = self.objEngine.settings.objServer.strHeld
+        if not strHeld:
+            self.objBridge.attempt(self.objEngine.start_server)
+        elif Ask.sure(self, "Start anyway?", f"The server is paused. {strHeld}", "Start"):
+            self.objBridge.attempt(lambda: self.objEngine.hold(""))
+
     def say(self, strWords: str, strRole: str = "") -> None:
         """Shows a short message at the top."""
         self.wgtNotice.say(strWords, strRole)
