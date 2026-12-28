@@ -140,13 +140,15 @@ http {{
 
 
 # What Apache needs for this, in the order it wants. Some systems have a part of it built in already.
+_WORK = ("mpm_event", "mpm_worker", "mpm_prefork")  # Ways to handle many visitors. The first one that is there is used.
 _PARTS = (
-    "mpm_event", "unixd", "authn_core", "authz_core", "mime", "log_config", "alias", "headers", "socache_shmcb", "ssl",
+    "unixd", "authn_core", "authz_core", "mime", "log_config", "alias", "headers", "socache_shmcb", "ssl",
     "proxy", "proxy_http",
 )  # fmt: skip
 _PART_PLACES = (
     "/usr/lib/apache2/modules", "/usr/lib64/httpd/modules", "/etc/httpd/modules", "/usr/lib/httpd/modules",
     "/usr/lib64/apache2", "/usr/lib/apache2", "/opt/homebrew/lib/httpd/modules", "/usr/local/lib/httpd/modules",
+    "/usr/libexec/apache2",
 )  # fmt: skip
 
 
@@ -156,9 +158,13 @@ def _for_apache(pthData: Path, pthProgram: Path, strName: str, intPort: int) -> 
     pthParts = pthProgram.parents[1] / "modules"
     if not WINDOWS:
         pthParts = next((Path(strOne) for strOne in _PART_PLACES if Path(strOne, "mod_ssl.so").is_file()), pthParts)
+    # A Mac brings its own Apache with parts for itself, and the one from Homebrew has others.
+    if pthProgram.is_relative_to("/opt/homebrew"):
+        pthParts = Path("/opt/homebrew/lib/httpd/modules")
+    lstWork = [strPart for strPart in _WORK if (pthParts / f"mod_{strPart}.so").is_file()]
     strParts = "\n".join(
         f"LoadModule {strPart}_module {_quoted(pthParts / f'mod_{strPart}.so')}"
-        for strPart in _PARTS
+        for strPart in (*lstWork[:1], *_PARTS)
         if (pthParts / f"mod_{strPart}.so").is_file()
     )
     # Two lines for the errors: the ones before the settings are read, and the ones after.
