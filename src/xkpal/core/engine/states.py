@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from ..airlock import AirlockError
 from ..backup import BackupError
 from ..download import DownloadError
 from ..ini import IniError
@@ -28,6 +29,7 @@ PROBLEMS = (
     RconError,
     SteamError,
     ThemeError,
+    AirlockError,
     VersionError,
     BackupError,
     DownloadError,

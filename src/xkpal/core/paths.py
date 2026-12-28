@@ -208,6 +208,11 @@ class AppPaths:
         return self.pthRoot / "themes"
 
     @property
+    def backgrounds(self) -> Path:
+        """The folder with the user's own picture or video for the background, checked and cleaned."""
+        return self.pthRoot / "backgrounds"
+
+    @property
     def tools(self) -> Path:
         """The folder with extra tools."""
         return self.pthRoot / "tools"

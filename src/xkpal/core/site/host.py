@@ -95,7 +95,7 @@ class Host:
         self.objHere = Here()
         self.objShield = Shield(self.pthKeep / "blocks.json", self.options, self._blocked)
         self.objPlugins = Plugins(self.pthKeep / "plug-ins")
-        self.objDesign = Kept(self.pthKeep / "website")
+        self.objDesign = Kept(self.pthKeep / "website", lambda: objEngine.settings.objScanner.blnRedraw)
         # The live values of the website, while the site is open.
         self.objValues: Values | None = None
         # The last message of each kind of shop.

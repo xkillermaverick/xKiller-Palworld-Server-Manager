@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from .notices import AccessSettings, BotSettings, ChatSettings, NotificationSettings, TelegramSettings
 from .remote import RemoteSettings, SiteSettings
@@ -48,6 +49,15 @@ class InterfaceSettings:
     # What the server is shown in: a landscape, or a picture of your own.
     strLandscape: str = "hills"
     strPicture: str = ""
+    # What the user changed about the look by hand, under the names in core/skin.py. The rest comes from the theme file
+    # and from the system.
+    dicLook: dict[str, Any] = field(default_factory=dict)
+    # The order of the pages and of the cards on the dashboard, what is put away, and own names for pages.
+    lstPages: list[str] = field(default_factory=list)
+    lstPagesAway: list[str] = field(default_factory=list)
+    dicPageNames: dict[str, str] = field(default_factory=dict)
+    lstCards: list[str] = field(default_factory=list)
+    lstCardsAway: list[str] = field(default_factory=list)
     # Larger controls for fingers: "auto" follows what is in use, "on" and "off" stay that way.
     strTouch: str = "auto"
     intScale: int = 100

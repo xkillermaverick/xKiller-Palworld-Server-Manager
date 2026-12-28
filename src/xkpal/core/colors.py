@@ -54,6 +54,15 @@ class Palette:
     bad: str
     danger: str
     danger_hover: str
+    # Words that can have a color of their own: titles, and those on buttons, in boxes and in the list of pages.
+    title: str
+    button_text: str
+    field_text: str
+    side_text: str
+    # The chosen page in the list, the words on it, and a switch that is on.
+    chosen: str
+    chosen_text: str
+    switch: str
     # Other colors for the small pictures in front of a name, under the names in SYSTEM.
     pictures: dict[str, str] = field(default_factory=dict, hash=False)
 
@@ -81,6 +90,13 @@ DARK = Palette(
     bad="#FF7A70",
     danger="#D9291F",
     danger_hover="#EA3D33",
+    title="#F5F5F7",
+    button_text="#F5F5F7",
+    field_text="#F5F5F7",
+    side_text="#F5F5F7",
+    chosen="#1D395A",
+    chosen_text="#7BBFFF",
+    switch="#0A6FE0",
 )
 
 LIGHT = Palette(
@@ -106,6 +122,13 @@ LIGHT = Palette(
     bad="#C9251B",
     danger="#D9291F",
     danger_hover="#B81F16",
+    title="#1D1D1F",
+    button_text="#1D1D1F",
+    field_text="#1D1D1F",
+    side_text="#1D1D1F",
+    chosen="#DCEBFB",
+    chosen_text="#005FC2",
+    switch="#0071E3",
 )
 
 # The names a theme file can give a color. Only "window" and "text" have to be there.
@@ -196,13 +219,22 @@ def with_accent(objBase: Palette, strAccent: str) -> Palette:
     # Blue is what the standard colors are made with, a little lighter in the dark.
     if not is_color(strColor) or (strAccent == "blue" and objBase in (DARK, LIGHT)):
         return objBase
+    strInk = readable(strColor, objBase.panel, INK)
     return replace(
         objBase,
         accent=strColor.upper(),
         accent_hover=mixed(strColor, "#FFFFFF" if objBase.dark else "#000000", 0.12),
         on_accent=words_on(strColor),
-        ink=readable(strColor, objBase.panel, INK),
+        ink=strInk,
+        switch=strColor.upper(),
+        **_chosen(objBase.side, strColor, strInk, objBase.dark),
     )
+
+
+def _chosen(strSide: str, strAccent: str, strInk: str, blnDark: bool) -> dict[str, str]:
+    """The quiet ground of the chosen page, with a little of the accent in it, and words that can be read on it."""
+    strGround = mixed(strSide, strAccent, 0.34 if blnDark else 0.14)
+    return {"chosen": strGround, "chosen_text": readable(strInk, strGround, TEXT)}
 
 
 def look(blnDark: bool, strAccent: str, objFile: ThemeFile | None = None) -> Palette:
@@ -254,6 +286,8 @@ def completed(dicGiven: dict[str, str], dicPictures: dict[str, str] | None = Non
         "bad": objUsual.bad,
         "danger": objUsual.danger,
         "danger_hover": objUsual.danger_hover,
+        **dict.fromkeys(("title", "button_text", "field_text", "side_text"), strText),
+        "switch": strAccent,
     } | dicGiven
     dicFilled |= {"window": strWindow, "panel": strPanel, "text": strText}
     for strName in ("soft", "good", "warn", "bad"):
@@ -267,6 +301,15 @@ def completed(dicGiven: dict[str, str], dicPictures: dict[str, str] | None = Non
         dicFilled["on_accent"] = words_on(dicFilled["accent"])
         # A color halfway between light and dark suits neither white nor black words.
         dicFilled["accent"] = readable(dicFilled["accent"], dicFilled["on_accent"], TEXT)
+    dicFilled = _chosen(dicFilled["side"], strAccent, dicFilled["ink"], blnDark) | dicFilled
+    for strName, strGround in (
+        ("title", strBehind),
+        ("button_text", dicFilled["raised"]),
+        ("field_text", dicFilled["field"]),
+        ("side_text", dicFilled["side"]),
+        ("chosen_text", dicFilled["chosen"]),
+    ):
+        dicFilled[strName] = readable(dicFilled[strName], strGround, TEXT)
     return Palette(
         dark=blnDark,
         **{strName: strColor.upper() for strName, strColor in dicFilled.items()},

@@ -43,8 +43,15 @@ jobs:
           $strTool = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
           & $strTool -SignatureUpdate | Select-Object -Last 2
           foreach ($strPlace in "$PWD\dist", "$PWD\build\$env:NAME") {
-            & $strTool -Scan -ScanType 3 -File $strPlace -DisableRemediation
-            if ($LASTEXITCODE -ne 0) { throw "Defender does not like $strPlace." }
+            # Defender renews itself now and then, and does not answer in the meantime. That is no answer, so ask again.
+            foreach ($intTry in 1..6) {
+              $strSaid = & $strTool -Scan -ScanType 3 -File $strPlace -DisableRemediation | Out-String
+              $intEnd = $LASTEXITCODE
+              Write-Host $strSaid
+              if ($intEnd -eq 0 -or $strSaid -notmatch "Failed with hr") { break }
+              Start-Sleep -Seconds 30
+            }
+            if ($intEnd -ne 0) { throw "Defender does not like $strPlace, or could not look at it." }
           }
       - name: Install it, open it, uninstall it
         shell: pwsh

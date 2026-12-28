@@ -6,9 +6,13 @@ import logging
 import secrets
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from ...airlock import gate
+from ...airlock.kinds import FILMS, PICTURES, SHOWN
+from ...airlock.kinds import of as ending_of
 from ...files import PRIVATE, move_file, read_json, write_json
 from ..people import SiteError
 from . import check, starts
@@ -17,33 +21,15 @@ logApp = logging.getLogger(__name__)
 
 MOST_VERSIONS = 30
 MOST_FILES = 500
-# What a browser may show. The first bytes decide, because anybody can give a file another name.
-PICTURES = {
-    ".png": (b"\x89PNG\r\n\x1a\n", 0, "image/png"),
-    ".jpg": (b"\xff\xd8\xff", 0, "image/jpeg"),
-    ".gif": (b"GIF8", 0, "image/gif"),
-    ".webp": (b"WEBP", 8, "image/webp"),
-    ".avif": (b"ftypavif", 4, "image/avif"),
-}
-FILMS = {".webm": (b"\x1aE\xdf\xa3", 0, "video/webm"), ".mp4": (b"ftyp", 4, "video/mp4")}
-SHOWN = {strEnding: tupKind[2] for strEnding, tupKind in {**PICTURES, **FILMS}.items()}
 SAVED = "application/octet-stream"
-
-
-def ending_of(bytFirst: bytes) -> str:
-    """The ending that fits the first bytes of a picture or a video. Empty for everything else."""
-    for strEnding, (bytMark, intAt, _strType) in {**PICTURES, **FILMS}.items():
-        if bytFirst[intAt : intAt + len(bytMark)] == bytMark:
-            return strEnding
-    return ""
 
 
 class Kept:
     """The folder of the website."""
 
-    def __init__(self, pthFolder: Path) -> None:
-        """Nothing is read before somebody asks."""
-        self.pthFolder = pthFolder
+    def __init__(self, pthFolder: Path, fncRedraw: Callable[[], bool] = lambda: True) -> None:
+        """Nothing is read before somebody asks. `fncRedraw` says if pictures are painted again when they arrive."""
+        self.pthFolder, self._fncRedraw = pthFolder, fncRedraw
         self.pthMedia = pthFolder / "media"
         self._pthLive, self._pthDraft = pthFolder / "live.json", pthFolder / "draft.json"
         self._pthVersions, self._pthNames = pthFolder / "versions", pthFolder / "media.json"
@@ -172,6 +158,9 @@ class Kept:
             strEnding = ending_of(filPart.read(16))
         if not strEnding and not blnAny:
             raise SiteError("This is not a PNG, JPEG, WebP, GIF or AVIF picture, or a WebM or MP4 video.")
+        if strEnding:
+            # What a browser shows is checked and cleaned first. It can take a moment, so nobody has to wait for it.
+            strEnding = gate.picture_or_film(pthPart, blnRedraw=self._fncRedraw()).strEnding
         with self._lckGuard:
             dicNames = self.names()
             if len(dicNames) >= MOST_FILES:

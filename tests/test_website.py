@@ -13,7 +13,9 @@ from types import SimpleNamespace
 import pytest
 
 from conftest import Bench
+from test_airlock import picture
 from test_site_server import Browser, Open
+from xkpal.core.airlock import AirlockError
 from xkpal.core.settings import AppSettings, SettingsStore, to_dict
 from xkpal.core.site import folder
 from xkpal.core.site.design import bundle, check, elements, looks, outside, starts
@@ -21,7 +23,7 @@ from xkpal.core.site.design.kept import Kept, ending_of
 from xkpal.core.site.here import Here
 from xkpal.core.site.people import SiteError
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 40
+PNG = picture()
 
 
 @pytest.fixture
@@ -221,7 +223,7 @@ def test_a_website_moves_to_another_server(kept: Kept, tmp_path: Path) -> None:
     dicDesign = bundle.unpack(objOther, pthPacked, tmp_path)
     strNew = dicDesign["pages"][0]["blocks"][0]["with"]["picture"]
     assert strNew != strPicture
-    assert objOther.media(strNew)[0].read_bytes() == PNG
+    assert ending_of(objOther.media(strNew)[0].read_bytes()) == ".png"
     assert objOther.names()[strNew]["name"] == "tower.png"
 
 
@@ -242,7 +244,7 @@ def test_a_full_drive_takes_no_more_files(kept: Kept, tmp_path: Path, monkeypatc
 
 
 def test_a_packed_website_writes_nowhere_else(kept: Kept, tmp_path: Path) -> None:
-    """Names that lead out of the folder are ignored, and a file that is no website is refused."""
+    """A name that leads out of the folder is a reason to refuse all of it, and so is a file that is no website."""
     bytAll = io.BytesIO()
     with zipfile.ZipFile(bytAll, "w") as filAll:
         dicBad = {"../../evil.png": {"name": "evil.png"}}
@@ -252,7 +254,8 @@ def test_a_packed_website_writes_nowhere_else(kept: Kept, tmp_path: Path) -> Non
         filAll.writestr("media/../../evil.png", PNG)
     pthBad = tmp_path / "bad.zip"
     pthBad.write_bytes(bytAll.getvalue())
-    bundle.unpack(kept, pthBad, tmp_path)
+    with pytest.raises((SiteError, AirlockError)):
+        bundle.unpack(kept, pthBad, tmp_path)
     assert not kept.names()
     assert not list(tmp_path.parent.rglob("evil.png"))
     pthBad.write_bytes(b"PK nothing")

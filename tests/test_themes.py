@@ -64,7 +64,7 @@ def test_words_that_could_not_be_read_are_put_right():
         (b"{}", "not a theme file"),
         (b"[" * 60000, "theme"),
         (b" " * 70000, "too large"),
-        (written(format=2, dark=NIGHT), "newer version"),
+        (written(format=3, dark=NIGHT), "newer version"),
         (written(dark=[]), "group dark"),
         (written(dark=NIGHT | {"window": "red"}), "window has to look like"),
         (written(dark=NIGHT | {"window": "#fff;} body{display:none"}), "window has to look like"),

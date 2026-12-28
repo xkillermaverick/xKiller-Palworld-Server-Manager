@@ -167,6 +167,9 @@ class ScannerSettings:
     blnHoldUnsure: bool = False
     # Zero means that the server folder is only looked at when asked.
     intEveryDays: int = 0
+    # Pictures from outside are painted again, so nothing hidden in one gets through. What a file is and what is in it
+    # is checked in any case.
+    blnRedraw: bool = True
 
 
 @dataclass(slots=True)

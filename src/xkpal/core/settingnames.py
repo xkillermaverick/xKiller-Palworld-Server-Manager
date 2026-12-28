@@ -7,6 +7,7 @@ written down, under the name it has in the file. A test makes sure that every na
 from __future__ import annotations
 
 from .language import NAMES as LANGUAGES
+from .skin import SCENES
 
 # Where a setting is found, by the beginning of its path. The longest beginning counts.
 AREAS = {
@@ -127,6 +128,7 @@ NAMES = {
     "scanner.engines": "Quarantine after",
     "scanner.hold_unsure": "Quarantine unscanned files",
     "scanner.every_days": "Scan the server folder every",
+    "scanner.redraw": "Redraw added pictures",
     "rules.names": "Part of a name",
     "rules.names_then": "Blocked names",
     "rules.words": "Word",
@@ -209,7 +211,13 @@ NAMES = {
     "interface.theme": "Theme",
     "interface.theme_file": "Colors",
     "interface.accent": "Accent color",
-    "interface.landscape": "Landscape",
+    "interface.landscape": "Background",
+    "interface.look": "Look",
+    "interface.pages": "Order of the pages",
+    "interface.pages_away": "Hidden pages",
+    "interface.page_names": "Names of the pages",
+    "interface.cards": "Order of the cards",
+    "interface.cards_away": "Hidden cards",
     "interface.touch": "Touch controls",
     "interface.scale": "Size",
     "interface.close_to_tray": "Keep running in the background",
@@ -236,7 +244,7 @@ CHOICES = {
     "interface.language": {"auto": "Automatic", **LANGUAGES},
     "interface.theme": {"auto": "Automatic", "dark": "Dark", "light": "Light"},
     "interface.touch": {"auto": "Automatic", "on": "Always", "off": "Never"},
-    "interface.landscape": {"hills": "Grassland", "snow": "Frozen peaks", "desert": "Desert", "volcano": "Volcano"},
+    "interface.landscape": {**SCENES, "own": "Your own", "theme": "From the theme"},
 }
 
 

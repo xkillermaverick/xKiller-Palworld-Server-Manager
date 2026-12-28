@@ -37,6 +37,10 @@ def main() -> int:
         from .core.signals import helper
 
         return helper(int(lstArguments[1]))
+    if lstArguments[:1] == ["--redraw"] and len(lstArguments) == 3:
+        from .core.airlock.redraw import work
+
+        return work(*lstArguments[1:])
     objOptions = _options(lstArguments)
     if objOptions.version:
         from . import __version__

@@ -1,26 +1,33 @@
-"""Theme files: colors for the app and its site that anybody can write in a text editor.
+"""Theme files: the look of the app and its site, written so that anybody can change it in a text editor.
 
-A theme file is a small JSON file. It can only hold colors such as #1E2230 and the words that name it, never a font, a
-picture, an address or a piece of a style sheet. That way a file from a stranger can look odd, but do nothing.
-How to write one is explained in docs/themes.md.
+A theme file is a small JSON file. It can hold colors such as #1E2230, numbers, a few known words, and the name of one
+picture or video that lies beside it. It never holds a font, an address or a piece of a style sheet. That way a file
+from a stranger can look odd, but do nothing. How to write one is explained in docs/themes.md.
+
+Everything in one file, with the picture or the video, is a look: core/lookfile.py reads and writes those.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+import shutil
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import colors
+from . import arrangement, colors, skin
 from .colors import DARK, LIGHT, Palette
 from .files import write_atomic, write_json
 from .language import Name
 from .paths import asset
 
-FORMAT = 1
+FORMAT = 2
 ENDING = ".json"
+# A theme that brings a picture or a video has a folder of its own, with these files in it.
+MAIN = "theme.json"
+MEDIA = "background"
+MEDIA_ENDINGS = (*skin.PICTURES, ".gif", *skin.FILMS)
 # A theme has a few dozen short lines. Anything much larger is something else.
 MOST_BYTES = 64 * 1024
 LONGEST_NAME = 40
@@ -44,11 +51,17 @@ class ThemeFile:
     objDark: Palette | None
     # Came with the app, so it cannot be removed.
     blnOurs: bool = False
+    # What it says about shapes, see-through parts and the background, under the names in core/skin.py.
+    dicSkin: dict[str, Any] = field(default_factory=dict)
+    # Its own picture or video.
+    pthMedia: Path | None = None
+    # The order of the pages and cards, when the theme has one. It is only used when the user asks for it.
+    dicArrangement: dict[str, Any] = field(default_factory=dict)
 
     @property
     def only(self) -> str:
-        """ "dark" or "light" when the theme has nothing but that. Empty when it has both."""
-        return "" if self.objLight and self.objDark else "dark" if self.objDark else "light"
+        """ "dark" or "light" when the theme has nothing but that. Empty when it has both, or no colors at all."""
+        return "" if bool(self.objLight) == bool(self.objDark) else "dark" if self.objDark else "light"
 
     def look(self, blnDark: bool) -> Palette:
         """The colors for dark or light. A theme with one look uses that for both."""
@@ -83,12 +96,37 @@ def _look(varRow: Any, strWhich: str) -> Palette:
     return objLook
 
 
+def _skin(dicRow: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """Checks what a theme says about shapes, see-through parts and the background. Also gives the name of its file."""
+    dicSkin: dict[str, Any] = {}
+    strFile = ""
+    for strGroup in (skin.SHAPE, skin.SEE, skin.BACK):
+        varGroup = dicRow.get(strGroup, {})
+        if not isinstance(varGroup, dict):
+            raise ThemeError(f"The group {strGroup} is not written the right way.")
+        for strName, varValue in varGroup.items():
+            if (strGroup, strName) == (skin.BACK, "file"):
+                strFile = varValue if isinstance(varValue, str) else "?"
+                # Only one name is possible, so a theme can never point at another file of this computer.
+                if strFile not in {MEDIA + strEnding for strEnding in MEDIA_ENDINGS}:
+                    raise ThemeError("The background has to be a file called background, such as background.jpg.")
+                continue
+            strKey = f"{strGroup}.{strName}"
+            objPart = skin.BY_KEY.get(strKey)
+            if objPart is None:
+                raise ThemeError(f"There is nothing called {Name(strName[:40])} under {strGroup}.")
+            if not objPart.allows(varValue):
+                raise ThemeError(f"{strName} under {strGroup} can be: {objPart.wanted}.")
+            dicSkin[strKey] = varValue
+    return dicSkin, strFile
+
+
 def _words(varText: Any) -> str:
     """A name from a file, short and on one line."""
     return Name(" ".join("".join(filter(str.isprintable, str(varText or ""))).split())[:LONGEST_NAME])
 
 
-def parse(bytData: bytes, strId: str, *, blnOurs: bool = False) -> ThemeFile:
+def parse(bytData: bytes, strId: str, *, blnOurs: bool = False, pthFolder: Path | None = None) -> ThemeFile:
     """Reads a theme. Raises ThemeError with words that help to put it right."""
     if len(bytData) > MOST_BYTES:
         raise ThemeError("This file is too large for a theme.")
@@ -98,11 +136,16 @@ def parse(bytData: bytes, strId: str, *, blnOurs: bool = False) -> ThemeFile:
         raise ThemeError(f"There is a mistake in line {excError.lineno} of the theme file.") from excError
     except (ValueError, RecursionError) as excError:
         raise ThemeError("This is not a theme file.") from excError
-    if not isinstance(varRow, dict) or not ("light" in varRow or "dark" in varRow):
+    tupGroups = ("light", "dark", skin.SHAPE, skin.SEE, skin.BACK, "arrangement")
+    if not isinstance(varRow, dict) or not any(strGroup in varRow for strGroup in tupGroups):
         raise ThemeError("This is not a theme file. It needs colors under light, under dark or under both.")
-    if varRow.get("format", FORMAT) != FORMAT:
+    if varRow.get("format", 1) not in (1, FORMAT):
         raise ThemeError("This theme file was made for a newer version of the app.")
     strName = _words(varRow.get("name")) or Name(strId)
+    dicSkin, strFile = _skin(varRow)
+    pthMedia = pthFolder / strFile if pthFolder is not None and strFile else None
+    if pthMedia is not None and (pthMedia.is_symlink() or not pthMedia.is_file()):
+        pthMedia = None
     return ThemeFile(
         strId=strId,
         # The names of the app's own themes are ordinary words, so they are translated.
@@ -111,6 +154,9 @@ def parse(bytData: bytes, strId: str, *, blnOurs: bool = False) -> ThemeFile:
         objLight=_look(varRow["light"], "light") if "light" in varRow else None,
         objDark=_look(varRow["dark"], "dark") if "dark" in varRow else None,
         blnOurs=blnOurs,
+        dicSkin=dicSkin,
+        pthMedia=pthMedia,
+        dicArrangement=arrangement.checked(varRow["arrangement"]) if "arrangement" in varRow else {},
     )
 
 
@@ -121,7 +167,21 @@ def read(pthFile: Path, *, blnOurs: bool = False) -> ThemeFile:
             bytData = filTheme.read(MOST_BYTES + 1)
     except OSError as excError:
         raise ThemeError(f"The theme file could not be read: {excError.strerror or excError}") from excError
+    if pthFile.name == MAIN:
+        return parse(bytData, pthFile.parent.name, blnOurs=blnOurs, pthFolder=pthFile.parent)
     return parse(bytData, pthFile.stem, blnOurs=blnOurs)
+
+
+def files_in(pthFolder: Path) -> list[Path]:
+    """The theme files of a folder: single ones, and those with a folder of their own."""
+    lstFound = [*pthFolder.glob("*" + ENDING), *pthFolder.glob("*/" + MAIN)]
+    # One that begins with a dot is just being written.
+    return [pthOne for pthOne in lstFound if not name_of(pthOne).startswith(".")]
+
+
+def name_of(pthFile: Path) -> str:
+    """The name the settings remember for a theme file."""
+    return pthFile.parent.name if pthFile.name == MAIN else pthFile.stem
 
 
 def available(pthOwn: Path) -> tuple[list[ThemeFile], dict[str, str]]:
@@ -132,11 +192,11 @@ def available(pthOwn: Path) -> tuple[list[ThemeFile], dict[str, str]]:
     dicThemes: dict[str, ThemeFile] = {}
     dicWrong: dict[str, str] = {}
     for pthFolder, blnOurs in ((asset("themes"), True), (pthOwn, False)):
-        for pthFile in sorted(pthFolder.glob("*" + ENDING), key=lambda pthOne: pthOne.name.casefold()):
+        for pthFile in sorted(files_in(pthFolder), key=lambda pthOne: name_of(pthOne).casefold()):
             try:
-                dicThemes[pthFile.stem] = read(pthFile, blnOurs=blnOurs)
+                dicThemes[name_of(pthFile)] = read(pthFile, blnOurs=blnOurs)
             except ThemeError as excError:
-                dicWrong[Name(pthFile.name)] = str(excError)
+                dicWrong[Name(pthFile.name if pthFile.name != MAIN else pthFile.parent.name)] = str(excError)
     return list(dicThemes.values()), dicWrong
 
 
@@ -144,9 +204,13 @@ def find(strId: str, pthOwn: Path) -> ThemeFile | None:
     """The theme with this name. None for the standard colors, and also when the file is gone or damaged."""
     if not strId or strId == NONE or strId != Path(strId).name:
         return None
-    for pthFolder, blnOurs in ((pthOwn, False), (asset("themes"), True)):
+    for pthFile, blnOurs in (
+        (pthOwn / strId / MAIN, False),
+        (pthOwn / (strId + ENDING), False),
+        (asset("themes") / (strId + ENDING), True),
+    ):
         try:
-            return read(pthFolder / (strId + ENDING), blnOurs=blnOurs)
+            return read(pthFile, blnOurs=blnOurs)
         except ThemeError:
             continue
     return None
@@ -155,20 +219,26 @@ def find(strId: str, pthOwn: Path) -> ThemeFile | None:
 def add(pthSource: Path, pthOwn: Path) -> ThemeFile:
     """Checks a theme file and copies it to the others. One with the same name is replaced."""
     objTheme = read(pthSource)
-    strId = _file_name(objTheme.strName)
+    strId = file_name(objTheme.strName)
     write_atomic(pthOwn / (strId + ENDING), pthSource.read_bytes()[:MOST_BYTES])
     return read(pthOwn / (strId + ENDING))
 
 
-def make(strName: str, objLight: Palette, objDark: Palette, pthOwn: Path) -> Path:
-    """Writes a new theme file with every color in it, ready to be changed by hand."""
-    strFile = strNew = _file_name(strName)
+def free_name(strName: str, pthOwn: Path) -> str:
+    """A name for a theme that no other one has."""
+    strFile = strNew = file_name(strName)
     intCount = 1
-    while (pthOwn / (strNew + ENDING)).exists():
+    while (pthOwn / (strNew + ENDING)).exists() or (pthOwn / strNew).exists():
         intCount += 1
         strNew = f"{strFile} {intCount}"
+    return strNew
+
+
+def make(strName: str, objLight: Palette, objDark: Palette, pthOwn: Path) -> Path:
+    """Writes a new theme file with every color in it, ready to be changed by hand."""
+    strNew = free_name(strName, pthOwn)
     pthFile = pthOwn / (strNew + ENDING)
-    dicRow = {"format": FORMAT, "name": strNew, "by": "", "light": _row(objLight), "dark": _row(objDark)}
+    dicRow = {"format": FORMAT, "name": strNew, "by": "", "light": color_row(objLight), "dark": color_row(objDark)}
     write_json(pthFile, dicRow)
     return pthFile
 
@@ -177,16 +247,18 @@ def remove(strId: str, pthOwn: Path) -> None:
     """Deletes a theme file that was added. The ones of the app stay."""
     if strId == Path(strId).name:
         (pthOwn / (strId + ENDING)).unlink(missing_ok=True)
+        if strId and (pthOwn / strId / MAIN).is_file():
+            shutil.rmtree(pthOwn / strId, ignore_errors=True)
 
 
-def _row(objLook: Palette) -> dict[str, Any]:
+def color_row(objLook: Palette) -> dict[str, Any]:
     """The colors of one look as they stand in a file."""
     dicRow: dict[str, Any] = {strName: getattr(objLook, strName) for strName in colors.NAMES}
     dicRow["pictures"] = {strName: colors.picture_color(objLook, strName) for strName in colors.SYSTEM}
     return dicRow
 
 
-def _file_name(strName: str) -> str:
+def file_name(strName: str) -> str:
     """A name for the file that every system takes."""
     strPlain = re.sub(r"[^\w\- ]", "", strName).strip()[:LONGEST_NAME]
     # Windows keeps a few short names for itself, and the site has a word of its own.
