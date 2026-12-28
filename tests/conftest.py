@@ -52,7 +52,7 @@ def until(fncCheck: Callable[[], object], dblSeconds: float = 25) -> None:
         time.sleep(0.05)
 
 
-def spin(fncReady: Callable[[], object]) -> None:
+def spin(fncReady: Callable[[], object], dblSeconds: float = 25) -> None:
     """Waits while the window goes on working."""
     from PySide6.QtWidgets import QApplication
 
@@ -61,7 +61,7 @@ def spin(fncReady: Callable[[], object]) -> None:
         QApplication.processEvents()
         return bool(fncReady())
 
-    until(look)
+    until(look, dblSeconds)
 
 
 def words(wgtInside: Any) -> str:

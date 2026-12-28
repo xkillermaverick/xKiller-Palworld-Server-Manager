@@ -190,7 +190,7 @@ class TuneUp(Page):
         """Fixes the given things, after asking if the server must restart for it."""
         # The world's own settings file can only be set aside while the server is closed.
         if any(objItem.pthWorld is not None for objItem in lstItems) and self.frmWindow.objLatest.running:
-            intOnline = len(self.frmWindow.objLatest.tupPlayers)
+            intOnline = self.frmWindow.objLatest.here
             strWho = f" {text.count(intOnline, 'player')} will be disconnected." if intOnline else ""
             if not Ask.sure(
                 self.frmWindow,

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from conftest import Bench, until
+from conftest import Bench, spin, until
 from xkpal.core import backup
 from xkpal.core.worlds import beings, editing, sources, values
 from xkpal.core.worlds.edit import Being, WorldEdit
@@ -18,6 +18,7 @@ from xkpal.core.worlds.savefile import SaveError, open_file
 from xkpal.core.worlds.sources import Place
 from xkpal.core.worlds.splice import Splice
 from xkpal.core.worlds.tools import Target
+from xkpal.ui.widgets import Ask
 
 WORLDS = Path(__file__).parent / "worlds"
 
@@ -242,14 +243,20 @@ def test_what_cannot_be_in_an_ordinary_game() -> None:
 # The editor of a server
 
 
-def test_the_editor_saves_into_the_servers_world(bench: Bench, world: Path) -> None:
-    """The server stops, the world is backed up and changed, and the server comes back."""
+@pytest.fixture
+def filled(bench: Bench, world: Path) -> Bench:
+    """A running server with a real world in it."""
     bench.up()
-    objEngine = bench.objEngine
-    objTask = objEngine.objWorlds.move(sources.from_path(world), Target(Place.SERVER))
+    objTask = bench.objEngine.objWorlds.move(sources.from_path(world), Target(Place.SERVER))
     until(objTask.objFinished.is_set, 60)
     assert not objTask.strProblem
     bench.ready()
+    return bench
+
+
+def test_the_editor_saves_into_the_servers_world(filled: Bench) -> None:
+    """The server stops, the world is backed up and changed, and the server comes back."""
+    objEngine = filled.objEngine
     objEditing = objEngine.objEditing
     objSession = objEditing.open(objEditing.own_world())
     with pytest.raises(SaveError, match="Nothing was changed"):
@@ -267,4 +274,44 @@ def test_the_editor_saves_into_the_servers_world(bench: Bench, world: Path) -> N
     assert WorldEdit(pthWorld).objNow.dicBeings[objPal.strId].dicShown["level"] == 44
     assert objEngine.objWorlds.objOutcome.lstText[0] == "1 change saved."
     assert "tools" in {objOne.strReason for objOne in backup.list_backups(objEngine.backup_folder)}
-    bench.ready()
+    filled.ready()
+
+
+# The screen
+
+
+def test_the_editor_in_the_window(filled: Bench, window, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Somebody opens the tool, changes a Pal and an item, takes one change back, and saves."""
+    lstAsked: list[str] = []
+    monkeypatch.setattr(Ask, "sure", lambda _wgtOver, strTitle, *_lstRest: lstAsked.append(strTitle) or True)
+    objEngine = filled.objEngine
+    window.open("worldtools:edit")
+    objEditor = window.page.wgtTool
+    spin(lambda: objEditor.objSession is not None)
+    assert objEditor.wgtPals.isVisible()
+    assert objEditor.lblName.text() == "Deathsnacks"
+    objPal = pals(objEditor.objSession.objEdit)[0]
+    assert objEditor.do({"do": "pal", "id": objPal.strId, "set": {"level": 33}})
+    assert not objEditor.do({"do": "pal", "id": objPal.strId, "set": {"level": 999}})
+    objEditor.wgtParts.pick(1)
+    objEditor._show_part(1)
+    (strBag, *_lstRest) = objEditor.wgtItems.dicShelves
+    assert objEditor.do({"do": "item", "in": strBag, "place": 20, "item": "Wood", "count": 5})
+    assert objEditor.do({"do": "item", "in": strBag, "place": 20, "count": 0})
+    objEditor.barMain.btnBack.click()
+    assert objEditor.objSession.intChanges == 2
+    assert objEditor.barMain.isVisible()
+    assert objEngine.objEditing.objSession is objEditor.objSession
+    # The page is left and opened again. The changes are still there.
+    window.page.btnBack.click()
+    window.open("worldtools:edit")
+    objEditor = window.page.wgtTool
+    assert objEditor.objSession.intChanges == 2
+    spin(lambda: window.objLatest.here)
+    objEditor.barMain.btnSave.click()
+    assert lstAsked == ["1 player is online"]
+    spin(lambda: objEditor.objSession is not None and not objEditor.objSession.intChanges, 60)
+    assert not objEditor.barMain.isVisible()
+    objNow = WorldEdit(objEngine.objEditing.own_world().pthFrom).objNow
+    assert objNow.dicBeings[objPal.strId].dicShown["level"] == 33
+    assert objNow.dicStores[strBag].dicStacks[20].intCount == 5

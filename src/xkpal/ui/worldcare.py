@@ -298,7 +298,7 @@ class OtherEditor(Tool):
     def __init__(self, frmWindow: Window) -> None:
         """Builds the only step."""
         super().__init__(frmWindow)
-        pnlOpen = Section("", "Change players, Pals, guilds and bases. The server stays off until you close the editor.")
+        pnlOpen = Section("", "The server stays off until you close the editor.")
         self.lblWhere = label("", "soft")
         pnlOpen.add(self.lblWhere)
         pnlOpen.add_row(self.btnGo, 1)

@@ -579,7 +579,7 @@ class SaveEditor(Tool):
         """Starts the job, after a question when players would be thrown out."""
         if self.objSession is None:
             return
-        intHere = len(self.frmWindow.objLatest.tupPlayers or ())
+        intHere = self.frmWindow.objLatest.here
         if intHere and self.objSession.objFound.blnActive:
             strText = "They are warned, and can come back when it has started again."
             strTitle = f"{text.count(intHere, 'player')} {'is' if intHere == 1 else 'are'} online"

@@ -11,12 +11,13 @@ from PySide6.QtTest import QTest
 
 from conftest import Bench, until
 from xkpal.core import catalog
+from xkpal.core.doctor import Finding
 from xkpal.core.worlds.links import Account
 from xkpal.core.worlds.people import HOST_ID, LEVEL, look
 from xkpal.core.worlds.sources import Place
 from xkpal.core.worlds.steamid import player_id
 from xkpal.core.worlds.tools import Target
-from xkpal.ui import worldsteps
+from xkpal.ui import worldcare, worldsteps
 from xkpal.ui.pages import PAGES
 from xkpal.ui.pages.worldtools import GROUPS
 from xkpal.ui.widgets import Table
@@ -143,8 +144,6 @@ def test_a_damaged_world_is_repaired(bench: Bench, window, game: Path) -> None:
 
 def test_a_world_goes_back_from_the_window(bench: Bench, window, game: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """After a check the older copies are listed, and the chosen one replaces the world after a question."""
-    from xkpal.ui import worldcare
-
     bench.up()
     pthCopy = game / "backup" / "world" / "2026.12.01-10.00.00"
     pthCopy.mkdir(parents=True)
@@ -169,8 +168,6 @@ def test_a_world_goes_back_from_the_window(bench: Bench, window, game: Path, mon
 
 def test_two_accounts_are_linked(bench: Bench, window, monkeypatch: pytest.MonkeyPatch) -> None:
     """Linking needs two different accounts, and the list shows whose turn it is."""
-    from xkpal.ui import worldcare
-
     bench.up()
     monkeypatch.setattr(worldcare.Ask, "words", lambda *_tupAny, **_dicAny: "Maverick")
     window.open("worldtools:linked")
@@ -215,3 +212,26 @@ def test_every_list_can_show_its_rows(bench: Bench, window, capfd: pytest.Captur
                     objModel.data(objCell, Qt.ItemDataRole.UserRole)
     assert {"players", "backups"} <= setFilled
     assert "Traceback" not in capfd.readouterr().err
+
+
+def test_the_other_editor_is_installed_first(bench: Bench, window) -> None:
+    """Its button says what it does: install it, open it, or stop the server for it."""
+    window.open("worldtools:other")
+    wgtTool = window.page.wgtTool
+    assert wgtTool.btnGo.text() == "Install PalworldSaveTools"
+    wgtTool.btnGo.click()
+    assert window.strCurrent == "mods"
+
+
+def test_a_fix_that_restarts_asks_first(bench: Bench, window, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The question says how many players are online, also while nothing reads their names."""
+    lstAsked: list[str] = []
+    monkeypatch.setattr(
+        worldcare.Ask, "sure", lambda _wgtOver, _strTitle, strText, *_lstRest: bool(lstAsked.append(strText))
+    )
+    bench.up()
+    window.open("tuneup")
+    wait(lambda: window.objLatest.here)
+    assert window.objLatest.tupPlayers is None
+    window.page._fix([Finding("own", "", "", pthWorld=bench.pthRoot)])
+    assert lstAsked == ["This fix closes the server and starts it again. 1 player will be disconnected."]

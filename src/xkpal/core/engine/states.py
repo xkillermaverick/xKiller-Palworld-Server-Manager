@@ -115,6 +115,11 @@ class Snapshot:
         """Says if the server is running."""
         return self.dblStartedAt is not None
 
+    @property
+    def here(self) -> int:
+        """How many players are on the server. Their names are only read while something needs them, so they don't count."""
+        return self.objMetrics.intPlayers if self.objMetrics else len(self.tupPlayers or ())
+
 
 @dataclass(frozen=True, slots=True)
 class SettingsChanged:

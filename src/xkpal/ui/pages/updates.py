@@ -440,8 +440,7 @@ class Updates(Page):
 
     def _update_server(self) -> None:
         """Installs the new server, after asking when people are playing."""
-        objMetrics = self.frmWindow.objLatest.objMetrics
-        intOnline = objMetrics.intPlayers if objMetrics else 0
+        intOnline = self.frmWindow.objLatest.here
         intMinutes = self.objEngine.settings.objServerUpdate.intWarnMinutes
         if intOnline and not Ask.sure(
             self.frmWindow,
