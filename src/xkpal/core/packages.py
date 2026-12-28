@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import platform
 import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -13,6 +14,7 @@ from .programs import ProgramError, run_long
 from .tasks import Task
 
 _BREW_PLACES = ("/opt/homebrew/bin/brew", "/usr/local/bin/brew")
+INTEL = MAC and platform.machine() == "x86_64"
 # How each store is asked, by the program that asks it.
 _LINUX_STORES = {
     "apt-get": ("apt-get", "install", "-y"),
@@ -45,7 +47,10 @@ class Package:
             return (strStore, "install", "--exact", "--id", self.strWindows, *tupYes)
         if MAC:
             strBrew = shutil.which("brew") or next((strPath for strPath in _BREW_PLACES if Path(strPath).is_file()), "")
-            return (strBrew, "install", *self.strMac.split()) if strBrew and self.strMac else ()
+            # Homebrew has no ready programs for Intel Macs any more and would build them for hours. Casks are ready.
+            if not strBrew or not self.strMac or (INTEL and not self.strMac.startswith("--cask")):
+                return ()
+            return (strBrew, "install", *self.strMac.split())
         for strStore, tupAsk in _LINUX_STORES.items():
             if shutil.which(strStore):
                 tupNames = self.dicLinux.get(strStore, (self.strLinux,) if self.strLinux else ())

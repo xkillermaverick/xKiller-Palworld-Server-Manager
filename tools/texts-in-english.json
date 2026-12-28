@@ -282,5 +282,9 @@
     "loader {what}",
     ".banner h1 { letter-spacing: 0.02em; }",
     "foot {fresh}",
-    "own chosen"
+    "own chosen",
+    "on run argv",
+    "do shell script \"{installer} -pkg \" & quoted form of (item 1 of argv) & \" -target /\" with prompt (item 2 of argv) with administrator privileges",
+    "end run",
+    "xKiller Palworld Server Manager: {name}"
 ]

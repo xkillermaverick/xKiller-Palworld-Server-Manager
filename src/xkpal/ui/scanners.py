@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QWidget
 from ..core import text
 from ..core.heldback import Held
 from ..core.language import Name, shown
-from ..core.layout import MAC, WINDOWS
+from ..core.layout import WINDOWS
 from ..core.scanners import Answer, ClamAv, Defender, clamav, virustotal
 from ..core.tasks import Task
 from .forms import Form
@@ -186,11 +186,11 @@ class Scanners(Pane):
         if self._objSetUp is not None:
             strWords = f"{self._objSetUp.strDetail or 'Starting'}. This can take a few minutes."
         elif not blnThere:
-            strHow = (
-                "The app downloads it from its makers, only for itself."
-                if WINDOWS
-                else "Installed with your system's own packages."
-            )
+            strHow = "Installed with your system's own packages."
+            if WINDOWS:
+                strHow = "The app downloads it from its makers, only for itself."
+            elif self.objClam.from_makers():
+                strHow = "Your Mac asks for the password."
             strWords = f"Free, for every system. Not on this computer yet. {strHow}"
         elif strProblem:
             strWords = strProblem
@@ -271,10 +271,9 @@ class Scanners(Pane):
 
     def _set_up(self) -> None:
         """Puts ClamAV on this computer, or gets its list of viruses."""
-        if not WINDOWS and self.objClam.folder() is None and not self.objClam.install_command():
+        if self.objClam.folder() is None and not self.objClam.can_install():
             go(clamav.PAGE)
-            strHow = "Install it from this page, then come back." if MAC else "Install it with your system's packages."
-            self.frmWindow.say(strHow)
+            self.frmWindow.say("Install it with your system's packages.")
             return
         objTask = Task("ClamAV", lambda _objTask: self.objBridge.sigScan.emit())
         objTask.objTransfers = self.objEngine.objTransfers

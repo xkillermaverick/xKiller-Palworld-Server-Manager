@@ -9,6 +9,7 @@ Better
 - The control panel shows which servers a person may use, and a customer never sees anybody else's.
 - Linked managers no longer count against the limit on requests.
 - Several servers on one computer no longer want the same port for Steam. On Linux, the second one starts two minutes sooner.
+- ClamAV on a Mac with an Intel chip or without Homebrew comes from its makers, ready in minutes instead of hours.
 
 Safer
 - The protection watch looks into every folder of a mod, also into folders with a harmless name.

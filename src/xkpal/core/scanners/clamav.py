@@ -16,10 +16,10 @@ from pathlib import Path
 
 import psutil
 
-from .. import packages
+from .. import macpackage, packages
 from ..download import download, fetch_json
 from ..files import remove_tree, write_atomic
-from ..layout import WINDOWS
+from ..layout import MAC, WINDOWS
 from ..programs import ProgramError
 from ..tasks import Task
 from .base import ScannerError, Threat, ask
@@ -189,37 +189,58 @@ class ClamAv:
     # Setting it up
 
     @staticmethod
-    def install_command() -> tuple[str, ...]:
-        """The command that installs it on this computer, or nothing when there is none this app knows."""
-        return packages.CLAMAV.command()
+    def can_install() -> bool:
+        """Says if this app knows how to put ClamAV on this computer."""
+        return WINDOWS or MAC or bool(packages.CLAMAV.command())
+
+    @staticmethod
+    def from_makers() -> bool:
+        """Says if this Mac needs the makers' own package, because Homebrew is missing or has nothing ready for it."""
+        return MAC and not packages.CLAMAV.command()
 
     def install(self, objTask: Task) -> None:
-        """Puts ClamAV on this computer: the portable one on Windows, and the system's own package elsewhere."""
-        if WINDOWS:
-            self._install_portable(objTask)
-        else:
-            try:
+        """Puts ClamAV on this computer: a portable one on Windows, and a package elsewhere."""
+        try:
+            if WINDOWS:
+                self._install_portable(objTask)
+            elif self.from_makers():
+                self._install_package(objTask)
+            else:
                 packages.CLAMAV.install(objTask)
-            except ProgramError as excError:
-                raise ScannerError(str(excError)) from excError
+        except ProgramError as excError:
+            raise ScannerError(str(excError)) from excError
         self.renew(objTask)
 
-    def _install_portable(self, objTask: Task) -> None:
-        """Downloads the portable one from its makers, checks it, and puts it in the app's folder for tools."""
-        strKind = {"ARM64": "arm64", "AMD64": "x64"}.get(platform.machine().upper(), "win32")
+    def _fetch(self, strEnd: str, objTask: Task) -> Path:
+        """Downloads the newest file with this ending from ClamAV's makers and checks it."""
         objTask.update("Looking for the newest ClamAV")
         varRelease = fetch_json(RELEASES)
         try:
-            dicFile = next(dicAsset for dicAsset in varRelease["assets"] if dicAsset["name"].endswith(f".win.{strKind}.zip"))
+            dicFile = next(dicAsset for dicAsset in varRelease["assets"] if dicAsset["name"].endswith(strEnd))
             strUrl, strDigest, intSize = dicFile["browser_download_url"], str(dicFile["digest"]), int(dicFile["size"])
         except (KeyError, TypeError, ValueError, StopIteration) as excError:
             raise ScannerError("The newest ClamAV could not be found.") from excError
         if not strDigest.startswith("sha256:"):
             raise ScannerError("The newest ClamAV has no checksum yet. Try again later.")
-        pthPackage = self.pthOwn.with_name("clamav.zip")
+        pthPackage = self.pthOwn.with_name(f"clamav{Path(strEnd).suffix}")
         objTask.update("Downloading ClamAV")
         strSha256 = strDigest.removeprefix("sha256:")
         download(strUrl, pthPackage, objTask, strSha256=strSha256, intSize=intSize, strName="ClamAV")
+        return pthPackage
+
+    def _install_package(self, objTask: Task) -> None:
+        """Installs the makers' package for Macs. It is signed and only runs from its own place, so it is not portable."""
+        pthPackage = self._fetch(".macos.universal.pkg", objTask)
+        try:
+            macpackage.install(pthPackage, "ClamAV", objTask)
+        finally:
+            with contextlib.suppress(OSError):
+                pthPackage.unlink()
+
+    def _install_portable(self, objTask: Task) -> None:
+        """Puts the portable one in the app's folder for tools."""
+        strKind = {"ARM64": "arm64", "AMD64": "x64"}.get(platform.machine().upper(), "win32")
+        pthPackage = self._fetch(f".win.{strKind}.zip", objTask)
         pthNew = self.pthOwn.with_name("clamav.new")
         try:
             objTask.update("Unpacking ClamAV")

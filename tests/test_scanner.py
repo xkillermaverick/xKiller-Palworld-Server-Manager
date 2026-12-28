@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from conftest import Bench, until
+from xkpal.core import macpackage, packages
 from xkpal.core.download import HeldBack
 from xkpal.core.heldback import HeldFiles
 from xkpal.core.scanners import Answer, ClamAv, Defender, Said, ScannerError, Threat, clamav, defender
@@ -164,6 +165,26 @@ def test_held_files_survive_a_restart(tmp_path):
     assert pthFile.read_bytes() == b"other"
     objAgain.delete(objAgain.lstItems[0])
     assert not HeldFiles(tmp_path / "held").lstItems
+
+
+def test_a_mac_without_ready_programs_gets_the_makers_package(monkeypatch, tmp_path):
+    """Homebrew builds nothing for Intel Macs any more, so the app asks ClamAV's makers there."""
+    monkeypatch.setattr(packages, "WINDOWS", False)
+    monkeypatch.setattr(packages, "MAC", True)
+    monkeypatch.setattr(packages.shutil, "which", lambda strName: "/usr/local/bin/brew" if strName == "brew" else None)
+    monkeypatch.setattr(packages, "INTEL", False)
+    assert packages.CLAMAV.command() == ("/usr/local/bin/brew", "install", "clamav")
+    monkeypatch.setattr(packages, "INTEL", True)
+    assert packages.CLAMAV.command() == () and packages.DOCKER.command()[-1] == "docker-desktop"
+    monkeypatch.setattr(clamav, "MAC", True)
+    assert ClamAv.from_makers() and ClamAv.can_install()
+
+    # A name of a folder stays a name, whatever is in it.
+    monkeypatch.setattr(macpackage.os, "geteuid", lambda: 501, raising=False)
+    pthOdd = tmp_path / '"; rm -rf $HOME; "' / "clamav.pkg"
+    lstQuiet, lstAsk = macpackage.commands(pthOdd, "ClamAV")
+    assert lstQuiet[:3] == ["/usr/bin/sudo", "-n", "/usr/sbin/installer"] and str(pthOdd) in lstQuiet
+    assert lstAsk[-2] == str(pthOdd) and not any(str(pthOdd) in strPart for strPart in lstAsk[:-2])
 
 
 def test_virustotal_needs_a_key():

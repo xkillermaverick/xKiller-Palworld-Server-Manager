@@ -469,6 +469,8 @@ def test_an_open_page_hears_nothing_after_its_sign_in_ended(opened: Open, monkey
 
 def test_what_the_first_page_offers(opened: Open) -> None:
     """A countdown can be cancelled, a planned restart can be moved, and an update needs its own right."""
+    # The daily restart at four would come in between when the tests run at that hour.
+    opened.objBench.objEngine.settings.objRestart.strMode = "interval"
     opened.objBench.enable("scheduled_restart")
     opened.objBench.up()
     objOwner, objHelper = opened.browser("owner"), opened.browser("moderator")
