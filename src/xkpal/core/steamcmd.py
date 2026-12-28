@@ -182,7 +182,10 @@ class SteamCmd:
         def follow(strText: str) -> None:
             """Turns SteamCMD's progress lines into a percentage."""
             if mchFound := _PROGRESS.search(strText):
-                strStage = _WORDS.get(mchFound[1].strip().lower(), mchFound[1].strip().capitalize())
+                strWords = mchFound[1].strip()
+                if strWords.lower() == "unknown":
+                    return  # Steam says this for a moment between two steps.
+                strStage = _WORDS.get(strWords.lower(), strWords.capitalize())
                 objTask.update(strStage, min(float(mchFound[2]), 100.0))
             else:
                 fncLine(strText)
