@@ -176,7 +176,8 @@ class Repair:
         if not lstWrong:
             return 0
         self._pthPast.mkdir(parents=True, exist_ok=True)
-        strStamp = time.strftime("%Y%m%d-%H%M%S")
+        # Two repairs in one second must not write over each other, because the first one could not be undone then.
+        strStamp = f"{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns() % 10**9:09d}"
         if WINDOWS:
             pthSaved = self._pthPast / f"{strStamp}.saved"
             self._on_windows(pthFolder, lstWrong, pthSaved)

@@ -22,6 +22,8 @@ from .makers import Gone, Program, Release, latest, order
 
 _LARGEST = 1024**3
 _SLOW = 60.0  # Seconds a program has to say its version. A virus scanner reads it first.
+# The control panel and the websites each have a kit, but there is one list. Only held while it is written.
+_LCK_LIST = threading.Lock()
 
 
 class KitError(RuntimeError):
@@ -48,8 +50,9 @@ class Kit:
 
     def _keep(self, objProgram: Program, dicRow: dict[str, str]) -> None:
         """Writes down what is here now."""
-        varRaw = read_json(self._pthList)
-        write_json(self._pthList, {**(varRaw if isinstance(varRaw, dict) else {}), objProgram.strId: dicRow})
+        with _LCK_LIST:
+            varRaw = read_json(self._pthList)
+            write_json(self._pthList, {**(varRaw if isinstance(varRaw, dict) else {}), objProgram.strId: dicRow})
 
     def _file(self, objProgram: Program, strFolder: str) -> Path:
         """Where the file to start of one version is."""
