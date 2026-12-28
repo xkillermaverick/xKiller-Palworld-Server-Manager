@@ -1,0 +1,35 @@
+name: Real world
+
+# Downloads the real server from Steam, so it runs only when this test changes or when started by hand.
+on:
+  push:
+    branches: [main]
+    paths: [tools/real_world.py, .github/workflows/real-world.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Install
+        run: python -m pip install --editable .
+      - name: Libraries SteamCMD needs on Linux
+        run: sudo dpkg --add-architecture i386 && sudo apt-get update && sudo apt-get install -y lib32gcc-s1 libcurl4
+      - name: Load and save worlds with the newest server
+        run: python tools/real_world.py realworld
+      - uses: actions/upload-artifact@v7
+        with:
+          name: saved
+          path: realworld/saved
+          retention-days: 1

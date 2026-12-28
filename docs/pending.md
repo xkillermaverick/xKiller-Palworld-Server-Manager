@@ -56,6 +56,21 @@ Next, in this order:
 - Languages that Palworld itself does not have.
 - A check from outside that the game port is open.
 
+## Wishes of December 28, 2026
+
+- [x] Dynamic DNS for the server, with 22 services and every other one that knows dyndns2, or the service's own program (`core/hosting/namehosts.py`, `core/parts/homename.py`).
+- [x] Where to get a free or paid name (`ui/names.py`).
+- [x] Web servers are installed only when somebody turns the address on, and after a question. The version can be chosen (`ui/programs.py`).
+- [ ] An own save editor: players, Pals, guilds, bases. Ideas from PalStudio, PalworldSaveTools, Pal Editor and Save Studio.
+- [ ] Websites of the user: folder, PHP with a choice of versions, database, address.
+- [ ] File permissions for websites, checked and repaired, on Linux and Windows.
+- [ ] Protection of a website's files, and robots.txt, llms.txt, security.txt and the other standard files from simple choices.
+- [ ] Go through the bots, server managers and tools for Palworld that nobody looks after any more, and take over every idea that is missing here.
+- [ ] Activation when xkillerclan.com does not answer. The site is down, there is no internet, or offline mode is on: everything stays on except the commercial parts, however long it takes. The site works for others but this computer blocks it: warnings, and after 30 days it locks. A running server is never stopped.
+- [ ] The installer offers offline mode and takes a product key. It leaves out the engine code of the commercial parts. Their pages show, and the code is fetched after the key is accepted.
+- [ ] Parts nobody uses need not be installed. They are fetched from GitHub when somebody turns them on.
+- [ ] The commercial code in a private repository. While it is in the public one, everybody can get it there. xKillerMaverick decides.
+
 ## For the website
 
 The website's own two files are the agreement: `SIGNIN_PAIRCODES_KEYS.md` for signing in, pair codes, product keys and offline days, and `PALWORLD_TOOL.md` for remote control, updates, the logo and the switches. The app follows both, with these notes:

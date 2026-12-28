@@ -21,7 +21,7 @@ def text(strText: str) -> bytes:
         return bytes(4)
     if strText.isascii():
         return struct.pack("<i", len(strText) + 1) + strText.encode("ascii") + b"\0"
-    bytText = strText.encode("utf-16-le") + b"\0\0"
+    bytText = strText.encode("utf-16-le", "surrogatepass") + b"\0\0"
     return struct.pack("<i", -(len(bytText) // 2)) + bytText
 
 

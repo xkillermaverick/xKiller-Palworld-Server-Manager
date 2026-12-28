@@ -2,10 +2,12 @@
 
 Steam gives every build of the server two numbers, one for Windows and one for Linux, and lists neither. These were
 collected by others: the Linux ones by the palworld-server-docker project (MIT license), the Windows ones by SteamDB,
-which knows on which day it first saw them. The versions 1.0.5 and 1.1.0 for Windows come from the Takaro connectors.
+which knows on which day it first saw them. The versions 1.0.5 and 1.1.0 for Windows come from the Takaro connectors,
+1.1.0 for Linux from the notes on breeding by czdtech, and 1.1.1 from Steam itself.
 
 https://palworld-server-docker.loef.dev/guides/pinning-game-version
 https://steamdb.info/depot/2394011/manifests/
+https://github.com/czdtech/palworld-1-0-breeding-changes
 """
 
 from __future__ import annotations
@@ -16,6 +18,8 @@ LISTS = "https://steamdb.info/depot/{}/manifests/"
 
 # Newest first.
 LINUX = {
+    "1.1.1": "2144810347239815758",
+    "1.1.0": "3983503928244234837",
     "1.0.2.101103": "1480973772525600530",
     "1.0.2.100993": "6205737992414484907",
     "1.0.2": "1078324976643066553",
@@ -69,6 +73,7 @@ LINUX = {
 }
 # Where only the day is known, the day is the name.
 WINDOWS = {
+    "1.1.1": "5639160186534591031",
     "1.1.0": "7577721935070555901",
     "1.0.5": "1836396121091905196",
     "from 7 September 2026": "1255909640202740384",
