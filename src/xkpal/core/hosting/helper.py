@@ -11,6 +11,8 @@ from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
+import psutil
+
 from ..layout import WINDOWS
 from ..power import quiet_process
 
@@ -66,7 +68,15 @@ class Helper:
         prcOther, self._prcOther = self._prcOther, None
         if prcOther is None or prcOther.poll() is not None:
             return
+        # Windows ends only this one. nginx and Apache have others that do the work, and those would keep the ports.
+        lstMore: list[psutil.Process] = []
+        with contextlib.suppress(psutil.Error, OSError):
+            lstMore = psutil.Process(prcOther.pid).children(recursive=True) if WINDOWS else []
         prcOther.terminate()
+        for prcOne in lstMore:
+            with contextlib.suppress(psutil.Error, OSError):
+                prcOne.kill()
+        psutil.wait_procs(lstMore, timeout=5)
         try:
             prcOther.wait(5)
         except subprocess.TimeoutExpired:
