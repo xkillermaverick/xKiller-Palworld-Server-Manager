@@ -1,3 +1,35 @@
+Version 2.8.0
+
+New
+- Theme files: change every color of the app and the control site with one small file. Midnight, Forest, Dusk, Paper and High contrast are included. Words stay readable, whatever colors a file asks for.
+- The page Protection shows everything that is protected and what is off, with a button for each part.
+- The protection watch also looks after world settings, PalDefender, bans, the world, its backups, the control site and the app's own files, settings and passwords. It tells you what was changed without you, and never suspects the app itself.
+- It says when no backups are made, when all of them are in one place, and when the disk is nearly full.
+- Clean a save: World tools finds what does not belong in a world, cuts away what was added to a save, and puts programs into the closed folder.
+- Go back to an older copy of a world, from the app's backups or the ones the game makes.
+- World check at every start: a damaged world is repaired before the server starts. Off until you turn it on.
+- A round picture with the first letters stands beside every player.
+
+Better
+- Fewer and simpler words everywhere: buttons say Sign in, Save, Add.
+- The window opens in under a second, and the control site loads faster.
+- Lists look calmer, and every page has been looked at again for words that repeat each other.
+- Japanese, Korean, Chinese and Thai use letters made for them, with their own marks and endings.
+- Names of players, files and mods are never translated.
+- Older copies are tried before they replace anything, and before the server is stopped.
+- On a phone, the control site no longer cuts off a button on People or squeezes the list of backups. Events are sorted by day.
+- The picture behind the sign-in card of the control site fills the page.
+
+Safer
+- Many sign-ins at once can no longer slow the control site down.
+- Rights are checked again when a large upload ends.
+- Links that come from somebody else, such as a mod page, can only open web pages.
+- A player's name can no longer turn into a link or call everybody on Discord.
+
+Good to know
+- A save cannot run by itself. Cleaning is about what could be hidden in one, and about files that other tools damaged.
+- Somebody with full rights on your computer can fool the protection watch. It is an alarm, not a lock.
+
 Version 2.7.0
 
 New

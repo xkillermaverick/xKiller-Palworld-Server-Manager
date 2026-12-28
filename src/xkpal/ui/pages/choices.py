@@ -78,7 +78,7 @@ class Choices(Page):
 
     def _languages(self) -> Form:
         """The language of the window. The names are written as the people who speak them write them."""
-        pnlLanguage = Form(self.objBridge, "Language")
+        pnlLanguage = Form(self.objBridge)
         objOptions = self.objEngine.settings.objInterface
         strOwn = language.NAMES[language.of_computer()]
         pnlLanguage.choice(

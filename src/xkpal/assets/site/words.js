@@ -11,7 +11,10 @@ function tool(strName, fncMake) {
 }
 const whenTool = () => tool("when", (strCode) => new Intl.DateTimeFormat(strCode, { dateStyle: "medium", timeStyle: "short" }));
 const hourTool = () => tool("hour", (strCode) => new Intl.DateTimeFormat(strCode, { timeStyle: "short" }));
+const dayTool = () => tool("day", (strCode) => new Intl.DateTimeFormat(strCode, { weekday: "long", day: "numeric", month: "long" }));
+const yearTool = () => tool("year", (strCode) => new Intl.DateTimeFormat(strCode, { dateStyle: "long" }));
 const numberTool = () => tool("number", (strCode) => new Intl.NumberFormat(strCode));
+const tenthTool = () => tool("tenth", (strCode) => new Intl.NumberFormat(strCode, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 const agoTool = () => tool("ago", (strCode) => new Intl.RelativeTimeFormat(strCode, { numeric: "auto" }));
 
 /** A number with its separators. */
@@ -19,6 +22,14 @@ export const number = (dblValue) => numberTool().format(dblValue);
 
 /** A day and a time. `dblAt` counts seconds. */
 export const when = (dblAt) => (dblAt ? whenTool().format(dblAt * 1000) : "Not yet");
+
+/** The name of a day: today, yesterday, or its date. */
+export function day(dblAt) {
+  const [dtmThen, dtmNow] = [new Date(dblAt * 1000), new Date()];
+  const intFar = Math.round((new Date(dtmThen).setHours(0, 0, 0, 0) - new Date(dtmNow).setHours(0, 0, 0, 0)) / 86400000);
+  const strSaid = intFar === 0 || intFar === -1 ? agoTool().format(intFar, "day") : (dtmThen.getFullYear() === dtmNow.getFullYear() ? dayTool() : yearTool()).format(dtmThen);
+  return strSaid[0].toUpperCase() + strSaid.slice(1);
+}
 
 /** Only the time. */
 export const hour = (dblAt) => hourTool().format(dblAt * 1000);
@@ -47,7 +58,7 @@ export function lasting(dblSeconds) {
 export function size(intBytes) {
   const intStep = intBytes > 0 ? Math.min(4, Math.floor(Math.log(intBytes) / Math.log(1024))) : 0;
   const dblValue = intBytes / 1024 ** intStep;
-  return `${dblValue >= 100 || !intStep ? Math.round(dblValue) : dblValue.toFixed(1)} ${["B", "KB", "MB", "GB", "TB"][intStep]}`;
+  return `${dblValue >= 100 || !intStep ? Math.round(dblValue) : tenthTool().format(dblValue)} ${["B", "KB", "MB", "GB", "TB"][intStep]}`;
 }
 
 /** "1 player", "2 players". */

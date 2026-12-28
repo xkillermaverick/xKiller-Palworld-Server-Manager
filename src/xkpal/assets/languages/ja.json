@@ -3167,7 +3167,7 @@
 "Unban": "BANを解除",
 "Ban by ID": "IDでBAN",
 "Choose a ban to remove it.": "解除するBANを選んでください。",
-"Last seen": "最後のプレイ",
+"Last seen": "最終ログイン",
 "Played": "プレイ時間",
 "Visits": "参加回数",
 "Nobody has played since this was turned on.": "オンにしてから誰もプレイしていません。",

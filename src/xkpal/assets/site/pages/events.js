@@ -2,7 +2,7 @@
 
 import { button, card, empty, make } from "/site/dom.js";
 import { get } from "/site/link.js";
-import { when } from "/site/words.js";
+import { day, hour } from "/site/words.js";
 
 export async function show(elmPage, objSite) {
   const elmFind = make("input", { type: "search", class: "field", placeholder: "Search events", "aria-label": "Search events" });
@@ -17,8 +17,20 @@ export async function show(elmPage, objSite) {
       "div",
       { class: "line" },
       make("div", { class: "words" }, make("span", { class: `pill ${dicOne.level}` }, dicOne.title), dicOne.detail ? make("small", { class: "soft" }, dicOne.detail) : null, dicOne.by ? make("small", { class: "soft" }, `Requested by ${dicOne.by}`) : null),
-      make("small", { class: "soft number" }, when(dicOne.at)),
+      make("small", { class: "soft number" }, hour(dicOne.at)),
     );
+
+  /** All events, with the name of the day above the events of each day. */
+  function draw() {
+    if (!lstShown.length) return elmList.replaceChildren(empty("bell", elmFind.value ? "No matches" : "No events yet"));
+    const lstRows = [];
+    let strDay = "";
+    for (const dicOne of lstShown) {
+      if (day(dicOne.at) !== strDay) lstRows.push(make("h2", { class: "day", translate: "no" }, (strDay = day(dicOne.at))));
+      lstRows.push(row(dicOne));
+    }
+    return elmList.replaceChildren(...lstRows);
+  }
 
   /** Reads the newest events again, or older ones after them. */
   async function read(blnNew = true) {
@@ -29,7 +41,7 @@ export async function show(elmPage, objSite) {
     // While somebody types, an earlier answer can arrive after a later one.
     if (intMine !== intAsked) return;
     lstShown = blnNew ? lstFound : [...lstShown, ...lstFound];
-    elmList.replaceChildren(...(lstShown.length ? lstShown.map(row) : [empty("bell", elmFind.value ? "No matches" : "No events yet")]));
+    draw();
     elmMore.hidden = lstFound.length < 200;
   }
 
@@ -42,8 +54,7 @@ export async function show(elmPage, objSite) {
   await read();
   return objSite.news.on("event", (dicNew) => {
     if (elmFind.value) return;
-    if (!lstShown.length) elmList.replaceChildren();
     lstShown.unshift(dicNew);
-    elmList.prepend(row(dicNew));
+    draw();
   });
 }
