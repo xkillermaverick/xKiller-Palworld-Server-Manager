@@ -70,6 +70,66 @@ Next, in this order:
 - [ ] The installer offers offline mode and takes a product key. It leaves out the engine code of the commercial parts. Their pages show, and the code is fetched after the key is accepted.
 - [ ] Parts nobody uses need not be installed. They are fetched from GitHub when somebody turns them on.
 - [ ] The commercial code in a private repository. While it is in the public one, everybody can get it there. xKillerMaverick decides.
+- [ ] Affiliate links on the pages that suggest names and hosting. One file holds the addresses, a note stands beside each link, a switch turns them off, and the agreement and the privacy page say so. The app counts nothing, and the order of the suggestions never depends on money. xKillerMaverick has to join the partner programs himself.
+- [ ] A timetable: update, restart, start, stop, save, back up, check the files, send a message, use a preset, or run a command. At set times on chosen days, every few minutes or hours, or once on a date.
+- [ ] A check for updates each time the server starts.
+- [ ] Events: a preset from one date to another, such as double XP on a weekend, and back again by itself.
+- [x] Older versions of the server (`core/versions.py`, `ui/olderversions.py`). Steam needs an account that owns the game for them.
+- [ ] That list of versions grows by itself.
+- [x] Saves of 1.1.1 are read. The real server made them: its own world, and older worlds that it had opened and saved again.
+- [ ] A world changed by the own editor is opened and saved by the real server, and the changes are still there.
+- [x] The switches for free parts stay. They cost a computer one small file and a look-up, and nothing is installed or removed by them.
+
+### Ideas from other tools
+
+Read on December 28, 2026: more than 40 managers, bots and panels out of 307 projects found on GitHub, and xKillerMaverick's own older ones. Only what is missing here is listed. Where a license does not allow taking code, only the idea counts.
+
+**Server**
+
+- [ ] Skip the backup when nobody played since the last one ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
+- [ ] Backups made by hand never age out ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
+- [ ] After a crash: exit code, time online and Palworld's own reason in one line ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher), [Palisade](https://github.com/Shakes63/palisade)).
+- [ ] Look from outside if players can reach the port, and warn when RCON or the REST API can be reached too ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
+- [ ] Say when the internet provider shares one address between customers, and offer Tailscale or playit.gg ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
+- [ ] Freeze the program while nobody plays instead of closing it, and wake it at the first knock ([palworld-server-docker](https://github.com/thijsvanloef/palworld-server-docker), [PalWorldServerProxy](https://github.com/krova/PalWorldServerProxy)).
+- [ ] Open ports on pfSense, UniFi and MikroTik routers with one click ([Palisade](https://github.com/Shakes63/palisade)).
+- [ ] Backups to WebDAV, SFTP or a Discord channel ([palworld-panel](https://github.com/uitok/palworld-panel), [palbot](https://github.com/dkoz/palworld-palbot)).
+- [ ] A proxy for downloads, for countries where Steam or GitHub is slow ([palworld-panel](https://github.com/uitok/palworld-panel)).
+- [ ] A support file with versions, settings and logs, without passwords ([AutoPalExpress](https://github.com/Kvitekvist/AutoPalExpress)).
+- [ ] Gaps in the graphs stay gaps, and one more graph for seven days ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
+
+**Players and map**
+
+- [ ] Points for time online, a shop, kits, and a Pal catching game ([palbot](https://github.com/dkoz/palworld-palbot), [Sphere](https://github.com/projectsphere/sphere)).
+- [ ] The game's chat in Discord and back, and between servers ([Sphere](https://github.com/projectsphere/sphere)).
+- [ ] Link a Discord account with a player, and a role for whoever is linked or invited ([Ahhh-Bot](https://github.com/zensi-dev/Ahhh-Bot)).
+- [ ] The player list as a file for a spreadsheet, and ban somebody who is not online ([PalworldServerTools](https://github.com/shupershuff/PalworldServerTools)).
+- [ ] Milestones and achievements of players, told in Discord and in the game (xKiller Clan Server Tool).
+- [ ] Trails, own pins, bosses and landmarks on the map, last place of players who left, and a click that fills in coordinates ([palworld-admin-panel](https://github.com/TheWISPRer/palworld-admin-panel), [palserver-gui](https://github.com/palserver-gui/palserver-gui)).
+- [ ] Teleport points and player to player, through PalDefender ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
+- [ ] Players of each day, and how much is said in the chat ([palworld-admin-panel](https://github.com/TheWISPRer/palworld-admin-panel)).
+- [ ] Sign in with Steam on the website before joining ([palworld-admin](https://github.com/Lukium/palworld-admin)).
+
+**Discord and alerts**
+
+- [ ] A question before stop and restart in Discord ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
+- [ ] The number of players as the name of a voice channel ([palworld-server-manager](https://github.com/TRRabbit/palworld-server-manager)).
+- [ ] The last lines of the log in Discord (xKiller Clan Server Tool).
+- [ ] Alerts to WeCom, DingTalk, Bark, Gotify and Home Assistant ([PalworldServerTools](https://github.com/shupershuff/PalworldServerTools)).
+- [ ] Own words for each message, without a sound when wanted ([palworld-server-docker](https://github.com/thijsvanloef/palworld-server-docker)).
+
+**Mods**
+
+- [ ] Sets of mods to switch between, and the order in which they load ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
+- [ ] The mods a player needs, as one download with a short guide ([palworld-dashboard](https://github.com/Dhampyru/palworld-dashboard)).
+- [ ] Players wish for mods, and the owner agrees or not ([AutoPalExpress](https://github.com/Kvitekvist/AutoPalExpress)).
+- [ ] Change the numbers of each kind of Pal through PalSchema ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
+
+**World tools**
+
+- [ ] The active world is chosen from a list, one player's save is deleted, and a co-op host character is noticed and offered the repair ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
+- [ ] Breeding: every pair for a Pal, and the shortest way there ([Palworld Panel](https://github.com/uitok/palworld-panel), [PalCalc](https://github.com/tylercamp/palcalc)).
+- [ ] How far the levels of the players are apart ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
 
 ## For the website
 

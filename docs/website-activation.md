@@ -28,7 +28,7 @@ From "The idea" on, everything is only for this switch being on.
   "newest": "3.2.0",
   "logo": {"sha256": "…"},
   "activation": false,
-  "every": 15,
+  "every": 60,
   "free": {"part.backups": true},
   "paused": ["part.mods"],
   "why": {"part.mods": "The new Palworld broke it. Fixed in a few days."},
@@ -47,7 +47,7 @@ From "The idea" on, everything is only for this switch being on.
 
 | Field | What |
 |---|---|
-| `every` | Minutes between two looks at this file, 5 to 1440. Without it, once a day. 15 is a good start |
+| `every` | Minutes between two looks at this file, 5 to 1440. Without it, once a day. 60 is a good start. The file is a few kilobytes and needs no PHP and no database, so it costs next to nothing |
 | `free` | See [What is free](#what-is-free) |
 | `paused` | Parts that are off for everybody, also with a license. Same names as in `free` |
 | `why` | A reason for a paused part, or for one that needs a license now. Up to 300 letters |
@@ -173,6 +173,8 @@ The website cannot be sure that a question comes from an untouched app, because 
 ## What is free
 
 `free` has one switch for each part, and it counts for everybody. `true` is free, `false` needs a license or an activated account. The administrator changes them on xkillerclan.com only; the app has no such switches and just follows, within a day or at once after **Check activation**.
+
+**Use it to pause a part that broke, and for the commercial parts.** Everything else is meant to stay free. The same list is inside the app and counts whenever the website cannot be reached.
 
 Names and first values are also in `palworld-manager.json` of each release: `free` has the names, `usual` the first values. Read them from there, so that new parts show up by themselves. A name that is missing in the answer stays as usual, and one the app does not know is ignored.
 
