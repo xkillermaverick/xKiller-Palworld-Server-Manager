@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from xkpal import services
 from xkpal.core import download as fetching
-from xkpal.core import remote, vault
+from xkpal.core import remote, vault, website
 from xkpal.core.engine import Engine
 from xkpal.core.events import Event
 from xkpal.core.linked import neighbours
@@ -190,6 +190,25 @@ class Pair:
         return next(objOne for objOne in self.part.everyone() if objOne.blnThis)
 
 
+_fncCheckUse = remote.check_use
+
+
+@pytest.fixture(autouse=True)
+def _alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test asks the real website, neither for its switches nor if this install may go on."""
+
+    def away(*_varAsked: Any) -> None:
+        """Nobody is there."""
+        raise remote.RemoteError("The website is not answering.")
+
+    def silent(*_varAsked: Any, **_dicMore: Any) -> None:
+        """Nobody is there either."""
+        raise fetching.DownloadError("The website is not answering.")
+
+    monkeypatch.setattr(remote, "check_use", away)
+    monkeypatch.setattr(website, "fetch_json", silent)
+
+
 @pytest.fixture
 def bench(tmp_path: Path) -> Iterator[Bench]:
     """An engine with the stand-in server. Skipped on other systems, because the stand-in needs Linux."""
@@ -226,9 +245,12 @@ def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator:
     from site_standin import Site
 
     objMade = Site(tmp_path)
-    for strName in ("settings", "logo", "pair", "pair/look", "me", "activate", "activate/look", "report", "leave"):
+    for strName in ("settings", "logo", "pair", "pair/look", "me", "activate", "activate/look", "report", "use", "leave"):
         monkeypatch.setattr(services, strName.upper().replace("/", "_"), f"{objMade.strBase}/{strName}")
     monkeypatch.setattr(services, "WEBSITE", objMade.strBase)
+    monkeypatch.setattr(services, "WEBSITE_KEYS", (objMade.strPublic,))
+    monkeypatch.setattr(remote, "check_use", _fncCheckUse)
+    monkeypatch.setattr(website, "fetch_json", fetching.fetch_json)
     monkeypatch.setattr(remote, "_objOpener", urllib.request.build_opener(remote._NoRedirects, objMade.objTrust))
     monkeypatch.setattr(fetching, "_objOpener", urllib.request.build_opener(objMade.objTrust))
     monkeypatch.setattr(fetching, "setClosed", set())

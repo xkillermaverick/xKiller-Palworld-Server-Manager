@@ -58,6 +58,12 @@ def day(dblTimestamp: float, *, dtmNow: datetime | None = None) -> str:
     return f"{dtmMoment.strftime('%b')} {dtmMoment.day}, {dtmMoment.year}"
 
 
+def date(dblTimestamp: float) -> str:
+    """The date alone, for the middle of a sentence: 'Dec 3, 2027'."""
+    dtmMoment = datetime.fromtimestamp(dblTimestamp)
+    return f"{dtmMoment.strftime('%b')} {dtmMoment.day}, {dtmMoment.year}"
+
+
 def updated(dblTimestamp: float) -> str:
     """When something got its last update, for the middle of a sentence: 'updated on Thursday, Dec 3'."""
     strDay = day(dblTimestamp)

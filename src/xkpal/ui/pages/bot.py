@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
 
-from ...core import account, actions
+from ...core import account, actions, free
 from ...core.language import shown
 from ..forms import FeatureForm, Steps
 from ..links import go
@@ -204,7 +204,7 @@ class Bot(Page):
     def refresh(self) -> None:
         """Shows if the bots are connected, and what the website keeps for activated apps."""
         lstClosed = [
-            account.FREE[strName]
+            free.FREE[strName]
             for strName in ("discord.status", "discord.commands")
             if not account.works(self.objEngine, strName)
         ]

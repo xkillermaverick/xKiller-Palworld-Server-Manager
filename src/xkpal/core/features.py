@@ -67,11 +67,13 @@ class Feature:
     blnRecommended: bool = False
     # Needs the server's files or its process, so it cannot work on a server somewhere else.
     blnHere: bool = False
+    # Made for people who rent out servers, so it needs a commercial license.
+    blnCommercial: bool = False
 
     @property
     def strSwitch(self) -> str:
         """The name of this feature in the website's switches. It never changes."""
-        return f"part.{self.strId}"
+        return f"{'business' if self.blnCommercial else 'part'}.{self.strId}"
 
 
 FEATURES: tuple[Feature, ...] = (
@@ -209,6 +211,7 @@ FEATURES: tuple[Feature, ...] = (
         "Customers",
         "Rent out servers. Each customer only sees their own.",
         "customers",
+        blnCommercial=True,
     ),
     Feature(
         "app_updates",
@@ -243,14 +246,19 @@ class FeatureHost:
         self._dicRunning: dict[str, Runtime] = {}
 
     def is_on(self, strFeatureId: str) -> bool:
-        """Says if the user wants a feature and may use it now. By default nobody is limited, activated or not."""
+        """Says if the user wants a feature and may use it now."""
         return bool(self._objEngine.settings.dicFeatures.get(strFeatureId)) and self.may_use(strFeatureId)
 
     def may_use(self, strFeatureId: str) -> bool:
-        """Says if a feature works here once it is turned on."""
-        from . import account
+        """Says if a feature works here once it is turned on. What is not free for everybody needs a license."""
+        from . import account, commercial
 
-        return account.works(self._objEngine, BY_ID[strFeatureId].strSwitch)
+        if self._objEngine.objUsage.blocked:
+            return False
+        objFeature = BY_ID[strFeatureId]
+        if objFeature.blnCommercial:
+            return commercial.may_use(self._objEngine, strFeatureId)
+        return account.works(self._objEngine, objFeature.strSwitch)
 
     def get(self, strFeatureId: str) -> Any | None:
         """A running feature, or None when it is off."""

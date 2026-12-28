@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from .. import versions, ways
 from ..addons import Addons
+from ..commercial import License
 from ..door import Door
 from ..events import EventBus, History, Kind
 from ..features import FeatureHost
@@ -24,6 +25,7 @@ from ..modstore.keeper import Keeper
 from ..needs import NeedLog
 from ..paths import AppPaths
 from ..process import LaunchError, ServerProcess
+from ..reminder import Reminder
 from ..rest import RestClient, RestError, ServerInfo
 from ..rightsfix import FileCare
 from ..secrets import SecretStore
@@ -60,6 +62,8 @@ class Base:
         self.objFeatures = FeatureHost(self)
         self.objWebsite = Website(self)
         self.objUsage = Usage(self)
+        self.objReminder = Reminder(self)
+        self.objLicense = License(self)
         self.objDoor = Door(self)
         self.objSnapshot = Snapshot()
         self.lckSteamLock = threading.Lock()

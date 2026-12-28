@@ -22,6 +22,7 @@ from urllib.parse import quote, urlsplit
 
 from aiohttp import web
 
+from .. import account, free
 from ..access import NotAllowed
 from ..actions import TROUBLE
 from ..linked.code import read_key_line
@@ -376,6 +377,8 @@ class Server:
             objCaller.objPerson.need(objRoute.strRight)
         if objRoute.strPage in objOptions.lstHidden and objRoute.strPage:
             raise NotAllowed("This page is turned off on this site.")
+        if objRoute.strPage in free.closed_pages(self.objEngine):
+            raise NotAllowed(account.NOT_FREE)
         return objCaller
 
     def _answer(self, objRoute: Route) -> Handler:

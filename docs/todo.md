@@ -58,7 +58,7 @@ Every job works on a copy and makes a backup first. All of it has been tried on 
 - [x] Telegram with the same commands.
 - [x] Alerts by Pushover, Slack and Telegram.
 - [x] Sign in with an xKiller account in the browser, or with a pair code on another device, without this app seeing the password.
-- [x] Product key that activates the app on one computer without an account.
+- [x] Product key: a commercial license, entered under About.
 - [x] Licenses for good and with a limit, and an offline mode that never contacts the website.
 - [ ] More than one person on the website, each with their own permissions. The website decides who may do what; the notes for it are in [pending.md](pending.md).
 - [ ] Give players items, Pals or experience from the Players page, with a searchable list of names. Palworld has no command for this, so it needs PalDefender, which runs on Windows and Linux servers.
@@ -195,6 +195,13 @@ The website on rented web space, for 3.3.0. Asked for on December 28, 2026.
 - [ ] What such a host cannot do is replaced by something slower or hidden, with the reason beside it.
 - [ ] The same protection as on the app's own site: strict browser rules, limits for guessing and floods, sessions that can be ended, sealed messages between the site and the app that cannot be sent twice, uploads that can never run, and a check of its own files for changes.
 
+Programs that a website of your own needs. Asked for on December 28, 2026.
+
+- [ ] The app downloads, installs and updates them, always the newest version straight from their makers: PHP, a web server (Caddy, which also gets certificates by itself), MariaDB, and Cloudflare's tunnel. Nothing is bundled.
+- [ ] Each download is checked with the checksum or signature its maker publishes, and looked at by the virus scanner.
+- [ ] Their settings are safe from the start: PHP without its dangerous functions, a database that only this computer reaches, and no folder where an upload could run.
+- [ ] They show up on the Updates page like every other add-on: a new version is tried first, and the old one comes back when it fails.
+
 Accounts, for 3.3.0. Asked for on December 28, 2026.
 
 - [ ] A real database under accounts, sign-ins, events and players: SQLite, which comes with Python and needs no setup. What is there now moves over by itself, with a copy kept.
@@ -312,8 +319,18 @@ Half built and on `main`. [pending.md](pending.md) has the order.
 
 ## 13. License
 
-- [x] PolyForm Noncommercial: free for everyone who plays for fun, and a business asks for permission. A product key only activates the app. [COMMERCIAL-USE.md](../COMMERCIAL-USE.md) says what counts.
-- [x] Signs of a business make the app ask once. They never decide anything, nothing is switched off, and nothing is sent.
+- [x] PolyForm Noncommercial: free for everyone who plays for fun, and a business needs a commercial license. [COMMERCIAL-USE.md](../COMMERCIAL-USE.md) says what counts.
+- [x] Signs of a business bring up a reminder: after 30 days, 20, 10, then every day, in the window, on the control panel, in the game and on the website. A license ends it. In 3.2.0.
+- [x] "Not a business" reports a false alarm to xKillerMaverick and stops the reminders until he decides.
+- [x] Every install activates itself and says so. It has an ID, a ticket that proves it, and a mark of the computer that stays after installing again (`core/identity.py`). It asks the website at each start if it may go on. One that ignored five daily reminders is reported, and he can block it, or its IP address. A running server is never stopped.
+- [x] A switch on the website turns activation on or off for every install at once. While it is off, no ID is sent.
+- [x] Switches on xkillerclan.com decide which parts are free, one list for everybody. The app looks at each start, once a day, with "Check activation" on About, and with every check for updates. In 3.2.0.
+- [x] The website signs its answers and the app ignores the rest, so nobody can put a false website in between. Updates are signed with another key that is not on the website.
+- [x] The app sees when its own files were changed, and says so on About. Nothing stops.
+- [ ] The website's side of that: the switches, the signature, the address the app asks, and a page for the administrator. [What it needs](website-activation.md).
+- [ ] More that only a business needs: own name and logo on the control panel of customers, reports about availability, invoices, more than one shop.
+- [x] A product key is a commercial license. Customers and the shop are locked without one, everything else is free. Keys are signed and work without the internet. [How to make them](product-keys.md). In 3.2.0.
+- [ ] The website makes the keys after a payment and sends them by email. It needs a page of its own and a list of who has which key.
 
 ## 14. Release
 

@@ -5,20 +5,24 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QButtonGroup, QLabel, QPlainTextEdit
 
 from ... import APP_NAME, HOMEPAGE, __version__
-from ...core import usage
+from ...core import identity, usage
 from ...core.language import shown
 from ...core.paths import asset
 from .. import logo
-from ..links import USE_GUIDE, go
+from ..license import License
+from ..links import go
 from ..widgets import EDGE, Card, Group, Option, Page, Section, button, label, row
 
 if TYPE_CHECKING:
+    from ...core.ownfiles import Look
     from ..window import Window
 
 ORIGINAL = "https://github.com/Andrew1175/Palworld-Dedicated-Server-Manager"
+LICENSE = "Commercial license"
 LICENSES = f"{HOMEPAGE}/blob/main/THIRD-PARTY.md"
 # Name, license, address and what it inspired. No code from any of these is in this app.
 PROJECTS = (
@@ -129,12 +133,21 @@ PARTS = (
 )
 
 
+def _changes(objOwn: Look) -> str:
+    """Says which files of this app are not as they were published. Nothing when all of them are."""
+    if not objOwn.tupChanged:
+        return ""
+    strNames = ", ".join(objOwn.tupChanged[:5])
+    strMore = f" and {len(objOwn.tupChanged) - 5} more" if len(objOwn.tupChanged) > 5 else ""
+    return f"This copy was changed: {strNames}{strMore}. Download the app again to get the original."
+
+
 class Use(Group):
-    """How the app is used. It is free for fun, and a business asks first."""
+    """How the app is used. It is free for fun, and a business needs a license."""
 
     def __init__(self, frmWindow: Window) -> None:
         """Shows the two ways with what belongs to each."""
-        super().__init__("Usage", "This stays on your computer.")
+        super().__init__("Usage")
         self.objUsage = frmWindow.objEngine.objUsage
         self.objMarks = QButtonGroup(self)
         self.dicOptions: dict[str, Option] = {}
@@ -148,23 +161,21 @@ class Use(Group):
             (
                 usage.BUSINESS,
                 "For a business",
-                "Ask xKillerMaverick for permission first. Renting out servers, running one for a company, or earning more than "
-                "the server costs.",
+                "Needs a commercial license. Renting out servers, running one for a company, or earning more than the server costs.",
             ),
         ):
             wgtOption = Option(strTitle, strHelp, lambda strUse=strUse: self._pick(strUse))
             self.objMarks.addButton(wgtOption.chkMark)
             self.dicOptions[strUse] = wgtOption
             self.add(wgtOption)
-        self.add_row(button("What counts as a business", lambda: go(USE_GUIDE)), 1, blnJoined=False)
         self.refresh()
 
     def _pick(self, strUse: str) -> None:
-        """Keeps the choice. A business is told once at the top of the window what to do."""
+        """Keeps the choice. A business is reminded of its license."""
         self.objUsage.choose(strUse)
 
     def refresh(self) -> None:
-        """Shows the choice, which the question at the top can change too."""
+        """Shows the choice, which a reminder can change too."""
         self.dicOptions[self.objUsage.options.strUse].chkMark.setChecked(True)
 
 
@@ -180,7 +191,19 @@ class About(Page):
         wgtApp = Section(APP_NAME)
         wgtApp.add(label(f"Version {__version__}, by xKillerMaverick"))
         wgtApp.add(label("Free for everyone who plays for fun, however many friends you have.", "soft"))
+        self.lblStanding = label("")
+        wgtApp.add(self.lblStanding)
+        self.lblChanged = label("", "warn")
+        self.lblChanged.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        wgtApp.add(self.lblChanged)
+        lblInstall = label(f"Install ID {identity.read(self.objEngine)[0]}", "soft")
+        lblInstall.setWordWrap(False)
+        lblInstall.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        wgtApp.add_row(lblInstall, button("Copy", self._copy_install, "link"), 1)
+        self.btnCheck = button("Check activation", self._check)
+        self.btnCheck.setToolTip(shown("Asks xkillerclan.com what is free, and if this install may go on."))
         wgtApp.add_row(
+            self.btnCheck,
             button("Updates", lambda: frmWindow.open("updates")),
             button("GitHub page", lambda: go(HOMEPAGE)),
             button("Report a bug", lambda: go(f"{HOMEPAGE}/issues")),
@@ -193,6 +216,8 @@ class About(Page):
 
         self.wgtUse = Use(frmWindow)
         self.add(self.wgtUse)
+        self.wgtLicense = License(frmWindow)
+        self.add(self.wgtLicense)
 
         pnlFirst = Card("Original project")
         pnlFirst.add(
@@ -247,8 +272,44 @@ class About(Page):
         self.finish()
 
     def refresh(self) -> None:
-        """Keeps the choice of use the same as the answer to the question at the top."""
+        """Shows how the app is used now, and the license."""
+        self.lblStanding.setText(shown(self.objEngine.objUsage.standing))
+        self.lblStanding.setVisible(bool(self.lblStanding.text()))
+        self.lblChanged.setText(shown(_changes(self.objEngine.objWebsite.objOwn)))
+        self.lblChanged.setVisible(bool(self.lblChanged.text()))
         self.wgtUse.refresh()
+        self.wgtLicense.refresh()
+
+    def _check(self) -> None:
+        """Asks the website now: the switches, the activation, and what it says about a false alarm."""
+        if self.objEngine.objWebsite.offline:
+            self.frmWindow.say("Offline mode is on. Turn it off under Remote control first.", "warn")
+            return
+        self.btnCheck.setEnabled(False)
+
+        def done(blnReached: bool) -> None:
+            """Says what came out."""
+            self.refresh()
+            if not blnReached:
+                self.frmWindow.say(f"{self.objEngine.objWebsite.strProblem} Everything works as before.", "warn")
+            elif not self.objEngine.objUsage.blocked:
+                self.frmWindow.say(self.objEngine.objUsage.standing or "Nothing has to be activated now.", "good")
+
+        self.objBridge.run(self.objEngine.objWebsite.ask_now, done, fncEnded=lambda: self.btnCheck.setEnabled(True))
+
+    def _copy_install(self) -> None:
+        """Copies the number of this install. Its owner names it when something about it has to be put right."""
+        QGuiApplication.clipboard().setText(identity.read(self.objEngine)[0])
+        self.frmWindow.say("Copied.", "good")
+
+    def show_detail(self, strName: str) -> None:
+        """Brings the license into view, with the cursor in its field."""
+        if strName != LICENSE:
+            super().show_detail(strName)
+            return
+        self.widget().layout().activate()
+        self.ensureWidgetVisible(self.wgtLicense, 0, 40)
+        self.wgtLicense.txtKey.setFocus()
 
     @staticmethod
     def _credit(strName: str, strText: str, strAddress: str):

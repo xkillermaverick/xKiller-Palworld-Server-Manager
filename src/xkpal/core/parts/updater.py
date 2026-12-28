@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 from ... import HOMEPAGE, REPOSITORY, __version__
 from ...services import UPDATE_CHECK, UPDATE_FILES
-from .. import account, bundle, pieces
+from .. import account, bundle, pieces, proof
 from ..download import DownloadError, download, fetch_json
 from ..engine import Engine
 from ..events import Kind, Level
@@ -39,8 +39,6 @@ class Release:
     strUrl: str = ""
     intSize: int = 0
     strSha256: str = ""
-    # Sent by the website. Kept, but not checked: the app has no key to check it with.
-    strSign: str = ""
 
 
 def version_key(strVersion: str) -> tuple[int, ...]:
@@ -57,23 +55,25 @@ def is_newer(strCandidate: str, strCurrent: str = __version__) -> bool:
     return version_key(strCandidate) > version_key(strCurrent)
 
 
-def _package(strVersion: str, strNotes: Any, strUrl: str, intSize: Any, strSha256: Any, strSign: Any = "") -> Release:
+def _package(strVersion: str, strNotes: Any, strUrl: str, intSize: Any, strSha256: Any) -> Release:
     """Checks the size and checksum of an update before anything is downloaded."""
     strDigest = str(strSha256 or "").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{64}", strDigest) or isinstance(intSize, bool) or not isinstance(intSize, int):
         raise DownloadError("The update has no usable size or checksum.")
     if not 0 < intSize <= LARGEST:
         raise DownloadError("The update has an unlikely size.")
-    return Release(strVersion, str(strNotes or "")[:20000], strUrl, intSize, strDigest, str(strSign or ""))
+    return Release(strVersion, str(strNotes or "")[:20000], strUrl, intSize, strDigest)
 
 
 def from_website(varRaw: Any) -> Release:
-    """Reads the website's answer. The file name must be a plain one."""
+    """Reads the website's answer. The file name must be a plain one, and the file one that the makers of this app signed."""
     if not isinstance(varRaw, dict) or not re.fullmatch(r"v?\d+(\.\d+){0,3}", str(varRaw.get("version", ""))):
         raise DownloadError("The website's answer could not be read.")
     strFile = str(varRaw.get("file", ""))
     if not re.fullmatch(r"\w[\w. -]*\.zip", strFile, re.ASCII | re.IGNORECASE):
         raise DownloadError("The website named a file this app cannot use.")
+    if not proof.signed_update(varRaw):
+        raise DownloadError("The update on the website was not signed by the makers of this app.")
     strVersion = str(varRaw["version"]).lstrip("v")
     return _package(
         strVersion,
@@ -81,7 +81,6 @@ def from_website(varRaw: Any) -> Release:
         UPDATE_FILES + quote(strFile),
         varRaw.get("size"),
         varRaw.get("sha256"),
-        varRaw.get("sign"),
     )
 
 

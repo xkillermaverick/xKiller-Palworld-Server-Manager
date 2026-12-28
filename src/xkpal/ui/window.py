@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Callable
 
 from PySide6.QtCore import QRectF, QSettings, Qt, QTimer
 from PySide6.QtGui import (
@@ -24,14 +25,14 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME
-from ..core import account, arrangement, desktop
+from ..core import account, arrangement, desktop, free
 from ..core.engine import Engine, Snapshot
 from ..core.events import Event, Level
 from ..core.language import shown
 from . import logo, pages, theme
 from .bridge import Bridge
 from .languages import speak
-from .links import USE_GUIDE, go
+from .license import Reminding
 from .pointer import Watcher
 from .scenery import Stage
 from .sidebar import Sidebar
@@ -82,6 +83,10 @@ class Window(QMainWindow):
         self._blnQuitting = False
         self._blnToldAboutTray = False
         self.blnUpdating = False
+        self._blnReminding = False
+        # This install was blocked, so only one page can be seen.
+        self._blnClosed = objEngine.objUsage.blocked
+        self._setLocked = free.closed_pages(objEngine)
         strProfile = objEngine.objPaths.strProfile
         self.setWindowTitle(f"{APP_NAME}: {strProfile}" if strProfile else APP_NAME)
         self.setMinimumSize(720, 520)
@@ -134,6 +139,7 @@ class Window(QMainWindow):
         self.setCentralWidget(wgtHolder)
         self.wgtSide.tblNav.sigChosen.connect(self._chosen)
         self.objStage.wear(theme.objSkin, theme.objCurrent.accent)
+        self._show_frame()
 
     def use_language(self) -> None:
         """Shows the window in the chosen language. A page with changes that are not saved yet stays as it is."""
@@ -199,6 +205,10 @@ class Window(QMainWindow):
         strActual = "setup" if strPageId == "dashboard" and self.needs_setup else strPageId
         if strPageId == "server" and self.objEngine.distant:
             strActual = "distant"
+        if strActual in self._setLocked:
+            strActual, strDetail = f"locked:{strActual}", ""
+        if self._blnClosed:
+            strActual, strDetail = "blocked", ""
         self._leave()
         frmPage = self._dicPages.get(strActual)
         if frmPage is None:
@@ -290,49 +300,77 @@ class Window(QMainWindow):
 
     def _refresh(self) -> None:
         """Brings the open page and the message at the top up to date, unless the window is hidden."""
+        self._close_off()
+        self._lock_pages()
         self._show_standing()
+        self._remind()
         if self.isVisible() and self.page is not None:
             self.page.refresh()
 
     def _show_standing(self) -> None:
-        """Shows what has to be read about the account or the product key, on every page until it is over."""
-        objUsage = self.objEngine.objUsage
-        strWords = "\n".join(account.notices(self.objEngine))
-        if not strWords and not self.needs_setup and (objUsage.question or objUsage.notice):
-            if objUsage.question:
-                self._ask_use(objUsage.question)
-            else:
-                self._tell_business(objUsage.notice)
-            return
-        if not strWords:
+        """Shows the one thing that has to be read now, on every page until it is over or was put away."""
+        objLicense = self.objEngine.objLicense
+        tupKey = "Enter product key", lambda: self.open("about:Commercial license")
+        if strWords := "\n".join(account.notices(self.objEngine)):
+            self._stand(strWords, ("Open Remote control", lambda: self.open("remote")))
+            self.wgtStanding.btnFirst.setVisible(self.strCurrent != "remote")
+        elif self.needs_setup or self.objEngine.objUsage.blocked:
             self.wgtStanding.hide()
-        elif shown(strWords) != self.wgtStanding.lblWords.text() or self.wgtStanding.isHidden():
-            self.wgtStanding.show_for(strWords, ("Open Remote control", lambda: self.open("remote")))
-        self.wgtStanding.btnFirst.setVisible(self.strCurrent != "remote")
+        elif strWords := objLicense.notice:
+            self._stand(strWords, tupKey, ("Later", lambda: self._settled(objLicense.read)))
+        else:
+            self.wgtStanding.hide()
 
-    def _ask_use(self, strQuestion: str) -> None:
-        """Asks once if the server is a business, when something looks like it. Saying no is the easy answer."""
+    def _remind(self) -> None:
+        """Reminds a business of its license, once nothing else is asked and somebody can see it."""
+        if self._blnReminding or not self.objEngine.objReminder.notice or self.needs_setup:
+            return
+        if not self.isVisible() or self.isMinimized() or QApplication.activeModalWidget() is not None:
+            return
+        self._blnReminding = True
 
-        def answer(blnBusiness: bool) -> None:
-            """Keeps the answer and takes the question away."""
-            self.objEngine.objUsage.answer(blnBusiness=blnBusiness)
-            self._refresh()
+        def show() -> None:
+            """Comes a moment later, so that whatever led here is finished."""
+            try:
+                if self.objEngine.objReminder.notice:
+                    Reminding.show_now(self)
+            finally:
+                self._blnReminding = False
 
-        if shown(strQuestion) != self.wgtStanding.lblWords.text() or self.wgtStanding.isHidden():
-            self.wgtStanding.show_for(strQuestion, ("No", lambda: answer(False)), ("Yes", lambda: answer(True)))
-        self.wgtStanding.btnFirst.show()
+        QTimer.singleShot(0, self, show)
 
-    def _tell_business(self, strWords: str) -> None:
-        """Says once what a business has to do. Nothing is switched off."""
+    def _close_off(self) -> None:
+        """Leaves only one page when this install was blocked, and brings everything back when that is over."""
+        if self.objEngine.objUsage.blocked is self._blnClosed:
+            return
+        self._blnClosed = not self._blnClosed
+        self._show_frame()
+        self.open("dashboard")
+
+    def _lock_pages(self) -> None:
+        """Follows the website's owner, who can keep pages for activated apps and open them again."""
+        setNow = free.closed_pages(self.objEngine)
+        if setNow == self._setLocked:
+            return
+        setMoved, self._setLocked = setNow ^ self._setLocked, setNow
+        if self.strCurrent in setMoved:
+            self.open(self.strCurrent)
+
+    def _show_frame(self) -> None:
+        """Shows the list at the side and the row at the top, unless there is nowhere to go."""
+        self.wgtSide.setHidden(self._blnClosed)
+        self.wgtTop.setHidden(self._blnClosed)
+
+    def _stand(self, strWords: str, *tupActions: tuple[str, Callable[[], object]]) -> None:
+        """Puts words at the top, and leaves them alone while they are the same."""
         if shown(strWords) != self.wgtStanding.lblWords.text() or self.wgtStanding.isHidden():
-
-            def read() -> None:
-                """Takes the words away for good."""
-                self.objEngine.objUsage.read()
-                self._refresh()
-
-            self.wgtStanding.show_for(strWords, ("What counts as a business", lambda: go(USE_GUIDE)), ("OK", read))
+            self.wgtStanding.show_for(strWords, *tupActions)
         self.wgtStanding.btnFirst.show()
+
+    def _settled(self, fncAnswer: Callable[[], None]) -> None:
+        """Somebody answered at the top. The next thing to read, if there is one, takes its place."""
+        fncAnswer()
+        self._refresh()
 
     def _new_event(self, objEvent: Event) -> None:
         """Something happened: shows it here and beside the clock."""

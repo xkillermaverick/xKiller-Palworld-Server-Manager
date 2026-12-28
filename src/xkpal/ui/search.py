@@ -53,15 +53,16 @@ ALSO = {
     "container wine proton sandbox bubblewrap amp cubecoders pelican pterodactyl linuxgsm systemd service panel steamcmd",
     "updates": "upgrade new version python packages steam build check",
     "distant": "permissions address remote computer rights quarantine amp cubecoders pelican pterodactyl panel",
-    "remote": "sign in login account website product key license activate activation pair code offline mode control panel browser phone "
+    "remote": "sign in login account website activate activation pair code offline mode control panel browser phone "
     "web panel https certificate two-step invite accounts plug-ins upload files block bots firewall",
     "servers": "more add another second multiple many link manager group fleet network customers rolling all at once shared bans copy",
     "transfers": "upload transfer queue speed limit bandwidth pause resume checksum sha256",
-    "about": "license credits version coffee",
+    "about": "licenses credits version coffee usage",
     "console": "log command rcon event events history record who did what csv export",
 }
 # Tabs that people look for by other words than those on them.
 PARTS = {
+    "about:Commercial license": "product key activate activation business customers rent hosting shop",
     "tuneup:This computer": "recommended recommend suggest hardware requirements ram memory cpu players how many people ssd disk "
     "size fit capacity strong weak",
     "updates:Palworld versions": "older old previous go back downgrade rollback revert pin stay manifest depot steam sign in",

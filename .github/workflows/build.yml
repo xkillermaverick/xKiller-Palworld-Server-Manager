@@ -236,6 +236,9 @@ jobs:
         with:
           python-version: "3.15"
       - name: Build it
+        env:
+          # Signs the package, so that the app also takes it from the website. See docs/product-keys.md.
+          UPDATE_SIGNER: ${{ secrets.UPDATE_SIGNER }}
         run: |
           python -m pip install --editable .
           python tools/build_app.py --package

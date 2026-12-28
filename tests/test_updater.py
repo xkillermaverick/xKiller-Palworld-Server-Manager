@@ -1,5 +1,6 @@
 """The app's own updater, against a made-up website and a made-up GitHub."""
 
+import base64
 import hashlib
 import io
 import json
@@ -7,12 +8,17 @@ import urllib.error
 import zipfile
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from xkpal import HOMEPAGE, services
 from xkpal.core import download as net
+from xkpal.core import proof
 from xkpal.core.download import DownloadError
 from xkpal.core.parts import updater
 from xkpal.core.tasks import Task
+
+# Whoever builds the app, for these tests.
+_SIGNER = Ed25519PrivateKey.generate()
 
 
 def package(bytMarker: bytes = b"new") -> bytes:
@@ -25,16 +31,16 @@ def package(bytMarker: bytes = b"new") -> bytes:
 
 
 def answer(bytData: bytes, strVersion: str = "9.1.0", **dicChanges) -> dict:
-    """What the website answers when it is asked for a new version."""
-    return {
+    """What the website answers when it is asked for a new version, signed by the makers of the app."""
+    dicAnswer = {
         "version": strVersion,
         "file": f"xKiller-Palworld-Manager-{strVersion}.zip",
         "size": len(bytData),
         "sha256": hashlib.sha256(bytData).hexdigest(),
-        "sign": "abc",
         "notes": "What's new",
         **dicChanges,
     }
+    return {"sign": base64.b64encode(_SIGNER.sign(proof.update_words(dicAnswer))).decode(), **dicAnswer}
 
 
 class Answer(io.BytesIO):
@@ -49,6 +55,12 @@ class Answer(io.BytesIO):
     def status(self) -> int:
         """All of it, not a part."""
         return 200
+
+
+@pytest.fixture(autouse=True)
+def _makers(monkeypatch):
+    """The app knows the signer of these tests."""
+    monkeypatch.setattr(services, "UPDATE_KEYS", (_SIGNER.public_key().public_bytes_raw().hex(),))
 
 
 @pytest.fixture
@@ -134,6 +146,14 @@ def test_github_is_used_when_the_website_gives_no_answer(web, reply):
 def test_unusable_answers_are_refused(change):
     with pytest.raises(DownloadError):
         updater.from_website(answer(b"x", **change))
+
+
+@pytest.mark.parametrize("change", [{"sign": ""}, {"sign": "abc"}, {"sha256": "a" * 64}, {"version": "9.9.9"}, {"size": 9}])
+def test_a_package_somebody_else_made_is_not_taken_from_the_website(web, change):
+    """Not even when the website itself was broken into. The update then comes from GitHub."""
+    web[services.UPDATE_CHECK] = json.dumps({**answer(package()), **change}).encode()
+    web[updater.GITHUB] = github(package())
+    assert updater.latest_release(updater.ask_website()).strNotes == "From GitHub"
 
 
 def test_package_is_checked_then_unpacked(web, tmp_path):

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import codes, people
 from ..people import SiteError
-from . import Asked, Route, for_every_server, text_of
+from . import Asked, Route, for_every_server, license, text_of
 
 if TYPE_CHECKING:
     from ..host import Caller, Host
@@ -54,6 +54,7 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
         "remove": objHost.options.blnRemove,
         "largest": objHost.options.intFileMb,
         "landscape": objHost.objEngine.settings.objInterface.strLandscape,
+        "license": None if blnMissing else license.to_read(objHost, objCaller),
     }
 
 

@@ -9,13 +9,13 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 
 from ...core import account
-from ...core.account import KEY, SIGN_IN
+from ...core.account import SIGN_IN
 from ...core.features import BY_ID
 from ...core.language import shown
 from ...core.settings import StandingSettings
 from ..forms import FeatureForm, Form
 from ..ownsite import OwnSite
-from ..signin import KeyEntry, SignInPanel
+from ..signin import SignInPanel
 from ..widgets import EDGE, Ask, Card, Icon, Page, Pane, Panel, Panes, Section, Tabs, button, label, row, set_role
 
 if TYPE_CHECKING:
@@ -84,7 +84,7 @@ class Remote(Page):
     # The website
 
     def _website(self, wgtPane: Pane) -> None:
-        """The account, the product key and remote control from the website."""
+        """The account and remote control from the website."""
         layPane = wgtPane.layColumn
         layPane.addWidget(
             label(
@@ -94,16 +94,10 @@ class Remote(Page):
         )
         self.lblEnded = label("", "warn")
         layPane.addWidget(self.lblEnded)
-        self.pnlSign = SignInPanel(self.frmWindow, self._signed, self.refresh)
+        self.pnlSign = SignInPanel(self.frmWindow, self._signed)
         layPane.addWidget(self.pnlSign)
-        self.pnlAccount = Standing("Your account", "Sign out", lambda: self._leave(SIGN_IN), self._ask_again)
+        self.pnlAccount = Standing(self._leave, self._ask_again)
         layPane.addWidget(self.pnlAccount)
-        self.pnlKey = Standing("Product key", "Remove key", lambda: self._leave(KEY), self._ask_again)
-        layPane.addWidget(self.pnlKey)
-        self.pnlType = Card("Product key")
-        self.wgtType = KeyEntry(self.frmWindow, self.refresh, blnOpen=True)
-        self.pnlType.add(self.wgtType)
-        layPane.addWidget(self.pnlType)
         self.lblFile = label(
             "This computer has no password store, so the sign-in is kept in a file that only your user can read.", "soft"
         )
@@ -171,21 +165,16 @@ class Remote(Page):
             self._show_website()
 
     def _show_website(self) -> None:
-        """Shows who is signed in, if a product key is used, and how remote control is doing."""
-        blnSigned, blnKeyed = account.signed_in(self.objEngine), account.has_key(self.objEngine)
+        """Shows who is signed in, and how remote control is doing."""
+        blnSigned = account.signed_in(self.objEngine)
         blnOffline = self.objOptions.blnOffline
         self.lblEnded.setText(shown(self.objOptions.strEnded))
         self.lblEnded.setVisible(bool(self.objOptions.strEnded))
         self.pnlSign.setVisible(not blnSigned)
-        self.pnlSign.hold(blnOffline=blnOffline, blnKeyed=blnKeyed)
+        self.pnlSign.hold(blnOffline=blnOffline)
         self.pnlAccount.setVisible(blnSigned)
-        self.pnlKey.setVisible(blnKeyed)
-        # An account that is not activated yet can be helped with a key.
-        self.pnlType.setVisible(blnSigned and not blnKeyed and not account.activated(self.objEngine))
-        self.wgtType.setEnabled(not blnOffline)
         self.pnlAccount.show_standing(self.objOptions.objAccount, blnOffline=blnOffline)
-        self.pnlKey.show_standing(self.objOptions.objKey, blnOffline=blnOffline)
-        self.lblFile.setVisible((blnSigned or blnKeyed) and account.kept_in_file(self.objEngine))
+        self.lblFile.setVisible(blnSigned and account.kept_in_file(self.objEngine))
         self.pnlForm.setVisible(blnSigned)
         blnOn = bool(self.objEngine.settings.dicFeatures.get("remote"))
         self.pnlForm.show_as(blnOn)
@@ -237,48 +226,39 @@ class Remote(Page):
             if blnAnswered:
                 self.frmWindow.say("The website answered.", "good")
             else:
-                self.frmWindow.say("The website is not answering.", "warn")
+                self.frmWindow.say(self.objEngine.objWebsite.strProblem, "warn")
 
         self.objBridge.run(lambda: account.look(self.objEngine, blnAll=True), done)
 
-    def _leave(self, strKind: str) -> None:
-        """Signs out, or takes the product key off, after asking."""
-        if strKind == SIGN_IN:
-            tupWords = (
-                "Sign out?",
-                "The website can no longer see or control this server until you sign in again.",
-                "Sign out",
-            )
-            strDone = "Signed out."
-        else:
-            tupWords = "Remove the product key?", "It can then be used on another computer.", "Remove"
-            strDone = "The product key was removed."
-        if not Ask.sure(self.frmWindow, *tupWords, blnDanger=True):
+    def _leave(self) -> None:
+        """Signs out, after asking."""
+        strText = "The website can no longer see or control this server until you sign in again."
+        if not Ask.sure(self.frmWindow, "Sign out?", strText, "Sign out", blnDanger=True):
             return
 
         def done(blnTold: bool) -> None:
             """Says if the website knows about it too."""
             self.refresh()
             if blnTold:
-                self.frmWindow.say(strDone, "good")
+                self.frmWindow.say("Signed out.", "good")
             else:
-                self.frmWindow.say(f"{strDone} The website was not reached, so remove this computer there too.", "warn")
+                self.frmWindow.say("Signed out. The website was not reached, so remove this computer there too.", "warn")
 
-        self.objBridge.run(lambda: account.leave(self.objEngine, strKind), done)
+        self.objBridge.run(lambda: account.leave(self.objEngine, SIGN_IN), done)
 
 
 class Standing(Card):
-    """Who is signed in or that a key is used, if it activates the app, and until when."""
+    """Who is signed in, and if that activates the app."""
 
-    def __init__(self, strTitle: str, strLeave: str, fncLeave: Callable[[], None], fncAsk: Callable[[], None]) -> None:
+    def __init__(self, fncLeave: Callable[[], None], fncAsk: Callable[[], None]) -> None:
         """Starts empty. ``show_standing`` fills it in."""
-        super().__init__(strTitle)
+        super().__init__("Your account")
         self.lblName = label("", "fold")
         self.add(self.lblName)
         self.lblSays = label("")
         self.add(self.lblSays)
         self.btnAsk = button("Check now", fncAsk)
-        self.add_row(self.btnAsk, button(strLeave, fncLeave, "danger"), 1)
+        self.add_row(self.btnAsk, button("Sign out", fncLeave, "danger"), 1)
 
     def show_standing(self, objSaid: StandingSettings, *, blnOffline: bool) -> None:
         """Shows what the website said last."""

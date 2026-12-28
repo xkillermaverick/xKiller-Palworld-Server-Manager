@@ -292,6 +292,7 @@ async function inside() {
   frame();
   objNews.open(false);
   await show();
+  if (dicMe.license) await (await import("/site/pages/license.js")).remind(dicMe.license);
 }
 
 /* Begin */

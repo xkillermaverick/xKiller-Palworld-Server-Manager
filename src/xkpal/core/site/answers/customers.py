@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ... import commercial
 from ..people import SiteError
 from . import Asked, Route, number_of, shop, text_of
 
@@ -36,6 +37,8 @@ def everyone(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, A
         "servers": objHost.objDesk.servers(),
         "ready": objHost.objDesk.book.rules().lstReady,
         "shops": shop.rows(objHost),
+        # The moment all of this stops, when there is no commercial license.
+        "ends": commercial.grace_ends(objHost.objEngine) if commercial.left(objHost.objEngine) is not None else 0,
     }
 
 

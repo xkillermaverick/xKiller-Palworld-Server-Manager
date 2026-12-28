@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import psutil
 
-from .. import addons, backup, saves
+from .. import account, addons, backup, saves
 from ..addons import PALDEFENDER, Addons
 from ..backup import BackupError
 from ..events import Kind, Level
@@ -83,6 +83,8 @@ class Trying(Steps):
     def _try_first(self, objTask: Task) -> None:
         """Tests an update before it is installed, if the owner wants that. Stops the update when it does not work."""
         if not self.settings.objServerUpdate.blnTryFirst or not self.can_try or self.objLayout is None:
+            return
+        if not account.works(self, "tool.trial"):
             return
         if not saves.list_worlds(self.objLayout):
             return

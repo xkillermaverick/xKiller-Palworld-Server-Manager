@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 import threading
 import time
 import urllib.error
@@ -14,7 +13,7 @@ import pytest
 from conftest import Bench, until
 from site_standin import CODE, KEY, KEY_TOKEN, TICKET, TOKEN, Site
 from xkpal import services
-from xkpal.core import account, doorbell, download, vault
+from xkpal.core import account, doorbell, download, free, vault
 from xkpal.core import remote as talk
 from xkpal.core.parts import remote
 from xkpal.core.settings import StandingSettings
@@ -55,6 +54,7 @@ def test_addresses_are_the_agreed_ones() -> None:
         (services.ACTIVATE, "activate"),
         (services.ACTIVATE_LOOK, "activate/look"),
         (services.REPORT, "report"),
+        (services.USE, "use"),
         (services.LEAVE, "leave"),
         (services.SETTINGS, "settings"),
         (services.LOGO, "logo"),
@@ -180,7 +180,7 @@ def test_a_key_that_was_taken_back(bench: Bench, site: Site) -> None:
     site.dicStatus["activate/look"], site.dicErrors["activate/look"] = 410, "The owner took this key back."
     account.look(bench.objEngine, blnAll=True)
     assert not account.has_key(bench.objEngine) and not account.token(bench.objEngine, account.KEY)
-    assert bench.objEngine.settings.objRemote.strEnded == "The owner took this key back."
+    assert account.describe(bench.objEngine.settings.objRemote.objKey) == ("The owner took this key back.", "warn")
 
 
 def test_the_token_is_deleted_when_the_website_is_silent(bench: Bench, site: Site) -> None:
@@ -255,24 +255,24 @@ def test_for_good_is_only_asked_about_with_an_update(bench: Bench, site: Site) -
 
     sign_in(bench, site)
     account.use_key(bench.objEngine, KEY)
-    intAsked = len(site.named("me"))
+    intAsked, intLooked = len(site.named("me")), len(site.named("activate/look"))
     objWebsite = bench.objEngine.objWebsite
     objWebsite.tick(time.time() + 3 * DAY)
     time.sleep(0.5)
-    assert len(site.named("me")) == intAsked and not site.named("activate/look")
+    assert len(site.named("me")) == intAsked and len(site.named("activate/look")) == intLooked
     objUpdates = updater.create(bench.objEngine)
     objUpdates.check()
-    assert len(site.named("me")) == intAsked + 1 and len(site.named("activate/look")) == 1
+    assert len(site.named("me")) == intAsked + 1 and len(site.named("activate/look")) == intLooked + 1
 
 
 def test_a_limit_is_asked_about_every_day(bench: Bench, site: Site) -> None:
     site.dicKey["offline_days"] = 30
     sign_in(bench, site)
     account.use_key(bench.objEngine, KEY)
-    intAsked = len(site.named("me"))
-    until(lambda: site.named("activate/look"))
-    bench.objEngine.objWebsite.tick(time.time() + 1.1 * DAY)
-    until(lambda: len(site.named("activate/look")) == 2)
+    intAsked, intLooked = len(site.named("me")), len(site.named("activate/look"))
+    for intDay in (1, 2):
+        bench.objEngine.objWebsite.tick(time.time() + 1.1 * DAY * intDay)
+        until(lambda intDay=intDay: len(site.named("activate/look")) == intLooked + intDay)
     # The account counts for good, so it is left alone.
     assert len(site.named("me")) == intAsked
 
@@ -336,12 +336,8 @@ def test_the_owner_can_limit_any_part_or_none(bench: Bench, site: Site) -> None:
     bench.enable("player_log", "world_map", "app_updates")
     until(lambda: objFeatures.get("player_log") is not None and site.named("settings"))
     # Nothing is limited as long as the owner limits nothing, activated or not.
-    assert all(account.works(bench.objEngine, strName) for strName in account.FREE)
-    assert "part.app_updates" not in account.FREE
-    assert all(
-        re.fullmatch(r"[a-z0-9._-]{2,41}", strName) and len(strTitle) <= 80 for strName, strTitle in account.FREE.items()
-    )
-    site.dicSettings["free"] = dict.fromkeys(account.FREE, False)
+    assert [strName for strName in free.FREE if not account.works(bench.objEngine, strName)] == ["business.customers"]
+    site.dicSettings["free"] = dict.fromkeys(free.FREE, False)
     bench.objEngine.objWebsite._dblNext = 0.0
     until(lambda: objFeatures.get("player_log") is None)
     assert not objFeatures.is_on("world_map") and objFeatures.get("app_updates") is not None
@@ -354,10 +350,11 @@ def test_the_owner_can_limit_any_part_or_none(bench: Bench, site: Site) -> None:
     until(lambda: objFeatures.get("player_log") is None)
 
 
-def test_nothing_is_asked_when_nothing_of_the_website_is_used(bench: Bench, site: Site) -> None:
+def test_only_the_install_is_asked_about_when_nothing_of_the_website_is_used(bench: Bench, site: Site) -> None:
     bench.objEngine.objWebsite.tick(time.time() + 9 * DAY)
+    until(lambda: site.lstReceived)
     time.sleep(0.5)
-    assert not site.lstReceived
+    assert {strAsked for strAsked, _dicBody in site.lstReceived} == {"settings", "use"}
 
 
 # The browser comes back

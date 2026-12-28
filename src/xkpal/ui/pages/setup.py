@@ -10,13 +10,15 @@ from PySide6.QtWidgets import QCheckBox, QFileDialog
 from ...core import migrate, ways
 from ...core.features import BY_ID
 from ...core.language import shown
-from ...core.layout import MAC, ServerLayout, find_installed_servers
+from ...core.layout import MAC, ServerLayout
 from ...core.paths import program_folder
+from ..found import FoundServers
 from ..ways import WayPicker
-from ..widgets import Banner, Card, Group, Page, Section, button, label
+from ..widgets import Banner, Card, Page, Section, button, label
 from .distant import CONNECT_HELP, Connect
 
 if TYPE_CHECKING:
+    from ...core.finder import Findings
     from ..window import Window
 
 
@@ -35,6 +37,7 @@ class Setup(Page):
         super().__init__("Set up your server", MAC_HOST if MAC else "")
         self.frmWindow = frmWindow
         self.objEngine = frmWindow.objEngine
+        self.pthSteam: Path | None = None
         self.tupOld = migrate.find_old_settings(program_folder())
         self.wgtBanner = Banner()
         self.add(self.wgtBanner)
@@ -44,18 +47,20 @@ class Setup(Page):
                 ("Import", self._import),
             )
 
+        self.lblStanding = label("", "soft")
+        self.lblStanding.hide()
+        self.add(self.lblStanding)
         self._add_local()
         wgtAway = Section("On another computer", CONNECT_HELP)
         wgtAway.add(Connect(frmWindow, self._connected))
         self.add(wgtAway)
         self._add_extras()
-        self.add(label("The app is free for everyone who plays for fun. A business asks for permission first.", "soft"))
+        self.add(label("Free for everyone who plays for fun. A business needs a license.", "soft"))
         self.finish()
 
     def _add_local(self) -> None:
         """The three ways to begin on this computer: found, chosen or new."""
-        self.pnlFound = Group("On this computer")
-        self.wgtPlaces = self.pnlFound.add(label("Looking for servers.", "soft"))
+        self.pnlFound = FoundServers(self.frmWindow, self._use, self._choose, self._know_steam)
         self.add(self.pnlFound)
 
         pnlFresh = Card("Install a new server", "About 5 GB. No Steam account needed.")
@@ -63,12 +68,14 @@ class Setup(Page):
         pnlFresh.add_row(button("Install", self._install, "primary"), self.btnWays, 1)
         self.lblWay = label("", "soft")
         pnlFresh.add(self.lblWay)
+        self.lblSteam = label("", "soft")
+        self.lblSteam.hide()
+        pnlFresh.add(self.lblSteam)
         self.add(pnlFresh)
         self.wgtWays = WayPicker(self.frmWindow, self._say_way)
         self.wgtWays.setVisible(False)
         self.add(self.wgtWays)
         self._say_way()
-        self.frmWindow.objBridge.run(find_installed_servers, self._show_found)
 
     def _add_extras(self) -> None:
         """What is turned on together with the server: the usual helpers, and the app's website, the clan's, or both."""
@@ -121,19 +128,14 @@ class Setup(Page):
             self.lblWay.setText(shown(f"It will run this way: {strTitle.lower()}."))
         self.lblWay.setVisible(objWay.strWay != "direct" or not ways.can_host(objWay))
 
-    def _show_found(self, lstFolders: list[Path]) -> None:
-        """Shows the servers that were found in Steam."""
-        self.wgtPlaces.setText(shown("" if lstFolders else "None found in Steam."))
-        self.wgtPlaces.setVisible(not lstFolders)
-        for pthFolder in lstFolders:
-            lblWords = label(str(pthFolder))
-            layLine = self.pnlFound.add_row(
-                lblWords,
-                button("Use this server", lambda pthFolder=pthFolder: self._use(pthFolder), "primary"),
-                blnJoined=False,
-            )
-            layLine.setStretch(0, 1)
-        self.pnlFound.add_row(button("Choose a folder", self._choose), 1, blnJoined=False)
+    def _know_steam(self, objFindings: Findings) -> None:
+        """Uses a SteamCMD that is already here, unless this app has its own or the user chose one."""
+        self.pthSteam = None
+        objServer = self.objEngine.settings.objServer
+        if objFindings.lstSteamCmd and not objServer.strSteamcmdFolder and not self.objEngine.steamcmd.installed:
+            self.pthSteam = objFindings.lstSteamCmd[0]
+        self.lblSteam.setText(shown(f"Uses the SteamCMD in {self.pthSteam}." if self.pthSteam else ""))
+        self.lblSteam.setVisible(self.pthSteam is not None)
 
     def _choose(self) -> None:
         """Asks for the folder of a server."""
@@ -169,6 +171,10 @@ class Setup(Page):
             self.frmWindow.say(f"That folder cannot be used: {excError.strerror}", "bad")
             return
         self._turn_on()
+        if self.pthSteam is not None:
+            self.objEngine.settings.objServer.strSteamcmdFolder = str(self.pthSteam)
+            self.objEngine.save_settings()
+        self.pnlFound.stop()
         if self.frmWindow.objBridge.attempt(lambda: self.objEngine.install_server(pthTarget)):
             self.frmWindow.say(f"Installing in {pthTarget}. Progress is shown at the top.")
 
@@ -181,6 +187,7 @@ class Setup(Page):
 
     def _finish(self) -> None:
         """Opens the first page."""
+        self.pnlFound.stop()
         self._turn_on()
         self._choose_first_page()
         self.frmWindow.reload()
@@ -199,6 +206,8 @@ class Setup(Page):
 
     def refresh(self) -> None:
         """Opens the first page once there is a server."""
+        self.lblStanding.setText(shown(self.objEngine.objUsage.standing))
+        self.lblStanding.setVisible(bool(self.lblStanding.text()))
         if not self.frmWindow.needs_setup and self.frmWindow.objLatest.objTask is None:
             self._choose_first_page()
             self.frmWindow.reload()

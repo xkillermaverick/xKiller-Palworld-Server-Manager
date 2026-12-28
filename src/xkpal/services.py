@@ -20,12 +20,28 @@ PAIR_PAGE = f"{WEBSITE}/#/pair/"
 PAIR_WORDS = "xkillerclan.com/pair"
 ME = f"{BASE}/me"
 
-# Product keys.
+# Product keys that the website knows. The other kind is signed, and read without it.
 ACTIVATE = f"{BASE}/activate"
 ACTIVATE_LOOK = f"{BASE}/activate/look"
+
+# Activation. Every install without a license asks at each start and once a day if it may go on. ``core/identity.py`` says
+# what is sent, and docs/website-activation.md what the website does with it.
+USE = f"{BASE}/use"
 
 # For both: signing out, or taking the key off this computer.
 LEAVE = f"{BASE}/leave"
 
 # Remote control. Nothing is sent there until someone signed in and the person at this computer said yes.
 REPORT = f"{BASE}/report"
+
+# Who may speak for the website. Every answer is signed with the secret half, which only the website has, so nobody can
+# lead the app to a website of their own. ``core/proof.py`` checks it. Two at once make it possible to change the key.
+WEBSITE_KEYS: tuple[str, ...] = ("d901b42c830705e0f32ce35b0cd63263c93bc53d86a04ab67dffa3ce17885d33",)
+# Who may sign new versions of this app. That secret is not on the website, so a website that was broken into cannot
+# hand out a false update.
+UPDATE_KEYS: tuple[str, ...] = ("d0e3c99c1bde9657fb935bc19142c0ccdde35fa2924c3d3521e3a1bbf2fc327f",)
+
+# Who may sign product keys: the public halves, which can only check. ``tools/product_keys.py`` makes the secret half.
+KEY_MAKERS: tuple[str, ...] = ("338cb6d97ff33e858ee3950b0239a3750332471d815accd76ec15ff54c0e0d9c",)
+# The numbers of keys that count no more, for example after a payment was taken back.
+KEYS_TAKEN_BACK: frozenset[int] = frozenset()

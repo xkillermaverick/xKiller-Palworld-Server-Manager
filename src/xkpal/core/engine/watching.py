@@ -70,9 +70,15 @@ class Watching(Jobs):
 
     def _loop(self) -> None:
         """The background loop: look at the server, then give every feature its turn."""
+        blnFirst = True
         while not self._objClosing.is_set():
             dblBegan = time.monotonic()
             try:
+                if blnFirst:
+                    # The window has something to show while the website is asked if this install may go on.
+                    blnFirst = False
+                    self._observe()
+                    self.objWebsite.first()
                 if self._blnFeaturesDirty:
                     self._blnFeaturesDirty = False
                     self.objFeatures.sync()
@@ -83,6 +89,8 @@ class Watching(Jobs):
                 self.objFeatures.tick(time.time())
                 self.objWebsite.tick(time.time())
                 self.objUsage.tick(time.time())
+                self.objLicense.tick()
+                self.objReminder.tick(time.time())
                 self.objDoor.tick(time.time())
             except Exception:
                 logApp.exception("The engine loop failed once and will continue")
@@ -92,7 +100,7 @@ class Watching(Jobs):
 
     def _start_with_app(self) -> None:
         """Starts the server when the app opens, if the user wants that."""
-        if self.objSnapshot.enmState is State.STOPPED:
+        if self.objSnapshot.enmState is State.STOPPED and not self.objUsage.blocked:
             with contextlib.suppress(Busy):
                 self.start_server()
 

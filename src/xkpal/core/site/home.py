@@ -16,6 +16,7 @@ from urllib.parse import quote
 from aiohttp import web
 
 from ..paths import asset
+from ..reminder import WORDS
 from .answering import answered
 from .design import kept, looks, seen
 from .design.seen import Guest
@@ -117,6 +118,7 @@ class Home:
             "landscape": self._objEngine.settings.objInterface.strLandscape,
             "locked": blnThere and dicPage is None,
             "values": self.objValues.of_page(dicPage) if dicPage else {},
+            "reminder": WORDS if self._objEngine.objReminder.public else "",
         }
         strTitle = strName if not strSlug or dicPage is None else f"{dicPage['title']}, {strName}"
         strAbout = (dicPage or {}).get("about", "") or self._objHost.options.strWelcome or strName

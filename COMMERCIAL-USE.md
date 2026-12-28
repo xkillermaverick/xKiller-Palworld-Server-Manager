@@ -1,10 +1,10 @@
-# What is free, and what a business has to ask
+# What is free, and what needs a commercial license
 
-The app is free for everyone who runs a server for fun. Only a business has to ask xKillerMaverick for permission.
+The app is free for everyone who runs a server for fun. Only a business needs a commercial license, which is a product key.
 
-Every part of the app works for everybody. Nothing in it is locked, and no product key is needed for any of it.
+Two parts of the app are made for a business and stay locked without one: **Customers**, for renting out servers, and the **shop** that belongs to it. Everything else works for everybody.
 
-The size of your server never matters. Two friends or two thousand members, one server or ten, it stays free.
+The size of your server never matters. Two friends or two thousand members, one server or ten, it stays free. Giving friends access to your servers is free too.
 
 ## Always free
 
@@ -15,7 +15,7 @@ The size of your server never matters. Two friends or two thousand members, one 
 - Schools, charities, public bodies and other noncommercial organizations.
 - Trying the app out, learning from its code, and changing it for yourself.
 
-## Ask first
+## Needs a commercial license
 
 - Renting or selling servers to other people, or looking after their servers for money.
 - Running a server as part of a business, for example at a paid event, for paying guests or to advertise something.
@@ -24,35 +24,84 @@ The size of your server never matters. Two friends or two thousand members, one 
 
 Costs are what you pay for the server and the community around it: hosting, hardware, electricity, a website, plug-ins. Money that is left over and goes into next month's bills is not profit.
 
-To ask for permission, or when you are not sure, [write on GitHub](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/discussions). Most things people ask about turn out to be free.
+To get a license, or when you are not sure, [write on GitHub](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/discussions). Most things people ask about turn out to be free.
 
 ## What a product key does
 
-It activates the app on one computer, for somebody without an account at xkillerclan.com. The app does the same with it and without it. It is not a license for a business and not a receipt.
+It is your commercial license. It unlocks Customers and the shop, and it allows the uses listed above on the computer where it is entered, for as long as it is active. It is either a subscription with an end date, or perpetual.
 
-That website is not online yet, so nobody can get a key today.
+Enter it under Settings, About. It works without the internet, counts for every server on that computer, and nothing about it is sent anywhere.
+
+When a license ends, customers keep everything for 30 more days, and the app tells you in time. After that, their pages and the shop are paused until you enter a new key. No server stops, and nothing is deleted.
+
+The code of this app is open, so somebody could take the lock out. The license below does not allow using it for a business that way.
 
 ## How the app notices
 
-Commercial use can only really be known by asking, so that is what the app does. It asks once when it sees one of these signs on its own computer:
+From version 3.2.0 on, the app looks for these signs:
 
+- Customers is on.
 - The server's name, description or messages point to a paid shop, sell ranks, or offer servers for rent.
 - The computer is managed by an organization.
 - TCAdmin, a panel made for companies that rent out servers, is installed.
 
-The number of players or servers, donations, a rented computer and AMP, Pelican or Pterodactyl are not signs. Your answer stays on your computer, and nothing about this is sent anywhere. A wrong guess costs one click, and the same question is never asked again.
+The number of players or servers, donations, a rented computer and AMP, Pelican or Pterodactyl are not signs.
 
-A business is told about this page once. Nothing is switched off.
+When it finds one, a message says why, and that the app is not intended for commercial use without activation. It comes back after 30 days, then after 20, then after 10, and then every day. The first one is only for you. The later ones are also shown to your players and to visitors of your website.
+
+### If you are not a business
+
+Choose **Not a business** in the message. From then on you are not reminded.
+
+While activation is on, xKillerMaverick looks at the report himself. You see what is sent, and can add a line about your server. Only when he disagrees do the messages come back.
+
+### If you are a business
+
+Enter a product key, and the messages end at once. While activation is on, whoever closes the daily message five days in a row is reported as a business without a license, and can be blocked.
+
+### Blocking
+
+While activation is on, xKillerMaverick can block an install, a computer or an IP address on xkillerclan.com. Only he can. The app never does it by itself. A blocked app starts nothing new. A running server goes on, stopping and backing up still work, and nothing is deleted. A mistake can be reported from there, and a product key ends the block.
+
+### Activation
+
+xKillerMaverick turns activation on or off on xkillerclan.com, for everybody at once. While it is off, no install has an ID there and nobody can be blocked.
+
+While it is on, every install activates itself, for free and without an account. Setup and About show a line about it. The app asks again at each start and once a day if it may go on. Without the internet, in offline mode or when the website is away, everything works all the same, and the app tries again later.
+
+### What is free can change
+
+xKillerMaverick decides on xkillerclan.com which parts are free, for everybody at once and never for one person. A part that is no longer free shows a lock and says why. Your servers and your files stay as they are. Starting and stopping your server, updates of the app and getting your files back always stay free.
+
+The app looks at each start, once a day, when it checks for updates, and when you press **Check activation** under About. Every answer is signed by the website, and the app ignores one that is not.
+
+### What the website hears
+
+| When | What is sent |
+|---|---|
+| At each start and once a day | A question for the switches, with nothing about you in it |
+
+Only while activation is on, and without a license:
+
+| When | What is sent |
+|---|---|
+| At each start and once a day | A random ID of this install, a mark of the computer, and the version of the app |
+| When you report a false alarm | Also the kind of sign, the text it was found in, and your note |
+| From the second reminder on | Also the kinds of signs, how many reminders there were, and if they were ignored |
+
+The mark of the computer is made from the ID that Windows, Linux or macOS gave it. It is scrambled with a key of this app, so the real one never leaves the computer and nobody can find it out. It stays the same when the app is installed again.
+
+The website sees your IP address as well, as every website does. It never gets your name, passwords, players, folders or settings. Nothing is sent in offline mode, or with a license from a product key that begins with `XKPAL-`. When the website cannot be reached, nothing changes.
 
 ## The legal part
 
 The app is under the [PolyForm Noncommercial License 1.0.0](LICENSE). In addition, xKillerMaverick, the licensor, permits every use listed under "Always free" above.
 
-Every other use needs written permission from xKillerMaverick.
+Every other use needs written permission from xKillerMaverick. An active product key that he gave out is that permission, for the person or company it was made for, on the computer where it is entered.
 
 Copies of version 2 published here before that license was added, on December 27, 2026, were under the MIT License and stay under it. The older versions in the history were made by Andrew Rutherford, who keeps all rights to them.
 
-That permission covers this app and nothing else. A business also has to look at these:
+A license covers this app and nothing else. A business also has to look at these:
 
 - **Palworld:** [its agreement](https://eula.pocketpair.jp/eula-pdf/common/eula_20250318_en.pdf) allows personal, noncommercial use, and names internet cafés, gaming centers and renting out as not allowed. Ask Pocketpair first.
 - **Steam:** [its agreement](https://store.steampowered.com/subscriber_agreement/) is for personal, noncommercial use too. The server is downloaded with Valve's SteamCMD, so ask Valve as well.

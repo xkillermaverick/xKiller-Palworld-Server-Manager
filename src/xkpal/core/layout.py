@@ -177,25 +177,3 @@ def steam_libraries() -> list[Path]:
             continue
         lstLibraries += [Path(mchFound.replace("\\\\", "\\")) for mchFound in re.findall(r'"path"\s+"([^"]+)"', strText)]
     return lstLibraries
-
-
-def find_installed_servers() -> list[Path]:
-    """Look in the usual places only. Searching whole drives would be slow and rude."""
-    lstCandidates = [pthLibrary / "steamapps" / "common" / "PalServer" for pthLibrary in steam_libraries()]
-    if WINDOWS:
-        lstCandidates += [
-            Path(r"C:\steamcmd\steamapps\common\PalServer"),
-            Path(r"C:\PalServer"),
-            Path(r"C:\palworld"),
-        ]
-    lstFound: list[Path] = []
-    setSeen: set[str] = set()
-    for pthCandidate in lstCandidates:
-        try:
-            strKey = str(pthCandidate.resolve()).lower()
-            if strKey not in setSeen and ServerLayout(pthCandidate).installed:
-                setSeen.add(strKey)
-                lstFound.append(pthCandidate)
-        except OSError:
-            continue
-    return lstFound

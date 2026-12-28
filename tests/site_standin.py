@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import shutil
 import ssl
 import subprocess
 import threading
+import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 KEY = "7KQ2M-XH4PD-9RTWA-C6VBN-E3FGJ"
 CODE = "7KQ2-MXH4"
@@ -40,8 +44,14 @@ class Site:
         self.blnSaidYes = False
         self.dicMe = {"account": "xKiller", "active": True, "offline_days": 0, "warning": "", "remote": True}
         self.dicKey = {"offline_days": 0, "warning": ""}
-        self.dicSettings: dict = {"newest": "2.0.0", "logo": None, "free": {}}
+        self.strVerdict, self.strBlockedBy = "none", "install"
+        self.lstCleared: list[str] = []
+        self.dicTickets: dict[str, str] = {}
+        self.dicSettings: dict = {"newest": "2.0.0", "logo": None, "free": {}, "activation": True}
         self.bytLogo = b""
+        self.objSecret = Ed25519PrivateKey.generate()
+        # What a false website would get wrong: the answer after it was signed, as the test changes it.
+        self.fncTamper = lambda dicAnswer: dicAnswer
         objSite = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -51,18 +61,19 @@ class Site:
                 """The switches and the logo, which are asked without a token."""
                 strName = self.path.removeprefix("/api/")
                 objSite.lstReceived.append((strName, {}))
-                self._send(objSite.bytLogo if strName == "logo" else objSite.dicSettings, strName)
+                self._send(objSite.bytLogo if strName == "logo" else objSite.signed(strName, objSite.dicSettings), strName)
 
             def do_POST(self) -> None:
                 """Remembers what was sent and answers as the test wants."""
                 varBody = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 strName = self.path.removeprefix("/api/")
                 objSite.lstReceived.append((strName, varBody))
-                self._send(objSite.answer(strName, varBody), strName)
+                dicAnswer = objSite.answer(strName, varBody)
+                self._send(objSite.signed(strName, {**dicAnswer, "once": varBody["once"]}), strName)
 
             def _send(self, varReply: dict | bytes, strName: str) -> None:
                 """Sends the answer, or the error the test wants."""
-                intCode = objSite.dicStatus.get(strName, 200)
+                intCode = objSite.dicStatus.get(strName) or (isinstance(varReply, dict) and varReply.get("status")) or 200
                 if intCode != 200:
                     varReply = {"error": objSite.dicErrors[strName]} if strName in objSite.dicErrors else {}
                 bytData = varReply if isinstance(varReply, bytes) else json.dumps(varReply).encode()
@@ -87,6 +98,17 @@ class Site:
         self.objTrust = urllib.request.HTTPSHandler(context=objTrust)
         threading.Thread(target=self.objServer.serve_forever, daemon=True).start()
 
+    @property
+    def strPublic(self) -> str:
+        """The half of its key that the app knows."""
+        return self.objSecret.public_key().public_bytes_raw().hex()
+
+    def signed(self, strName: str, dicAnswer: dict) -> dict:
+        """The answer the way the website sends it. The plain fields beside it are for versions before 3.2.0."""
+        strText = json.dumps({"at": int(time.time()), **dicAnswer})
+        bytSignature = self.objSecret.sign(f"{strName}\n{strText}".encode())
+        return self.fncTamper({**dicAnswer, "signed": strText, "signature": base64.b64encode(bytSignature).decode()})
+
     def answer(self, strName: str, dicBody: dict) -> dict:
         """What the real website would say."""
         match strName:
@@ -106,14 +128,28 @@ class Site:
                 return {"token": KEY_TOKEN, **self.dicKey}
             case "activate/look":
                 return {"ok": True, **self.dicKey}
+            case "use":
+                if dicBody.get("ticket", "") != self.dicTickets.get(dicBody["install"], ""):
+                    return {"status": 409}
+                strTicket = self.dicTickets.setdefault(dicBody["install"], f"ticket-of-{dicBody['install']}")
+                return {
+                    "verdict": self.strVerdict,
+                    "cleared": self.lstCleared,
+                    "by": self.strBlockedBy,
+                    "ticket": strTicket,
+                }
             case "report":
                 assert dicBody["token"] == TOKEN
                 return {"every": self.intEvery, "orders": self.lstOrders}
         return {}
 
     def named(self, strName: str) -> list[dict]:
-        """Everything that was sent to one address."""
-        return [dicBody for strAsked, dicBody in self.lstReceived if strAsked == strName]
+        """Everything that was sent to one address, without the number that every question carries."""
+        return [
+            {strKey: varValue for strKey, varValue in dicBody.items() if strKey != "once"}
+            for strAsked, dicBody in self.lstReceived
+            if strAsked == strName
+        ]
 
     def close(self) -> None:
         """Stops answering."""

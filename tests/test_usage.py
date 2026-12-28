@@ -5,8 +5,7 @@ from __future__ import annotations
 import pytest
 
 from conftest import Bench
-from site_standin import KEY, Site
-from xkpal.core import account, usage
+from xkpal.core import usage
 
 
 @pytest.mark.parametrize(
@@ -57,34 +56,20 @@ def private(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(usage, "renting_panel", lambda: False)
 
 
-def test_the_app_asks_once_and_believes_the_answer(bench: Bench, private: None) -> None:
+def test_a_false_alarm_is_never_brought_up_again(bench: Bench, private: None) -> None:
     objUsage = bench.objEngine.objUsage
     objUsage.look()
-    assert not objUsage.question
+    assert not objUsage.signs
     bench.objEngine.settings.objMessages.lstLines.append("Perks at bigpals.tebex.io")
     objUsage.look()
-    assert "earn more than the server costs" in objUsage.question
-    objUsage.answer(blnBusiness=False)
+    assert [objSign.strId for objSign in objUsage.signs] == ["shop"]
+    objUsage.report()
     objUsage.look()
-    assert not objUsage.question and not objUsage.notice
-    # Another kind of sign is another question.
+    assert not objUsage.signs and not bench.objEngine.objReminder.needed
+    # Another kind of sign is another matter.
     bench.objEngine.settings.objMessages.lstLines.append("Servers for rent")
     objUsage.look()
-    assert "rent servers" in objUsage.question
-
-
-def test_a_business_is_reminded_and_keeps_everything(bench: Bench, site: Site, private: None) -> None:
-    objEngine = bench.objEngine
-    objEngine.objUsage.choose(usage.BUSINESS)
-    assert objEngine.objUsage.notice == usage.NOTICE
-    assert all(account.works(objEngine, strName) for strName in account.FREE)
-    # A product key only activates the app. It is no permission for a business, so it changes nothing here.
-    account.use_key(objEngine, KEY)
-    assert objEngine.objUsage.notice == usage.NOTICE
-    objEngine.objUsage.read()
-    assert not objEngine.objUsage.notice
-    # Nothing about it is told to the website.
-    assert "business" not in str(site.named("activate")) + str(site.named("activate/look"))
+    assert [objSign.strId for objSign in objUsage.signs] == ["rent"]
 
 
 def test_the_computer_is_a_sign_only_when_the_server_runs_on_it(
@@ -93,10 +78,10 @@ def test_the_computer_is_a_sign_only_when_the_server_runs_on_it(
     objUsage = bench.objEngine.objUsage
     monkeypatch.setattr(usage, "managed", lambda: True)
     objUsage.look()
-    assert "managed by an organization" in objUsage.question
+    assert objUsage.signs == [usage.WORK]
     monkeypatch.setattr(type(bench.objEngine), "distant", property(lambda self: True))
     objUsage.look()
-    assert not objUsage.question
+    assert not objUsage.signs
 
 
 def test_looking_at_this_computer_never_fails() -> None:

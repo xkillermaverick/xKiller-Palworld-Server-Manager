@@ -1,5 +1,6 @@
 /* Opens the page for a visitor, and keeps its live values new for as long as somebody looks at it. */
 
+import { make } from "/site/dom.js";
 import { learn } from "/site/speech.js";
 import { View } from "/site/home/view.js";
 
@@ -54,6 +55,23 @@ function appear(elmWeb) {
   }
 }
 
+/** Says once a day that this app is used for a business without a license. */
+function remind() {
+  const strToday = new Date().toDateString();
+  try {
+    if (localStorage.getItem("palworld-reminder") === strToday) return;
+    localStorage.setItem("palworld-reminder", strToday);
+  } catch {
+    /* A browser that keeps nothing shows it each time. */
+  }
+  const elmClose = make("button", { type: "button", class: "go" }, "OK");
+  const elmDialog = make("dialog", { class: "reminder" }, make("p", {}, dicSite.reminder), elmClose);
+  elmClose.addEventListener("click", () => elmDialog.close());
+  elmDialog.addEventListener("close", () => elmDialog.remove());
+  document.body.append(elmDialog);
+  elmDialog.showModal();
+}
+
 await learn();
 const objView = new View(dicSite);
 document.body.append(...objView.draw());
@@ -61,6 +79,7 @@ objView.tick();
 open();
 appear(objView.elmWeb);
 if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+if (dicSite.reminder) remind();
 if (dicSite.page) {
   intTimer = setTimeout(refresh, Object.values(objView.values).includes(null) ? SOON : EVERY, objView);
   document.addEventListener("visibilitychange", () => refresh(objView));

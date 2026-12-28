@@ -133,6 +133,17 @@ class AppPaths:
         return self.pthRoot / "settings.json"
 
     @property
+    def license(self) -> Path:
+        """The product key. There is one for all servers on this computer."""
+        pthTop = self.pthRoot.parents[1] if self.strProfile else self.pthRoot
+        return pthTop / "license.txt"
+
+    @property
+    def install(self) -> Path:
+        """The random ID of this install, by which the website knows it. Also one for all servers."""
+        return self.license.with_name("install-id.txt")
+
+    @property
     def secrets(self) -> Path:
         """The passwords, encrypted."""
         return self.pthRoot / "secrets.json"

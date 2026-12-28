@@ -72,7 +72,7 @@ class Running(Steps):
                 self._bring_down(objTask, intSeconds, strReason or "Server closing")
             self.announce_event(Kind.STOPPED, "Server stopped", strReason)
 
-        return self._begin("Stopping the server", State.STOPPING, work)
+        return self._begin("Stopping the server", State.STOPPING, work, blnAlways=True)
 
     def stop_without_saving(self) -> Task:
         """Ends the server at once. Anything since the last save is lost."""
@@ -98,7 +98,7 @@ class Running(Steps):
             self._after_down(objWorld)
             self.announce_event(Kind.STOPPED, "Server stopped without saving", "", Level.WARNING)
 
-        return self._begin("Ending the server", State.STOPPING, work, blnCanCancel=False)
+        return self._begin("Ending the server", State.STOPPING, work, blnCanCancel=False, blnAlways=True)
 
     def restart_server(self, intSeconds: int = 0, *, strReason: str = "", blnBackUp: bool | None = None) -> Task:
         """Stops and starts the server, with a backup in between if the user wants one."""

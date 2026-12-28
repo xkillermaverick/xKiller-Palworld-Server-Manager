@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from PySide6.QtCore import QTime
+from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLineEdit, QSpinBox, QVBoxLayout, QWidget
 
 from ..core.language import shown, unit
@@ -316,8 +317,18 @@ class FeatureForm(Fold):
         super().__init__(
             objBridge, strTitle or objFeature.strTitle, objFeature.strHelp, bool(dicFeatures.get(strFeatureId)), flip
         )
-        if not account.works(objBridge.objEngine, objFeature.strSwitch):
-            self.pnlInside.add(label(account.NOT_FREE, "warn"))
+        self._fncWorks = lambda: account.works(objBridge.objEngine, objFeature.strSwitch)
+        self.lblClosed = label(account.NOT_FREE, "warn")
+        self.lblClosed.setVisible(not self._fncWorks())
+        self.add(self.lblClosed, blnJoined=True)
+        # It belongs right below the switch.
+        self._layColumn.removeWidget(self.lblClosed)
+        self._layColumn.insertWidget(1, self.lblClosed)
+
+    def showEvent(self, evtShown: QShowEvent) -> None:
+        """Says if this part is free at the moment, whether it is on or not."""
+        self.lblClosed.setVisible(not self._fncWorks())
+        super().showEvent(evtShown)
 
 
 class Steps(Group):

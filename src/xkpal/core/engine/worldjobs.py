@@ -28,7 +28,7 @@ class WorldJobs(Steps):
 
     def back_up(self, strReason: str = "manual") -> Task:
         """Backs up the world."""
-        return self._begin("Backing up the world", None, lambda objTask: self._backup(objTask, strReason))
+        return self._begin("Backing up the world", None, lambda objTask: self._backup(objTask, strReason), blnAlways=True)
 
     def restore(self, objItem: Backup) -> Task:
         """Puts a backup back, after backing up the world as it is now."""

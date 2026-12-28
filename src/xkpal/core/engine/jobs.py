@@ -73,9 +73,20 @@ class Jobs(Base):
         return self._objTask is not None
 
     def _begin(
-        self, strName: str, enmState: State | None, fncWork: Callable[[Task], None], *, blnCanCancel: bool = True
+        self,
+        strName: str,
+        enmState: State | None,
+        fncWork: Callable[[Task], None],
+        *,
+        blnCanCancel: bool = True,
+        blnAlways: bool = False,
     ) -> Task:
-        """Starts a job in the background. Only one can run at a time."""
+        """Starts a job in the background. Only one can run at a time.
+
+        A blocked install does only what is needed to leave with everything: stopping the server and backing up.
+        """
+        if self.objUsage.blocked and not blnAlways:
+            raise Busy(self.objUsage.block)
         with self._lckGuard:
             if self._objClosing.is_set():
                 raise Busy("The app is closing.")

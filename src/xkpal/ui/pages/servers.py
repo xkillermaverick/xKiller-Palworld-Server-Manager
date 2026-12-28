@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QBoxLayout, QCheckBox, QHBoxLayout, QMenu, QVBoxLayout, QWidget
 
-from ...core import account, skin, text
+from ...core import account, commercial, skin, text
 from ...core.language import shown
 from ...core.linked import neighbours
 from ...core.linked.line import Reach
@@ -160,6 +160,8 @@ class ServersPage(Page):
             f"{text.count(len(lstCustomers), 'customer')}. Managed on your website."
             if lstCustomers
             else "Rent out servers. Each customer only sees their own."
+            if commercial.covered(self.objEngine)
+            else "Rent out servers. Needs a commercial license."
         )
         self._show_round(objPart)
         if objPart is None:
@@ -187,10 +189,18 @@ class ServersPage(Page):
         dicFeatures = self.objEngine.settings.dicFeatures
         lstNeeded = [strId for strId in ("servers", "site", "customers") if not self.objEngine.objFeatures.is_on(strId)]
         if lstNeeded:
+            if not commercial.may_use(self.objEngine, "customers"):
+                from ..license import NeedsLicense
+
+                if NeedsLicense(self.frmWindow).exec() != NeedsLicense.DialogCode.Accepted:
+                    return
             if not self.objEngine.objFeatures.may_use("customers"):
                 self.frmWindow.say(account.NOT_FREE, "warn")
-                self.frmWindow.open("remote")
                 return
+            # A key was all that was missing, and it brought everything back.
+            if all(dicFeatures.get(strId) for strId in lstNeeded):
+                lstNeeded = []
+        if lstNeeded:
             strText = "This turns on your website, where you and your customers sign in."
             if not Ask.sure(self.frmWindow, "Rent out servers?", strText, "Turn on"):
                 return

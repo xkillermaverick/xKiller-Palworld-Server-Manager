@@ -10,6 +10,7 @@ There is no packer that hides what is inside, so antivirus programs have no reas
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import plistlib
@@ -49,6 +50,9 @@ WINDOWS_PRINTS = {
     "amd64": "dbc2e800084e725942726e67cc8d9e65574b3c8287f3f09bb89429a8ac284307",
     "arm64": "03becc99229661c63f8b4794de7f462f1f4514be6f12ed31e38ed92dabea1bda",
 }
+
+# The list with which a copy can say if it was changed. It is made here and never kept in the source.
+OWN_LIST = "src/xkpal/assets/files.json"
 
 # What the app never uses. Leaving it out makes the download less than half as large.
 UNUSED_PYTHON = (
@@ -251,6 +255,14 @@ def copy_app(pthTo: Path) -> None:
             shutil.copytree(HERE / strName, pthTo / strName, ignore=fncSkip)
         else:
             shutil.copy2(HERE / strName, pthTo / strName)
+    (pthTo / OWN_LIST).write_text(own_list(), encoding="utf-8")
+
+
+def own_list() -> str:
+    """The fingerprint of every file of the app, with which each copy can say if it was changed."""
+    from xkpal.core.ownfiles import fingerprints
+
+    return json.dumps(fingerprints(HERE / "src/xkpal"), indent=1) + "\n"
 
 
 def check(pthProgram: Path) -> None:
@@ -348,8 +360,9 @@ def pack_mac(pthShown: Path) -> None:
 
 def make_package() -> None:
     """The app itself without Python: for people who have Python, and as the update for every kind of copy."""
-    from xkpal.core.account import FREE
     from xkpal.core.bundle import KEEPS
+    from xkpal.core.free import FREE, usual
+    from xkpal.core.ownfiles import seal
 
     pthPackage = OUT / f"{FILE}-{VERSION}.zip"
     lstFiles = ["Launcher.cmd", "Launcher.sh", "Launcher.command", "launch.py", *KEEPS]
@@ -364,18 +377,43 @@ def make_package() -> None:
                 if pthFile.suffix in (".sh", ".command"):
                     objItem.external_attr = 0o100755 << 16
                 filArchive.writestr(objItem, pthFile.read_bytes())
+        filArchive.writestr(f"{NAME}/{OWN_LIST}", own_list())
     dicAbout = {
         "any": {
             "version": VERSION,
             "file": pthPackage.name,
             "size": pthPackage.stat().st_size,
             "sha256": fingerprint(pthPackage),
-            "sign": "",
+            # Every untouched copy of this version tells the website the same. See docs/website-activation.md.
+            "seal": seal(json.loads(own_list())),
             "notes": newest_notes(),
+            "sign": "",
         },
         "free": {strId: strWords[:80] for strId, strWords in FREE.items()},
+        # How each of these switches starts, so that a new part never becomes free by accident, or the other way round.
+        "usual": usual(),
     }
+    dicAbout["any"]["sign"] = signature(dicAbout["any"])
     (OUT / "palworld-manager.json").write_text(json.dumps(dicAbout, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def signature(dicPackage: dict[str, object]) -> str:
+    """Signs the package, so that the app takes it from the website. The secret file is in ``UPDATE_SIGNER``, as text.
+
+    Without the secret, for example in somebody's own copy of this project, updates only come from GitHub.
+    """
+    if not (strSecret := os.environ.get("UPDATE_SIGNER", "").strip()):
+        print("Not signed, because UPDATE_SIGNER is empty. The website cannot hand out this package.")
+        return ""
+    from cryptography.hazmat.primitives.serialization import load_pem_private_key
+
+    from xkpal.core.proof import signed_update, update_words
+
+    objSecret = load_pem_private_key(strSecret.encode(), None)
+    strSign = base64.b64encode(objSecret.sign(update_words(dicPackage))).decode()
+    if not signed_update({**dicPackage, "sign": strSign}):
+        raise SystemExit("The app does not know this secret. Its public half is missing in UPDATE_KEYS.")
+    return strSign
 
 
 def newest_notes() -> str:

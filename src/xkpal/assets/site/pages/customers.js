@@ -4,6 +4,7 @@ import { button, card, empty, field, make, open, say, sure, table, toggle } from
 import { get, post } from "/site/link.js";
 import { ago, count, day } from "/site/words.js";
 import { invitation } from "/site/pages/invitation.js";
+import { enter } from "/site/pages/license.js";
 import { face } from "/site/pages/players.js";
 import { shopCard } from "/site/pages/shop.js";
 
@@ -90,10 +91,12 @@ export async function show(elmPage) {
   }
 
   async function read() {
-    const { customers: lstAll, servers: lstServers, ready: lstReady, shops: lstShops } = await get("/api/customers");
+    const { customers: lstAll, servers: lstServers, ready: lstReady, shops: lstShops, ends: dblEnds } = await get("/api/customers");
     const intFree = lstServers.filter((dicServer) => !dicServer.customer).length;
     const elmFoot = make("div", { class: "foot" }, make("span", { class: "soft" }, intFree ? count(intFree, "free server") : ""), button("New customer", () => add(lstServers), "primary"));
-    elmBody.replaceChildren(card("", "", lstAll.length ? table(["Name", "Servers", "Paid until", ""], lstAll.map((dicOne) => row(dicOne, lstServers))) : empty("users-round", "No customers yet", "Each customer only sees the servers they rent."), elmFoot), shopCard(lstShops, lstServers, lstReady, read));
+    const enterKey = async () => (await enter()) && read();
+    const elmLicense = dblEnds ? card("Commercial license", `Without one, this page stops on ${day(dblEnds)}.`, make("div", { class: "foot" }, button("Enter product key", enterKey, "primary"))) : null;
+    elmBody.replaceChildren(...(elmLicense ? [elmLicense] : []), card("", "", lstAll.length ? table(["Name", "Servers", "Paid until", ""], lstAll.map((dicOne) => row(dicOne, lstServers))) : empty("users-round", "No customers yet", "Each customer only sees the servers they rent."), elmFoot), shopCard(lstShops, lstServers, lstReady, read));
   }
 
   elmPage.append(make("h1", {}, "Customers"), elmBody);

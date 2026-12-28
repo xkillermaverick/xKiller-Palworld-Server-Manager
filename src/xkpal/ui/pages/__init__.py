@@ -93,6 +93,10 @@ def of_hub(strHub: str, *, blnDistant: bool, blnWindows: bool) -> list[Entry]:
 
 def build(strPageId: str, frmWindow: Window) -> Page:
     """Builds a page. Its file is only loaded now, which keeps the start quick."""
+    if strPageId.startswith("locked:"):
+        from .locked import Locked
+
+        return Locked(frmWindow, strPageId.partition(":")[2])
     try:
         return importlib.import_module(f"{__name__}.{strPageId}").create(frmWindow)
     except Exception as excError:

@@ -29,11 +29,32 @@ SETTINGS_VERSION = 2
 
 @dataclass(slots=True)
 class UseSettings:
-    """Whether the app is used for fun or for a business. It never leaves this computer."""
+    """Whether the app is used for fun or for a business, and what the website's owner says about it."""
 
     strUse: str = "personal"
-    # The signs the app already asked about, so that it never asks twice.
+    # When the website answered for the first time. 0 means that this install is not activated yet.
+    dblActivated: float = 0.0
+    # What was read about the license, so that it is not said twice.
     lstAnswered: list[str] = field(default_factory=list)
+    # Since when a commercial part is in use without a license. 0 means it is not.
+    dblUnlicensed: float = 0.0
+    # What the website's owner decided about this install: "" for nothing, "open" while a report waits for an answer,
+    # "business" or "blocked". A block can be for the address on the internet instead of this install.
+    strVerdict: str = ""
+    blnByAddress: bool = False
+    # Signs of a business that somebody here reported as a false alarm, and the ones the website's owner agreed with.
+    lstReported: list[str] = field(default_factory=list)
+    lstCleared: list[str] = field(default_factory=list)
+    # The reports that still have to be sent: the sign, and the text it was found in. The note is what somebody added.
+    dicReports: dict[str, str] = field(default_factory=dict)
+    strNote: str = ""
+    # How often a business without a license was reminded, when that was last, and who did not read it yet.
+    intReminders: int = 0
+    dblReminded: float = 0.0
+    blnOwnerReads: bool = False
+    blnPlayersRead: bool = False
+    # How many daily reminders were closed one after the other.
+    intClosed: int = 0
 
 
 @dataclass(slots=True)

@@ -45,9 +45,9 @@ def number_of(dicAsked: Asked, strName: str, dblUsual: float = 0.0) -> float:
 
 def routes() -> list[Route]:
     """Every route of every module."""
-    from . import account, customers, design, files, friends, managers, people, server, shop, world
+    from . import account, customers, design, files, friends, license, managers, people, server, shop, world
 
-    lstParts = (account, server, world, files, design, people, friends, customers, shop, managers)
+    lstParts = (account, server, world, files, design, people, friends, customers, shop, managers, license)
     return [objRoute for objPart in lstParts for objRoute in objPart.ROUTES]
 
 

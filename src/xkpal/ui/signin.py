@@ -1,6 +1,6 @@
-"""Signing in with an xKiller account, or with a product key.
+"""Signing in with an xKiller account.
 
-The password is typed on the website, and this app never sees it. Nothing is sent before a button is pressed.
+The password is typed on the website, and this app never sees it. Nothing about a sign-in is sent before a button is pressed.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication, QPainter, QPaintEvent, QPen
-from PySide6.QtWidgets import QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QWidget
 
 from .. import services
 from ..core.language import shown
@@ -76,78 +76,14 @@ class CodeView(QWidget):
             intLeft += self._step(strSign)
 
 
-class KeyEntry(QWidget):
-    """A field for a product key, behind a link until somebody has one."""
-
-    def __init__(self, frmWindow: Window, fncKeyed: Callable[[], None], *, blnOpen: bool = False) -> None:
-        """Starts as a link, or with the field open. ``fncKeyed`` runs once a key was accepted."""
-        super().__init__()
-        self.objEngine, self.objBridge = frmWindow.objEngine, frmWindow.objBridge
-        self._fncKeyed, self._blnOpen = fncKeyed, blnOpen
-        layDown = QVBoxLayout(self)
-        layDown.setContentsMargins(0, 6, 0, 0)
-        layDown.setSpacing(8)
-        self.btnKey = button("I have a product key", self._show_field, "link")
-        layDown.addWidget(self.btnKey, 0, Qt.AlignmentFlag.AlignLeft)
-        self.wgtField = QWidget()
-        layField = QVBoxLayout(self.wgtField)
-        layField.setContentsMargins(0, 0, 0, 0)
-        layField.setSpacing(8)
-        self.txtKey = QLineEdit()
-        self.txtKey.setPlaceholderText(shown("Product key"))
-        self.txtKey.setAccessibleName(shown("Product key"))
-        self.txtKey.setMaxLength(80)
-        self.txtKey.setMaximumWidth(460)
-        self.btnGo = button("Activate", self._use)
-        self.btnGo.setEnabled(False)
-        self.txtKey.textChanged.connect(lambda strWords: self.btnGo.setEnabled(bool(strWords.strip())))
-        self.txtKey.returnPressed.connect(self._use)
-        layField.addLayout(row(self.txtKey, self.btnGo, 1))
-        layField.addWidget(label("A key activates this app on one computer.", "soft"))
-        layDown.addWidget(self.wgtField)
-        self._show()
-
-    def _show(self) -> None:
-        """Shows the link or the field."""
-        self.btnKey.setVisible(not self._blnOpen)
-        self.wgtField.setVisible(self._blnOpen)
-
-    def _show_field(self) -> None:
-        """Opens the field and puts the cursor in it."""
-        self._blnOpen = True
-        self._show()
-        self.txtKey.setFocus()
-
-    def _use(self) -> None:
-        """Sends the key. It is wiped from the field once it was accepted, and is never kept."""
-        from ..core import account
-
-        strKey = self.txtKey.text().strip()
-        if not strKey:
-            return
-        self.btnGo.setEnabled(False)
-
-        def done(_varNothing: Any) -> None:
-            """The key counts."""
-            self.txtKey.clear()
-            self._fncKeyed()
-
-        self.objBridge.run(
-            lambda: account.use_key(self.objEngine, strKey),
-            done,
-            strSaid="This app is activated.",
-            fncEnded=lambda: self.btnGo.setEnabled(bool(self.txtKey.text().strip())),
-        )
-
-
 class SignInPanel(Card):
-    """A button to sign in, a code for another device, and a field for a product key."""
+    """A button to sign in, and a code for another device."""
 
     # The browser came back. This arrives from another thread.
     sigRang = Signal()
 
-    def __init__(self, frmWindow: Window, fncSigned: Callable[[Any], None], fncKeyed: Callable[[], None]) -> None:
-        """Builds the panel. ``fncSigned`` gets what the website says about the account, ``fncKeyed`` follows a key."""
+    def __init__(self, frmWindow: Window, fncSigned: Callable[[Any], None]) -> None:
+        """Builds the panel. ``fncSigned`` gets what the website says about the account."""
         super().__init__("Sign in with your xKiller account", HELP)
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self._fncSigned = fncSigned
@@ -177,9 +113,6 @@ class SignInPanel(Card):
         self.wgtSteps.setLayout(laySteps)
         self.add(self.wgtSteps)
 
-        self.wgtKey = KeyEntry(frmWindow, fncKeyed)
-        self.add(self.wgtKey)
-
         self._tmrLook = QTimer(self)
         self._tmrLook.setSingleShot(True)
         self._tmrLook.timeout.connect(self._look)
@@ -194,14 +127,12 @@ class SignInPanel(Card):
             wgtPart.setVisible(blnWaiting)
         self.wgtCode.show_code(self._objCode.strCode if self._objCode is not None else "")
 
-    def hold(self, *, blnOffline: bool, blnKeyed: bool) -> None:
-        """Rests while offline mode is on. Whoever has a key already is not asked for another."""
+    def hold(self, *, blnOffline: bool) -> None:
+        """Rests while offline mode is on."""
         if blnOffline and self._objCode is not None:
             self._stop()
         self.btnSign.setEnabled(not blnOffline)
         self.btnOther.setEnabled(not blnOffline)
-        self.wgtKey.setEnabled(not blnOffline)
-        self.wgtKey.setVisible(not blnKeyed)
         self._show()
 
     # Signing in

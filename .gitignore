@@ -8,3 +8,11 @@ dist/
 .vs/
 .vscode/
 *.code-workspace
+
+# The secret that makes product keys, and the list of who has one.
+product-key-maker.pem
+website-signer.pem
+update-signer.pem
+product-keys.csv
+# Made by tools/build_app.py for each release.
+src/xkpal/assets/files.json

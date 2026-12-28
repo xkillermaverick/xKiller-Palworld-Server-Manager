@@ -38,7 +38,8 @@ class Ask(QDialog):
         self.btnBack = btnBack = button("Cancel", self.reject)
         self.btnGo = button(strAction, self.accept, "destroy" if blnDanger else "primary")
         self.layBody.addSpacing(6)
-        self.layBody.addLayout(row(1, btnBack, self.btnGo))
+        self.layButtons = row(1, btnBack, self.btnGo)
+        self.layBody.addLayout(self.layButtons)
         if blnDanger:
             btnBack.setDefault(True)
             btnBack.setFocus()

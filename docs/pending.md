@@ -10,6 +10,8 @@ December 28, 2026. The open jobs are in [todo.md](todo.md); this is the order fo
 
 Done: the engine for looks (`core/skin.py`, `core/colors.py`, `core/arrangement.py`, `core/themefile.py`), one file for the whole look (`core/lookfile.py`) and the check for files from outside (`core/airlock/`); in the window the new sidebar, the bar at the top, the layered landscapes (`ui/scenery/`), the dashboard with cards that can be moved, hidden and added, and the counting of busy hours (`core/busyhours.py`).
 
+Done as well, with tests: the commercial license (`core/commercial.py`, `core/productkey.py`, `ui/license.py`), the reminders (`core/reminder.py`), false alarms and blocking (`core/usage.py`, `ui/pages/blocked.py`). [product-keys.md](product-keys.md) says how keys are made. The website's side is described below.
+
 Next, in this order:
 
 0. Settings from an old file and the link with AMP (section 2 of the list). AMP writes `PalWorldSettings.ini` again at every start, so changes have to go to AMP as well.
@@ -44,7 +46,7 @@ Next, in this order:
 ## Needs a word from the owner
 
 - Nexus Mods has to register the app before people can sign in there from inside the app. The mail is ready in [nexus.md](nexus.md). They may say no. Until then everybody downloads with the browser, which works without registration.
-- Before a business gets permission, somebody who knows the law should read COMMERCIAL-USE.md. Palworld's and Steam's own agreements do not allow commercial use without asking them.
+- Before a business gets a license, somebody who knows the law should read COMMERCIAL-USE.md. Palworld's and Steam's own agreements do not allow commercial use without asking them.
 
 ## Ideas that are not built
 
@@ -60,11 +62,18 @@ The website's own two files are the agreement: `SIGNIN_PAIRCODES_KEYS.md` for si
 
 - A license for good is asked about only together with a check for updates. An account that is not activated yet, and a license with a limit, are asked about once a day.
 - Offline mode closes the website for every part of the app. Updates then come from GitHub.
-- The switches for apps that are not activated cover every optional part, not only Discord: `discord.status`, `discord.commands`, `discord.alerts` and `part.` with the name of each feature, such as `part.backups`. The full list is in `palworld-manager.json`. All of them start as on, so today nothing is limited. The names never change. Starting, stopping, world settings, backups by hand and app updates have no switch.
-- The app ignores `sign` for now and checks `sha256` instead.
+- **The switches on xkillerclan.com decide what is free, for everybody at once.** Off means that part needs a license or an activated account. They cover the optional parts, most pages, and Customers. The table is in [website-activation.md](website-activation.md#what-is-free), and `src/xkpal/assets/free.json` holds what counts until the website answers. Starting and stopping the server, its settings file, updates of the app and getting your own files back can never be switched off.
+- **New and needed for 3.2.0: every answer is signed.** The app ignores an answer without a valid signature, so nobody can put a false website in between. [How the website signs](website-activation.md#every-answer-is-signed).
+- An update from the website needs `sign` as well as `sha256`. The build makes it. Without it the app takes the update from GitHub.
+- **New and needed for 3.2.0: activation**, at `api/apps/palworld-manager/use`. It is off until the website says `"activation": true` in the settings answer. While it is off, the app sends no ID, nobody is reported or blocked, and every "Not a business" counts. [How it works](website-activation.md).
+- Keys that begin with `XKPAL-` never reach the website. How it can make them, and the new fields `commercial` and `until`, are in [product-keys.md](product-keys.md).
 - The website has to offer version 2.0.0 or later, or the app sees nothing new.
 - Each extra server runs as its own window and signs in by itself.
 - Drop orders that are more than a few minutes old, so a computer that was off does not carry them out later.
+
+### Activation, false alarms and blocking
+
+Only needed once activation is to be turned on, and only on the website. What the app sends, what the website answers, the tables, the administrator's page and a list to try it with are in [website-activation.md](website-activation.md).
 
 ### More than one person for each server
 

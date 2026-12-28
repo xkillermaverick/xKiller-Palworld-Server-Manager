@@ -1,3 +1,21 @@
+Version 3.2.0
+
+Changed
+- Customers and the shop need a commercial license, which is a product key. Everything else stays free. Whoever uses them already has 30 days to enter one, and no server stops.
+- A product key works without the internet. Enter it under Settings, About. It is a subscription or perpetual, and counts for every server on the computer.
+- The app reminds a business that it needs a license: after 30 days, then 20, then 10, then every day. If you are not one, choose "Not a business" and the reminders stop.
+- Activation can be turned on at xkillerclan.com. While it is off, the app sends no ID. While it is on, every install activates itself, for free and without an account, with a random ID, a scrambled mark of the computer and its version. A business that goes on without a license can then be blocked. Without the internet or in offline mode, everything still works, and a running server is never stopped.
+- Switches on xkillerclan.com decide which parts are free, for everybody at once. A part that needs a license shows a lock and says why, and your settings for it stay. Starting and stopping, app updates and getting your files back always stay free.
+- About has "Check activation". The app also asks at each start, once a day, and when it checks for updates.
+
+New
+- The app finds servers and SteamCMD that are already on the computer: in Steam's folders, in the places Windows and Linux remember, and in the usual folders. Setup lists them. If there are none, you choose what to install and where.
+
+Safer
+- xkillerclan.com signs its answers, and the app ignores everything that is not signed. A false website in between can change nothing.
+- An update from the website needs a second signature that is not made there. Without it, the update comes from GitHub.
+- The app sees when its own files were changed, and says so on About.
+
 Version 3.1.0
 
 New

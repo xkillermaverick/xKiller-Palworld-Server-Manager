@@ -54,13 +54,13 @@ def test_the_window_changes_while_it_is_open(window: Any) -> None:
     window.open("choices")
     settle()
     lstBefore = words(window.page)
-    assert "App settings" in lstBefore
+    assert "Opening and closing" in lstBefore
     for strCode in SOME:
         speak(window, strCode)
         lstNow = words(window.page)
         assert language.current() == strCode
-        assert language.shown("App settings") in lstNow
-        assert "App settings" not in lstNow
+        assert language.shown("Opening and closing") in lstNow
+        assert "Opening and closing" not in lstNow
         assert window.wgtSide.txtFind.placeholderText() == language.shown("Search")
     speak(window, "en")
     assert words(window.page) == lstBefore

@@ -14,8 +14,16 @@ class StandingSettings:
     intOfflineDays: int = 0
     strWarning: str = ""
     dblAnswered: float = 0.0
+    # A commercial license, and the moment it ends. 0 means never.
+    blnCommercial: bool = False
+    dblUntil: float = 0.0
+    # It is a key that says everything itself, from the file all servers on this computer share.
+    blnSigned: bool = False
     # Why the account may not do anything right now, in the website's words.
     strRefused: str = ""
+    # The website's own words and their signature. When the app starts, it reads all of the above from them again, so
+    # writing something else in this file changes nothing.
+    lstProof: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -35,8 +43,12 @@ class RemoteSettings:
     # The orders the person at this computer does not take from the website.
     lstRefused: list[str] = field(default_factory=list)
     strEnded: str = ""
+    # The website's owner wants installs to activate themselves. Until he does, no ID of anything is sent.
+    blnActivation: bool = False
     # What the website lets everybody use before the app is activated.
     dicFree: dict[str, bool] = field(default_factory=dict)
+    # The signed words both of these come from. They are read again when the app starts.
+    lstSwitches: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)

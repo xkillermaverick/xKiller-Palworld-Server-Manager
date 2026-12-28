@@ -7,7 +7,7 @@ import shlex
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .. import backup, saves, versionlist, versions, ways
+from .. import account, backup, saves, versionlist, versions, ways
 from ..backup import Backup
 from ..events import Kind, Level
 from ..layout import MAC
@@ -145,8 +145,14 @@ class Installing(Trying):
 
         return self._begin("Opening Steam's sign-in", None, work)
 
+    def _need_license_for(self, strName: str) -> None:
+        """Stops here when the website's owner keeps this for activated apps."""
+        if not account.works(self, strName):
+            raise LaunchError(account.NOT_FREE)
+
     def use_version(self, objKept: versions.Kept, objWorld: Backup | None = None) -> Task:
         """Goes back to an older version, and to the world of that time when a backup is given."""
+        self._need_license_for("tool.versions")
 
         def work(objTask: Task) -> None:
             """The job itself."""
@@ -176,6 +182,7 @@ class Installing(Trying):
 
     def fetch_version(self, strManifest: str) -> Task:
         """Gets an older version from Steam, with the account that signed in. It is only put beside the others."""
+        self._need_license_for("tool.versions")
 
         def work(objTask: Task) -> None:
             """The job itself."""

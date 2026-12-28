@@ -356,7 +356,8 @@ class Updates(Page):
         self.btnCheck.setText(shown("Checking"))
 
         def work() -> None:
-            """Asks everyone, one after the other."""
+            """Asks everyone, one after the other. The website also says what is free, and if this install may go on."""
+            self.objEngine.objWebsite.ask_now()
             for fncCheck in dicChecks.values():
                 fncCheck()
 

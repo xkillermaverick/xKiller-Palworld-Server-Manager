@@ -1,8 +1,7 @@
 """Whether this app is activated: by signing in, by a pair code, or by a product key.
 
-Today it limits nothing: everything on this computer works without any of them. The website has a switch for each
-optional part, with which its owner can keep all, some or none of them for activated apps, and every switch starts as
-on. Nothing here is a lock, and nothing is hidden: the code is open.
+Two things follow from it. A product key is a commercial license, which the parts for renting out servers need: that is
+decided in ``commercial.py``. And the website's owner can keep any other part for activated apps, which is in ``free.py``.
 """
 
 from __future__ import annotations
@@ -14,30 +13,24 @@ import time
 import uuid
 from typing import TYPE_CHECKING
 
-from . import remote, vault
+from . import free, productkey, proof, remote, text, vault
 from .events import Kind, Level
-from .features import FEATURES
+from .files import write_atomic
 from .layout import MAC, SYSTEM, WINDOWS
 from .remote import PairCode, Pass, RemoteError, Standing
 from .settings import StandingSettings
 
 if TYPE_CHECKING:
     from .engine import Engine
+    from .productkey import ProductKey
 
 logApp = logging.getLogger(__name__)
 
 DAY = 86400
 SIGN_IN, KEY = "sign-in", "key"
 
-# What the website may switch off until the app is activated. A name never changes once it was in a release.
-FREE = {
-    "discord.status": "Server status in Discord",
-    "discord.commands": "Commands in Discord",
-    "discord.alerts": "Alerts in Discord",
-    **{objFeature.strSwitch: objFeature.strTitle for objFeature in FEATURES if objFeature.strId != "app_updates"},
-}
 SIGNED_OUT = "You were signed out on the website."
-NOT_FREE = "This needs an activated app. Sign in or enter a product key under Remote control."
+NOT_FREE = "This needs a license or an activated account."
 
 
 def machine(objEngine: Engine) -> str:
@@ -122,8 +115,32 @@ def _note(objSaid: StandingSettings, objStanding: Standing) -> None:
     objSaid.blnActive = objStanding.blnActive
     objSaid.intOfflineDays = objStanding.intOfflineDays
     objSaid.strWarning = objStanding.strWarning
+    objSaid.blnCommercial, objSaid.dblUntil = objStanding.blnCommercial, objStanding.dblUntil
     objSaid.dblAnswered = time.time()
     objSaid.strRefused = ""
+    objSaid.lstProof = list(objStanding.tupProof)
+
+
+def prove(objEngine: Engine) -> None:
+    """Reads the sign-in and the key again from what the website signed, when the app starts.
+
+    Whatever else stands in the settings file does not count. Without the website's words nothing is lost: the person
+    stays signed in, and the website is asked at once.
+    """
+    objOptions = objEngine.settings.objRemote
+    for objSaid, blnAccount in ((objOptions.objAccount, True), (objOptions.objKey, False)):
+        # A signed key lies in a file of its own, which check_key reads.
+        if not objSaid.dblAnswered or objSaid.blnSigned:
+            continue
+        try:
+            objStanding, dblAt = remote.proven(objSaid.lstProof, blnAccount=blnAccount)
+        except (proof.NotOurs, RemoteError):
+            objSaid.blnActive = objSaid.blnCommercial = False
+            continue
+        dblAnswered, strRefused = objSaid.dblAnswered, objSaid.strRefused
+        _note(objSaid, objStanding)
+        # The days without the website are counted from its own clock when this one says something unlikely.
+        objSaid.dblAnswered, objSaid.strRefused = min(dblAnswered, dblAt + DAY), strRefused
 
 
 def sign_in(objEngine: Engine, objPass: Pass) -> Standing:
@@ -144,17 +161,73 @@ def sign_in(objEngine: Engine, objPass: Pass) -> Standing:
 
 
 def use_key(objEngine: Engine, strKey: str) -> None:
-    """Activates this app with a product key. Only the token is kept."""
-    objPass = remote.activate(strKey, machine(objEngine), _computer())
-    _keep(objEngine, KEY, objPass.strToken)
-    _note(objEngine.settings.objRemote.objKey, objPass.objStanding)
-    objEngine.settings.objRemote.strEnded = ""
+    """Activates this app with a product key. A signed one is read right here, and the website hears nothing of it.
+
+    It then lies in a file for every server on this computer. Of any other key only the token is kept that the website
+    gives for it.
+    """
+    if productkey.signed_kind(strKey):
+        objKey = productkey.read(strKey)
+        if objKey.dblUntil and objKey.dblUntil < time.time():
+            raise productkey.KeyProblem(f"This product key ended on {text.date(objKey.dblUntil)}.")
+        _drop(objEngine, KEY)
+        write_atomic(objEngine.objPaths.license, f"{productkey.tidy(strKey)}\n".encode(), blnPrivate=True)
+        _note_signed(objEngine, objKey)
+    else:
+        objPass = remote.activate(strKey, machine(objEngine), _computer())
+        _keep(objEngine, KEY, objPass.strToken)
+        objStanding = objPass.objStanding
+        try:
+            # The first answer holds the token, so it cannot be kept as a proof. This one can.
+            objStanding = remote.look_key(objPass.strToken)
+        except RemoteError as excError:
+            logApp.info("The website did not say more about the key: %s", excError)
+        objEngine.settings.objRemote.objKey.blnSigned = False
+        _note(objEngine.settings.objRemote.objKey, objStanding)
+    objEngine.objLicense.settle()
+    objEngine.save_settings()
+
+
+def _note_signed(objEngine: Engine, objKey: ProductKey) -> None:
+    """Remembers what a signed key says, in the form of an answer from the website."""
+    objSaid = objEngine.settings.objRemote.objKey
+    _note(objSaid, Standing(objKey.strOwner, blnActive=True, blnCommercial=True, dblUntil=objKey.dblUntil))
+    objSaid.blnSigned = True
+
+
+def check_key(objEngine: Engine) -> None:
+    """Reads the file with the signed key. Another server on this computer may have changed it, or somebody put it there.
+
+    A new version of the app can also know that a key was taken back.
+    """
+    objSaid = objEngine.settings.objRemote.objKey
+    try:
+        # Longer than any key, and never all of a large file that got this name by mistake.
+        with objEngine.objPaths.license.open(encoding="utf-8", errors="replace") as filKey:
+            strKey = filKey.read(2000).strip()
+    except OSError:
+        strKey = ""
+    if not strKey:
+        if objSaid.blnSigned:
+            objEngine.settings.objRemote.objKey = StandingSettings()
+            objEngine.save_settings()
+        return
+    if has_key(objEngine) and not objSaid.blnSigned:
+        return
+    try:
+        _note_signed(objEngine, productkey.read(strKey))
+    except productkey.KeyProblem as excError:
+        if objSaid.strRefused != str(excError):
+            objEngine.settings.objRemote.objKey = StandingSettings(strRefused=str(excError))
+            objEngine.announce_event(Kind.NOTE, "Product key refused", str(excError), Level.WARNING)
     objEngine.save_settings()
 
 
 def leave(objEngine: Engine, strKind: str) -> bool:
     """Signs out, or takes the product key off this computer. False when the website could not be told."""
     strToken = token(objEngine, strKind)
+    if strKind == KEY:
+        objEngine.objPaths.license.unlink(missing_ok=True)
     forget(objEngine, strKind)
     try:
         if strToken:
@@ -181,9 +254,9 @@ def forget(objEngine: Engine, strKind: str, strEnded: str = "") -> None:
         objOptions.objAccount = StandingSettings()
         objOptions.strAllowed, objOptions.blnWebsiteCan = "", False
         objEngine.settings.dicFeatures["remote"] = False
+        objOptions.strEnded = strEnded
     else:
-        objOptions.objKey = StandingSettings()
-    objOptions.strEnded = strEnded
+        objOptions.objKey = StandingSettings(strRefused=strEnded)
     objEngine.save_settings()
     if strEnded:
         strTitle = "Signed out" if strKind == SIGN_IN else "Product key taken back"
@@ -228,7 +301,7 @@ def look(objEngine: Engine, *, blnAll: bool) -> bool:
         # A store that is locked for the moment gives nothing. That is not the same as being signed out.
         if not objSaid.dblAnswered or not (blnAll or _needs_website(objSaid)):
             continue
-        if not (strToken := token(objEngine, strKind)):
+        if not (strToken := token(objEngine, strKind)) or productkey.signed_kind(strToken):
             continue
         try:
             objStanding = fncAsk(strToken)
@@ -241,7 +314,7 @@ def look(objEngine: Engine, *, blnAll: bool) -> bool:
                 objOptions.blnWebsiteCan = False
                 objEngine.save_settings()
             else:
-                blnAnswered = False
+                blnAnswered, objEngine.objWebsite.strProblem = False, str(excError)
             continue
         _note(objSaid, objStanding)
         if strKind == SIGN_IN:
@@ -262,11 +335,13 @@ def _days(objSaid: StandingSettings, dblNow: float) -> float:
 def counts(objSaid: StandingSettings, dblNow: float | None = None) -> bool:
     """Says if a sign-in or a key activates the app now.
 
-    Without a limit it counts for good, also offline for years. Only a clear answer from the website ends it.
+    Without a limit it counts for good, also offline for years. Only its last day or a clear answer from the website
+    ends it.
     """
-    if not objSaid.dblAnswered or not objSaid.blnActive:
+    dblNow = dblNow or time.time()
+    if not objSaid.dblAnswered or not objSaid.blnActive or 0 < objSaid.dblUntil < dblNow:
         return False
-    return not objSaid.intOfflineDays or _days(objSaid, dblNow or time.time()) <= objSaid.intOfflineDays
+    return not objSaid.intOfflineDays or _days(objSaid, dblNow) <= objSaid.intOfflineDays
 
 
 def activated(objEngine: Engine) -> bool:
@@ -276,8 +351,8 @@ def activated(objEngine: Engine) -> bool:
 
 
 def works(objEngine: Engine, strName: str) -> bool:
-    """Says if one of the things in the website's switches can be used now. What the website never named is on."""
-    return objEngine.settings.objRemote.dicFree.get(strName, True) or activated(objEngine)
+    """Says if one of the parts with a switch on the website can be used now."""
+    return free.is_free(objEngine, strName) or activated(objEngine)
 
 
 def describe(objSaid: StandingSettings) -> tuple[str, str]:
@@ -285,8 +360,14 @@ def describe(objSaid: StandingSettings) -> tuple[str, str]:
     if objSaid.strRefused:
         return objSaid.strRefused, "warn"
     if not objSaid.blnActive:
-        return "This account is not activated yet. Ask the owner, or type a product key.", "warn"
+        return "This account is not activated yet. Ask the owner.", "warn"
+    if 0 < objSaid.dblUntil < time.time():
+        return f"Ended on {text.date(objSaid.dblUntil)}.", "warn"
+    if objSaid.blnCommercial and not objSaid.intOfflineDays:
+        return f"Subscription until {text.date(objSaid.dblUntil)}." if objSaid.dblUntil else "Perpetual license.", "good"
     if not objSaid.intOfflineDays:
+        if objSaid.dblUntil:
+            return f"Active until {text.date(objSaid.dblUntil)}, also offline.", "good"
         return "Activated permanently, also offline.", "good"
     intDays = objSaid.intOfflineDays
     if not counts(objSaid):

@@ -1,7 +1,9 @@
-"""Whether this app is used for fun or for a business. Only a business has to ask for permission.
+"""Whether this app is used for fun or for a business. Only a business needs a license.
 
-Nobody can prove this from the outside, so a sign never decides anything: it only makes the app ask, once. The answer
-stays on this computer and nothing is switched off. What counts as a business is written in COMMERCIAL-USE.md.
+Nobody can prove this from the outside, so a sign only makes ``reminder.py`` speak up, and everybody can say that it is a
+false alarm. When activation is on at xkillerclan.com, every install without a license asks there at each start if it may
+go on, and the website's owner looks at the false alarms. He is also the only one who can block an install. When it is
+off, nothing is sent, and a false alarm simply counts. What counts as a business is written in COMMERCIAL-USE.md.
 
 These are not signs, however many there are: players, servers, donations, supporter pages, a rented computer, or a panel
 such as AMP, Pelican or Pterodactyl. Large groups of friends use all of them.
@@ -14,11 +16,13 @@ import logging
 import os
 import re
 import subprocess
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from . import account, ini
+from . import commercial, identity, ini, remote
+from .events import Kind, Level
 from .layout import MAC, WINDOWS
 
 if TYPE_CHECKING:
@@ -28,38 +32,26 @@ logApp = logging.getLogger(__name__)
 
 HOUR = 3600
 PERSONAL, BUSINESS = "personal", "business"
-NOTICE = "A business asks xKillerMaverick for permission to use this app. Everything keeps working in the meantime."
-_TOLD = "told"
 
 
 @dataclass(frozen=True, slots=True)
 class Sign:
-    """One reason to ask, with the question that goes with it."""
+    """One reason to think of a business."""
 
     strId: str
-    strQuestion: str
+    strReason: str
+    # The text it was found in, which every player can read.
+    strText: str = ""
 
 
-SHOP = Sign(
-    "shop",
-    "This app is free, also for servers that take money to pay the bills. A text of your server points to a paid shop. "
-    "Does it earn more than the server costs?",
-)
-RENT = Sign(
-    "rent",
-    "This app is free for your own servers, however many there are. A text of your server offers servers for rent. "
-    "Do you rent servers to other people?",
-)
-PANEL = Sign(
-    "panel",
-    "This app is free for your own servers, however many there are. TCAdmin is installed here, which is made for renting "
-    "out servers. Do you rent servers to other people?",
-)
-WORK = Sign(
-    "work",
-    "This app is free for private use, schools and charities. This computer is managed by an organization. "
-    "Is the server run for a business?",
-)
+SAID = Sign("said", "This app is set to “For a business”.")
+CUSTOMERS = Sign("customers", "Customers is on, which is for renting out servers.")
+SHOP = Sign("shop", "A text of your server points to a paid shop.")
+RENT = Sign("rent", "A text of your server offers servers for rent.")
+PANEL = Sign("panel", "TCAdmin is installed here, which is made for renting out servers.")
+WORK = Sign("work", "This computer is managed by an organization.")
+# What a report is about when an install was blocked by mistake.
+BLOCK = Sign("block", "")
 
 # Sites that exist to sell things on game servers. Supporter pages such as Patreon or Ko-fi are left out on purpose.
 _SHOPS = r"\b(?:[\w-]+\.)*(?:tebex\.io|buycraft\.net|craftingstore\.net|paynow\.gg)\b"
@@ -150,77 +142,216 @@ def renting_panel() -> bool:
     return os.path.isdir(pthPlace)  # noqa: PTH112 - never raises
 
 
-# Asking
+# Deciding
 
 
 class Usage:
-    """Looks for a sign now and then, and remembers the answers."""
+    """Looks for a sign now and then, and knows what the website's owner decided."""
 
     def __init__(self, objEngine: Engine) -> None:
-        """Waits a few minutes, so that nobody is asked while they set up the app."""
+        """Waits a few minutes, so that nobody is bothered while they set up the app."""
         self._objEngine = objEngine
         self._dblNext = 0.0
-        self.objSign: Sign | None = None
+        self._tupFound: tuple[Sign, ...] = ()
+        self.blnLooked = False
 
     @property
     def options(self):
-        """What was answered so far."""
+        """What was said and decided so far."""
         return self._objEngine.settings.objUse
 
     def tick(self, dblNow: float) -> None:
-        """Looks once an hour. The first time is a few minutes after the start."""
+        """Looks once an hour. The first time is a few minutes after the start, or at once when there was a sign before."""
         if not self._dblNext:
-            self._dblNext = dblNow + 300
-        elif dblNow >= self._dblNext:
+            self._dblNext = dblNow + (0 if self.options.intReminders else 300)
+        if dblNow >= self._dblNext:
             self._dblNext = dblNow + HOUR
             self._objEngine.background(self.look, "usage")
 
     def look(self) -> None:
-        """Finds the first sign that was not asked about before."""
-        self.objSign = None if self._settled else next(filter(self._open, self._signs()), None)
+        """Finds every sign there is. With a license there is nothing to look for."""
+        self._tupFound = () if commercial.licensed(self._objEngine) else tuple(self._find())
+        self.blnLooked = True
 
-    @property
-    def _settled(self) -> bool:
-        """There is nothing to ask: it is known to be a business, or the app is activated."""
-        return self.options.strUse == BUSINESS or account.activated(self._objEngine)
-
-    def _open(self, objSign: Sign | None) -> bool:
-        """This sign is there and was not answered yet."""
-        return objSign is not None and objSign.strId not in self.options.lstAnswered
-
-    def _signs(self):
-        """Every sign there is, one after the other."""
+    def _find(self):
+        """One sign after the other, each of them once."""
+        dicTexts = {}
         for strText in texts(self._objEngine):
-            yield sign_in_text(strText)
+            if (objSign := sign_in_text(strText)) is not None:
+                dicTexts.setdefault(objSign.strId, replace(objSign, strText=strText[:300]))
+        yield from dicTexts.values()
         # These say something about this computer, so they matter only when the server runs here.
         if not self._objEngine.distant:
-            yield PANEL if renting_panel() else None
-            yield WORK if managed() else None
+            if renting_panel():
+                yield PANEL
+            if managed():
+                yield WORK
 
     @property
-    def question(self) -> str:
-        """What to ask right now, or nothing."""
-        return self.objSign.strQuestion if self.objSign is not None and not self._settled else ""
+    def signs(self) -> list[Sign]:
+        """The signs that count now. One that was reported as a false alarm does not, until somebody decides otherwise."""
+        if commercial.licensed(self._objEngine) or self.options.strVerdict == remote.OPEN:
+            return []
+        lstAll = [SAID] if self.options.strUse == BUSINESS else []
+        if commercial.used(self._objEngine) and not commercial.covered(self._objEngine):
+            lstAll.append(CUSTOMERS)
+        setQuiet = {*self.options.lstReported, *self.options.lstCleared}
+        return [objSign for objSign in (*lstAll, *self._tupFound) if objSign.strId not in setQuiet]
 
-    def answer(self, *, blnBusiness: bool) -> None:
-        """Keeps the answer to the question. The same question never comes again."""
-        if self.objSign is not None and self.objSign.strId not in self.options.lstAnswered:
-            self.options.lstAnswered.append(self.objSign.strId)
-        self.objSign = None
-        self.choose(BUSINESS if blnBusiness else PERSONAL)
+    @property
+    def judged(self) -> bool:
+        """Says if the website's owner looked at this install and calls it a business."""
+        return self.options.strVerdict == remote.BUSINESS and not commercial.licensed(self._objEngine)
+
+    @property
+    def blocked(self) -> bool:
+        """Says if the website's owner blocked this install. A license always counts more."""
+        return self.options.strVerdict == remote.BLOCKED and not commercial.licensed(self._objEngine)
+
+    @property
+    def block(self) -> str:
+        """The same in words."""
+        strWhat = "This IP address" if self.options.blnByAddress else "This install"
+        return f"Commercial use was detected. {strWhat} is blocked."
 
     def choose(self, strUse: str) -> None:
         """Keeps how the app is used."""
         self.options.strUse = strUse
         self._objEngine.save_settings()
 
-    @property
-    def notice(self) -> str:
-        """What a business should know, until it was read once."""
-        return NOTICE if self.options.strUse == BUSINESS and _TOLD not in self.options.lstAnswered else ""
+    # False alarms
 
-    def read(self) -> None:
-        """Somebody read the notice, so it does not come again."""
-        if _TOLD not in self.options.lstAnswered:
-            self.options.lstAnswered.append(_TOLD)
+    @property
+    def can_report(self) -> bool:
+        """Says if somebody can still report a false alarm. Once it was looked at, the answer stands."""
+        if self.blocked:
+            return BLOCK.strId not in self.options.lstReported
+        return bool(self.signs) and not self.judged
+
+    def report(self, strNote: str = "") -> None:
+        """Somebody says that this is no business. It counts at once.
+
+        With activation on, the website's owner is asked to look at it.
+        """
+        objOptions = self.options
+        lstSigns = [BLOCK] if self.blocked else self.signs
+        for objSign in lstSigns:
+            # Setting it to a business by mistake is put right here, and nobody has to look at that.
+            if objSign is SAID:
+                objOptions.strUse = PERSONAL
+                continue
+            objOptions.lstReported.append(objSign.strId)
+            if self.activation:
+                objOptions.dicReports[objSign.strId] = objSign.strText
+        objOptions.strNote = " ".join(strNote.split())[:300] if objOptions.dicReports else ""
+        self._objEngine.save_settings()
+        self._objEngine.objWebsite.ask_soon()
+
+    # Asking the website
+
+    @property
+    def activation(self) -> bool:
+        """Says if the website's owner wants installs to activate themselves."""
+        return self._objEngine.settings.objRemote.blnActivation
+
+    def forget(self) -> None:
+        """Ends everything that the website decided, because it does not look after installs any more."""
+        objOptions = self.options
+        objOptions.dblActivated, objOptions.strVerdict, objOptions.blnByAddress = 0.0, "", False
+        objOptions.dicReports, objOptions.strNote = {}, ""
+        # What was no business stays none.
+        setReported = {*objOptions.lstReported, *objOptions.lstCleared} - {BLOCK.strId}
+        objOptions.lstReported, objOptions.lstCleared = sorted(setReported), []
+
+    def _to_tell(self) -> dict[str, Any]:
+        """What the website hears besides the ID and the version.
+
+        That is whether this copy was changed, false alarms, and a business that goes on without a license.
+        """
+        objOptions, objReminder = self.options, self._objEngine.objReminder
+        objOwn = self._objEngine.objWebsite.objOwn
+        dicMore: dict[str, Any] = {"seal": objOwn.strSeal} if objOwn.blnPublished else {}
+        if objOwn.tupChanged:
+            dicMore["changed"] = [strName[:120] for strName in objOwn.tupChanged[:20]]
+        if objOptions.dicReports:
+            lstReports = [{"sign": strSign, "text": strText} for strSign, strText in objOptions.dicReports.items()]
+            dicMore |= {"reports": lstReports, "note": objOptions.strNote}
+        if objReminder.reported:
+            lstSigns = [objSign.strId for objSign in self.signs]
+            dicMore |= {"signs": lstSigns, "reminders": objOptions.intReminders, "ignored": objReminder.ignored}
+        return dicMore
+
+    def _ask(self, dicMore: dict[str, Any]) -> remote.Verdict:
+        """Asks once. When the website gave this ID to somebody else, for example in a copied folder, it gets a new one."""
+        strInstall, strTicket = identity.read(self._objEngine)
+        try:
+            objVerdict = remote.check_use(strInstall, strTicket, identity.computer(), dicMore)
+        except remote.RemoteError as excError:
+            if excError.intStatus != 409:
+                raise
+            # Another server on this computer may have asked at the same moment, and has the ticket now.
+            strAgain, strNow = identity.read(self._objEngine)
+            strInstall = strAgain if strNow and strNow != strTicket else identity.renew(self._objEngine)
+            objVerdict = remote.check_use(strInstall, identity.read(self._objEngine)[1], identity.computer(), dicMore)
+        identity.keep_ticket(self._objEngine, strInstall, objVerdict.strTicket)
+        return objVerdict
+
+    @property
+    def standing(self) -> str:
+        """In words, whether this install is activated, or nothing when it does not have to be."""
+        if commercial.licensed(self._objEngine):
+            return "Activated with a commercial license."
+        if not self.activation:
+            return ""
+        if self.blocked:
+            return self.block
+        if self.options.dblActivated:
+            return "Activated for personal use."
+        if self._objEngine.settings.objRemote.blnOffline:
+            return "Not activated yet, because offline mode is on. Everything works."
+        if not self._objEngine.objWebsite.blnAsked:
+            return "Activating…"
+        strWhy = self._objEngine.objWebsite.strProblem or "The website is not answering."
+        return f"Not activated yet. {strWhy} Everything works, and the app tries again."
+
+    def ask(self) -> bool:
+        """Asks if this install may go on, and tells what there is to tell. False when the website was not reached.
+
+        Without an answer everything stays as it was: a website that is down stops nobody, and lifts no block.
+        """
+        objOptions, dicMore = self.options, self._to_tell()
+        try:
+            objVerdict = self._ask(dicMore)
+        except remote.RemoteError as excError:
+            logApp.info("The website did not say if this install may go on: %s", excError)
+            self._objEngine.objWebsite.strProblem = str(excError)
+            return excError.intStatus == 404  # A website that does not know the question yet is asked again tomorrow.
+        if blnNew := not objOptions.dblActivated and objVerdict.strSaid != remote.BLOCKED:
+            objOptions.dblActivated = time.time()
+            self._objEngine.announce_event(Kind.NOTE, "Activated", "This install is activated for personal use.", Level.GOOD)
+        blnWas, blnJudged = self.blocked, self.judged
+        varBefore = blnNew, objOptions.strVerdict, objOptions.lstCleared, objOptions.blnByAddress, objOptions.dicReports
+        objOptions.strVerdict = "" if objVerdict.strSaid == remote.NONE else objVerdict.strSaid
+        objOptions.lstCleared = list(objVerdict.tupCleared)
+        objOptions.blnByAddress = objVerdict.blnByAddress
+        # What was added while the website was asked goes with the next question.
+        objOptions.dicReports = {
+            strSign: strText
+            for strSign, strText in objOptions.dicReports.items()
+            if strSign not in {dicOne["sign"] for dicOne in dicMore.get("reports", ())}
+        }
+        if self.judged and not blnJudged:
+            self._objEngine.objReminder.hurry()
+        if not self.blocked and BLOCK.strId in objOptions.lstReported:
+            objOptions.lstReported.remove(BLOCK.strId)
+        if varBefore != (
+            False,
+            objOptions.strVerdict,
+            objOptions.lstCleared,
+            objOptions.blnByAddress,
+            objOptions.dicReports,
+        ):
             self._objEngine.save_settings()
+        if self.blocked and not blnWas:
+            self._objEngine.announce_event(Kind.NOTE, "Blocked", self.block, Level.ERROR)
+        return True

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .. import access, addresses, colors, themefile
+from .. import access, addresses, colors, free, themefile
 from ..access import Person
 from ..business.customers import SWITCH
 from ..business.desk import Desk
@@ -186,11 +186,12 @@ class Host:
             "people": "people",
             "customers": "people",
         }
+        setClosed = {*self.options.lstHidden, *free.closed_pages(self.objEngine)}
         blnFiles = self.options.blnLook and bool(self.options.strFolder.strip())
         return [
             strId
             for strId, _strTitle in PAGES
-            if strId not in self.options.lstHidden
+            if strId not in setClosed
             and (objPerson.may(dicNeeds[strId]) or (strId == "backups" and objPerson.may("save")))
             and (strId != "files" or blnFiles)
             and (strId != "customers" or self.objCustomers is not None)
