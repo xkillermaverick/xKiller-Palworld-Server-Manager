@@ -8,7 +8,7 @@ from .charts import Chart
 from .dialogs import Ask
 from .lines import Door, Line
 from .navigation import ICON, NOTE, SHADE, Nav, NavDelegate, Tab, Tabs
-from .sheets import Page, Pane, Panes, SaveBar
+from .sheets import Bar, Page, Pane, Panes, SaveBar
 from .switches import Option, Radio, Switch
 from .tables import FACE, Column, Picked, Rows, Search, Table
 
@@ -21,6 +21,7 @@ __all__ = [
     "SHADE",
     "Ask",
     "Banner",
+    "Bar",
     "Broad",
     "Card",
     "Chart",

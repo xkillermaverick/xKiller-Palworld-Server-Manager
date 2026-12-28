@@ -97,7 +97,9 @@ def compare(objWanted: WorldEdit, pthWorld: Path) -> list[str]:
             lstLost.append(f"{objWish.dicShown} is gone")
             continue
         for strName, varWish in objWish.dicShown.items():
-            if strName not in setNow and objOne.dicShown[strName] != varWish:
+            # A Pal without an attack gets the ones it knows from the game.
+            blnFilled = strName == "moves" and not varWish
+            if strName not in setNow and not blnFilled and objOne.dicShown[strName] != varWish:
                 lstLost.append(f"{strId} {strName}: {varWish} became {objOne.dicShown[strName]}")
         if (objOne.strBox, objOne.intPlace, objOne.strGroup) != (objWish.strBox, objWish.intPlace, objWish.strGroup):
             lstLost.append(f"{strId} is at another place")

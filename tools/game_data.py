@@ -20,6 +20,10 @@ _STAGED = ("GYM_", "RAID_", "SUMMON_", "PREDATOR_", "QUEST_", "POLICE_", "BOSS_"
 _NOTHING = {"", "None", "---", "-"}
 
 _LESS = re.compile("reduction|penalty|extension", re.IGNORECASE)
+# An item the game never shows has no name, only its ID: letters run together, a line under the letters, or a number.
+_UNNAMED = re.compile(r"_|[a-z][A-Z]|[a-z]\d+$")
+# These kinds have no name in the tables.
+_KINDS = {"SpecialWeapon": "Sphere", "Ammo": "Ammo", "Blueprint": "Schematic"}
 _OTHER = re.compile(r"\{Group_[^}]*\}")
 
 
@@ -54,12 +58,15 @@ def _items(dicTables: dict[str, Any]) -> dict[str, Any]:
     """Every item with a name of its own: name, kind, largest stack, and what wears out."""
     dicItems = {}
     for dicOne in dicTables["items"]:
-        if dicOne["name"] in _NOTHING or not dicOne["type_a_display"]:
+        strKind = dicOne["type_a_display"] or _KINDS.get(dicOne["type_a"].split("::")[-1], "")
+        if dicOne["name"] in _NOTHING or not strKind or "_" in dicOne["name"] or "en_text" in dicOne["name"]:
+            continue
+        if dicOne["name"] == dicOne["asset"] and _UNNAMED.search(dicOne["name"]):
             continue
         dicWears = dicTables["items_dynamic"].get(dicOne["asset"], {}).get("dynamic", {})
         dicItems[dicOne["asset"]] = {
             "name": dicOne["name"],
-            "kind": dicOne["type_a_display"],
+            "kind": strKind,
             "rarity": dicOne["rarity"],
             "most": dicOne["max_stack"],
         } | ({"wears": dicWears["type"], "lasts": dicWears["durability"]} if dicWears else {})

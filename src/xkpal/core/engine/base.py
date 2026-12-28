@@ -44,6 +44,7 @@ from .states import Busy, Ended, Held, SettingsChanged, Snapshot, State
 if TYPE_CHECKING:
     from ..layers import Layers
     from ..service.deputy import Deputy
+    from ..worlds.editing import Editing
     from ..worlds.links import Links
     from ..worlds.tools import WorldTools
 
@@ -117,6 +118,19 @@ class Base:
         from ..worlds.tools import WorldTools
 
         return WorldTools(self)
+
+    @functools.cached_property
+    def objEditing(self) -> Editing:
+        """The save editor. It is only loaded when somebody uses it."""
+        from ..worlds.editing import Editing
+
+        return Editing(self)
+
+    @property
+    def unsaved_edits(self) -> int:
+        """How many changes in the save editor are not in the world yet."""
+        objSession = self.objEditing.objSession if "objEditing" in self.__dict__ else None
+        return objSession.intChanges if objSession else 0
 
     @functools.cached_property
     def objLayers(self) -> Layers:

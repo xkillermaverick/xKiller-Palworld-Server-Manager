@@ -54,6 +54,10 @@ class Session:
     pthCopy: Path
     dblUsedAt: float = field(default_factory=time.monotonic)
 
+    def touch(self) -> None:
+        """Somebody is looking at the world, so it stays open."""
+        self.dblUsedAt = time.monotonic()
+
     # What is there
 
     def players(self) -> list[Folk]:

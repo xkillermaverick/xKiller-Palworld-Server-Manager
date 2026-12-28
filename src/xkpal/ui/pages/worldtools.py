@@ -66,6 +66,15 @@ GROUPS: tuple[tuple[str, tuple[Job, ...]], ...] = (
         "Maintenance",
         (
             Job(
+                "edit",
+                "pencil",
+                "blue",
+                "Save editor",
+                "Players, Pals and items.",
+                "worldedit.screen",
+                "SaveEditor",
+            ),
+            Job(
                 "repair",
                 "hammer",
                 "orange",
@@ -164,6 +173,7 @@ class WorldTools(Page):
     def close_tool(self) -> None:
         """Goes back to the list."""
         if self.wgtTool is not None:
+            self.wgtTool.closed()
             self.wgtTool.setParent(None)
             self.wgtTool.deleteLater()
             self.wgtTool = None

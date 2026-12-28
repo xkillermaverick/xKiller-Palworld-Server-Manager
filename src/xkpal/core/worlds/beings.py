@@ -163,6 +163,8 @@ def odd(dicShown: Details) -> str:
     if objKind.intNumber < 0 and not objKind.blnPerson:
         return ""
     lstWhy = []
+    if game.never_caught(dicShown["kind"]):
+        lstWhy.append("It can't be caught in the game.")
     if dicShown["level"] > game.MOST_LEVEL:
         lstWhy.append(f"Level {dicShown['level']} is above {game.MOST_LEVEL}.")
     if max(dicShown["talents"].values()) > game.MOST_TALENT:

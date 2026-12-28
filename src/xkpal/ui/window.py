@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME
-from ..core import account, agreement, arrangement, desktop, free
+from ..core import account, agreement, arrangement, desktop, free, text
 from ..core.engine import Engine, Snapshot
 from ..core.events import Event, Kind, Level
 from ..core.language import shown
@@ -507,6 +507,10 @@ class Window(TabKey, QMainWindow):
                 "Close the app",
             )
             if not Ask.sure(self, *tupQuestion):
+                return
+        if intChanges := self.objEngine.unsaved_edits:
+            strText = f"{text.count(intChanges, 'change')} would be lost."
+            if not Ask.sure(self, "Close without saving the world?", strText, "Close anyway", blnDanger=True):
                 return
         QApplication.quit()
 

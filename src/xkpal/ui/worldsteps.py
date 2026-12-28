@@ -62,6 +62,9 @@ class Tool(QWidget):
         """Adds a step."""
         self.laySteps.addWidget(wgtPart)
 
+    def closed(self) -> None:
+        """The page goes back to the list. A tool with parts outside of itself puts them away here."""
+
     # The job
 
     def go(self) -> Task:

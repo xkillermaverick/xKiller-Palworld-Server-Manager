@@ -55,6 +55,8 @@ class Watching(Jobs):
                 objTask.objFinished.wait(20)
                 self._forget_copy()
         self.objTransfers.close()
+        if "objEditing" in self.__dict__:
+            self.objEditing.close()
         if self._thrWorker is not None:
             self._thrWorker.join(timeout=10)
         self.objFeatures.stop_all()
@@ -93,6 +95,8 @@ class Watching(Jobs):
                 self.objLicense.tick()
                 self.objReminder.tick(time.time())
                 self.objDoor.tick(time.time())
+                if "objEditing" in self.__dict__:
+                    self.objEditing.close_idle()
             except Exception:
                 logApp.exception("The engine loop failed once and will continue")
             dblPause = self._dblPoll if self.objSnapshot.running or self._objTask else max(self._dblPoll, 5.0)

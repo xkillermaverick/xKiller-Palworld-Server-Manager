@@ -279,30 +279,25 @@ class Panes(QStackedWidget):
         return intHigh if intHigh >= 0 else wgtOpen.sizeHint().height()
 
 
-class SaveBar(QWidget):
-    """Stays at the bottom of a page while it has changes that are not saved."""
+class Bar(QWidget):
+    """A bar that floats at the bottom of a page, whatever is in it."""
 
     HEIGHT = 54
 
-    def __init__(self, frmPage: Page, fncSave: Callable[[], object], fncDiscard: Callable[[], object]) -> None:
-        """Prepares the bar that floats at the bottom while there are unsaved changes."""
+    def __init__(self, frmPage: Page) -> None:
+        """Starts hidden."""
         super().__init__(frmPage)
         self._frmPage = frmPage
-        layMain = QHBoxLayout(self)
-        layMain.setContentsMargins(20, 8, 12, 8)
-        layMain.setSpacing(8)
-        self.lblWords = label("", "name")
-        layMain.addWidget(self.lblWords, 1)
-        layMain.addWidget(button("Discard", fncDiscard))
-        layMain.addWidget(button("Save changes", fncSave, "primary"))
+        self.layMain = QHBoxLayout(self)
+        self.layMain.setContentsMargins(20, 8, 12, 8)
+        self.layMain.setSpacing(8)
         frmPage.installEventFilter(self)
         self.hide()
 
-    def show_for(self, strText: str) -> None:
-        """Shows the bar with these words, or hides it when there are none."""
-        self.lblWords.setText(shown(strText))
-        self.setVisible(bool(strText))
-        self._frmPage.setViewportMargins(0, 0, 0, self.HEIGHT + GAP * 2 if strText else 0)
+    def show_when(self, blnOn: bool) -> None:
+        """Shows the bar, and makes room for it under what is on the page, or takes both away."""
+        self.setVisible(blnOn)
+        self._frmPage.setViewportMargins(0, 0, 0, self.HEIGHT + GAP * 2 if blnOn else 0)
         self._fit()
 
     def _fit(self) -> None:
@@ -320,3 +315,20 @@ class SaveBar(QWidget):
         if objWatched is self._frmPage and evtQt.type() == QEvent.Type.Resize:
             self._fit()
         return False
+
+
+class SaveBar(Bar):
+    """Stays at the bottom of a page while it has changes that are not saved."""
+
+    def __init__(self, frmPage: Page, fncSave: Callable[[], object], fncDiscard: Callable[[], object]) -> None:
+        """Prepares the bar that floats at the bottom while there are unsaved changes."""
+        super().__init__(frmPage)
+        self.lblWords = label("", "name")
+        self.layMain.addWidget(self.lblWords, 1)
+        self.layMain.addWidget(button("Discard", fncDiscard))
+        self.layMain.addWidget(button("Save changes", fncSave, "primary"))
+
+    def show_for(self, strText: str) -> None:
+        """Shows the bar with these words, or hides it when there are none."""
+        self.lblWords.setText(shown(strText))
+        self.show_when(bool(strText))

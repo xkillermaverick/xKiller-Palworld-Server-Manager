@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from bisect import bisect_right
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Any
 
@@ -21,6 +22,17 @@ ALPHA = "BOSS_"
 MOST_LEVEL, MOST_TALENT, MOST_SOUL, MOST_STARS = 80, 100, 20, 4
 MOST_PASSIVES, MOST_MOVES, MOST_WORK = 4, 3, 10
 _AS_ID = "EPalWazaID::"
+# A Pal made for a tower, a raid, a mission or the police.
+_STAGED = re.compile(r"^(?:gym|raid|summon|predator|quest|police)_(.+?)(?:_(?:\d+|otomo|avatar))*$")
+# The ones the game lets nobody catch. A tower's Pal that was won in a mission ends with "otomo".
+_NEVER_CAUGHT = re.compile(r"^(?:gym_(?!.*_otomo)|raid_|predator_)")
+# Where a word ends in an ID such as PalSphere_Mega.
+_WORDS = re.compile(r"_+|(?<=[a-z])(?=[A-Z0-9])")
+
+
+def never_caught(strId: str) -> bool:
+    """Says if a Pal is one that nobody can get without cheating."""
+    return bool(_NEVER_CAUGHT.match(strId.lower().removeprefix(ALPHA.lower())))
 
 
 @dataclass(slots=True)
@@ -72,7 +84,12 @@ class Game:
         """The kind behind an ID. An Alpha is the same Pal. Unknown ones are known by their ID."""
         strPlain = strId[len(ALPHA) :] if strId.upper().startswith(ALPHA) else strId
         dicKinds = self._dicKinds
-        return dicKinds.get(strPlain.lower()) or dicKinds.get(strId.lower()) or Kind(strId, strPlain or "Unknown")
+        if objKnown := dicKinds.get(strPlain.lower()) or dicKinds.get(strId.lower()):
+            return objKnown
+        # It looks like the ordinary one, but nobody knows how much health it has.
+        if (objStaged := _STAGED.match(strPlain.lower())) and (objLike := dicKinds.get(objStaged[1])):
+            return replace(objLike, strId=strId, intHealth=0)
+        return Kind(strId, _WORDS.sub(" ", strPlain) or "Unknown")
 
     def kinds(self) -> list[Kind]:
         """The Pals somebody can choose from, each once."""
@@ -86,7 +103,9 @@ class Game:
 
     def item(self, strId: str) -> dict[str, Any]:
         """What is known about an item. Capitals do not count here either."""
-        return self._dicItems.get(strId.lower(), {"name": strId, "kind": "", "rarity": 0, "most": 0})
+        dicItem = self._dicItems.get(strId.lower())
+        # An item from a mod or a newer game is called by its ID, with room between the words.
+        return dicItem or {"name": _WORDS.sub(" ", strId), "kind": "", "rarity": 0, "most": 0}
 
     @cached_property
     def _dicItems(self) -> dict[str, dict[str, Any]]:
