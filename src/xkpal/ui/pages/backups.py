@@ -12,7 +12,7 @@ from ...core import addons, backup, disks, gamecopies, saves, text
 from ...core.language import shown
 from ..forms import Choice, Form
 from ..links import show_place
-from ..widgets import Ask, Card, Line, Page, Picked, Section, Table, Tabs, button, label
+from ..widgets import Ask, Card, Line, Page, Picked, Section, Table, Tabs, button, label, row
 
 if TYPE_CHECKING:
     from ...core.backup import Backup
@@ -67,7 +67,7 @@ class Backups(Page):
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the page."""
-        super().__init__("Backups and worlds")
+        super().__init__("Backups")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         objEngine = self.objEngine
         self.btnMake = button("Back up now", lambda: self.objBridge.attempt(objEngine.back_up), "primary")
@@ -76,9 +76,10 @@ class Backups(Page):
         # The two kinds are apart, because Palworld's own are many and gone after a while.
         self.wgtKinds = Tabs(["This app", "Palworld"])
         self.wgtKinds.sigChosen.connect(lambda _intTab: self._list())
-        wgtKept = Section("Backups", wgtSide=self.wgtKinds)
         self.lblTotal = label("", "soft")
-        wgtKept.add(self.lblTotal)
+        wgtKept = Section()
+        wgtKept.layOuter.addLayout(row(self.wgtKinds, 1, self.lblTotal))
+        wgtKept.layOuter.addSpacing(6)
         self.tblList = Table(
             [
                 ("Made", lambda objBackup: text.when(objBackup.dblMadeAt), lambda objBackup: objBackup.dblMadeAt),

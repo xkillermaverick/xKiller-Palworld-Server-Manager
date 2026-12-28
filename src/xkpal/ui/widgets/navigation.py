@@ -39,6 +39,8 @@ from .basics import Index
 ICON = Qt.ItemDataRole.UserRole + 1
 SHADE = Qt.ItemDataRole.UserRole + 2
 NOTE = Qt.ItemDataRole.UserRole + 3
+# Where a name begins: beside an icon, or in a list without icons.
+BESIDE_ICON, ALONE = 42, 14
 
 
 class NavDelegate(QStyledItemDelegate):
@@ -84,7 +86,8 @@ class NavDelegate(QStyledItemDelegate):
         if strName := objIndex.data(ICON):
             self._icon(pntCanvas, recBox, strName, objIndex.data(SHADE) or "gray", strShade if blnChosen else "soft")
         if not blnNarrow:
-            self._words(pntCanvas, recBox.adjusted(42, 0, -8, 0), str(strText), objIndex.data(NOTE), strShade, blnChosen)
+            recWords = recBox.adjusted(BESIDE_ICON if strName else ALONE, 0, -8, 0)
+            self._words(pntCanvas, recWords, str(strText), objIndex.data(NOTE), strShade, blnChosen)
         pntCanvas.restore()
 
     def _icon(self, pntCanvas: QPainter, recBox: QRectF, strName: str, strTile: str, strShade: str) -> None:
@@ -161,7 +164,8 @@ class Nav(QListWidget):
     def room(lstEntries: Sequence[tuple[str, ...]]) -> int:
         """How wide the list has to be for the longest name, with its icon and the space around it."""
         objLetters = QFontMetrics(theme.body_font(14, theme.QFont.Weight.DemiBold))
-        return 54 + max((objLetters.horizontalAdvance(shown(tupEntry[1])) for tupEntry in lstEntries), default=0)
+        intBegin = BESIDE_ICON if any(len(tupEntry) > 2 for tupEntry in lstEntries) else ALONE
+        return intBegin + 12 + max((objLetters.horizontalAdvance(shown(tupEntry[1])) for tupEntry in lstEntries), default=0)
 
     def select(self, strPageId: str) -> None:
         """Marks a page without a click."""

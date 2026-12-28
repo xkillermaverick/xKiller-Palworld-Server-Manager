@@ -45,7 +45,7 @@ def of(strCode: str) -> Language:
 def filled(strEnglish: str, strShown: str) -> tuple[str, str]:
     """A sentence and its translation with the same things in their gaps."""
     dicInside = {
-        strName: f"{'7' if strName.startswith('duration') else ''}Xq{intAt}"
+        strName: f"{'7' if strName.startswith(('duration', 'count')) else ''}Xq{intAt}"
         for intAt, strName in enumerate(dict.fromkeys(GAP.findall(strEnglish)))
     }
 

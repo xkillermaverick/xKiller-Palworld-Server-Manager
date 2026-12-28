@@ -28,7 +28,7 @@ GROUPS: tuple[tuple[str, frozenset[str] | None], ...] = (
         ),
     ),
     ("Updates", frozenset({Kind.UPDATED, Kind.UPDATE_AVAILABLE, Kind.APP_UPDATE})),
-    ("Backups and worlds", frozenset({Kind.BACKUP_DONE, Kind.BACKUP_FAILED, Kind.RESTORED, Kind.SAVE_STALLED})),
+    ("Backups", frozenset({Kind.BACKUP_DONE, Kind.BACKUP_FAILED, Kind.RESTORED, Kind.SAVE_STALLED})),
     ("Players", frozenset({Kind.PLAYER_JOINED, Kind.PLAYER_LEFT, Kind.PLAYER_MODERATED, Kind.PLAYER_RULE})),
     ("Protection", frozenset({Kind.WATCH, Kind.THREAT, Kind.PLAYER_RULE, Kind.PLAYER_MODERATED})),
     ("Commands", frozenset({Kind.COMMAND, Kind.CHAT})),

@@ -31,7 +31,7 @@ const LONGEST = 900;
 // Some languages write these two signs in another way. The file of the language says how.
 const ENDS = { ".": "@stop", ":": "@colon" };
 // What may stand in a gap with this name. Everything else may be any text.
-const FITS = { duration: "\\d.*?", when: "[^.]*?" };
+const FITS = { duration: "\\d.*?", count: "\\d(?:(?!, ).)*?", when: "[^.]*?" };
 
 // Korean words such as "is" have two forms: one after a consonant, one after a vowel. See _with_ending in core/language.py.
 const ENDING = /([\p{L}\p{N}]?[\p{L}\p{N}]|%)(["'”’」)\]]*)(을\(를\)|이\(가\)|은\(는\)|과\(와\)|와\(과\)|\(으\)로|\(이\)(?=[라나]))/gu;

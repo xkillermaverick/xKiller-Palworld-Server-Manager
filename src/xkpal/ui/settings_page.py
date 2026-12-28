@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 
 STACKED = {"ServerDescription", "DenyTechnologyList", "BanListURL"}
 TOP = 2_000_000_000
+# The list of groups is as wide as its longest name asks for, within reason.
+LEAST, MOST = 150, 250
 
 
 def stacked(objSetting: Setting) -> bool:
@@ -185,7 +187,6 @@ class SettingsPage(Page):
         layAcross.setSpacing(18)
         self.tblGroups = Nav()
         self.tblGroups.setAccessibleName(shown("Groups of settings"))
-        self.tblGroups.setFixedWidth(178)
         self.tblGroups.sigChosen.connect(self._pick)
         layAcross.addWidget(self.tblGroups, 0, Qt.AlignmentFlag.AlignTop)
         self.layList = QVBoxLayout()
@@ -222,6 +223,7 @@ class SettingsPage(Page):
         }
         lstNames = [tupItem for tupItem in self.tupGroups if any(objItem.strGroup == tupItem[0] for objItem in self.lstAll)]
         self.tblGroups.fill(lstNames, self.strGroup)
+        self.tblGroups.setFixedWidth(min(max(LEAST, Nav.room(lstNames)), MOST))
         self.tblGroups.setFixedHeight(
             sum(self.tblGroups.sizeHintForRow(intIndex) for intIndex in range(self.tblGroups.count())) + 8
         )

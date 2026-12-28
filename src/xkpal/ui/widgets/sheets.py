@@ -135,18 +135,22 @@ class Page(QScrollArea):
         if self._wgtHub is not None:
             self._wgtHub.setVisible(not strTitle)
 
+    def head_width(self) -> int:
+        """The room that the title and its buttons need. Tabs do not count, as they can go to the next line."""
+        lstParts = [self.layTop.itemAt(intIndex).widget() for intIndex in range(self.layTop.count())]
+        return sum(
+            wgtPart.sizeHint().width() + 10
+            for wgtPart in lstParts
+            if wgtPart is not None and wgtPart is not self._wgtHub and not wgtPart.isHidden()
+        )
+
     def _fit_hub(self) -> None:
         """Puts the tabs beside the title, or below it when there is no room for both."""
         if self._wgtHub is None or self._layWords is None:
             return
-        intNeeded = sum(
-            varItem.sizeHint().width() + 10
-            for intIndex in range(self.layTop.count())
-            if (varItem := self.layTop.itemAt(intIndex)).widget() not in (None, self._wgtHub)
-        )
         blnLent = self._layWords.indexOf(self.wgtHead) < 0
         intRoom = self.wgtHead.width() if blnLent else self.viewport().width() - GAP
-        blnBeside = intNeeded + self._wgtHub.sizeHint().width() <= intRoom
+        blnBeside = self.head_width() + self._wgtHub.sizeHint().width() <= intRoom
         if blnBeside != (self.layTop.indexOf(self._wgtHub) >= 0):
             if blnBeside:
                 self._layWords.removeWidget(self._wgtHub)

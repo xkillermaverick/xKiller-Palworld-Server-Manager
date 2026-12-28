@@ -101,7 +101,7 @@ class Mods(Page):
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the page."""
-        super().__init__("Mods and tools")
+        super().__init__("Mods")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self._varSeen: object = None
         self._dicNewer: dict[str, ModFile] = {}

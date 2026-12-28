@@ -59,7 +59,7 @@ class TopBar(QWidget):
     tabs, then the server and its buttons. So there is never a second row of titles or a second set of buttons.
     """
 
-    SMALL, TALL, NAME = 44, 224, 190
+    SMALL, TALL, NAME, LEAST = 44, 224, 190, 110
 
     def __init__(self, frmWindow: Window) -> None:
         """Prepares the picture at the top, with the name, the state and the buttons."""
@@ -67,7 +67,7 @@ class TopBar(QWidget):
         self.frmWindow = frmWindow
         objEngine = frmWindow.objEngine
         self._strName, self._strWords, self._strRole = "", "", "faint"
-        self._strFacts = ""
+        self._strFacts, self._strShort = "", ""
         self._blnLight: bool | None = None
         self._dblOpen, self._blnTall = 1.0, True
         self.objStage = frmWindow.objStage
@@ -78,6 +78,7 @@ class TopBar(QWidget):
 
         # The titles of the pages. Only the one of the open page can be seen.
         self.wgtHeads = QStackedWidget(self)
+        self._frmPage: Page | None = None
         self._wgtNone = QWidget()
         self.wgtHeads.addWidget(self._wgtNone)
         self.btnStart = button("Start server", frmWindow.start_server, "sun")
@@ -146,6 +147,7 @@ class TopBar(QWidget):
     def hold(self, frmPage: Page) -> None:
         """Shows the title of this page, with its tabs and its buttons."""
         wgtHead = frmPage.wgtHead
+        self._frmPage = frmPage
         if self.wgtHeads.indexOf(wgtHead) < 0:
             if frmPage.lend_head() is None:
                 self.wgtHeads.setCurrentWidget(self._wgtNone)
@@ -159,6 +161,8 @@ class TopBar(QWidget):
         if self.wgtHeads.indexOf(frmPage.wgtHead) >= 0:
             self.wgtHeads.removeWidget(frmPage.wgtHead)
             frmPage.take_head()
+        if self._frmPage is frmPage:
+            self._frmPage = None
 
     # Size
 
@@ -245,12 +249,13 @@ class TopBar(QWidget):
     def _name_width(self) -> int:
         """The room for the server's name in the line. A narrow window has none to spare, as the dashboard has it too."""
         intFree = self.width() - self.wgtPower.sizeHint().width() - Bell.SIZE
-        if intFree < 480:
-            return 0
         objName = QFontMetrics(theme.body_font(13, theme.QFont.Weight.DemiBold))
         objState = QFontMetrics(theme.body_font(12))
         intWords = max(objName.horizontalAdvance(self._strName), objState.horizontalAdvance(shown(self._strWords)) + 14)
-        return min(intWords + 4, self.NAME if intFree > 700 else 120)
+        # The title of the page comes first, as the server's name is on the dashboard too.
+        intLeft = intFree - 38 - (self._frmPage.head_width() if self._frmPage is not None else 0)
+        intWide = min(intWords + 4, self.NAME, intLeft)
+        return intWide if intWide >= self.LEAST or intWide == intWords + 4 else 0
 
     def resizeEvent(self, evtQt: QResizeEvent) -> None:
         """Fits again after a change of size."""
@@ -313,7 +318,11 @@ class TopBar(QWidget):
         ):
             pntCanvas.setFont(fntText)
             pntCanvas.setPen(theme.color(strShade))
-            strFits = QFontMetrics(fntText).elidedText(strWords, Qt.TextElideMode.ElideRight, intWide - intInset)
+            objLetters = QFontMetrics(fntText)
+            # One plain word says more than half a sentence.
+            if intInset and objLetters.horizontalAdvance(strWords) > intWide - intInset:
+                strWords = shown(self._strShort)
+            strFits = objLetters.elidedText(strWords, Qt.TextElideMode.ElideRight, intWide - intInset)
             recWords = QRectF(dblLeft + intInset, dblTop, intWide - intInset, 17)
             pntCanvas.drawText(recWords, Qt.AlignmentFlag.AlignVCenter, strFits)
         self._dot(pntCanvas, QRectF(dblLeft, 26.5, 8, 8), False)
@@ -371,6 +380,7 @@ class TopBar(QWidget):
                 strWords, strRole = "Running, but not answering", "warn"
             elif objNow.enmLink is Link.REFUSED:
                 strWords, strRole = "Running, but it refused the admin password", "warn"
+        self._strShort = WORDS[State.AWAY if strWords.startswith("Running, but") else objNow.enmState][0]
         objLive = objNow.objMetrics
         lstFacts = []
         if objLive is not None:

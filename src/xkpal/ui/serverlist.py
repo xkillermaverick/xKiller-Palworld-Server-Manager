@@ -57,6 +57,9 @@ def words_of(objServer: Server) -> tuple[str, str]:
     """How a server is doing in one sentence, and how that sentence should look."""
     if objServer.enmReach is Reach.LOOKING:
         return "Looking for it.", "soft"
+    # This window can not be closed: its own part for the others is just not ready yet.
+    if objServer.enmReach is Reach.CLOSED and objServer.blnThis:
+        return "Looking for it.", "soft"
     if objServer.enmReach is Reach.CLOSED:
         return "Its window is closed, so nothing watches it.", "soft"
     if objServer.enmReach is not Reach.HERE:

@@ -265,7 +265,7 @@ class WorldTools:
     def _to_server(self, objFound: Found, strHostId: str, blnRules: bool, dicMore: Mapping[str, str]) -> Task:
         """Brings a world to this server and has the server load it."""
         if objFound.enmPlace is Place.SERVER:
-            raise SaveError("This world is already on the server. Choose it under Backups and worlds to use it.")
+            raise SaveError("This world is already on the server. Choose it under Backups to use it.")
         objEngine = self._objEngine
 
         def work(objTask: Task) -> None:

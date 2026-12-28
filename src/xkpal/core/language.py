@@ -61,7 +61,7 @@ _NEXT = {"es-419": "es", "es": "es-419"}
 _GAP = re.compile(r"\{([a-z][a-z0-9_]*)\}")
 _WORD = re.compile(r"[A-Za-z']+")
 # What may stand in a gap with this name. Everything else may be any text.
-_FITS = {"duration": r"\d.*?", "when": r"[^.]*?"}
+_FITS = {"duration": r"\d.*?", "count": r"\d(?:(?!, ).)*?", "when": r"[^.]*?"}
 # One text is made of several when they are joined by one of these.
 # Languages that put no space between a number and what it counts.
 _TOUCHING = ("ja", "ko", "zh-Hans", "zh-Hant")
