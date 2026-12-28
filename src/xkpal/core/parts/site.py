@@ -5,13 +5,19 @@ from __future__ import annotations
 import logging
 from dataclasses import asdict
 
+from .. import firewall
+from ..download import DownloadError
 from ..engine import Engine
 from ..events import Kind
 from ..features import BaseRuntime
-from ..hosting.door import QUICK, Door
-from ..hosting.kit import Kit
+from ..hosting import front, tunnel
+from ..hosting.door import DIRECT, QUICK, TUNNEL, Door, program_for
+from ..hosting.kit import Kit, KitError
+from ..hosting.makers import ALL, CADDY, Program
+from ..layout import LINUX
 from ..site.host import Host
 from ..site.server import Server
+from ..tasks import Task
 
 logApp = logging.getLogger(__name__)
 
@@ -62,6 +68,8 @@ class Site(BaseRuntime):
         objOptions = self.objHost.options
         if objOptions.strDoor and self.objServer.intDoorPort:
             self.objHost.strDoorName = objOptions.strDoorName if objOptions.strDoor != QUICK else ""
+            if not self.objDoor.objKit.version(program_for(objOptions.strDoor)):
+                self.objEngine.background(self._bring_back, "door-program")
             self.objDoor.start(objOptions.strDoor, objOptions.strDoorName, self.objServer.intDoorPort)
 
     def _door_changed(self) -> None:
@@ -71,6 +79,43 @@ class Site(BaseRuntime):
         if self.objDoor.strWay == QUICK and self.objDoor.address and self.objDoor.address != self._strTold:
             self._strTold = self.objDoor.address
             self.objEngine.announce_event(Kind.NOTE, "Your website has a new address", self._strTold)
+
+    def set_address(self, strWay: str, strName: str, objTask: Task, *, blnReplace: bool = False) -> None:
+        """Gets what one kind of address needs, and uses it from now on. Without one, visitors need another way in."""
+        objOptions, objKit = self.objHost.options, self.objDoor.objKit
+        if strWay and not objKit.version(program_for(strWay)):
+            objKit.install(program_for(strWay), objTask)
+        if strWay == TUNNEL:
+            tunnel.connect(objKit, strName, objTask, blnReplace=blnReplace)
+        elif strWay == DIRECT:
+            front.give_rights(objKit, objTask)
+            for intPort in front.PORTS if LINUX else ():
+                firewall.allow(intPort, "tcp")
+        objTask.check()
+        objOptions.strDoor, objOptions.strDoorName = strWay, strName or objOptions.strDoorName
+        self.objEngine.save_settings()
+
+    def _bring_back(self) -> None:
+        """Gets the program again when it is gone, for example after the settings moved to another computer."""
+        objOptions = self.objHost.options
+        try:
+            self.objDoor.objKit.install(program_for(objOptions.strDoor), Task("Opening the address"))
+        except (KitError, DownloadError) as excError:
+            self.objEngine.report_problem("The address on the internet does not work", str(excError))
+
+    def update_program(self, objProgram: Program, objTask: Task) -> str:
+        """Gets the newest version of one of the programs. The one in use starts again with it."""
+        if self.objDoor.strWay and program_for(self.objDoor.strWay) is objProgram:
+            return self.objDoor.update(objTask)
+        return self.objDoor.objKit.install(objProgram, objTask)
+
+    def look_for_programs(self, *, blnInstall: bool) -> None:
+        """Looks for newer versions, and gets them when the user wants that and nobody has to type a password."""
+        objKit = self.objDoor.objKit
+        objKit.look()
+        for objProgram in ALL if blnInstall else ():
+            if objKit.newer(objProgram) and not (objProgram is CADDY and front.needs_rights()):
+                self.update_program(objProgram, Task("Updating"))
 
     def reload(self) -> None:
         """Takes over what changed."""

@@ -186,3 +186,52 @@ def test_the_search_leads_to_it(window) -> None:
     assert HOMES["site"] == "remote"
     window.open("remote:own")
     assert window.page.wgtTabs.current == 0
+
+
+def test_an_address_on_the_internet(page, bench: Bench, window, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each kind asks for what it needs, a name that is in use is never taken unasked, and None goes back."""
+    from xkpal.core.hosting.tunnel import NameTaken
+    from xkpal.ui.webaddress import WebAddress
+    from xkpal.ui.widgets import Ask
+
+    lstAsked, lstSet = [], []
+    lstTyped = ["not a name", "Play.Example.com"]
+
+    def set_address(strWay: str, strName: str, _objTask, *, blnReplace: bool = False) -> None:
+        """Stands in for the programs."""
+        lstSet.append((strWay, strName, blnReplace))
+        if strWay == "tunnel" and not blnReplace:
+            raise NameTaken("play.example.com leads somewhere else.")
+        page.objOptions.strDoor, page.objOptions.strDoorName = strWay, strName
+
+    monkeypatch.setattr(page.objSite, "set_address", set_address)
+    monkeypatch.setattr(Ask, "words", lambda *_varAll, **_dicMore: lstTyped.pop(0) if lstTyped else None)
+    monkeypatch.setattr(Ask, "sure", lambda _wgtParent, strTitle, *_varMore, **_dicMore: lstAsked.append(strTitle) or True)
+    pnlAddress = page.pnlAddress
+    assert isinstance(pnlAddress, WebAddress)
+    assert pnlAddress.dicWays[""].chkMark.isChecked()
+    assert pnlAddress.wgtButtons.isHidden()
+
+    pnlAddress.dicWays["quick"].chkMark.click()
+    spin(lambda: pnlAddress._objTask is None and lstSet)
+    assert lstAsked == ["Use a free address?"]
+    assert lstSet == [("quick", "", False)]
+    assert "Opening the address" in words(pnlAddress)
+    monkeypatch.setattr(type(page.objSite.objDoor), "address", property(lambda _objDoor: "https://a-b.trycloudflare.com"))
+    page.refresh()
+    assert "Opening the address" not in words(pnlAddress) or pnlAddress.lblState.isHidden()
+    assert page._address() == "https://a-b.trycloudflare.com"
+
+    pnlAddress.dicWays["tunnel"].chkMark.click()
+    spin(lambda: len(lstSet) == 3 and pnlAddress._objTask is None)
+    assert lstSet[1:] == [("tunnel", "play.example.com", False), ("tunnel", "play.example.com", True)]
+    assert lstAsked[-1] == "Lead the name here?"
+    assert not pnlAddress.btnName.isHidden()
+
+    # Backing out of the question for the name leaves everything as it was.
+    pnlAddress.dicWays["direct"].chkMark.click()
+    assert len(lstSet) == 3
+    assert pnlAddress.dicWays["tunnel"].chkMark.isChecked()
+    pnlAddress.dicWays[""].chkMark.click()
+    spin(lambda: len(lstSet) == 4 and pnlAddress._objTask is None)
+    assert page.objOptions.strDoor == ""

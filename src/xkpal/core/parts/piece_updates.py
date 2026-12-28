@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import threading
 import time
 
@@ -10,6 +11,7 @@ from ..download import DownloadError
 from ..engine import Engine
 from ..events import Kind, Level
 from ..features import BaseRuntime
+from ..hosting.kit import KitError
 from ..layout import WINDOWS
 from ..tasks import Task
 
@@ -45,7 +47,7 @@ class PieceUpdates(BaseRuntime):
 
     def _daily(self) -> None:
         """Looks, and gets the new packages ready when the user chose that."""
-        self.check()
+        self.check(blnDaily=True)
         blnWanted = self.objEngine.settings.objPieceUpdate.blnInstall and pieces.can_prepare()
         if blnWanted and self.newer and not pieces.waiting() and not pieces.refused(self.newer):
             try:
@@ -53,14 +55,15 @@ class PieceUpdates(BaseRuntime):
             except DownloadError as excError:
                 self.objEngine.report_problem("The newest packages were not used", str(excError))
 
-    def check(self) -> None:
+    def check(self, *, blnDaily: bool = False) -> None:
         """Asks for the newest version of everything the app is made of."""
         with self._lckWork:
             self.strProblem = ""
-            for fncLook in (self._look_for_packages, self._look_for_python, self._look_for_visual):
+            fncPrograms = functools.partial(self._look_for_programs, blnDaily=blnDaily)
+            for fncLook in (self._look_for_packages, self._look_for_python, self._look_for_visual, fncPrograms):
                 try:
                     fncLook()
-                except DownloadError as excError:
+                except (DownloadError, KitError) as excError:
                     self.strProblem = str(excError)
             if not self.strProblem:
                 self.dblCheckedAt = time.time()
@@ -73,6 +76,12 @@ class PieceUpdates(BaseRuntime):
         """Finds a newer Microsoft Visual C++, which the server needs on Windows."""
         if WINDOWS and not self.objEngine.distant:
             self.tupVisual = runtimes.newest()
+
+    def _look_for_programs(self, *, blnDaily: bool) -> None:
+        """Finds newer programs for the website. Once a day they are installed too, when the user chose that."""
+        objSite = self.objEngine.objFeatures.get("site")
+        if objSite is not None:
+            objSite.look_for_programs(blnInstall=blnDaily and self.objEngine.settings.objPieceUpdate.blnInstall)
 
     def _look_for_python(self) -> None:
         """Finds a newer Python, and says so once. The finished program brings its own, which comes with its download."""

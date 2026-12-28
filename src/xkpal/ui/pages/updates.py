@@ -12,9 +12,11 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QPlainTextEdit, QVBoxLa
 
 from ... import APP_NAME, __version__
 from ...core import addons, pieces, runtimes, text
+from ...core.hosting import makers
 from ...core.language import shown
 from ...core.layout import LINUX, WINDOWS
 from ...core.paths import is_finished
+from ...core.tasks import Task
 from ..forms import FeatureForm, Form
 from ..links import go
 from ..olderversions import OlderVersions
@@ -89,6 +91,7 @@ class Updates(Page):
         super().__init__("Updates")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.pnlOlder: OlderVersions | None = None
+        self._objTask: Task | None = None
         if self.objEngine.distant:
             wgtPane = Pane()
             self._in_use(wgtPane)
@@ -132,6 +135,10 @@ class Updates(Page):
             objRuntime: Row(objRuntime.strName, "app-window", "indigo") for objRuntime in runtimes.ALL if WINDOWS and blnHere
         }
         for wgtItem in self.dicRuntimes.values():
+            pnlAll.add(wgtItem)
+        # What gives the website its address on the internet.
+        self.dicPrograms = {objProgram: Row(objProgram.strName, "globe", "green") for objProgram in makers.ALL if blnHere}
+        for wgtItem in self.dicPrograms.values():
             pnlAll.add(wgtItem)
         self.wgtApp = Row(APP_NAME, "house", "blue")
         self.wgtPython = Row("Python", "square-terminal", "yellow")
@@ -206,6 +213,7 @@ class Updates(Page):
             self._show_addons()
             self._show_mods()
             self._show_runtimes()
+            self._show_programs()
         self._show_app()
         self._show_python()
         self._show_pieces()
@@ -306,6 +314,23 @@ class Updates(Page):
                 wgtItem.show_for(strWords, "Update", fncAdd)
             else:
                 wgtItem.show_for(f"Version {runtimes.said(tupHave)}. {self._checked(objUpdates)}")
+
+    def _show_programs(self) -> None:
+        """Shows the programs behind the website's address, once they are installed."""
+        objSite, objUpdates = self.objEngine.objFeatures.get("site"), self.objEngine.objFeatures.get("piece_updates")
+        for objProgram, wgtItem in self.dicPrograms.items():
+            strHave = objSite.objDoor.objKit.version(objProgram) if objSite is not None else ""
+            wgtItem.setVisible(bool(strHave))
+            if not strHave:
+                continue
+            strNewest = objSite.objDoor.objKit.newer(objProgram)
+            if self._objTask is not None:
+                wgtItem.show_for(f"Version {strHave}. {self._objTask.strDetail if strNewest else ''}")
+            elif strNewest:
+                fncUpdate = functools.partial(self._update_program, objProgram)
+                wgtItem.show_for(f"Version {strHave}. Version {strNewest} is out.", "Update", fncUpdate)
+            else:
+                wgtItem.show_for(f"Version {strHave}. {self._checked(objUpdates)}")
 
     def _show_app(self) -> None:
         """Shows the version of this app."""
@@ -447,6 +472,21 @@ class Updates(Page):
         ):
             return
         self.objBridge.attempt(lambda: self.objEngine.add_runtime(objRuntime, intSeconds=60 if blnRestart else 0))
+
+    def _update_program(self, objProgram: makers.Program) -> None:
+        """Gets the newest version of one of the website's programs. The address is away for a few seconds."""
+        objSite = self.objEngine.objFeatures.get("site")
+        if objSite is None or self._objTask is not None:
+            return
+        objTask = self._objTask = Task("Updating")
+
+        def ended() -> None:
+            """Shows the new version."""
+            self._objTask = None
+            self.refresh()
+
+        self.refresh()
+        self.objBridge.run(lambda: objSite.update_program(objProgram, objTask), fncEnded=ended)
 
     def _update_pieces(self) -> None:
         """Gets the newest packages ready."""

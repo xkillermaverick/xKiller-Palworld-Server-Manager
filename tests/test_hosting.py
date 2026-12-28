@@ -207,17 +207,17 @@ def test_what_caddy_says() -> None:
 
 def test_visitors_through_the_address(shop, bench: Bench, tmp_path: Path) -> None:
     """They come from anywhere, although the port is only for this computer, and count under their own address."""
-    opened = Open(bench, tmp_path)
+    objOpened = Open(bench, tmp_path)
     Kit(bench.objEngine.objPaths.programs).install(CLOUDFLARED, task())
     bench.objEngine.settings.objSite.strDoor = QUICK
     bench.objEngine.objFeatures.sync()
-    until(lambda: opened.part.objDoor.address and opened.server.intDoorPort)
+    until(lambda: objOpened.part.objDoor.address and objOpened.server.intDoorPort)
     assert "Your website has a new address" in bench.titles()
-    strName = opened.part.objDoor.strName
+    strName = objOpened.part.objDoor.strName
 
     def ask(strPath: str, **dicMore: str) -> tuple[int, bytes]:
         """Asks like Cloudflare's program does."""
-        objLink = http.client.HTTPConnection("127.0.0.1", opened.server.intDoorPort, timeout=20)
+        objLink = http.client.HTTPConnection("127.0.0.1", objOpened.server.intDoorPort, timeout=20)
         objLink.request("GET", strPath, headers={strOne.replace("_", "-"): strTwo for strOne, strTwo in dicMore.items()})
         objAnswer = objLink.getresponse()
         return objAnswer.status, objAnswer.read()
@@ -228,29 +228,60 @@ def test_visitors_through_the_address(shop, bench: Bench, tmp_path: Path) -> Non
     assert ask("/api/hello", Host=strName)[0] == 403, "nobody gets in without saying for whom"
     assert ask("/api/hello", **{**dicVisitor, "X_Forwarded_For": "127.0.0.1"})[0] == 403
     # The other way in is as closed as before.
-    assert opened.browser().ask("GET", "/api/hello", X_Forwarded_For="203.0.113.9")[0] == 403
-    objOwner = opened.browser("owner")
+    assert objOpened.browser().ask("GET", "/api/hello", X_Forwarded_For="203.0.113.9")[0] == 403
+    objOwner = objOpened.browser("owner")
     dicNow = objOwner.ask("GET", "/api/live?once=1")[1]
     assert "state" in dicNow
     bench.objEngine.settings.objSite.strDoor = ""
     bench.objEngine.objFeatures.sync()
-    until(lambda: opened.server.open and not opened.server.intDoorPort)
-    assert not opened.part.objDoor.address
+    until(lambda: objOpened.server.open and not objOpened.server.intDoorPort)
+    assert not objOpened.part.objDoor.address
+
+
+def test_the_updates_page_and_the_daily_look(shop, bench: Bench, window, tmp_path: Path) -> None:
+    """A newer version shows on the page, one click gets it, and once a day it comes by itself when that is on."""
+    from PySide6.QtWidgets import QApplication
+
+    objOpened = Open(bench, tmp_path)
+    bench.objEngine.settings.objSite.strDoor = QUICK
+    bench.objEngine.objFeatures.sync()
+
+    def spin(fncReady) -> None:
+        """Waits while the window goes on working."""
+        until(lambda: (QApplication.processEvents(), fncReady())[1], 30)
+
+    # Nothing was installed yet, like on a new computer with the old settings. The program comes by itself.
+    spin(lambda: objOpened.part.objDoor.address)
+    window.open("updates")
+    wgtRow = window.page.dicPrograms[CLOUDFLARED]
+    window.page.refresh()
+    assert not wgtRow.isHidden()
+    assert window.page.dicPrograms[CADDY].isHidden()
+    shop("2026.2.0")
+    objOpened.part.look_for_programs(blnInstall=False)
+    window.page.refresh()
+    assert "Version 2026.1.0. Version 2026.2.0 is out." in wgtRow.lblState.text()
+    wgtRow.btnAct.click()
+    spin(lambda: window.page._objTask is None and objOpened.part.objDoor.address)
+    assert "Version 2026.2.0" in wgtRow.lblState.text()
+    shop("2026.3.0")
+    objOpened.part.look_for_programs(blnInstall=True)
+    assert objOpened.part.objDoor.objKit.version(CLOUDFLARED) == "2026.3.0"
 
 
 @pytest.mark.skipif(not os.environ.get("GITHUB_ACTIONS"), reason="needs the real internet")
 def test_the_real_programs(bench: Bench, tmp_path: Path) -> None:
     """Gets both from their makers, and opens a real address that leads to this control panel."""
-    opened = Open(bench, tmp_path)
-    objKit = opened.part.objDoor.objKit
+    objOpened = Open(bench, tmp_path)
+    objKit = objOpened.part.objDoor.objKit
     for objProgram in makers.ALL:
         assert objKit.install(objProgram, task()) == objKit.version(objProgram)
     bench.objEngine.settings.objSite.strDoor = QUICK
     bench.objEngine.objFeatures.sync()
     dblEnd = time.monotonic() + 120
-    while time.monotonic() < dblEnd and not opened.part.objDoor.address:
+    while time.monotonic() < dblEnd and not objOpened.part.objDoor.address:
         time.sleep(0.5)
-    objDoor = opened.part.objDoor
+    objDoor = objOpened.part.objDoor
     assert objDoor.address, (objDoor.strProblem, list(objDoor._objHelper.objLast))
     strSaid = ""
     while time.monotonic() < dblEnd and "title" not in strSaid:

@@ -22,6 +22,7 @@ from .links import go
 from .managers import LinkedManagers
 from .sitelists import Accounts, Blocked, PluginList
 from .wall import WallLine
+from .webaddress import WebAddress
 from .widgets import EDGE, Group, Line, Pane, Panes, Tabs, button, label, row, set_role
 
 if TYPE_CHECKING:
@@ -37,7 +38,7 @@ REACHES = (
 )
 WARNINGS = {
     "open": "Turn it off only when another program adds encryption.",
-    "everywhere": "From outside, use Cloudflare Tunnel or forward port {port} in your router.",
+    "everywhere": "Your router has to forward port {port} to this computer.",
 }
 
 
@@ -92,7 +93,9 @@ class OwnSite(QWidget):
 
     def _address(self) -> str:
         """What to type in a browser."""
-        return self.objHost.address() if self.objHost is not None else ""
+        if self.objSite is None or self.objHost is None:
+            return ""
+        return self.objSite.objDoor.address or self.objHost.address()
 
     def refresh(self) -> None:
         """Shows how the site is doing now."""
@@ -113,6 +116,7 @@ class OwnSite(QWidget):
             set_role(self.lblState, "warn" if objSite is not None and objSite.strProblem else "soft")
         self._show_certificate()
         self._show_warnings()
+        self.pnlAddress.refresh()
         self.pnlAccounts.show_accounts()
         self.pnlManagers.show_managers()
         self.pnlBlocked.show_blocks()
@@ -164,7 +168,10 @@ class OwnSite(QWidget):
     def _reach(self, wgtPane: Pane) -> None:
         """Who can reach the site, and under which address."""
         self._strReach = self.objOptions.strReach
-        pnlReach = Form(self.objBridge, "Access")
+        self.pnlAddress = WebAddress(self.frmWindow, lambda: self.objSite, self.refresh)
+        wgtPane.layColumn.addWidget(self.pnlAddress)
+
+        pnlReach = Form(self.objBridge, "Direct access")
         pnlReach.choice("Open for", "", self.objOptions, "strReach", REACHES, self._opened)
         self.lblEverywhere = label("", "warn")
         pnlReach.add(self.lblEverywhere, blnJoined=True)
@@ -196,7 +203,7 @@ class OwnSite(QWidget):
 
         pnlBehind = Group("Reverse proxy")
         wgtProxies = Lines(self.objOptions.lstProxies, "127.0.0.1", self._list("lstProxies"), "Add address")
-        strText = "The address of Cloudflare Tunnel, Caddy or nginx, if you use one."
+        strText = "The address of nginx, Apache or the like, if you run one yourself."
         pnlBehind.add(Line("Passes visitors on", strText, wgtProxies, blnStacked=True))
         wgtPane.layColumn.addWidget(pnlBehind)
 
