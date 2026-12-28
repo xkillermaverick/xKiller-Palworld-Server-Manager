@@ -83,7 +83,7 @@ def shop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         pthTarget.write_bytes(dicFiles[strUrl])
         return pthTarget
 
-    monkeypatch.setattr(kit, "latest", lambda _objProgram: dicNow["now"])
+    monkeypatch.setattr(kit, "latest", lambda _objProgram, _strLine="": dicNow["now"])
     monkeypatch.setattr(kit, "download", fetch)
     monkeypatch.setattr(tunnel, "known", lambda strName: strName.endswith(".trycloudflare.com"))
     publish("2026.1.0")

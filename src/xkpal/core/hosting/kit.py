@@ -17,7 +17,7 @@ from ..files import read_json, remove_tree, write_json
 from ..layout import WINDOWS
 from ..programs import ProgramError, run_long
 from ..tasks import Task
-from .makers import ALL, Program, latest, order
+from .makers import ALL, Gone, Program, Release, latest, order
 
 _LARGEST = 1024**3
 _SLOW = 60.0  # Seconds a program has to say its version. A virus scanner reads it first.
@@ -35,8 +35,9 @@ class Kit:
         self.pthFolder = pthFolder
         self._pthList = pthFolder / "programs.json"
         self._lckWork = threading.Lock()
-        # The newest versions that are known, by program.
-        self.dicNewest: dict[str, str] = {}
+        # The newest versions that are known, by program, and the chosen ones that their makers took away.
+        self.dicNewest: dict[str, Release] = {}
+        self.dicGone: dict[str, str] = {}
 
     def _row(self, objProgram: Program) -> dict[str, str]:
         """What the list says about a program: its version, the one before, and the one that did not work."""
@@ -49,20 +50,30 @@ class Kit:
         varRaw = read_json(self._pthList)
         write_json(self._pthList, {**(varRaw if isinstance(varRaw, dict) else {}), objProgram.strId: dicRow})
 
-    def _file(self, objProgram: Program, strVersion: str) -> Path:
+    def _file(self, objProgram: Program, strFolder: str) -> Path:
         """Where the file to start of one version is."""
-        return self.pthFolder / objProgram.strId / strVersion / objProgram.strFile
+        if objProgram.blnInPlace:
+            return objProgram.in_system() or Path("/nowhere")
+        return self.pthFolder / objProgram.strId / strFolder / objProgram.strFile
+
+    def _folder(self, objProgram: Program) -> str:
+        """The folder of the version in use, or nothing."""
+        strFolder = self._row(objProgram).get("version", "")
+        return strFolder if strFolder and self._file(objProgram, strFolder).is_file() else ""
 
     def version(self, objProgram: Program) -> str:
         """The version in use, or nothing."""
-        strVersion = self._row(objProgram).get("version", "")
-        return strVersion if strVersion and self._file(objProgram, strVersion).is_file() else ""
+        return self._folder(objProgram).partition("-")[0]
+
+    def line(self, objProgram: Program) -> str:
+        """The line somebody chose to stay on. Empty means always the newest."""
+        return self._row(objProgram).get("line", "")
 
     def file(self, objProgram: Program) -> Path:
         """The file to start."""
-        if not (strVersion := self.version(objProgram)):
+        if not (strFolder := self._folder(objProgram)):
             raise KitError(f"{objProgram.strName} is not installed.")
-        return self._file(objProgram, strVersion)
+        return self._file(objProgram, strFolder)
 
     def data(self, objProgram: Program) -> Path:
         """Where a program keeps what is its own. It stays when the version changes, and only this user can read it."""
@@ -78,18 +89,27 @@ class Kit:
         """Asks the makers for the newest version of everything that is installed."""
         for objProgram in ALL:
             if self.version(objProgram):
-                self.dicNewest[objProgram.strId] = latest(objProgram).strVersion
+                try:
+                    self.dicNewest[objProgram.strId] = latest(objProgram, self.line(objProgram))
+                    self.dicGone.pop(objProgram.strId, None)
+                except Gone as excError:
+                    self.dicGone[objProgram.strId] = str(excError)
 
     def newer(self, objProgram: Program) -> str:
         """A newer version than the one in use, unless it already failed here."""
-        strNewest, strHave = self.dicNewest.get(objProgram.strId, ""), self.version(objProgram)
-        blnNew = bool(strHave) and order(strNewest) > order(strHave)
-        return strNewest if blnNew and strNewest != self._row(objProgram).get("failed") else ""
+        objNewest, strHave = self.dicNewest.get(objProgram.strId), self._folder(objProgram)
+        if objNewest is None or not strHave or objNewest.folder in (strHave, self._row(objProgram).get("failed")):
+            return ""
+        # The same number with another build counts too: a store closes holes that way.
+        return objNewest.strVersion if order(objNewest.strVersion) >= order(self.version(objProgram)) else ""
 
     # Installing
 
-    def install(self, objProgram: Program, objTask: Task) -> str:
-        """Gets the newest version, tries it, and uses it from now on. Returns its number."""
+    def install(self, objProgram: Program, objTask: Task, strLine: str | None = None) -> str:
+        """Gets the newest version, tries it, and uses it from now on. Returns its number.
+
+        ``strLine`` stays on one line, such as 1.30. Without it, what was chosen before still counts.
+        """
         with self._lckWork:
             objTask.update(f"Looking for {objProgram.strName}")
             blnSystem = objProgram.objPackage is not None and not WINDOWS
@@ -98,12 +118,14 @@ class Kit:
                     objProgram.objPackage.install(objTask)
                 except ProgramError as excError:
                     raise KitError(str(excError)) from excError
-            objRelease = latest(objProgram)
-            self.dicNewest[objProgram.strId] = objRelease.strVersion
-            strHave = self.version(objProgram)
-            if strHave == objRelease.strVersion:
-                return strHave
-            pthTarget = self._file(objProgram, objRelease.strVersion).parent
+            strLine = self.line(objProgram) if strLine is None else strLine
+            objRelease = latest(objProgram, strLine)
+            self.dicNewest[objProgram.strId] = objRelease
+            strHave = self._folder(objProgram)
+            if strHave == objRelease.folder:
+                self._keep(objProgram, {**self._row(objProgram), "line": strLine})
+                return objRelease.strVersion
+            pthTarget = self.pthFolder / objProgram.strId / objRelease.folder
             pthPacked = self.pthFolder / objProgram.strId / f"{objRelease.strVersion}.part"
             try:
                 if not blnSystem:
@@ -119,28 +141,31 @@ class Kit:
                     )
                 objTask.update(f"Trying {objProgram.strName}")
                 remove_tree(pthTarget)
-                if blnSystem:
+                if objProgram.blnInPlace:
+                    pthTarget.mkdir(parents=True)
+                elif blnSystem:
                     # A copy, so that the right to use the ports 80 and 443 is only for this one.
                     pthTarget.mkdir(parents=True)
                     shutil.copy(objProgram.in_system(), pthTarget / objProgram.strFile)
                 else:
                     _lay_out(pthPacked, objRelease.strUrl, pthTarget, objProgram)
-                self._try(objProgram, objRelease.strVersion, objTask)
+                self._try(objProgram, objRelease, objTask)
             except BaseException:
                 with contextlib.suppress(OSError):
                     remove_tree(pthTarget)
                 raise
             finally:
                 pthPacked.unlink(missing_ok=True)
-            self._keep(objProgram, {"version": objRelease.strVersion, "before": strHave})
+            self._keep(objProgram, {"version": objRelease.folder, "before": strHave, "line": strLine})
             self._tidy(objProgram)
             return objRelease.strVersion
 
-    def _try(self, objProgram: Program, strVersion: str, objTask: Task) -> None:
+    def _try(self, objProgram: Program, objRelease: Release, objTask: Task) -> None:
         """Lets the new version say its number. That proves that it starts here."""
+        strVersion = objRelease.strVersion
         try:
             _intCode, strSaid = run_long(
-                [str(self._file(objProgram, strVersion)), *objProgram.tupAsk], objTask, dblLimit=_SLOW
+                [str(self._file(objProgram, objRelease.folder)), *objProgram.tupAsk], objTask, dblLimit=_SLOW
             )
         except ProgramError as excError:
             raise KitError(f"{objProgram.strName} {strVersion} does not start here. {excError}") from excError
@@ -152,17 +177,21 @@ class Kit:
         with self._lckWork:
             dicRow = self._row(objProgram)
             strBefore = dicRow.get("before", "")
-            if not strBefore or not self._file(objProgram, strBefore).is_file():
+            if objProgram.blnInPlace or not strBefore or not self._file(objProgram, strBefore).is_file():
                 return ""
-            self._keep(objProgram, {"version": strBefore, "failed": dicRow.get("version", "")})
-            return strBefore
+            strFailed, strLine = dicRow.get("version", ""), dicRow.get("line", "")
+            # Somebody who went to another line and has to go back is on the old one again.
+            if strLine and not f"{strBefore.partition('-')[0]}.".startswith(f"{strLine}."):
+                strLine = ""
+            self._keep(objProgram, {"version": strBefore, "failed": strFailed, "line": strLine})
+            return strBefore.partition("-")[0]
 
     def settle(self, objProgram: Program) -> None:
         """The version in use has proved itself, so the one before is not needed any more."""
         with self._lckWork:
             dicRow = self._row(objProgram)
             if dicRow.get("before"):
-                self._keep(objProgram, {"version": dicRow["version"]})
+                self._keep(objProgram, {"version": dicRow["version"], "line": dicRow.get("line", "")})
                 self._tidy(objProgram)
 
     def remove(self, objProgram: Program) -> None:
