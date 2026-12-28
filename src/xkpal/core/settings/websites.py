@@ -32,6 +32,8 @@ class WebsiteSettings:
     blnPhpInUploads: bool = False
     # The name of its database, and of the user who may use it. Empty means it has none.
     strDatabase: str = ""
+    # Days between two backups. 0 means never.
+    intCopyDays: int = 1
 
 
 @dataclass(slots=True)

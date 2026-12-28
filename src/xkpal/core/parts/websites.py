@@ -5,12 +5,13 @@ from __future__ import annotations
 import contextlib
 import logging
 import threading
+import time
 from pathlib import Path
 
-from .. import firewall, runtimes
+from .. import firewall, programs, runtimes
 from ..download import DownloadError
 from ..engine import Engine
-from ..events import Kind
+from ..events import Kind, Level
 from ..features import BaseRuntime
 from ..files import remove_tree
 from ..hosting import backends, front, getting, tunnel
@@ -20,11 +21,15 @@ from ..hosting.makers import Program
 from ..layout import LINUX, WINDOWS
 from ..settings import WebsiteSettings, WebsitesSettings
 from ..tasks import Task
-from ..websites import database, house, ports
+from ..text import when
+from ..websites import copies, database, house, kinds, ports
 
 logApp = logging.getLogger(__name__)
 
 _WAYS = (DIRECT, TUNNEL)
+# Seconds before the first look for due backups, and between two of them.
+_FIRST_LOOK, _NEXT_LOOK = 300, 600
+_DAY = 86400
 
 
 def _secret(strId: str) -> str:
@@ -45,6 +50,10 @@ class Websites(BaseRuntime):
         self._lckWork = threading.Lock()
         self._blnOn = False
         self._dicTold: dict[str, str] = {}
+        self._lckCopies = threading.Lock()
+        self._dblLook = time.monotonic() + _FIRST_LOOK
+        # When the backup of a website failed, so that it is tried again tomorrow and not every few minutes.
+        self._dicMissed: dict[str, float] = {}
 
     @property
     def options(self) -> WebsitesSettings:
@@ -56,6 +65,9 @@ class Websites(BaseRuntime):
     def start(self) -> None:
         """Starts them beside everything else, because a database can take a while."""
         self._blnOn = True
+        for objSite in self.options.lstSites:
+            with contextlib.suppress(OSError):
+                copies.recover(kinds.root(Path(objSite.strFolder)))
         self.objEngine.background(self._bring, "websites")
 
     def reload(self) -> None:
@@ -70,6 +82,9 @@ class Websites(BaseRuntime):
             self.objEngine.background(self._bring, "websites")
         elif self.objHouse.proved():
             self.objEngine.background(self.objHouse.settle, "websites-settle")
+        if time.monotonic() >= self._dblLook:
+            self._dblLook = time.monotonic() + _NEXT_LOOK
+            self.objEngine.background(self._copy_due, "websites-backups", blnHeavy=True)
 
     def stop(self) -> None:
         """Ends them all."""
@@ -304,6 +319,65 @@ class Websites(BaseRuntime):
         self.objEngine.save_settings()
         with contextlib.suppress(OSError):
             remove_tree(self.objHouse.own(objSite.strId))
+
+    # Backups
+
+    def kept(self, objSite: WebsiteSettings) -> Path:
+        """The folder with the backups of a website, inside of the one for all backups."""
+        return self.objEngine.backup_folder / "websites" / objSite.strId
+
+    def copy_now(self, objSite: WebsiteSettings, objTask: Task, strWhy: str = copies.BY_HAND) -> copies.Copy | None:
+        """Makes a backup. The ones that the app makes by itself are left out while nothing has changed."""
+        with self._lckCopies:
+            objCopy = copies.make(
+                objSite, self.objHouse.objDatabase, self.kept(objSite), objTask, strWhy, blnEvenSame=bool(strWhy)
+            )
+            copies.thin(self.kept(objSite))
+        strOther = self.objEngine.settings.objBackup.strCopyTo.strip()
+        if objCopy is not None and strOther:
+            try:
+                copies.carry(objCopy.pthFile, Path(strOther) / "websites" / objSite.strId)
+                copies.thin(Path(strOther) / "websites" / objSite.strId)
+            except OSError as excError:
+                self.objEngine.announce_event(Kind.BACKUP_FAILED, "Second copy failed", str(excError), Level.WARNING)
+        return objCopy
+
+    def put_back(self, objSite: WebsiteSettings, objCopy: copies.Copy, objTask: Task) -> None:
+        """Makes a website as it was, after a backup of how it is now. Visitors get no answer meanwhile."""
+        self.copy_now(objSite, objTask, copies.BEFORE)
+        with self._lckWork, self._lckCopies:
+            self.objHouse.setHeld.add(objSite.strId)
+            try:
+                self._bring_held()
+                objDatabase = self.objHouse.objDatabase
+                strPassword = self.password(objSite) if objSite.strDatabase else ""
+                copies.put_back(objSite, strPassword, objDatabase, objCopy, self.kept(objSite), objTask)
+            finally:
+                self.objHouse.setHeld.discard(objSite.strId)
+                self._bring_held()
+        self.objEngine.announce_event(Kind.RESTORED, f"{objSite.strName} was restored", when(objCopy.dblMadeAt), Level.GOOD)
+
+    def _bring_held(self) -> None:
+        """Closes or opens the website that is being restored. The caller holds the lock."""
+        if self._blnOn:
+            self.objHouse.bring(self.options)
+
+    def _copy_due(self) -> None:
+        """Makes the backups that are due, one after the other."""
+        for objSite in list(self.options.lstSites):
+            if not self._blnOn or not objSite.blnOn or not objSite.intCopyDays:
+                continue
+            lstHave = [objCopy for objCopy in copies.all_in(self.kept(objSite)) if objCopy.strWhy != copies.BEFORE]
+            dblLast = max(self._dicMissed.get(objSite.strId, 0.0), lstHave[0].dblMadeAt if lstHave else 0.0)
+            if time.time() < dblLast + objSite.intCopyDays * _DAY:
+                continue
+            # Also when nothing changed: the next look is tomorrow, because reading everything takes a while too.
+            self._dicMissed[objSite.strId] = time.time() - (objSite.intCopyDays - 1) * _DAY
+            try:
+                self.copy_now(objSite, Task("Backing up"), "")
+            except (KitError, programs.ProgramError) as excError:
+                strTitle = f"The website {objSite.strName} was not backed up"
+                self.objEngine.announce_event(Kind.BACKUP_FAILED, strTitle, str(excError), Level.ERROR)
 
     # Programs
 

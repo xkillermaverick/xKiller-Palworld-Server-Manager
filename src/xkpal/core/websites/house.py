@@ -68,6 +68,8 @@ class House:
         # Why a website does not work, or nothing when it does. One that is not in here is not started yet.
         self.dicStates: dict[str, str] = {}
         self.strProblem = ""
+        # Websites that stay closed for a moment, because their files are being changed. Their database goes on.
+        self.setHeld: set[str] = set()
         self.objDatabase = Database(objKit, pthData / "database")
         self._objServer = Helper("websites", self._heard)
         self._objProgram = CADDY
@@ -113,6 +115,7 @@ class House:
             self._tupVersions = self._versions()
             lstOn = [objSite for objSite in objSettings.lstSites if objSite.blnOn]
             strDatabase = self._bring_database(objSettings, lstOn)
+            lstOn = [objSite for objSite in lstOn if objSite.strId not in self.setHeld]
             for strId in set(self._dicPhps) - {objSite.strId for objSite in lstOn if objSite.strPhp}:
                 self._dicPhps.pop(strId).objHelper.stop()
             for objSite in lstOn:

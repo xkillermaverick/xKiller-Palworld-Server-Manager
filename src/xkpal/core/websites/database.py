@@ -99,6 +99,10 @@ class Database:
     def _orders(self) -> str:
         """What it does before anybody can reach it. Only names and passwords made by the app are in there."""
         lstOrders = [
+            # On Windows it comes with a database for everybody, and lets everybody into each one called "test_…".
+            "DROP DATABASE IF EXISTS test;",
+            "DELETE FROM mysql.db WHERE User IN ('', 'PUBLIC') AND Db LIKE 'test%';",
+            "FLUSH PRIVILEGES;",
             "ALTER USER IF EXISTS 'root'@'localhost' ACCOUNT LOCK;" if WINDOWS else "",
             f"CREATE USER IF NOT EXISTS '{_KEEPER}'@'127.0.0.1' IDENTIFIED BY '{self._strKeeper}';",
             f"ALTER USER '{_KEEPER}'@'127.0.0.1' IDENTIFIED BY '{self._strKeeper}';",
@@ -214,11 +218,44 @@ class Database:
         """Writes one database into a file, as it is at this moment. Websites keep working meanwhile."""
         with self._as_keeper() as lstWho:
             lstWords = [str(self._tool("mariadb-dump", "mysqldump")), *lstWho, "--single-transaction", "--routines"]
-            lstWords += ["--triggers", "--hex-blob", f"--result-file={pthTarget}", strName]
+            # Without the time in it, two copies of the same database are the same.
+            lstWords += ["--triggers", "--hex-blob", "--skip-dump-date", f"--result-file={pthTarget}", strName]
             intCode, strSaid = run_long(lstWords, objTask, dblLimit=3600)
         if intCode or not pthTarget.is_file():
             pthTarget.unlink(missing_ok=True)
             raise KitError(f"The database {strName} could not be saved. {strSaid.strip()[-200:]}".strip())
+
+    def load(self, strName: str, strPassword: str, pthSource: Path, objTask: Task) -> None:
+        """Fills a database from such a file. Everything in it goes first, and comes back when the file does not work."""
+        pthNow = self.pthOwn / "before-load.sql"
+        self.export(strName, pthNow, objTask)
+        try:
+            self._fill(strName, strPassword, pthSource, objTask)
+        except BaseException:
+            self._fill(strName, strPassword, pthNow, Task("Database"))
+            raise
+        finally:
+            pthNow.unlink(missing_ok=True)
+
+    def _fill(self, strName: str, strPassword: str, pthSource: Path, objTask: Task) -> None:
+        """Does it as the user of the website, so that nothing in the file can reach another database."""
+        self.tell(f"DROP DATABASE IF EXISTS `{strName}`; CREATE DATABASE `{strName}` CHARACTER SET utf8mb4")
+        pthWho, pthFile = self.pthOwn / "website.cnf", self.pthOwn / "load.sql"
+        # What its tables do by themselves belongs to the user as the website signs in: through a file, or the port.
+        strWay = f"socket={self.pthSocket}" if self.pthSocket else f"host=127.0.0.1\nport={self.intPort}\nprotocol=tcp"
+        strWho = f"[client]\nuser={strName}\npassword={strPassword}\n{strWay}\ndefault-character-set=utf8mb4\n"
+        write_atomic(pthWho, strWho.encode(), blnPrivate=True)
+        try:
+            shutil.copyfile(pthSource, pthFile)
+            lstWords = [str(self._tool("mariadb", "mysql")), f"--defaults-file={pthWho}", "--batch"]
+            # Without this it goes on after an error, and half of a database would look like a whole one.
+            lstWords += ["--abort-source-on-error", strName]
+            intCode, strSaid = run_long([*lstWords, "-e", f"source {pthFile.as_posix()}"], objTask, dblLimit=3600)
+        finally:
+            pthWho.unlink(missing_ok=True)
+            pthFile.unlink(missing_ok=True)
+        if intCode:
+            raise KitError(f"The database {strName} could not be restored. {strSaid.strip()[-200:]}".strip())
 
     def tell(self, strOrder: str) -> str:
         """Gives it one order as its keeper, and returns what it says."""

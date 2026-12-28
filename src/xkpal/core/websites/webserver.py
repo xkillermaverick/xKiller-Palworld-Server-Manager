@@ -396,7 +396,8 @@ def _place_for_apache(objPlace: Place) -> str:
         strWhere = (
             f"proxy:unix:{objPlace.pthSocket}|fcgi://{objSite.strId}/"
             if objPlace.pthSocket
-            else f"proxy:fcgi://127.0.0.1:{objPlace.intPhpPort}"
+            # The name of the script comes right after it. On Windows that starts with a letter and not with a slash.
+            else f"proxy:fcgi://127.0.0.1:{objPlace.intPhpPort}/"
         )
         # The PHP for Windows wants the plain name of the script, without the way it came.
         strPlain = (

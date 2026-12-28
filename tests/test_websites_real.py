@@ -12,7 +12,7 @@ import pytest
 
 from conftest import free_port
 from xkpal.core.hosting import backends
-from xkpal.core.hosting.kit import Kit
+from xkpal.core.hosting.kit import Kit, KitError
 from xkpal.core.hosting.makers import APACHE, CADDY, NGINX, Program
 from xkpal.core.layout import WINDOWS
 from xkpal.core.settings import WebsiteSettings, WebsitesSettings
@@ -99,7 +99,7 @@ def test_files(objServer: Program, programs: Kit, house: House, tmp_path: Path) 
     (tmp_path / "my site" / "code.php").write_text("<?php $strPassword = 1;")
     objApp = website(tmp_path / "app", "app", blnFirstPage=True)
     house.bring(WebsitesSettings(strWebServer=objServer.strId, lstSites=[objSite, objApp]))
-    assert house.dicStates == {"plain": "", "app": ""}, (house.strProblem, list(house._objServer.objLast))
+    assert house.dicStates == {"plain": "", "app": ""}, (house.strProblem, house._last_words())
     intPort = objSite.intPort
     intCode, strText, dicHeaders = ask(intPort, "/")
     assert (intCode, strText) == (200, "<h1>start</h1>")
@@ -144,7 +144,7 @@ def test_php(objServer: Program, programs: Kit, house: House, tmp_path: Path, mo
         (pthFolder / "broken.php").write_text("<?php throw new Exception('strange thing');")
         (pthFolder / "phpinfo.phtml").write_text(strShows)
     house.bring(WebsitesSettings(strWebServer=objServer.strId, lstSites=[objSite, objPress]))
-    assert house.dicStates == {"shop": "", "press": ""}, (house.strProblem, list(house._objServer.objLast))
+    assert house.dicStates == {"shop": "", "press": ""}, (house.strProblem, house._last_words())
     intPort = objSite.intPort
     dicSaid = json.loads(ask(intPort, "/")[1])
     assert dicSaid["script"] == "/index.php"
@@ -202,7 +202,7 @@ def test_htaccess(programs: Kit, house: House, tmp_path: Path) -> None:
     )
     (tmp_path / "rules" / "closed.txt").write_text("closed")
     house.bring(WebsitesSettings(strWebServer="apache", lstSites=[objSite]))
-    assert house.dicStates == {"rules": ""}, (house.strProblem, list(house._objServer.objLast))
+    assert house.dicStates == {"rules": ""}, (house.strProblem, house._last_words())
     assert ask(objSite.intPort, "/old")[1] == "a{}"
     assert ask(objSite.intPort, "/closed.txt")[0] == 403
 
@@ -246,6 +246,18 @@ def test_database(programs: Kit, house: House, tmp_path: Path) -> None:
     house.stop()
     house.bring(objAll)
     assert ask(lstSites[0].intPort, "/localhost.php")[1] == "3 2 kept"
+    # Back to how it was after two words, as the website's own user. A file that is broken changes nothing.
+    house.objDatabase.load("first_one", "aPasswordForTests123", tmp_path / "saved.sql", Task("Restoring"))
+    assert ask(lstSites[0].intPort, "/localhost.php")[1] == "3 2 kept"
+    (tmp_path / "bad.sql").write_text("DROP TABLE words;\nCREATE TABLE half (a INT);\nNONSENSE;\n", "utf-8")
+    with pytest.raises(KitError, match="could not be restored"):
+        house.objDatabase.load("first_one", "aPasswordForTests123", tmp_path / "bad.sql", Task("Restoring"))
+    assert ask(lstSites[0].intPort, "/localhost.php")[1] == "4 2 kept"
+    (tmp_path / "bad.sql").write_text("DROP DATABASE other;\n", "utf-8")
+    with pytest.raises(KitError, match="could not be restored"):
+        house.objDatabase.load("first_one", "aPasswordForTests123", tmp_path / "bad.sql", Task("Restoring"))
+    assert ask(lstSites[1].intPort, "/localhost.php")[1] == "2 2 kept"
+    assert not list((tmp_path / "own data" / "database").glob("*.sql")), "no copy of it stays behind"
     house.objDatabase.forget("other")
     assert ask(lstSites[1].intPort, "/localhost.php")[1].startswith("no: ")
-    assert ask(lstSites[0].intPort, "/localhost.php")[1] == "4 2 kept"
+    assert ask(lstSites[0].intPort, "/localhost.php")[1] == "5 2 kept"

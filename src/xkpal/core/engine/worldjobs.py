@@ -14,6 +14,7 @@ from ..catalog import SECRET_KEYS
 from ..events import Kind, Level
 from ..process import LaunchError
 from ..tasks import Task
+from ..websites import copies
 from .states import Busy, State
 from .steps import Steps
 
@@ -86,6 +87,8 @@ class WorldJobs(Steps):
                 objTask.update(f"Moving backup {intIndex + 1} of {len(lstAll)}", intIndex * 100 / len(lstAll))
                 backup.copy_elsewhere(objOne, pthTo)
                 backup.remove(objOne.pthLocation)
+            if pthFrom.resolve() != pthTo.resolve():
+                copies.move(pthFrom / "websites", pthTo / "websites")
             self.announce_event(Kind.NOTE, "Backups moved", f"{text.count(len(lstAll), 'backup')} → {pthTo}", Level.GOOD)
 
         return self._begin("Moving the backups", None, work, blnAlways=True)

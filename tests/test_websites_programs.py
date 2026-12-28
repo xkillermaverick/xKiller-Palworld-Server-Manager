@@ -44,7 +44,9 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         strOpen = f"import socket,time;s=socket.create_server(('127.0.0.1',{intPhp}));time.sleep(60)"
         strCode = strOpen if objKit.version(PHP) == "8.4.1" else "print('a part is missing')"
         return SimpleNamespace(
-            lstCommand=[sys.executable, "-c", strCode], dicMore={}, objPlace=webserver.Place(objSite, intPhpPort=intPhp)
+            lstCommand=[sys.executable, "-c", strCode],
+            dicMore=php.surroundings(tmp_path),
+            objPlace=webserver.Place(objSite, intPhpPort=intPhp),
         )
 
     monkeypatch.setattr(php, "prepare", prepare)
