@@ -7,6 +7,7 @@ import re
 import secrets
 from pathlib import Path
 
+from ..download import DownloadError, fetch_json
 from ..files import read_json, write_atomic
 from ..layout import WINDOWS
 from ..programs import run_long
@@ -25,6 +26,22 @@ _TUNNEL = "tunnel.json"
 def surroundings(pthData: Path) -> dict[str, str]:
     """Makes it keep its files in our folder. Otherwise it would read the settings of another tunnel of the user."""
     return {"HOME": str(pthData), "USERPROFILE": str(pthData)}
+
+
+def known(strName: str) -> bool | None:
+    """Says if a new name can be found already. None means that nobody could be asked.
+
+    It asks Cloudflare and not the system, because that would remember for a while that the name was not there.
+    """
+    try:
+        varRaw = fetch_json(
+            f"https://cloudflare-dns.com/dns-query?name={strName}&type=A",
+            dicHeaders={"Accept": "application/dns-json"},
+            dblTimeout=10,
+        )
+    except DownloadError:
+        return None
+    return bool(varRaw.get("Answer")) if isinstance(varRaw, dict) else None
 
 
 def connected(objKit: Kit) -> bool:

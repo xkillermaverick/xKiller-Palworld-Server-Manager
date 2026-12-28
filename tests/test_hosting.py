@@ -85,6 +85,7 @@ def shop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
     monkeypatch.setattr(kit, "latest", lambda _objProgram: dicNow["now"])
     monkeypatch.setattr(kit, "download", fetch)
+    monkeypatch.setattr(tunnel, "known", lambda strName: strName.endswith(".trycloudflare.com"))
     publish("2026.1.0")
     return publish
 
@@ -178,18 +179,18 @@ def test_a_version_that_does_not_work_goes_back(shop, tmp_path: Path, monkeypatc
     objKit = Kit(tmp_path / "web")
     objKit.install(CLOUDFLARED, task())
     objDoor = Door(objKit, lambda: None)
+
+    def works() -> bool:
+        """Looks after it like the app does."""
+        objDoor.tick()
+        return bool(objDoor.address)
+
     try:
         objDoor.start(QUICK, "", 1234)
-        until(lambda: objDoor.address)
+        until(works)
         assert objDoor.address == "https://four-nice-words-here.trycloudflare.com"
         shop("2026.2.0", blnBroken=True)
         assert objDoor.update(task()) == "2026.2.0"
-
-        def works() -> bool:
-            """Looks after it like the app does."""
-            objDoor.tick()
-            return bool(objDoor.address)
-
         until(works)
         assert objKit.version(CLOUDFLARED) == "2026.1.0"
     finally:

@@ -21,6 +21,7 @@ QUICK, TUNNEL, DIRECT = "quick", "tunnel", "direct"
 WAYS = ("", DIRECT, QUICK, TUNNEL)
 # How long to wait before the next try, longer each time. Cloudflare refuses who asks for too many addresses.
 _PAUSES = (5.0, 20.0, 60.0, 300.0)
+_KNOWN = 45.0  # Seconds until a new name is told, even when it cannot be found yet.
 _PATIENCE = 60.0  # Seconds until something has to work.
 _PROVED = 600.0  # Seconds a new version has to work before the old one goes.
 
@@ -46,7 +47,7 @@ class Door:
         self.blnOpen = False
         self._intPort = 0
         self._intFailed = 0
-        self._dblStarted = self._dblAgain = self._dblOpened = 0.0
+        self._dblStarted = self._dblAgain = self._dblOpened = self._dblReady = 0.0
         self._objHelper = Helper("door", self._heard)
         self._objRenewal = Renewal(self._new_certificate, self._say)
         self._lckWork = threading.RLock()
@@ -70,7 +71,7 @@ class Door:
 
     def _begin(self) -> None:
         """Starts the program behind it."""
-        self.blnOpen, self._dblStarted, self._dblAgain = False, time.monotonic(), 0.0
+        self.blnOpen, self._dblStarted, self._dblAgain, self._dblReady = False, time.monotonic(), 0.0, 0.0
         try:
             if self.strWay == DIRECT:
                 lstWords, dicMore = front.command(self.objKit, self.objProgram, self.strName, self._intPort), None
@@ -105,7 +106,12 @@ class Door:
             return
         if self.strWay == QUICK and (objFound := tunnel.QUICK.search(strLine)):
             self.strName = objFound[1]
-        if tunnel.READY in strLine:
+        if tunnel.READY not in strLine:
+            return
+        if self.strWay == QUICK and not self.blnOpen:
+            # The name is so new that it cannot be found everywhere yet. The tick finds out when it can.
+            self._dblReady = self._dblReady or time.monotonic()
+        else:
             self._opened()
 
     def _opened(self) -> None:
@@ -155,11 +161,24 @@ class Door:
             if self.strWay == DIRECT and not self._blnProving and (not self.blnOpen or dblNow - self._dblOpened > 60):
                 self._blnProving = True
                 threading.Thread(target=self._prove, args=(self.strName,), name="door-proof", daemon=True).start()
+            if self._dblReady and not self.blnOpen and self.strName and not self._blnProving:
+                self._blnProving = True
+                threading.Thread(target=self._find, args=(self.strName,), name="door-name", daemon=True).start()
             if self.blnOpen:
                 if dblNow - self._dblStarted > _PROVED:
                     self.objKit.settle(self.objProgram)
-            elif self.strWay != DIRECT and dblNow - self._dblStarted > _PATIENCE:
+            elif self.strWay != DIRECT and not self._dblReady and dblNow - self._dblStarted > _PATIENCE:
                 self._fail("Cloudflare cannot be reached. A firewall may block port 7844.")
+
+    def _find(self, strName: str) -> None:
+        """Opens a new address as soon as its name can be found."""
+        try:
+            blnKnown = tunnel.known(strName)
+        finally:
+            self._blnProving = False
+        dblWaited = time.monotonic() - self._dblReady
+        if strName == self.strName and self._dblReady and (blnKnown or dblWaited > (_KNOWN if blnKnown is False else 10)):
+            self._opened()
 
     def _prove(self, strName: str) -> None:
         """Asks the website for its certificate, like a browser would."""
