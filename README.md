@@ -141,12 +141,11 @@ A sign-in for good is only asked about when the app checks for updates. One with
 
 ## Privacy
 
-- Passwords and keys are encrypted or kept in the system's own password store, never in the settings file.
-- The app sends nothing anywhere unless you turn on a part that needs it. There is one exception, the next point.
-- From version 3.2.0 on, an app without a commercial license asks xkillerclan.com at each start and once a day if activation is on. That question says nothing about you. Only when it is on, the app sends a random ID of this install, a scrambled mark of the computer, and its version. As with every website, your IP address is seen too.
-- While activation is on, that website hears more only when you report a false alarm, or when a business goes on without a license after the second reminder. [What it hears then](COMMERCIAL-USE.md#how-the-app-notices).
-- Offline mode sends nothing at all.
-- The website is never sent your admin password, players' addresses, folder names or settings file.
+- Worlds, backups, passwords, chat and who your players are stay on your computer. Passwords and keys are encrypted or kept in the system's own password store.
+- xkillerclan.com only hears a question for switches and messages, which says nothing about you. It hears more only when activation is on there, or when you connect the app with an account.
+- Offline mode keeps the app away from it completely.
+
+[The privacy page](src/xkpal/assets/privacy.md) says it in full.
 
 ## Problems
 
@@ -168,6 +167,6 @@ Thank you to everyone whose projects showed what server owners need: thijsvanloe
 
 Free for everyone who runs a server for fun: friends, clans, public communities of any size, schools and charities. Donations and memberships that help pay for the server are fine. A business needs a commercial license: for renting out servers, running one for a company, or earning more than the server costs. That license is a product key. It unlocks Customers and the shop, the only two parts that are locked. [What counts as a business](COMMERCIAL-USE.md) says it in full.
 
-The legal text is the [PolyForm Noncommercial License 1.0.0](LICENSE). Copies of version 2 published here before that license was added, on December 27, 2026, were under the MIT License and stay under it.
+The legal text is the [PolyForm Noncommercial License 1.0.0](LICENSE), and the app also asks you to accept its [user agreement](src/xkpal/assets/agreement.md). Copies of version 2 published here before that license was added, on December 27, 2026, were under the MIT License and stay under it.
 
 Not affiliated with or endorsed by Pocketpair. Palworld is their trademark.

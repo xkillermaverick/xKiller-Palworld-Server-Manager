@@ -62,7 +62,7 @@ The website's own two files are the agreement: `SIGNIN_PAIRCODES_KEYS.md` for si
 
 - A license for good is asked about only together with a check for updates. An account that is not activated yet, and a license with a limit, are asked about once a day.
 - Offline mode closes the website for every part of the app. Updates then come from GitHub.
-- **The switches on xkillerclan.com decide what is free, for everybody at once.** Off means that part needs a license or an activated account. They cover the optional parts, most pages, and Customers. The table is in [website-activation.md](website-activation.md#what-is-free), and `src/xkpal/assets/free.json` holds what counts until the website answers. Starting and stopping the server, its settings file, updates of the app and getting your own files back can never be switched off.
+- **The switches on xkillerclan.com decide what is free, for everybody at once.** Off means that part needs a license or an activated account. They cover the optional parts, most pages, and Customers. The table is in [website-activation.md](website-activation.md#what-is-free), and `src/xkpal/assets/free.json` holds what counts until the website answers. The same settings file can pause a part, say why, and carry messages and greetings with a picture. Starting and stopping the server, its settings file, updates of the app and getting your own files back can never be switched off.
 - **New and needed for 3.2.0: every answer is signed.** The app ignores an answer without a valid signature, so nobody can put a false website in between. [How the website signs](website-activation.md#every-answer-is-signed).
 - An update from the website needs `sign` as well as `sha256`. The build makes it. Without it the app takes the update from GitHub.
 - **New and needed for 3.2.0: activation**, at `api/apps/palworld-manager/use`. It is off until the website says `"activation": true` in the settings answer. While it is off, the app sends no ID, nobody is reported or blocked, and every "Not a business" counts. [How it works](website-activation.md).
@@ -70,6 +70,8 @@ The website's own two files are the agreement: `SIGNIN_PAIRCODES_KEYS.md` for si
 - The website has to offer version 2.0.0 or later, or the app sees nothing new.
 - Each extra server runs as its own window and signs in by itself.
 - Drop orders that are more than a few minutes old, so a computer that was off does not carry them out later.
+
+- **New and needed for 3.2.0: two promises of the privacy page.** Installs that were silent for 12 months are deleted, and IP addresses after 30 days. [What to do](website-activation.md#privacy).
 
 ### Activation, false alarms and blocking
 

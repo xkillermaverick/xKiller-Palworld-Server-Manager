@@ -1,6 +1,7 @@
 Version 3.2.0
 
 Changed
+- There is a user agreement and a page about privacy. The app asks once if you accept the agreement, and again only when its meaning changes. Without it, the app stays closed and offers to uninstall itself. Your server, worlds, settings and backups stay, and a server that is running goes on. The Windows installer asks too. Both texts are under Settings, About.
 - Customers and the shop need a commercial license, which is a product key. Everything else stays free. Whoever uses them already has 30 days to enter one, and no server stops.
 - A product key works without the internet. Enter it under Settings, About. It is a subscription or perpetual, and counts for every server on the computer.
 - The app reminds a business that it needs a license: after 30 days, then 20, then 10, then every day. If you are not one, choose "Not a business" and the reminders stop.

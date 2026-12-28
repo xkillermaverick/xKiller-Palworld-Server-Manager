@@ -37,7 +37,7 @@ _AFTER_RESTART = ("rpm-ostree", "transactional-update")
 _SAME_NAMES = {"rpm-ostree": "dnf", "transactional-update": "zypper"}
 
 
-def _linux_store() -> str:
+def store() -> str:
     """The program that installs packages on this Linux, or nothing."""
     # Steam's own system throws away what is added to it with every update.
     if shutil.which("steamos-readonly"):
@@ -52,7 +52,7 @@ def _linux_store() -> str:
 
 def has_multilib() -> bool:
     """Arch keeps its 32-bit packages in a source that is off in a fresh install. No other system has this question."""
-    if _linux_store() != "pacman":
+    if store() != "pacman":
         return True
     try:
         strSources = _PACMAN.read_text(encoding="utf-8", errors="replace")
@@ -96,7 +96,7 @@ class Package:
             if not strBrew or not self.strMac or (INTEL and not self.strMac.startswith("--cask")):
                 return ()
             return (strBrew, "install", *self.strMac.split())
-        strStore = _linux_store()
+        strStore = store()
         tupNames = self.dicLinux.get(_SAME_NAMES.get(strStore, strStore), (self.strLinux,) if self.strLinux else ())
         return (*_LINUX_STORES[strStore], *tupNames) if strStore and tupNames else ()
 
@@ -122,7 +122,7 @@ class Package:
         if intCode:
             strLast = next((strLine for strLine in reversed(strOutput.splitlines()) if strLine.strip()), "")
             raise ProgramError(f"{self.strName} was not installed. {strLast.strip()[:200]}".strip())
-        if LINUX and _linux_store() in _AFTER_RESTART:
+        if LINUX and store() in _AFTER_RESTART:
             raise ProgramError(f"{self.strName} is installed. Restart the computer, then try again.")
 
 

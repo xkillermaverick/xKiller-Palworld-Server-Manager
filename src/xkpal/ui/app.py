@@ -10,12 +10,12 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QFile, QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .. import APP_ID, APP_NAME, __version__
-from ..core import administrator, autostart, desktop, pieces, power, unpack
+from ..core import administrator, agreement, autostart, desktop, pieces, power, uninstall, unpack
 from ..core.engine import Engine
 from ..core.files import read_json
 from ..core.language import shown
@@ -26,6 +26,7 @@ from ..core.service.deputy import Deputy, alive
 from ..core.service.turn import Turn
 from . import logo, theme
 from .languages import speak
+from .links import show_place
 from .takeover import take_over
 
 logApp = logging.getLogger(__name__)
@@ -174,6 +175,8 @@ def run(objOptions: argparse.Namespace) -> int:
 
     from .window import Window
 
+    if objOptions.self_test:
+        agreement.accept(objPaths, "self-test")
     frmWindow = Window(objEngine)
     objListener = QLocalServer(objApp)
     # Nobody else on this computer may talk to it, and a copy with other rights of the same user still can.
@@ -216,4 +219,14 @@ def run(objOptions: argparse.Namespace) -> int:
     frmWindow.finish()
     objEngine.close()
     objTurn.give_back()
+    if frmWindow.objLeaving is not None:
+        _leave(frmWindow.objLeaving)
     return intCode
+
+
+def _leave(objWay: uninstall.Way) -> None:
+    """Takes the app off this computer, now that nothing of it is in use."""
+    uninstall.tidy()
+    if objWay.pthTrash is not None and not QFile.moveToTrash(str(objWay.pthTrash)):
+        show_place(objWay.pthTrash.parent)
+    uninstall.carry_out(objWay)

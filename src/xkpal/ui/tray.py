@@ -55,6 +55,7 @@ class Tray(QSystemTrayIcon):
         self.actBackUp = self.mnuChoices.addAction(shown("Back up now"), lambda: fncAttempt(objEngine.back_up))
         self.mnuChoices.addSeparator()
         self.mnuChoices.addAction(shown("Close the app"), frmWindow.quit)
+        self.show_snapshot(frmWindow.objLatest)
 
     def _clicked(self, objReason: QSystemTrayIcon.ActivationReason) -> None:
         """Shows the window after a click."""
@@ -64,12 +65,13 @@ class Tray(QSystemTrayIcon):
     def show_snapshot(self, objNow: Snapshot) -> None:
         """Shows only the choices that make sense now."""
         blnIdle = objNow.objTask is None
-        self.actStart.setVisible(objNow.enmState is State.STOPPED)
+        blnAgreed = self.frmWindow.blnAgreed
+        self.actStart.setVisible(blnAgreed and objNow.enmState is State.STOPPED)
         self.actStart.setEnabled(blnIdle)
         blnDistant = self.frmWindow.objEngine.distant
         self.actStop.setVisible(objNow.running)
-        self.actRestart.setVisible(objNow.running and self.frmWindow.objEngine.can_start)
-        self.actBackUp.setVisible(not blnDistant)
+        self.actRestart.setVisible(blnAgreed and objNow.running and self.frmWindow.objEngine.can_start)
+        self.actBackUp.setVisible(blnAgreed and not blnDistant)
         for actEntry in (self.actRestart, self.actStop):
             actEntry.setEnabled(blnIdle)
         self.actBackUp.setEnabled(blnIdle and objNow.enmState is not State.NO_SERVER)

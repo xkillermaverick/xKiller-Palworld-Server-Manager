@@ -294,11 +294,25 @@ def zip_up(pthFrom: Path, pthTo: Path, strMore: str = "") -> None:
 
 
 def pack_windows(pthShown: Path) -> None:
-    """The portable copy, and the installer."""
+    """The portable copy, and the installer, which asks if the user agreement is accepted."""
+    from xkpal.core import agreement
+
     strFile = f"{FILE}-{VERSION}-windows-{MACHINE}"
     zip_up(pthShown, OUT / f"{strFile}-portable.zip", "portable.txt")
     strTool = shutil.which("iscc") or os.path.expandvars(r"%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe")
-    dicWords = {"Version": VERSION, "Source": pthShown, "Out": OUT, "OutName": f"{strFile}-setup", "Machine": MACHINE}
+    pthAgreement = WORK / "agreement.txt"
+    pthAgreement.parent.mkdir(parents=True, exist_ok=True)
+    # The mark at the beginning tells the installer that these are Unicode letters.
+    pthAgreement.write_text(agreement.plain(agreement.read(agreement.TERMS)), encoding="utf-8-sig")
+    dicWords = {
+        "Version": VERSION,
+        "Source": pthShown,
+        "Out": OUT,
+        "OutName": f"{strFile}-setup",
+        "Machine": MACHINE,
+        "Agreement": pthAgreement,
+        "AgreementVersion": agreement.version(),
+    }
     run(strTool, "/Qp", *(f"/D{strName}={varValue}" for strName, varValue in dicWords.items()), HERE / "packaging/setup.iss")
 
 

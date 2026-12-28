@@ -287,9 +287,11 @@ def window(bench: Bench):
     """The app's window over the stand-in server."""
     from PySide6.QtWidgets import QApplication
 
+    from xkpal.core import agreement
     from xkpal.ui import theme
     from xkpal.ui.window import Window
 
+    agreement.accept(bench.objEngine.objPaths)
     objApp = QApplication.instance() or QApplication([])
     theme.apply(objApp, "dark", "blue")
     frmWindow = Window(bench.objEngine)

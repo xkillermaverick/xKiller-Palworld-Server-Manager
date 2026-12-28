@@ -1,0 +1,67 @@
+# Privacy
+
+Version 1, December 28, 2026
+
+xKillerMaverick makes this app and runs xkillerclan.com. This page says what stays with you, and what leaves your computer.
+
+## What stays on your computer
+
+Worlds, backups, settings, passwords, chat, and who your players are. xKillerMaverick never gets any of it. There are no ads, no statistics about you, and nothing is sold.
+
+Passwords and keys are encrypted, or kept in the password store of your system.
+
+## What xkillerclan.com hears
+
+| When | What is sent |
+|---|---|
+| At each start, and every few minutes to once a day | A question for switches, messages and the logo. It says nothing about you |
+
+Only while activation is on, and only from an app without a commercial license:
+
+| When | What is sent |
+|---|---|
+| At each start and once a day | A random ID of this install, a scrambled mark of the computer, the version of the app, and a fingerprint of its files |
+| When files of the app were changed | Also the names of those files |
+| When a business goes on without a license after the second reminder | Also the kinds of signs, how many reminders there were, and if they were ignored |
+| When you report a false alarm or ask to be unblocked | Also the kind of sign, the text it was found in, and your note. You see it before you send it |
+
+Only when you connect the app with an account there:
+
+| When | What is sent |
+|---|---|
+| While Remote control is on | The name of your server, if it runs, how many players are on it, and its version |
+
+As every website, it sees your IP address too.
+
+This is used to give out licenses, to keep businesses from using the app without one, to stop attacks, and for nothing else. The mark of the computer cannot be turned back into the ID of your system.
+
+## How long it is kept
+
+- An install that has not been heard from for 12 months is deleted, with everything about it. A blocked one stays as long as it is blocked.
+- An IP address is deleted after 30 days, unless it is blocked.
+
+## What others hear
+
+These are asked directly by your computer, and see your IP address. Most of them only when you turn a part on or press a button.
+
+- **GitHub:** updates of the app and of tools, and the repair.
+- **python.org and Python's package list:** newer versions of Python and of the packages in the app.
+- **Steam:** the server and its updates.
+- **icanhazip.com:** your public address, when you ask the app for it.
+- **Mod sites:** Nexus Mods, Thunderstore and GitHub, when you look for mods.
+- **VirusTotal:** the fingerprint of a file, and the file itself only if you allow that.
+- **Discord, Telegram, Slack, Pushover, ntfy, email and webhooks:** the alerts and commands you set up.
+
+## If you do not want that
+
+**Offline mode** under Remote control keeps the app away from xkillerclan.com completely. Everything about your own server goes on working.
+
+## Your rights
+
+You can ask what the website knows about your install, have it corrected or deleted, and object. Depending on where you live, you can also complain to an authority. Name your install ID, which is under Settings, About.
+
+Ask at https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/discussions. Everybody can read what you write there, so leave out anything private.
+
+## Your own players
+
+What your server and this app know about your players is in your hands. If you run a public server, tell them what you keep and for how long. The app deletes old logs and backups by the rules you set.

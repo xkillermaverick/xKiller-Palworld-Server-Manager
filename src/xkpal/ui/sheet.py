@@ -59,14 +59,14 @@ QPushButton[kind="sun"]:focus { border-color: %(accent)s; }
 QPushButton[kind="sun"]:disabled { background: rgba(255, 255, 255, 60); color: rgba(255, 255, 255, 170); }
 QPushButton::menu-indicator { width: 0; image: none; }
 
-QLineEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QComboBox, QTimeEdit {
+QLineEdit, QPlainTextEdit, QTextBrowser, QSpinBox, QDoubleSpinBox, QComboBox, QTimeEdit {
   background: %(see_box)s; border: 1px solid %(line)s; border-radius: %(box)spx; padding: 5px 9px; color: %(field_text)s;
   selection-background-color: %(accent)s; selection-color: %(on_accent)s;
 }
 /* Not for the tall boxes: a height here wins over the one a page asks for. */
 QLineEdit, QComboBox { min-height: %(pill)spx; }
 QSpinBox, QDoubleSpinBox, QTimeEdit { min-height: %(spin)spx; padding: 4px 9px; }
-QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QTimeEdit:focus {
+QLineEdit:focus, QPlainTextEdit:focus, QTextBrowser:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QTimeEdit:focus {
   border: 2px solid %(ink)s; padding: 4px 8px;
 }
 QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled { color: %(faint)s; border-color: %(hair)s; }
@@ -88,8 +88,8 @@ QComboBox QAbstractItemView {
   background: %(panel)s; border: 1px solid %(line)s; selection-background-color: %(accent)s;
   selection-color: %(on_accent)s; padding: 4px;
 }
-QPlainTextEdit { background: %(see_card)s; border-color: %(hair)s; border-radius: %(card)spx; padding: 8px 10px; }
-QPlainTextEdit:focus { padding: 7px 9px; }
+QPlainTextEdit, QTextBrowser { background: %(see_card)s; border-color: %(hair)s; border-radius: %(card)spx; padding: 8px 10px; }
+QPlainTextEdit:focus, QTextBrowser:focus { padding: 7px 9px; }
 QPlainTextEdit#log { font-family: "SF Mono", "Cascadia Mono", "Consolas", "DejaVu Sans Mono", %(others)s, monospace; font-size: 13px; }
 
 QCheckBox { spacing: 9px; min-height: %(tick_row)spx; }

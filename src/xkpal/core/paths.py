@@ -144,6 +144,11 @@ class AppPaths:
         return self.license.with_name("install-id.txt")
 
     @property
+    def agreement(self) -> Path:
+        """Which user agreement was accepted here, and when. One for all servers too."""
+        return self.license.with_name("agreement.json")
+
+    @property
     def secrets(self) -> Path:
         """The passwords, encrypted."""
         return self.pthRoot / "secrets.json"

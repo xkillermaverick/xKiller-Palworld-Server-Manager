@@ -25,10 +25,11 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME
-from ..core import account, arrangement, desktop, free
+from ..core import account, agreement, arrangement, desktop, free
 from ..core.engine import Engine, Snapshot
 from ..core.events import Event, Kind, Level
 from ..core.language import shown
+from ..core.uninstall import Way
 from . import greeting, logo, pages, renewing, theme
 from .bridge import Bridge
 from .languages import speak
@@ -84,8 +85,11 @@ class Window(QMainWindow):
         self._blnToldAboutTray = False
         self.blnUpdating = False
         self._blnReminding = False
-        # This install was blocked, so only one page can be seen.
-        self._blnClosed = objEngine.objUsage.blocked
+        # The one page that can be seen until the agreement is accepted, or while this install is blocked.
+        self.blnAgreed = agreement.accepted(objEngine.objPaths)
+        # How the app leaves this computer once it is closed, when somebody asked for that.
+        self.objLeaving: Way | None = None
+        self._strOnly = self._only_page()
         self._setLocked = free.closed_pages(objEngine)
         strProfile = objEngine.objPaths.strProfile
         self.setWindowTitle(f"{APP_NAME}: {strProfile}" if strProfile else APP_NAME)
@@ -207,8 +211,8 @@ class Window(QMainWindow):
             strActual = "distant"
         if strActual in self._setLocked:
             strActual, strDetail = f"locked:{strActual}", ""
-        if self._blnClosed:
-            strActual, strDetail = "blocked", ""
+        if self._strOnly:
+            strActual, strDetail = self._strOnly, ""
         self._leave()
         frmPage = self._dicPages.get(strActual)
         if frmPage is None:
@@ -314,7 +318,7 @@ class Window(QMainWindow):
         if strWords := "\n".join(account.notices(self.objEngine)):
             self._stand(strWords, ("Open Remote control", lambda: self.open("remote")))
             self.wgtStanding.btnFirst.setVisible(self.strCurrent != "remote")
-        elif self.needs_setup or self.objEngine.objUsage.blocked:
+        elif self.needs_setup or self._strOnly:
             self.wgtStanding.hide()
         elif strWords := objLicense.notice:
             self._stand(strWords, tupKey, ("Later", lambda: self._settled(objLicense.read)))
@@ -330,7 +334,7 @@ class Window(QMainWindow):
 
     def _remind(self) -> None:
         """Reminds a business of its license, once nothing else is asked and somebody can see it."""
-        if self._blnReminding or not self.objEngine.objReminder.notice or self.needs_setup:
+        if self._blnReminding or not self.objEngine.objReminder.notice or self.needs_setup or self._strOnly:
             return
         if not self.isVisible() or self.isMinimized() or QApplication.activeModalWidget() is not None:
             return
@@ -346,11 +350,22 @@ class Window(QMainWindow):
 
         QTimer.singleShot(0, self, show)
 
+    def _only_page(self) -> str:
+        """The page that stands in for all others, or nothing."""
+        return "agreement" if not self.blnAgreed else "blocked" if self.objEngine.objUsage.blocked else ""
+
+    def agreed(self) -> None:
+        """The agreement was accepted, so the app opens, and the website may hear of this install."""
+        self.blnAgreed = True
+        self.wgtTray.show_snapshot(self.objLatest)
+        self.objEngine.objWebsite.ask_soon()
+        self._refresh()
+
     def _close_off(self) -> None:
-        """Leaves only one page when this install was blocked, and brings everything back when that is over."""
-        if self.objEngine.objUsage.blocked is self._blnClosed:
+        """Leaves only one page while that has to be, and brings everything back when it is over."""
+        if self._only_page() == self._strOnly:
             return
-        self._blnClosed = not self._blnClosed
+        self._strOnly = self._only_page()
         self._show_frame()
         self.open("dashboard")
 
@@ -365,8 +380,8 @@ class Window(QMainWindow):
 
     def _show_frame(self) -> None:
         """Shows the list at the side and the row at the top, unless there is nowhere to go."""
-        self.wgtSide.setHidden(self._blnClosed)
-        self.wgtTop.setHidden(self._blnClosed)
+        self.wgtSide.setHidden(bool(self._strOnly))
+        self.wgtTop.setHidden(bool(self._strOnly))
 
     def _stand(self, strWords: str, *tupActions: tuple[str, Callable[[], object]]) -> None:
         """Puts words at the top, and leaves them alone while they are the same."""
@@ -450,7 +465,7 @@ class Window(QMainWindow):
         """The close button hides the window or closes the app, as the user chose."""
         evtQt.ignore()
         # A service that is set up goes on by itself, and may as well do that now.
-        blnStay = self.objEngine.settings.objInterface.blnCloseToTray and not self.objEngine.unattended
+        blnStay = self.objEngine.settings.objInterface.blnCloseToTray and self.blnAgreed and not self.objEngine.unattended
         if blnStay and self.wgtTray.blnReady:
             self.hide()
             self.forget_pages(self.strCurrent)
@@ -483,6 +498,11 @@ class Window(QMainWindow):
             )
             if not Ask.sure(self, *tupQuestion):
                 return
+        QApplication.quit()
+
+    def leave_for_good(self, objWay: Way) -> None:
+        """Closes the app, and uninstalls it after that. This was already asked, so nothing is asked again."""
+        self.objLeaving = objWay
         QApplication.quit()
 
     def save_now(self) -> None:

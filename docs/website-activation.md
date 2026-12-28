@@ -461,7 +461,12 @@ FileETag MTime Size
 
 ## Privacy
 
-IP addresses are personal data in many countries, and the computer mark probably is too. The privacy page has to name both. Delete installs that were silent for a year, except for blocked ones.
+IP addresses are personal data in many countries, and the computer mark probably is too. The app shows [its privacy page](../src/xkpal/assets/privacy.md) to everybody, and two promises in it are the website's work. **Do both before you turn activation on**, once a day in a cron job:
+
+- **Installs:** delete those that were silent for 12 months, with their reports, except for blocked ones.
+- **IP addresses:** empty `address` when `last_seen` is older than 30 days, except where the address itself is blocked. Set the logs of the web server to 30 days or less too.
+
+The website's own privacy page has to say the same, and name a way to write in private. For an install ID somebody sends you, an administrator needs three buttons: show everything, correct, delete.
 
 ## Product keys
 

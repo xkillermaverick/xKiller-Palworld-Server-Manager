@@ -332,7 +332,8 @@ Half built and on `main`. [pending.md](pending.md) has the order.
 - [x] Everybody hears when a part is paused, works again, becomes free or needs a license, with the reason.
 - [x] Messages to everybody with a picture, and good wishes on holidays (`core/greetings.py`).
 - [x] A website that looks hacked is left alone for 48 hours: links, questions for passwords, commands, infected pictures, wrong signatures, false updates (`core/doubt.py`, `assets/doubt.json`).
-- [ ] A user agreement: in the installers, and once at the first start of the other downloads. A privacy page beside it.
+- [x] A user agreement: in the Windows installer, and in the app before anything else opens. Without a yes the app cannot be used and offers to uninstall itself. A privacy page beside it.
+- [ ] Before activation is turned on: a lawyer reads the agreement, xKillerMaverick decides whose law counts and which name stands in it, and the website gets a private way to write about data.
 - [ ] A message to one person or one install only, as an answer to a request.
 - [ ] The website's side of that: the switches, the signature, the address the app asks, and a page for the administrator. [What it needs](website-activation.md).
 - [ ] More that only a business needs: own name and logo on the control panel of customers, reports about availability, invoices, more than one shop.

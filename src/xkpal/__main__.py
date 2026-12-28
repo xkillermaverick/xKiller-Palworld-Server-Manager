@@ -60,9 +60,14 @@ def main() -> int:
 
 def _without_window(objOptions: argparse.Namespace) -> int:
     """Everything that works in a terminal, on a computer without a screen too."""
+    from .core import agreement
     from .core.paths import AppPaths, clean_profile
 
     strProfile = clean_profile(objOptions.profile)
+    blnAsk = not objOptions.service and objOptions.at_boot != "forget"
+    if blnAsk and not agreement.ask_in_terminal(AppPaths.default(strProfile)):
+        print("Nothing was started.")
+        return 1
     if objOptions.at_boot:
         from .core.service.terminal import forget, from_terminal
 

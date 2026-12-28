@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
@@ -15,6 +16,7 @@ from ...core.paths import asset
 from .. import logo
 from ..license import License
 from ..links import go
+from ..reading import NAMES, Paper
 from ..renewing import changed, repair
 from ..widgets import EDGE, Card, Group, Option, Page, Section, button, label, row
 
@@ -205,6 +207,10 @@ class About(Page):
         pnlTop = Card()
         layLine = pnlTop.add_row(lblCrest, wgtApp, intSpacing=24)
         layLine.setStretch(1, 1)
+        wgtApp.add_row(
+            *(button(strName, partial(self._read, strFile), "link") for strFile, strName in NAMES.items()),
+            1,
+        )
         self.add(pnlTop)
 
         self.wgtUse = Use(frmWindow)
@@ -291,6 +297,10 @@ class About(Page):
                 self.frmWindow.say(self.objEngine.objUsage.standing or "Nothing has to be activated now.", "good")
 
         self.objBridge.run(self.objEngine.objWebsite.ask_now, done, fncEnded=lambda: self.btnCheck.setEnabled(True))
+
+    def _read(self, strFile: str) -> None:
+        """Opens the agreement or the page about privacy."""
+        Paper(self.frmWindow, strFile).exec()
 
     def _copy_install(self) -> None:
         """Copies the number of this install. Its owner names it when something about it has to be put right."""

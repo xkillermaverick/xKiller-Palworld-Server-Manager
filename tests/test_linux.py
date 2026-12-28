@@ -94,7 +94,7 @@ def test_every_store_is_asked_in_its_own_words(monkeypatch, setTools, strFirst, 
 @objOnlyLinux
 def test_a_read_only_system_has_to_be_restarted(monkeypatch):
     """What was added is not there before that, so going on would only fail."""
-    monkeypatch.setattr(packages, "_linux_store", lambda: "rpm-ostree")
+    monkeypatch.setattr(packages, "store", lambda: "rpm-ostree")
     monkeypatch.setattr(packages, "run_long", lambda *_varAll, **_dicMore: (0, "done"))
     monkeypatch.setattr(packages.os, "geteuid", lambda: 0)
     assert packages.PODMAN.command() == ("rpm-ostree", "install", "-y", "--idempotent", "podman")
@@ -147,14 +147,14 @@ def test_arch_is_asked_to_turn_its_32_bit_source_on(monkeypatch, tmp_path):
     pthSources = tmp_path / "pacman.conf"
     pthSources.write_text("[core]\n#[multilib]\n#Include = /etc/pacman.d/mirrorlist\n")
     monkeypatch.setattr(packages, "_PACMAN", pthSources)
-    monkeypatch.setattr(packages, "_linux_store", lambda: "pacman")
+    monkeypatch.setattr(packages, "store", lambda: "pacman")
     monkeypatch.setattr(packages, "release", lambda: {"ID": "arch"})
     with pytest.raises(SteamError, match="multilib"):
         steamcmd.add_parts(Task("test"))
     pthSources.write_text("[core]\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n")
     assert packages.has_multilib()
     # Every other Linux has nothing to turn on.
-    monkeypatch.setattr(packages, "_linux_store", lambda: "dnf")
+    monkeypatch.setattr(packages, "store", lambda: "dnf")
     pthSources.unlink()
     assert packages.has_multilib()
 

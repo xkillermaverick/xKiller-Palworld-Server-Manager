@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from .. import services
-from . import account, commercial, doubt, download, free, greetings, logo, ownfiles, proof, text, webpicture, whom
+from . import account, agreement, commercial, doubt, download, free, greetings, logo, ownfiles, proof, text, webpicture, whom
 from .download import DownloadError, fetch_changed
 from .events import Kind, Level
 from .proof import Signed
@@ -258,7 +258,7 @@ class Website:
                 blnAnswered = self._ask_settings()
             if self.hacked:
                 return False
-            if not blnLicensed and self._objEngine.settings.objRemote.blnActivation:
+            if not blnLicensed and self._objEngine.settings.objRemote.blnActivation and agreement.settled(self._objEngine):
                 blnAnswered = self._objEngine.objUsage.ask() and blnAnswered
             blnAnswered = account.look(self._objEngine, blnAll=blnAll) and blnAnswered
             if not blnAnswered:

@@ -1,4 +1,5 @@
-; The installer for Windows. tools/build_app.py runs it with Inno Setup and fills in Version, Source, Out, OutName, Machine.
+; The installer for Windows. tools/build_app.py runs it with Inno Setup and fills in Version, Source, Out, OutName, Machine,
+; and Agreement and AgreementVersion: the words of the user agreement and its number.
 ; It asks if the app is for you or for everybody on the computer. Only the second one needs an administrator.
 
 #define Name "xKiller Palworld Server Manager"
@@ -32,7 +33,7 @@ ArchitecturesInstallIn64BitMode=arm64
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 #endif
-LicenseFile={#Source}\app\LICENSE
+LicenseFile={#Agreement}
 OutputDir={#Out}
 OutputBaseFilename={#OutName}
 SetupIconFile={#Source}\app\src\xkpal\assets\images\app.ico
@@ -64,6 +65,7 @@ Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Program}"; AppUserModelID: "{#
 Filename: "{app}\{#Program}"; Description: "Open it now"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
+Type: files; Name: "{app}\agreed.txt"
 Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\python"
 
@@ -139,6 +141,13 @@ begin
   for At := 0 to GetArrayLength(Paused) - 1 do
     if not StopService(Paused[At]) then
       Result := 'The service ' + Paused[At] + ' does not stop. Turn it off in the settings of the app, then try again.';
+end;
+
+// Tells the app that this user accepted the agreement here, so it does not ask again. Without the page nobody was asked.
+procedure CurStepChanged(Step: TSetupStep);
+begin
+  if (Step = ssPostInstall) and not WizardSilent then
+    SaveStringToFile(ExpandConstant('{app}\agreed.txt'), '{#AgreementVersion} ' + GetUserNameString(), False);
 end;
 
 // Also after a setup that was stopped halfway, so that a server is never left alone.
