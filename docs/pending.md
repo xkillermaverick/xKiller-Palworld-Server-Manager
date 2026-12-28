@@ -12,7 +12,7 @@ Macs: 2.3.0 has files for Intel processors only, 2.4.0 has them for M chips too,
 - Waking a sleeping server when someone joins has not been tried with a real player.
 - The world tools have been tried on real worlds from Steam and from servers, but a moved world has not been opened in the real game yet, and the Xbox app's folders were built by hand for the tests.
 - The service has been set up, handed over and removed with the real server on Windows Server and Ubuntu at GitHub, but not on somebody's own Windows 10 or 11, and never on a Mac. Shutting down a real computer with it has not been tried.
-- The packages for Linux have been installed, opened and removed in containers of each system, without a screen. Nobody has used them on a real desktop yet. The firewall button has been tried with stand-ins for firewalld and ufw.
+- The packages for Linux have been installed, opened and removed in containers of each system, without a screen. Nobody has used them on a real desktop yet. Opening a port has been tried with the real firewalld and ufw, but the button only without the password window of a desktop.
 - Always open as administrator has only been tried by automatic tests.
 - The control panel, the website and the page maker have been used by automated browsers on this network only: not by a person, not on a real phone, and not from the internet through Cloudflare or a router.
 - Linked managers have only been tried between two copies of the app on one computer, not between two real ones and not over the internet.
