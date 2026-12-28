@@ -32,7 +32,7 @@ jobs:
         run: python -m pip install --quiet --editable . --group dev
       - name: Libraries the window needs on Linux
         if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -yq libegl1 libxkbcommon-x11-0 libxcb-cursor0
+        run: sudo apt-get update -q && sudo apt-get install -yq xvfb libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-image0 libxcb-render-util0 libxcb-xkb1 libxcb-util1
       - name: Tests
         env:
           QT_QPA_PLATFORM: offscreen
