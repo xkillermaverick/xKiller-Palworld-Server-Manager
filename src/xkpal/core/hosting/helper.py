@@ -22,9 +22,12 @@ logApp = logging.getLogger(__name__)
 class Helper:
     """Starts the program, reads what it says, and ends it."""
 
-    def __init__(self, strName: str, fncHeard: Callable[[str], None]) -> None:
-        """``fncHeard`` gets every line the program says, on a thread of its own."""
-        self.strName, self._fncHeard = strName, fncHeard
+    def __init__(self, strName: str, fncHeard: Callable[[str], None], dblPatience: float = 5.0) -> None:
+        """``fncHeard`` gets every line the program says, on a thread of its own.
+
+        ``dblPatience`` is how many seconds it gets to end by itself.
+        """
+        self.strName, self._fncHeard, self._dblPatience = strName, fncHeard, dblPatience
         self.objLast: deque[str] = deque(maxlen=60)
         self._prcOther: subprocess.Popen[bytes] | None = None
 
@@ -33,8 +36,23 @@ class Helper:
         """Says if it runs now."""
         return self._prcOther is not None and self._prcOther.poll() is None
 
-    def start(self, lstCommand: Sequence[str], pthFolder: Path, dicMore: Mapping[str, str] | None = None) -> None:
-        """Starts it without a window. Raises OSError when the system refuses."""
+    @property
+    def pid(self) -> int:
+        """Its number in the system, or 0."""
+        return self._prcOther.pid if self._prcOther is not None and self.running else 0
+
+    def start(
+        self,
+        lstCommand: Sequence[str],
+        pthFolder: Path,
+        dicMore: Mapping[str, str] | None = None,
+        *,
+        blnAlone: bool = False,
+    ) -> None:
+        """Starts it without a window. Raises OSError when the system refuses.
+
+        ``blnAlone`` keeps what is set for this app away from it. It only gets what ``dicMore`` says.
+        """
         self.stop()
         self.objLast.clear()
         self._prcOther = subprocess.Popen(
@@ -44,7 +62,7 @@ class Helper:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             creationflags=subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS if WINDOWS else 0,
-            env={**os.environ, **(dicMore or {})},
+            env={**({} if blnAlone else os.environ), **(dicMore or {})},
         )
         quiet_process(self._prcOther.pid)
         threading.Thread(target=self._read, args=(self._prcOther,), name=f"{self.strName}-words", daemon=True).start()
@@ -78,7 +96,7 @@ class Helper:
                 prcOne.kill()
         psutil.wait_procs(lstMore, timeout=5)
         try:
-            prcOther.wait(5)
+            prcOther.wait(self._dblPatience)
         except subprocess.TimeoutExpired:
             prcOther.kill()
             with contextlib.suppress(subprocess.TimeoutExpired):

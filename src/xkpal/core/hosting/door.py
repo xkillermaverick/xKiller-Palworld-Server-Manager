@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from ..layout import WINDOWS
 from ..tasks import Task
@@ -35,7 +35,7 @@ def program_for(strWay: str, strServer: str = "") -> Program:
 
 
 class Door:
-    """One address on the internet for the website on this computer."""
+    """The way in from the internet: one address for this computer's website, and more names for other ones."""
 
     def __init__(self, objKit: Kit, fncChanged: Callable[[], None]) -> None:
         """``fncChanged`` is called when the address or its state is another one."""
@@ -45,7 +45,9 @@ class Door:
         # The name visitors type, as soon as it is known.
         self.strName = ""
         self.strProblem = ""
-        self.blnOpen = False
+        # More names that come in here, each with the port it leads to, and the ones that work.
+        self.dicMore: dict[str, int] = {}
+        self.setOpen: set[str] = set()
         self._intPort = 0
         self._intFailed = self._intOthers = 0
         self._dblStarted = self._dblAgain = self._dblOpened = self._dblReady = 0.0
@@ -53,6 +55,17 @@ class Door:
         self._objRenewal = Renewal(self._new_certificate, self._say)
         self._lckWork = threading.RLock()
         self._blnProving = False
+
+    @property
+    def blnOpen(self) -> bool:
+        """Says if visitors get through under the main address."""
+        return bool(self.strName) and self.strName in self.setOpen
+
+    @property
+    def dicNames(self) -> dict[str, int]:
+        """All names and where they lead, the main one first. Only an address of one's own can have more of them."""
+        dicMain = {"" if self.strWay == QUICK else self.strName: self._intPort}
+        return dicMain if self.strWay == QUICK else {**dicMain, **self.dicMore}
 
     @property
     def address(self) -> str:
@@ -70,15 +83,25 @@ class Door:
             self._objRenewal.start()
             self._begin()
 
+    def lead(self, dicMore: Mapping[str, int]) -> None:
+        """Lets other names in here too, each to a port of its own. The main address is away for a second."""
+        with self._lckWork:
+            if dict(dicMore) == self.dicMore:
+                return
+            self.dicMore = dict(dicMore)
+            if self.strWay in (DIRECT, TUNNEL):
+                self._objHelper.stop()
+                self._begin()
+
     def _begin(self) -> None:
         """Starts the program behind it."""
-        self.blnOpen, self._dblStarted, self._dblAgain, self._dblReady = False, time.monotonic(), 0.0, 0.0
+        self.setOpen.clear()
+        self._dblStarted, self._dblAgain, self._dblReady = time.monotonic(), 0.0, 0.0
         try:
             if self.strWay == DIRECT:
-                lstWords, dicMore = front.command(self.objKit, self.objProgram, self.strName, self._intPort), None
+                lstWords, dicMore = front.command(self.objKit, self.objProgram, self.dicNames), None
             else:
-                strName = "" if self.strWay == QUICK else self.strName
-                lstWords = tunnel.command(self.objKit, strName, self._intPort)
+                lstWords = tunnel.command(self.objKit, self.dicNames)
                 dicMore = tunnel.surroundings(self.objKit.data(CLOUDFLARED))
             self._objHelper.start(lstWords, self.objKit.data(self.objProgram), dicMore)
         except (KitError, OSError) as excError:
@@ -94,7 +117,8 @@ class Door:
         with self._lckWork:
             self._objRenewal.stop()
             self._objHelper.stop()
-            self.strWay, self.strName, self.strProblem, self.blnOpen = "", "", "", False
+            self.strWay, self.strName, self.strProblem = "", "", ""
+            self.setOpen.clear()
 
     # What the program says
 
@@ -114,12 +138,14 @@ class Door:
         else:
             self._opened()
 
-    def _opened(self) -> None:
-        """Visitors get through now."""
-        blnNews = not self.blnOpen
-        self.blnOpen, self.strProblem, self._intFailed = True, "", 0
-        self._dblOpened = time.monotonic()
-        if blnNews:
+    def _opened(self, setWork: set[str] | None = None) -> None:
+        """Visitors get through now. ``setWork`` has the names that work, when not all of them do."""
+        setAll = {self.strName, *(self.dicMore if self.strWay != QUICK else ())}
+        setBefore, self.setOpen = self.setOpen, setAll if setWork is None else setWork & setAll
+        self._intFailed, self._dblOpened = 0, time.monotonic()
+        if self.setOpen == setAll:
+            self.strProblem = ""
+        if self.setOpen != setBefore:
             self._fncChanged()
 
     def _say(self, strProblem: str) -> None:
@@ -131,7 +157,7 @@ class Door:
 
     def _fail(self, strProblem: str) -> None:
         """Plans the next try."""
-        self.blnOpen = False
+        self.setOpen.clear()
         self._objHelper.stop()
         self._dblAgain = time.monotonic() + _PAUSES[min(self._intFailed, len(_PAUSES) - 1)]
         self._intFailed += 1
@@ -157,10 +183,11 @@ class Door:
                 self._fail(self._why_ended())
                 return
             if self.objProgram in front.HELPED:
-                self._objRenewal.look(self.objKit.data(self.objProgram), self.strName)
-            if self.strWay == DIRECT and not self._blnProving and (not self.blnOpen or dblNow - self._dblOpened > 60):
+                self._objRenewal.look(self.objKit.data(self.objProgram), self.dicNames)
+            blnAll = self.setOpen.issuperset(self.dicNames)
+            if self.strWay == DIRECT and not self._blnProving and (not blnAll or dblNow - self._dblOpened > 60):
                 self._blnProving = True
-                threading.Thread(target=self._prove, args=(self.strName,), name="door-proof", daemon=True).start()
+                threading.Thread(target=self._prove, args=(tuple(self.dicNames),), name="door-proof", daemon=True).start()
             if self._dblReady and not self.blnOpen and self.strName and not self._blnProving:
                 self._blnProving = True
                 threading.Thread(target=self._find, args=(self.strName,), name="door-name", daemon=True).start()
@@ -192,18 +219,20 @@ class Door:
                 self.strName = ""
                 self._begin()
 
-    def _prove(self, strName: str) -> None:
-        """Asks the website for its certificate, like a browser would."""
+    def _prove(self, tupNames: tuple[str, ...]) -> None:
+        """Asks every website for its certificate, like a browser would."""
         try:
-            blnWorks = front.proved(strName)
+            setWork = {strName for strName in tupNames if front.proved(strName)}
         finally:
             self._blnProving = False
-        if strName != self.strName or self.strWay != DIRECT:
+        if tupNames != tuple(self.dicNames) or self.strWay != DIRECT:
             return
-        if blnWorks:
-            self._opened()
-        elif self.blnOpen:
-            self.blnOpen = False
+        blnLost = bool(self.setOpen - setWork)
+        if setWork:
+            self._opened(setWork)
+        elif blnLost:
+            self.setOpen.clear()
+        if blnLost:
             self._say("The website has no valid certificate any more.")
 
     def _new_certificate(self) -> None:

@@ -119,7 +119,10 @@ def test_a_mod_is_found_added_and_updated(
     spin(lambda: frmPage.btnBefore.isVisible())
     assert not frmPage.btnUpdate.isVisible()
     assert frmPage.btnBefore.text() == "Go back to 1.0"
+    # The button waits until the update is over, and the page hears of that with the next look.
     window.objLatest = objEngine.objSnapshot
+    frmPage.refresh()
+    spin(lambda: frmPage.btnBefore.isEnabled())
     answers.append(lambda _objDialog: True)
     frmPage.btnBefore.click()
     spin(lambda: objEngine.objMods.kept(objEngine.objLayout)[0].strVersion == "1.0" and not objEngine.busy)

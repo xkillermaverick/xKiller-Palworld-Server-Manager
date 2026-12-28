@@ -1,0 +1,46 @@
+"""Settings of the websites that run on this computer beside the control panel."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass(slots=True)
+class WebsiteSettings:
+    """One website. The password of its database is with the other secrets."""
+
+    # Never changes, so its files and its password stay with it when it gets another name.
+    strId: str = ""
+    strName: str = ""
+    strFolder: str = ""
+    blnOn: bool = True
+    intPort: int = 8600
+    # Other devices in this network can open it under this computer's address and the port.
+    blnHome: bool = False
+    # The name visitors type, such as www.example.com. Empty means it has none.
+    strAddress: str = ""
+    # The PHP it runs with, under the name in core/hosting/backends.py. Empty means that no PHP runs.
+    strPhp: str = ""
+    # An address that is not there opens the first page. WordPress, Laravel and apps with one page want that.
+    blnFirstPage: bool = False
+    intUploadMb: int = 64
+    intMemoryMb: int = 256
+    intSeconds: int = 60
+    intWorkers: int = 5
+    # Protections somebody can turn off when a website needs it.
+    blnStartsPrograms: bool = False
+    blnPhpInUploads: bool = False
+    # The name of its database, and of the user who may use it. Empty means it has none.
+    strDatabase: str = ""
+
+
+@dataclass(slots=True)
+class WebsitesSettings:
+    """What all of them share, and the list."""
+
+    strWebServer: str = "caddy"
+    # How the names get here: not at all, straight ("direct") or through Cloudflare ("tunnel").
+    strWay: str = ""
+    intDatabasePort: int = 3307
+    intDatabaseMb: int = 128
+    lstSites: list[WebsiteSettings] = field(default_factory=list)

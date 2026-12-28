@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QGuiApplication, QImage
@@ -98,6 +99,7 @@ def begin(frmWindow: Window) -> None:
         """Opens the next page, or reports the result after the last one."""
         if lstNames:
             strName = lstNames.pop(0)
+            logging.getLogger(__name__).info("Opening the page %s", strName)
             frmWindow.open(strName)
             # A page that fails is replaced by a message, which is good for the user and wrong for this test.
             if isinstance(frmWindow.page, Trouble):

@@ -24,6 +24,7 @@ from .server import (
     WaySettings,
 )
 from .updates import ServerUpdateSettings, TransferSettings
+from .websites import WebsiteSettings, WebsitesSettings
 
 LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (LaunchSettings, "intPort"): (1, 65535),
@@ -78,6 +79,13 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (SiteSettings, "intPerMinute"): (60, 10000),
     (SiteSettings, "intFileMb"): (1, 20480),
     (SiteSettings, "intBinDays"): (1, 365),
+    (WebsiteSettings, "intPort"): (1, 65535),
+    (WebsiteSettings, "intUploadMb"): (1, 20480),
+    (WebsiteSettings, "intMemoryMb"): (32, 8192),
+    (WebsiteSettings, "intSeconds"): (5, 3600),
+    (WebsiteSettings, "intWorkers"): (1, 64),
+    (WebsitesSettings, "intDatabasePort"): (1, 65535),
+    (WebsitesSettings, "intDatabaseMb"): (16, 16384),
     (InterfaceSettings, "intScale"): (70, 200),
 }
 CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
@@ -93,6 +101,8 @@ CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
     (SiteSettings, "strReach"): ("here", "home", "everywhere"),
     (SiteSettings, "strDoor"): ("", "quick", "tunnel", "direct"),
     (SiteSettings, "strWebServer"): ("caddy", "nginx", "apache"),
+    (WebsitesSettings, "strWebServer"): ("caddy", "nginx", "apache"),
+    (WebsitesSettings, "strWay"): ("", "direct", "tunnel"),
     (SiteSettings, "strTwoStep"): ("offered", "needed"),
     **{
         (RuleSettings, strName): ("tell", "warn", "kick", "ban")

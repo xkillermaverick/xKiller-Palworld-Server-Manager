@@ -41,6 +41,7 @@ from .server import (
 )
 from .store import SettingsStore, from_dict, to_bool, to_dict
 from .updates import AddonUpdateSettings, ModStoreSettings, PieceUpdateSettings, ServerUpdateSettings, TransferSettings
+from .websites import WebsiteSettings, WebsitesSettings
 
 __all__ = [
     "CHOICES",
@@ -90,6 +91,8 @@ __all__ = [
     "WatchSettings",
     "WaySettings",
     "WebhookSettings",
+    "WebsiteSettings",
+    "WebsitesSettings",
     "from_dict",
     "to_bool",
     "to_dict",

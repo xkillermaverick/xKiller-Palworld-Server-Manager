@@ -7,7 +7,7 @@ import logging
 import socket
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from ..tasks import Cancelled, Task
@@ -21,19 +21,21 @@ _LOOK = 3600.0  # Seconds between two looks at how old it is.
 
 
 class Renewal:
-    """One certificate for one name."""
+    """The certificates of all names, one after the other. A name that fails does not hold up the others."""
 
     def __init__(self, fncNew: Callable[[], None], fncProblem: Callable[[str], None]) -> None:
         """``fncNew`` is called when a new one is there, and ``fncProblem`` with words when there is none."""
         self._fncNew, self._fncProblem = fncNew, fncProblem
         self._objTask: Task | None = None
-        self._intFailed = 0
-        self._dblNext = 0.0
+        # For each name, how often it failed and when it is looked at again.
+        self._dicFailed: dict[str, int] = {}
+        self._dicNext: dict[str, float] = {}
 
     def start(self) -> None:
-        """Begins again, for a new name or another web server."""
+        """Begins again, for new names or another web server."""
         self.stop()
-        self._intFailed, self._dblNext = 0, 0.0
+        self._dicFailed.clear()
+        self._dicNext.clear()
 
     def stop(self) -> None:
         """Ends what is under way."""
@@ -41,16 +43,21 @@ class Renewal:
             self._objTask.cancel()
         self._objTask = None
 
-    def look(self, pthData: Path, strName: str) -> None:
+    def look(self, pthData: Path, itrNames: Iterable[str]) -> None:
         """Gets a new one when it is time. Called every few seconds, and quick when there is nothing to do."""
         dblNow = time.monotonic()
-        if self._objTask is not None or dblNow < self._dblNext:
+        if self._objTask is not None:
             return
-        if not letsencrypt.due(pthData / "certificates", strName):
-            self._dblNext = dblNow + _LOOK
+        for strName in itrNames:
+            if dblNow < self._dicNext.get(strName, 0.0):
+                continue
+            if not letsencrypt.due(pthData / "certificates", strName):
+                self._dicNext[strName] = dblNow + _LOOK
+                continue
+            self._objTask = Task("Getting a certificate")
+            tupWith = (self._objTask, pthData, strName)
+            threading.Thread(target=self._get, args=tupWith, name="certificate", daemon=True).start()
             return
-        self._objTask = Task("Getting a certificate")
-        threading.Thread(target=self._get, args=(self._objTask, pthData, strName), name="certificate", daemon=True).start()
 
     def _listens(self, objTask: Task) -> bool:
         """Waits until the web server answers. A try before that would fail, and those are counted."""
@@ -79,9 +86,11 @@ class Renewal:
             return
         self._objTask = None
         if strProblem:
-            self._dblNext = time.monotonic() + _PAUSES[min(self._intFailed, len(_PAUSES) - 1)]
-            self._intFailed += 1
+            intFailed = self._dicFailed.get(strName, 0)
+            self._dicNext[strName] = time.monotonic() + _PAUSES[min(intFailed, len(_PAUSES) - 1)]
+            self._dicFailed[strName] = intFailed + 1
             self._fncProblem(strProblem)
         else:
-            self._intFailed, self._dblNext = 0, time.monotonic() + _LOOK
+            self._dicFailed.pop(strName, None)
+            self._dicNext[strName] = time.monotonic() + _LOOK
             self._fncNew()

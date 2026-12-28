@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import secrets
+from collections.abc import Mapping
 from pathlib import Path
 
 from ..download import DownloadError, fetch_json
@@ -56,11 +57,11 @@ def _number(pthTunnel: Path) -> str:
     return strNumber if re.fullmatch(r"[0-9a-fA-F-]{36}", strNumber) else ""
 
 
-def command(objKit: Kit, strName: str, intPort: int) -> list[str]:
-    """What to start so that visitors get to ``intPort``. Without a name Cloudflare thinks of one."""
+def command(objKit: Kit, dicNames: Mapping[str, int]) -> list[str]:
+    """What to start so that each name leads to its port. For one without a name Cloudflare thinks of one."""
     lstStart = [str(objKit.file(CLOUDFLARED)), "tunnel", "--no-autoupdate"]
-    if not strName:
-        return [*lstStart, "--url", f"http://127.0.0.1:{intPort}"]
+    if "" in dicNames:
+        return [*lstStart, "--url", f"http://127.0.0.1:{dicNames['']}"]
     pthData = objKit.data(CLOUDFLARED)
     if not (strNumber := _number(pthData / _TUNNEL)):
         raise KitError("This computer is not connected to Cloudflare. Connect it again.")
@@ -68,7 +69,7 @@ def command(objKit: Kit, strName: str, intPort: int) -> list[str]:
         "tunnel": strNumber,
         "credentials-file": str(pthData / _TUNNEL),
         "ingress": [
-            {"hostname": strName, "service": f"http://127.0.0.1:{intPort}"},
+            *({"hostname": strName, "service": f"http://127.0.0.1:{intPort}"} for strName, intPort in dicNames.items()),
             {"service": "http_status:404"},
         ],
     }
@@ -78,8 +79,9 @@ def command(objKit: Kit, strName: str, intPort: int) -> list[str]:
 
 
 def connect(objKit: Kit, strName: str, objTask: Task, *, blnReplace: bool = False) -> None:
-    """Lets the user choose the domain in the browser, makes a tunnel, and leads the name to it.
+    """Lets the user choose the domain in the browser, and leads the name to this computer's tunnel.
 
+    The tunnel is made the first time, or again when it belongs to another account than the one chosen in the browser.
     The key that Cloudflare gives for this can change every name of that domain. It is deleted as soon as this is done.
     """
     pthData = objKit.data(CLOUDFLARED)
@@ -90,11 +92,15 @@ def connect(objKit: Kit, strName: str, objTask: Task, *, blnReplace: bool = Fals
         lstStart = [str(objKit.file(CLOUDFLARED)), "tunnel", "--origincert", str(pthRight)]
         pthNew = pthData / f".{_TUNNEL}"
         pthNew.unlink(missing_ok=True)
-        strCalled = f"palworld-{secrets.token_hex(4)}"
-        lstWords = [*lstStart, "create", "--credentials-file", str(pthNew), strCalled]
-        intCode, strSaid = run_long(lstWords, objTask, dicMore=surroundings(pthData), dblLimit=90)
-        if intCode or not (strNumber := _number(pthNew)):
-            raise KitError(f"Cloudflare did not make a tunnel. {_reason(strSaid)}".strip())
+        strNumber = _number(pthData / _TUNNEL)
+        if strNumber and run_long([*lstStart, "info", strNumber], objTask, dicMore=surroundings(pthData), dblLimit=90)[0]:
+            strNumber = ""
+        if not strNumber:
+            strCalled = f"palworld-{secrets.token_hex(4)}"
+            lstWords = [*lstStart, "create", "--credentials-file", str(pthNew), strCalled]
+            intCode, strSaid = run_long(lstWords, objTask, dicMore=surroundings(pthData), dblLimit=90)
+            if intCode or not (strNumber := _number(pthNew)):
+                raise KitError(f"Cloudflare did not make a tunnel. {_reason(strSaid)}".strip())
         lstWords = [*lstStart, "route", "dns", *(["--overwrite-dns"] if blnReplace else []), strNumber, strName]
         intCode, strSaid = run_long(lstWords, objTask, dicMore=surroundings(pthData), dblLimit=90)
         if intCode and "already exists" in strSaid:
@@ -104,7 +110,8 @@ def connect(objKit: Kit, strName: str, objTask: Task, *, blnReplace: bool = Fals
         # With a name of another domain, it makes one like palworld.other.com.chosen.com and calls that a success.
         if not re.search(rf"(?<![\w.-]){re.escape(strName)}(?![\w-]|\.\w)", strSaid):
             raise KitError(f"{strName} does not belong to the domain you chose in the browser.")
-        pthNew.replace(pthData / _TUNNEL)
+        if pthNew.is_file():
+            pthNew.replace(pthData / _TUNNEL)
     finally:
         pthRight.unlink(missing_ok=True)
         (pthData / f".{_TUNNEL}").unlink(missing_ok=True)

@@ -17,7 +17,8 @@ from ..files import read_json, remove_tree, write_json
 from ..layout import WINDOWS
 from ..programs import ProgramError, run_long
 from ..tasks import Task
-from .makers import ALL, Gone, Program, Release, latest, order
+from .backends import ALL
+from .makers import Gone, Program, Release, latest, order
 
 _LARGEST = 1024**3
 _SLOW = 60.0  # Seconds a program has to say its version. A virus scanner reads it first.
@@ -211,11 +212,15 @@ class Kit:
                     remove_tree(pthOne)
 
     def end_leftovers(self, objProgram: Program) -> None:
-        """Ends copies that are still running because the app was cut off. They would be in the way."""
+        """Ends copies that are still running because the app was cut off. They would be in the way.
+
+        One that this app started itself is no leftover: two parts of the app can use the same program.
+        """
         pthOurs = self.pthFolder / objProgram.strId
+        setStarted = {prcOne.pid for prcOne in psutil.Process().children(recursive=True)}
         for prcOne in psutil.process_iter(["exe"]):
             with contextlib.suppress(psutil.Error, OSError, ValueError):
-                if prcOne.info["exe"] and Path(prcOne.info["exe"]).is_relative_to(pthOurs):
+                if prcOne.info["exe"] and prcOne.pid not in setStarted and Path(prcOne.info["exe"]).is_relative_to(pthOurs):
                     prcOne.kill()
                     prcOne.wait(5)
 

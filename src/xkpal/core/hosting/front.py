@@ -9,6 +9,7 @@ import shlex
 import shutil
 import socket
 import ssl
+from collections.abc import Mapping
 from pathlib import Path
 
 from ..files import write_atomic
@@ -35,30 +36,31 @@ def clean_name(strName: str) -> str:
     return strPlain if _NAME.fullmatch(strPlain) else ""
 
 
-def command(objKit: Kit, objProgram: Program, strName: str, intPort: int) -> list[str]:
-    """What to start so that ``strName`` leads to ``intPort``, with a certificate."""
+def command(objKit: Kit, objProgram: Program, dicNames: Mapping[str, int]) -> list[str]:
+    """What to start so that each name leads to its port, with a certificate. The first name is the main one."""
     pthData = objKit.data(objProgram)
     pthProgram = objKit.file(objProgram)
     if objProgram is CADDY:
         pthSettings = pthData / "Caddyfile"
-        write_atomic(pthSettings, _for_caddy(pthData, strName, intPort).encode())
+        write_atomic(pthSettings, _for_caddy(pthData, dicNames).encode())
         return [str(pthProgram), "run", "--config", str(pthSettings), "--adapter", "caddyfile"]
     # These two do not get certificates by themselves, and do not start without one.
-    letsencrypt.stand_in(pthData / "certificates", strName)
+    for strName in dicNames:
+        letsencrypt.stand_in(pthData / "certificates", strName)
     (pthData / "proof").mkdir(exist_ok=True)
     (pthData / "temp").mkdir(exist_ok=True)
     pthSettings = pthData / f"{objProgram.strId}.conf"
     if objProgram is NGINX:
-        write_atomic(pthSettings, _for_nginx(pthData, strName, intPort).encode())
+        write_atomic(pthSettings, _for_nginx(pthData, dicNames).encode())
         # What goes wrong before it has read its settings goes to the same place as the rest.
         return [str(pthProgram), "-p", str(pthData), "-c", str(pthSettings), "-e", "stderr"]
     (pthData / "mime.types").touch()
-    write_atomic(pthSettings, _for_apache(pthData, pthProgram, strName, intPort).encode())
+    write_atomic(pthSettings, _for_apache(pthData, pthProgram, dicNames).encode())
     lstStay = [] if WINDOWS else ["-D", "FOREGROUND"]
     return [str(pthProgram), "-f", str(pthSettings), *lstStay]
 
 
-def _quoted(pthOne: Path) -> str:
+def quoted(pthOne: Path) -> str:
     """A place as it is written in settings. Quotes keep one with a space in its name in one piece."""
     strPlace = str(pthOne).replace("\\", "/")
     if re.search(r'["$\r\n{}]', strPlace):
@@ -66,16 +68,19 @@ def _quoted(pthOne: Path) -> str:
     return f'"{strPlace}"'
 
 
-_FIRST = "# Written by the app at each start. Changes here are lost.\n"
+FIRST = "# Written by the app at each start. Changes here are lost.\n"
 
 
-def _for_caddy(pthData: Path, strName: str, intPort: int) -> str:
+def _for_caddy(pthData: Path, dicNames: Mapping[str, int]) -> str:
     """The settings of Caddy."""
-    return f"""{_FIRST}{{
+    strPlaces = "\n".join(
+        f"{strName} {{\n\treverse_proxy 127.0.0.1:{intPort}\n}}\n" for strName, intPort in dicNames.items()
+    )
+    return f"""{FIRST}{{
 \tadmin off
 \tpersist_config off
 \tskip_install_trust
-\tstorage file_system {_quoted(pthData / "certificates")}
+\tstorage file_system {quoted(pthData / "certificates")}
 \thttp_port {PORTS[0]}
 \thttps_port {PORTS[1]}
 \tlog default {{
@@ -84,45 +89,24 @@ def _for_caddy(pthData: Path, strName: str, intPort: int) -> str:
 \t}}
 }}
 
-{strName} {{
-\treverse_proxy 127.0.0.1:{intPort}
-}}
-"""
+{strPlaces}"""
 
 
-def _for_nginx(pthData: Path, strName: str, intPort: int) -> str:
-    """The settings of nginx. A name nobody chose gets no answer."""
+def _place_for_nginx(pthData: Path, strName: str, intPort: int, *, blnMain: bool) -> str:
+    """One name in the settings of nginx: to the encrypted address, and from there to the port."""
     pthChain, pthKey = letsencrypt.files(pthData / "certificates", strName)
-    strTemps = "\n".join(
-        f"    {strKind}_temp_path {_quoted(pthData / 'temp' / strKind)};"
-        for strKind in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi")
-    )
-    return f"""{_FIRST}daemon off;
-worker_processes 1;
-pid {_quoted(pthData / "nginx.pid")};
-error_log stderr warn;
-events {{ worker_connections 1024; }}
-http {{
-    access_log off;
-    server_tokens off;
-    client_max_body_size 0;
-{strTemps}
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_session_cache shared:door:2m;
+    return f"""
     server {{
-        listen {PORTS[0]} default_server;
-        location /{letsencrypt.PROOF}/ {{ root {_quoted(pthData / "proof")}; default_type text/plain; }}
+        listen {PORTS[0]}{" default_server" if blnMain else ""};
+        server_name {strName};
+        location /{letsencrypt.PROOF}/ {{ root {quoted(pthData / "proof")}; default_type text/plain; }}
         location / {{ return 301 https://{strName}$request_uri; }}
-    }}
-    server {{
-        listen {PORTS[1]} ssl default_server;
-        ssl_reject_handshake on;
     }}
     server {{
         listen {PORTS[1]} ssl;
         server_name {strName};
-        ssl_certificate {_quoted(pthChain)};
-        ssl_certificate_key {_quoted(pthKey)};
+        ssl_certificate {quoted(pthChain)};
+        ssl_certificate_key {quoted(pthKey)};
         location / {{
             proxy_pass http://127.0.0.1:{intPort};
             proxy_http_version 1.1;
@@ -134,7 +118,35 @@ http {{
             proxy_request_buffering off;
             proxy_read_timeout 1h;
         }}
-    }}
+    }}"""
+
+
+def _for_nginx(pthData: Path, dicNames: Mapping[str, int]) -> str:
+    """The settings of nginx. A name nobody chose gets no answer."""
+    strPlaces = "".join(
+        _place_for_nginx(pthData, strName, intPort, blnMain=not intAt)
+        for intAt, (strName, intPort) in enumerate(dicNames.items())
+    )
+    strTemps = "\n".join(
+        f"    {strKind}_temp_path {quoted(pthData / 'temp' / strKind)};"
+        for strKind in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi")
+    )
+    return f"""{FIRST}daemon off;
+worker_processes 1;
+pid {quoted(pthData / "nginx.pid")};
+error_log stderr warn;
+events {{ worker_connections 1024; }}
+http {{
+    access_log off;
+    server_tokens off;
+    client_max_body_size 0;
+{strTemps}
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:door:2m;
+    server {{
+        listen {PORTS[1]} ssl default_server;
+        ssl_reject_handshake on;
+    }}{strPlaces}
 }}
 """
 
@@ -151,9 +163,8 @@ _PART_PLACES = (
 )  # fmt: skip
 
 
-def _for_apache(pthData: Path, pthProgram: Path, strName: str, intPort: int) -> str:
-    """The settings of Apache, with only the parts it needs."""
-    pthChain, pthKey = letsencrypt.files(pthData / "certificates", strName)
+def apache_parts(pthProgram: Path, tupParts: tuple[str, ...]) -> str:
+    """The lines that load parts of Apache. One that is not there is built in, or this Apache does not have it."""
     pthParts = pthProgram.parents[1] / "modules"
     if not WINDOWS:
         tupPlaces = _PART_PLACES
@@ -162,19 +173,48 @@ def _for_apache(pthData: Path, pthProgram: Path, strName: str, intPort: int) -> 
             tupPlaces = ("/usr/libexec/apache2",)
         pthParts = next((Path(strOne) for strOne in tupPlaces if Path(strOne, "mod_ssl.so").is_file()), pthParts)
     lstWork = [strPart for strPart in _WORK if (pthParts / f"mod_{strPart}.so").is_file()]
-    strParts = "\n".join(
-        f"LoadModule {strPart}_module {_quoted(pthParts / f'mod_{strPart}.so')}"
-        for strPart in (*lstWork[:1], *_PARTS)
+    return "\n".join(
+        f"LoadModule {strPart}_module {quoted(pthParts / f'mod_{strPart}.so')}"
+        for strPart in (*lstWork[:1], *tupParts)
         if (pthParts / f"mod_{strPart}.so").is_file()
     )
+
+
+def _place_for_apache(pthData: Path, strName: str, intPort: int) -> str:
+    """One name in the settings of Apache: to the encrypted address, and from there to the port."""
+    pthChain, pthKey = letsencrypt.files(pthData / "certificates", strName)
+    return rf"""<VirtualHost *:{PORTS[0]}>
+    ServerName {strName}
+    Alias /{letsencrypt.PROOF}/ {quoted(pthData / "proof" / letsencrypt.PROOF)[:-1]}/"
+    RedirectMatch 301 "^/(?!\.well-known/acme-challenge/)(.*)$" "https://{strName}/$1"
+</VirtualHost>
+<VirtualHost *:{PORTS[1]}>
+    ServerName {strName}
+    SSLEngine on
+    SSLCertificateFile {quoted(pthChain)}
+    SSLCertificateKeyFile {quoted(pthKey)}
+    ProxyPreserveHost On
+    ProxyRequests Off
+    ProxyTimeout 3600
+    RequestHeader unset X-Forwarded-For
+    RequestHeader set X-Forwarded-Proto https
+    ProxyPass / http://127.0.0.1:{intPort}/ flushpackets=on
+    ProxyPassReverse / http://127.0.0.1:{intPort}/
+</VirtualHost>
+"""
+
+
+def _for_apache(pthData: Path, pthProgram: Path, dicNames: Mapping[str, int]) -> str:
+    """The settings of Apache, with only the parts it needs."""
+    strPlaces = "".join(_place_for_apache(pthData, strName, intPort) for strName, intPort in dicNames.items())
     # Two lines for the errors: the ones before the settings are read, and the ones after.
-    strErrors = _quoted(pthData / "errors.log")
-    return rf"""{_FIRST}ServerRoot {_quoted(pthProgram.parents[1] if WINDOWS else pthData)}
-{strParts}
-DefaultRuntimeDir {_quoted(pthData / "temp")}
-PidFile {_quoted(pthData / "apache.pid")}
-TypesConfig {_quoted(pthData / "mime.types")}
-ServerName {strName}
+    strErrors = quoted(pthData / "errors.log")
+    return rf"""{FIRST}ServerRoot {quoted(pthProgram.parents[1] if WINDOWS else pthData)}
+{apache_parts(pthProgram, _PARTS)}
+DefaultRuntimeDir {quoted(pthData / "temp")}
+PidFile {quoted(pthData / "apache.pid")}
+TypesConfig {quoted(pthData / "mime.types")}
+ServerName {next(iter(dicNames))}
 ServerTokens Prod
 ServerSignature Off
 TraceEnable Off
@@ -189,26 +229,10 @@ SSLSessionCache "shmcb:{str(pthData / "temp" / "sessions").replace(chr(92), "/")
     AllowOverride None
     Require all denied
 </Directory>
-<Directory {_quoted(pthData / "proof")}>
+<Directory {quoted(pthData / "proof")}>
     Require all granted
 </Directory>
-<VirtualHost *:{PORTS[0]}>
-    Alias /{letsencrypt.PROOF}/ {_quoted(pthData / "proof" / letsencrypt.PROOF)[:-1]}/"
-    RedirectMatch 301 "^/(?!\.well-known/acme-challenge/)(.*)$" "https://{strName}/$1"
-</VirtualHost>
-<VirtualHost *:{PORTS[1]}>
-    SSLEngine on
-    SSLCertificateFile {_quoted(pthChain)}
-    SSLCertificateKeyFile {_quoted(pthKey)}
-    ProxyPreserveHost On
-    ProxyRequests Off
-    ProxyTimeout 3600
-    RequestHeader unset X-Forwarded-For
-    RequestHeader set X-Forwarded-Proto https
-    ProxyPass / http://127.0.0.1:{intPort}/ flushpackets=on
-    ProxyPassReverse / http://127.0.0.1:{intPort}/
-</VirtualHost>
-"""
+{strPlaces}"""
 
 
 def last_words(objKit: Kit, objProgram: Program) -> list[str]:

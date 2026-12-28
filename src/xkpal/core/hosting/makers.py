@@ -18,7 +18,7 @@ from ..layout import MAC, WINDOWS
 from ..packages import Package
 
 _GITHUB = {"Accept": "application/vnd.github+json"}
-_ARM = platform.machine().lower() in ("arm64", "aarch64")
+ARM = platform.machine().lower() in ("arm64", "aarch64")
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,7 +91,7 @@ class Program:
 def _from_github(strRepository: str, dicFiles: dict[str, str], strWhich: str = "latest") -> Release | None:
     """The newest version on GitHub, or the one with a tag. ``dicFiles`` has the pattern of the file for each system."""
     strSystem = "windows" if WINDOWS else "mac" if MAC else "linux"
-    strWanted = dicFiles.get(f"{strSystem}-arm" if _ARM else strSystem) or (dicFiles["windows"] if WINDOWS else "")
+    strWanted = dicFiles.get(f"{strSystem}-arm" if ARM else strSystem) or (dicFiles["windows"] if WINDOWS else "")
     varRaw = fetch_json(
         f"https://api.github.com/repos/{strRepository}/releases/{strWhich}",
         dicHeaders=_GITHUB,
@@ -177,7 +177,7 @@ NGINX = Program(
     "https://nginx.org",
     "nginx",
     ("-v",),
-    lambda: _from_github("nginx/nginx", _NGINX_FILES) if WINDOWS else _from_system(NGINX),
+    lambda: _from_github("nginx/nginx", _NGINX_FILES) if WINDOWS else from_system(NGINX),
     Package("nginx", "https://nginx.org/en/docs/install.html", "nginx", strMac="nginx", strService="nginx"),
     ("nginx",),
     # Two lines get fixes: the one with everything new, and the one that only gets fixes.
@@ -191,7 +191,7 @@ APACHE = Program(
     "https://httpd.apache.org",
     "Apache24/bin/httpd",
     ("-v",),
-    lambda: _from_apache_lounge() if WINDOWS else _from_system(APACHE),
+    lambda: _from_apache_lounge() if WINDOWS else from_system(APACHE),
     Package(
         "Apache",
         "https://httpd.apache.org/docs/2.4/install.html",
@@ -204,10 +204,10 @@ APACHE = Program(
     blnVisual=True,
     fncOffered=(lambda: _all_from_apache_lounge()) if WINDOWS else None,
 )
-ALL = (CADDY, NGINX, APACHE, CLOUDFLARED)
+DOORS = (CADDY, NGINX, APACHE, CLOUDFLARED)
 
 
-def _from_system(objProgram: Program) -> Release | None:
+def from_system(objProgram: Program) -> Release | None:
     """The version that the system's own store installed. The system keeps it up to date."""
     if (pthProgram := objProgram.in_system()) is None:
         return None
@@ -217,7 +217,7 @@ def _from_system(objProgram: Program) -> Release | None:
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
-    objFound = re.search(r"/(\d+(\.\d+)+)", objSaid.stdout + objSaid.stderr)
+    objFound = re.search(r"(?:/|PHP |Ver )(\d+(\.\d+)+)", objSaid.stdout + objSaid.stderr)
     return Release(objFound[1], "", "", strBuild=_build(pthProgram)) if objFound else None
 
 
