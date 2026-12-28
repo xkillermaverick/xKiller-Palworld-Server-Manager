@@ -272,7 +272,7 @@ def test_very_large_files_are_read_in_parts(tmp_path: Path, monkeypatch: pytest.
 def test_missing_backups_and_a_full_disk_stand_open(home: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
     """Both take away the way back after an attack."""
     lstTitles = [objOne.strTitle for objOne in openings.find(home.objEngine)]
-    assert "No backups are made by themselves" in lstTitles
+    assert "Automatic backups are off" in lstTitles
     home.enable("backups")
     monkeypatch.setattr(openings, "LITTLE_ROOM", 1 << 60)
     lstTitles = [objOne.strTitle for objOne in openings.find(home.objEngine)]
@@ -318,7 +318,7 @@ def test_the_page_tells_and_forgets(bench: Bench, window, monkeypatch: pytest.Mo
         )
     )
     spin(lambda: "It went from 1 to 9." in words(pnlWatch.pnlDoubts))
-    next(btnOne for btnOne in pnlWatch.pnlDoubts.findChildren(QPushButton) if btnOne.text() == "It is fine").click()
+    next(btnOne for btnOne in pnlWatch.pnlDoubts.findChildren(QPushButton) if btnOne.text() == "Allow").click()
     spin(lambda: not pnlWatch.pnlDoubts.isVisible())
     bench.objEngine.settings.dicFeatures[watch.FEATURE] = False
     bench.objEngine.save_settings()

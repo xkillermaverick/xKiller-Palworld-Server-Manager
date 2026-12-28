@@ -149,22 +149,20 @@ class FileCheck(Group):
         for objItem in lstFindings:
             if objItem.tupForeign:
                 strCommand = typed(owner_command(objItem.tupForeign, self.objEngine.objFiles.places()))
-                strHow = "Linux asks for the administrator password, then runs" if can_ask() else "Type this in a terminal"
+                strHow = "Linux asks for the administrator password, then runs" if can_ask() else "Run this in a terminal"
                 pnlChanges.add(
                     Line(text.count(len(objItem.tupForeign), "file"), f"They become yours. {strHow}: {strCommand}")
                 )
                 if not can_ask() and len(lstFindings) == 1:
-                    objDialog.btnGo.setText(shown("Copy the command"))
+                    objDialog.btnGo.setText(shown("Copy command"))
             for pthFile in objItem.tupHeld:
-                pnlChanges.add(Line(pthFile.name, "macOS no longer holds it back."))
+                pnlChanges.add(Line(pthFile.name, "macOS no longer blocks it."))
         objDialog.layFields.addWidget(pnlChanges)
         return objDialog.exec() == Ask.DialogCode.Accepted
 
     def _fix(self, lstFindings: list[rights.Finding]) -> None:
         """Shows what would change, and makes the changes when that is fine."""
-        if not self._agreed(
-            lstFindings[0].strTitle if len(lstFindings) == 1 else "Fix all of it?", lstFindings, "Make the changes"
-        ):
+        if not self._agreed(lstFindings[0].strTitle if len(lstFindings) == 1 else "Fix all of it?", lstFindings, "Apply"):
             return
         lstForeign = [objItem for objItem in lstFindings if objItem.tupForeign]
         if lstForeign and not can_ask():
@@ -183,7 +181,7 @@ class FileCheck(Group):
         def done(intFiles: int) -> None:
             """Says how many files are as they were."""
             strWords = (
-                f"{text.count(intFiles, 'file')} put back." if intFiles else "Those files were changed again since then."
+                f"{text.count(intFiles, 'file')} restored." if intFiles else "Those files were changed again since then."
             )
             self.frmWindow.say(strWords, "good" if intFiles else "warn")
 
@@ -199,7 +197,7 @@ class FileCheck(Group):
         def ask(objChange: rights.Finding | None) -> None:
             """Asks when files have to change for it."""
             strTitle = f"Share the server with {strGroup}?" if strGroup else "Stop sharing the server?"
-            if objChange is None or self._agreed(strTitle, [objChange], "Share it" if strGroup else "Stop sharing"):
+            if objChange is None or self._agreed(strTitle, [objChange], "Share" if strGroup else "Stop sharing"):
                 self.objBridge.run(lambda: objFiles.share(strGroup, objChange), strSaid="Saved.", fncEnded=self.look)
             else:
                 self._show_choices()

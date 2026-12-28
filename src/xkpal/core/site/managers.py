@@ -152,7 +152,7 @@ class Managers:
         raise SiteError("That manager is not linked any more.")
 
     def set_role(self, strId: str, strRole: str) -> None:
-        """Gives one of them another permission list."""
+        """Gives one of them another role."""
         with self._lckGuard:
             self.find(strId).strRole = strRole
             self._save()

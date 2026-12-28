@@ -6,6 +6,7 @@ who may ask for it and how it answers is described here once.
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -339,7 +340,7 @@ def _setting(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
 
 
 _MINUTES = Ask("minutes", "Warn the players for this many minutes first", "number", 1, 60)
-_REASON = Ask("reason", "What the player gets to read", varUsual="")
+_REASON = Ask("reason", "Reason shown to the player", varUsual="")
 
 ACTIONS: tuple[Action, ...] = (
     Action("status", "Show how the server is doing", "view", _status, strSwitch="discord.status"),
@@ -379,13 +380,13 @@ ACTIONS: tuple[Action, ...] = (
         _ban,
         (
             Ask("player", "Name or ID", "player"),
-            Ask("hours", "For how many hours. 0 is for good", "number", 0, 8760),
+            Ask("hours", "Hours. 0 means permanent", "number", 0, 8760),
             _REASON,
         ),
     ),
-    Action("unban", "Lift a ban", "ban", _unban, (Ask("id", "The player's ID, such as steam_7656119..."),)),
-    Action("presets", "List the sets of settings", "settings", _presets),
-    Action("preset", "Use a set of settings", "settings", _preset, (Ask("name", "The name of the set"),)),
+    Action("unban", "Unban a player", "ban", _unban, (Ask("id", "Player ID, such as steam_7656119..."),)),
+    Action("presets", "List the presets", "settings", _presets),
+    Action("preset", "Use a preset", "settings", _preset, (Ask("name", "Preset name"),)),
     Action(
         "setting",
         "Show or change a world setting",
@@ -410,7 +411,7 @@ def _filled(objAction: Action, dicWith: Mapping[str, object]) -> dict[str, str |
                 raise ActionError(f"Add {objAsk.strName}: {objAsk.strHelp[0].lower()}{objAsk.strHelp[1:]}.")
             dicFull[objAsk.strName] = objAsk.varUsual
         elif objAsk.strKind == "number":
-            if not strGiven.isascii() or not strGiven.isdigit() or int(strGiven[:9]) > objAsk.intMost:
+            if not re.fullmatch("[0-9]{1,9}", strGiven) or int(strGiven) > objAsk.intMost:
                 raise ActionError(f"{objAsk.strName.capitalize()} has to be a number from 0 to {objAsk.intMost}.")
             dicFull[objAsk.strName] = int(strGiven)
         else:

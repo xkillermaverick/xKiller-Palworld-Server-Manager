@@ -23,7 +23,7 @@ class Noticed(Group):
     def __init__(self, frmWindow: Window, strFeature: str, fncFits: Callable[[Event], bool], strEmpty: str) -> None:
         """Remembers which events belong here, and which feature notices them."""
         self._btnAll = button("All events", lambda: frmWindow.open("console:Events"))
-        super().__init__("Noticed lately", f"In the last {DAYS} days.", self._btnAll)
+        super().__init__("Recent", f"In the last {DAYS} days.", self._btnAll)
         self.objEngine, self._strFeature = frmWindow.objEngine, strFeature
         self._fncFits, self._strEmpty = fncFits, strEmpty
         self._varShown: object = None

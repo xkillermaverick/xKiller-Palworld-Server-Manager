@@ -6,14 +6,15 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QPlainTextEdit, QWidget
 
 from ..core import text
 from ..core.detective import Case
 from ..core.language import shown
 from .forms import FeatureForm
+from .links import show_place
 from .widgets import Ask, Group, Line, Pane, Picked, Table, button
 
 if TYPE_CHECKING:
@@ -30,7 +31,7 @@ class Crashes(Pane):
         self.pnlForm = FeatureForm(frmWindow.objBridge, "crash_detective", lambda _blnOn: self._switched())
         self.tblCases = Table(
             [
-                ("What happened", lambda objCase: objCase.strTitle, lambda objCase: objCase.strTitle.casefold()),
+                ("Cause", lambda objCase: objCase.strTitle, lambda objCase: objCase.strTitle.casefold()),
                 (
                     "Ran for",
                     lambda objCase: text.duration(objCase.dblRan, blnShort=True) if objCase.dblRan else "Not known",
@@ -45,7 +46,7 @@ class Crashes(Pane):
         )
         self.pnlForm.pnlInside.add(self.tblCases)
         self.pnlForm.pnlInside.add(
-            Picked(self.tblCases, "Choose a crash to see why it happened.", button("Forget all crashes", self._forget)),
+            Picked(self.tblCases, "Choose a crash to see why it happened.", button("Clear all", self._forget)),
             blnJoined=True,
         )
         self.layColumn.addWidget(self.pnlForm)
@@ -104,7 +105,7 @@ class Crashes(Pane):
     def _build(self, objCase: Case) -> QWidget:
         """The explanation of one crash."""
         wgtCase = Pane()
-        btnCopy = button("Copy for help", lambda: self._copy(objCase))
+        btnCopy = button("Copy details", lambda: self._copy(objCase))
         btnCopy.setToolTip(shown("Leaves out addresses, player IDs and passwords."))
         strWhy = objCase.strWhy
         intTimes = self._objDetective.times(objCase) if self._objDetective is not None else 1
@@ -152,7 +153,7 @@ class Crashes(Pane):
 
     def _open(self, strFolder: str) -> None:
         """Opens the folder Palworld wrote about this crash."""
-        QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.normpath(strFolder)))
+        show_place(os.path.normpath(strFolder))
 
     def _copy(self, objCase: Case) -> None:
         """Copies the crash in words that can be pasted anywhere."""
@@ -164,6 +165,6 @@ class Crashes(Pane):
     def _forget(self) -> None:
         """Empties the list after asking."""
         strWords = "Palworld's own crash folders stay where they are."
-        if self._objDetective is not None and Ask.sure(self, "Forget all crashes?", strWords, "Forget them"):
+        if self._objDetective is not None and Ask.sure(self, "Clear all crashes?", strWords, "Clear"):
             self._objDetective.objBook.clear()
             self.show_cases()

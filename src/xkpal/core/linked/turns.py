@@ -52,7 +52,7 @@ JOBS: tuple[Job, ...] = (
     Job("update", "Update", "Updating", "update"),
     Job("backup", "Back up", "Backing up", "save"),
     Job("save", "Save", "Saving", "save"),
-    Job("say", "Write to the players", "Writing", "talk"),
+    Job("say", "Send messages", "Writing", "talk"),
 )
 BY_ID = {objJob.strId: objJob for objJob in JOBS}
 

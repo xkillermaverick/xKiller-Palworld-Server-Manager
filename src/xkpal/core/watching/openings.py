@@ -53,14 +53,14 @@ def _passwords(dicValues: Mapping[str, str]) -> Iterator[Opening]:
             "The join password is also the admin password",
             "Everybody who can join can also kick, ban and change things. Use two different ones.",
             "world:AdminPassword",
-            "Change it",
+            "Change",
         )
     elif weak(strAdmin) and (blnReachable or strAdmin):
         yield Opening(
             "The admin password is easy to guess" if strAdmin else "There is no admin password",
             f"Use at least {LONG_ENOUGH} signs that are no word. The server lets anybody try as often as they like.",
             "world:AdminPassword",
-            "Change it",
+            "Change",
         )
 
 
@@ -70,7 +70,7 @@ def _way_back(objEngine: Engine) -> Iterator[Opening]:
         return
     if not objEngine.objFeatures.is_on("backups"):
         strWords = "When the world is damaged or deleted, there is nothing to go back to. Turn on scheduled backups."
-        yield Opening("No backups are made by themselves", strWords, "automation", "Turn them on")
+        yield Opening("Automatic backups are off", strWords, "automation", "Turn on")
     elif not objEngine.settings.objBackup.strCopyTo.strip():
         strWords = (
             "Whoever gets to the world gets to the backups too. Keep a second copy on another drive or in a cloud folder."
@@ -80,7 +80,7 @@ def _way_back(objEngine: Engine) -> Iterator[Opening]:
         intFree = shutil.disk_usage(objEngine.objLayout.pthRoot).free
         if intFree < LITTLE_ROOM:
             strWords = f"Only {size(intFree)} are left. A full disk stops the game from saving, and damages worlds."
-            yield Opening("The disk is nearly full", strWords, "backups", "Look at the backups")
+            yield Opening("The disk is nearly full", strWords, "backups", "Open backups")
 
 
 def find(objEngine: Engine) -> list[Opening]:
@@ -93,13 +93,11 @@ def find(objEngine: Engine) -> list[Opening]:
         if not objSite.blnSecure:
             strWords = "Passwords travel to it in the open. Turn on the secure connection, or let only this network in."
             lstFound.append(
-                Opening("The control site is on the internet without protection", strWords, "remote:own", "Change it")
+                Opening("The control site is on the internet without protection", strWords, "remote:own", "Change")
             )
         elif objSite.strTwoStep != "needed":
             strWords = "A stolen password is enough to get in. With the two-step code it is not."
-            lstFound.append(
-                Opening("The control site does not ask everybody for a two-step code", strWords, "remote:own", "Change it")
-            )
+            lstFound.append(Opening("The control site does not require two-step sign-in", strWords, "remote:own", "Change"))
     lstFound += _way_back(objEngine)
     # A container and a sandbox take these rights away again.
     # On Windows the app takes them away itself when it starts the server.

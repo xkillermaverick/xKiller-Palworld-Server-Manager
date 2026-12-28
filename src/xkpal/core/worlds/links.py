@@ -178,14 +178,14 @@ class Links:
             self._objEngine.objWorlds.change_people(objTask, objFound, dicMoves)
         except (SaveError, OSError, ValueError, RuntimeError) as excWhy:
             logApp.warning("Linked players could not be handed over", exc_info=True)
-            strTitle = "A linked player's character was not handed over"
+            strTitle = "A linked player's character was not transferred"
             self._objEngine.announce_event(Kind.TASK_FAILED, strTitle, str(excWhy), Level.WARNING)
             return
         for objOne in lstDue:
             objOne.strHolder, objOne.strNext = objOne.strNext, ""
         self._save()
         strNames = ", ".join(objOne.strName for objOne in lstDue)
-        self._objEngine.announce_event(Kind.NOTE, "Linked players were handed over", strNames, Level.GOOD)
+        self._objEngine.announce_event(Kind.NOTE, "Linked characters were transferred", strNames, Level.GOOD)
 
 
 def _read(varOne: object) -> LinkedPlayer | None:

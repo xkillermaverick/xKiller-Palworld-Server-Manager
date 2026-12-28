@@ -1,0 +1,142 @@
+"""Settings of the ways in which news is sent, and of the bots."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from ..access import Role
+
+
+@dataclass(slots=True)
+class DiscordWebhookSettings:
+    """Alerts to a Discord channel. The address itself is kept with the passwords."""
+
+    blnEnabled: bool = False
+    strName: str = "Palworld server"
+
+
+@dataclass(slots=True)
+class EmailSettings:
+    """Alerts by email."""
+
+    blnEnabled: bool = False
+    strHost: str = "smtp.gmail.com"
+    intPort: int = 587
+    strSecurity: str = "starttls"
+    strUsername: str = ""
+    strSender: str = ""
+    lstRecipients: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class NtfySettings:
+    """Alerts to a phone through ntfy."""
+
+    blnEnabled: bool = False
+    strServer: str = "https://ntfy.sh"
+
+
+@dataclass(slots=True)
+class PushoverSettings:
+    """Alerts to a phone through Pushover."""
+
+    blnEnabled: bool = False
+    strDevice: str = ""
+    # Problems get through while the phone is silent.
+    blnLoud: bool = True
+
+
+@dataclass(slots=True)
+class TelegramAlertSettings:
+    """Alerts through the Telegram bot. Without a chat they go to everybody the bot knows."""
+
+    blnEnabled: bool = False
+    strChat: str = ""
+
+
+@dataclass(slots=True)
+class SlackSettings:
+    """Alerts to a Slack channel. The address itself is kept with the passwords."""
+
+    blnEnabled: bool = False
+
+
+@dataclass(slots=True)
+class WebhookSettings:
+    """Alerts to any other web address."""
+
+    blnEnabled: bool = False
+
+
+@dataclass(slots=True)
+class NotificationSettings:
+    """Which events send an alert, and to where."""
+
+    lstKinds: list[str] = field(
+        default_factory=lambda: [
+            "server.crashed",
+            "server.crash_reason",
+            "server.gave_up",
+            "backup.failed",
+            "save.stalled",
+            "server.memory_high",
+            "task.failed",
+            "servers.unreachable",
+            "protection.watch",
+            "player.rule",
+        ]
+    )
+    objDiscord: DiscordWebhookSettings = field(default_factory=DiscordWebhookSettings)
+    objEmail: EmailSettings = field(default_factory=EmailSettings)
+    objNtfy: NtfySettings = field(default_factory=NtfySettings)
+    objPushover: PushoverSettings = field(default_factory=PushoverSettings)
+    objTelegram: TelegramAlertSettings = field(default_factory=TelegramAlertSettings)
+    objSlack: SlackSettings = field(default_factory=SlackSettings)
+    objWebhook: WebhookSettings = field(default_factory=WebhookSettings)
+
+    def is_on(self, strWay: str) -> bool:
+        """Says if one way to send alerts is on, by the name used in notify.SENDERS."""
+        return bool(getattr(self, f"obj{strWay.capitalize()}").blnEnabled)
+
+
+@dataclass(slots=True)
+class AccessSettings:
+    """The user's own roles, beside the four that are always there."""
+
+    lstRoles: list[Role] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class BotSettings:
+    """Who may use the Discord bot."""
+
+    strServerId: str = ""
+    # Which role goes with which Discord role, by the role's ID.
+    dicRoles: dict[str, str] = field(default_factory=dict)
+    dicRoleNames: dict[str, str] = field(default_factory=dict)
+    blnAnyoneCanView: bool = True
+    # The message with buttons that keeps itself up to date, and the channel it is in.
+    strPanelChannel: str = ""
+    strPanelMessage: str = ""
+
+
+@dataclass(slots=True)
+class TelegramSettings:
+    """Who may use the Telegram bot."""
+
+    # Which role goes with which person, by their Telegram ID, and what to call them.
+    dicPeople: dict[str, str] = field(default_factory=dict)
+    dicNames: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class ChatSettings:
+    """Commands typed in the game's own chat."""
+
+    strMark: str = "!"
+    # Which role goes with which player, by the player's ID, and what to call them.
+    dicPeople: dict[str, str] = field(default_factory=dict)
+    dicNames: dict[str, str] = field(default_factory=dict)
+    blnAnyoneCanView: bool = True
+    # Ask for a code first, which only the real player gets to see. This needs PalDefender.
+    blnCheckTwice: bool = True

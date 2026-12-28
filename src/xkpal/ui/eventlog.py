@@ -52,18 +52,18 @@ class EventLog(Pane):
         for intDays, strName in DAYS:
             self.cboDays.addItem(shown(strName), intDays)
         self.cboDays.setCurrentIndex(1)
-        for cboFilter, strName in ((self.cboKind, "Kind of event"), (self.cboDays, "Time")):
+        for cboFilter, strName in ((self.cboKind, "Event type"), (self.cboDays, "Time")):
             cboFilter.setAccessibleName(shown(strName))
             # It may get narrower than its longest choice, so that a small window has room for all of them.
             cboFilter.setMinimumWidth(110)
             cboFilter.currentIndexChanged.connect(lambda _intIndex: self.show_events())
-        layTop = row(self.txtFind, self.cboKind, self.cboDays, button("Save as a file", self._save), intSpacing=8)
+        layTop = row(self.txtFind, self.cboKind, self.cboDays, button("Export", self._save), intSpacing=8)
         layTop.setStretch(0, 1)
         self.layColumn.addLayout(layTop)
         self.tblEvents = Table(
             [
-                ("What happened", self._words, lambda objEvent: objEvent.strTitle.casefold()),
-                ("Asked for by", lambda objEvent: objEvent.strBy or "The app", None),
+                ("Event", self._words, lambda objEvent: objEvent.strTitle.casefold()),
+                ("Requested by", lambda objEvent: objEvent.strBy or "The app", None),
                 ("When", lambda objEvent: text.when(objEvent.dblAt), lambda objEvent: objEvent.dblAt),
             ],
             "Nothing like that happened.",
@@ -112,7 +112,7 @@ class EventLog(Pane):
     def _save(self) -> None:
         """Keeps the events that are shown as a file for a spreadsheet."""
         strPath, _ = QFileDialog.getSaveFileName(
-            self.frmWindow, shown("Save the events"), "Palworld events.csv", "Table (*.csv)"
+            self.frmWindow, shown("Export events"), "Palworld events.csv", "Table (*.csv)"
         )
         if strPath:
             lstEvents = self._chosen()

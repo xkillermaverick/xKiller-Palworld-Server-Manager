@@ -15,7 +15,7 @@ class Way:
 
 
 WAYS = (
-    Way("direct", "By itself", "The fastest and simplest way. This app starts the server as a normal program."),
+    Way("direct", "Direct", "The fastest and simplest way. This app starts the server as a normal program."),
     Way(
         "wine",
         "With Wine or Proton",

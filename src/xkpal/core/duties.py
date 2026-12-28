@@ -70,7 +70,7 @@ def _guests(objGuard: Guard, objSettings: AppSettings) -> Duty:
                 strTitle,
                 GUARD,
                 "The list of invited players is empty, so nobody can join. Add players on the Players page, or turn it off.",
-                "Let everyone in",
+                "Allow everyone",
                 {"useWhitelist": "False"},
                 blnWarning=True,
             )

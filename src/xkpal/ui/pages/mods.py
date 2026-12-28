@@ -5,8 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QVBoxLayout, QWidget
 
 from ...core import addons, mods
@@ -16,6 +14,7 @@ from ...core.modstore.placing import schema_folder, script_folder
 from ...core.modstore.shown import Shown
 from ..findmods import MOD_FILES, Arriving, FindMods, get_file
 from ..forms import FeatureForm
+from ..links import go, show_place
 from ..widgets import EDGE, Ask, Group, Line, Page, Pane, Panes, Picked, Switch, Table, Tabs, button, label
 
 if TYPE_CHECKING:
@@ -39,7 +38,7 @@ class Tool(QWidget):
         self.lblState = label("", "soft")
         layWords.addWidget(self.lblState)
         layAcross.addLayout(layWords, 1)
-        btnSite = button("Website", lambda: QDesktopServices.openUrl(QUrl(objAddon.strPage)), "link")
+        btnSite = button("Website", lambda: go(objAddon.strPage), "link")
         btnSite.setAccessibleName(shown(f"{objAddon.strName} website"))
         self.btnRemove = button("Remove", self._remove)
         self.btnInstall = button("Install", self._install)
@@ -78,7 +77,7 @@ class Tool(QWidget):
             self.frmPage.frmWindow,
             f"Get {self.objAddon.strName}?",
             f"{strNote}It comes from its authors' GitHub page.",
-            "Get it",
+            "Get",
         ):
             self.frmPage.objBridge.attempt(lambda: self.frmPage.objEngine.install_addon(self.objAddon))
 
@@ -123,7 +122,7 @@ class Mods(Page):
         self.tblList = Table(
             [
                 ("Mod", lambda objShown: Name(objShown.strName), lambda objShown: objShown.strName.lower()),
-                ("Kind", lambda objShown: objShown.strKind, lambda objShown: objShown.strKind),
+                ("Type", lambda objShown: objShown.strKind, lambda objShown: objShown.strKind),
                 ("Source", lambda objShown: objShown.strFrom, lambda objShown: objShown.strFrom),
                 ("Version", self._version, None),
                 ("State", self._state, None),
@@ -306,7 +305,7 @@ class Mods(Page):
     def _show(self) -> None:
         """Opens the folder of the chosen mod."""
         pthPlace = self.tblList.current.tupMods[0].pthLocation
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(pthPlace if pthPlace.is_dir() else pthPlace.parent)))
+        show_place(pthPlace if pthPlace.is_dir() else pthPlace.parent)
 
     def _add(self) -> None:
         """Adds a mod from a file."""

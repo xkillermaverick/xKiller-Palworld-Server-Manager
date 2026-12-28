@@ -93,7 +93,7 @@ class Host:
 
     def _blocked(self, strAddress: str, strWhy: str) -> None:
         """Writes down that an address is kept out."""
-        self.objEngine.announce_event(Kind.WATCH, f"{strAddress} is kept off the control site", strWhy, Level.WARNING)
+        self.objEngine.announce_event(Kind.WATCH, f"{strAddress} is blocked from the control site", strWhy, Level.WARNING)
 
     # Who
 
@@ -105,9 +105,9 @@ class Host:
         return Person(f"{objMember.strName}, {strWhere}", setRights)
 
     def role_name(self, strRole: str) -> str:
-        """The name of a permission list."""
+        """The name of a role."""
         lstRoles = access.roles(self.objEngine.settings.objAccess.lstRoles)
-        return next((objRole.strName for objRole in lstRoles if objRole.strId == strRole), "Removed list")
+        return next((objRole.strName for objRole in lstRoles if objRole.strId == strRole), "Deleted role")
 
     def pages(self, objPerson: Person) -> list[str]:
         """The pages somebody gets to see."""
@@ -155,7 +155,7 @@ class Host:
         """What this site is called in an address: the names the user gave, and those of this computer."""
         strOwn = socket.gethostname().lower()
         lstNames = [strName.strip().lower().rstrip(".") for strName in self.options.lstNames if strName.strip()]
-        lstNames += ["localhost", "127.0.0.1", "::1", strOwn, f"{strOwn}.local", addresses.home()]
+        lstNames += ["localhost", "127.0.0.1", "::1", strOwn, f"{strOwn}.local", addresses.home_lately()]
         return [strName for strName in dict.fromkeys(lstNames) if strName]
 
     def knows(self, strName: str) -> bool:

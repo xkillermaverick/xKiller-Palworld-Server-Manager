@@ -1,0 +1,90 @@
+"""Settings of the websites the server is controlled from."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass(slots=True)
+class StandingSettings:
+    """What the website said last about a sign-in or a product key, for the times when it cannot be reached."""
+
+    strAccount: str = ""
+    blnActive: bool = False
+    intOfflineDays: int = 0
+    strWarning: str = ""
+    dblAnswered: float = 0.0
+    # Why the account may not do anything right now, in the website's words.
+    strRefused: str = ""
+
+
+@dataclass(slots=True)
+class RemoteSettings:
+    """The website. The tokens themselves are in the computer's password store, never here."""
+
+    # Offline mode: nothing is sent to the website and nothing is asked there.
+    blnOffline: bool = False
+    strMachine: str = ""
+    objAccount: StandingSettings = field(default_factory=StandingSettings)
+    objKey: StandingSettings = field(default_factory=StandingSettings)
+    # The account that the person at this computer allowed to control the app.
+    strAllowed: str = ""
+    # The website said that it can control this app.
+    blnWebsiteCan: bool = False
+    intWarnMinutes: int = 1
+    # The orders the person at this computer does not take from the website.
+    lstRefused: list[str] = field(default_factory=list)
+    strEnded: str = ""
+    # What the website lets everybody use before the app is activated.
+    dicFree: dict[str, bool] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class SiteSettings:
+    """The app's own website, for a browser or a phone. The accounts are in a file of their own."""
+
+    intPort: int = 8480
+    # Who can reach it: this computer ("here"), this network ("home") or anybody with the address ("everywhere").
+    strReach: str = "home"
+    blnSecure: bool = True
+    # A certificate of your own. Without one the app makes one, and the browser asks once.
+    strCertificate: str = ""
+    strCertificateKey: str = ""
+    # Names the site is reached under, such as palworld.example.com, and programs that pass visitors on to it.
+    lstNames: list[str] = field(default_factory=list)
+    lstProxies: list[str] = field(default_factory=list)
+    # What it looks like. Empty means the same as the app.
+    strTitle: str = ""
+    strWelcome: str = ""
+    strAccent: str = ""
+    # A theme file for the site alone. "none" means the standard colors, whatever the app uses.
+    strThemeFile: str = ""
+    strPicture: str = ""
+    # Pages nobody gets to see, whatever they may do.
+    lstHidden: list[str] = field(default_factory=list)
+    # Shows if the server is up and how many people play, without signing in.
+    blnPublic: bool = False
+    intStayDays: int = 14
+    intIdleHours: int = 48
+    strTwoStep: str = "offered"
+    # Protection against attackers.
+    blnShield: bool = True
+    intTries: int = 5
+    intBlockMinutes: int = 15
+    intPerMinute: int = 300
+    blnTraps: bool = True
+    lstOnly: list[str] = field(default_factory=list)
+    lstRefused: list[str] = field(default_factory=list)
+    # Two letters for each country. They come from the program that passes visitors on, such as Cloudflare.
+    lstCountries: list[str] = field(default_factory=list)
+    blnOnlyCountries: bool = False
+    # The one folder whose files can be reached. Without a folder, or with all three off, there are no files at all.
+    strFolder: str = ""
+    blnLook: bool = False
+    blnUpload: bool = False
+    blnRemove: bool = False
+    intFileMb: int = 512
+    blnPrograms: bool = False
+    intBinDays: int = 30
+    # Managers on other computers may link themselves, each with a role. They need no account.
+    blnManagers: bool = False

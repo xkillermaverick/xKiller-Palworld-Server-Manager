@@ -22,8 +22,8 @@ class Trouble(Page):
         pnlWhy.add(lblWhy)
         pnlWhy.add_row(
             button("Try again", frmWindow.reload, "primary"),
-            button("Look for an update", lambda: frmWindow.open("updates")),
-            button("Save a report", lambda: frmWindow.open("choices")),
+            button("Check for updates", lambda: frmWindow.open("updates")),
+            button("Save report", lambda: frmWindow.open("choices")),
         ).addStretch(1)
         self.add(pnlWhy)
         self.finish()

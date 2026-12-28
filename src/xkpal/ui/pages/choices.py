@@ -5,8 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QStandardPaths, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QStandardPaths, QTimer
 from PySide6.QtWidgets import QFileDialog
 
 from ...core import administrator, autostart, desktop, language, report
@@ -15,6 +14,7 @@ from ...core.layout import MAC, WINDOWS
 from ..appearance import Appearance
 from ..forms import Form
 from ..languages import missing_letters
+from ..links import show_place
 from ..unattended import Unattended
 from ..widgets import Card, Group, Line, Page, Switch, button, label
 
@@ -35,20 +35,20 @@ class Choices(Page):
         self.add(Appearance(frmWindow))
 
         pnlBehave = Form(self.objBridge, "Opening and closing")
-        chkStartup = Switch("Open when I sign in to this computer", autostart.is_on(self.objEngine.objPaths.strProfile))
+        chkStartup = Switch("Open at sign-in", autostart.is_on(self.objEngine.objPaths.strProfile))
         chkStartup.toggled.connect(self._startup)
         strWhere = "macOS lists it under System Settings, General, Login Items." if MAC else ""
-        pnlBehave.add(Line("Open when I sign in to this computer", strWhere, chkStartup))
-        pnlBehave.switch("Start out of sight", "As an icon next to the clock.", objOptions, "blnStartMinimized")
+        pnlBehave.add(Line("Open at sign-in", strWhere, chkStartup))
+        pnlBehave.switch("Start minimized", "As an icon next to the clock.", objOptions, "blnStartMinimized")
         chkKeep = pnlBehave.switch(
-            "Keep running when I close the window",
+            "Keep running in the background",
             "Backups and restarts only happen while the app is running.",
             objOptions,
             "blnCloseToTray",
         )
         if WINDOWS:
             chkAdmin = pnlBehave.switch(
-                "Always open as administrator",
+                "Run as administrator",
                 "Hardly ever needed.",
                 objOptions,
                 "blnAsAdministrator",
@@ -62,10 +62,10 @@ class Choices(Page):
 
         pnlCare = Card("Help", "Leaves out addresses, player IDs and passwords.")
         pnlCare.add_row(
-            button("Save a problem report", self._report),
+            button("Save report", self._report),
             button(
-                "Open the app's folder",
-                lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.objEngine.objPaths.pthRoot))),
+                "Open app folder",
+                lambda: show_place(self.objEngine.objPaths.pthRoot),
             ),
             1,
         )
@@ -82,17 +82,17 @@ class Choices(Page):
         objOptions = self.objEngine.settings.objInterface
         strOwn = language.NAMES[language.of_computer()]
         pnlLanguage.choice(
-            "Language of this app",
+            "Language",
             "The log stays in English.",
             objOptions,
             "strLanguage",
-            [("auto", f"Same as this computer: {strOwn}"), *language.NAMES.items()],
+            [("auto", f"System language: {strOwn}"), *language.NAMES.items()],
             # The page this list is on is made again, so that has to wait until the list is closed.
             lambda _: QTimer.singleShot(0, self.frmWindow, self.frmWindow.use_language),
         )
         if strMissing := missing_letters():
             pnlLanguage.add(label(strMissing, "warn"))
-        pnlLanguage.add_row(button("Put a translation right", self._correct), 1)
+        pnlLanguage.add_row(button("Improve a translation", self._correct), 1)
         return pnlLanguage
 
     def _correct(self) -> None:
@@ -102,13 +102,13 @@ class Choices(Page):
             self.frmWindow.say("Choose another language first. English is what the others are made from.")
             return
         if self.objBridge.attempt(lambda: language.own_file(strCode, self.objEngine.objPaths.languages)):
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.objEngine.objPaths.languages)))
+            show_place(self.objEngine.objPaths.languages)
             self.frmWindow.say(f"Write your own words in {strCode}.json. They are used when the app opens again.")
 
     def _places(self) -> Group:
         """Where the app can be opened from: the menu, the desktop and the taskbar."""
         objPaths = self.objEngine.objPaths
-        pnlPlaces = Group("Where to open it from", "With the app's own logo and name.")
+        pnlPlaces = Group("Shortcuts", "With the app's own logo and name.")
         self.chkMenu = Switch(desktop.IN_MENU, desktop.in_menu(objPaths.strProfile))
         self.chkMenu.toggled.connect(self._menu)
         pnlPlaces.add(Line(desktop.IN_MENU, "", self.chkMenu))
@@ -118,7 +118,7 @@ class Choices(Page):
             lambda blnOn: self.objBridge.attempt(lambda: desktop.set_on_desktop(blnOn, pthDesktop, objPaths))
         )
         pnlPlaces.add(Line("On the desktop", "", chkDesktop))
-        self.btnPin = button("Pin it", self._pin)
+        self.btnPin = button("Pin", self._pin)
         self.btnPin.setAccessibleDescription(shown(desktop.ON_BAR))
         blnCan = desktop.can_pin()
         pnlPlaces.add(Line(desktop.ON_BAR, desktop.HOW if blnCan else desktop.BY_HAND, self.btnPin if blnCan else None))
@@ -166,7 +166,7 @@ class Choices(Page):
     def _report(self) -> None:
         """Saves a problem report where the user wants it."""
         strPath, _ = QFileDialog.getSaveFileName(
-            self.frmWindow, shown("Save a problem report"), "Palworld manager report.zip", "Zip (*.zip)"
+            self.frmWindow, shown("Save report"), "Palworld manager report.zip", "Zip (*.zip)"
         )
         if strPath:
             self.objBridge.run(lambda: report.save(self.objEngine, Path(strPath)), strSaid="Report saved.")

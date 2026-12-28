@@ -135,7 +135,7 @@ async def fetch(
             return varSaid
         strProblem = str(varSaid.get("problem", "")) if isinstance(varSaid, dict) else ""
         if objAnswer.status == 401:
-            raise Refused("The other computer ended this link, or keeps it out for now.")
+            raise Refused("The other computer removed or suspended this link.")
         raise LinkError(strProblem or f"The other computer answered with error {objAnswer.status}.")
 
 

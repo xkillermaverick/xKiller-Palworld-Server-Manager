@@ -144,7 +144,7 @@ def restore(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]
     """Puts a backup back. The world as it is now is backed up first."""
     objBackup = _backup(objHost, text_of(dicAsked, "id"))
     objHost.do(objCaller, lambda: objHost.objEngine.restore(objBackup))
-    return {"said": "The backup is being put back."}
+    return {"said": "Restoring the backup."}
 
 
 def backup_file(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Path:

@@ -5,20 +5,19 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
 
 from ...core import account, actions
 from ...core.language import shown
 from ..forms import FeatureForm, Steps
+from ..links import go
 from ..people import People, RoleLists
 from ..widgets import EDGE, Group, Page, Pane, Panes, Tabs, button, label, set_role
 
 if TYPE_CHECKING:
     from ..window import Window
 
-TABS = ("Discord", "Telegram", "In the game", "Permission lists")
+TABS = ("Discord", "Telegram", "In the game", "Roles")
 DISCORD_STEPS = (
     "Open the Discord developer page, make a new application, and give it your server's name.",
     "Under Bot, choose Reset Token and copy the token. Paste it here.",
@@ -31,11 +30,6 @@ TELEGRAM_STEPS = (
     "BotFather answers with a token. Paste it here.",
     "Open your new bot in Telegram and send it /start. You then appear here, and one click lets you in.",
 )
-
-
-def _open(strUrl: str) -> None:
-    """Opens a page in the browser."""
-    QDesktopServices.openUrl(QUrl(strUrl))
 
 
 class Bot(Page):
@@ -53,7 +47,7 @@ class Bot(Page):
 
     def show_detail(self, strName: str) -> None:
         """Opens the tab that has what was searched for."""
-        dicTabs = {"Discord bot": 0, "Telegram bot": 1, "Commands in the game's chat": 2}
+        dicTabs = {"Discord bot": 0, "Telegram bot": 1, "Chat commands": 2}
         self.wgtTabs.pick(dicTabs.get(strName, self.wgtTabs.current))
 
     # Discord
@@ -85,15 +79,15 @@ class Bot(Page):
             strNobody="No role was added yet.",
             strIdName="role ID",
             strIdHint="1144332211009988776",
-            strAdd="Add a role",
+            strAdd="Add role",
             fncFits=lambda strId: strId.isascii() and strId.isdigit() and 15 <= len(strId) <= 20,
             strWrong="A role ID is a number with 17 to 19 digits.",
         )
         self._lstPeople.append(pnlRoles)
         wgtPane.layColumn.addWidget(pnlRoles)
-        pnlSteps = Steps("Set it up once", DISCORD_STEPS)
+        pnlSteps = Steps("Setup", DISCORD_STEPS)
         pnlSteps.add_row(
-            button("Open the Discord developer page", lambda: _open("https://discord.com/developers/applications")),
+            button("Open Discord developer page", lambda: go("https://discord.com/developers/applications")),
             1,
             blnJoined=False,
         )
@@ -124,8 +118,8 @@ class Bot(Page):
         )
         self._lstPeople.append(pnlPeople)
         wgtPane.layColumn.addWidget(pnlPeople)
-        pnlSteps = Steps("Set it up once", TELEGRAM_STEPS)
-        pnlSteps.add_row(button("Open BotFather", lambda: _open("https://t.me/BotFather")), 1, blnJoined=False)
+        pnlSteps = Steps("Setup", TELEGRAM_STEPS)
+        pnlSteps.add_row(button("Open BotFather", lambda: go("https://t.me/BotFather")), 1, blnJoined=False)
         wgtPane.layColumn.addWidget(pnlSteps)
 
     def _asked(self) -> Mapping[str, str]:
@@ -141,12 +135,12 @@ class Bot(Page):
         if self.objEngine.distant:
             wgtPane.layColumn.addWidget(label("Only works on the server's computer.", "soft"))
             return
-        pnlForm = FeatureForm(self.objBridge, "chat_commands", lambda _blnOn: self.refresh(), "Take commands from the chat")
+        pnlForm = FeatureForm(self.objBridge, "chat_commands", lambda _blnOn: self.refresh(), "Chat commands")
         pnlInside = pnlForm.pnlInside
         self.lblGame = label("", "soft")
         pnlInside.add(self.lblGame)
         pnlInside.choice(
-            "A command begins with",
+            "Command prefix",
             "",
             objOptions,
             "strMark",
@@ -159,7 +153,7 @@ class Bot(Page):
             "blnAnyoneCanView",
         )
         pnlInside.switch(
-            "Ask for a code before anything serious",
+            "Confirm risky commands",
             "Needs PalDefender.",
             objOptions,
             "blnCheckTwice",
@@ -167,14 +161,14 @@ class Bot(Page):
         wgtPane.layColumn.addWidget(pnlForm)
         pnlPeople = People(
             self.frmWindow,
-            "Players who may do more",
+            "Player permissions",
             "",
             objOptions.dicPeople,
             objOptions.dicNames,
             strNobody="No player was added yet.",
             strIdName="player ID",
             strIdHint="steam_76561190000000000",
-            strAdd="Add a player",
+            strAdd="Add player",
             fncFits=lambda strId: "_" in strId and strId.isascii() and " " not in strId,
             strWrong="A player ID looks like steam_7656119... It is on the Players page.",
         )
@@ -193,10 +187,10 @@ class Bot(Page):
         pnlList.add(wgtList)
         wgtPane.layColumn.addWidget(pnlList)
 
-    # Permission lists
+    # Roles
 
     def _lists(self, wgtPane: Pane) -> None:
-        """What each permission list allows."""
+        """What each role allows."""
 
         def after() -> None:
             """The lists of people show the new names."""

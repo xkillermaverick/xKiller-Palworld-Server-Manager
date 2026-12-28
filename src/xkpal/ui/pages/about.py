@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QButtonGroup, QLabel, QPlainTextEdit
 
 from ... import APP_NAME, HOMEPAGE, __version__
@@ -13,6 +12,7 @@ from ...core import usage
 from ...core.language import shown
 from ...core.paths import asset
 from .. import logo
+from ..links import go
 from ..widgets import EDGE, Card, Group, Option, Page, Section, button, label, row
 
 if TYPE_CHECKING:
@@ -96,7 +96,7 @@ PROJECTS = (
         "Bringing worlds into the Xbox app",
     ),
     ("CityHash by Google", "MIT", "https://github.com/google/cityhash", "Player IDs from Steam IDs"),
-    ("Takaro", "A paid service", "https://takaro.io/games/palworld", "Bans that end by themselves"),
+    ("Takaro", "A paid service", "https://takaro.io/games/palworld", "Temporary bans"),
     ("AMP by CubeCoders", "A paid product", "https://cubecoders.com/AMP", "Many servers in one place"),
     ("Pterodactyl", "MIT", "https://github.com/pterodactyl/panel", "Servers in containers"),
     ("Pelican", "AGPL-3.0", "https://github.com/pelican/panel", "Servers in containers"),
@@ -130,17 +130,12 @@ PARTS = (
 )
 
 
-def go(strAddress: str) -> None:
-    """Opens an address in the user's own browser."""
-    QDesktopServices.openUrl(QUrl(strAddress))
-
-
 class Use(Group):
     """How the app is used. It is free for fun, and a business needs a product key."""
 
     def __init__(self, frmWindow: Window) -> None:
         """Shows the two ways with what belongs to each."""
-        super().__init__("How you use it", "This stays on your computer.")
+        super().__init__("Usage", "This stays on your computer.")
         self.objUsage = frmWindow.objEngine.objUsage
         self.objMarks = QButtonGroup(self)
         self.dicOptions: dict[str, Option] = {}
@@ -199,7 +194,7 @@ class About(Page):
         self.wgtUse = Use(frmWindow)
         self.add(self.wgtUse)
 
-        pnlFirst = Card("Where it started")
+        pnlFirst = Card("Original project")
         pnlFirst.add(
             label(
                 "Andrew Rutherford (Andrew1175) made the original Palworld Dedicated Server Manager. This project exists because of "
@@ -227,7 +222,7 @@ class About(Page):
         for strName, strLicense, strAddress, strIdea in PROJECTS:
             pnlIdeas.add(self._credit(strName, f"{strIdea}. {strLicense}.", strAddress))
         self.add(pnlIdeas)
-        pnlTools = Group("Tools this app can install for you")
+        pnlTools = Group("Optional tools")
         for strName, strLicense, strAddress in TOOLS:
             pnlTools.add(self._credit(strName, strLicense, strAddress))
         self.add(pnlTools)
@@ -237,7 +232,7 @@ class About(Page):
         pnlParts.add_row(button("All licenses", lambda: go(LICENSES)), 1, blnJoined=False)
         self.add(pnlParts)
 
-        wgtChanges = Section("What changed")
+        wgtChanges = Section("What's new")
         txtLog = QPlainTextEdit()
         txtLog.setReadOnly(True)
         txtLog.setMinimumHeight(260)

@@ -52,7 +52,7 @@ class Alerts(Page):
         self.pnlForm = pnlForm.pnlInside
         self.add(pnlForm)
         self._kinds()
-        self.wgtWays = Section("Where they go", "")
+        self.wgtWays = Section("Send to", "")
         self.wgtWays.setVisible(pnlForm.chkPower.isChecked())
         self.layPlaces = QVBoxLayout()
         self.layPlaces.setSpacing(10)
@@ -100,7 +100,7 @@ class Alerts(Page):
 
         pnlInside.add_row(
             button(
-                "Send a test",
+                "Send test",
                 lambda: self.objBridge.run(lambda: notify.send_test(self.objEngine, strName), strSaid="Test sent."),
             ),
             1,
@@ -187,9 +187,7 @@ class Alerts(Page):
         """The fields for Telegram."""
         objTarget = self.objEngine.settings.objNotifications.objTelegram
         pnlInside = self._way("Telegram", "Uses the bot you set up under Bots and commands.", objTarget)
-        pnlInside.text(
-            "Chat", "Leave it empty to write to everybody on the bot's list.", objTarget, "strChat", "-1001234567890"
-        )
+        pnlInside.text("Chat", "Leave empty to message everyone on the bot's list.", objTarget, "strChat", "-1001234567890")
         self._test(pnlInside, "telegram")
 
     def _slack(self) -> None:
@@ -207,7 +205,7 @@ class Alerts(Page):
     def _webhook(self) -> None:
         """The fields for any other web address."""
         objTarget = self.objEngine.settings.objNotifications.objWebhook
-        pnlInside = self._way("Any other service", "Sends each alert as JSON to an address you choose.", objTarget)
+        pnlInside = self._way("Other service", "Sends each alert as JSON to an address you choose.", objTarget)
         pnlInside.secret("Address", "", "webhook_url", "https://example.com/alerts")
         self._test(pnlInside, "webhook")
         self.lblProblem = label("", "bad")

@@ -192,7 +192,7 @@ class HandOver(Tool):
         self.wgtWho.layOuter.addSpacing(6)
         self.wgtWho.add(self.tblPeople)
         self.add(self.wgtWho)
-        self.pnlTo = Group(self.title("Choose who gets it"))
+        self.pnlTo = Group(self.title("Choose the new owner"))
         self.wgtTo = AccountField(self, "The other account")
         self.pnlTo.add(Line("The other account", "", self.wgtTo, blnStacked=True))
         self.add(self.pnlTo)
@@ -201,7 +201,7 @@ class HandOver(Tool):
         self.lblGo = label("", "soft")
         self.pnlGo.add(self.lblGo)
         self.add(self.pnlGo)
-        self.btnGo.setText(shown("Give the character away"))
+        self.btnGo.setText(shown("Transfer character"))
         self.wgtWorld.sigOpened.connect(self._opened)
         self.tblPeople.sigPicked.connect(self._picked)
         self.wgtTo.sigChanged.connect(self.refresh)
@@ -301,21 +301,21 @@ class Linked(Tool):
         self.pnlWho = Group("Linked players")
         self.add(self.pnlWho)
         self.pnlHow = Group("How it works")
-        self.chkFollow = Switch("Hand the character over by itself", self.objLinks.blnFollow)
+        self.chkFollow = Switch("Transfer automatically", self.objLinks.blnFollow)
         self.chkFollow.toggled.connect(self.objLinks.follow)
         self.pnlHow.add(
             Line(
-                "Hand the character over by itself",
+                "Transfer automatically",
                 "At every restart, to the account that joined last.",
                 self.chkFollow,
             )
         )
         self.add(self.pnlHow)
-        self.pnlNew = Group("Link two accounts")
-        self.wgtNow, self.wgtOther = AccountField(self, "Has the character now"), AccountField(self, "The other account")
-        self.pnlNew.add(Line("Has the character now", "", self.wgtNow, blnStacked=True))
+        self.pnlNew = Group("Link accounts")
+        self.wgtNow, self.wgtOther = AccountField(self, "Current owner"), AccountField(self, "The other account")
+        self.pnlNew.add(Line("Current owner", "", self.wgtNow, blnStacked=True))
         self.pnlNew.add(Line("The other account", "", self.wgtOther, blnStacked=True))
-        self.btnGo.setText(shown("Link them"))
+        self.btnGo.setText(shown("Link"))
         self.btnGo.clicked.disconnect()
         self.btnGo.clicked.connect(self._link)
         self.pnlNew.add_row(self.btnGo, 1)

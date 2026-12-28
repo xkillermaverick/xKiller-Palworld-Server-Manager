@@ -72,16 +72,16 @@ class LinkedManagers(Fold):
         self.pnlList.empty()
         for objOne in lstAll:
             self._manager(objHost, objOne)
-        self.pnlList.add_row(button("Let another manager connect", self._offer, "primary"), 1, blnJoined=False)
+        self.pnlList.add_row(button("Link another manager", self._offer, "primary"), 1, blnJoined=False)
 
     @staticmethod
     def _note(objOne: Manager) -> str:
         """How it is with one of them, for the line under its name."""
         if objOne.blnStopped:
-            return "Kept out for now."
+            return "Suspended."
         # One that is connected is heard all the time, so the exact minute would only make the line flicker.
         strWhen = (
-            "Connected" if time.time() - objOne.dblSeen < 180 else f"Last here {text.when(objOne.dblSeen, blnInside=True)}"
+            "Connected" if time.time() - objOne.dblSeen < 180 else f"Last seen {text.when(objOne.dblSeen, blnInside=True)}"
         )
         return f"{strWhen}, from {objOne.strAddress}." if objOne.strAddress else f"{strWhen}."
 
@@ -92,11 +92,9 @@ class LinkedManagers(Fold):
         btnMore = button("More")
         btnMore.setAccessibleName(shown(f"More about {objOne.strName}"))
         mnuMore = QMenu(btnMore)
-        mnuMore.addAction(
-            shown("Let in again" if objOne.blnStopped else "Keep out for now"), lambda: self._stop(objHost, objOne)
-        )
+        mnuMore.addAction(shown("Allow" if objOne.blnStopped else "Suspend"), lambda: self._stop(objHost, objOne))
         mnuMore.addSeparator()
-        mnuMore.addAction(shown("End the link"), lambda: self._remove(objHost, objOne))
+        mnuMore.addAction(shown("Unlink"), lambda: self._remove(objHost, objOne))
         btnMore.setMenu(mnuMore)
         wgtBoth = QWidget()
         layBoth = row(cboRole, btnMore)
@@ -114,12 +112,12 @@ class LinkedManagers(Fold):
             return
         objDialog = Ask(
             self.frmWindow,
-            "Let another manager connect",
+            "Link another manager",
             "You can change this later.",
-            "Make a code",
+            "Create code",
         )
         cboRole = role_picker(self.frmWindow, "admin")
-        lblTitle = label("Permission list", "name")
+        lblTitle = label("Role", "name")
         lblTitle.setBuddy(cboRole)
         objDialog.layFields.addWidget(lblTitle)
         objDialog.layFields.addWidget(cboRole)
@@ -131,7 +129,7 @@ class LinkedManagers(Fold):
         """Shows the code until it was used, and closes by itself then."""
         objDialog = Ask(
             self.frmWindow,
-            "The code for the other manager",
+            "Pair code",
             "Paste it there under Servers, A server on another computer. It works once, for ten minutes.",
             "Copy",
         )
@@ -174,9 +172,9 @@ class LinkedManagers(Fold):
     # What can be done with those that are linked
 
     def _give(self, objHost: Host, objOne: Manager, strRole: str) -> None:
-        """Gives one of them another permission list."""
+        """Gives one of them another role."""
         if self.objBridge.attempt(lambda: objHost.objManagers.set_role(objOne.strId, strRole)):
-            self.pnlSite.note(f"Linked manager: {objOne.strName}", f"May do now: {role_name(self.frmWindow, strRole)}")
+            self.pnlSite.note(f"Linked manager: {objOne.strName}", f"Role now: {role_name(self.frmWindow, strRole)}")
         self.show_managers()
 
     def _stop(self, objHost: Host, objOne: Manager) -> None:
@@ -184,7 +182,7 @@ class LinkedManagers(Fold):
         blnStopped = not objOne.blnStopped
         if self.objBridge.attempt(lambda: objHost.objManagers.stop(objOne.strId, blnStopped)):
             if blnStopped:
-                self.pnlSite.note(f"{objOne.strName} is kept out for now")
+                self.pnlSite.note(f"{objOne.strName} was suspended")
             else:
                 self.pnlSite.note(f"{objOne.strName} may use this manager again")
         self.show_managers()
@@ -192,7 +190,7 @@ class LinkedManagers(Fold):
     def _remove(self, objHost: Host, objOne: Manager) -> None:
         """Ends a link after asking."""
         strText = "It cannot see or do anything here any more."
-        if not Ask.sure(self.frmWindow, f"End the link to {objOne.strName}?", strText, "End the link", blnDanger=True):
+        if not Ask.sure(self.frmWindow, f"Unlink {objOne.strName}?", strText, "Unlink", blnDanger=True):
             return
         if self.objBridge.attempt(lambda: objHost.objManagers.remove(objOne.strId)):
             self.pnlSite.note(f"{objOne.strName} is no longer linked to this manager")

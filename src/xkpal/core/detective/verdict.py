@@ -90,7 +90,7 @@ def _went_down(objFacts: Facts) -> Answer | None:
             "The server was running when Windows restarted the computer to finish its updates.",
             [
                 ["Set the active hours in Windows Update to the time people play.", ""],
-                ["Let the server start again by itself.", "automation"],
+                ["Turn on Restart after a crash.", "automation"],
                 lstWorld,
             ],
         )

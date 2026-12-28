@@ -29,11 +29,12 @@ logApp = logging.getLogger(__name__)
 WORD_FOR = 60.0
 STAYS_FOR = 12 * 3600.0
 # What a browser may send along, and what it gets to see. Cookies and keys stay on their own side.
-_IN = ("Accept", "Content-Type", "Range", "If-None-Match", "If-Modified-Since", "Sec-Fetch-Site")
+_IN = ("Accept", "Accept-Encoding", "Content-Type", "Range", "If-None-Match", "If-Modified-Since", "Sec-Fetch-Site")
 _OUT = (
     *("Content-Type", "Content-Disposition", "Content-Range", "Accept-Ranges", "Cache-Control", "ETag", "Last-Modified"),
     *("X-Content-Type-Options", "Referrer-Policy", "X-Frame-Options", "Cross-Origin-Resource-Policy", "Retry-After"),
     *("Cross-Origin-Opener-Policy", "Permissions-Policy", "Access-Control-Allow-Origin", "X-Accel-Buffering"),
+    *("Content-Encoding", "Vary"),
 )
 
 
@@ -122,6 +123,8 @@ class Gateway:
         """One question to the other computer."""
         assert self._objSession is not None
         dicHeaders = {strName: objRequest.headers[strName] for strName in _IN if strName in objRequest.headers}
+        # Answers are passed on as they arrive, so they may only be packed in a way this browser can unpack.
+        dicHeaders.setdefault("Accept-Encoding", "identity")
         dicHeaders |= {strName: strValue for strName, strValue in dicKey.items() if strName not in SITE_MARK}
         for strName in SITE_MARK:
             # Whether a page of the site asked is for the other side to judge, so its mark is passed on and never added.

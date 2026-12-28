@@ -129,7 +129,7 @@ SETTINGS: tuple[Setting, ...] = (
         False,
         "action",
         "Ban the player's address too",
-        "Everyone in the same house, or on the same mobile network, is kept out with them.",
+        "This also blocks everyone in the same house or on the same mobile network.",
     ),
     _flag("announcePunishments", False, "action", "Tell everyone when a cheater is removed"),
     _flag("doActionUponIllegalPalStats", True, "action", "Also act on Pals with impossible stats"),

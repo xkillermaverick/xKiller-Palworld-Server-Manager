@@ -338,7 +338,7 @@ class WorldTools:
         def work(objTask: Task, pthStaging: Path) -> tuple[str, list[str]]:
             """The job itself."""
             objReport = moves.change_people(pthStaging, dicMoves, progress(objTask, 15, 85))
-            return "The characters were handed over", _said(objReport)
+            return "The characters were transferred", _said(objReport)
 
         return self._in_place(objFound, "Handing characters over", work)
 
@@ -352,7 +352,7 @@ class WorldTools:
         def try_copy(objTask: Task) -> None:
             """Opens the older copy while the server still runs. A damaged one is no reason to stop it."""
             if objCopy is not None:
-                objTask.update("Looking at the older copy")
+                objTask.update("Scanning the older copy")
                 with tempfile.TemporaryDirectory(prefix="xkpal-", ignore_cleanup_errors=True) as strFolder:
                     check.replace_world(Path(strFolder), objCopy)
 
@@ -466,7 +466,7 @@ class WorldTools:
             objTask.update("Copying the world", 10)
             moves.copy_world(pthWorld, pthStaging, blnWhole=False)
             strTitle, lstText = fncWork(objTask, pthStaging)
-            objTask.update("Putting the world back", 90, blnCanCancel=False)
+            objTask.update("Restoring the world", 90, blnCanCancel=False)
             put(pthStaging, pthWorld)
         return strTitle, [*lstText, strKept]
 

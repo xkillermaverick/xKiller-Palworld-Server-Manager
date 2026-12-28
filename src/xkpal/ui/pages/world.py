@@ -34,8 +34,8 @@ class World(SettingsPage):
         mnuFileMenu = QMenu(btnFileButton)
         mnuFileMenu.addAction(shown("Paste settings"), self._paste)
         mnuFileMenu.addSeparator()
-        mnuFileMenu.addAction(shown("Copy the finished file"), lambda: self._copy(blnPrivate=True))
-        mnuFileMenu.addAction(shown("Copy it without passwords"), lambda: self._copy(blnPrivate=False))
+        mnuFileMenu.addAction(shown("Copy file"), lambda: self._copy(blnPrivate=True))
+        mnuFileMenu.addAction(shown("Copy without passwords"), lambda: self._copy(blnPrivate=False))
         mnuFileMenu.addAction(shown("Save a copy"), self._write)
         btnFileButton.setMenu(mnuFileMenu)
         self.layTop.addWidget(btnFileButton)
@@ -76,7 +76,7 @@ class World(SettingsPage):
             self.wgtBanner.show_for(
                 f"Waiting for the next restart: {self.names(lstWaiting)}.",
                 ("Restart now", lambda: self.objBridge.attempt(self.objEngine.restart_server)),
-                ("Drop these changes", self._drop),
+                ("Discard changes", self._drop),
             )
         else:
             self.wgtBanner.hide()
@@ -86,7 +86,7 @@ class World(SettingsPage):
             self.wgtOverride.show_for(
                 "This world came from co-op and carries its own settings, so the ones here are ignored.",
                 (
-                    "Use these settings instead",
+                    "Use these settings",
                     lambda: self.objBridge.attempt(lambda: self.objEngine.set_options_aside(pthFolder)),
                 ),
             )
@@ -162,12 +162,12 @@ class World(SettingsPage):
             actEntry.setToolTip(shown(objItem.strHelp))
         self.mnuChoices.setToolTipsVisible(True)
         self.mnuChoices.addSeparator()
-        self.mnuChoices.addAction(shown("Save these settings as a preset"), self._keep)
-        self.mnuChoices.addAction(shown("Use settings from a file"), self._import)
+        self.mnuChoices.addAction(shown("Save as preset"), self._keep)
+        self.mnuChoices.addAction(shown("Import from file"), self._import)
         if lstMine:
             mnuExport, mnuRemove = (
-                self.mnuChoices.addMenu(shown("Export a preset")),
-                self.mnuChoices.addMenu(shown("Delete a preset")),
+                self.mnuChoices.addMenu(shown("Export preset")),
+                self.mnuChoices.addMenu(shown("Delete preset")),
             )
             for objItem in lstMine:
                 mnuExport.addAction(shown(objItem.strName), lambda objItem=objItem: self._export(objItem))
@@ -177,7 +177,7 @@ class World(SettingsPage):
         """Saves the settings on the screen as a preset."""
         strName = Ask.words(
             self.frmWindow,
-            "Save as a preset",
+            "Save as preset",
             "Names, passwords and addresses are left out, so it is safe to share.",
             "Save",
             strHint="Weekend",
@@ -201,7 +201,7 @@ class World(SettingsPage):
     def _export(self, objItem: presets.Preset) -> None:
         """Saves a preset as a file to share."""
         strPath, _ = QFileDialog.getSaveFileName(
-            self.frmWindow, shown("Export a preset"), f"{objItem.strName}.json", "Presets (*.json)"
+            self.frmWindow, shown("Export preset"), f"{objItem.strName}.json", "Presets (*.json)"
         )
         if strPath and self.objBridge.attempt(lambda: shutil.copyfile(objItem.pthLocation, strPath)):
             self.frmWindow.say("Preset exported.", "good")

@@ -23,7 +23,7 @@ from pathlib import Path
 from . import bundle
 from .download import DownloadError, fetch_json
 from .files import write_atomic
-from .layout import MAC, WINDOWS
+from .layout import MAC, WINDOWS, of_windows
 from .paths import helper_command, is_finished, starter
 from .tasks import Task
 
@@ -278,7 +278,7 @@ def python_command(strVersion: str) -> list[str]:
     strLine = ".".join(strVersion.split(".")[:2])
     if WINDOWS and pthHome is not None:
         # A program cannot replace the Python it runs on, so the launcher does it after the app has closed.
-        return ["cmd.exe", "/d", "/c", str(pthHome / "Launcher.cmd"), "--new-python", strLine, str(os.getpid())]
+        return [of_windows("cmd.exe"), "/d", "/c", str(pthHome / "Launcher.cmd"), "--new-python", strLine, str(os.getpid())]
     if MAC and "/Cellar/" in str(Path(_python()).resolve()) and (strBrew := shutil.which("brew")):
         return [strBrew, "install" if strLine not in sys.version[:5] else "upgrade", f"python@{strLine}"]
     return []

@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import time
 import urllib.request
 
 LOOKUP = "https://ipv4.icanhazip.com"
+KEPT = 15.0  # Seconds that the address on the home network is remembered.
+
+_lstHome: list[tuple[float, str]] = []
 
 
 def home() -> str:
@@ -18,6 +22,14 @@ def home() -> str:
             return str(sckProbe.getsockname()[0])
         except OSError:
             return ""
+
+
+def home_lately() -> str:
+    """The same, a few seconds old at most. The site asks for it with every request."""
+    dblNow = time.monotonic()
+    if not _lstHome or dblNow - _lstHome[0][0] > KEPT:
+        _lstHome[:] = [(dblNow, home())]
+    return _lstHome[0][1]
 
 
 def internet() -> str:

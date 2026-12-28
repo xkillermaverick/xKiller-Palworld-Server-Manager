@@ -88,11 +88,11 @@ class TuneUp(Page):
                 self.cboRate,
             )
         )
-        self.chkData = Switch("Allow more data for each player")
+        self.chkData = Switch("More data per player")
         self.chkData.toggled.connect(lambda blnOn: self._change(blnRaisedData=blnOn))
         pnlSpeed.add(
             Line(
-                "Allow more data for each player",
+                "More data per player",
                 "Some hosts suggest it for rubber-banding. Change this alone and compare.",
                 self.chkData,
             )
@@ -105,7 +105,7 @@ class TuneUp(Page):
             self._look()
 
         pnlSpeed.switch(
-            "Use the multithreading options",
+            "Multithreading options",
             "Since 1.0, Pocketpair says leaving them out may run better.",
             objLaunch,
             "blnPerformanceFlags",
@@ -126,15 +126,15 @@ class TuneUp(Page):
         objSmoother = next(objItem for objItem in presets.BUILT_IN if objItem.strName == "Smoother")
         pnlSpeed.add(
             Line(
-                "Give the server less to do",
+                "Reduce server load",
                 f"{objSmoother.strHelp} You can look the settings over before you save them.",
-                button("Fill it in", lambda: self._use(objSmoother)),
+                button("Fill in", lambda: self._use(objSmoother)),
             )
         )
         wgtPane.layColumn.addWidget(pnlSpeed)
 
         self.pnlLog = Group(
-            "What each speed did on this PC",
+            "Results on this computer",
             "Try one speed for an evening, then another.",
         )
         self.tblList = Table(
@@ -147,7 +147,7 @@ class TuneUp(Page):
             ],
             "Numbers appear here after someone has played for a few minutes.",
             strIcon="gauge",
-            strName="What each speed did",
+            strName="Results",
         )
         self.pnlLog.add(self.tblList)
         self.btnOver = button("Start over", self._forget)
@@ -169,7 +169,7 @@ class TuneUp(Page):
     def _show(self, lstFindings: list[doctor.Finding]) -> None:
         """Shows everything that was found."""
         self.lstFindings = lstFindings
-        for pnlMain, blnAdvice, strAction in ((self.pnlWrong, False, "Fix"), (self.pnlTips, True, "Change it")):
+        for pnlMain, blnAdvice, strAction in ((self.pnlWrong, False, "Fix"), (self.pnlTips, True, "Change")):
             pnlMain.empty()
             lstItems = [objItem for objItem in lstFindings if objItem.blnAdvice is blnAdvice]
             for intIndex, objItem in enumerate(lstItems):

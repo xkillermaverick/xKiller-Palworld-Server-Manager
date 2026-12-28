@@ -54,7 +54,7 @@ def test_an_action_checks_the_person_first(bench: Bench) -> None:
             actions.perform(bench.objEngine, VIEWER, objAction.strId, {})
 
 
-@pytest.mark.parametrize("strMinutes", ["-1", "61", "1.5", "²", "9" * 40])
+@pytest.mark.parametrize("strMinutes", ["0000000009999999999", "-1", "61", "1.5", "²", "9" * 40])
 def test_numbers_have_to_make_sense(bench: Bench, strMinutes: str) -> None:
     """A strange number is refused with words."""
     with pytest.raises(actions.ActionError):
@@ -328,6 +328,53 @@ def test_alerts_for_phones_and_channels(bench: Bench, chats: FakeTelegram, monke
     assert [dicOne["chat_id"] for dicOne in chats.lstSent] == ["1", "2"]
 
 
+def test_a_name_is_no_link_on_discord(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Signs in a player's name stay signs, addresses stay whole, and only Discord gets the message."""
+    lstPosts: list[dict] = []
+    monkeypatch.setattr(notify, "_post", lambda _strUrl, bytBody, _dicHeads: lstPosts.append(json.loads(bytBody)))
+    objEvent = Event(Kind.PLAYER_JOINED, "[Free *gold*](https://bad.example/a_b)", "https://good.example/a_b", Level.INFO)
+    bench.objEngine.objSecrets.set("discord_webhook", "https://notdiscordapp.com/api/webhooks/1/x")
+    with pytest.raises(notify.AlertError):
+        notify.send_discord(bench.objEngine, objEvent)
+    bench.objEngine.objSecrets.set("discord_webhook", "https://discord.com/api/webhooks/1/x")
+    notify.send_discord(bench.objEngine, objEvent)
+    dicEmbed = lstPosts[0]["embeds"][0]
+    assert dicEmbed["title"] == r"\[Free \*gold\*\](https://bad.example/a_b)"
+    assert dicEmbed["description"] == "https://good.example/a_b"
+
+
+def test_an_alert_is_not_sent_on() -> None:
+    """An address that sends the message somewhere else counts as an error, because the message is lost there."""
+    lstPaths: list[str] = []
+
+    class Elsewhere(BaseHTTPRequestHandler):
+        """Sends everybody to another place."""
+
+        def do_POST(self) -> None:
+            """Answers that it moved."""
+            lstPaths.append(self.path)
+            self.send_response(302)
+            self.send_header("Location", "/other")
+            self.end_headers()
+
+        def do_GET(self) -> None:
+            """The same for somebody who followed."""
+            self.do_POST()
+
+        def log_message(self, *_varWords: object) -> None:
+            """Says nothing."""
+
+    objServer = ThreadingHTTPServer(("127.0.0.1", 0), Elsewhere)
+    threading.Thread(target=objServer.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(notify.AlertError, match="302"):
+            notify._post(f"http://127.0.0.1:{objServer.server_port}/hook", b"{}", {})
+        assert lstPaths == ["/hook"]
+    finally:
+        objServer.shutdown()
+        objServer.server_close()
+
+
 # Events
 
 
@@ -380,7 +427,7 @@ def test_people_get_a_list_on_the_page(bench: Bench, window) -> None:
     window.open("bot:Telegram bot")
     pnlPeople = window.page._lstPeople[1]
     cboRole = next(cboOne for cboOne in pnlPeople.findChildren(Choice))
-    assert cboRole.currentText() == "Removed list"
+    assert cboRole.currentText() == "Deleted role"
     cboRole.setCurrentIndex(cboRole.findData("admin"))
     assert bench.objEngine.settings.objTelegram.dicPeople["7001"] == "admin"
     assert any("Annie" in strTitle for strTitle in bench.titles())

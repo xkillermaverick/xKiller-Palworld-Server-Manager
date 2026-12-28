@@ -5,14 +5,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
-
 from ...core import duties, guardlist
 from ...core.addons import PALDEFENDER
 from ...core.catalog import Setting
 from ...core.guard import GuardError
 from ...core.language import shown
+from ..links import go
 from ..settings_page import SettingsPage
 from ..widgets import Ask, Banner, Group, Line, Switch, button, label
 
@@ -23,7 +21,7 @@ FACTS = (
     ("What it does", "It runs inside the game server and stops cheats that no other program can see."),
     ("Where it runs", "On Windows and on 64-bit Linux. It is made by Zvendson and is free."),
     (
-        "What it sends to its makers",
+        "What it sends",
         "Every ten seconds: a number for your server, its country, its system and versions, how long it runs and how many people play. No names, no accounts and no addresses.",
     ),
 )
@@ -38,7 +36,7 @@ class PalDefender(SettingsPage):
     def __init__(self, frmWindow: Window) -> None:
         """Builds the page."""
         super().__init__(frmWindow, "PalDefender", "Anti-cheat inside the game server.", guardlist.GROUPS)
-        self.layTop.addWidget(button("Website", lambda: QDesktopServices.openUrl(QUrl(PALDEFENDER.strPage)), "link"))
+        self.layTop.addWidget(button("Website", lambda: go(PALDEFENDER.strPage), "link"))
         self.btnRemove = button("Remove", self._remove)
         self.layTop.addWidget(self.btnRemove)
         self.btnInstall = button("Install", self._install, "primary")
@@ -108,14 +106,14 @@ class PalDefender(SettingsPage):
         if objGuard.damaged():
             self.wgtBanner.show_for(
                 "PalDefender cannot read its settings file, so it ignores it.",
-                ("Repair it", lambda: self._store({})),
+                ("Repair", lambda: self._store({})),
             )
         elif self.objEngine.guard_refused():
             self.wgtBanner.show_for(
                 "PalDefender could not start, so it closed the server. This often happens just after a Palworld update, "
                 "until PalDefender is updated too.",
                 (
-                    "Get the newest version",
+                    "Get latest version",
                     lambda: self.objBridge.attempt(lambda: self.objEngine.install_addon(PALDEFENDER)),
                 ),
                 ("Start without it", lambda: self.objBridge.attempt(self.objEngine.start_without_guard)),
@@ -124,12 +122,12 @@ class PalDefender(SettingsPage):
             self.wgtBanner.show_for(
                 f"Waiting for the next restart: {self.names(list(objGuard.dicWaiting))}.",
                 ("Restart now", lambda: self.objBridge.attempt(self.objEngine.restart_server)),
-                ("Drop these changes", self._drop),
+                ("Discard changes", self._drop),
             )
         elif not objGuard.line_open():
             self.wgtBanner.show_for(
-                "Changes then work at once. Starts at the next restart.",
-                ("Turn it on", self._connect),
+                "Changes then apply immediately. Starts at the next restart.",
+                ("Turn on", self._connect),
             )
         else:
             self.wgtBanner.hide()
@@ -156,13 +154,13 @@ class PalDefender(SettingsPage):
             self.pnlShared.add(wgtLine)
         if blnOwn:
             objUpdates = self.objEngine.settings.objServerUpdate
-            chkUpdate = Switch("Update it with Palworld", objUpdates.blnGuardToo)
+            chkUpdate = Switch("Update with Palworld", objUpdates.blnGuardToo)
             chkUpdate.toggled.connect(self._set_update)
             strText = "A new Palworld usually needs a new PalDefender."
-            self.pnlShared.add(Line("Update it with Palworld", strText, chkUpdate))
+            self.pnlShared.add(Line("Update with Palworld", strText, chkUpdate))
         if blnLine:
-            strText = "Changes work at once."
-            self.pnlShared.add(Line("This app can talk to PalDefender", strText, button("Turn it off", self._disconnect)))
+            strText = "Changes apply immediately."
+            self.pnlShared.add(Line("This app can talk to PalDefender", strText, button("Turn off", self._disconnect)))
 
     # Doing things
 
@@ -204,7 +202,7 @@ class PalDefender(SettingsPage):
             self.frmWindow,
             "Get PalDefender?",
             f"{strNote}It comes from its maker's GitHub page. Your settings stay.",
-            "Get it",
+            "Get",
         ):
             self.objBridge.attempt(lambda: self.objEngine.install_addon(PALDEFENDER))
 

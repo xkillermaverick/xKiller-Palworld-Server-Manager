@@ -55,7 +55,7 @@ class Times(QWidget):
                 btnRemove.setAccessibleName(shown(f"Remove restart time {intIndex + 1}"))
                 self._layMain.addWidget(btnRemove)
         if len(self._objTarget.lstTimes) < 4:
-            self._layMain.addWidget(button("Add a time", self._add))
+            self._layMain.addWidget(button("Add time", self._add))
         self._layMain.addStretch(1)
 
     def _set(self, intIndex: int, strValue: str) -> None:
@@ -149,7 +149,7 @@ class Automation(Page):
             "All of today, then one a day, then one a week.",
             objOptions,
             "strKeep",
-            (("spread", "Fewer as they get older"), ("count", "The newest ones")),
+            (("spread", "Fewer as they get older"), ("count", "Newest only")),
             show,
         )
         lstCount.append(pnlForm.number("How many", "", objOptions, "intKeepCount", "backups").parentWidget())
@@ -234,9 +234,9 @@ class Automation(Page):
     def _sleep(self) -> None:
         """When to stop an empty server."""
         pnlForm, objOptions = self._form("sleep"), self.objEngine.settings.objSleep
-        pnlForm.number("Close after it is empty for", "", objOptions, "intMinutes", "minutes")
+        pnlForm.number("Close when empty for", "", objOptions, "intMinutes", "minutes")
         pnlForm.switch(
-            "Wake it when someone tries to join",
+            "Wake when someone joins",
             "They can join about a minute later.",
             objOptions,
             "blnWakeOnJoin",
@@ -254,21 +254,21 @@ class Automation(Page):
             intLimit=200,
         )
         wgtLines = Lines(
-            objOptions.lstLines, "Message", lambda lstNew: self._lines(objOptions, "lstLines", lstNew), "Add a message"
+            objOptions.lstLines, "Message", lambda lstNew: self._lines(objOptions, "lstLines", lstNew), "Add message"
         )
         pnlForm.add(Line("Repeat these", "One at a time, in order, while someone is playing.", wgtLines, blnStacked=True))
         pnlForm.number("One message every", "", objOptions, "intEveryMinutes", "minutes")
         if self.objEngine.distant:
             return
         wgtCommands = Lines(
-            objOptions.lstCommands, "Command", lambda lstNew: self._lines(objOptions, "lstCommands", lstNew), "Add a command"
+            objOptions.lstCommands, "Command", lambda lstNew: self._lines(objOptions, "lstCommands", lstNew), "Add command"
         )
         pnlForm.add(
             Line(
                 "Run these commands", "They need RCON, which is under World settings, Network.", wgtCommands, blnStacked=True
             )
         )
-        pnlForm.number("Run them every", "", objOptions, "intCommandMinutes", "minutes")
+        pnlForm.number("Run every", "", objOptions, "intCommandMinutes", "minutes")
 
     def _lines(self, objTarget, strName: str, lstNew: list[str]) -> None:
         """Keeps a changed list of lines."""

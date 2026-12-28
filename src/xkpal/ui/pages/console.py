@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QTextCursor
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import QLineEdit, QPlainTextEdit
 
 from ...core.engine import Link
@@ -13,6 +13,7 @@ from ...core.language import shown
 from ...core.logs import LogTail
 from ..crashes import Crashes
 from ..eventlog import EventLog
+from ..links import show_place
 from ..widgets import Page, Pane, Panes, Section, Tabs, button, label
 
 if TYPE_CHECKING:
@@ -115,7 +116,7 @@ class Console(Page):
 
     def _open(self) -> None:
         """Opens the folder with the logs."""
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.objEngine.objPaths.logs)))
+        show_place(self.objEngine.objPaths.logs)
 
     def _line(self, strText: str) -> None:
         """Shows one line."""

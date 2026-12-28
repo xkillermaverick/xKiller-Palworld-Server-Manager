@@ -6,8 +6,7 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QMenu
 
 from ...core import addresses, firewall, ways
@@ -15,6 +14,7 @@ from ...core.language import shown
 from ...core.layout import WINDOWS
 from ..checks import FileCheck
 from ..forms import Form
+from ..links import show_place
 from ..ways import WayPicker
 from ..widgets import Ask, Group, Line, Page, button, label
 
@@ -45,7 +45,7 @@ class Server(Page):
             btnFiles,
             button(
                 "Open folder",
-                lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self.objEngine.settings.objServer.strFolder)),
+                lambda: show_place(self.objEngine.settings.objServer.strFolder),
             ),
             1,
         )
@@ -56,11 +56,11 @@ class Server(Page):
 
         pnlJoin = Group("How players join")
         self.lblHome = label("")
-        pnlJoin.add(Line("In your home", "", self.lblHome))
-        self.btnAway = button("Look it up", self._look)
+        pnlJoin.add(Line("Local address", "", self.lblHome))
+        self.btnAway = button("Look up", self._look)
         pnlJoin.add(
             Line(
-                "Over the internet",
+                "Internet address",
                 "Your router must send the game port (UDP) to this computer.",
                 self.btnAway,
             )
@@ -89,19 +89,19 @@ class Server(Page):
         )
         pnlStart.number("Public port", "", objLaunch, "intPublicPort", strZero="Same as game")
         pnlStart.switch("Start the server when this app opens", "", objOptions, "blnStartWithApp")
-        pnlStart.number("Give the server time to close", "After this, it is ended.", objOptions, "intStopTimeout", "seconds")
+        pnlStart.number("Shutdown timeout", "After this, it is ended.", objOptions, "intStopTimeout", "seconds")
         self.add(pnlStart)
 
         pnlExtra = Form(self.objBridge, "Advanced")
         if WINDOWS:
             pnlExtra.switch(
-                "Show the server's own window", "The Console page stays empty while this is on.", objLaunch, "blnShowConsole"
+                "Show server window", "The Console page stays empty while this is on.", objLaunch, "blnShowConsole"
             )
-        pnlExtra.switch("Write logs as JSON", "", objLaunch, "blnJsonLog")
+        pnlExtra.switch("JSON logs", "", objLaunch, "blnJsonLog")
         pnlExtra.text("Extra start options", "Added to the end of the command.", objLaunch, "strExtra", blnWide=True)
         self.lblCommand = label("", "soft")
         self.lblCommand.setTextInteractionFlags(self.lblCommand.textInteractionFlags().TextSelectableByMouse)
-        self.wgtCommand = pnlExtra.add(Line("The exact command", "", self.lblCommand, blnStacked=True))
+        self.wgtCommand = pnlExtra.add(Line("Full command", "", self.lblCommand, blnStacked=True))
         self.btnCopy = button("Copy command", self._copy)
         pnlExtra.add_row(self.btnCopy, 1)
         self.txtSteam = pnlExtra.folder(
@@ -170,7 +170,7 @@ class Server(Page):
         def show(strAddress: str) -> None:
             """Shows and copies the address."""
             strWords = f"{strAddress}:{self.objEngine.settings.objServer.objLaunch.intPort}"
-            self.btnAway.setText(shown("Look it up again"))
+            self.btnAway.setText(shown("Look up again"))
             QGuiApplication.clipboard().setText(strWords)
             self.frmWindow.say(f"Your internet address is {strWords}. It was copied.")
 
@@ -217,7 +217,7 @@ class Server(Page):
 
     def _open_file(self, pthLocation: Path) -> None:
         """Opens a settings file, with a warning when the server runs."""
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(pthLocation)))
+        show_place(pthLocation)
         if self.frmWindow.objLatest.running:
             self.frmWindow.say("Close the server before you change this file, or it writes over your changes.", "warn")
 

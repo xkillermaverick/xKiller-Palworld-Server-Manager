@@ -287,7 +287,7 @@ def describe(objSaid: StandingSettings) -> tuple[str, str]:
     if not objSaid.blnActive:
         return "This account is not activated yet. Ask the owner, or type a product key.", "warn"
     if not objSaid.intOfflineDays:
-        return "Activated for good, also without the internet.", "good"
+        return "Activated permanently, also offline.", "good"
     intDays = objSaid.intOfflineDays
     if not counts(objSaid):
         return f"Not active, because the website was not reached for {intDays} days.", "warn"

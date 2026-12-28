@@ -193,7 +193,7 @@ class VirusScanner(BaseRuntime):
         for objScanner in self._lstChosen:
             try:
                 with self._lckScan:
-                    lstThreats = objScanner.scan([pthFolder], Task("Looking at the saves"))
+                    lstThreats = objScanner.scan([pthFolder], Task("Scanning the saves"))
             except ScannerError as excError:
                 logApp.info("%s could not look at the saves: %s", objScanner.strName, excError)
                 continue
@@ -223,8 +223,8 @@ class VirusScanner(BaseRuntime):
     def _warn(self, strName: str, lstSaid: Sequence[Said], strMore: str) -> str:
         """Tells the user about a suspicious file. Returns the same in one sentence."""
         strWords = in_words([objSaid for objSaid in lstSaid if objSaid.strAnswer != Answer.CLEAN])
-        self.objEngine.announce_event(Kind.THREAT, f"{strName} was held back", f"{strWords} {strMore}", Level.WARNING)
-        return f"It was held back. {strWords}"
+        self.objEngine.announce_event(Kind.THREAT, f"{strName} was quarantined", f"{strWords} {strMore}", Level.WARNING)
+        return f"It was quarantined. {strWords}"
 
     def arrived(self, objArrival: Arrival) -> None:
         """Looks at a file that was downloaded or uploaded. A suspicious one goes to the closed folder."""
@@ -285,7 +285,7 @@ class VirusScanner(BaseRuntime):
         """Looks at the server folder in the background. Nothing found there is moved without asking."""
         if self.objTask is not None or not self._lstChosen:
             return None
-        self.objTask = Task("Looking at the server folder", lambda _objTask: self._news())
+        self.objTask = Task("Scanning the server folder", lambda _objTask: self._news())
         self.objEngine.background(self._scan_server, "virus scan", blnHeavy=True)
         self._news()
         return self.objTask
@@ -299,13 +299,13 @@ class VirusScanner(BaseRuntime):
         dblStart = time.time()
         try:
             for objScanner in self._lstChosen:
-                objTask.update(f"{objScanner.strName} is looking")
+                objTask.update(f"{objScanner.strName} is scanning")
                 try:
                     with self._lckScan:
                         lstThreats = objScanner.scan(self.places(), objTask)
                     self._collect(dicFound, lstThreats, objScanner.strName)
                 except ScannerError as excError:
-                    lstUnsure.append(f"{objScanner.strName} could not look at everything. {excError}")
+                    lstUnsure.append(f"{objScanner.strName} could not scan everything. {excError}")
             if self.objEngine.settings.objScanner.blnLookUp:
                 for objFinding in dicFound.values():
                     objTask.update("Asking VirusTotal for a second opinion")

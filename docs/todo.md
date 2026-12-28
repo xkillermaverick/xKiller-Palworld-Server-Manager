@@ -165,7 +165,7 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [x] The host picks the folder that may be reached, and nothing outside it can be. No folder picked means no file access. Whole drives, system folders, the home folder and this app's own folder with its keys are refused, and so are links that lead out of the folder.
 - [x] Separate switches for looking, uploading and removing, a size limit, and programs and scripts refused unless the host allows them.
 - [x] Every part of the site has its own switch, starts off, and follows each person's permissions.
-- [x] Permission lists people make themselves: ready-made ones to start from (viewer, moderator, admin, owner), each right on or off, and own names for them. The same lists count for the site, the bots and chat commands.
+- [x] Roles people make themselves: ready-made ones to start from (viewer, moderator, admin, owner), each right on or off, and own names for them. The same lists count for the site, the bots and chat commands.
 - [x] App to app: this app on your own computer connects to this app on the server's computer, and then has full control, also of the program itself. Without the app over there, only what the game allows from outside is shown, and force-closing, files, installing and updating are hidden.
 - [x] The site's own name, picture, color, welcome words and landscape, which pages it has, and how strict it is.
 - [ ] More of your own: what the dashboard shows, and the wording of every message.
@@ -191,7 +191,7 @@ Asked for on December 27, 2026. No half measures.
 - [ ] Page maker: add, copy, remove and order pages, drag elements to another place, change their width, and set each one apart for phone and computer. Undo, a draft that only the maker sees, and earlier versions.
 - [ ] Elements: text, picture, video, button, columns, cards, questions and answers, countdown, news, rules, staff, gallery, download, link to Discord, frame for another page.
 - [ ] Palworld elements that show the real server: state and join address, players online, live map, best players and guilds, world settings in plain words, day and time in the world, mods needed to play, next restart, backups, season.
-- [ ] Who sees a page or an element: everybody, people who signed in, or some permission lists.
+- [ ] Who sees a page or an element: everybody, people who signed in, or some roles.
 - [ ] Ready-made sites to start from: clan, community, role play, player against player, school, hosting company.
 - [ ] A loading screen with several looks, the own logo in it, and a switch. It never holds the page back longer than the page needs.
 - [ ] Own CSS for people who know it. Own scripts stay in the closed frame that plug-ins use, so a design cannot steal a sign-in.
@@ -260,6 +260,11 @@ Asked for on December 27, 2026. No half measures.
 - [x] Changelog, README and pending.md up to date.
 - [x] Publish release 2.0.0 for Windows and Linux.
 - [x] Mac files on the release page, for Intel since 2.3.0 and for M chips since 2.4.0.
+
+## 15. At the very end
+
+- [ ] A final pass over everything with another model, which reads the code with fresh eyes.
+- [ ] An attack test of the control site with [Decepticon](https://github.com/BitterSecurity/Decepticon) or [Strix](https://github.com/usestrix/strix), on a test copy with a throwaway world. Never against the live server, and against rented web space only after the company agreed.
 
 ## Not for this release
 

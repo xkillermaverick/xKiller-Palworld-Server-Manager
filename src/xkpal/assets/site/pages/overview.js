@@ -16,7 +16,7 @@ export async function act(strAction, dicWith = {}) {
 
 /** Asks how many minutes the players get, then does it. While somebody plays, it suggests five. */
 async function warned(intPlayers, strAction, strTitle, strYes, blnDanger = false, strText = "The world is saved and players are warned.") {
-  const lstTimes = [["0", "At once"], ["1", "In 1 minute"], ["5", "In 5 minutes"], ["10", "In 10 minutes"], ["30", "In 30 minutes"]];
+  const lstTimes = [["0", "Now"], ["1", "In 1 minute"], ["5", "In 5 minutes"], ["10", "In 10 minutes"], ["30", "In 30 minutes"]];
   const dicSaid = await form(strTitle, strText, [{ name: "minutes", label: "When", choices: lstTimes, value: intPlayers ? "5" : "0" }], strYes, blnDanger);
   if (dicSaid) await act(strAction, { minutes: Number(dicSaid.minutes) });
 }
@@ -55,7 +55,7 @@ export async function show(elmPage, objSite) {
   const elmNext = make("div", {});
   let elmTalk = null;
   if (objSite.may("talk")) {
-    const elmWords = make("input", { class: "field", maxlength: 200, placeholder: "Message everyone in the game", "aria-label": "Message everyone in the game" });
+    const elmWords = make("input", { class: "field", maxlength: 200, placeholder: "Message all players", "aria-label": "Message all players" });
     const elmSend = button("Send", async () => {
       if (!elmWords.value.trim()) return;
       await act("say", { message: elmWords.value.trim() });
@@ -64,7 +64,7 @@ export async function show(elmPage, objSite) {
     elmWords.addEventListener("keydown", (objEvent) => objEvent.key === "Enter" && !objEvent.isComposing && elmSend.click());
     elmTalk = make("div", { class: "said-by", hidden: true }, elmWords, elmSend);
   }
-  elmPage.append(elmHero, elmJob, elmNumbers, make("div", { class: "pair" }, card("Playing now", "", elmPlayers, elmTalk), card("What comes next", "", elmNext)));
+  elmPage.append(elmHero, elmJob, elmNumbers, make("div", { class: "pair" }, card("Playing now", "", elmPlayers, elmTalk), card("Upcoming", "", elmNext)));
 
   let lstPast = [];
   let dicNow = null;
@@ -78,7 +78,7 @@ export async function show(elmPage, objSite) {
 
   /** Ends the server the hard way. */
   async function end() {
-    if (await sure("End the server without saving?", "Everything since its last save is lost.", "End it", true)) await act("kill");
+    if (await sure("End the server without saving?", "Everything since its last save is lost.", "Force stop", true)) await act("kill");
   }
 
   /** The view with the name, and the buttons that fit what the server is doing. */
@@ -92,13 +92,13 @@ export async function show(elmPage, objSite) {
     const blnStuck = stuck();
     const strUp = blnStuck ? "The server does not answer" : blnUp && dicNow.since ? `Running for ${lasting(Date.now() / 1000 - dicNow.since)}` : dicNow.words;
     const strGood = blnUp && dicNow.link === "ready" ? "good" : blnUp || dicNow.job ? "warning" : "";
-    const lstAbout = blnUp ? [`${intPlayers} of ${dicNow.most || "?"} players`, dicNow.day ? `World day ${dicNow.day}` : "", dicNow.version ? `Palworld ${dicNow.version.replace(/^v/, "")}` : ""] : [dicNow.asleep ? "It starts by itself when somebody joins" : dicNow.state === "no_server" ? "Set up the server in the app first" : ""];
+    const lstAbout = blnUp ? [`${intPlayers} of ${dicNow.most || "?"} players`, dicNow.day ? `World day ${dicNow.day}` : "", dicNow.version ? `Palworld ${dicNow.version.replace(/^v/, "")}` : ""] : [dicNow.asleep ? "Starts when someone joins" : dicNow.state === "no_server" ? "Set up the server in the app first" : ""];
     const lstButtons = [];
     if (objSite.may("power")) {
       if (dicNow.state === "stopped" || dicNow.asleep) lstButtons.push(button("Start", () => act("start"), "", "play"));
       if (blnUp) lstButtons.push(button("Restart", () => warned(intPlayers, "restart", "Restart the server?", "Restart")), button("Stop", () => warned(intPlayers, "stop", "Stop the server?", "Stop", true)));
     }
-    if (blnStuck && objSite.may("force")) lstButtons.push(button("End without saving", end));
+    if (blnStuck && objSite.may("force")) lstButtons.push(button("Force stop", end));
     if (objSite.may("save") && blnUp && !blnStuck) lstButtons.push(button("Save the world", () => act("save")));
     elmHero.replaceChildren(
       sky(strMood, intPlayers, objSite.me.landscape),
@@ -147,7 +147,7 @@ export async function show(elmPage, objSite) {
       dicNow.newer ? ["Palworld update", "Ready to install"] : null,
       dicNow.restart ? ["Restart", ago(dicNow.restart)] : null,
       dicNow.backup ? ["Backup", ago(dicNow.backup)] : null,
-      dicNow.waiting ? ["Settings that wait", `${dicNow.waiting} count after the next restart`] : null,
+      dicNow.waiting ? ["Pending changes", `${dicNow.waiting} count after the next restart`] : null,
     ].filter(Boolean);
     const blnServer = dicNow.state !== "no_server" && !dicNow.job;
     const lstButtons = [
@@ -159,7 +159,7 @@ export async function show(elmPage, objSite) {
     if (strLook === strPlanned) return; // For the same reason as above.
     strPlanned = strLook;
     elmNext.replaceChildren(
-      ...(lstPlans.length ? lstPlans.map(([strWhat, strWhen]) => make("div", { class: "line" }, make("span", {}, strWhat), make("span", { class: "soft" }, strWhen))) : [empty("calendar-clock", "Nothing is planned")]),
+      ...(lstPlans.length ? lstPlans.map(([strWhat, strWhen]) => make("div", { class: "line" }, make("span", {}, strWhat), make("span", { class: "soft" }, strWhen))) : [empty("calendar-clock", "Nothing planned")]),
       lstButtons.length ? make("div", { class: "foot" }, ...lstButtons) : "",
     );
   }
@@ -167,7 +167,7 @@ export async function show(elmPage, objSite) {
   /** Moves the planned restart. */
   async function later() {
     const lstTimes = [["30", "30 minutes"], ["60", "1 hour"], ["180", "3 hours"], ["720", "12 hours"], ["1440", "1 day"]];
-    const dicSaid = await form("Restart later?", "Only the next planned restart moves.", [{ name: "minutes", label: "How much later", choices: lstTimes }], "Move it");
+    const dicSaid = await form("Restart later?", "Only the next planned restart moves.", [{ name: "minutes", label: "Delay", choices: lstTimes }], "Move");
     if (dicSaid) await act("later", { minutes: Number(dicSaid.minutes) });
   }
 

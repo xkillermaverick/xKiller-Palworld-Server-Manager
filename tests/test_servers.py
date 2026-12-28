@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gzip
 import json
 import time
 import urllib.error
@@ -277,6 +278,11 @@ def test_the_way_in(pair: Pair) -> None:
     assert intStatus == 200
     assert b"<html" in bytPage
     assert "default-src" in dicHeaders["Content-Security-Policy"]
+    # Packed answers come through as they are, and somebody who cannot unpack them gets them plain.
+    _, dicHeaders, bytPacked = _ask(f"{strBase}/site/site.js", strCookie, Accept_Encoding="gzip")
+    assert dicHeaders["Content-Encoding"] == "gzip"
+    _, dicHeaders, bytPlain = _ask(f"{strBase}/site/site.js", strCookie, Accept_Encoding="identity")
+    assert "Content-Encoding" not in dicHeaders and gzip.decompress(bytPacked) == bytPlain
     dicMe = json.loads(_ask(f"{strBase}/api/me", strCookie)[2])
     assert dicMe["linked"]
     assert not dicMe["needs_two_step"]

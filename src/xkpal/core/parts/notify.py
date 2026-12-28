@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import queue
+import re
 import smtplib
 import ssl
 import threading
@@ -27,12 +28,25 @@ logApp = logging.getLogger(__name__)
 COLORS = {Level.INFO: 0x4F86A6, Level.GOOD: 0x3E9B6E, Level.WARNING: 0xC98A1B, Level.ERROR: 0xB3202A}
 IDLE = 20
 PUSHOVER = "https://api.pushover.net/1/messages.json"
+# A whole web address, or one sign that means something to Discord.
+_rgxSigns = re.compile(r"https?://\S+|[\\*_~`|<>\[\]#]")
 
 
 class AlertError(RuntimeError):
     """An alert could not be sent, in words the user can read."""
 
     pass
+
+
+class _NoDetours(urllib.request.HTTPRedirectHandler):
+    """Refuses to be sent on. The message would be lost on the way, and a token could reach somebody else."""
+
+    def redirect_request(self, *_varAnything: object) -> None:
+        """Never follows, so the answer counts as an error that is shown."""
+        return None
+
+
+_objOpener = urllib.request.build_opener(_NoDetours)
 
 
 def _post(strUrl: str, bytData: bytes, dicHeaders: dict[str, str]) -> None:
@@ -44,7 +58,7 @@ def _post(strUrl: str, bytData: bytes, dicHeaders: dict[str, str]) -> None:
         strUrl, data=bytData, headers={"User-Agent": USER_AGENT, **dicHeaders}, method="POST"
     )
     try:
-        with urllib.request.urlopen(objRequest, timeout=15) as objResponse:
+        with _objOpener.open(objRequest, timeout=15) as objResponse:
             objResponse.read(4096)
     except urllib.error.HTTPError as excError:
         excError.close()
@@ -55,6 +69,11 @@ def _post(strUrl: str, bytData: bytes, dicHeaders: dict[str, str]) -> None:
         raise AlertError(f"Could not reach {objParts.hostname}.") from excError
 
 
+def plain(strText: str) -> str:
+    """The text as it is, so a player's name cannot turn into a link or a heading on Discord."""
+    return _rgxSigns.sub(lambda mchSign: mchSign[0] if len(mchSign[0]) > 1 else f"\\{mchSign[0]}", strText)
+
+
 def send_discord(objEngine: Engine, objEvent: Event) -> None:
     """Sends an alert to a Discord channel."""
     if not account.works(objEngine, "discord.alerts"):
@@ -62,12 +81,12 @@ def send_discord(objEngine: Engine, objEvent: Event) -> None:
     strUrl = objEngine.objSecrets.get("discord_webhook")
     strHost = urllib.parse.urlsplit(strUrl).hostname or ""
     if not strUrl.startswith("https://") or not (
-        strHost == "discord.com" or strHost.endswith((".discord.com", "discordapp.com"))
+        strHost in ("discord.com", "discordapp.com") or strHost.endswith((".discord.com", ".discordapp.com"))
     ):
         raise AlertError("Paste the webhook address from Discord first.")
     dicEmbed = {
-        "title": objEvent.strTitle[:256],
-        "description": objEvent.strDetail[:2000],
+        "title": plain(objEvent.strTitle)[:256],
+        "description": plain(objEvent.strDetail)[:2000],
         "color": COLORS.get(Level(objEvent.strLevel), COLORS[Level.INFO]),
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(objEvent.dblAt)),
     }
@@ -81,7 +100,7 @@ def send_discord(objEngine: Engine, objEvent: Event) -> None:
 
 
 def send_email(objEngine: Engine, objEvent: Event) -> None:
-    """Sends an alert by email, always over an encrypted connection."""
+    """Sends an alert by email, over an encrypted connection unless the user turned that off."""
     objOptions = objEngine.settings.objNotifications.objEmail
     strSender = objOptions.strSender or objOptions.strUsername
     if not objOptions.strHost or not strSender or not objOptions.lstRecipients:

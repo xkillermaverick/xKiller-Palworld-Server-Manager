@@ -38,7 +38,7 @@ class BringIn(Tool):
         )
         self.add(self.wgtWorld)
         self.pnlHost = Group(
-            self.title("Say who hosted it"),
+            self.title("Choose the host"),
             "The world does not say who hosted it.",
         )
         self.wgtAccount = AccountField(self, "Account of the host")
@@ -64,9 +64,9 @@ class BringIn(Tool):
         self.txtPassword.setPlaceholderText(shown("None, anybody can join"))
         self.numPlayers.setRange(1, 128)
         self.numPlayers.setFixedWidth(172)
-        self.pnlRules.add(Line("Name of the server", "", self.txtName))
+        self.pnlRules.add(Line("Server name", "", self.txtName))
         self.pnlRules.add(Line("Password to join", "", self.txtPassword))
-        self.pnlRules.add(Line("Most players at once", "", self.numPlayers))
+        self.pnlRules.add(Line("Player limit", "", self.numPlayers))
         self.add(self.pnlRules)
 
         self.pnlGo = Section()
@@ -161,7 +161,7 @@ class TakeOut(Tool):
         )
         self.add(self.wgtWorld)
         self.wgtWho = Section(
-            self.title("Choose who hosts it"),
+            self.title("Choose the host"),
             "This player opens the world in the game, with the character from the server.",
         )
         self.tblPeople = PeopleTable()
@@ -270,7 +270,7 @@ class Across(Tool):
             enmFrom = objOpened.objFound.enmPlace
             self.wgtTarget.fill({Place.STEAM, Place.XBOX} - {enmFrom})
             if objOpened.objWorld.objHost is None:
-                self.lblEmpty.tell("Use Take the server's world into a game instead.")
+                self.lblEmpty.tell("Use Export to a co-op game instead.")
         self.refresh()
 
     def reset(self) -> None:

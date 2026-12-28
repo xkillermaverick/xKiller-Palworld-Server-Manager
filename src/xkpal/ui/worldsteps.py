@@ -6,8 +6,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFileDialog, QLineEdit, QVBoxLayout, QWidget
 
 from ..core import saves, text
@@ -18,6 +17,7 @@ from ..core.worlds.sources import Found, Place, from_path
 from ..core.worlds.steamid import player_id, steam_id
 from ..core.worlds.tools import Opened, Outcome, Target, targets
 from .forms import Choice
+from .links import show_place
 from .widgets import Banner, Card, Group, Option, Picked, Section, Table, button, label
 
 if TYPE_CHECKING:
@@ -120,7 +120,7 @@ class Done(Card):
         self.add(self.lblTitle)
         self.add(self.lblText)
         self._pthPlace: Path | None = None
-        self.btnFolder = button("Open its folder", self._open)
+        self.btnFolder = button("Open folder", self._open)
         self.add_row(button("Do another one", fncAgain), self.btnFolder, 1)
         self.hide()
 
@@ -128,7 +128,7 @@ class Done(Card):
         """Opens the folder in the file manager."""
         if self._pthPlace is not None:
             pthFolder = self._pthPlace if self._pthPlace.is_dir() else self._pthPlace.parent
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(pthFolder)))
+            show_place(pthFolder)
 
     def show_outcome(self, objOutcome: Outcome) -> None:
         """Shows the result of a job."""

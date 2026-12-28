@@ -57,7 +57,7 @@ def test_the_switch(window: Any, computer: PaperComputer) -> None:
     assert not pnlPart.chkMain.isEnabled()
     spin(lambda: pnlPart.chkMain.isEnabled())
     assert computer.lstDone == ["on"] and pnlPart.chkMain.isChecked()
-    assert "goes on when you close" in pnlPart.wgtMain.lblHelp.text()
+    assert "takes over when you close" in pnlPart.wgtMain.lblHelp.text()
 
     computer.strRefusal = "Nothing was changed."
     pnlPart.chkMain.click()

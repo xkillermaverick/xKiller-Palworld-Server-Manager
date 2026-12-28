@@ -380,7 +380,7 @@ def test_a_crash_is_explained(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> 
     until(lambda: objDetective.cases(), 40)
     objCase = objDetective.cases()[0]
     assert objCase.strCause == "palworld"
-    assert any("Experience" in strChange or "ExpRate" in strChange for strChange in objCase.lstChanges)
+    assert any("XP rate" in strChange or "ExpRate" in strChange for strChange in objCase.lstChanges)
     assert objCase.lstLog[-1].endswith("signal 11 caught")
     assert ["Palworld's crash report", "Fatal error: something broke"] in objCase.lstClues
     assert Path(objCase.strFolder).is_dir()

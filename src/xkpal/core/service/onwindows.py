@@ -25,6 +25,7 @@ import psutil
 
 from ..administrator import NotAllowed, run_as_administrator
 from ..files import from_row, read_json, to_row, write_json
+from ..layout import of_windows
 from ..paths import helper_command
 from ..ways.base import WayError, ask, last_line
 from .plan import Plan, ServiceError, check
@@ -58,7 +59,7 @@ def sid_of(strName: str) -> str:
 
 def _own_sid() -> str:
     """The number of the user who runs this app."""
-    _, strOutput = ask(["whoami", "/user", "/fo", "csv", "/nh"])
+    _, strOutput = ask([of_windows("whoami.exe"), "/user", "/fo", "csv", "/nh"])
     objFound = re.search(r"S-1-[0-9-]+", strOutput)
     if objFound is None:
         raise ServiceError("Windows did not say who is signed in.")
@@ -138,7 +139,7 @@ def set_up(strJob: str) -> int:
 
 def _sc(*tupWords: str, setFine: frozenset[int] = frozenset()) -> int:
     """Asks Windows to change a service."""
-    intCode, strOutput = ask(["sc.exe", *tupWords], dblLimit=60)
+    intCode, strOutput = ask([of_windows("sc.exe"), *tupWords], dblLimit=60)
     if intCode and intCode not in setFine:
         raise ServiceError(f"Windows did not accept the service ({tupWords[0]}, {intCode}): {last_line(strOutput)}")
     return intCode
@@ -147,7 +148,7 @@ def _sc(*tupWords: str, setFine: frozenset[int] = frozenset()) -> int:
 def _icacls(strPlace: str, *tupWords: str) -> str:
     """Changes who may use a folder. Gives what went wrong, or nothing."""
     try:
-        intCode, strOutput = ask(["icacls", strPlace, *tupWords, "/C", "/Q"], dblLimit=600)
+        intCode, strOutput = ask([of_windows("icacls.exe"), strPlace, *tupWords, "/C", "/Q"], dblLimit=600)
     except WayError as excError:
         return str(excError)
     return last_line(strOutput) if intCode else ""
@@ -216,10 +217,10 @@ def _write_registry(objPlan: Plan) -> None:
 def _firewall(objPlan: Plan) -> None:
     """Lets visitors in to the control site. Nobody can answer the question that Windows usually shows for that."""
     strRule = f"name={objPlan.strTitle} (control site)"
-    ask(["netsh", "advfirewall", "firewall", "delete", "rule", strRule])
+    ask([of_windows("netsh.exe"), "advfirewall", "firewall", "delete", "rule", strRule])
     if objPlan.intPort:
         lstRule = [strRule, "dir=in", "action=allow", "protocol=TCP", f"localport={objPlan.intPort}"]
-        ask(["netsh", "advfirewall", "firewall", "add", "rule", *lstRule])
+        ask([of_windows("netsh.exe"), "advfirewall", "firewall", "add", "rule", *lstRule])
 
 
 def _remove(objPlan: Plan, _strUser: str) -> None:

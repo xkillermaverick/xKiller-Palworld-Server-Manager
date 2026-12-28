@@ -314,7 +314,7 @@ def test_a_changed_program_and_a_started_one(bench: Bench, window, monkeypatch: 
         next(
             btnOne
             for btnOne in pnlWatch.pnlDoubts.findChildren(QPushButton)
-            if btnOne.text() == "It is fine" and btnOne.accessibleDescription() == strName
+            if btnOne.text() == "Allow" and btnOne.accessibleDescription() == strName
         ).click()
         spin(lambda strName=strName: strName not in words(pnlWatch.pnlDoubts))
     assert objWatch.objPrograms.known().lstStarted == ["miner"] and objWatch.lstStarted == []
@@ -329,5 +329,5 @@ def test_the_page_leads_to_what_stands_open(bench: Bench, window) -> None:
     window.open("protection")
     pnlWatch = window.page.pnlWatch
     spin(lambda: "easy to guess" in words(pnlWatch.pnlOpen))
-    next(btnOne for btnOne in pnlWatch.pnlOpen.findChildren(QPushButton) if btnOne.text() == "Change it").click()
+    next(btnOne for btnOne in pnlWatch.pnlOpen.findChildren(QPushButton) if btnOne.text() == "Change").click()
     assert window.strCurrent == "world"

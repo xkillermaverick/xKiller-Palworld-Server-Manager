@@ -38,7 +38,7 @@ export async function show(elmPage, objSite) {
   }
 
   async function remove(dicOne) {
-    if (await sure(`Remove ${dicOne.name}?`, "It goes to the bin, and can be put back from there.", "Remove", true)) await change("/api/files/remove", { place: inside(dicOne.name) }, "It is in the bin.");
+    if (await sure(`Remove ${dicOne.name}?`, "It goes to the bin. You can restore it from there.", "Remove", true)) await change("/api/files/remove", { place: inside(dicOne.name) }, "It is in the bin.");
   }
 
   /** One file or folder. */
@@ -70,10 +70,10 @@ export async function show(elmPage, objSite) {
         make("div", { class: "words" }, make("span", {}, dicOne.place), dicOne.replaced ? make("small", { class: "soft" }, "A newer file took its place") : null),
         dicOne.folder ? "Folder" : size(dicOne.size),
         `${ago(dicOne.at)} by ${dicOne.by}`,
-        make("div", { class: "controls" }, button("Put back", () => change("/api/files/back", { id: dicOne.id }))),
+        make("div", { class: "controls" }, button("Restore", () => change("/api/files/back", { id: dicOne.id }))),
       ]);
-      const clean = async () => (await sure("Empty the bin?", "What is in it is gone for good.", "Empty it", true)) && change("/api/files/empty", {});
-      elmBody.replaceChildren(card("", "", lstRows.length ? table(["What", "Size", "Removed", ""], lstRows) : empty("trash-2", "The bin is empty"), lstRows.length ? make("div", { class: "foot" }, button("Empty the bin", clean)) : null));
+      const clean = async () => (await sure("Empty the bin?", "This cannot be undone.", "Empty bin", true)) && change("/api/files/empty", {});
+      elmBody.replaceChildren(card("", "", lstRows.length ? table(["What", "Size", "Removed", ""], lstRows) : empty("trash-2", "The bin is empty"), lstRows.length ? make("div", { class: "foot" }, button("Empty bin", clean)) : null));
     } else {
       const lstItems = await get(`/api/files?place=${encodeURIComponent(strPlace)}`);
       elmBody.replaceChildren(card("", "", lstItems.length ? table(["Name", "Size", "Changed", ""], lstItems.map(row)) : empty("folder", "This folder is empty", blnAdd ? "Drop files here, or use the button." : "")));
@@ -98,7 +98,7 @@ export async function show(elmPage, objSite) {
   }
   if (blnAdd) {
     const makeFolder = async () => {
-      const dicSaid = await form("New folder", "", [{ name: "name", label: "Name", maxlength: 200 }], "Make it");
+      const dicSaid = await form("New folder", "", [{ name: "name", label: "Name", maxlength: 200 }], "Create");
       if (dicSaid?.name.trim()) await change("/api/files/folder", { place: strPlace, name: dicSaid.name.trim() }, "The folder is there.");
     };
     lstTop.push(button("New folder", makeFolder, "", "plus"), ...picker(elmPage, "Upload", "", start));

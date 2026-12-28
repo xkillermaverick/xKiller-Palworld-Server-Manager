@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QFileSystemWatcher, QRectF, QTimer, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QPainter
+from PySide6.QtCore import QFileSystemWatcher, QRectF, QTimer
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QColorDialog, QFileDialog, QVBoxLayout, QWidget
 
 from ..core import colors, themefile
@@ -14,6 +14,7 @@ from ..core.language import shown
 from ..core.layout import SYSTEM
 from . import sky, theme
 from .forms import Form
+from .links import show_place
 from .looks import OWN, Gallery, Swatches, paint_look, paint_scene, paint_theme
 from .widgets import Ask, Line, button, clear, label
 
@@ -85,8 +86,8 @@ class Appearance(Form):
         self.add(Line("Colors", "", wgtHolder, blnStacked=True))
         self.add(self.lblFile, blnJoined=True)
         self.add(self.lblWrong, blnJoined=True)
-        self.btnRemove = button("Remove this theme file", self._remove)
-        self.add_row(button("Add a theme file", self._add_file), button("Make your own", self._make), self.btnRemove, 1)
+        self.btnRemove = button("Remove theme", self._remove)
+        self.add_row(button("Add theme", self._add_file), button("Create your own", self._make), self.btnRemove, 1)
         # A file that is changed in an editor shows its new colors as soon as it is saved.
         self.objWatcher = QFileSystemWatcher(self)
         self.objWatcher.directoryChanged.connect(lambda _strPath: self.tmrFiles.start())
@@ -142,9 +143,7 @@ class Appearance(Form):
 
     def _add_file(self) -> None:
         """Takes in a theme file from anywhere, and uses it."""
-        strPath, _ = QFileDialog.getOpenFileName(
-            self.frmWindow, shown("Add a theme file"), "", shown("Theme files") + " (*.json)"
-        )
+        strPath, _ = QFileDialog.getOpenFileName(self.frmWindow, shown("Add theme"), "", shown("Theme files") + " (*.json)")
         if strPath:
             self.objBridge.run(
                 lambda: themefile.add(Path(strPath), self.pthThemes),
@@ -156,9 +155,9 @@ class Appearance(Form):
         """Writes the colors of now into a new file, uses it and opens it for changes."""
         strName = Ask.words(
             self.frmWindow,
-            "Make your own theme",
+            "Create a theme",
             "Edit the file in any text editor. The app follows as you save.",
-            "Make it",
+            "Create",
             shown("My colors"),
         )
         if not strName:
@@ -174,7 +173,7 @@ class Appearance(Form):
         def use(pthFile: Path) -> None:
             """Uses the new file and shows it in its folder."""
             self._choose(pthFile.stem)
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.pthThemes)))
+            show_place(self.pthThemes)
             self.frmWindow.say(f"Open {pthFile.name} in a text editor to change the colors.")
 
         self.objBridge.run(lambda: themefile.make(strName, objLight, objDark, self.pthThemes), use)
@@ -221,7 +220,7 @@ class Appearance(Form):
         """Uses another landscape, or a picture of the user's own."""
         if strValue == "own":
             strPath, _ = QFileDialog.getOpenFileName(
-                self.frmWindow, shown("Choose a picture"), "", "Pictures (*.png *.jpg *.jpeg *.webp)"
+                self.frmWindow, shown("Choose picture"), "", "Pictures (*.png *.jpg *.jpeg *.webp)"
             )
             if strPath:
                 self.objOptions.strPicture = strPath

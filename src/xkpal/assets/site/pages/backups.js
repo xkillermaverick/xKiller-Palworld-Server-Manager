@@ -11,7 +11,7 @@ export async function show(elmPage, objSite) {
   /** Puts a copy back, after asking. */
   async function restore(dicOne) {
     const strText = `The world goes back to ${when(dicOne.at)}. The server stops for it, and the world as it is now is backed up first.`;
-    if (await sure("Put this backup back?", strText, "Put it back", true)) say((await post("/api/backups/restore", { id: dicOne.id })).said);
+    if (await sure("Restore this backup?", strText, "Restore", true)) say((await post("/api/backups/restore", { id: dicOne.id })).said);
   }
 
   const read = async () => {
@@ -20,9 +20,9 @@ export async function show(elmPage, objSite) {
       make("div", { class: "words" }, make("span", {}, when(dicOne.at)), make("small", { class: "soft" }, ago(dicOne.at))),
       dicOne.why,
       size(dicOne.size),
-      make("div", { class: "controls" }, blnWorld ? button("Download", () => save(`/api/backups/file?id=${encodeURIComponent(dicOne.id)}`)) : null, blnWorld ? button("Put back", () => restore(dicOne)) : null),
+      make("div", { class: "controls" }, blnWorld ? button("Download", () => save(`/api/backups/file?id=${encodeURIComponent(dicOne.id)}`)) : null, blnWorld ? button("Restore", () => restore(dicOne)) : null),
     ]);
-    elmBody.replaceChildren(card("", "", lstRows.length ? table(["Made", "Why", "Size", ""], lstRows) : empty("archive", "There is no backup yet", "Make the first one now. It takes a few seconds.")));
+    elmBody.replaceChildren(card("", "", lstRows.length ? table(["Made", "Why", "Size", ""], lstRows) : empty("archive", "No backups yet", "Make the first one now. It takes a few seconds.")));
   };
   elmPage.append(make("div", { class: "top" }, make("h1", {}, "Backups"), button("Back up now", async () => say((await post("/api/act", { action: "backup" })).said), "primary")), elmBody);
   await read();

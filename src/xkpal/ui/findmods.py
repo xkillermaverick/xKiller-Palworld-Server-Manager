@@ -6,8 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QStandardPaths, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QStandardPaths, Qt, QTimer
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from ..core import text
@@ -18,6 +17,7 @@ from ..core.modstore.goods import PAGE, SORTS, Details, Found, ModFile, Wish
 from ..core.modstore.judge import Fit
 from ..core.modstore.keeper import Kept
 from .forms import Choice, FeatureForm
+from .links import go
 from .modcards import CardGrid, ModCard, Picture, Pictures
 from .widgets import Ask, Banner, Card, Empty, Group, Line, Page, Search, Tabs, button, clear, label, row, set_role
 
@@ -46,7 +46,7 @@ def get_file(frmWindow: Window, objPart: ModStore, objFound: Found, objFile: Mod
     if objFile.strAddress:
         return frmWindow.objBridge.attempt(lambda: objPart.fetch(objFound, objFile))
     objPart.await_file(objFound, objFile, downloads_folder())
-    QDesktopServices.openUrl(QUrl(objFile.strPage))
+    go(objFile.strPage)
     return True
 
 
@@ -117,7 +117,7 @@ class ModView(QWidget):
         self.lblName, self.lblBy = label("", "section"), label("", "soft")
         self.lblSummary, self.lblFit, self.lblState = label(), label("", "soft"), label("", "soft")
         self.btnGet = button("", self._go, "primary")
-        self.btnPage = button("Open its page", self._open_page)
+        self.btnPage = button("Open page", self._open_page)
         layWords = QVBoxLayout()
         layWords.setSpacing(6)
         for wgtItem in (self.lblName, self.lblBy, self.lblSummary, self.lblFit, self.lblState):
@@ -147,7 +147,7 @@ class ModView(QWidget):
         self.objPictures.want(objFound.strPicture, wgtPicture.show_picture)
         self.lblName.setText(objFound.strName)
         lstBy = [
-            f"Made by {objFound.strAuthor}" if objFound.strAuthor else "",
+            f"Author: {objFound.strAuthor}" if objFound.strAuthor else "",
             f"version {objFound.strVersion}" if objFound.strVersion else "",
         ]
         lstBy += [text.updated(objFound.dblUpdated) if objFound.dblUpdated else ""]
@@ -204,19 +204,19 @@ class ModView(QWidget):
             self.layMore.addWidget(self._files(self.objDetails.lstFiles))
         lstNeeds = [objNeed for objNeed in self.objDetails.lstNeeds if not placing.loader_of(objNeed.strName)]
         if lstNeeds:
-            pnlNeeds = Group("What its author says it needs")
+            pnlNeeds = Group("Requirements")
             for objNeed in lstNeeds:
-                btnOpen = button("Open its page", lambda strPage=objNeed.strPage: QDesktopServices.openUrl(QUrl(strPage)))
-                btnOpen.setAccessibleName(shown(f"Open the page of {objNeed.strName}"))
+                btnOpen = button("Open page", lambda strPage=objNeed.strPage: go(strPage))
+                btnOpen.setAccessibleName(shown(f"Open {objNeed.strName}"))
                 pnlNeeds.add(Line(Name(objNeed.strName), objNeed.strNote, btnOpen if objNeed.strPage else None))
             self.layMore.addWidget(pnlNeeds)
         strWords = self.objDetails.strText
         if strWords:
-            pnlAbout = Card("What its author writes")
+            pnlAbout = Card("Description")
             blnLong = len(strWords) > _MOST_WORDS
             pnlAbout.add(label(strWords[:_MOST_WORDS].rsplit(" ", 1)[0] + " ..." if blnLong else strWords))
             if blnLong:
-                pnlAbout.add_row(button("Read the rest", self._open_page), 1)
+                pnlAbout.add_row(button("Read more", self._open_page), 1)
             self.layMore.addWidget(pnlAbout)
 
     def _files(self, lstFiles: list[ModFile]) -> Group:
@@ -251,7 +251,7 @@ class ModView(QWidget):
         strName = objFile.strName or self.objFound.strName
         if objFile.strVersion and objFile.strVersion not in strName:
             strName = f"{strName} {objFile.strVersion}"
-        btnGet = button("Get it", lambda: self._get(objFile)) if blnFits else None
+        btnGet = button("Get", lambda: self._get(objFile)) if blnFits else None
         if btnGet is not None:
             btnGet.setAccessibleName(shown(f"Get {strName}"))
             btnGet.setProperty("file", objFile.strId)
@@ -279,7 +279,7 @@ class ModView(QWidget):
         blnIdle = self.frmWindow.objLatest.objTask is None
         lstFiles = self.objDetails.lstFiles
         objBest = self.best
-        strGet = "Add to the server" if objBest is not None and objBest.strAddress else "Get it on the website"
+        strGet = "Add to server" if objBest is not None and objBest.strAddress else "Get on website"
         strState = ""
         if self.objKept is not None:
             blnNow = any(objFile.strId == self.objKept.strFile for objFile in lstFiles)
@@ -311,7 +311,7 @@ class ModView(QWidget):
         self.btnGet.setEnabled(blnIdle)
         for btnGet in self._lstGet:
             blnHere = self.objKept is not None and btnGet.property("file") == self.objKept.strFile
-            btnGet.setText(shown("Installed" if blnHere else "Get it"))
+            btnGet.setText(shown("Installed" if blnHere else "Get"))
             btnGet.setEnabled(blnIdle and not blnHere and not blnInstall)
 
     @property
@@ -344,7 +344,7 @@ class ModView(QWidget):
     def _open_page(self) -> None:
         """Opens the mod on its website."""
         if self.objFound is not None and self.objFound.strPage:
-            QDesktopServices.openUrl(QUrl(self.objFound.strPage))
+            go(self.objFound.strPage)
 
 
 class FindMods(QWidget):
@@ -374,7 +374,7 @@ class FindMods(QWidget):
             "blnNexus",
         )
         frmInside.switch("Thunderstore", "A small collection. No account is needed.", objOptions, "blnThunder")
-        frmInside.switch("Look for new versions once a day", "", objOptions, "blnLook")
+        frmInside.switch("Check daily", "", objOptions, "blnLook")
         frmInside.switch(
             "Install new versions while nobody is playing",
             "Only for mods from Thunderstore.",
@@ -389,9 +389,9 @@ class FindMods(QWidget):
         layResults.setSpacing(14)
         self.txtSearch = Search("Search for mods")
         self.cboCategory, self.cboSort = Choice(), Choice()
-        self.cboCategory.addItem(shown("All kinds"), "")
-        self.cboCategory.setAccessibleName(shown("Kind"))
-        self.cboSort.setAccessibleName(shown("Order"))
+        self.cboCategory.addItem(shown("All categories"), "")
+        self.cboCategory.setAccessibleName(shown("Type"))
+        self.cboSort.setAccessibleName(shown("Sort by"))
         for strSort, strWords in SORTS.items():
             self.cboSort.addItem(shown(strWords), strSort)
         self.btnSites = button("Websites", self._choose_sites)
@@ -476,7 +476,7 @@ class FindMods(QWidget):
         self.strSource = self.lstSources[intIndex]
         self.cboCategory.blockSignals(True)
         self.cboCategory.clear()
-        self.cboCategory.addItem(shown("All kinds"), "")
+        self.cboCategory.addItem(shown("All categories"), "")
         self.cboCategory.blockSignals(False)
         self.look()
 
@@ -540,7 +540,7 @@ class FindMods(QWidget):
         for wgtCard in lstCards:
             self.objPictures.want(wgtCard.objFound.strPicture, wgtCard.show_picture)
         self.lblCount.setText(shown(text.count(intAll, "mod") if intAll else ""))
-        self.wgtNone.setText(shown("Nothing was found. Try other words, or all kinds."))
+        self.wgtNone.setText(shown("No matches. Try other words."))
         self.wgtNone.setVisible(not intAll)
         self.btnMore.setText(shown("Show more"))
         self.btnMore.setVisible((self._intPage + 1) * PAGE < intAll)

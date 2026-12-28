@@ -180,7 +180,7 @@ class ClamAv:
         if lstFound:
             return lstFound
         if lstLarge:
-            raise ScannerError(f"{lstLarge[0].name} is too large for it to look at.")
+            raise ScannerError(f"{lstLarge[0].name} is too large to scan.")
         if intCode:
             strLast = next((strLine.strip() for strLine in reversed(strOutput.splitlines()) if strLine.strip()), "")
             raise ScannerError(f"It could not finish: {strLast[:200] or f'error {intCode}'}")

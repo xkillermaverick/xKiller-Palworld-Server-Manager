@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 
-from .layout import WINDOWS
+from .layout import WINDOWS, of_windows
 
 RULE = "Palworld server (xKiller)"
 
@@ -15,7 +15,7 @@ def is_open(intPort: int) -> bool | None:
         return None
     try:
         objResult = subprocess.run(
-            ["netsh", "advfirewall", "firewall", "show", "rule", f"name={RULE}"],  # noqa: S607
+            [of_windows("netsh.exe"), "advfirewall", "firewall", "show", "rule", f"name={RULE}"],
             capture_output=True,
             text=True,
             errors="replace",
@@ -39,5 +39,5 @@ def open_port(intPort: int) -> bool:
         f'netsh advfirewall firewall add rule name="{RULE}" dir=in action=allow protocol=UDP localport={int(intPort)}'
     )
     intHidden = 0
-    varResult = ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", strArguments, None, intHidden)
+    varResult = ctypes.windll.shell32.ShellExecuteW(None, "runas", of_windows("cmd.exe"), strArguments, None, intHidden)
     return varResult > 32

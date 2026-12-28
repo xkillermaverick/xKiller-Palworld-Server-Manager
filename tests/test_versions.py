@@ -12,8 +12,8 @@ from PySide6.QtWidgets import QCheckBox, QPushButton
 
 from conftest import spin, until
 from xkpal.core import backup, saves, steamcmd, versionlist, versions
-from xkpal.core.engine import LaunchError
 from xkpal.core.layout import ServerLayout
+from xkpal.core.process import LaunchError
 from xkpal.core.steamcmd import SteamCmd, SteamError
 from xkpal.core.tasks import Cancelled, Task
 
@@ -352,7 +352,7 @@ def test_the_page_offers_the_old_world(bench, window, monkeypatch, answers):
         return True
 
     answers.extend((with_world, without_world, lambda _frmAsk: False))
-    btnUse = next(btnOne for btnOne in pnlOlder.pnlKept.findChildren(QPushButton) if btnOne.text() == "Use it")
+    btnUse = next(btnOne for btnOne in pnlOlder.pnlKept.findChildren(QPushButton) if btnOne.text() == "Use")
     for _ in range(3):
         btnUse.click()
     assert lstUsed == [(objKept, objMade), (objKept, None)]

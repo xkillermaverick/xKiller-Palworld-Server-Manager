@@ -183,7 +183,7 @@ def save_as(lstEvents: list[Event], pthTarget: Path) -> None:
 
     filTable = io.StringIO()
     objTable = csv.writer(filTable)
-    objTable.writerow(("Time", "Level", "Kind", "What happened", "Details", "Asked for by"))
+    objTable.writerow(("Time", "Level", "Type", "Event", "Details", "Requested by"))
     for objEvent in lstEvents:
         strAt = datetime.fromtimestamp(objEvent.dblAt).isoformat(" ", "seconds")
         tupWords = objEvent.strTitle, objEvent.strDetail, objEvent.strBy

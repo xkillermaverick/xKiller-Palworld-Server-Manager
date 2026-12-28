@@ -17,7 +17,7 @@ from ctypes import POINTER, byref, sizeof
 from pathlib import Path
 from typing import IO, Any
 
-from ..layout import WINDOWS
+from ..layout import WINDOWS, of_windows
 from ..process import Child, LaunchError
 from .base import WayError, ask, last_line
 
@@ -226,7 +226,8 @@ class NormalRights:
             if not _may_write(objAdvapi32, ptrPass, self.pthServer):
                 # An administrator made the folder in a place where nobody else may write.
                 intCode, strOutput = ask(
-                    ["icacls", str(self.pthServer), "/grant", f"*{strUser}:(OI)(CI)F", "/C", "/Q"], dblLimit=300
+                    [of_windows("icacls.exe"), str(self.pthServer), "/grant", f"*{strUser}:(OI)(CI)F", "/C", "/Q"],
+                    dblLimit=300,
                 )
                 if intCode:
                     raise WayError(f"The server's folder could not be opened for it: {last_line(strOutput)}")
@@ -259,7 +260,7 @@ def mark_folder(pthFolder: Path, strLevel: str, strUser: str = "") -> None:
     for lstWords in (lstGive, lstChange):
         if not lstWords:
             continue
-        intCode, strOutput = ask(["icacls", str(pthFolder), *lstWords, "/T", "/C", "/Q"], dblLimit=300)
+        intCode, strOutput = ask([of_windows("icacls.exe"), str(pthFolder), *lstWords, "/T", "/C", "/Q"], dblLimit=300)
         if intCode:
             raise WayError(f"Windows did not let the sandbox into the server's folder: {last_line(strOutput)}")
 

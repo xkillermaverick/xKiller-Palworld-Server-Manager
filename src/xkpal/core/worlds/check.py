@@ -397,7 +397,7 @@ def repair_world(pthWorld: Path, objResult: Result, lstCopies: list[Copy]) -> li
                 "The world itself is damaged, and there is no good copy of it. "
                 "If you have one elsewhere, bring it in with World tools."
             )
-        lstDone.append(f"The world was brought back from {strFrom}. What happened after that is lost.")
+        lstDone.append(f"The world was restored from {strFrom}. Anything after that is lost.")
         objResult = check_world(pthWorld)
     for objOne in objResult.lstFindings:
         pthFile = pthWorld / objOne.strFile
@@ -425,7 +425,7 @@ def repair_world(pthWorld: Path, objResult: Result, lstCopies: list[Copy]) -> li
         elif objOne.enmFix is Fix.COPY:
             strFrom = _bring_back(pthWorld, objOne.strFile, lstCopies)
             strGone = f"{strName} could not be repaired, because there is no good copy of it."
-            lstDone.append(f"{strName} was brought back from {strFrom}." if strFrom else strGone)
+            lstDone.append(f"{strName} was restored from {strFrom}." if strFrom else strGone)
     if any(objOne.enmFix is Fix.LABEL for objOne in objResult.lstFindings):
         label_world(pthWorld)
         lstDone.append("The world's label for the game's menu was made again.")

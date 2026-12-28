@@ -15,7 +15,7 @@ from ..widgets import Ask, Page, Pane, Panes, Picked, Table, Tabs, button, label
 if TYPE_CHECKING:
     from ..window import Window
 
-LENGTHS = ((0, "Until I remove it"), (1, "1 hour"), (24, "1 day"), (72, "3 days"), (168, "1 week"), (720, "30 days"))
+LENGTHS = ((0, "Permanent"), (1, "1 hour"), (24, "1 day"), (72, "3 days"), (168, "1 week"), (720, "30 days"))
 
 
 class Players(Page):
@@ -98,7 +98,7 @@ class Players(Page):
             strName="Banned players",
         )
         wgtPane.layColumn.addWidget(self.tblBans)
-        self.btnUnban = button("Remove ban", self._unban)
+        self.btnUnban = button("Unban", self._unban)
         self.btnBanId = button("Ban by ID", lambda: self._ask_ban("", ""), "danger")
         wgtPane.layColumn.addWidget(
             Picked(self.tblBans, "Choose a ban to remove it.", self.btnUnban, lstAlways=[self.btnBanId])
@@ -199,7 +199,7 @@ class Players(Page):
             f"Kick {objPlayer.strName}?",
             "They can join again right away.",
             "Kick",
-            strHint="Reason, shown to them",
+            strHint="Reason shown to the player",
         )
         if strReason is not None:
             self.objBridge.run(lambda: self.objEngine.kick(objPlayer, strReason), strSaid=f"{objPlayer.strName} was kicked.")
@@ -223,13 +223,13 @@ class Players(Page):
             frmDialog.layFields.addWidget(label("Player ID", "name"))
             frmDialog.layFields.addWidget(txtWho)
         cboLength = Choice()
-        cboLength.setAccessibleName(shown("How long"))
+        cboLength.setAccessibleName(shown("Duration"))
         for intHours, strWords in LENGTHS:
             cboLength.addItem(shown(strWords), intHours)
         txtReason = QLineEdit()
         txtReason.setMaxLength(200)
         txtReason.setAccessibleName(shown("Reason"))
-        for strWords, wgtField in (("How long", cboLength), ("Reason, shown to them", txtReason)):
+        for strWords, wgtField in (("Duration", cboLength), ("Reason shown to the player", txtReason)):
             frmDialog.layFields.addWidget(label(strWords, "name"))
             frmDialog.layFields.addWidget(wgtField)
         if frmDialog.exec() and (strTarget := txtWho.text().strip()):

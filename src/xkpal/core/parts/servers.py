@@ -444,7 +444,7 @@ class Servers(BaseRuntime):
         if self.busy:
             raise LinkError("Another round is still going on. Wait for it, or stop it first.")
         if self._objLoop is None or not lstIds:
-            raise LinkError("Pick at least one server.")
+            raise LinkError("Select at least one server.")
         lstTurns = [Turn(strId, self._title(strId)) for strId in lstIds]
         self.objRound = Round(BY_ID[strJob], lstTurns, dict(dicWith or {}), intTogether, blnStop)
         # Kept here, because Python forgets a job that nobody holds on to.

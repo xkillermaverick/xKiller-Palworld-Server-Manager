@@ -6,8 +6,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlsplit
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QProgressBar, QVBoxLayout, QWidget
 
 from ...core import text
@@ -15,6 +13,7 @@ from ...core.language import Name, shown
 from ...core.layout import WINDOWS
 from ...core.transfers import Order, Record, Stage, Transfer, free_name
 from ..forms import Choice, Form
+from ..links import show_place
 from ..widgets import EDGE, Ask, Empty, Group, Line, Page, Tile, button, label
 
 if TYPE_CHECKING:
@@ -88,7 +87,7 @@ class Moving(QWidget):
             shown(f"{strWords} {strFrom}".strip() if strWords.endswith(".") else f"{strWords}. {strFrom}".strip())
         )
         blnFailed = enmStage == Stage.FAILED
-        self._btnMain.setText(shown({Stage.PAUSED: "Carry on", Stage.FAILED: "Try again"}.get(Stage(enmStage), "Pause")))
+        self._btnMain.setText(shown({Stage.PAUSED: "Resume", Stage.FAILED: "Try again"}.get(Stage(enmStage), "Pause")))
         self._btnMain.setVisible(enmStage != Stage.CHECKING)
         self._btnCancel.setText(shown("Remove" if blnFailed else "Cancel"))
         self._btnCancel.setVisible(self.objItem.objTask.blnCanCancel)
@@ -127,11 +126,11 @@ class Transfers(Page):
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self._dicRows: dict[str, Moving] = {}
         self._lstShown: list[str] = []
-        self.pnlNow = Group("Now", wgtSide=button("Add a download", self._add))
+        self.pnlNow = Group("Now", wgtSide=button("Add download", self._add))
         self.wgtNone = Empty("download", "Nothing is moving.")
         self.pnlNow.add(self.wgtNone)
         self.add(self.pnlNow)
-        self.pnlPast = Group("Finished", wgtSide=button("Clear the list", self.objEngine.objTransfers.forget))
+        self.pnlPast = Group("Finished", wgtSide=button("Clear", self.objEngine.objTransfers.forget))
         self.add(self.pnlPast)
         self._choices()
         self.objBridge.sigTransfers.connect(self._news)
@@ -141,7 +140,7 @@ class Transfers(Page):
     def _choices(self) -> None:
         """How fast, how many, and where to."""
         objChoice, objList = self.objEngine.settings.objTransfers, self.objEngine.objTransfers
-        pnlForm = Form(self.objBridge, "How they are moved")
+        pnlForm = Form(self.objBridge, "Transfer settings")
         numAtOnce = pnlForm.number(
             "At the same time", "The others wait for their turn.", objChoice, "intAtOnce", "downloads"
         )
@@ -208,21 +207,21 @@ class Transfers(Page):
     @staticmethod
     def _open_folder(pthFolder: Path) -> None:
         """Opens a folder in the system's own file window."""
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(pthFolder)))
+        show_place(pthFolder)
 
     def _add(self) -> None:
         """Asks for an address and what to do with the file."""
-        objDialog = Ask(self.frmWindow, "Add a download", "", "Download")
+        objDialog = Ask(self.frmWindow, "Add download", "", "Download")
         txtAddress, txtDigest, cboThen = QLineEdit(), QLineEdit(), Choice()
         txtAddress.setPlaceholderText(shown("https://"))
         txtDigest.setPlaceholderText(shown("Not needed"))
-        cboThen.addItem(shown("Keep it in the downloads folder"), "")
+        cboThen.addItem(shown("Keep in Downloads"), "")
         if WINDOWS and self.objEngine.objLayout is not None:
-            cboThen.addItem(shown("Put it in the server as a mod"), "mod")
+            cboThen.addItem(shown("Install as a mod"), "mod")
         for strTitle, strText, wgtField in (
             ("Address", "", txtAddress),
             ("SHA-256 checksum", "The file is only kept when it matches.", txtDigest),
-            ("When it is here", "", cboThen),
+            ("When finished", "", cboThen),
         ):
             objDialog.layFields.addWidget(Line(strTitle, strText, wgtField, blnStacked=True))
         txtAddress.setFocus()

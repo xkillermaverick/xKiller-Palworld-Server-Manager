@@ -88,7 +88,7 @@ def put_back(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str
     """Takes something out of the bin."""
     _needs(objHost, "blnRemove")
     strPlace = objHost.folder().put_back(text_of(dicAsked, "id", 40))
-    objHost.note(objCaller, f"{strPlace} was put back", strKind=Kind.NOTE)
+    objHost.note(objCaller, f"{strPlace} was restored", strKind=Kind.NOTE)
     return {"said": f"{strPlace} is back."}
 
 

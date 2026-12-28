@@ -47,7 +47,7 @@ ALSO = {
     "changed files rules bad words name filter spam speed hack cheater level idle afk kick antivirus anti-virus defender clamav virustotal malware trojan threat scan quarantine held back security",
     "mods": "nexus nexusmods thunderstore ue4ss palschema lua pak script browser download addon add-on plug-in workshop loader",
     "alerts": "pushover telegram slack email ntfy webhook phone notification",
-    "bot": "discord telegram chat commands token permission lists roles people rights in-game admin",
+    "bot": "discord telegram chat commands token permissions roles people rights in-game admin",
     "choices": "theme dark light color startup shortcut start menu desktop taskbar pin dock",
     "server": "port folder install update password firewall permissions chmod owner group root rights quarantine docker podman "
     "container wine proton sandbox bubblewrap amp cubecoders pelican pterodactyl linuxgsm systemd service panel steamcmd",

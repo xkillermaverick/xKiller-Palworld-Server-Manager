@@ -182,7 +182,7 @@ def test_the_tab_shows_it_and_uses_it(window: object, monkeypatch: pytest.Monkey
     pnlTab = window.page.pnlComputer
     spin(lambda: pnlTab._objFit is not None)
     assert "has room for 8 people" in pnlTab.wgtAnswer.lblTitle.text()
-    assert "rules of thumb" in pnlTab.lblFrom.text()
+    assert "Rules of thumb" in pnlTab.lblFrom.text()
     assert pnlTab.wgtAnswer.btnUse.isVisibleTo(pnlTab)
     pnlTab._use_all()
     spin(lambda: pnlTab._objBefore is not None)

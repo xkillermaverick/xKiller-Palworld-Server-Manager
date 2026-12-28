@@ -112,7 +112,7 @@ FEATURES: tuple[Feature, ...] = (
     Feature("save_watch", "Save check", "Tells you if the world stops being saved.", "savewatch", blnHere=True),
     Feature(
         "world_check",
-        "World check at every start",
+        "World check",
         "Repairs a damaged world before the server starts.",
         "worldcheck",
         blnHere=True,
@@ -122,7 +122,7 @@ FEATURES: tuple[Feature, ...] = (
     ),
     Feature(
         "stay_awake",
-        "Keep this computer awake",
+        "Keep awake",
         "The screen can still turn off.",
         "awake",
     ),
@@ -180,7 +180,7 @@ FEATURES: tuple[Feature, ...] = (
     Feature("telegram_bot", "Telegram bot", "Control the server from Telegram.", "telegram"),
     Feature(
         "chat_commands",
-        "Commands in the game's chat",
+        "Chat commands",
         "Commands such as !restart 5, for players you allow.",
         "chat",
         blnHere=True,
@@ -200,7 +200,7 @@ FEATURES: tuple[Feature, ...] = (
     ),
     Feature(
         "servers",
-        "Several servers",
+        "Multiple servers",
         "All your servers on one page.",
         "servers",
     ),

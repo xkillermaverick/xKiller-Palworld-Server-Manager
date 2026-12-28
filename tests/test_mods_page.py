@@ -10,8 +10,8 @@ import pytest
 
 from conftest import Bench, spin, until, words
 from shelf import Shelf, loaders, zipped
-from xkpal.core import engine as engine_module
 from xkpal.core.download import DownloadError
+from xkpal.core.engine import modjobs
 from xkpal.core.modstore.goods import Found, ModFile, Wish
 from xkpal.core.modstore.keeper import Origin
 
@@ -27,7 +27,7 @@ def shelf(bench: Bench, window: Any, monkeypatch: pytest.MonkeyPatch) -> Shelf:
         """Hands over the file without a network."""
         return zipped(pthTarget, {"Speed/Scripts/main.lua": objShelf.strVersion})
 
-    monkeypatch.setattr(engine_module, "download", give)
+    monkeypatch.setattr(modjobs, "download", give)
     bench.enable("mods", "mod_store")
     until(lambda: bench.objEngine.objFeatures.get("mod_store"))
     bench.objEngine.objFeatures.get("mod_store").tupSources = (objShelf,)
@@ -92,7 +92,7 @@ def test_a_mod_is_found_added_and_updated(
     loaders(objEngine.objLayout)
     wgtMod.ask()
     spin(lambda: not wgtMod.lstMissing)
-    assert wgtMod.btnGet.text() == "Add to the server"
+    assert wgtMod.btnGet.text() == "Add to server"
     wgtMod.btnGet.click()
     spin(lambda: objEngine.objMods.kept(objEngine.objLayout) and not objEngine.busy)
     wgtMod.ask()
@@ -181,7 +181,7 @@ def test_the_browser_brings_the_file(shelf: Shelf, bench: Bench, window: Any, mo
     from xkpal.ui import findmods
 
     lstOpened: list[str] = []
-    monkeypatch.setattr(findmods.QDesktopServices, "openUrl", lambda objPage: lstOpened.append(objPage.toString()))
+    monkeypatch.setattr(findmods, "go", lstOpened.append)
     objPart = bench.objEngine.objFeatures.get("mod_store")
     objFile = ModFile("5", "Speed", "1.0", strPage="https://shelf.invalid/speed")
     assert findmods.get_file(window, objPart, Found("thunderstore", "me-speed", "Speed"), objFile, None)

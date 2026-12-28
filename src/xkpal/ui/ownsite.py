@@ -2,36 +2,36 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QCheckBox, QFileDialog, QGridLayout, QLineEdit, QMenu, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QCheckBox, QGridLayout, QLineEdit, QVBoxLayout, QWidget
 
-from ..core import colors, text, themefile
-from ..core.access import BY_ID
+from ..core import colors, themefile
 from ..core.events import Kind
-from ..core.language import Name, shown
+from ..core.language import shown
 from ..core.site.certificate import fingerprint
 from ..core.site.host import PAGES
-from ..core.site.people import SHORTEST, Member, SiteError, check_password
-from ..core.site.shield import name, networks
+from ..core.site.people import SiteError
+from ..core.site.shield import networks
 from .forms import FeatureForm, Fold, Form, Lines
+from .links import go
 from .managers import LinkedManagers
-from .people import role_name, role_picker
-from .widgets import EDGE, Ask, Group, Line, Pane, Panes, Tabs, button, label, row, set_role
+from .sitelists import Accounts, Blocked, PluginList
+from .widgets import EDGE, Group, Line, Pane, Panes, Tabs, button, label, row, set_role
 
 if TYPE_CHECKING:
     from ..core.parts.site import Site
     from ..core.site.host import Host
     from .window import Window
 
-TABS = ("People", "Address", "Files", "Protection", "Looks", "Plug-ins")
+TABS = ("People", "Address", "Files", "Protection", "Appearance", "Plug-ins")
 REACHES = (
     ("here", "Only this computer"),
     ("home", "This network"),
-    ("everywhere", "Everybody with the address"),
+    ("everywhere", "Everyone on the internet"),
 )
 WARNINGS = {
     "open": "Turn it off only when another program adds encryption.",
@@ -50,11 +50,11 @@ class OwnSite(QWidget):
         layMain = QVBoxLayout(self)
         layMain.setContentsMargins(0, 0, 0, 0)
         layMain.setSpacing(12)
-        self.pnlPower = FeatureForm(self.objBridge, "site", lambda _blnOn: self.refresh(), "Your own control site")
+        self.pnlPower = FeatureForm(self.objBridge, "site", lambda _blnOn: self.refresh(), "Control site")
         self.lblState = label("")
         self.pnlPower.pnlInside.add(self.lblState, blnJoined=True)
         self.btnOpen = button("Open it", self._open)
-        self.btnCopy = button("Copy the address", lambda: self._copy(self._address(), "The address was copied."))
+        self.btnCopy = button("Copy address", lambda: self._copy(self._address(), "The address was copied."))
         self.wgtButtons = QWidget()
         self.wgtButtons.setLayout(row(self.btnOpen, self.btnCopy, 1))
         self.wgtButtons.layout().setContentsMargins(EDGE[0], 0, EDGE[2], EDGE[3] + 2)
@@ -115,7 +115,7 @@ class OwnSite(QWidget):
 
     def _open(self) -> None:
         """Opens the site in this computer's browser."""
-        QDesktopServices.openUrl(QUrl(self._address()))
+        go(self._address())
 
     def _copy(self, strText: str, strSaid: str) -> None:
         """Puts a text on the clipboard."""
@@ -149,7 +149,7 @@ class OwnSite(QWidget):
             "A code from the phone after the password.",
             self.objOptions,
             "strTwoStep",
-            (("offered", "Everybody decides"), ("needed", "Everybody needs it")),
+            (("offered", "Optional"), ("needed", "Required")),
         )
         pnlStay.number("Sign out after", "", self.objOptions, "intStayDays", "days")
         pnlStay.number("Sign out when unused for", "", self.objOptions, "intIdleHours", "hours")
@@ -157,12 +157,12 @@ class OwnSite(QWidget):
 
     def _reach(self, wgtPane: Pane) -> None:
         """Who can reach the site, and under which address."""
-        pnlReach = Form(self.objBridge, "Who can reach it")
+        pnlReach = Form(self.objBridge, "Access")
         pnlReach.choice("Open for", "", self.objOptions, "strReach", REACHES, lambda _varNew: self._show_warnings())
         self.lblEverywhere = label("", "warn")
         pnlReach.add(self.lblEverywhere, blnJoined=True)
         pnlReach.number("Port", "", self.objOptions, "intPort")
-        wgtNames = Lines(self.objOptions.lstNames, "palworld.example.com", self._list("lstNames"), "Add a name")
+        wgtNames = Lines(self.objOptions.lstNames, "palworld.example.com", self._list("lstNames"), "Add name")
         pnlReach.add(Line("Names", "A name of your own that leads to this computer.", wgtNames, blnStacked=True))
         wgtPane.layColumn.addWidget(pnlReach)
 
@@ -178,15 +178,15 @@ class OwnSite(QWidget):
         pnlSecure.pnlInside.add(self.lblPrint)
         for strTitle, strText, strName in (
             ("Your own certificate", "A PEM file.", "strCertificate"),
-            ("Its key", "A second PEM file, without a password.", "strCertificateKey"),
+            ("Private key", "A second PEM file, without a password.", "strCertificateKey"),
         ):
             pnlSecure.pnlInside.file(strTitle, strText, self.objOptions, strName, "Certificates (*.pem *.crt *.key)")
         self.lblOpen = label(WARNINGS["open"], "warn")
         pnlSecure.add(self.lblOpen, blnJoined=True)
         wgtPane.layColumn.addWidget(pnlSecure)
 
-        pnlBehind = Group("Behind another program")
-        wgtProxies = Lines(self.objOptions.lstProxies, "127.0.0.1", self._list("lstProxies"), "Add an address")
+        pnlBehind = Group("Reverse proxy")
+        wgtProxies = Lines(self.objOptions.lstProxies, "127.0.0.1", self._list("lstProxies"), "Add address")
         strText = "The address of Cloudflare Tunnel, Caddy or nginx, if you use one."
         pnlBehind.add(Line("Passes visitors on", strText, wgtProxies, blnStacked=True))
         wgtPane.layColumn.addWidget(pnlBehind)
@@ -220,15 +220,15 @@ class OwnSite(QWidget):
             "Nothing outside this folder can be reached.",
         )
         self.txtFolder = pnlFiles.folder("Folder", "", self.objOptions.strFolder, self._folder, "Choose")
-        pnlFiles.switch("Look at files", "", self.objOptions, "blnLook")
+        pnlFiles.switch("View files", "", self.objOptions, "blnLook")
         pnlFiles.switch("Upload files", "", self.objOptions, "blnUpload")
-        pnlFiles.switch("Remove files", "They go to a bin first.", self.objOptions, "blnRemove")
+        pnlFiles.switch("Delete files", "They go to a bin first.", self.objOptions, "blnRemove")
         wgtPane.layColumn.addWidget(pnlFiles)
         pnlLimits = Form(self.objBridge, "Limits")
         pnlLimits.number("Largest file", "", self.objOptions, "intFileMb", "MB")
-        pnlLimits.number("Empty the bin after", "", self.objOptions, "intBinDays", "days")
+        pnlLimits.number("Empty bin after", "", self.objOptions, "intBinDays", "days")
         pnlLimits.switch(
-            "Take programs too",
+            "Allow programs",
             "Such as .exe, .bat and .sh.",
             self.objOptions,
             "blnPrograms",
@@ -256,30 +256,30 @@ class OwnSite(QWidget):
         pnlShield = Fold(
             self.objBridge,
             "Protection",
-            "Keeps out bots and password guessers.",
+            "Blocks bots and password guessers.",
             self.objOptions.blnShield,
             lambda blnOn: setattr(self.objOptions, "blnShield", blnOn),
         )
         pnlInside = pnlShield.pnlInside
-        pnlInside.number("Wrong tries", "", self.objOptions, "intTries")
+        pnlInside.number("Failed sign-ins", "", self.objOptions, "intTries")
         pnlInside.number(
-            "Keep out for", "Twice as long each time, up to a week.", self.objOptions, "intBlockMinutes", "minutes"
+            "Block for", "Twice as long each time, up to a week.", self.objOptions, "intBlockMinutes", "minutes"
         )
-        pnlInside.number("Requests a minute", "For each address.", self.objOptions, "intPerMinute")
+        pnlInside.number("Requests per minute", "For each address.", self.objOptions, "intPerMinute")
         pnlInside.switch(
-            "Traps for bots",
-            "Keeps out whoever looks for holes, for a day.",
+            "Bot traps",
+            "Blocks whoever looks for security holes for a day.",
             self.objOptions,
             "blnTraps",
         )
         wgtPane.layColumn.addWidget(pnlShield)
         wgtPane.layColumn.addWidget(self.pnlBlocked)
-        pnlLists = Form(self.objBridge, "Who may come at all")
+        pnlLists = Form(self.objBridge, "Restrictions")
         for strTitle, strText, strName in (
-            ("Only these addresses", "Empty lets everybody try.", "lstOnly"),
-            ("Never these addresses", "", "lstRefused"),
+            ("Allowed addresses", "Leave empty to allow everyone.", "lstOnly"),
+            ("Blocked addresses", "", "lstRefused"),
         ):
-            wgtLines = Lines(getattr(self.objOptions, strName), "203.0.113.9", self._addresses(strName), "Add an address")
+            wgtLines = Lines(getattr(self.objOptions, strName), "203.0.113.9", self._addresses(strName), "Add address")
             pnlLists.add(Line(strTitle, strText, wgtLines, blnStacked=True))
         txtCountries = QLineEdit(", ".join(self.objOptions.lstCountries))
         txtCountries.setPlaceholderText(shown("US, CA, MX"))
@@ -288,7 +288,9 @@ class OwnSite(QWidget):
         txtCountries.setFixedWidth(270)
         txtCountries.editingFinished.connect(lambda: self._countries(txtCountries))
         pnlLists.add(Line("Countries", "Two letters each. Needs Cloudflare.", txtCountries))
-        pnlLists.switch("Let in only these countries", "Off keeps exactly these out.", self.objOptions, "blnOnlyCountries")
+        pnlLists.switch(
+            "Allow only these countries", "When off, only these are blocked.", self.objOptions, "blnOnlyCountries"
+        )
         wgtPane.layColumn.addWidget(pnlLists)
 
     def _addresses(self, strName: str) -> Callable[[list[str]], None]:
@@ -315,11 +317,9 @@ class OwnSite(QWidget):
 
     def _looks(self, wgtPane: Pane) -> None:
         """What the site looks like, and which pages it has."""
-        pnlLooks = Form(self.objBridge, "Looks")
-        pnlLooks.text("Name", "", self.objOptions, "strTitle", "The name of the server", intLimit=60)
-        pnlLooks.text(
-            "Words on the sign-in page", "", self.objOptions, "strWelcome", "Ask Maverick for an account", intLimit=200
-        )
+        pnlLooks = Form(self.objBridge, "Appearance")
+        pnlLooks.text("Name", "", self.objOptions, "strTitle", "Server name", intLimit=60)
+        pnlLooks.text("Sign-in message", "", self.objOptions, "strWelcome", "Ask Maverick for an account", intLimit=200)
         lstThemes, _dicWrong = themefile.available(self.objEngine.objPaths.themes)
         lstFiles = [("", "Same as the app"), (themefile.NONE, "Standard")]
         lstFiles += [(objTheme.strId, objTheme.strName) for objTheme in lstThemes]
@@ -337,7 +337,7 @@ class OwnSite(QWidget):
         pnlLooks.choice("Accent color", "", self.objOptions, "strAccent", lstColors)
         pnlLooks.file("Picture", "", self.objOptions, "strPicture", "Pictures (*.png *.jpg *.jpeg *.webp)")
         pnlLooks.switch(
-            "Show the server to everybody",
+            "Public status",
             "Its state and number of players, without signing in.",
             self.objOptions,
             "blnPublic",
@@ -364,298 +364,3 @@ class OwnSite(QWidget):
     def _plugins(self, wgtPane: Pane) -> None:
         """Pages that other people made."""
         wgtPane.layColumn.addWidget(self.pnlPlugins)
-
-
-class _Changing(Group):
-    """A list that is only built again when something in it changed, so that nobody's click gets lost."""
-
-    def __init__(self, pnlSite: OwnSite, strTitle: str, strText: str = "") -> None:
-        """Starts empty."""
-        super().__init__(strTitle, strText)
-        self.pnlSite, self.frmWindow, self.objBridge = pnlSite, pnlSite.frmWindow, pnlSite.objBridge
-        self._tupShown: tuple[object, ...] | None = None
-
-    def _changed(self, itrNow: Iterable[object]) -> bool:
-        """Says if the list has to be built again, and empties it then."""
-        tupNow = tuple(itrNow)
-        if tupNow == self._tupShown:
-            return False
-        self._tupShown = tupNow
-        self.empty()
-        return True
-
-
-class Accounts(_Changing):
-    """Who may sign in to the site, and what each of them may do there."""
-
-    def __init__(self, pnlSite: OwnSite) -> None:
-        """Starts with nobody until the site is open."""
-        super().__init__(pnlSite, "People who can sign in", "Permission lists are made on the page Bots and commands.")
-
-    def show_accounts(self, *, blnAgain: bool = False) -> None:
-        """Shows every account."""
-        objHost = self.pnlSite.objHost
-        if objHost is None:
-            return
-        if blnAgain:
-            self._tupShown = None
-        lstAll = objHost.objPeople.everyone()
-        lstRoles = [(objRole.strId, objRole.strName) for objRole in self.frmWindow.objEngine.settings.objAccess.lstRoles]
-        lstNow = [
-            (objOne.strId, objOne.strRole, objOne.blnStopped, objOne.two_step, bool(objOne.strProof), self._seen(objOne))
-            for objOne in lstAll
-        ]
-        if not self._changed((True, *lstNow, *lstRoles)):
-            return
-        if not lstAll:
-            self.add(label("Start with your own account.", "soft"))
-            self.add_row(button("Make my account", self._first, "primary"), 1)
-            return
-        for objOne in lstAll:
-            self._account(objOne)
-        self.add_row(button("Invite somebody", self._invite, "primary"), 1, blnJoined=False)
-
-    @staticmethod
-    def _seen(objOne: Member) -> str:
-        """When somebody was here last, for the line under the name."""
-        return text.when(objOne.dblSeen, blnInside=True) if objOne.dblSeen else ""
-
-    def _account(self, objOne: Member) -> None:
-        """One account with its list and what can be done with it."""
-        if objOne.blnStopped:
-            strNote = "Kept out for now."
-        elif not objOne.strProof:
-            strNote = "Invited, not here yet."
-        else:
-            strNote = f"Last here {self._seen(objOne)}." if objOne.dblSeen else "Not here yet."
-            strNote += " Two-step sign-in is on." if objOne.two_step else ""
-        cboRole = role_picker(self.frmWindow, objOne.strRole)
-        cboRole.currentIndexChanged.connect(lambda _intIndex: self._give(objOne, cboRole.currentData()))
-        btnMore = button("More")
-        btnMore.setAccessibleName(shown(f"More about {objOne.strName}"))
-        mnuMore = QMenu(btnMore)
-        mnuMore.addAction(shown("Reset password"), lambda: self._again(objOne))
-        mnuMore.addAction(shown("Let in again" if objOne.blnStopped else "Keep out for now"), lambda: self._stop(objOne))
-        mnuMore.addSeparator()
-        mnuMore.addAction(shown("Remove"), lambda: self._remove(objOne))
-        btnMore.setMenu(mnuMore)
-        wgtBoth = QWidget()
-        wgtBoth.setLayout(row(cboRole, btnMore))
-        wgtBoth.layout().setContentsMargins(0, 0, 0, 0)
-        self.add(Line(Name(objOne.strName), strNote, wgtBoth))
-
-    def _first(self) -> None:
-        """Makes the owner's account. The password is typed here, on this computer."""
-        objDialog = Ask(self.frmWindow, "Your account", "You can do everything on the site with it.", "Make it")
-        txtName, txtWord, txtAgain = QLineEdit(), QLineEdit(), QLineEdit()
-        for strTitle, txtField in (("Name", txtName), ("Password", txtWord), ("The password again", txtAgain)):
-            lblTitle = label(strTitle, "name")
-            lblTitle.setBuddy(txtField)
-            txtField.setAccessibleName(shown(strTitle))
-            txtField.setMaxLength(200)
-            objDialog.layFields.addWidget(lblTitle)
-            objDialog.layFields.addWidget(txtField)
-            objDialog.layFields.addSpacing(6)
-        for txtField in (txtWord, txtAgain):
-            txtField.setEchoMode(QLineEdit.EchoMode.Password)
-        txtWord.setPlaceholderText(shown(f"At least {SHORTEST} characters"))
-
-        def check() -> None:
-            """Only closes when the account can be made."""
-            strWrong = ""
-            try:
-                if len(txtName.text().strip()) < 2:
-                    raise SiteError("Enter a name.")
-                check_password(txtWord.text(), txtName.text().strip())
-            except SiteError as excError:
-                strWrong = str(excError)
-            if not strWrong and txtWord.text() != txtAgain.text():
-                strWrong = "The two passwords are not the same."
-            if not strWrong:
-                objDialog.accept()
-                return
-            objDialog.lblProblem.setText(shown(strWrong))
-            objDialog.lblProblem.show()
-
-        objDialog.btnGo.clicked.disconnect()
-        objDialog.btnGo.clicked.connect(check)
-        txtName.setFocus()
-        if objDialog.exec():
-            strName, strWord = txtName.text().strip(), txtWord.text()
-            self._work(
-                lambda objHost: objHost.objPeople.add(strName, "owner", strWord),
-                lambda _varMade: self._done(f"{strName} can sign in now.", f"Control site: {strName}", "Account made"),
-            )
-
-    def _invite(self) -> None:
-        """Asks who it is and what they may do, and makes a link for them."""
-        objDialog = Ask(self.frmWindow, "Invite somebody", "They choose their own password with the link.", "Make a link")
-        txtName, cboRole = QLineEdit(), role_picker(self.frmWindow, "viewer")
-        txtName.setMaxLength(40)
-        for strTitle, wgtField in (("Name", txtName), ("Permission list", cboRole)):
-            lblTitle = label(strTitle, "name")
-            lblTitle.setBuddy(wgtField)
-            wgtField.setAccessibleName(shown(strTitle))
-            objDialog.layFields.addWidget(lblTitle)
-            objDialog.layFields.addWidget(wgtField)
-            objDialog.layFields.addSpacing(6)
-        txtName.setFocus()
-        if objDialog.exec():
-            strName, strRole = txtName.text(), cboRole.currentData()
-
-            def made(varMade: Any) -> None:
-                """Shows the link."""
-                self._done("", f"{varMade[0].strName} was invited to the control site", role_name(self.frmWindow, strRole))
-                self._link(varMade[0].strName, varMade[1])
-
-            self._work(lambda objHost: objHost.objPeople.add(strName, strRole), made)
-
-    def _link(self, strName: str, strInvite: str) -> None:
-        """Shows an invitation, which cannot be shown again later."""
-        if self.pnlSite.objHost is None:
-            return
-        strLink = f"{self.pnlSite.objHost.address()}/#invite={strInvite}"
-        objDialog = Ask(self.frmWindow, f"A link for {strName}", "It works once and for 7 days.", "Copy")
-        txtLink = QLineEdit(strLink)
-        txtLink.setReadOnly(True)
-        txtLink.setAccessibleName(shown("Link"))
-        txtLink.setCursorPosition(0)
-        objDialog.layFields.addWidget(txtLink)
-        objDialog.btnBack.setText(shown("Close"))
-        if objDialog.exec():
-            QGuiApplication.clipboard().setText(strLink)
-            self.frmWindow.say("The link was copied.", "good")
-
-    def _again(self, objOne: Member) -> None:
-        """A new link for somebody who lost the password or the phone."""
-        self._work(
-            lambda objHost: objHost.objPeople.invite_again(objOne.strId),
-            lambda strInvite: (
-                self._done("", f"{objOne.strName} was invited again"),
-                self._link(objOne.strName, strInvite),
-            ),
-        )
-
-    def _give(self, objOne: Member, strRole: str) -> None:
-        """Gives somebody another permission list."""
-        self._work(
-            lambda objHost: objHost.objPeople.set_role(objOne.strId, strRole),
-            lambda _varNone: self._done(
-                "", f"Control site: {objOne.strName}", f"May do now: {role_name(self.frmWindow, strRole)}"
-            ),
-        )
-
-    def _stop(self, objOne: Member) -> None:
-        """Keeps somebody out for now, or lets them in again."""
-        blnStopped = not objOne.blnStopped
-        strName = objOne.strName
-        strWords = f"{strName} is kept out of the control site" if blnStopped else f"{strName} may use the control site"
-        self._work(
-            lambda objHost: objHost.objPeople.stop(objOne.strId, blnStopped),
-            lambda _varNone: self._done("", strWords),
-        )
-
-    def _remove(self, objOne: Member) -> None:
-        """Removes an account after asking."""
-        strText = "You can invite them again later."
-        if Ask.sure(self.frmWindow, f"Remove {objOne.strName}?", strText, "Remove", blnDanger=True):
-            self._work(
-                lambda objHost: objHost.objPeople.remove(objOne.strId),
-                lambda _varNone: self._done("", f"{objOne.strName} was removed from the control site"),
-            )
-
-    def _work(self, fncWork: Callable[[Host], Any], fncDone: Callable[[Any], object]) -> None:
-        """Does something with the accounts, away from the window."""
-        objHost = self.pnlSite.objHost
-        if objHost is None:
-            self.frmWindow.say("Turn the site on first.", "warn")
-            return
-        self.objBridge.run(
-            lambda: fncWork(objHost), lambda varMade: fncDone(varMade), fncEnded=lambda: self.show_accounts(blnAgain=True)
-        )
-
-    def _done(self, strSaid: str, strTitle: str, strDetail: str = "") -> None:
-        """Writes it down and shows the list again."""
-        self.pnlSite.note(strTitle, strDetail)
-        if strSaid:
-            self.frmWindow.say(strSaid, "good")
-
-
-class Blocked(_Changing):
-    """The addresses that are kept out now."""
-
-    def __init__(self, pnlSite: OwnSite) -> None:
-        """Starts empty."""
-        super().__init__(pnlSite, "Kept out now")
-
-    def show_blocks(self) -> None:
-        """Shows every address with the reason."""
-        objHost = self.pnlSite.objHost
-        lstBlocks = objHost.objShield.blocks() if objHost is not None else []
-        if not self._changed((True, *((objOne.strNetwork, objOne.dblUntil) for objOne in lstBlocks))):
-            return
-        if not lstBlocks:
-            self.add(label("Nobody.", "soft"))
-        for objOne in lstBlocks[:50]:
-            strText = f"{objOne.strWhy}. Until {text.when(objOne.dblUntil, blnInside=True)}."
-            strShown = name(networks([objOne.strNetwork])[0])
-            self.add(Line(strShown, strText, button("Let in", lambda strOne=objOne.strNetwork: self._lift(strOne))))
-        if len(lstBlocks) > 50:
-            self.add(label(f"And {len(lstBlocks) - 50} more.", "soft"))
-
-    def _lift(self, strNetwork: str) -> None:
-        """Lets an address in again."""
-        objHost = self.pnlSite.objHost
-        if objHost is not None and objHost.objShield.lift(strNetwork):
-            self.pnlSite.note(f"{name(networks([strNetwork])[0])} is let in to the control site again")
-        self.show_blocks()
-
-
-class PluginList(_Changing):
-    """Pages that other people made for the site."""
-
-    def __init__(self, pnlSite: OwnSite) -> None:
-        """Starts empty."""
-        super().__init__(
-            pnlSite,
-            "Plug-ins",
-            "Extra pages for the site. They cannot see passwords.",
-        )
-
-    def show_plugins(self) -> None:
-        """Shows every plug-in with what it wants to do."""
-        objHost = self.pnlSite.objHost
-        lstAll = objHost.objPlugins.all() if objHost is not None else []
-        if not self._changed((True, *((objOne.strId, objOne.strVersion, *objOne.lstRights) for objOne in lstAll))):
-            return
-        if not lstAll:
-            self.add(label("There are none yet.", "soft"))
-        for objOne in lstAll:
-            strRights = ", ".join(BY_ID[strRight].strTitle for strRight in objOne.lstRights) or "Nothing on the server"
-            strBy = " ".join(filter(None, (objOne.strVersion, f"by {objOne.strAuthor}" if objOne.strAuthor else "")))
-            strText = "\n".join(filter(None, (strBy, objOne.strHelp, f"It can: {strRights}")))
-            self.add(Line(Name(objOne.strName), strText, button("Remove", lambda objOne=objOne: self._remove(objOne))))
-        self.add_row(button("Add a plug-in", self._add), 1, blnJoined=False)
-
-    def _add(self) -> None:
-        """Asks for the file of a plug-in and adds it."""
-        from pathlib import Path
-
-        strFile, _strKind = QFileDialog.getOpenFileName(
-            self.frmWindow, shown("Add a plug-in"), "", "Plug-ins (*.zip plugin.json)"
-        )
-        objHost = self.pnlSite.objHost
-        if strFile and objHost is not None:
-            self.objBridge.run(
-                lambda: objHost.objPlugins.add(Path(strFile)),
-                lambda objNew: self.frmWindow.say(f"{objNew.strName} was added.", "good"),
-                fncEnded=self.show_plugins,
-            )
-
-    def _remove(self, objOne: Any) -> None:
-        """Removes a plug-in after asking."""
-        objHost = self.pnlSite.objHost
-        if objHost is not None and Ask.sure(
-            self.frmWindow, f"Remove {objOne.strName}?", "Its page disappears from the site.", "Remove", blnDanger=True
-        ):
-            self.objBridge.run(lambda: objHost.objPlugins.remove(objOne.strId), fncEnded=self.show_plugins)

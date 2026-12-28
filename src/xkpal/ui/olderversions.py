@@ -5,8 +5,6 @@ from __future__ import annotations
 import shutil
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QWidget
 
 from ..core import saves, text, versionlist, versions
@@ -14,6 +12,7 @@ from ..core.backup import Backup
 from ..core.language import shown
 from ..core.steamcmd import SteamError, tidy_account
 from .forms import Choice, Form
+from .links import go
 from .widgets import Ask, Group, Line, Pane, button, label
 
 if TYPE_CHECKING:
@@ -68,7 +67,7 @@ class OlderVersions(Pane):
         """Getting one that is not on this disk."""
         self.pnlSteam = Form(
             self.objBridge,
-            "Older ones from Steam",
+            "From Steam",
             "Needs a Steam account that owns Palworld. You sign in at Steam itself.",
         )
         self.txtAccount = self.pnlSteam.text("Steam account", "", self.objEngine.settings.objServerUpdate, "strSteamAccount")
@@ -77,9 +76,9 @@ class OlderVersions(Pane):
         self.cboOlder.setAccessibleName(shown("Version"))
         self.cboOlder.setMinimumWidth(270)
         self.pnlSteam.add(Line("Version", "", self.cboOlder))
-        btnList = button("See all numbers", self._open_list, "link")
-        self.btnFetch = button("Get it", self._fetch)
-        self.pnlSteam.add_row(btnList, 1, button("Type a number", self._typed), self.btnFetch)
+        btnList = button("Show all", self._open_list, "link")
+        self.btnFetch = button("Get", self._fetch)
+        self.pnlSteam.add_row(btnList, 1, button("Enter a number", self._typed), self.btnFetch)
         self.layColumn.addWidget(self.pnlSteam)
 
     # What is shown
@@ -155,7 +154,7 @@ class OlderVersions(Pane):
             layButtons.setContentsMargins(0, 0, 0, 0)
             layButtons.setSpacing(8)
             layButtons.addWidget(button("Remove", lambda objKept=objKept: self._remove(objKept)))
-            layButtons.addWidget(button("Use it", lambda objKept=objKept: self._use(objKept)))
+            layButtons.addWidget(button("Use", lambda objKept=objKept: self._use(objKept)))
             self.pnlKept.add(Line(objVersion.title, f"{strUsed}. {text.size(objKept.intSize)}.", wgtButtons))
         if not lstKept:
             self.pnlKept.add(label("None yet. The next update keeps the version you have now.", "soft"))
@@ -172,7 +171,7 @@ class OlderVersions(Pane):
                 " The world was already played with a newer version. An older server may not open it or may lose things "
                 "from it, and there is no backup from before."
             )
-        frmAsk = Ask(self.frmWindow, f"Use {strTitle[0].lower() + strTitle[1:]}?", strText, "Use it")
+        frmAsk = Ask(self.frmWindow, f"Use {strTitle[0].lower() + strTitle[1:]}?", strText, "Use")
         chkWorld = None
         if blnNewer and objWorld is not None:
             chkWorld = self._world_choice(objWorld)
@@ -191,7 +190,7 @@ class OlderVersions(Pane):
     @staticmethod
     def _world_choice(objWorld: Backup) -> QCheckBox:
         """The question if the world of that time comes back too."""
-        chkWorld = QCheckBox(shown(f"Also put back the world from {text.when(objWorld.dblMadeAt)}"))
+        chkWorld = QCheckBox(shown(f"Also restore the world from {text.when(objWorld.dblMadeAt)}"))
         chkWorld.setChecked(True)
         return chkWorld
 
@@ -233,9 +232,9 @@ class OlderVersions(Pane):
             return
         strManifest = Ask.words(
             self.frmWindow,
-            "Get a version by its number",
+            "Get by number",
             "Steam calls it the manifest ID.",
-            "Get it",
+            "Get",
             strHint="5639160186534591031",
         )
         if strManifest:
@@ -245,4 +244,4 @@ class OlderVersions(Pane):
         """Opens the page that lists every number."""
         objLayout = self.objEngine.objLayout
         if objLayout is not None:
-            QDesktopServices.openUrl(QUrl(versionlist.LISTS.format(versionlist.depot(objLayout.blnWindows))))
+            go(versionlist.LISTS.format(versionlist.depot(objLayout.blnWindows)))

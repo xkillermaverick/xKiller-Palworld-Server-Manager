@@ -42,7 +42,7 @@ class Setup(Page):
         if self.tupOld is not None:
             self.wgtBanner.show_for(
                 f"Settings from the old version of this app were found in {self.tupOld[0]}.",
-                ("Bring them over", self._import),
+                ("Import", self._import),
             )
 
         self._add_local()
@@ -171,9 +171,7 @@ class Setup(Page):
             self.objEngine.use_server(Path(strFolder))
         self.objEngine.save_settings()
         self.wgtBanner.hide()
-        self.frmWindow.say(
-            f"Brought over: {', '.join(lstDone)}." if lstDone else "There was nothing in them to bring over.", "good"
-        )
+        self.frmWindow.say(f"Imported: {', '.join(lstDone)}." if lstDone else "There was nothing to import.", "good")
         self.frmWindow.reload()
 
     def refresh(self) -> None:

@@ -74,7 +74,7 @@ class Distant(Page):
         pnlLimits.add(label("You can see players and the map, send messages, save, stop, kick and ban."))
         pnlLimits.add(label("Starting and updating need AMP or a panel, connected here."))
         self.add(pnlLimits)
-        pnlLeave = Card("Stop using this server", "The server itself is not changed.")
+        pnlLeave = Card("Disconnect", "The server itself is not changed.")
         pnlLeave.add_row(button("Disconnect", self._leave, "danger"), 1)
         self.add(pnlLeave)
         self.pnlFiles = FileCheck(frmWindow)

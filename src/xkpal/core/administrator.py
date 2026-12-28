@@ -12,7 +12,7 @@ import subprocess
 import sys
 from ctypes import Structure, byref, c_int, c_uint32, c_void_p, c_wchar_p, sizeof
 
-from .layout import WINDOWS
+from .layout import WINDOWS, of_windows
 
 _ADMINS = "S-1-5-32-544"
 _KEEP_PROCESS, _NO_MESSAGES, _CANCELLED = 0x40, 0x400, 1223
@@ -42,7 +42,7 @@ def may_ask() -> bool:
         return False
     try:
         varResult = subprocess.run(
-            ["whoami", "/groups", "/fo", "csv", "/nh"],  # noqa: S607
+            [of_windows("whoami.exe"), "/groups", "/fo", "csv", "/nh"],
             capture_output=True,
             text=True,
             errors="replace",

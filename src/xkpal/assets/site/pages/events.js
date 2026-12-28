@@ -5,9 +5,9 @@ import { get } from "/site/link.js";
 import { when } from "/site/words.js";
 
 export async function show(elmPage, objSite) {
-  const elmFind = make("input", { type: "search", class: "field", placeholder: "Find an event or a name", "aria-label": "Find an event" });
+  const elmFind = make("input", { type: "search", class: "field", placeholder: "Search events", "aria-label": "Search events" });
   const elmList = make("div", {});
-  const elmMore = button("Show older ones", () => read(false));
+  const elmMore = button("Show more", () => read(false));
   let lstShown = [];
   let intAsked = 0;
 
@@ -16,7 +16,7 @@ export async function show(elmPage, objSite) {
     make(
       "div",
       { class: "line" },
-      make("div", { class: "words" }, make("span", { class: `pill ${dicOne.level}` }, dicOne.title), dicOne.detail ? make("small", { class: "soft" }, dicOne.detail) : null, dicOne.by ? make("small", { class: "soft" }, `Asked for by ${dicOne.by}`) : null),
+      make("div", { class: "words" }, make("span", { class: `pill ${dicOne.level}` }, dicOne.title), dicOne.detail ? make("small", { class: "soft" }, dicOne.detail) : null, dicOne.by ? make("small", { class: "soft" }, `Requested by ${dicOne.by}`) : null),
       make("small", { class: "soft number" }, when(dicOne.at)),
     );
 
@@ -29,7 +29,7 @@ export async function show(elmPage, objSite) {
     // While somebody types, an earlier answer can arrive after a later one.
     if (intMine !== intAsked) return;
     lstShown = blnNew ? lstFound : [...lstShown, ...lstFound];
-    elmList.replaceChildren(...(lstShown.length ? lstShown.map(row) : [empty("bell", elmFind.value ? "No event fits" : "Nothing happened yet")]));
+    elmList.replaceChildren(...(lstShown.length ? lstShown.map(row) : [empty("bell", elmFind.value ? "No matches" : "No events yet")]));
     elmMore.hidden = lstFound.length < 200;
   }
 

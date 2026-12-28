@@ -17,7 +17,7 @@ export function face(strName) {
   return elmFace;
 }
 
-const TIMES = [["0", "For good"], ["1", "1 hour"], ["24", "1 day"], ["72", "3 days"], ["168", "1 week"], ["720", "30 days"]];
+const TIMES = [["0", "Permanent"], ["1", "1 hour"], ["24", "1 day"], ["72", "3 days"], ["168", "1 week"], ["720", "30 days"]];
 
 export async function show(elmPage, objSite) {
   const elmBody = make("div", {});
@@ -43,8 +43,8 @@ export async function show(elmPage, objSite) {
 
   /** Bans somebody. Works for players who are gone as well. */
   async function ban(dicOne) {
-    const lstAsked = [{ name: "hours", label: "How long", choices: TIMES }, { name: "reason", label: "Reason", maxlength: 200 }];
-    if (!dicOne) lstAsked.unshift({ name: "id", label: "The player's ID", placeholder: "steam_76561198000000000", maxlength: 80 });
+    const lstAsked = [{ name: "hours", label: "Duration", choices: TIMES }, { name: "reason", label: "Reason", maxlength: 200 }];
+    if (!dicOne) lstAsked.unshift({ name: "id", label: "Player ID", placeholder: "steam_76561198000000000", maxlength: 80 });
     const dicSaid = await form(dicOne ? `Ban ${dicOne.name}?` : "Ban by ID", "They cannot join until the ban ends.", lstAsked, "Ban", true);
     if (!dicSaid) return;
     say((await post("/api/bans/add", { id: dicOne?.id ?? dicSaid.id, name: dicOne?.name ?? "", hours: Number(dicSaid.hours), reason: dicSaid.reason })).said || "Banned.");
@@ -62,19 +62,19 @@ export async function show(elmPage, objSite) {
       );
     } else if (strTab === "past") {
       elmBody.replaceChildren(
-        card("", "", dicKnown.past.length ? table(["Player", "Level", "Played", "Last here", ""], dicKnown.past.map((dicOne) => [who(dicOne), dicOne.level, lasting(dicOne.seconds), ago(dicOne.last), controls(dicOne, false)])) : empty("clock", "Nobody was here yet", "Turn on the player log in the app to see who played.")),
+        card("", "", dicKnown.past.length ? table(["Player", "Level", "Played", "Last seen", ""], dicKnown.past.map((dicOne) => [who(dicOne), dicOne.level, lasting(dicOne.seconds), ago(dicOne.last), controls(dicOne, false)])) : empty("clock", "No players yet", "Turn on the player log in the app to see who played.")),
       );
     } else {
       const lstRows = lstBans.map((dicOne) => {
         const strName = dicKnown.past.find((dicPast) => dicPast.id === dicOne.id)?.name;
-        const lift = async () => (await sure("Lift this ban?", `${strName || dicOne.id} can join again.`, "Lift the ban")) && act("unban", { id: dicOne.id });
-        return [make("div", { class: "words" }, make("span", { translate: "no" }, strName || dicOne.id), strName ? make("small", { class: "soft" }, dicOne.id) : null), dicOne.until ? when(dicOne.until) : "For good", make("div", { class: "controls" }, button("Lift", lift))];
+        const lift = async () => (await sure("Unban this player?", `${strName || dicOne.id} can join again.`, "Unban")) && act("unban", { id: dicOne.id });
+        return [make("div", { class: "words" }, make("span", { translate: "no" }, strName || dicOne.id), strName ? make("small", { class: "soft" }, dicOne.id) : null), dicOne.until ? when(dicOne.until) : "Permanent", make("div", { class: "controls" }, button("Unban", lift))];
       });
-      elmBody.replaceChildren(card("", "", lstRows.length ? table(["Player", "Until", ""], lstRows) : empty("hand", "Nobody is banned"), make("div", { class: "foot" }, button("Ban by ID", () => ban(null)))));
+      elmBody.replaceChildren(card("", "", lstRows.length ? table(["Player", "Until", ""], lstRows) : empty("hand", "No bans"), make("div", { class: "foot" }, button("Ban by ID", () => ban(null)))));
     }
   }
 
-  const lstTabs = [["now", "Playing now"], ["past", "Seen before"], ...(objSite.may("ban") ? [["bans", "Banned"]] : [])];
+  const lstTabs = [["now", "Playing now"], ["past", "History"], ...(objSite.may("ban") ? [["bans", "Banned"]] : [])];
   elmPage.append(make("div", { class: "top" }, make("h1", {}, "Players"), tabs(lstTabs, strTab, (strChosen) => ((strTab = strChosen), fill()))), elmBody);
   await read();
   return objSite.news.on("players", (lstNow) => {

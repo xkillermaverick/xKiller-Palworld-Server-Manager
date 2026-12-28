@@ -149,7 +149,7 @@ def test_a_job_for_those_that_are_picked(fleet: Fleet, window: Any, answers: lis
     frmPage._pick_group(["a", "b"])
     assert frmPage._picked() == ["a", "b"]
     frmPage.chkAll.click()
-    assert "4 picked" in frmPage.lblPicked.text()
+    assert "4 selected" in frmPage.lblPicked.text()
 
     def choose(objDialog: Any) -> bool:
         """Two at a time, five minutes after a warning."""
@@ -200,10 +200,10 @@ def test_what_the_menu_offers(fleet: Fleet, window: Any) -> None:
         return dicFound
 
     assert menu("here:")["Restart"]
-    assert "End the link" not in menu("here:")
+    assert "Unlink" not in menu("here:")
     assert menu("here:Hard")["Start"]
     assert not menu("a")["Restart"]
-    assert "End the link" in menu("b")
+    assert "Unlink" in menu("b")
     assert not menu("b")["Copy its world settings"]
 
 
@@ -293,7 +293,7 @@ def test_two_managers_through_the_windows(pair: Pair, window: Any, answers: list
 
 
 def test_linked_managers_are_looked_after(pair: Pair, window: Any, answers: list[Any]) -> None:
-    """Another permission list, kept out, let in, and the end of a link, from the page that lists them."""
+    """Another role, kept out, let in, and the end of a link, from the page that lists them."""
     assert window
     from xkpal.ui.managers import LinkedManagers
 
@@ -319,7 +319,7 @@ def test_linked_managers_are_looked_after(pair: Pair, window: Any, answers: list
     pnlLinked._give(pair.host, objOne, "viewer")
     assert objManagers.everyone()[0].strRole == "viewer"
     pnlLinked._stop(pair.host, objOne)
-    assert "Kept out" in words(pnlLinked)
+    assert "Suspended" in words(pnlLinked)
     until(lambda: pair.far.enmReach is Reach.REFUSED)
     answers.append(lambda _objDialog: True)
     pnlLinked._remove(pair.host, objOne)

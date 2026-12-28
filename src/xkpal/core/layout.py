@@ -16,6 +16,17 @@ CAN_HOST = not MAC
 SYSTEM = "Windows" if WINDOWS else "macOS" if MAC else "Linux"
 
 
+def of_windows(strName: str) -> str:
+    """The full path of a program that comes with Windows, so another one of the same name is never started instead."""
+    if sys.platform != "win32":
+        return strName
+    import ctypes
+
+    objFolder = ctypes.create_unicode_buffer(260)
+    ctypes.windll.kernel32.GetSystemDirectoryW(objFolder, len(objFolder))
+    return f"{objFolder.value}\\{strName}"
+
+
 @dataclass(frozen=True, slots=True)
 class ServerLayout:
     """Knows where everything is inside a server folder."""

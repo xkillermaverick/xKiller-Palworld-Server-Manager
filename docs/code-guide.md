@@ -8,10 +8,11 @@ One page for anyone who wants to change this app by hand. Two house rules, check
 ## Where to find what
 
 - `launch.py` gets the app ready and starts it. `Launcher.cmd`, `Launcher.sh` and `Launcher.command` only call it.
-- `src/xkpal/core` does the work and knows nothing about the window. Start with `engine.py`: it holds the server, the settings and every job.
+- `src/xkpal/core` does the work and knows nothing about the window. Start with `core/engine`: one object that holds the server, the settings and every job, written in a file for each subject. The top of `core/engine/__init__.py` says what is where.
+- `src/xkpal/core/settings` has every choice of the app, in one file for each subject. `store.py` reads and writes them.
 - `src/xkpal/core/parts` holds the optional features, one file each. A feature that is off is never loaded.
-- `src/xkpal/core/site` is the control site: who may come in, what it answers, and its protection. Its pages are in `src/xkpal/assets/site`.
-- `src/xkpal/core/linked` connects this manager to others: `line.py` keeps one connection open, `turns.py` does one job for several servers, `sharing.py` keeps their bans the same, `copying.py` copies settings. A linked manager asks the control site of the other one, with a key instead of a password.
+- `src/xkpal/core/site` is the control site: who may come in, what it answers, and its protection. `server.py` takes every question and checks the right for it, `signing.py` is the way in, `uploads.py` takes files, `pages.py` gives out the page itself, `live.py` tells every open page what changed, and `core/site/answers` has the answers. Its pages are in `src/xkpal/assets/site`.
+- `src/xkpal/core/linked` connects this manager to others: `line.py` keeps one connection open, `turns.py` does one job for several servers, `sharing.py` keeps their bans the same, `copying.py` copies settings, and `gateway.py` opens the site of the other one in this computer's browser. A linked manager asks the control site of the other one, with a key instead of a password.
 - `src/xkpal/core/modstore` finds mods on websites and puts them in the server: `nexus.py` and `thunder.py` each know one website, `placing.py` knows the folder for each kind of mod, `keeper.py` remembers what was put where so it can be undone. [nexus.md](nexus.md) has the rules of Nexus Mods.
 - `src/xkpal/core/detective` finds out why the server closed: `gameside.py` reads what Palworld wrote, `systemside.py` what the computer wrote, `windowside.py` an error window on the screen, `setup.py` what changed since the server last ran well, and `verdict.py` decides. Every cause is one function there, asked in the order of the list at the end.
 - `src/xkpal/core/watching` is what the protection watch looks at: `gates.py` who is connected to the control ports, `packets.py` floods, `programs.py` changed program files, `openings.py` settings that let strangers in. `looks.py` looks at what belongs to the server and to this app, one function for each part, and `belongings.py` remembers how it looked last time. `areas.py` is the list on the Protection page. `core/ownwork.py` notes what this app changed itself, so the watch never suspects it. It only tells. Somebody with full rights on the computer can fool it, because the notes are on the same computer.
@@ -20,7 +21,7 @@ One page for anyone who wants to change this app by hand. Two house rules, check
 - `src/xkpal/core/worlds` reads and changes saved worlds. `savefile.py` opens one file, `check.py` finds and repairs damage, `clean.py` finds what does not belong in a save, `sources.py` finds worlds on this computer, and `tools.py` runs the jobs: always on a copy, which is swapped in at the end.
 - `src/xkpal/core/versions.py` keeps older versions of the server and changes between them. It writes down each step first, so `put_right` can end or undo a change that broke off. `versionlist.py` has the known numbers.
 - `src/xkpal/core/service` looks after the server without a window. `runner.py` does the work, `turn.py` makes sure that only the window or the service does it, `deputy.py` carries what the window wants to the service, `plan.py` says what the service needs, and `onwindows.py`, `onlinux.py` and `onmac.py` put it in place.
-- `src/xkpal/ui` is the window. `ui/pages` has one file for each page, `ui/widgets.py` the shared controls, `ui/theme.py` the style sheet and sizes, `ui/appearance.py` the choices about the look, and `ui/flow.py` the rows that go on below when a window is narrow.
+- `src/xkpal/ui` is the window. `ui/pages` has one file for each page, `ui/widgets` the shared controls, `ui/links.py` everything that opens a web page or a folder, `ui/topbar.py` the top of the window, `ui/theme.py` the style sheet and sizes, `ui/appearance.py` the choices about the look, and `ui/flow.py` the rows that go on below when a window is narrow.
 - `src/xkpal/core/colors.py` has every color and keeps words readable on them, and `core/themefile.py` reads theme files from `assets/themes` and from the user. The site gets the same colors as `/theme.css`. [themes.md](themes.md) says what goes into such a file.
 - `src/xkpal/core/language.py` puts a finished sentence into the user's language, `src/xkpal/assets/languages` has the words, `ui/languages.py` changes the whole window, and `assets/site/speech.js` does the same in the browser. [languages.md](languages.md) says how it works.
 - `src/xkpal/core/catalog.py` lists every world setting with its name, limits and explanation.
@@ -31,13 +32,13 @@ One page for anyone who wants to change this app by hand. Two house rules, check
 
 ## How the parts talk
 
-The engine works in the background and publishes what happens (`Event` in `core/events.py`) and how the server is doing (`Snapshot` in `core/engine.py`). The window and the features listen. Slow work never runs in the window: `ui/bridge.py` carries it away and brings the answer back.
+The engine works in the background and publishes what happens (`Event` in `core/events.py`) and how the server is doing (`Snapshot` in `core/engine/states.py`). The window and the features listen. Slow work never runs in the window: `ui/bridge.py` carries it away and brings the answer back.
 
 ## Adding something
 
 - A world setting: one entry in `catalog.py`. It then shows up on the World settings page and in the search by itself.
-- A feature: one file in `core/parts`, one line in `core/features.py`, its choices in `core/settings.py`, and a card on the Automation page.
-- A website with mods: one file in `core/modstore` with a class made from `Source` in `goods.py`, its switch in `core/settings.py` and in `ui/findmods.py`, and its name in `shown.py`.
+- A feature: one file in `core/parts`, one line in `core/features.py`, its choices in `core/settings`, and a card on the Automation page.
+- A website with mods: one file in `core/modstore` with a class made from `Source` in `goods.py`, its switch in `core/settings/updates.py` and in `ui/findmods.py`, and its name in `shown.py`.
 - Something the control site can answer: a function in `core/site/answers` and one line in its `ROUTES`, with the right it needs. A page there is one file in `assets/site/pages`.
 - A text: write it in English, in plain words, and show it with `shown(…)` when it is not put in one of the shared controls. `python tools/texts.py` says which languages do not have it yet.
 - A language: [languages.md](languages.md) has the steps.
@@ -109,6 +110,10 @@ In the window:
 On the pages of the control site, `elm` is a part of the page. The other prefixes are the same there.
 
 A value that may also be `None` keeps the prefix of its kind. A private name has its underscore first: `_strName`.
+
+## Fonts on the site
+
+The site has its own small copies of the fonts, the `.woff2` files in `assets/site`, with only the letters that Latin, Greek and Cyrillic languages need. Browsers use the fonts of the device for the others. When a font is replaced, make the copy again with `pyftsubset` from the package fonttools.
 
 ## Names without a prefix
 

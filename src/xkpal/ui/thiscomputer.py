@@ -36,7 +36,7 @@ class Answer(QWidget):
         layAcross.addWidget(self.wgtTile)
         layWords = QVBoxLayout()
         layWords.setSpacing(1)
-        self.lblTitle, self.lblHelp = label("Looking at this computer", "name"), label("", "soft")
+        self.lblTitle, self.lblHelp = label("Checking this computer", "name"), label("", "soft")
         layWords.addWidget(self.lblTitle)
         layWords.addWidget(self.lblHelp)
         layAcross.addLayout(layWords, 1)
@@ -88,7 +88,7 @@ class ThisComputer(Pane):
 
         objSize = self.objEngine.settings.objSize
         pnlWish = Form(self.objBridge, "What it has to carry")
-        numPeople = pnlWish.number("People at once", "The most who play together on a busy evening.", objSize, "intPeople")
+        numPeople = pnlWish.number("Peak players", "The most who play together on a busy evening.", objSize, "intPeople")
         chkPlays = pnlWish.switch(
             "I play on this computer too", "Keeps 8 GB of memory for your own game.", objSize, "blnPlaysHere"
         )
@@ -164,7 +164,7 @@ class ThisComputer(Pane):
     def _use(self, lstAdvice: Sequence[Advice]) -> None:
         """Changes the settings, after a question if something can be lost."""
         strCare = " ".join(objItem.strCare for objItem in lstAdvice if objItem.strCare)
-        if strCare and not Ask.sure(self.frmWindow, "Are the extra Pals in the Palbox?", strCare, "Change it"):
+        if strCare and not Ask.sure(self.frmWindow, "Are the extra Pals in the Palbox?", strCare, "Change"):
             return
 
         def done(tupAnswer: tuple[bool, Advice]) -> None:

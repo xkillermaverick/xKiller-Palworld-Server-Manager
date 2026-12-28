@@ -5,13 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog
 
 from ...core import addons, backup, saves, text
 from ...core.language import shown
 from ..forms import Form
+from ..links import show_place
 from ..widgets import Ask, Card, Page, Picked, Section, Table, button, label
 
 if TYPE_CHECKING:
@@ -58,7 +57,7 @@ class Backups(Page):
         )
         self.add(wgtKept)
 
-        pnlPlaces = Form(self.objBridge, "Where backups go")
+        pnlPlaces = Form(self.objBridge, "Backup folder")
         pnlPlaces.folder(
             "Folder",
             "Old backups stay where they are.",
@@ -73,7 +72,7 @@ class Backups(Page):
             self._copy_to,
         )
         self.txtSecond.setPlaceholderText(shown("Not used"))
-        self.btnForget = button("Stop making a second copy", lambda: self._copy_to(""))
+        self.btnForget = button("Stop second copy", lambda: self._copy_to(""))
         pnlPlaces.add_row(self.btnForget, 1)
         self.add(pnlPlaces)
 
@@ -102,15 +101,15 @@ class Backups(Page):
                 self.tblWorlds,
                 "Choose a world to use it or open its folder.",
                 self.btnLoad,
-                button("Open its folder", lambda: self._open(self.tblWorlds.current.pthFolder)),
-                lstAlways=[button("Add a world", self._add)],
+                button("Open folder", lambda: self._open(self.tblWorlds.current.pthFolder)),
+                lstAlways=[button("Add world", self._add)],
             )
         )
         self.tblWorlds.sigPicked.connect(self._picked)
         self.add(wgtWorlds)
 
         pnlEdit = Card(
-            "Edit a saved world",
+            "Save editor",
             "Change players, Pals, guilds and bases. The server stays off until you close the editor.",
         )
         self.lblWhere = label("", "soft")
@@ -132,13 +131,7 @@ class Backups(Page):
         self.btnMake.setEnabled(blnIdle and objEngine.objLayout is not None)
         blnReady = bool(objEngine.objAddons.version(addons.SAVE_TOOLS, objEngine.objLayout))
         self.btnEdit.setText(
-            shown(
-                "Stop the server and edit"
-                if objNow.running
-                else "Open the editor"
-                if blnReady
-                else "Install PalworldSaveTools"
-            )
+            shown("Stop and edit" if objNow.running else "Open editor" if blnReady else "Install PalworldSaveTools")
         )
         if objNow.running and not blnReady:
             self.btnEdit.setText(shown("Install PalworldSaveTools"))
@@ -184,7 +177,7 @@ class Backups(Page):
     def _open(self, pthFolder: Path) -> None:
         """Opens a folder in the file manager."""
         pthFolder.mkdir(parents=True, exist_ok=True)
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(pthFolder)))
+        show_place(pthFolder)
 
     # Doing
 

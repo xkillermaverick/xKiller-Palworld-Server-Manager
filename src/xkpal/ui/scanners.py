@@ -5,8 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QWidget
 
 from ..core import text
@@ -16,6 +14,7 @@ from ..core.layout import MAC, WINDOWS
 from ..core.scanners import Answer, ClamAv, Defender, clamav, virustotal
 from ..core.tasks import Task
 from .forms import Form
+from .links import go
 from .widgets import Ask, Empty, Group, Line, Pane, Switch, button, row
 
 if TYPE_CHECKING:
@@ -48,14 +47,14 @@ class Scanners(Pane):
         self._objSetUp: Task | None = None
         self._strShown = ""
 
-        self.pnlHeld = Group("Held back", "Nothing opens them until you decide.")
+        self.pnlHeld = Group("Quarantine", "Nothing opens them until you decide.")
         self.layColumn.addWidget(self.pnlHeld)
         self._scanners()
         self.pnlServer = Group("Server folder", "Programs, mods and downloads.")
         self.pnlServer.setVisible(not self.objEngine.distant)
         self.layColumn.addWidget(self.pnlServer)
         self._choices()
-        self.pnlLooked = Group("Looked at last")
+        self.pnlLooked = Group("Last scanned")
         self.layColumn.addWidget(self.pnlLooked)
         self.objBridge.sigScan.connect(self.show_news)
         self.show_news()
@@ -65,13 +64,13 @@ class Scanners(Pane):
     def _scanners(self) -> None:
         """The scanners, each with its own switch."""
         objChoice = self.objEngine.settings.objScanner
-        pnlWhich = Group("Virus scanners", "One warning is enough to hold a file back.")
+        pnlWhich = Group("Virus scanners", "One warning is enough to quarantine a file.")
         if WINDOWS:
             strProblem = Defender().problem()
             chkDefender = self._switch("Microsoft Defender", "blnDefender", blnReady=not strProblem)
             pnlWhich.add(Line("Microsoft Defender", strProblem or "Comes with Windows.", chkDefender))
-        self.btnClam = button("Set it up", self._set_up)
-        self.btnClamGone = button("Remove it", self._remove_clam)
+        self.btnClam = button("Set up", self._set_up)
+        self.btnClamGone = button("Remove", self._remove_clam)
         self.chkClam = self._switch("ClamAV", "blnClam", blnReady=True)
         self.wgtClam = Line("ClamAV", "", self._beside(self.btnClamGone, self.btnClam, self.chkClam))
         pnlWhich.add(self.wgtClam)
@@ -82,15 +81,15 @@ class Scanners(Pane):
 
         self.pnlOnline = Form(self.objBridge, "VirusTotal")
         self.pnlOnline.secret(
-            "Your key",
+            "API key",
             "Free with an account there, for private use only. A business needs a premium key.",
             KEY,
             "Paste your key",
         )
         self.pnlOnline.number(
-            "Hold back when", "Single scanners there are wrong too often.", objChoice, "intEngines", "or more warn"
+            "Quarantine after", "Single scanners there are wrong too often.", objChoice, "intEngines", "or more warn"
         )
-        btnKey = button("Get a key", lambda: QDesktopServices.openUrl(QUrl(virustotal.KEY_PAGE)))
+        btnKey = button("Get key", lambda: go(virustotal.KEY_PAGE))
         self.pnlOnline.add_row(btnKey, 1, blnJoined=False)
         self.pnlOnline.setVisible(objChoice.blnLookUp)
         self.layColumn.addWidget(self.pnlOnline)
@@ -128,17 +127,17 @@ class Scanners(Pane):
     def _choices(self) -> None:
         """What is looked at, and when."""
         objChoice = self.objEngine.settings.objScanner
-        self.pnlChoices = Form(self.objBridge, "What is looked at")
+        self.pnlChoices = Form(self.objBridge, "What is scanned")
         self.pnlChoices.switch("Downloads, uploads and mods", "Before they are used.", objChoice, "blnDownloads")
         self.pnlChoices.switch(
-            "Hold back when no scanner can say",
+            "Quarantine unscanned files",
             "For example because a file is too large.",
             objChoice,
             "blnHoldUnsure",
         )
         if not self.objEngine.distant:
             self.pnlChoices.number(
-                "Look at the server folder every",
+                "Scan the server folder every",
                 "",
                 objChoice,
                 "intEveryDays",
@@ -209,7 +208,7 @@ class Scanners(Pane):
         self.pnlHeld.setVisible(bool(lstHeld))
         self.pnlHeld.empty()
         for objHeld in reversed(lstHeld):
-            btnThrough = button("Let it through", lambda objHeld=objHeld: self._let_through(objHeld))
+            btnThrough = button("Allow", lambda objHeld=objHeld: self._let_through(objHeld))
             btnDelete = button("Delete", lambda objHeld=objHeld: self._delete(objHeld), strKind="danger")
             for btnItem in (btnThrough, btnDelete):
                 btnItem.setAccessibleDescription(objHeld.strName)
@@ -223,7 +222,7 @@ class Scanners(Pane):
     @staticmethod
     def _look_up(strSha256: str) -> QWidget:
         """Opens what VirusTotal has about a file, in the browser."""
-        btnOnline = button("More about it", lambda: QDesktopServices.openUrl(QUrl(virustotal.PAGE + strSha256)))
+        btnOnline = button("Details", lambda: go(virustotal.PAGE + strSha256))
         btnOnline.setToolTip(shown("Opens its page at VirusTotal."))
         return btnOnline
 
@@ -235,22 +234,20 @@ class Scanners(Pane):
             self.pnlServer.add(
                 Empty(
                     "shield-check",
-                    "Turn on Microsoft Defender or ClamAV to have it looked at."
-                    if WINDOWS
-                    else "Turn on ClamAV to have it looked at.",
+                    "Turn on Microsoft Defender or ClamAV to scan it." if WINDOWS else "Turn on ClamAV to scan it.",
                 )
             )
             return
         if objTask is not None:
-            self.pnlServer.add(Line("Looking", objTask.strDetail, button("Stop", objTask.cancel)))
+            self.pnlServer.add(Line("Scanning", objTask.strDetail, button("Stop", objTask.cancel)))
         else:
-            strWhen = f"{text.when(objScanner.dblLast)}" if objScanner.dblLast else "Not looked at yet"
-            self.pnlServer.add(Line(strWhen, objScanner.strLast, button("Look now", self._scan)))
+            strWhen = f"{text.when(objScanner.dblLast)}" if objScanner.dblLast else "Not scanned yet"
+            self.pnlServer.add(Line(strWhen, objScanner.strLast, button("Scan now", self._scan)))
         for objFinding in lstFindings:
             strMore = f" {objFinding.strMore}" if objFinding.strMore else ""
             strWords = f"{objFinding.strScanner}: {objFinding.strThreat}.{strMore}\n{objFinding.strPath}"
-            btnHold = button("Hold it back", lambda objFinding=objFinding: self._hold(objFinding))
-            btnLeave = button("Let it stay", lambda objFinding=objFinding: self._leave(objFinding))
+            btnHold = button("Quarantine", lambda objFinding=objFinding: self._hold(objFinding))
+            btnLeave = button("Keep file", lambda objFinding=objFinding: self._leave(objFinding))
             wgtButtons = self._beside(self._look_up(objFinding.strSha256), btnLeave, btnHold)
             self.pnlServer.add(Line(Path(objFinding.strPath).name, strWords, wgtButtons))
 
@@ -259,7 +256,7 @@ class Scanners(Pane):
         self.pnlLooked.setVisible(bool(lstLooked))
         self.pnlLooked.empty()
         for objLooked in reversed(lstLooked[-10:]):
-            strEnd = " Held back." if objLooked.blnHeld else ""
+            strEnd = " Quarantined." if objLooked.blnHeld else ""
             self.pnlLooked.add(
                 Line(Name(objLooked.strName), f"{answers(objLooked.lstSaid)}{strEnd} {text.when(objLooked.dblAt)}.")
             )
@@ -275,7 +272,7 @@ class Scanners(Pane):
     def _set_up(self) -> None:
         """Puts ClamAV on this computer, or gets its list of viruses."""
         if not WINDOWS and self.objClam.folder() is None and not self.objClam.install_command():
-            QDesktopServices.openUrl(QUrl(clamav.PAGE))
+            go(clamav.PAGE)
             strHow = "Install it from this page, then come back." if MAC else "Install it with your system's packages."
             self.frmWindow.say(strHow)
             return
@@ -308,7 +305,7 @@ class Scanners(Pane):
     def _let_through(self, objHeld: Held) -> None:
         """Puts a file where it was going, after asking."""
         strText = f"{answers(objHeld.lstSaid)} Only do this when you know where the file comes from."
-        if not Ask.sure(self.frmWindow, f"Let {objHeld.strName} through?", strText, "Let it through", blnDanger=True):
+        if not Ask.sure(self.frmWindow, f"Allow {objHeld.strName}?", strText, "Allow", blnDanger=True):
             return
         objScanner = self._objScanner
         if objScanner is None:
@@ -323,14 +320,14 @@ class Scanners(Pane):
 
     def _delete(self, objHeld: Held) -> None:
         """Deletes a held file, after asking."""
-        if Ask.sure(self.frmWindow, f"Delete {objHeld.strName}?", "It cannot be brought back.", "Delete", blnDanger=True):
+        if Ask.sure(self.frmWindow, f"Delete {objHeld.strName}?", "This cannot be undone.", "Delete", blnDanger=True):
             self.objBridge.run(lambda: self.objEngine.objHeld.delete(objHeld), lambda _: self._again())
 
     def _hold(self, objFinding: Finding) -> None:
         """Takes a file out of the server folder."""
         strText = "It goes to the closed folder and can go back later. The server may need it, so stop the server first."
         objScanner = self._objScanner
-        if objScanner is not None and Ask.sure(self.frmWindow, "Hold it back?", strText, "Hold it back"):
+        if objScanner is not None and Ask.sure(self.frmWindow, "Quarantine this file?", strText, "Quarantine"):
             self.objBridge.run(lambda: objScanner.hold(objFinding), lambda _: self._again())
 
     def _leave(self, objFinding: Finding) -> None:

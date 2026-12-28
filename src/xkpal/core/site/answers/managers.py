@@ -44,7 +44,7 @@ def stop(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     objManager, blnStopped = _other(objHost, objCaller, dicAsked), dicAsked.get("stopped") is True
     objHost.objManagers.stop(objManager.strId, blnStopped)
     if blnStopped:
-        objHost.note(objCaller, f"{objManager.strName} is kept out for now")
+        objHost.note(objCaller, f"{objManager.strName} was suspended")
     else:
         objHost.note(objCaller, f"{objManager.strName} may use this manager again")
 

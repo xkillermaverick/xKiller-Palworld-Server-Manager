@@ -125,7 +125,7 @@ class Story(QAbstractButton):
         if objEvent.strDetail:
             layMain.addWidget(label(objEvent.strDetail, "soft"))
         if objEvent.strBy:
-            layMain.addWidget(label(f"Asked for by {objEvent.strBy}", "soft"))
+            layMain.addWidget(label(f"Requested by {objEvent.strBy}", "soft"))
         for wgtInner in self.findChildren(QWidget):
             wgtInner.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
 

@@ -1,4 +1,4 @@
-"""Who may do what: the rights there are, and the permission lists that give them.
+"""Who may do what: the rights there are, and the roles that give them.
 
 The Discord and Telegram bots, the game chat, the control site and linked managers all use the same lists, so one
 change counts everywhere.
@@ -20,24 +20,24 @@ class Right:
 
 
 RIGHTS: tuple[Right, ...] = (
-    Right("view", "See how the server is doing", "Server"),
+    Right("view", "View status", "Server"),
     Right("power", "Start, stop and restart", "Server"),
-    Right("force", "End a server that does not answer", "Server"),
+    Right("force", "Force stop", "Server"),
     Right("save", "Save and back up", "Server"),
-    Right("update", "Update the server and add-ons", "Server"),
-    Right("command", "Type server commands", "Server"),
-    Right("talk", "Write to the players", "Players"),
-    Right("kick", "Remove players", "Players"),
-    Right("ban", "Ban players and lift bans", "Players"),
-    Right("give", "Give items and experience", "Players"),
+    Right("update", "Install updates", "Server"),
+    Right("command", "Use the console", "Server"),
+    Right("talk", "Send messages", "Players"),
+    Right("kick", "Kick players", "Players"),
+    Right("ban", "Ban players", "Players"),
+    Right("give", "Give items and XP", "Players"),
     Right("settings", "Change settings", "World"),
-    Right("world", "Restore backups and switch worlds", "World"),
-    Right("mods", "Add and remove mods", "World"),
-    Right("files", "Look at files", "Files"),
+    Right("world", "Restore backups and worlds", "World"),
+    Right("mods", "Manage mods", "World"),
+    Right("files", "View files", "Files"),
     Right("files_add", "Upload files", "Files"),
-    Right("files_remove", "Remove files", "Files"),
-    Right("events", "Read the event log", "App"),
-    Right("people", "Add people and choose what they may do", "App"),
+    Right("files_remove", "Delete files", "Files"),
+    Right("events", "View events", "App"),
+    Right("people", "Manage people", "App"),
 )
 ALL = tuple(objRight.strId for objRight in RIGHTS)
 BY_ID = {objRight.strId: objRight for objRight in RIGHTS}
@@ -45,7 +45,7 @@ BY_ID = {objRight.strId: objRight for objRight in RIGHTS}
 
 @dataclass(slots=True)
 class Role:
-    """A permission list with a name."""
+    """A role with a name."""
 
     strId: str = ""
     strName: str = ""
@@ -62,12 +62,12 @@ BUILT_IN: tuple[Role, ...] = (
 
 
 def roles(lstOwn: Sequence[Role]) -> list[Role]:
-    """Every permission list there is: the four of the app, then the user's own."""
+    """Every role there is: the four of the app, then the user's own."""
     return [*BUILT_IN, *lstOwn]
 
 
 def rights(strRole: str, lstOwn: Sequence[Role]) -> frozenset[str]:
-    """What a permission list allows. A list that was removed allows nothing."""
+    """What a role allows. A list that was removed allows nothing."""
     for objRole in roles(lstOwn):
         if objRole.strId == strRole:
             return frozenset(objRole.lstRights) & frozenset(ALL)

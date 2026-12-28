@@ -198,12 +198,12 @@ def test_settings_that_paldefender_resets_are_put_back(bench: Bench, monkeypatch
     until(lambda: 'guard ["Mine"]' in said(bench))
     assert objGuard.value("MOTD") == ["Mine"]
     assert objGuard.value("chatMessageMaxLen") == 99
-    until(lambda: any("put back" in strTitle for strTitle in bench.titles()))
-    # The second start has nothing to put back.
-    intNotes = sum("put back" in strTitle for strTitle in bench.titles())
+    until(lambda: any("restored" in strTitle for strTitle in bench.titles()))
+    # The second start has nothing to restore.
+    intNotes = sum("restored" in strTitle for strTitle in bench.titles())
     idle(bench, objEngine.restart_server())
     bench.ready()
-    assert sum("put back" in strTitle for strTitle in bench.titles()) == intNotes
+    assert sum("restored" in strTitle for strTitle in bench.titles()) == intNotes
 
 
 def test_a_choice_made_during_the_start_wins(objGuard: guard.Guard) -> None:

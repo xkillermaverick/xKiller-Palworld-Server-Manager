@@ -5,8 +5,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from ..core import text
@@ -19,6 +17,7 @@ from ..core.watching.areas import AREAS, Area
 from ..core.watching.belongings import Belongings, Doubt
 from ..core.watching.programs import CHANGED, GONE, NEW, PARTLY, Change, Programs
 from .forms import FeatureForm, Lines
+from .links import go
 from .noticed import Noticed
 from .widgets import Empty, Group, Line, Pane, button, label, row
 
@@ -40,7 +39,7 @@ class Watching(Pane):
         self.pnlDoubts = Group(
             "Was this you?",
             "If it was you, an admin or a mod, say that it is fine.",
-            button("All of it is fine", self._all_fine),
+            button("Allow all", self._all_fine),
         )
         self.layColumn.addWidget(self.pnlDoubts)
         self.pnlOpen = Group("Open doors", "Settings that make it easier for a stranger to get in.")
@@ -147,7 +146,7 @@ class Watching(Pane):
             objChoice,
             "blnPlaces",
         )
-        wgtKnown = Lines(objChoice.lstKnown, "203.0.113.7 or 203.0.113.0/24", self._know, "Add an address")
+        wgtKnown = Lines(objChoice.lstKnown, "203.0.113.7 or 203.0.113.0/24", self._know, "Add address")
         pnlInside.add(
             Line(
                 "Known addresses",
@@ -246,7 +245,7 @@ class Watching(Pane):
 
     def _doubt(self, objDoubt: Doubt) -> Line:
         """One thing about the settings, the world, the backups or the app, with a way to where it is put right."""
-        btnThere = button("Show me", lambda: self.frmWindow.open(objDoubt.strPage))
+        btnThere = button("Show", lambda: self.frmWindow.open(objDoubt.strPage))
         wgtButtons = self._buttons(objDoubt.strTitle, lambda: self.objBelongings.settle(objDoubt.strKey), [btnThere])
         return Line(objDoubt.strTitle, f"{objDoubt.strWords} {text.when(objDoubt.dblAt)}.", wgtButtons)
 
@@ -259,7 +258,7 @@ class Watching(Pane):
 
     def _buttons(self, strName: str, fncFine: Callable[[], None], lstMore: list[QWidget]) -> QWidget:
         """What can be done about one line."""
-        btnFine = button("It is fine", lambda: self.objBridge.run(fncFine, lambda _: self.show_news()))
+        btnFine = button("Allow", lambda: self.objBridge.run(fncFine, lambda _: self.show_news()))
         btnFine.setAccessibleDescription(shown(strName))
         wgtButtons = QWidget()
         layButtons: QHBoxLayout = row(*lstMore, btnFine, intSpacing=10)
@@ -272,7 +271,7 @@ class Watching(Pane):
         """A way to ask VirusTotal about a file. One that is gone or was only read in parts has nothing to ask about."""
         if not objChange.strPrint or objChange.strPrint.startswith(PARTLY):
             return []
-        btnOnline = button("More about it", lambda: QDesktopServices.openUrl(QUrl(virustotal.PAGE + objChange.strPrint)))
+        btnOnline = button("Details", lambda: go(virustotal.PAGE + objChange.strPrint))
         btnOnline.setToolTip(shown("Opens its page at VirusTotal."))
         return [btnOnline]
 

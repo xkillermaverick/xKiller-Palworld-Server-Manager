@@ -6,7 +6,7 @@ import { post } from "/site/link.js";
 const MOST = 2000; // Lines that stay on the page.
 
 export async function show(elmPage, objSite) {
-  const elmLog = make("div", { class: "log", role: "log", tabindex: "0", "aria-label": "Log of the server" });
+  const elmLog = make("div", { class: "log", role: "log", tabindex: "0", "aria-label": "Server log" });
   const elmType = make("input", { class: "field", placeholder: "Type a server command, such as Info", "aria-label": "Server command", maxlength: 1000, autocapitalize: "none", spellcheck: "false" });
   const lstTyped = [];
   let intBack = 0;

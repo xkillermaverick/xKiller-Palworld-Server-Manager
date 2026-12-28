@@ -76,7 +76,7 @@ class Live:
                 self._lstEars.remove(objOld)
             self._lstEars.append(objEar)
         self._objEngine.watch_players("site", True)
-        self._tell_state(objEar, self._objEngine.objSnapshot)
+        self._tell_state([objEar], self._objEngine.objSnapshot)
         if blnLog:
             self._follow_log(objEar)
         try:
@@ -95,25 +95,30 @@ class Live:
         """Something happened in the app."""
         with self._lckGuard:
             lstEars = list(self._lstEars)
+        if isinstance(varMessage, Snapshot):
+            self._tell_state(lstEars, varMessage)
+            return
         for objEar in lstEars:
             # Looked up each time, so that a right that was taken away counts at once.
             objPerson = self._objHost.person(objEar.objCaller.objMember)
-            if isinstance(varMessage, Snapshot):
-                self._tell_state(objEar, varMessage)
-            elif isinstance(varMessage, Event) and objPerson.may("events"):
+            if isinstance(varMessage, Event) and objPerson.may("events"):
                 objEar.tell("event", event_row(varMessage, objPerson))
             elif isinstance(varMessage, LogLine) and objEar.blnLog and objPerson.may("command"):
                 objEar.tell("log", [varMessage.strText])
             elif isinstance(varMessage, TransfersChanged) and objPerson.may("files"):
                 objEar.tell("transfers", {})
 
-    def _tell_state(self, objEar: Ear, objNow: Snapshot) -> None:
-        """How the server is doing, and who plays."""
-        if not self._objHost.person(objEar.objCaller.objMember).may("view"):
+    def _tell_state(self, lstEars: list[Ear], objNow: Snapshot) -> None:
+        """How the server is doing, and who plays. It is put together once, however many pages are open."""
+        lstMay = [objEar for objEar in lstEars if self._objHost.person(objEar.objCaller.objMember).may("view")]
+        if not lstMay:
             return
-        objEar.tell("state", state_row(self._objEngine, objNow))
-        if objNow.tupPlayers is not None:
-            objEar.tell("players", [player_row(objPlayer) for objPlayer in objNow.tupPlayers])
+        dicState = state_row(self._objEngine, objNow)
+        lstPlayers = None if objNow.tupPlayers is None else [player_row(objPlayer) for objPlayer in objNow.tupPlayers]
+        for objEar in lstMay:
+            objEar.tell("state", dicState)
+            if lstPlayers is not None:
+                objEar.tell("players", lstPlayers)
 
     # The server's log
 

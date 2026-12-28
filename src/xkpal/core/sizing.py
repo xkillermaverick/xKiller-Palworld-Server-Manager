@@ -193,7 +193,7 @@ def _players(objWish: Wish, objNow: Now, intFits: int, dblRoom: float, dblNeed: 
         )
     return Advice(
         "players",
-        "Most players at once",
+        "Player limit",
         str(objNow.intMost),
         str(intBest),
         strWhy,
@@ -293,7 +293,7 @@ def _distance(objComputer: Computer, objNow: Now) -> Advice | None:
         return None
     return Advice(
         "distance",
-        "How far away Pals are kept in sync",
+        "Pal sync distance",
         f"{objNow.dblDistance / 100:.0f} m",
         f"{_NEAR // 100} m",
         f"{strReason} Players then see Pals a little later, and the server has less to send.",

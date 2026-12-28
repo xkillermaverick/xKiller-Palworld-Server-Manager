@@ -81,9 +81,9 @@ def test_the_first_account(page, monkeypatch: pytest.MonkeyPatch) -> None:
         return bool(objDialog.result())
 
     monkeypatch.setattr(Ask, "exec", fill)
-    assert "Make my account" in words(page.pnlAccounts)
+    assert "Create account" in words(page.pnlAccounts)
     page.pnlAccounts._first()
-    spin(lambda: "Invite somebody" in words(page.pnlAccounts))
+    spin(lambda: "Invite" in words(page.pnlAccounts))
     assert all(lstSaid)
     objOwner = page.objHost.objPeople.everyone()[0]
     assert (objOwner.strName, objOwner.strRole) == ("Maverick", "owner")
@@ -113,7 +113,7 @@ def test_an_invitation_shows_its_link_once(page, monkeypatch: pytest.MonkeyPatch
     strAddress, strInvite = lstLinks[0].split("/#invite=")
     assert strAddress == page.objHost.address()
     assert page.objHost.objPeople.invited(strInvite).strName == "Annie"
-    assert "Invited, not here yet." in words(page.pnlAccounts)
+    assert "Invited." in words(page.pnlAccounts)
 
 
 def test_changing_and_removing_somebody(page, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -126,7 +126,7 @@ def test_changing_and_removing_somebody(page, monkeypatch: pytest.MonkeyPatch) -
     page.pnlAccounts._give(objAnnie, "moderator")
     spin(lambda: objPeople.everyone()[0].strRole == "moderator")
     page.pnlAccounts._stop(objAnnie)
-    spin(lambda: "Kept out for now." in words(page.pnlAccounts))
+    spin(lambda: "Suspended." in words(page.pnlAccounts))
     monkeypatch.setattr(Ask, "sure", lambda *_tupAll, **_dicAll: False)
     page.pnlAccounts._remove(objAnnie)
     assert objPeople.everyone()

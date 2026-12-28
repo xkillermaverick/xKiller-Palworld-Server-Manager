@@ -17,12 +17,12 @@ if TYPE_CHECKING:
 
 
 def _within(objHost: Host, objCaller: Caller, strRole: str) -> None:
-    """Stops here when a permission list allows more than the person who asks may do."""
+    """Stops here when a role allows more than the person who asks may do."""
     lstOwn = objHost.objEngine.settings.objAccess.lstRoles
     if strRole not in [objRole.strId for objRole in access.roles(lstOwn)]:
-        raise SiteError("There is no such permission list.")
+        raise SiteError("There is no such role.")
     if not access.rights(strRole, lstOwn) <= objCaller.objPerson.setRights:
-        raise SiteError("That list allows more than you may do yourself.")
+        raise SiteError("That role allows more than yours.")
 
 
 def _other(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Member:
@@ -36,7 +36,7 @@ def _other(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Member:
 
 
 def everyone(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
-    """Every account, and the permission lists there are."""
+    """Every account, and the roles there are."""
     lstOwn = objHost.objEngine.settings.objAccess.lstRoles
     setMine = objCaller.objPerson.setRights
     return {
@@ -85,11 +85,11 @@ def invite(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
 
 
 def set_role(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
-    """Gives somebody another permission list."""
+    """Gives somebody another role."""
     objMember, strRole = _other(objHost, objCaller, dicAsked), text_of(dicAsked, "role", 40)
     _within(objHost, objCaller, strRole)
     objHost.objPeople.set_role(objMember.strId, strRole)
-    objHost.note(objCaller, f"Control site: {objMember.strName}", f"May do now: {objHost.role_name(strRole)}")
+    objHost.note(objCaller, f"Control site: {objMember.strName}", f"Role now: {objHost.role_name(strRole)}")
 
 
 def stop(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
@@ -99,7 +99,7 @@ def stop(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     strName = objMember.strName
     objHost.note(
         objCaller,
-        f"{strName} is kept out of the control site" if blnStopped else f"{strName} may use the control site",
+        f"{strName} is blocked from the control site" if blnStopped else f"{strName} may use the control site",
     )
 
 
@@ -135,9 +135,9 @@ def block(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
     dblHours = min(8760.0, max(1.0, number_of(dicAsked, "hours", 24)))
     objHost.do(
         objCaller,
-        lambda: objHost.objShield.block(objGroup, "Blocked by hand", dblHours * 3600, objCaller.objMember.strName) and None,
+        lambda: objHost.objShield.block(objGroup, "Blocked manually", dblHours * 3600, objCaller.objMember.strName) and None,
     )
-    return {"said": f"{name(objGroup)} is kept out."}
+    return {"said": f"{name(objGroup)} is blocked."}
 
 
 def lift(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:

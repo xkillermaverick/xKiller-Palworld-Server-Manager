@@ -1,10 +1,10 @@
 /* The looks of the control site. Every color comes from /theme.css, which the server writes from the colors of the app or
  * from a theme file, light or dark as the device wants it. System colors only stand where they mean something. */
 
-@font-face { font-family: Inter; src: url("/fonts/Inter-Regular.ttf"); font-weight: 400; font-display: swap; }
-@font-face { font-family: Inter; src: url("/fonts/Inter-Medium.ttf"); font-weight: 500; font-display: swap; }
-@font-face { font-family: Inter; src: url("/fonts/Inter-SemiBold.ttf"); font-weight: 600; font-display: swap; }
-@font-face { font-family: "Inter Display"; src: url("/fonts/InterDisplay-Bold.ttf"); font-weight: 700; font-display: swap; }
+@font-face { font-family: Inter; src: url("/site/Inter-Regular.woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Inter; src: url("/site/Inter-Medium.woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: Inter; src: url("/site/Inter-SemiBold.woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Inter Display"; src: url("/site/InterDisplay-Bold.woff2"); font-weight: 700; font-display: swap; }
 
 :root {
   --round: 16px;

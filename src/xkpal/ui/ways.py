@@ -160,7 +160,7 @@ class PanelLink(Section):
     def __init__(self, frmWindow: Window) -> None:
         """Shows the fields, and whether something is connected now."""
         super().__init__(
-            "Start it from here too",
+            "Start from here",
             "If AMP, Pelican or Pterodactyl runs it, this app can ask them to start, stop and update it.",
         )
         self.frmWindow, self.objEngine = frmWindow, frmWindow.objEngine
@@ -321,7 +321,7 @@ class WayPicker(Section):
         ]
         if self.objDraft.strWine and self.objDraft.strWine not in dict(lstWines):
             lstWines.append((self.objDraft.strWine, Path(self.objDraft.strWine).name))
-        frmMore.choice("Which Wine", "It gets a folder of its own, apart from yours.", self.objDraft, "strWine", lstWines)
+        frmMore.choice("Wine version", "It gets a folder of its own, apart from yours.", self.objDraft, "strWine", lstWines)
 
     def _add_container(self, frmMore: Form) -> None:
         """Docker or Podman, and the image the server runs in."""
@@ -351,12 +351,12 @@ class WayPicker(Section):
         )
         objProcess = self.objEngine.objProcess
         if isinstance(objProcess, ContainerServer) and objTool is not None and objTool.ready:
-            btnRenew = button("Get the newest", lambda: self._set_up(objProcess.renew_image, "You have the newest one."))
+            btnRenew = button("Get latest", lambda: self._set_up(objProcess.renew_image, "You have the newest one."))
             frmMore.add(Line("Newer image", "Used the next time the server starts.", btnRenew))
 
     def _add_sandbox(self, frmMore: Form) -> None:
         """The switch for the sandbox."""
-        chkSandbox = frmMore.switch("Keep it in a sandbox", SANDBOX_HELP, self.objDraft, "blnSandbox")
+        chkSandbox = frmMore.switch("Sandbox", SANDBOX_HELP, self.objDraft, "blnSandbox")
         if self.objSurvey is not None and self.objSurvey.strSandbox:
             if self.objSurvey.blnSandboxMissing:
                 frmMore.add(

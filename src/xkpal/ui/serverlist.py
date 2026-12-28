@@ -32,7 +32,7 @@ STEP_WORDS = {
     Step.WAITING: "Waiting for its turn.",
     Step.WORKING: "Working on it.",
     Step.DONE: "Done.",
-    Step.FAILED: "It went wrong.",
+    Step.FAILED: "Failed.",
     Step.LEFT_OUT: "Left alone.",
 }
 STEP_ROLES = {Step.DONE: "good", Step.FAILED: "bad", Step.WORKING: "busy"}
@@ -196,7 +196,7 @@ class ServerLine(QWidget):
         ]
         dblAt, strWhat = min(lstNext, default=(0.0, ""))
         self.dicReadings["next"].tell(text.when(dblAt) if dblAt else "", strWhat)
-        for wgtControl, strWhy in ((self.chkPicked, "Pick"), (self.btnOpen, "Open"), (self.btnMore, "More about")):
+        for wgtControl, strWhy in ((self.chkPicked, "Select"), (self.btnOpen, "Open"), (self.btnMore, "More about")):
             wgtControl.setAccessibleName(shown(f"{strWhy} {objServer.strTitle}"))
         # This window is open already. Its button keeps its place, so that everything stays in line.
         self.btnOpen.setEnabled(not objServer.blnThis and (objServer.blnHere or objServer.enmReach is Reach.HERE))
@@ -237,7 +237,7 @@ def ask_round(wgtParent: QWidget, objJob: Job, lstNames: Sequence[str]) -> tuple
     """Asks how several servers should do a job: what it needs, how many at once, and if a mistake ends the round."""
     strMany = lstNames[0] if len(lstNames) == 1 else f"{len(lstNames)} servers"
     if objJob.strId == "say":
-        strTitle, strAction = f"Write to the players of {strMany}", "Send"
+        strTitle, strAction = f"Message the players of {strMany}", "Send"
     else:
         strTitle, strAction = f"{objJob.strTitle} {strMany}?", objJob.strTitle
     strText = "" if len(lstNames) == 1 else f"{', '.join(lstNames[:-1])} and {lstNames[-1]}."
@@ -253,13 +253,11 @@ def ask_round(wgtParent: QWidget, objJob: Job, lstNames: Sequence[str]) -> tuple
     cboWarn = Choice()
     if objJob.blnWarns:
         for intMinutes in WARNINGS:
-            cboWarn.addItem(
-                shown(f"{text.count(intMinutes, 'minute')} before" if intMinutes else "Do not warn them"), intMinutes
-            )
-        _field(objDialog, "Warn the players", cboWarn, "Only when somebody is playing.")
-    cboPace, chkStop = Choice(), Switch("Stop when one goes wrong", True)
+            cboWarn.addItem(shown(f"{text.count(intMinutes, 'minute')} before" if intMinutes else "No warning"), intMinutes)
+        _field(objDialog, "Warn players", cboWarn, "Only when somebody is playing.")
+    cboPace, chkStop = Choice(), Switch("Stop on errors", True)
     if len(lstNames) > 1:
-        cboPace.addItem(shown("One after the other"), 1)
+        cboPace.addItem(shown("One by one"), 1)
         for intCount in (2, 3, 5):
             if intCount < len(lstNames):
                 cboPace.addItem(shown(f"{intCount} at a time"), intCount)
@@ -269,7 +267,7 @@ def ask_round(wgtParent: QWidget, objJob: Job, lstNames: Sequence[str]) -> tuple
         strWhy = "Players can stay on the others meanwhile." if objJob.strId in ("restart", "update", "stop") else ""
         _field(objDialog, "Pace", cboPace, strWhy)
         wgtStop = QWidget()
-        layStop = row(label("Stop when one goes wrong", "name"), chkStop)
+        layStop = row(label("Stop on errors", "name"), chkStop)
         layStop.setContentsMargins(0, 0, 0, 0)
         wgtStop.setLayout(layStop)
         objDialog.layFields.addWidget(wgtStop)
@@ -296,8 +294,8 @@ def ask_name(wgtParent: QWidget, objServer: Server, lstGroups: Sequence[str]) ->
     cboGroup.addItem(shown("New group"), None)
     cboGroup.setCurrentIndex(max(0, cboGroup.findData(objServer.strGroup)))
     txtGroup.setMaxLength(40)
-    txtGroup.setPlaceholderText(shown("Name of the group"))
-    txtGroup.setAccessibleName(shown("Name of the group"))
+    txtGroup.setPlaceholderText(shown("Group name"))
+    txtGroup.setAccessibleName(shown("Group name"))
     txtGroup.setVisible(cboGroup.currentData() is None)
 
     def picked() -> None:
@@ -362,7 +360,7 @@ def ask_differences(wgtParent: QWidget, dicFound: Mapping[str, Sequence[Differen
     """Shows for every server what it has now and what it would get, and asks if that is right."""
     intCount = sum(len(lstFound) for lstFound in dicFound.values())
     strTitle = "Change one setting?" if intCount == 1 else f"Change {intCount} settings?"
-    objDialog = Ask(wgtParent, strTitle, "A server that is running uses them after its next restart.", "Copy them")
+    objDialog = Ask(wgtParent, strTitle, "A server that is running uses them after its next restart.", "Copy")
     wgtInside = QWidget()
     layInside = QVBoxLayout(wgtInside)
     layInside.setContentsMargins(0, 0, 10, 0)
@@ -392,8 +390,8 @@ def ask_link(frmWindow: Window, objPart: Servers) -> None:
     objDialog = Ask(
         frmWindow,
         "A server on another computer",
-        "In the app there: Remote control, Your own site, Let another manager connect. Paste the code here.",
-        "Link it",
+        "In the app there: Remote control, Control site, Link another manager. Paste the code here.",
+        "Link",
     )
     txtCode = QLineEdit()
     txtCode.setPlaceholderText(shown("palworld-link."))
@@ -426,7 +424,7 @@ def ask_link(frmWindow: Window, objPart: Servers) -> None:
         if strProblem:
             objDialog.lblProblem.setText(shown(strProblem))
             objDialog.lblProblem.show()
-            objDialog.btnGo.setText(shown("Link it"))
+            objDialog.btnGo.setText(shown("Link"))
             objDialog.btnGo.setEnabled(True)
             return
         objDialog.accept()

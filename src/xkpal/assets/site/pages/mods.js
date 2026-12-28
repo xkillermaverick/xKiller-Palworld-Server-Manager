@@ -28,11 +28,11 @@ export async function show(elmPage) {
     const dicAll = await get("/api/mods");
     elmBody.replaceChildren(
       card("", "", line("Load mods", "After the next restart.", toggle(dicAll.allowed, "Load mods", (blnOn) => change("/api/mods/switch", { on: blnOn })))),
-      card("", "", dicAll.mods.length ? table(["Mod", "Kind", "Note", ""], dicAll.mods.map(row)) : empty("puzzle", "There are no mods")),
+      card("", "", dicAll.mods.length ? table(["Mod", "Type", "Note", ""], dicAll.mods.map(row)) : empty("puzzle", "No mods yet")),
     );
   }
 
-  const lstPicker = picker(elmPage, "Add a mod", ".zip,.7z,.rar,.pak", (lstFiles) => upload(elmSending, lstFiles, (strName) => `/api/mods/upload?name=${encodeURIComponent(strName)}`, read));
+  const lstPicker = picker(elmPage, "Add mod", ".zip,.7z,.rar,.pak", (lstFiles) => upload(elmSending, lstFiles, (strName) => `/api/mods/upload?name=${encodeURIComponent(strName)}`, read));
   elmPage.append(make("div", { class: "top" }, make("h1", {}, "Mods"), ...lstPicker), elmSending, elmBody);
   await read();
 }

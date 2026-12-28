@@ -1,0 +1,85 @@
+"""The small window that asks before something happens."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from PySide6.QtWidgets import (
+    QDialog,
+    QLineEdit,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ...core.language import shown
+from .basics import button, label, row
+
+
+class Ask(QDialog):
+    """A question whose buttons say exactly what will happen."""
+
+    def __init__(self, wgtParent: QWidget, strTitle: str, strText: str, strAction: str, *, blnDanger: bool = False) -> None:
+        """Prepares a question with two buttons. The safe one is chosen when it is dangerous."""
+        super().__init__(wgtParent)
+        self.setWindowTitle(shown(strTitle))
+        self.setMinimumWidth(460)
+        self.layBody = QVBoxLayout(self)
+        self.layBody.setContentsMargins(26, 22, 26, 20)
+        self.layBody.setSpacing(12)
+        self.layBody.addWidget(label(strTitle, "section"))
+        if strText:
+            self.layBody.addWidget(label(strText, "soft"))
+        self.layFields = QVBoxLayout()
+        self.layFields.setSpacing(6)
+        self.layBody.addLayout(self.layFields)
+        self.lblProblem = label("", "bad")
+        self.lblProblem.hide()
+        self.layBody.addWidget(self.lblProblem)
+        self.btnBack = btnBack = button("Cancel", self.reject)
+        self.btnGo = button(strAction, self.accept, "destroy" if blnDanger else "primary")
+        self.layBody.addSpacing(6)
+        self.layBody.addLayout(row(1, btnBack, self.btnGo))
+        if blnDanger:
+            btnBack.setDefault(True)
+            btnBack.setFocus()
+        else:
+            self.btnGo.setDefault(True)
+
+    def exec(self) -> int:
+        """Freed once answered, so questions do not pile up in memory."""
+        # Qt guesses the height of wrapped text from a narrow window, which leaves gaps in a wide one.
+        self.ensurePolished()
+        self.layBody.activate()
+        intWide = max(self.minimumWidth(), self.layBody.minimumSize().width())
+        self.resize(
+            intWide, self.layBody.heightForWidth(intWide) if self.layBody.hasHeightForWidth() else self.sizeHint().height()
+        )
+        intAnswer = super().exec()
+        self.deleteLater()
+        return intAnswer
+
+    @classmethod
+    def sure(cls, wgtParent: QWidget, strTitle: str, strText: str, strAction: str, *, blnDanger: bool = False) -> bool:
+        """Asks and says if the answer was yes."""
+        return cls(wgtParent, strTitle, strText, strAction, blnDanger=blnDanger).exec() == QDialog.DialogCode.Accepted
+
+    @classmethod
+    def words(
+        cls,
+        wgtParent: QWidget,
+        strTitle: str,
+        strText: str,
+        strAction: str,
+        strStart: str = "",
+        strHint: str = "",
+        **varMore: Any,
+    ) -> str | None:
+        """Ask for one line of text. None means the user backed out."""
+        objDialog = cls(wgtParent, strTitle, strText, strAction, **varMore)
+        txtField = QLineEdit(strStart)
+        txtField.setPlaceholderText(shown(strHint))
+        txtField.setAccessibleName(shown(strTitle))
+        txtField.setMaxLength(300)
+        objDialog.layFields.addWidget(txtField)
+        txtField.setFocus()
+        return txtField.text().strip() if objDialog.exec() == QDialog.DialogCode.Accepted else None

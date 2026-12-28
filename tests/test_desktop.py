@@ -5,6 +5,7 @@ from __future__ import annotations
 import plistlib
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -109,3 +110,26 @@ def test_the_shortcut_for_everybody_is_left_to_the_installer(home, monkeypatch):
     assert windows.in_menu("")
     with pytest.raises(OSError, match="everybody"):
         windows.set_in_menu(False, AppPaths(home / "data"))
+
+
+@pytest.mark.parametrize(
+    ("strAddress", "blnPage"),
+    [
+        ("https://www.nexusmods.com/palworld/mods/1?tab=files&file_id=5", True),
+        ("http://127.0.0.1:8213/?enter=word", True),
+        ("file:///C:/Windows/System32/calc.exe", False),
+        ("ms-settings:privacy", False),
+        ("steam://run/1623730", False),
+        ("//server/share/tool.exe", False),
+        ("https:///nowhere", False),
+        ("", False),
+    ],
+)
+def test_only_web_pages_are_opened(strAddress: str, blnPage: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The address on the page of a mod is written by a stranger, so it cannot start anything on this computer."""
+    from xkpal.ui import links
+
+    lstOpened: list[str] = []
+    monkeypatch.setattr(links, "QDesktopServices", SimpleNamespace(openUrl=lambda objPage: not lstOpened.append(objPage)))
+    assert links.go(strAddress) is blnPage
+    assert len(lstOpened) == blnPage

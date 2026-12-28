@@ -5,8 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices, QResizeEvent
+from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QBoxLayout, QCheckBox, QHBoxLayout, QMenu, QVBoxLayout, QWidget
 
 from ...core import text
@@ -16,6 +15,7 @@ from ...core.linked.line import Reach
 from ...core.linked.turns import BY_ID, JOBS
 from .. import sky
 from ..forms import FeatureForm
+from ..links import go
 from ..serverlist import ServerLine, ask_differences, ask_link, ask_name, ask_round, ask_which
 from ..widgets import EDGE, Ask, Door, Group, Page, Panel, button, clear, label
 
@@ -39,7 +39,7 @@ class ServersPage(Page):
         self._dicLines: dict[str, ServerLine] = {}
         self._varShape: Any = None
         self.add(FeatureForm(self.objBridge, "servers", lambda _blnOn: self._later()))
-        self.chkAll = QCheckBox(shown("Pick all"))
+        self.chkAll = QCheckBox(shown("Select all"))
         self.lblPicked = label("", "soft")
         self.lstTools: list[QWidget] = []
         self.wgtTools = self._tools()
@@ -98,7 +98,7 @@ class ServersPage(Page):
             btnJob = button(BY_ID[strJob].strTitle, lambda strJob=strJob: self._begin(strJob, self._picked()))
             self.lstTools.append(btnJob)
         btnMore = button("More")
-        btnMore.setAccessibleName(shown("More for the picked servers"))
+        btnMore.setAccessibleName(shown("More actions"))
         mnuMore = QMenu(btnMore)
         for objJob in JOBS:
             if objJob.strId not in ON_TOP:
@@ -205,9 +205,9 @@ class ServersPage(Page):
             btnAll = None
             if strGroup:
                 lstIds = [objServer.strId for objServer in lstInside]
-                btnAll = button("Pick these", lambda lstIds=lstIds: self._pick_group(lstIds))
-                btnAll.setAccessibleName(shown(f"Pick the servers of {strGroup}"))
-            strTitle = strGroup or ("Without a group" if len(lstGroups) > 1 else "")
+                btnAll = button("Select these", lambda lstIds=lstIds: self._pick_group(lstIds))
+                btnAll.setAccessibleName(shown(f"Select the servers of {strGroup}"))
+            strTitle = strGroup or ("No group" if len(lstGroups) > 1 else "")
             pnlGroup = Group(strTitle, "", btnAll)
             for objServer in lstInside:
                 # Every server has its own landscape, always the same one, so it is found at a glance.
@@ -237,9 +237,7 @@ class ServersPage(Page):
         """Shows how many are picked, and the buttons only when there are some."""
         intPicked = len(self._setPicked)
         self.chkAll.setChecked(bool(intPicked) and intPicked == len(self._dicLines))
-        self.lblPicked.setText(
-            shown(f"{intPicked} picked" if intPicked else "Pick servers to do something with several at once.")
-        )
+        self.lblPicked.setText(shown(f"{intPicked} selected" if intPicked else "Select servers to manage several at once."))
         blnFree = self.part is not None and not self.part.busy
         for btnOne in self.lstTools:
             btnOne.setVisible(bool(intPicked))
@@ -309,7 +307,7 @@ class ServersPage(Page):
         def show(strUrl: str) -> None:
             """Shows a site. A window here has opened by itself."""
             if strUrl:
-                QDesktopServices.openUrl(QUrl(strUrl))
+                go(strUrl)
 
         if objPart := self.part:
             self.objBridge.run(lambda: objPart.open(strId), show)
@@ -333,7 +331,7 @@ class ServersPage(Page):
         actCopy.setEnabled(objServer.enmReach is Reach.HERE and len(self._dicLines) > 1)
         if not objServer.blnHere:
             mnuMore.addSeparator()
-            mnuMore.addAction(shown("End the link"), lambda: self._unlink(strId))
+            mnuMore.addAction(shown("Unlink"), lambda: self._unlink(strId))
         mnuMore.aboutToHide.connect(mnuMore.deleteLater)
         mnuMore.popup(wgtUnder.mapToGlobal(wgtUnder.rect().bottomLeft()))
 
@@ -376,7 +374,7 @@ class ServersPage(Page):
 
     def _add(self) -> None:
         """One more server on this computer."""
-        strName = Ask.words(self.frmWindow, "Add a server", "The name is only for you.", "Add", strHint="Hard mode")
+        strName = Ask.words(self.frmWindow, "Add server", "The name is only for you.", "Add", strHint="Hard mode")
         if not strName:
             return
         if objPart := self.part:
@@ -421,9 +419,9 @@ class ServersPage(Page):
             return
         if Ask.sure(
             self.frmWindow,
-            f"End the link to {objServer.strTitle}?",
+            f"Unlink {objServer.strTitle}?",
             "Its server keeps running.",
-            "End the link",
+            "Unlink",
             blnDanger=True,
         ):
             self.objBridge.run(lambda: objPart.unlink(strId), strSaid=f"{objServer.strTitle} is no longer linked.")

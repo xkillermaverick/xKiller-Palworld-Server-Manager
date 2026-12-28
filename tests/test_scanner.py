@@ -89,8 +89,8 @@ def test_no_download_gets_past_a_warning(guarded, shop, tmp_path):
 
     shop.bytData, shop.strMark = BAD * 1000, '"two"'
     objEngine.objTransfers.add(Order("Bad mod.zip", shop.address(), str(tmp_path / "bad.zip")))
-    until(lambda: "Bad mod.zip was held back" in guarded.titles() and objEngine.objTransfers.lstPast[-1].strProblem)
-    assert not (tmp_path / "bad.zip").exists() and "held back" in objEngine.objTransfers.lstPast[-1].strProblem
+    until(lambda: "Bad mod.zip was quarantined" in guarded.titles() and objEngine.objTransfers.lstPast[-1].strProblem)
+    assert not (tmp_path / "bad.zip").exists() and "quarantined" in objEngine.objTransfers.lstPast[-1].strProblem
     objScanner = objEngine.objFeatures.get("virus_scanner")
     assert [objLooked.blnHeld for objLooked in objScanner.lstLooked] == [False, True]
 

@@ -21,7 +21,7 @@ from conftest import Bench, free_port, until
 from xkpal.core import access, colors
 from xkpal.core.download import HeldBack
 from xkpal.core.events import Kind
-from xkpal.core.site import codes, server
+from xkpal.core.site import codes, connection, live, server, signing, uploads
 from xkpal.core.site.people import SiteError
 
 PASSWORD = "seven quiet lamps"
@@ -71,7 +71,7 @@ class Browser:
 
 
 class Open:
-    """An open site with one account for every permission list."""
+    """An open site with one account for every role."""
 
     def __init__(self, objBench: Bench, pthFolder: Path) -> None:
         """Turns the feature on."""
@@ -475,7 +475,7 @@ def test_what_the_first_page_offers(opened: Open) -> None:
 
 def test_the_door_turns_a_crowd_away(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
     """One address only gets so many connections."""
-    monkeypatch.setattr(server, "MOST_EACH", 3)
+    monkeypatch.setattr(connection, "MOST_EACH", 3)
     lstLinks = []
     for _intNumber in range(6):
         objLink = http.client.HTTPConnection("127.0.0.1", opened.server.intPort, timeout=5)
@@ -488,7 +488,7 @@ def test_the_door_turns_a_crowd_away(opened: Open, monkeypatch: pytest.MonkeyPat
 
 def test_somebody_who_says_nothing_is_cut_off(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
     """Half a question holds nothing up."""
-    monkeypatch.setattr(server, "PATIENCE", 0.3)
+    monkeypatch.setattr(connection, "PATIENCE", 0.3)
     objLink = http.client.HTTPConnection("127.0.0.1", opened.server.intPort, timeout=5)
     objLink.connect()
     objLink.sock.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\nX-Slow: ")
@@ -603,3 +603,83 @@ def test_the_site_brings_the_colors(opened: Open) -> None:
     assert colors.LIGHT.window in sheet()
     objSettings.objSite.strThemeFile = "forest"
     assert "#111712" in sheet()
+
+
+def test_a_flood_of_sign_ins_holds_nothing_up(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only two passwords of one address are checked at once, and the rest of the site goes on answering."""
+    objHold, lstBusy, lstSaid = threading.Event(), [], []
+    fncCheck = opened.host.objPeople.check
+
+    def check(*lstWith: str) -> object:
+        """Takes as long as the test wants."""
+        lstBusy.append(1)
+        objHold.wait(20)
+        return fncCheck(*lstWith)
+
+    monkeypatch.setattr(opened.host.objPeople, "check", check)
+
+    def attack() -> None:
+        """One try with a wrong password."""
+        lstSaid.append(opened.browser().sign_in("The owner", "a wrong password")[0])
+
+    lstTries = [threading.Thread(target=attack) for _intNumber in range(12)]
+    for thrTry in lstTries:
+        thrTry.start()
+    until(lambda: len(lstSaid) == 12 - signing.TRIES_EACH)
+    assert set(lstSaid) == {429} and len(lstBusy) == signing.TRIES_EACH
+    assert opened.browser().ask("GET", "/api/hello")[0] == 200
+    objHold.set()
+    for thrTry in lstTries:
+        thrTry.join()
+    assert sorted(lstSaid)[: signing.TRIES_EACH] == [403] * signing.TRIES_EACH
+    assert opened.browser().sign_in("The owner")[0] == 200
+
+
+def test_guessing_an_invitation_counts_as_a_wrong_sign_in(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both ways to try one, looking at it and answering it."""
+    lstWrong: list[str] = []
+    monkeypatch.setattr(opened.host.objShield, "wrong", lambda objAddress, _strName: lstWrong.append(str(objAddress)))
+    assert opened.browser().ask("POST", "/api/invitation", {"invite": "guessed"})[0] == 400
+    assert opened.browser().ask("POST", "/api/accept", {"invite": "guessed", "password": PASSWORD})[0] == 400
+    assert lstWrong == ["127.0.0.1"] * 2
+
+
+def test_somebody_blocked_during_an_upload_adds_nothing(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Their rights are looked at again once the whole file is there."""
+    objBrowser, objPeople = opened.browser("admin"), opened.host.objPeople
+    fncReceive = uploads.Uploads._receive
+
+    async def receive(*lstWith: Any) -> None:
+        """The account is blocked while the last piece arrives."""
+        await fncReceive(*lstWith)
+        objPeople.stop(next(objOne.strId for objOne in objPeople.everyone() if objOne.strName == "The admin"), True)
+
+    monkeypatch.setattr(uploads.Uploads, "_receive", staticmethod(receive))
+    strPlace = "/api/files/upload?" + urlencode({"path": "", "name": "late.txt"})
+    assert objBrowser.ask("PUT", strPlace, b"too late")[0] in (401, 403)
+    assert not (opened.pthFiles / "late.txt").exists()
+
+
+def test_the_page_travels_light(opened: Open) -> None:
+    """Text is packed, and the fonts are the small ones made for browsers."""
+    objBrowser = opened.browser("owner")
+    for strPlace in ("/", "/site/site.js", "/site/site.css", "/site/pages/world.js", "/api/settings"):
+        objAnswer = objBrowser.whole("GET", strPlace, Accept_Encoding="gzip")
+        assert objAnswer.status == 200 and objAnswer.headers["Content-Encoding"] == "gzip", strPlace
+    objFont = objBrowser.whole("GET", "/site/Inter-Regular.woff2")
+    assert objFont.headers["Content-Type"] == "font/woff2" and len(objFont.read()) < 100_000
+    assert "max-age" in objFont.headers["Cache-Control"]
+
+
+def test_many_open_pages_cost_one_answer(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
+    """How the server is doing is put together once for all of them."""
+    opened.objBench.up()
+    lstOpen = [opened.browser("owner").whole("GET", "/api/live") for _intNumber in range(4)]
+    lstBuilt = []
+    monkeypatch.setattr(live, "state_row", lambda *_lstWith: lstBuilt.append(1) or {"only": "once"})
+    opened.server.objLive._heard(opened.objEngine.objSnapshot)
+    assert len(lstBuilt) >= 1
+    for objAnswer in lstOpen:
+        while b'"only"' not in objAnswer.readline():
+            pass
+    assert len(lstBuilt) < len(lstOpen) * 2

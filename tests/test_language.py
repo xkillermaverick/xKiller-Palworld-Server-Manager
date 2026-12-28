@@ -97,7 +97,7 @@ def test_the_site_says_the_same(strCode: str) -> None:
         "6 of 32 players, World day 41, Palworld 1.0.0",
         "Alerts: Discord. Off → On",
         "Discord: Off",
-        "App settings: Language of this app",
+        "App settings: Language",
         "Maverick left. Something new: Players",
     ]
     # Words before a Korean ending: after a consonant, a vowel, a number, Latin letters and a closing quote.
@@ -288,7 +288,7 @@ def test_a_changed_setting_has_the_name_from_its_page() -> None:
         return True
 
     assert [strPath for strPath in (*settingnames.NAMES, *settingnames.AREAS) if not has(strPath)] == []
-    assert settingnames.name_of("interface.language") == "App settings: Language of this app"
+    assert settingnames.name_of("interface.language") == "App settings: Language"
     assert settingnames.name_of("notifications.ntfy.enabled") == "Alerts: ntfy"
     assert settingnames.value_of("interface.language", "ja") == "日本語"
     assert settingnames.value_of("site.reach", "home") == "This network"

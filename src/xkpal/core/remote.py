@@ -23,7 +23,7 @@ TOKEN = range(16, 1281)
 
 _REASONS = {
     404: "That product key is not right.",
-    409: "This product key is in use on another computer. Take it off there first.",
+    409: "This product key is in use on another computer. Remove it there first.",
     410: "This product key was taken back.",
     429: "Too many tries. Wait a while and try again.",
 }

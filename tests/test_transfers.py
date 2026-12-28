@@ -56,14 +56,14 @@ def test_downloads_that_must_not_be_used(shop: Shop, tmp_path: Path) -> None:
 
     def refuse(_pthFile: Path, strName: str) -> None:
         """Says no to every file."""
-        raise fetching.DownloadError(f"{strName} is held back.")
+        raise fetching.DownloadError(f"{strName} was quarantined.")
 
     for strWords, strPath, dicChoice in (
         ("checksum", "/file.zip", {"strSha256": "0" * 64}),
         ("size", "/file.zip", {"intSize": len(DATA) + 5}),
         ("larger", "/file.zip", {"intLimit": 1000}),
         ("404", "/missing", {}),
-        ("held back", "/file.zip", {"fncInspect": refuse}),
+        ("quarantined", "/file.zip", {"fncInspect": refuse}),
     ):
         with pytest.raises(fetching.DownloadError, match=strWords):
             fetching.download(shop.address(strPath), tmp_path / "file.zip", Task("Test"), blnKeepPart=True, **dicChoice)

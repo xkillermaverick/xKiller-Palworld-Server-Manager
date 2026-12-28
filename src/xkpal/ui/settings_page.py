@@ -101,7 +101,7 @@ def make_control(objSetting: Setting, strRaw: str, fncChanged: Callable[[Any], N
             layMain.addStretch(1)
             return wgtHolder
         case Type.LINES:
-            return Lines(varValue, "", fncChanged, "Add a line")
+            return Lines(varValue, "", fncChanged, "Add line")
     txtField = QLineEdit(", ".join(varValue) if isinstance(varValue, list) else str(varValue))
     txtField.setMaxLength(2000)
     if objSetting.enmType is Type.LIST:
@@ -178,7 +178,7 @@ class SettingsPage(Page):
 
     def build_list(self) -> None:
         """Adds the search box, the groups and the settings, and the bar to save them."""
-        self.txtSearch = Search("Search all settings")
+        self.txtSearch = Search("Search settings")
         self.txtSearch.textChanged.connect(lambda _: self._draw())
         self.add(self.txtSearch)
         layAcross = QHBoxLayout()
@@ -348,7 +348,7 @@ class SettingsPage(Page):
         if self.dicProblems:
             self.wgtBar.show_for(next(iter(self.dicProblems.values())))
         elif self.dicDraft:
-            self.wgtBar.show_for(f"{text.count(len(self.dicDraft), 'change')} not saved")
+            self.wgtBar.show_for(f"{text.count(len(self.dicDraft), 'change')} unsaved")
         else:
             self.wgtBar.show_for("")
 

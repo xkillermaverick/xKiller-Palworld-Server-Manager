@@ -33,7 +33,7 @@ class WorldCheck(BaseRuntime):
         pthWorld = objEngine.objLayout.worlds / saves.active_world(objEngine.objLayout)
         if not pthWorld.is_dir() or not any(pthWorld.iterdir()):
             return  # A new server makes its world by itself.
-        objTask.update("Looking at the world")
+        objTask.update("Scanning the world")
         try:
             lstText = objEngine.objWorlds.put_right(objTask, pthWorld)
         except (SaveError, OSError) as excWhy:

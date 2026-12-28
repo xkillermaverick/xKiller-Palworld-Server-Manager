@@ -1,4 +1,4 @@
-"""Lists of people with what each of them may do, and the permission lists to choose from."""
+"""Lists of people with what each of them may do, and the roles to choose from."""
 
 from __future__ import annotations
 
@@ -19,27 +19,27 @@ if TYPE_CHECKING:
 
 
 def role_name(frmWindow: Window, strRole: str) -> str:
-    """The name of a permission list, or that it is gone."""
+    """The name of a role, or that it is gone."""
     lstOwn = frmWindow.objEngine.settings.objAccess.lstRoles
-    return next((objRole.strName for objRole in access.roles(lstOwn) if objRole.strId == strRole), "Removed list")
+    return next((objRole.strName for objRole in access.roles(lstOwn) if objRole.strId == strRole), "Deleted role")
 
 
 def role_picker(frmWindow: Window, strNow: str) -> Choice:
-    """A drop-down list with every permission list."""
+    """A drop-down list with every role."""
     cboRole = Choice()
     for objRole in access.roles(frmWindow.objEngine.settings.objAccess.lstRoles):
         cboRole.addItem(shown(objRole.strName), objRole.strId)
     if strNow and cboRole.findData(strNow) < 0:
         # Somebody has a list that was removed. It allows nothing until another one is chosen.
-        cboRole.addItem(shown("Removed list"), strNow)
+        cboRole.addItem(shown("Deleted role"), strNow)
     cboRole.setCurrentIndex(max(0, cboRole.findData(strNow)))
-    cboRole.setAccessibleName(shown("Permission list"))
+    cboRole.setAccessibleName(shown("Role"))
     cboRole.setFixedWidth(172)
     return cboRole
 
 
 class People(Group):
-    """People, each with a permission list. Whatever is chosen here counts at once."""
+    """People, each with a role. Whatever is chosen here counts at once."""
 
     def __init__(
         self,
@@ -52,7 +52,7 @@ class People(Group):
         strNobody: str,
         strIdName: str,
         strIdHint: str,
-        strAdd: str = "Add a person",
+        strAdd: str = "Add person",
         fncFits: Callable[[str], bool] = bool,
         strWrong: str = "",
         fncOffers: Callable[[], Mapping[str, str]] | None = None,
@@ -94,7 +94,7 @@ class People(Group):
         return self.fncOffers() if self.fncOffers is not None else {}
 
     def _person(self, strId: str, strRole: str) -> None:
-        """One person with their permission list."""
+        """One person with their role."""
         strName = self.dicNames.get(strId, "")
         cboRole = role_picker(self.frmWindow, strRole)
         cboRole.currentIndexChanged.connect(lambda _intIndex: self._keep(strId, cboRole.currentData()))
@@ -105,15 +105,15 @@ class People(Group):
         self.add(Line(strName or strId, f"{_capital(self.strIdName)}: {strId}" if strName else "", wgtBoth))
 
     def _keep(self, strId: str, strRole: str, strName: str = "") -> None:
-        """Gives somebody a permission list."""
+        """Gives somebody a role."""
         self.dicPeople[strId] = strRole
         if strName:
             self.dicNames[strId] = strName
-        self._saved(strId, f"May do now: {role_name(self.frmWindow, strRole)}")
+        self._saved(strId, f"Role now: {role_name(self.frmWindow, strRole)}")
 
     def _remove(self, strId: str) -> None:
         """Takes somebody off the list. That is quick to undo, so it does not ask."""
-        self._saved(strId, "Taken off the list", fncChange=lambda: self.dicPeople.pop(strId, None))
+        self._saved(strId, "Removed", fncChange=lambda: self.dicPeople.pop(strId, None))
         self.dicNames.pop(strId, None)
         self.show_people()
 
@@ -137,7 +137,7 @@ class People(Group):
         txtId.setMaxLength(80)
         txtName.setMaxLength(60)
         cboRole = role_picker(self.frmWindow, "viewer")
-        for strTitle, wgtField in ((_capital(self.strIdName), txtId), ("Name", txtName), ("Permission list", cboRole)):
+        for strTitle, wgtField in ((_capital(self.strIdName), txtId), ("Name", txtName), ("Role", cboRole)):
             lblTitle = label(strTitle, "name")
             lblTitle.setBuddy(wgtField)
             wgtField.setAccessibleName(shown(strTitle))
@@ -161,13 +161,13 @@ class People(Group):
 
 
 class RoleLists(Group):
-    """The permission lists: four that are always there, and as many own ones as somebody wants."""
+    """The roles: four that are always there, and as many own ones as somebody wants."""
 
     def __init__(self, frmWindow: Window, fncAfter: Callable[[], None]) -> None:
         """Shows every list with what it allows."""
         super().__init__(
-            "Permission lists",
-            "A change counts for everybody who has the list.",
+            "Roles",
+            "Changes apply to everyone with the role.",
         )
         self.frmWindow, self.fncAfter = frmWindow, fncAfter
         self.lstOwn = frmWindow.objEngine.settings.objAccess.lstRoles
@@ -192,7 +192,7 @@ class RoleLists(Group):
             )
             wgtBoth.layout().setContentsMargins(0, 0, 0, 0)
             self.add(Line(objRole.strName, self._words(objRole), wgtBoth))
-        self.add_row(button("New list", lambda: self._edit(None, Role(lstRights=["view"]))), 1, blnJoined=False)
+        self.add_row(button("New role", lambda: self._edit(None, Role(lstRights=["view"]))), 1, blnJoined=False)
 
     @staticmethod
     def _words(objRole: Role) -> str:
@@ -207,12 +207,12 @@ class RoleLists(Group):
 
     def _edit(self, objOld: Role | None, objFrom: Role) -> None:
         """Asks for a name and what the list allows."""
-        objDialog = Ask(self.frmWindow, "Edit this list" if objOld else "New permission list", "", "Save")
+        objDialog = Ask(self.frmWindow, "Edit role" if objOld else "New role", "", "Save")
         objDialog.setMinimumWidth(620)
         strStart = objFrom.strName if objOld or not objFrom.strName else f"{objFrom.strName} copy"
         txtName = QLineEdit(strStart)
-        txtName.setPlaceholderText(shown("Name of the list"))
-        txtName.setAccessibleName(shown("Name of the list"))
+        txtName.setPlaceholderText(shown("Role name"))
+        txtName.setAccessibleName(shown("Role name"))
         txtName.setMaxLength(40)
         objDialog.layFields.addWidget(txtName)
         dicBoxes: dict[str, QCheckBox] = {}
@@ -259,19 +259,19 @@ class RoleLists(Group):
             self.lstOwn.append(objRole)
         objRole.strName = txtName.text().strip()
         objRole.lstRights = [strId for strId, chkRight in dicBoxes.items() if chkRight.isChecked()]
-        self._saved(f"Permission list {objRole.strName}", self._words(objRole))
+        self._saved(f"Role {objRole.strName}", self._words(objRole))
 
     def _remove(self, objRole: Role) -> None:
         """Removes a list. Whoever had it may do nothing until they get another one."""
         if Ask.sure(
             self.frmWindow,
             f"Remove {objRole.strName}?",
-            "Everybody who has this list may do nothing until you give them another one.",
+            "People with this role lose access until you give them another one.",
             "Remove",
             blnDanger=True,
         ):
             self.lstOwn.remove(objRole)
-            self._saved(f"Permission list {objRole.strName}", "Removed")
+            self._saved(f"Role {objRole.strName}", "Removed")
 
     def _saved(self, strWhat: str, strWords: str) -> None:
         """Writes the change down, saves it and shows it everywhere on the page."""

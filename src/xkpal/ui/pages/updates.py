@@ -6,8 +6,7 @@ import subprocess
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QPlainTextEdit, QVBoxLayout, QWidget
 
 from ... import APP_NAME, __version__
@@ -16,6 +15,7 @@ from ...core.language import shown
 from ...core.layout import LINUX
 from ...core.paths import is_finished
 from ..forms import FeatureForm, Form
+from ..links import go
 from ..olderversions import OlderVersions
 from ..widgets import EDGE, Ask, Group, Page, Pane, Panes, Tabs, Tile, button, label
 
@@ -118,14 +118,14 @@ class Updates(Page):
         if blnHere:
             self._server_choices()
             self._choices("addon_updates").switch(
-                "Install by itself",
+                "Install automatically",
                 "Only when nobody is playing.",
                 self.objEngine.settings.objAddonUpdate,
                 "blnInstall",
             )
         self._choices("app_updates")
         self._choices("piece_updates").switch(
-            "Get new packages by itself",
+            "Update packages automatically",
             "They are used from the next time the app opens.",
             self.objEngine.settings.objPieceUpdate,
             "blnInstall",
@@ -141,7 +141,7 @@ class Updates(Page):
         """When to look for a new version of the server, and what to do with it."""
         pnlForm, objOptions = self._choices("server_updates"), self.objEngine.settings.objServerUpdate
         pnlForm.switch(
-            "Install by itself",
+            "Install automatically",
             "Off means you are asked first.",
             objOptions,
             "blnInstall",
@@ -149,7 +149,7 @@ class Updates(Page):
         pnlForm.number("Check every", "", objOptions, "dblCheckHours", "hours")
         pnlForm.number("Warn players", "", objOptions, "intWarnMinutes", "minutes before", strZero="No warning")
         pnlForm.switch(
-            "Update PalDefender with it",
+            "Update PalDefender too",
             "A new Palworld usually needs a new PalDefender.",
             objOptions,
             "blnGuardToo",
@@ -233,7 +233,7 @@ class Updates(Page):
         lstNewer = objStore.newer()
         if lstNewer:
             strNew = ", ".join(f"{objKept.strName} {objFile.strVersion}".strip() for objKept, objFile in lstNewer)
-            self.wgtMods.show_for(f"{strHave} New: {strNew}.", "See them", lambda: self.frmWindow.open("mods:Installed"))
+            self.wgtMods.show_for(f"{strHave} New: {strNew}.", "Show", lambda: self.frmWindow.open("mods:Installed"))
         elif objStore.dblCheckedAt and not objStore.strProblem:
             self.wgtMods.show_for(f"{strHave} Nothing newer. Checked {text.when(objStore.dblCheckedAt)}.")
         else:
@@ -245,7 +245,7 @@ class Updates(Page):
         if objUpdates is not None and objUpdates.objRelease is not None:
             objRelease = objUpdates.objRelease
             self.wgtApp.show_for(
-                f"{strHave} Version {objRelease.strVersion} is out.", "See what is new", lambda: self._offer(objRelease)
+                f"{strHave} Version {objRelease.strVersion} is out.", "What's new", lambda: self._offer(objRelease)
             )
             self.wgtApp.btnAct.setEnabled(not self.frmWindow.blnUpdating)
         else:
@@ -267,7 +267,7 @@ class Updates(Page):
             elif LINUX:
                 self.wgtPython.show_for(f"{strWords} Your Linux brings it with its own updates.")
             else:
-                self.wgtPython.show_for(strWords, "Get it", lambda: QDesktopServices.openUrl(QUrl(pieces.PYTHON_PAGE)))
+                self.wgtPython.show_for(strWords, "Get", lambda: go(pieces.PYTHON_PAGE))
         else:
             self.wgtPython.show_for(f"{strHave} {self._checked(objUpdates)}")
 
@@ -284,7 +284,7 @@ class Updates(Page):
             self.wgtPieces.show_for(f"{objUpdates.strBusy}.")
         elif pieces.waiting():
             strWords = "Newer packages were tried out and are ready. They are used from the next start on."
-            self.wgtPieces.show_for(strWords, "Restart the app", self._restart)
+            self.wgtPieces.show_for(strWords, "Restart app", self._restart)
         elif lstNewer:
             strNew = ", ".join(f"{objPiece.strName} {objPiece.strNewest}" for objPiece in lstNewer)
             if pieces.refused(lstNewer):
@@ -293,7 +293,7 @@ class Updates(Page):
                 strLine = "python -m pip install --upgrade --editable ."
                 self.wgtPieces.show_for(
                     f"{strAll}. New: {strNew}. You set this copy up by hand, so update it with: {strLine}",
-                    "Copy the command",
+                    "Copy command",
                     lambda: QGuiApplication.clipboard().setText(strLine),
                 )
             else:
@@ -311,7 +311,7 @@ class Updates(Page):
             if (objRuntime := self.objEngine.objFeatures.get(strId)) is not None
         }
         if not dicChecks:
-            self.frmWindow.say("Turn on at least one kind of update below first.")
+            self.frmWindow.say("Turn on at least one update below first.")
             return
         self.btnCheck.setEnabled(False)
         self.btnCheck.setText(shown("Checking"))
@@ -395,18 +395,18 @@ class Updates(Page):
             self.frmWindow,
             f"Version {objRelease.strVersion} is out",
             "Your server keeps running while the app updates." if blnItself else "Get it from the download page.",
-            "Update" if blnItself else "Open the download page",
+            "Update" if blnItself else "Open download page",
         )
         txtNotes = QPlainTextEdit(objRelease.strNotes or "No notes were written for this version.")
         txtNotes.setReadOnly(True)
         txtNotes.setMinimumSize(520, 260)
-        txtNotes.setAccessibleName(shown("What is new"))
+        txtNotes.setAccessibleName(shown("What's new"))
         frmDialog.layFields.addWidget(txtNotes)
         frmDialog.btnBack.setText(shown("Not now"))
         if not frmDialog.exec():
             return
         if not blnItself:
-            QDesktopServices.openUrl(QUrl(updater.RELEASES))
+            go(updater.RELEASES)
             return
         self._install(objRelease)
 

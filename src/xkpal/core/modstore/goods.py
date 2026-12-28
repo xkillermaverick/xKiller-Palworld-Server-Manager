@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from .judge import Fit
 
 PAGE = 24  # Mods that are shown at once.
-SORTS = {"likes": "Most liked", "downloads": "Most downloaded", "updated": "Lately updated", "new": "Newest"}
+SORTS = {"likes": "Most liked", "downloads": "Most downloaded", "updated": "Recently updated", "new": "Newest"}
 
 
 @dataclass(frozen=True, slots=True)

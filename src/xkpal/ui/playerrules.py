@@ -55,21 +55,21 @@ class PlayerRules(Pane):
         """The rules about names and messages."""
         objRules, pnlInside = self.objEngine.settings.objRules, self.pnlForm.pnlInside
         pnlInside.choice(
-            "Names you do not want",
+            "Blocked names",
             "Also inside a name, or written with numbers.",
             objRules,
             "strNamesThen",
             HARD,
         )
-        pnlInside.add_row(self._list("lstNames", "Part of a name", "Add a name"), 1)
+        pnlInside.add_row(self._list("lstNames", "Part of a name", "Add name"), 1)
         pnlInside.choice(
-            "Words you do not want in the chat",
+            "Blocked words",
             "Whole words only. A star at the end stands for any ending.",
             objRules,
             "strWordsThen",
             THEN,
         )
-        pnlInside.add_row(self._list("lstWords", "Word", "Add a word"), 1)
+        pnlInside.add_row(self._list("lstWords", "Word", "Add word"), 1)
         pnlInside.choice(
             "Too many messages",
             "Also the same message three times in a row.",
@@ -84,7 +84,7 @@ class PlayerRules(Pane):
         """The rules about what players do."""
         objRules, pnlInside = self.objEngine.settings.objRules, self.pnlForm.pnlInside
         pnlInside.switch(
-            "Levels and speeds the game does not have",
+            "Impossible levels and speeds",
             "Can also come from a mod.",
             objRules,
             "blnValues",
@@ -93,7 +93,7 @@ class PlayerRules(Pane):
         pnlInside.number("Highest level", "Raise it when Palworld or a mod does.", objRules, "intTopLevel")
         pnlInside.number("Highest speed", "For several seconds in a row.", objRules, "intTopSpeed", "m/s")
         pnlInside.number(
-            "Players from one internet connection",
+            "Players per connection",
             "Families and flats share one.",
             objRules,
             "intPerAddress",
@@ -102,7 +102,7 @@ class PlayerRules(Pane):
         )
         pnlInside.choice("When there are more", "", objRules, "strAddressThen", HARD)
         pnlInside.number(
-            "Kick who does not move for",
+            "Kick idle players after",
             "They can come back at once.",
             objRules,
             "intAwayMinutes",
@@ -122,10 +122,8 @@ class PlayerRules(Pane):
             "warnings",
             strZero="Only warn",
         )
-        pnlInside.number("A ban lasts", "", objRules, "dblBanHours", "hours")
-        pnlInside.switch(
-            "Leave my team alone", "Players with a permission list under Bots and commands.", objRules, "blnSpareTeam"
-        )
+        pnlInside.number("Ban length", "", objRules, "dblBanHours", "hours")
+        pnlInside.switch("Ignore my team", "Players with a role under Bots and commands.", objRules, "blnSpareTeam")
 
     def show_news(self) -> None:
         """Shows what was noticed since the last time."""

@@ -225,15 +225,13 @@ def test_the_tab_changes_the_rules(bench: Bench, window) -> None:
     window.open("protection:Player rules")
     pnlRules = window.page.pnlRules
     spin(lambda: "No rule was broken" in words(pnlRules))
-    btnMore = next(btnOne for btnOne in pnlRules.findChildren(QPushButton) if btnOne.text() == "Add a name")
+    btnMore = next(btnOne for btnOne in pnlRules.findChildren(QPushButton) if btnOne.text() == "Add name")
     btnMore.click()
     txtName = next(txtOne for txtOne in pnlRules.findChildren(QLineEdit) if txtOne.accessibleName() == "Part of a name")
     txtName.setText("Gremlin")
     txtName.editingFinished.emit()
     assert bench.objEngine.settings.objRules.lstNames == ["Gremlin"]
-    cboNames = next(
-        cboOne for cboOne in pnlRules.findChildren(QComboBox) if cboOne.accessibleName() == "Names you do not want"
-    )
+    cboNames = next(cboOne for cboOne in pnlRules.findChildren(QComboBox) if cboOne.accessibleName() == "Blocked names")
     cboNames.setCurrentIndex(cboNames.findText("Ban for a while"))
     assert bench.objEngine.settings.objRules.strNamesThen == "ban"
     assert cboNames.findText("Warn the player") < 0

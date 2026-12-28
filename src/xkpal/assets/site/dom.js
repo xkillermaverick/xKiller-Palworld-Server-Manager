@@ -239,6 +239,6 @@ export async function copy(strText) {
     say("Copied.");
   } catch {
     // Browsers only allow it with https. A box with the text always works.
-    await form("Copy this", "", [{ name: "text", label: "Press Ctrl+C, or hold the text on a phone", value: strText, readonly: true }], "Done");
+    await form("Copy", "", [{ name: "text", label: "Press Ctrl+C, or hold the text on a phone", value: strText, readonly: true }], "Done");
   }
 }

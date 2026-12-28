@@ -58,7 +58,7 @@ class Timeline(QWidget):
         """Shows what happened and what is planned."""
         self._lstPast, self._lstPlans = lstPast, lstPlans
         self.setAccessibleDescription(
-            shown(" ".join(self.words(dblAt, strWords) for dblAt, strWords in lstPlans) or "Nothing is planned")
+            shown(" ".join(self.words(dblAt, strWords) for dblAt, strWords in lstPlans) or "Nothing planned")
         )
         self.update()
 
@@ -187,7 +187,7 @@ class Dashboard(Page):
         pnlHere.layOuter.addLayout(self.layPlayers)
         pnlHere.layOuter.addStretch(1)
         self.txtWords = QLineEdit()
-        self.txtWords.setPlaceholderText(shown("Message everyone in the game"))
+        self.txtWords.setPlaceholderText(shown("Message all players"))
         self.txtWords.setMaxLength(200)
         self.txtWords.setAccessibleName(shown("Message to players"))
         self.txtWords.returnPressed.connect(self._say)
@@ -365,7 +365,7 @@ class Dashboard(Page):
         if objNow.enmLink is Link.OFF and objEngine.objWorld is not None:
             self.wgtBanner.show_for(
                 "The app cannot see players or save. REST API is off.",
-                ("Turn it on", self._connect),
+                ("Turn on", self._connect),
             )
         elif objEngine.distant and objNow.enmState is State.AWAY:
             blnRefused = objNow.enmLink is Link.REFUSED
@@ -397,7 +397,7 @@ class Dashboard(Page):
         elif objUpdates is not None and objUpdates.objRelease is not None:
             self.wgtBanner.show_for(
                 f"Version {objUpdates.objRelease.strVersion} of this app is out.",
-                ("See what is new", lambda: frmWindow.open("about")),
+                ("What's new", lambda: frmWindow.open("about")),
             )
         else:
             self.wgtBanner.hide()

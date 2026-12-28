@@ -26,14 +26,14 @@ MANIFEST = "backup.json"
 _NAME = re.compile(r"palworld-(\d{8}-\d{6})(?:-(\d+))?-(auto|manual|restart|update|restore|edit|import|tools|version)\.zip")
 REASONS = {
     "auto": "Scheduled",
-    "manual": "Made by you",
+    "manual": "Manual",
     "restart": "Before a restart",
     "update": "Before an update",
     "restore": "Before a restore",
     "edit": "Before editing",
     "import": "Before adding a world",
-    "tools": "Before World tools changed it",
-    "version": "Before another version",
+    "tools": "Before World tools",
+    "version": "Before a version change",
 }
 MAX_RESTORE = 200 * 1024**3
 

@@ -1,0 +1,110 @@
+"""Starts, stops and restarts the server."""
+
+from __future__ import annotations
+
+import contextlib
+import logging
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from ..events import Kind, Level
+from ..rest import RestError
+from ..tasks import Task
+from .states import State
+from .steps import Steps
+
+if TYPE_CHECKING:
+    pass
+
+logApp = logging.getLogger(__name__)
+
+
+class Running(Steps):
+    """Starts, stops and restarts the server."""
+
+    def guard_refused(self) -> bool:
+        """Says if PalDefender could not start the last time and took the server down with it."""
+        if self.objGuard is None or self.objProcess is None or self.objProcess.running():
+            return False
+        return self.objGuard.refused(self.objProcess.pthLogFile)
+
+    def start_without_guard(self) -> Task:
+        """Lets the server run even when PalDefender cannot, and starts it."""
+        self.change_guard_settings({"exitServerOnStartupFailure": "False"})
+        return self.start_server()
+
+    def start_server(self) -> Task:
+        """Starts the server."""
+        fncUp = self._bring_up_distant if self.distant else self._bring_up
+        return self._begin("Starting the server", State.STARTING, lambda objTask: fncUp(objTask, "Server started"))
+
+    @property
+    def can_start(self) -> bool:
+        """Says if there is a way to start the server from here."""
+        return not self.distant or self.objHelper is not None
+
+    def stop_server(self, intSeconds: int = 0, *, strReason: str = "") -> Task:
+        """Warns the players, saves the world and stops the server."""
+        self._forget_plans()
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            if self.distant:
+                self._bring_down_distant(objTask, intSeconds, strReason or "Server closing")
+            else:
+                self._bring_down(objTask, intSeconds, strReason or "Server closing")
+            self.announce_event(Kind.STOPPED, "Server stopped", strReason)
+
+        return self._begin("Stopping the server", State.STOPPING, work)
+
+    def stop_without_saving(self) -> Task:
+        """Ends the server at once. Anything since the last save is lost."""
+        self._forget_plans()
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            self._blnExpectExit = True
+            objTask.update("Ending the server")
+            if self.distant:
+                if self.objHelper is not None:
+                    self.objHelper.kill()
+                else:
+                    self.client(dblTimeout=10).stop()
+                self.announce_event(Kind.STOPPED, "Server stopped without saving", "", Level.WARNING)
+                return
+            _, objProcess, objWorld = self._need()
+            if not objProcess.blnKept:
+                with contextlib.suppress(RestError):
+                    self.client(dblTimeout=3).stop()
+            if objProcess.blnKept or not objProcess.wait_gone(5):
+                objProcess.kill()
+            self._after_down(objWorld)
+            self.announce_event(Kind.STOPPED, "Server stopped without saving", "", Level.WARNING)
+
+        return self._begin("Ending the server", State.STOPPING, work, blnCanCancel=False)
+
+    def restart_server(self, intSeconds: int = 0, *, strReason: str = "", blnBackUp: bool | None = None) -> Task:
+        """Stops and starts the server, with a backup in between if the user wants one."""
+        if blnBackUp is None:
+            blnBackUp = self.objFeatures.is_on("backups") and self.settings.objBackup.blnBeforeRestart
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            self.announce_event(Kind.RESTARTING, "Restart in progress", strReason)
+            if self.distant:
+                if self.objHelper is None:
+                    self._need()
+                self._bring_down_distant(objTask, intSeconds, "Server restarting")
+                self._bring_up_distant(objTask, "Server restarted")
+                return
+            self._bring_down(objTask, intSeconds, "Server restarting")
+            if blnBackUp:
+                self._backup_or_warn(objTask, "restart")
+            self._bring_up(objTask, "Server restarted")
+
+        return self._begin("Restarting the server", State.STOPPING, work)
+
+    def uptime_started(self) -> datetime | None:
+        """The moment the server started."""
+        dblStarted = self.objSnapshot.dblStartedAt
+        return datetime.fromtimestamp(dblStarted) if dblStarted else None

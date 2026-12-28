@@ -73,7 +73,7 @@ class Sleep(BaseRuntime):
         except OSError:
             sckListener.close()
             self.objEngine.report_problem(
-                "The server cannot wake by itself", f"Port {intPort} is in use by another program."
+                "The server cannot wake automatically", f"Port {intPort} is in use by another program."
             )
             return
         sckListener.settimeout(1.0)

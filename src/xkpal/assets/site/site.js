@@ -32,7 +32,7 @@ function brand() {
 
 /** The list of languages. The page is loaded again after a choice, so that every word of it changes. */
 function languages() {
-  const lstChoices = [["", "Same as this browser"], ...Object.entries(NAMES).map(([strOne, strName]) => [strOne, strName, strOne])];
+  const lstChoices = [["", "Browser language"], ...Object.entries(NAMES).map(([strOne, strName]) => [strOne, strName, strOne])];
   return choice(lstChoices, chosen(), "Language", (strCode) => {
     choose(strCode);
     location.reload();
@@ -70,7 +70,7 @@ function outside(...lstInside) {
 /** Asks for a name and a password, and for a code when the account has one. */
 function signIn(strWords = "") {
   if (dicHello.empty) {
-    outside(make("h1", {}, "No accounts yet"), make("p", { class: "soft" }, "Make the first account in the app: Remote control, Your own site."));
+    outside(make("h1", {}, "No accounts yet"), make("p", { class: "soft" }, "Make the first account in the app: Remote control, Control site."));
     return;
   }
   const objName = field("Name", { name: "username", autocomplete: "username", autocapitalize: "none", spellcheck: "false", required: true });
@@ -113,9 +113,9 @@ async function invitation(strInvite) {
   }
   const objName = field("Name", { name: "username", autocomplete: "username", value: strName, readonly: true });
   const objPassword = field("Choose a password", { name: "password", type: "password", autocomplete: "new-password", minlength: 10 }, "At least 10 characters.");
-  const objAgain = field("The same password again", { type: "password", autocomplete: "new-password" });
+  const objAgain = field("Repeat password", { type: "password", autocomplete: "new-password" });
   const elmWrong = make("p", { class: "wrong", role: "alert" });
-  const elmForm = make("form", {}, objName.elmAll, objPassword.elmAll, objAgain.elmAll, elmWrong, make("button", { type: "submit", class: "button primary wide" }, "Open the site"));
+  const elmForm = make("form", {}, objName.elmAll, objPassword.elmAll, objAgain.elmAll, elmWrong, make("button", { type: "submit", class: "button primary wide" }, "Open site"));
   elmForm.addEventListener("submit", async (objEvent) => {
     objEvent.preventDefault();
     if (objPassword.elmInput.value !== objAgain.elmInput.value) {
@@ -170,7 +170,7 @@ function frame() {
   const elmLost = make("div", { class: "lost", role: "status", hidden: true }, icon("wifi"), "The connection is gone. Trying again.");
   const lstBottom = [...dicMe.pages.slice(0, ON_PHONE).map((strId) => entry(strId, ...PAGES[strId], true)), entry("more", "More", "ellipsis", true)];
   document.body.replaceChildren(
-    make("a", { class: "skip", href: "#page", onclick: (objEvent) => (objEvent.preventDefault(), document.querySelector("main").focus()) }, "Go to the page"),
+    make("a", { class: "skip", href: "#page", onclick: (objEvent) => (objEvent.preventDefault(), document.querySelector("main").focus()) }, "Skip to content"),
     make("nav", { class: "side", "aria-label": "Pages" }, brand(), make("div", { class: "pages" }, ...lstPages, lstPlugins.length ? make("h3", {}, "Plug-ins") : null, ...lstPlugins), elmMe),
     make("main", { tabindex: "-1" }, elmLost, make("div", { class: "page" })),
     make("nav", { class: "bottom", "aria-label": "Pages" }, ...lstBottom),

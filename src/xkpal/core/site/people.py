@@ -261,7 +261,7 @@ class People:
             self._save()
 
     def set_role(self, strId: str, strRole: str) -> None:
-        """Gives an account another permission list."""
+        """Gives an account another role."""
         with self._lckGuard:
             self.find(strId).strRole = strRole
             self._save()

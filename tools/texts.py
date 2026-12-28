@@ -61,7 +61,7 @@ _SILENT = {
 # Files whose texts are commands, names or programs.
 _SKIPPED = ("ui/theme.py", "ui/style.py", "core/standin")
 # Lists of words that are only searched, never shown.
-_HIDDEN = {"ALSO", "PARTS"}
+_HIDDEN = {"ALSO", "PARTS", "__all__"}
 # Words that the app puts together from pieces, so the code never holds them whole.
 _PIECED = (
     *("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
@@ -73,7 +73,7 @@ _PIECED = (
     *("wrong password", "wrong passwords", "or more warn", "minute before", "minutes before", "KB a second"),
     *("minute without a save", "minutes without a save"),
     # Said to people who cannot see the screen, about one server of the list.
-    *("Pick {title}", "Open {title}", "More about {title}"),
+    *("Select {title}", "Open {title}", "More about {title}"),
     # What the event log says about a changed setting.
     "World setting {name}",
     "Feature",

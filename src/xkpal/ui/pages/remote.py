@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from ..window import Window
 
 
-TABS = ("xKiller Clan website", "Your own site")
+TABS = ("xKiller Clan website", "Control site")
 CAN = (
     "See the server's name, version, and whether it is running",
     "See how many people are playing",
@@ -109,7 +109,7 @@ class Remote(Page):
         layPane.addWidget(self.pnlSign)
         self.pnlAccount = Standing("Your account", "Sign out", lambda: self._leave(SIGN_IN), self._ask_again)
         layPane.addWidget(self.pnlAccount)
-        self.pnlKey = Standing("Product key", "Take it off this computer", lambda: self._leave(KEY), self._ask_again)
+        self.pnlKey = Standing("Product key", "Remove key", lambda: self._leave(KEY), self._ask_again)
         layPane.addWidget(self.pnlKey)
         self.pnlType = Card("Product key")
         self.wgtType = KeyEntry(self.frmWindow, self.refresh, blnOpen=True)
@@ -131,7 +131,7 @@ class Remote(Page):
             "minutes before",
             strZero="No warning",
         )
-        self.pnlForm.pnlInside.add(label("What the website may ask for", "name"))
+        self.pnlForm.pnlInside.add(label("Website permissions", "name"))
         wgtOrders = QWidget()
         layGrid = QGridLayout(wgtOrders)
         layGrid.setContentsMargins(EDGE[0], 0, EDGE[2], EDGE[3])
@@ -144,7 +144,7 @@ class Remote(Page):
         self.pnlForm.pnlInside.add(wgtOrders, blnJoined=True)
         layPane.addWidget(self.pnlForm)
 
-        self.wgtAbout = Section("What the website can see and do")
+        self.wgtAbout = Section("What the website can do")
         pnlLists = Panel()
         wgtHolder = QWidget()
         layAcross = QHBoxLayout(wgtHolder)
@@ -262,8 +262,8 @@ class Remote(Page):
             )
             strDone = "Signed out."
         else:
-            tupWords = "Take the product key off?", "It can then be used on another computer.", "Take it off"
-            strDone = "The product key was taken off."
+            tupWords = "Remove the product key?", "It can then be used on another computer.", "Remove"
+            strDone = "The product key was removed."
         if not Ask.sure(self.frmWindow, *tupWords, blnDanger=True):
             return
 

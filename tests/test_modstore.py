@@ -16,7 +16,7 @@ from conftest import Bench, until
 from shelf import Shelf, loaders, zipped
 from xkpal.core import addons, mods
 from xkpal.core import download as fetching
-from xkpal.core import engine as engine_module
+from xkpal.core.engine import modjobs
 from xkpal.core.layout import ServerLayout
 from xkpal.core.modstore import archive, keeper, nexus, placing
 from xkpal.core.modstore.goods import Found, Have, ModFile, Wish, plain_text
@@ -317,7 +317,7 @@ def test_a_mod_from_a_website_is_added_updated_and_put_back(
         """Hands over the file without a network."""
         return zipped(pthTarget, {"Speed/Scripts/main.lua": objShelf.strVersion})
 
-    monkeypatch.setattr(engine_module, "download", give)
+    monkeypatch.setattr(modjobs, "download", give)
     bench.enable("mods", "mod_store")
     until(lambda: objEngine.objFeatures.get("mod_store"))
     objPart = objEngine.objFeatures.get("mod_store")

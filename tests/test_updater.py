@@ -32,7 +32,7 @@ def answer(bytData: bytes, strVersion: str = "9.1.0", **dicChanges) -> dict:
         "size": len(bytData),
         "sha256": hashlib.sha256(bytData).hexdigest(),
         "sign": "abc",
-        "notes": "What is new",
+        "notes": "What's new",
         **dicChanges,
     }
 
@@ -98,7 +98,7 @@ def test_website_is_asked_first(web):
     web[services.UPDATE_CHECK] = json.dumps(answer(bytData)).encode()
     objRelease = updater.latest_release(updater.ask_website())
     assert objRelease.strVersion == "9.1.0"
-    assert objRelease.strNotes == "What is new"
+    assert objRelease.strNotes == "What's new"
     assert objRelease.strUrl == "https://xkillerclan.com/api/apps/file/xKiller-Palworld-Manager-9.1.0.zip"
     assert web["asked"] == [services.UPDATE_CHECK]
 

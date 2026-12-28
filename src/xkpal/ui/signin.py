@@ -8,13 +8,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QRectF, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QGuiApplication, QPainter, QPaintEvent, QPen
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QGuiApplication, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QLineEdit, QVBoxLayout, QWidget
 
 from .. import services
 from ..core.language import shown
 from . import theme
+from .links import go
 from .widgets import Card, button, label, row
 
 if TYPE_CHECKING:
@@ -167,8 +168,8 @@ class SignInPanel(Card):
         self.lblHint = label(HINT, "soft")
         for wgtPart in (self.wgtCode, self.lblWhere, self.lblHint):
             self.add(wgtPart)
-        self.btnOpen = button("Open the page", self._open)
-        self.btnCopy = button("Copy the code", self._copy)
+        self.btnOpen = button("Open page", self._open)
+        self.btnCopy = button("Copy code", self._copy)
         self.btnStop = button("Cancel", self._stop)
         self.wgtSteps = QWidget()
         laySteps = row(self.btnOpen, self.btnCopy, self.btnStop, 1)
@@ -213,7 +214,7 @@ class SignInPanel(Card):
         self.btnOther.setEnabled(False)
         strPlace = f"Go to {services.PAIR_WORDS} on any device and type this code."
         self.lblWhere.setText(shown(f"Or go to {services.PAIR_WORDS} and type this code." if blnHere else strPlace))
-        self.btnOpen.setText(shown("Open the page again" if blnHere else "Open the page here"))
+        self.btnOpen.setText(shown("Open again" if blnHere else "Open here"))
 
         def ready(varCode: Any) -> None:
             """The website is waiting, so its page can be opened."""
@@ -236,7 +237,7 @@ class SignInPanel(Card):
         if self._objCode is None:
             return
         intPort = self._objBell.intPort if self._objBell is not None else 0
-        if not QDesktopServices.openUrl(QUrl(self._objCode.page(intPort))):
+        if not go(self._objCode.page(intPort)):
             self.frmWindow.say("No browser could be opened here. Type the code on another device.", "warn")
 
     def _copy(self) -> None:

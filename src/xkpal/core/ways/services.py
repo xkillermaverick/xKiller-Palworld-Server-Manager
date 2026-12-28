@@ -11,7 +11,7 @@ from typing import Any
 
 import psutil
 
-from ..layout import LINUX, WINDOWS
+from ..layout import LINUX, WINDOWS, of_windows
 from ..process import Usage
 from .base import WayError, ask, last_line
 from .container import Tool, find_tool, game_inside, started, tidy_name
@@ -215,7 +215,7 @@ class WindowsService(Keeper):
 
     def _order(self, strOrder: str) -> None:
         """Starts or stops it. Windows shows its own question when this user may not."""
-        intCode, strOutput = ask(["sc.exe", strOrder, self.strId])
+        intCode, strOutput = ask([of_windows("sc.exe"), strOrder, self.strId])
         intDenied, intAlready, intNotRunning = 5, 1056, 1062
         if intCode in (0, intAlready, intNotRunning):
             return
@@ -224,7 +224,7 @@ class WindowsService(Keeper):
         import ctypes
 
         strWords = subprocess.list2cmdline([strOrder, self.strId])
-        if ctypes.windll.shell32.ShellExecuteW(None, "runas", "sc.exe", strWords, None, 0) <= 32:  # type: ignore[attr-defined]
+        if ctypes.windll.shell32.ShellExecuteW(None, "runas", of_windows("sc.exe"), strWords, None, 0) <= 32:  # type: ignore[attr-defined]
             raise WayError("Windows did not get permission for that.")
 
     def start(self) -> None:

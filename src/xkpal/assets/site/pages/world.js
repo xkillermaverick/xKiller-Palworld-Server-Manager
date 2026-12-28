@@ -8,7 +8,7 @@ import { shown, unit } from "/site/speech.js";
 const same = (varOne, varOther) => JSON.stringify(varOne) === JSON.stringify(varOther);
 
 export async function show(elmPage, objSite) {
-  const elmFind = make("input", { type: "search", class: "field", placeholder: "Find a setting", "aria-label": "Find a setting" });
+  const elmFind = make("input", { type: "search", class: "field", placeholder: "Search settings", "aria-label": "Search settings" });
   const elmSets = make("div", { class: "controls" });
   const elmGroups = make("div", { class: "page" });
   const elmWords = make("span", {});
@@ -23,7 +23,7 @@ export async function show(elmPage, objSite) {
     elmLine.classList.toggle("changed", dicOne.key in dicChanged);
     const intMany = Object.keys(dicChanged).length;
     elmSaving.hidden = !intMany;
-    elmWords.textContent = shown(`${count(intMany, "change")} not saved yet`);
+    elmWords.textContent = shown(`${intMany} unsaved`);
   }
 
   /** The control that fits a setting. Gives it, and a function that shows another value. */
@@ -71,7 +71,7 @@ export async function show(elmPage, objSite) {
       changed(dicOne, elmLine, varValue);
       elmBack.hidden = same(varValue, dicOne.usual);
     });
-    const elmBack = picture("undo-2", "Back to the usual value", () => {
+    const elmBack = picture("undo-2", "Reset to default", () => {
       fncShow(dicOne.usual);
       changed(dicOne, elmLine, dicOne.usual);
       elmBack.hidden = true;
@@ -99,7 +99,7 @@ export async function show(elmPage, objSite) {
     }
     elmNothing.hidden = blnAny;
   }
-  const elmNothing = card("", "", empty("search", "No setting fits"));
+  const elmNothing = card("", "", empty("search", "No matches"));
   elmNothing.hidden = true;
 
   const read = async () => {
@@ -123,12 +123,12 @@ export async function show(elmPage, objSite) {
 
   const lstSets = await get("/api/presets");
   if (lstSets.length) {
-    const elmList = choice([["", "Use a set"], ...lstSets.map((dicOne) => [dicOne.name, dicOne.name])], "", "Use a set of settings");
+    const elmList = choice([["", "Use a preset"], ...lstSets.map((dicOne) => [dicOne.name, dicOne.name])], "", "Use a preset");
     elmList.addEventListener("change", () =>
       busy(elmList, async () => {
         const dicSet = lstSets.find((dicOne) => dicOne.name === elmList.value);
         elmList.value = "";
-        if (dicSet && (await sure(`Use ${dicSet.name}?`, `${dicSet.help} It replaces the settings that belong to it.`, "Use it"))) {
+        if (dicSet && (await sure(`Use ${dicSet.name}?`, `${dicSet.help} It replaces the settings that belong to it.`, "Use"))) {
           say((await post("/api/act", { action: "preset", with: { name: dicSet.name } })).said);
           await read();
         }
