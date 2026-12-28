@@ -1,0 +1,36 @@
+name: Real versions
+
+# Downloads a server, so it runs only when this test changes or when started by hand.
+on:
+  push:
+    branches: [main]
+    paths: [tools/real_trial.py, .github/workflows/real-trial.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Install
+        run: |
+          python -m pip install --editable .
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -q; sudo apt-get install -yq lib32gcc-s1; fi
+        shell: bash
+      - name: Try an update on a copy
+        run: python tools/real_trial.py realtrial
+        shell: bash

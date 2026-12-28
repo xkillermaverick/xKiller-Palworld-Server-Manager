@@ -353,7 +353,9 @@ def test_the_switch_is_off_at_first(bench: Bench) -> None:
 
 def test_the_limit_is_for_visitors_and_not_for_managers(tmp_path: Path) -> None:
     """A stranger who asks too much has to wait. A manager with a right key takes its questions out of the count."""
-    objShield = Shield(tmp_path / "blocks.json", SiteSettings(strReach="world", intPerMinute=60), lambda _strNet, _strWhy: None)
+    objShield = Shield(
+        tmp_path / "blocks.json", SiteSettings(strReach="world", intPerMinute=60), lambda _strNet, _strWhy: None
+    )
     objStranger, objManager = ipaddress.ip_address("203.0.113.1"), ipaddress.ip_address("203.0.113.2")
     for _intTime in range(200):
         assert not objShield.look(objManager, "/api/state").intStatus
