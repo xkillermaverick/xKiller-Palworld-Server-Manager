@@ -28,6 +28,8 @@ class Mood:
     blnLights: bool = False
     # How much white is in everything on the ground.
     dblMist: float = 0.0
+    # Lies behind a dark window, not on its own.
+    blnBehind: bool = False
 
 
 MOODS = {
@@ -52,13 +54,17 @@ MOODS = {
 
 def _deep(objMood: Mood) -> Mood:
     """The same sky for behind a dark window: its bright colors deeper, so white words need hardly any veil over it."""
+    # Stars would look like dust behind the words on a card.
+    objMood = replace(objMood, dblStars=objMood.dblStars * 0.5, blnBehind=True)
+    if objMood.dblSun <= 0:
+        return objMood
     tupLess = (0.42, 0.5, 0.56)
     return replace(
         objMood,
         tupSky=tuple(mixed(strOne, "#050A1C", dblLess) for strOne, dblLess in zip(objMood.tupSky, tupLess, strict=True)),
         strFar=mixed(objMood.strFar, "#050A1C", 0.42),
         strNear=mixed(objMood.strNear, "#050A1C", 0.36),
-        strGlow=mixed(objMood.strGlow, "#7A5A3A", 0.45) if objMood.strGlow and objMood.dblSun else objMood.strGlow,
+        strGlow=mixed(objMood.strGlow, "#7A5A3A", 0.45) if objMood.strGlow else "",
         strClouds=mixed(objMood.strClouds, "#3C5C8C", 0.7) if objMood.strClouds else "",
     )
 
@@ -78,7 +84,7 @@ def _bright(objMood: Mood) -> Mood:
 
 # Behind a light window, and behind a dark one. The names are the same.
 BRIGHT = {strName: _bright(objMood) for strName, objMood in MOODS.items()}
-DEEP = {strName: _deep(objMood) if objMood.dblSun > 0 else objMood for strName, objMood in MOODS.items()}
+DEEP = {strName: _deep(objMood) for strName, objMood in MOODS.items()}
 
 
 def mood(enmState: State, blnAsleep: bool = False, dblHour: float | None = None) -> str:

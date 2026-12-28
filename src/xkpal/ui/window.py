@@ -225,7 +225,10 @@ class Window(TabKey, QMainWindow):
             self._join(frmPage, strHub, strPageId)
             self.wgtStack.addWidget(frmPage)
         self.wgtStack.setCurrentWidget(frmPage)
-        self.wgtTop.hold(frmPage)
+        if self._strOnly or strActual == "setup":
+            self.wgtTop.drop(frmPage)  # There is no title at the top now, so the page keeps its own.
+        else:
+            self.wgtTop.hold(frmPage)
         if self.isVisible():
             frmPage.shown()
             frmPage.refresh()

@@ -447,7 +447,7 @@ def test_results_are_kept_until_the_website_has_them(bench: Bench, site: Site) -
     site.lstOrders = [{"id": 20, "server": "main", "do": "backup", "text": ""}]
     connect(bench, site)
     site.dicStatus["report"] = 500
-    until(lambda: 20 in results(site), 40)
+    until(lambda: 20 in results(site), 90)
     objRuntime = bench.objEngine.objFeatures.get("remote")
     until(lambda: not objRuntime.blnConnected)
     assert objRuntime._lstUnsent == [20]

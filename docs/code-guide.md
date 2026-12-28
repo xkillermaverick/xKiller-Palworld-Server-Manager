@@ -44,7 +44,7 @@ The engine works in the background and publishes what happens (`Event` in `core/
 
 ## Adding something
 
-- A world setting: one entry in `catalog.py`. It then shows up on the World settings page and in the search by itself.
+- A world setting: one entry in `catalog.py`. It then shows up on the page World and in the search by itself.
 - A feature: one file in `core/parts`, one line in `core/features.py`, its choices in `core/settings`, and a card on the Automation page.
 - A website with mods: one file in `core/modstore` with a class made from `Source` in `goods.py`, its switch in `core/settings/updates.py` and in `ui/findmods.py`, and its name in `shown.py`.
 - Something the control panel can answer: a function in `core/site/answers` and one line in its `ROUTES`, with the right it needs. A page there is one file in `assets/site/pages`.

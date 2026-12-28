@@ -2,13 +2,17 @@ Version 3.3.0
 
 New
 - A new look: one landscape behind the whole window, calm cards of glass, and a color for each page at the side. The control panel has it too, with the same landscape, corners and colors.
-- Nine landscapes that change with the time of the day, or your own picture or video. The player for videos is fetched the first time you choose one.
-- Appearance has pages for the look, colors, shapes, background and order of the pages. Undo, reset, save a look as a file, or open one from somebody else. The app checks such a file first and shows what is in it.
+- Eight landscapes that change with the time of the day, or your own picture or video. The player for videos is fetched the first time you choose one.
+- Appearance has pages for colors, shapes, background and the order of the pages. Undo, reset, save a look as a file, or open one from somebody else. The app checks such a file first and shows what is in it.
+- Four more sets of colors: Blossom, Ember, Frost and Lagoon.
 - The dashboard is yours: move, hide and add cards.
 - Players shows when most people play, by day and hour, and a quiet hour for restarts.
 
 Better
+- All 17 languages are complete again.
+- Fewer pages at the side: the settings of a world, Tune-up and World tools are now together under World, and everything about the app and the server setup is under Settings.
 - The frame around a button shows only when you use the keyboard.
+- Words on the pictures of your website are easier to read.
 
 Version 3.2.0
 

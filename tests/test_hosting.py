@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import http.client
+import json
 import os
+import socket
+import ssl
 import stat
 import sys
 import tarfile
@@ -13,7 +16,7 @@ import time
 import zipfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import pytest
 
@@ -272,6 +275,23 @@ class _Hello(BaseHTTPRequestHandler):
         self.wfile.write(b"hello from here")
 
 
+def _visit(strName: str) -> str:
+    """What a visitor of a new address gets. Asks Cloudflare where it is, as GitHub's machines learn new names late."""
+    objAsk = Request(
+        f"https://cloudflare-dns.com/dns-query?name={strName}&type=A", headers={"Accept": "application/dns-json"}
+    )
+    with urlopen(objAsk, timeout=20) as objAnswer:
+        lstPlaces = [dicOne["data"] for dicOne in json.load(objAnswer).get("Answer", []) if dicOne["type"] == 1]
+    if not lstPlaces:
+        raise OSError("nobody knows the name yet")
+    with (
+        socket.create_connection((lstPlaces[0], 443), 20) as objWire,
+        ssl.create_default_context().wrap_socket(objWire, server_hostname=strName) as objLine,
+    ):
+        objLine.sendall(f"GET / HTTP/1.1\r\nHost: {strName}\r\nConnection: close\r\n\r\n".encode())
+        return b"".join(iter(lambda: objLine.recv(4096), b"")).decode()
+
+
 @pytest.mark.skipif(not os.environ.get("GITHUB_ACTIONS"), reason="needs the real internet")
 def test_the_real_programs(tmp_path: Path) -> None:
     """Gets both from their makers, and opens a real address that leads to a website on this computer."""
@@ -288,11 +308,10 @@ def test_the_real_programs(tmp_path: Path) -> None:
             objDoor.tick()
             if objDoor.address:
                 try:
-                    with urlopen(objDoor.address, timeout=20) as objAnswer:
-                        strSaid = objAnswer.read().decode()
+                    strSaid = _visit(objDoor.strName)
                 except OSError as excError:
                     strSaid = str(excError)
-        assert strSaid == "hello from here", (objDoor.strProblem, list(objDoor._objHelper.objLast))
+        assert "hello from here" in strSaid, (strSaid, objDoor.strProblem, list(objDoor._objHelper.objLast))
     finally:
         objDoor.stop()
         objSite.shutdown()

@@ -76,7 +76,7 @@ class Backups(Page):
         # The two kinds are apart, because Palworld's own are many and gone after a while.
         self.wgtKinds = Tabs(["This app", "Palworld"])
         self.wgtKinds.sigChosen.connect(lambda _intTab: self._list())
-        self.lblTotal = label("", "soft")
+        self.lblTotal = label("", "soft", blnWrap=False)
         wgtKept = Section()
         wgtKept.layOuter.addLayout(row(self.wgtKinds, 1, self.lblTotal))
         wgtKept.layOuter.addSpacing(6)

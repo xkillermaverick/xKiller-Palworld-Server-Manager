@@ -39,7 +39,9 @@ function read(strName) {
 }
 
 /** The same sky for behind a dark window: its bright colors deeper, so white words need hardly any veil over it. */
-function deep(dicMood) {
+function deep(dicOne) {
+  // Stars would look like dust behind the words on a card.
+  const dicMood = { ...dicOne, stars: dicOne.stars * 0.5, behind: true };
   if (dicMood.sun <= 0) return dicMood;
   const lstDark = parts("#050A1C");
   return {

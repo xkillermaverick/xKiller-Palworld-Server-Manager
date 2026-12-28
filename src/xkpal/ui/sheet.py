@@ -61,7 +61,7 @@ QPushButton::menu-indicator { width: 0; image: none; }
 
 QLineEdit, QPlainTextEdit, QTextBrowser, QSpinBox, QDoubleSpinBox, QComboBox, QTimeEdit, QDateEdit {
   background: %(see_box)s; border: 1px solid %(line)s; border-radius: %(box)spx; padding: 5px 9px; color: %(field_text)s;
-  selection-background-color: %(accent)s; selection-color: %(on_accent)s;
+  placeholder-text-color: %(soft)s; selection-background-color: %(accent)s; selection-color: %(on_accent)s;
 }
 /* Not for the tall boxes: a height here wins over the one a page asks for. */
 QLineEdit, QComboBox { min-height: %(pill)spx; }
@@ -71,7 +71,7 @@ QDateEdit:focus {
   border: 2px solid %(ink)s; padding: 4px 8px;
 }
 QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled { color: %(faint)s; border-color: %(hair)s; }
-QLineEdit#find { border-color: transparent; }
+QLineEdit#find { border-color: transparent; background: %(see_button)s; color: %(text)s; }
 QLineEdit#find:focus { border-color: %(ink)s; }
 QSpinBox::up-button, QDoubleSpinBox::up-button, QTimeEdit::up-button,
 QSpinBox::down-button, QDoubleSpinBox::down-button, QTimeEdit::down-button {

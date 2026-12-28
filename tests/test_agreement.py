@@ -95,7 +95,7 @@ def test_the_installer_shows_the_same_words() -> None:
 def test_the_window_opens_after_agree(bench: Bench, fresh: Any) -> None:
     """Only the agreement can be seen first, and everything else after it."""
     assert fresh.wgtSide.isHidden() and fresh.wgtTop.isHidden()
-    assert "without a warranty" in words(fresh.page)
+    assert "without a warranty" in words(fresh.page) and "User agreement" in words(fresh.page)
     fresh.open("settings")
     assert "without a warranty" in words(fresh.page)
     fresh.page.btnAgree.click()

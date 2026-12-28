@@ -195,7 +195,7 @@ function space({ sheets: objSheets, mood: dicMood }) {
       objDraw.fillStyle = shapes.fade(objDraw, dblX * dblWide, dblY * dblHigh, dblReach * max(dblHigh, dblWide * 0.4), parts(strColor), [[0, 0.43 * dblStrong], [1, 0]]);
       objDraw.fillRect(0, 0, dblWide, dblHigh);
     }
-    shapes.stars(objDraw, dblWide, dblHigh, 236, 0.75);
+    shapes.stars(objDraw, dblWide, dblHigh, 236, dicMood.behind ? 0.4 : 0.75);
   });
   objSheets.flying("twinkle", [0, 0, dblWide, dblHigh]);
   const dblSize = min(dblHigh * 0.3, 120, dblWide * 0.24);

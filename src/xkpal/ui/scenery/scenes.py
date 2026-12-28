@@ -435,6 +435,7 @@ def _space(objScene: Scene) -> None:
     """A planet between stars that lie at three depths."""
     recAll, blnLit = objScene.area, objScene.objLook.blnLights
     dblStrong = 1.0 if blnLit else 0.55
+    dblStars = 0.5 if objScene.objLook.blnBehind else 1.0
 
     def deep(pntCanvas: QPainter) -> None:
         """The dark, with clouds of gas in it."""
@@ -450,7 +451,7 @@ def _space(objScene: Scene) -> None:
             posAt = QPointF(dblX * recAll.width(), dblY * recAll.height())
             dblFar = dblReach * max(recAll.height(), recAll.width() * 0.4)
             pntCanvas.fillRect(recAll, _fade(posAt, dblFar, QColor(strShade), (0, round(110 * dblStrong)), (1, 0)))
-        _stars(pntCanvas, recAll, 150, 0.6)
+        _stars(pntCanvas, recAll, 150, 0.6 * dblStars)
 
     objScene.add(sheet(recAll, objScene.dblRatio, deep))
     dblSize = min(recAll.height() * 0.3, 120)
@@ -489,7 +490,7 @@ def _space(objScene: Scene) -> None:
                 recStars,
                 objScene.dblRatio,
                 lambda pntCanvas, intCount=intCount, recStars=recStars, dblSeed=0.37 * (intLayer + 1): _stars(
-                    pntCanvas, recStars, intCount, 0.95, dblSeed
+                    pntCanvas, recStars, intCount, 0.95 * dblStars, dblSeed
                 ),
                 dblNear=dblNear,
                 dblSway=5.0 + 4 * intLayer,

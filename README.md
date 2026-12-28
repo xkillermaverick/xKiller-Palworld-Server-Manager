@@ -2,7 +2,7 @@
 
 A free app that installs, runs, backs up and looks after a Palworld dedicated server. It is free for everyone who plays for fun, with any number of friends, and needs no account.
 
-![The dashboard, showing players, server speed, memory and the plan for the day](docs/dashboard.png)
+![The dashboard, showing players, server speed, memory and the plan for the day](docs/dashboard.webp)
 
 ## Get it
 
@@ -45,7 +45,7 @@ You need [Python](https://www.python.org/downloads/) 3.13 or newer. The newest v
 
 Everything the launcher downloads goes in a folder called `.venv` next to it. Settings and backups are kept in your own user folder.
 
-On Debian and Ubuntu, run `sudo apt install python3-venv libxcb-cursor0 libegl1` first. Valve's SteamCMD is a 32-bit program. When Linux cannot start it, the app offers to add what is missing. Red Hat 10 and its relatives have no 32-bit programs any more, so choose "In a container" under Server setup there.
+On Debian and Ubuntu, run `sudo apt install python3-venv libxcb-cursor0 libegl1` first. Valve's SteamCMD is a 32-bit program. When Linux cannot start it, the app offers to add what is missing. Red Hat 10 and its relatives have no 32-bit programs any more, so choose "In a container" under Settings, Server there.
 
 ## What works where
 
@@ -72,7 +72,7 @@ For a server on another computer you can see players and the map, send messages,
 - **World tools:** bring a co-op world to the server, take the server's world into a co-op game, move worlds between Steam and the Xbox app, and give a character to another account. Repair a damaged world, clean out what does not belong in a save, or go back to an older copy. A check at every start is there too, if you turn it on. Every job works on a copy.
 - **World settings:** all 123 settings of Palworld 1.1 with search, plain names and presets.
 - **Players:** kick, ban, bans that end by themselves, an invited players list, history and a live map.
-- **Backups:** on a timer and before restarts. Each one is checked, and can go to a second disk.
+- **Backups:** on a timer and before restarts, beside the ones Palworld makes itself or instead of them. Each one is checked, and can go to a second disk.
 - **Tune-up:** looks at your processor, memory and disk and recommends settings for the number of players you want, each with its reason. It also finds mistakes in the settings files.
 - **Palworld versions:** keeps the version before each update, so you can go back to it with the world of that time, or stay on the one you have.
 - **Test an update first:** the new Palworld starts on a hidden copy with your world and mods. You see if it runs, how fast, and which mod breaks it. When it fails, your server stays as it is.
@@ -82,23 +82,27 @@ For a server on another computer you can see players and the map, send messages,
 - **Rules for players:** names, words, spam and impossible levels, each with the answer you choose.
 - **Virus scanners:** Microsoft Defender, ClamAV or both look at mods and downloads.
 - **Sleep when empty:** closes an empty server and wakes it when someone tries to join.
+- **Timetable:** restart, start, stop, update, save, back up, send a message, use a preset or run a command, on chosen days or every few hours. An event such as double XP ends by itself.
 - **Messages:** a welcome, repeating messages, and theme days that switch presets.
+- **An address that stays:** a name such as play.example.com keeps leading to your server when your internet address changes, with 22 dynamic DNS services.
 - **Your website:** a website for your players that you build by dragging, with a control panel for you and the people you invite.
 - **Alerts:** Discord, Slack, Telegram, email, phone through ntfy or Pushover, or any web address.
 - **Discord bot:** check and control the server from your own Discord.
 - **Mods:** search Nexus Mods and Thunderstore, see what works on a server and what each mod needs, and add, update, turn off or undo mods. Each one goes in its right folder.
 - **More than one server:** each has its own window, and the page Servers shows them all, also those on other computers. Start, stop, restart, update or back up several in one step, one after the other, and share their bans.
 - **Renting out servers:** each customer sees only their own servers on the control panel, and paid orders from Stripe, WHMCS or your own shop set themselves up. Needs a [commercial license](COMMERCIAL-USE.md).
-- **Themes:** the app's own look in light and dark, five more (Midnight, Forest, Dusk, Paper and High contrast), or one small file with [your own colors](docs/themes.md) for the app and the control panel. Words stay readable whatever the colors are.
+- **Your look:** light or dark, ten sets of colors, and eight landscapes that follow the time of day and what the server is doing, or your own picture or video. Change every color, corner and background, move or hide pages and cards, and [save it all as one file](docs/themes.md). The control panel can wear the same look. Words stay readable whatever the colors are.
 - **Languages:** the app and the control panel speak all 17 languages of Palworld. A machine made the translations, and [you can put a word right](docs/languages.md) without waiting for an update.
 
 Every part can be turned off. A part that is off uses no memory.
 
-![World settings, with groups, search and plain names](docs/world-settings.png)
+![The settings of a world, with groups, search and plain names](docs/world-settings.webp)
 
-![The dashboard in Japanese, with the light look](docs/japanese.png)
+![Appearance, with the ready colors, in the light look](docs/appearance.webp)
 
-![The page Players with the theme Forest](docs/theme-forest.png)
+![The page Players with the landscape Northern lights](docs/northern-lights.webp)
+
+![The dashboard in Japanese, with the light look and the landscape Frozen peaks](docs/japanese.webp)
 
 ## Remote control
 
@@ -106,21 +110,21 @@ Every part can be turned off. A part that is off uses no memory.
 
 The app has a website for your players: who is online, the live map, rules, news, and how to join. Build it by dragging elements onto the page, or start from one of seven ready-made designs. [How it works](docs/website.md).
 
-![A website made with the design Clan](docs/website.png)
+![A website made with the design Clan](docs/website.webp)
 
-![The page maker, with the list of elements beside the page](docs/page-maker.png)
+![The page maker, with the list of elements beside the page](docs/page-maker.webp)
 
 Behind it is a control panel for you. The people you invite sign in with a browser, also on a phone, and see only what you allow each of them. Pages that others made can be added as [plug-ins](docs/plug-ins.md).
 
 It runs on your own computer, and only opens there at first. Let others in under **Remote control**, **Your website**. To reach it from outside, use Cloudflare Tunnel, Caddy or nginx, or open the port in your router.
 
-![The first page of the control panel, with the server, its numbers, who plays and what comes next](docs/control-panel.png)
+![The first page of the control panel, with the server, its numbers, who plays and what comes next](docs/control-panel.webp)
 
 ### Customers
 
 For those who rent out servers. Give each customer their servers, a player limit and a last day. They sign in to the same control panel, see only what is theirs, and can invite their own people. [Connect a shop](docs/shop.md), and paid orders do all of this by themselves.
 
-![The page Customers, with who rents which server and until when](docs/customers.png)
+![The page Customers, with who rents which server and until when](docs/customers.webp)
 
 This has been tried with stand-ins, not yet with a real shop.
 
@@ -149,7 +153,7 @@ A sign-in for good is only asked about when the app checks for updates. One with
 
 ## Problems
 
-Under App settings, choose Save a problem report. It leaves out passwords, addresses and player IDs. Then [open an issue](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/issues).
+Under Settings, App, choose Save report. It leaves out passwords, addresses and player IDs. Then [open an issue](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/issues).
 
 [What changed](src/xkpal/assets/changelog.txt) and [what is still to do](docs/todo.md) are listed separately. To change the code by hand, start with the [code guide](docs/code-guide.md).
 

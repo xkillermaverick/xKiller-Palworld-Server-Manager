@@ -167,7 +167,8 @@ main:focus { outline: none; }
 .banner[data-on="color"] { background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 34%, var(--panel)), var(--panel) 75%); }
 .banner:is([data-on="landscape"], [data-on="picture"], [data-on="video"]) { color: #fff; background: #1b2130; align-items: end; }
 .banner:is([data-on="picture"], [data-on="video"])::after, .banner[data-on="landscape"]::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgb(0 0 0 / 0.68), rgb(0 0 0 / 0.3) 55%, rgb(0 0 0 / 0.12)); }
-.banner[data-on="landscape"]::after { background: linear-gradient(to top, rgb(0 0 0 / 0.5), transparent 70%); }
+/* Dark enough where the words are, because snow and clouds are nearly white. */
+.banner[data-on="landscape"]::after { background: linear-gradient(to top, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.45) 48%, transparent 88%); }
 .web .banner:is([data-on="landscape"], [data-on="picture"], [data-on="video"]) a.go:not(.main) { color: #fff; background: rgb(255 255 255 / 0.2); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .block[data-full] { margin-inline: calc((100cqw - 100%) / -2); border-radius: 0; }
 .block[data-full]:first-child { margin-top: calc(var(--gap) * -1.5); }
