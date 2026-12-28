@@ -157,6 +157,29 @@ def pal(dicFields: Fields) -> Details:
     }
 
 
+def odd(dicShown: Details) -> str:
+    """Why a Pal cannot exist in an ordinary game, or nothing. What the list does not know is never held against it."""
+    objKind = objGame.kind(dicShown["kind"])
+    if objKind.intNumber < 0 and not objKind.blnPerson:
+        return ""
+    lstWhy = []
+    if dicShown["level"] > game.MOST_LEVEL:
+        lstWhy.append(f"Level {dicShown['level']} is above {game.MOST_LEVEL}.")
+    if max(dicShown["talents"].values()) > game.MOST_TALENT:
+        lstWhy.append(f"A talent is above {game.MOST_TALENT}.")
+    if max(dicShown["souls"].values()) > game.MOST_SOUL:
+        lstWhy.append(f"A soul upgrade is above {game.MOST_SOUL}.")
+    if dicShown["stars"] > game.MOST_STARS:
+        lstWhy.append(f"More than {game.MOST_STARS} stars.")
+    if len(dicShown["passives"]) > game.MOST_PASSIVES:
+        lstWhy.append(f"More than {game.MOST_PASSIVES} passive skills.")
+    if len(dicShown["moves"]) > game.MOST_MOVES:
+        lstWhy.append(f"More than {game.MOST_MOVES} attacks at once.")
+    if dicShown["alpha"] and not objKind.blnAlpha:
+        lstWhy.append(f"There is no Alpha of {objKind.strName}.")
+    return " ".join(lstWhy)
+
+
 # Changing: one small function for each word
 
 

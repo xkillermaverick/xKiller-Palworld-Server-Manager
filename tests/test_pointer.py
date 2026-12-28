@@ -15,6 +15,7 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
+from conftest import spin
 from xkpal.ui.pointer import MOUSE, TOUCH, Habit, Watcher
 
 
@@ -86,7 +87,7 @@ def test_the_window_is_told_after_the_finger_lifts(app, monkeypatch):
     QTest.qWait(120)
     assert lstTold == [], "a button must not change size under a finger"
     QTest.touchEvent(wgtContent.windowHandle(), objScreen).release(0, QPoint(100, 100)).commit()
-    QTest.qWait(120)
+    spin(lambda: lstTold)
     assert lstTold == [True]
     monkeypatch.setattr(objWatcher.objHabit, "QUIET", 0.0)
     for intStep in range(20):
@@ -94,6 +95,7 @@ def test_the_window_is_told_after_the_finger_lifts(app, monkeypatch):
         objNothing = Qt.MouseButton.NoButton
         evtMoved = QMouseEvent(QEvent.Type.MouseMove, posAt, posAt, objNothing, objNothing, Qt.KeyboardModifier.NoModifier)
         QApplication.sendEvent(wgtContent.windowHandle(), evtMoved)
-    QTest.qWait(120)
+    # A busy computer can take longer than any fixed time.
+    spin(lambda: len(lstTold) > 1)
     assert lstTold == [True, False]
     wgtContent.close()

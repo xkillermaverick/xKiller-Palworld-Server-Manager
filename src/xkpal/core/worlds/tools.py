@@ -22,7 +22,8 @@ from xkpal.core.events import Kind, Level
 from xkpal.core.files import fingerprint, folder_size, replace_with_retry
 from xkpal.core.heldback import ScanChanged
 from xkpal.core.rest import RestError
-from xkpal.core.worlds import check, moves, options, sources, xbox
+from xkpal.core.worlds import check, editing, moves, options, sources, xbox
+from xkpal.core.worlds.edit import Change
 from xkpal.core.worlds.moves import Report
 from xkpal.core.worlds.options import Options
 from xkpal.core.worlds.people import HOST_ID, LEVEL, LOCAL, OPTIONS, WorldInfo, look
@@ -221,11 +222,15 @@ class WorldTools:
     @contextlib.contextmanager
     def _copy_of(self, objFound: Found) -> Iterator[Path]:
         """A copy to look at, which is gone afterwards."""
-        self._save_first(objFound)
         with tempfile.TemporaryDirectory(prefix="xkpal-", ignore_cleanup_errors=True) as strFolder:
-            _room_for(Path(strFolder), objFound.intSize)
-            sources.fetch(objFound, Path(strFolder))
+            self.copy_to(objFound, Path(strFolder))
             yield Path(strFolder)
+
+    def copy_to(self, objFound: Found, pthFolder: Path) -> None:
+        """Puts a fresh copy of a world into an empty folder."""
+        self._save_first(objFound)
+        _room_for(pthFolder, objFound.intSize)
+        sources.fetch(objFound, pthFolder)
 
     def _runs(self, objFound: Found) -> bool:
         """Says if the server has this world open right now."""
@@ -452,6 +457,7 @@ class WorldTools:
         strJob: str,
         fncWork: Callable[[Task, Path], tuple[str, list[str]]],
         fncBefore: Callable[[Task], None] = lambda _objTask: None,
+        fncAfter: Callable[[], None] = lambda: None,
     ) -> Task:
         """Changes a world where it is: stop, back up, work on a copy, swap it in, start again."""
         if objFound.enmPlace in (Place.XBOX, Place.ZIP):
@@ -467,6 +473,7 @@ class WorldTools:
             with objEngine.pause(objTask, "Work on the world") if blnActive else contextlib.nullcontext():
                 strTitle, lstText = self._work_on(objTask, objFound, fncWork)
             self._done(strTitle, lstText, objFound.pthFrom)
+            fncAfter()
 
         return self._begin(strJob, work)
 
@@ -521,6 +528,22 @@ class WorldTools:
         """Backs up the world in use, if there is one."""
         if saves.list_worlds(objLayout):
             backup.create(objLayout, self._objEngine.backup_folder, strReason, objTask)
+
+    def edit(self, objFound: Found, lstChanges: list[Change], fncSaved: Callable[[], None]) -> Task:
+        """Makes the changes of the save editor on the world as it is when the server has stopped."""
+
+        def work(objTask: Task, pthStaging: Path) -> tuple[str, list[str]]:
+            """The job itself. The copy is read, changed, written and read again."""
+            objTask.update("Changing the world", 20)
+            objEdit, lstLeft = editing.redo(pthStaging, lstChanges)
+            intDone = len(objEdit.lstChanges)
+            if not intDone:
+                raise SaveError("None of the changes is possible any more, so the world was left as it was.")
+            objTask.update("Checking the world", 60)
+            objEdit.write(pthStaging)
+            return "The world is changed", editing.told(intDone, lstLeft)
+
+        return self._in_place(objFound, "Changing the world", work, fncAfter=fncSaved)
 
     # Files
 

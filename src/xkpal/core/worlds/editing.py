@@ -1,0 +1,198 @@
+"""The save editor as the window and the control panel use it: a world is opened, changed as often as wished, and saved.
+
+While somebody chooses changes, the server goes on and nobody notices anything. The editor works on its own copy. Saving
+is a job of the world tools: the server stops, the world is backed up, all changes are made again on the world as it is
+then, the result is proven, and the server starts again.
+"""
+
+from __future__ import annotations
+
+import shutil
+import tempfile
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from xkpal.core import text
+from xkpal.core.worlds import beings, goods, sources
+from xkpal.core.worlds.edit import Being, Change, Folk, WorldEdit
+from xkpal.core.worlds.goods import Store
+from xkpal.core.worlds.savefile import SaveError
+
+if TYPE_CHECKING:
+    from xkpal.core.engine import Engine
+    from xkpal.core.tasks import Task
+    from xkpal.core.worlds.sources import Found
+
+# An editor nobody uses gives its memory back. A large world takes a few hundred megabytes.
+IDLE = 30 * 60
+
+
+@dataclass(frozen=True, slots=True)
+class Place:
+    """Somewhere Pals live: a player's team, a player's Palbox, or a base."""
+
+    strId: str
+    # "team", "palbox" or "base".
+    strKind: str
+    strName: str
+    intPals: int
+    intSize: int
+    # The player it belongs to. A base belongs to a guild.
+    strPlayer: str = ""
+
+
+@dataclass(slots=True)
+class Session:
+    """A world somebody is changing."""
+
+    objFound: Found
+    objEdit: WorldEdit
+    # The copy the editor works on. It is removed when the editor closes.
+    pthCopy: Path
+    dblUsedAt: float = field(default_factory=time.monotonic)
+
+    # What is there
+
+    def players(self) -> list[Folk]:
+        """Everybody with a file of their own, by name."""
+        lstFolks = [objOne for objOne in self.objEdit.objNow.dicFolks.values() if self.name_of(objOne.strId)]
+        return sorted(lstFolks, key=lambda objOne: self.name_of(objOne.strId).lower())
+
+    def name_of(self, strPlayer: str) -> str:
+        """A player's name, or nothing for somebody without a character."""
+        try:
+            return str(self.objEdit.body(strPlayer).dicShown["name"]) or "Player"
+        except SaveError:
+            return ""
+
+    def places(self) -> list[Place]:
+        """Everywhere Pals live."""
+        dicBoxes, lstPlaces = self.objEdit.objNow.dicBoxes, []
+        for objFolk in self.players():
+            for strBox, strKind in ((objFolk.strTeam, "team"), (objFolk.strPalbox, "palbox")):
+                if objBox := dicBoxes.get(strBox):
+                    strName = self.name_of(objFolk.strId)
+                    lstPlaces.append(Place(strBox, strKind, strName, len(objBox.dicPlaces), objBox.intSize, objFolk.strId))
+        for intBase, objBase in enumerate(self.objEdit.lstBases, 1):
+            if objBox := dicBoxes.get(objBase.strBox):
+                strName = f"Base {intBase}"
+                lstPlaces.append(Place(objBox.strId, "base", strName, len(objBox.dicPlaces), objBox.intSize))
+        return lstPlaces
+
+    def bags(self, strPlayer: str) -> list[tuple[str, Store]]:
+        """A player's own bags."""
+        dicStores, objFolk = self.objEdit.objNow.dicStores, self.objEdit.objNow.dicFolks[strPlayer]
+        return [(strName, dicStores[strId]) for strName, strId in objFolk.dicBags.items() if strId in dicStores]
+
+    def wear(self, strThing: str, strItem: str) -> float | None:
+        """How good a weapon or an armor still is, from 0 to 1. Nothing for what does not wear out."""
+        objThing = self.objEdit.objNow.dicThings.get(strThing)
+        dblNew = float(goods.item_of(strItem).get("lasts", 0))
+        return min(1.0, objThing.dblWear / dblNew) if objThing and objThing.strForm != "egg" and dblNew else None
+
+    def odd(self) -> list[tuple[Being, str]]:
+        """Pals that cannot exist without cheating, and why."""
+        lstPals = [objOne for objOne in self.objEdit.objNow.dicBeings.values() if not objOne.blnPerson]
+        return [(objPal, strWhy) for objPal in lstPals if (strWhy := beings.odd(objPal.dicShown))]
+
+    # Changing
+
+    def change(self, dicChange: Change) -> Change:
+        """One change. It says why when it is not possible."""
+        self.dblUsedAt = time.monotonic()
+        return self.objEdit.apply(dicChange)
+
+    def take_back(self) -> None:
+        """Takes the last change back."""
+        self.dblUsedAt = time.monotonic()
+        self.objEdit.take_back()
+
+    @property
+    def intChanges(self) -> int:
+        """How many changes wait to be saved."""
+        return len(self.objEdit.lstChanges)
+
+    def close(self) -> None:
+        """Forgets the world."""
+        shutil.rmtree(self.pthCopy, ignore_errors=True)
+
+
+class Editing:
+    """The one editor of a server. The window and the control panel share it, so they never work against each other."""
+
+    def __init__(self, objEngine: Engine) -> None:
+        """Starts without a world."""
+        self._objEngine = objEngine
+        self._objLock = threading.RLock()
+        self.objSession: Session | None = None
+
+    def open(self, objFound: Found) -> Session:
+        """Reads a world. Takes a second or two for a large one, so not in the window's own thread."""
+        pthCopy = Path(tempfile.mkdtemp(prefix="xkpal-edit-"))
+        try:
+            self._objEngine.objWorlds.copy_to(objFound, pthCopy)
+            objSession = Session(objFound, WorldEdit(pthCopy), pthCopy)
+        except BaseException:
+            shutil.rmtree(pthCopy, ignore_errors=True)
+            raise
+        with self._objLock:
+            self.close()
+            self.objSession = objSession
+        return objSession
+
+    def own_world(self) -> Found:
+        """The world the server loads."""
+        for objFound in self._objEngine.objWorlds.find():
+            if objFound.enmPlace is sources.Place.SERVER and objFound.blnActive:
+                return objFound
+        raise SaveError("There is no world yet. Start the server once first.")
+
+    def close(self) -> None:
+        """Lets go of the world. Changes that were not saved are gone."""
+        with self._objLock:
+            if self.objSession is not None:
+                self.objSession.close()
+                self.objSession = None
+
+    def close_idle(self) -> None:
+        """Lets go of a world without changes that nobody looked at for a while."""
+        objSession = self.objSession
+        if objSession and not objSession.intChanges and time.monotonic() - objSession.dblUsedAt > IDLE:
+            self.close()
+
+    def save(self) -> Task:
+        """Writes all changes into the world."""
+        objSession = self.objSession
+        if objSession is None or not objSession.intChanges:
+            raise SaveError("Nothing was changed.")
+        lstChanges = list(objSession.objEdit.lstChanges)
+
+        def saved() -> None:
+            """The copy is older than the world now, so the editor has to open the world again."""
+            if self.objSession is objSession:
+                self.close()
+
+        return self._objEngine.objWorlds.edit(objSession.objFound, lstChanges, saved)
+
+
+def redo(pthWorld: Path, lstChanges: list[Change]) -> tuple[WorldEdit, list[str]]:
+    """Makes all changes again on the newest world. Says what was not possible any more, such as a Pal that was sold."""
+    objEdit, lstLeft = WorldEdit(pthWorld), []
+    for dicOne in lstChanges:
+        try:
+            objEdit.apply(dicOne)
+        except SaveError as excWhy:
+            lstLeft.append(str(excWhy))
+    return objEdit, lstLeft
+
+
+def told(intDone: int, lstLeft: list[str]) -> list[str]:
+    """What came of it, in sentences."""
+    lstText = [f"{text.count(intDone, 'change')} saved."]
+    if lstLeft:
+        strWhy = " ".join(dict.fromkeys(lstLeft))
+        lstText.append(f"{text.count(len(lstLeft), 'change')} not possible any more: {strWhy}")
+    return lstText
