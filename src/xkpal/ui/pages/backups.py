@@ -12,7 +12,7 @@ from ...core import backup, disks, gamecopies, saves, text
 from ...core.language import shown
 from ..forms import Choice, Form
 from ..links import show_place
-from ..widgets import Ask, Line, Page, Picked, Section, Table, Tabs, button, label, row
+from ..widgets import Ask, Group, Line, Page, Panel, Picked, Table, Tabs, button, label
 
 if TYPE_CHECKING:
     from ...core.backup import Backup
@@ -77,9 +77,8 @@ class Backups(Page):
         self.wgtKinds = Tabs(["This app", "Palworld"])
         self.wgtKinds.sigChosen.connect(lambda _intTab: self._list())
         self.lblTotal = label("", "soft", blnWrap=False)
-        wgtKept = Section()
-        wgtKept.layOuter.addLayout(row(self.wgtKinds, 1, self.lblTotal))
-        wgtKept.layOuter.addSpacing(6)
+        self.add(self.wgtKinds)
+        pnlKept = Panel()
         self.tblList = Table(
             [
                 ("Made", lambda objBackup: text.when(objBackup.dblMadeAt), lambda objBackup: objBackup.dblMadeAt),
@@ -91,13 +90,12 @@ class Backups(Page):
             intHeight=360,
             strName="Backups",
         )
-        wgtKept.add(self.tblList)
+        pnlKept.add(self.tblList)
         self.btnBack = button("Restore", self._restore, "primary")
         self.btnKeep = button("Keep", self._keep)
         self.btnKeep.setToolTip(shown("Makes it a backup of this app. Palworld deletes its own after a while."))
         self.btnDelete = button("Delete", self._delete, "danger")
-        wgtKept.layOuter.addSpacing(6)
-        wgtKept.add(
+        pnlKept.add(
             Picked(
                 self.tblList,
                 "Choose a backup to restore or check it.",
@@ -105,11 +103,11 @@ class Backups(Page):
                 button("Check", self._check),
                 self.btnKeep,
                 self.btnDelete,
-                lstAlways=[button("Open folder", self._open_backups)],
+                lstAlways=[self.lblTotal, button("Open folder", self._open_backups)],
             )
         )
         self.tblList.sigPicked.connect(self._fit)
-        self.add(wgtKept)
+        self.add(pnlKept)
         self._makers()
 
         pnlPlaces = Form(self.objBridge, "Location")
@@ -131,7 +129,7 @@ class Backups(Page):
         pnlPlaces.add_row(self.btnForget, 1)
         self.add(pnlPlaces)
 
-        wgtWorlds = Section("Worlds", "")
+        pnlWorlds = Group("Worlds")
         self.tblWorlds = Table(
             [
                 (
@@ -148,10 +146,9 @@ class Backups(Page):
             intHeight=240,
             strName="Worlds",
         )
-        wgtWorlds.add(self.tblWorlds)
+        pnlWorlds.add(self.tblWorlds)
         self.btnLoad = button("Use this world", self._load)
-        wgtWorlds.layOuter.addSpacing(6)
-        wgtWorlds.add(
+        pnlWorlds.add(
             Picked(
                 self.tblWorlds,
                 "Choose a world to use it or open its folder.",
@@ -161,7 +158,7 @@ class Backups(Page):
             )
         )
         self.tblWorlds.sigPicked.connect(self._picked)
-        self.add(wgtWorlds)
+        self.add(pnlWorlds)
 
         self.finish()
         self._blnListing = False

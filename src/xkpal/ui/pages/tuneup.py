@@ -11,7 +11,7 @@ from ...core.layout import WINDOWS
 from ..checks import Verdict
 from ..forms import Choice, Form
 from ..thiscomputer import ThisComputer
-from ..widgets import Ask, Banner, Group, Line, Page, Pane, Panel, Panes, Switch, Table, Tabs, button, row
+from ..widgets import Ask, Banner, Group, Line, Page, Pane, Panel, Panes, Switch, Table, button, row
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -37,8 +37,7 @@ class TuneUp(Page):
         self._tupShown: tuple[object, ...] = ()
         self._tupSpeeds: tuple[object, ...] = ()
 
-        self.wgtTabs = Tabs(TABS)
-        self.add(self.wgtTabs)
+        self.wgtTabs = self.add_tabs(TABS)
         self.wgtBanner = Banner()
         self.add(self.wgtBanner)
         self.layBody.addWidget(Panes(self.wgtTabs, (self._check, self._computer, self._speed)), 1)

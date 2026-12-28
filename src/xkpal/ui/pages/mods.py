@@ -15,7 +15,7 @@ from ...core.modstore.shown import Shown
 from ..findmods import MOD_FILES, Arriving, FindMods, get_file
 from ..folds import FeatureForm
 from ..links import go, show_place
-from ..widgets import EDGE, Ask, Group, Line, Page, Pane, Panes, Picked, Switch, Table, Tabs, button, label
+from ..widgets import EDGE, Ask, Group, Line, Page, Pane, Panes, Picked, Switch, Table, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -105,8 +105,7 @@ class Mods(Page):
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self._varSeen: object = None
         self._dicNewer: dict[str, ModFile] = {}
-        self.wgtTabs = Tabs(TABS)
-        self.add(self.wgtTabs)
+        self.wgtTabs = self.add_tabs(TABS)
         self.wgtArriving = Arriving(frmWindow)
         self.add(self.wgtArriving)
         self.add(Panes(self.wgtTabs, (self._installed, self._find, self._tools)))

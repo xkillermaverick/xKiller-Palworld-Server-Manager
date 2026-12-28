@@ -13,7 +13,7 @@ from ..core.language import shown
 from ..core.watching.areas import AREAS, Area, State
 from . import theme
 from .folds import BADGE
-from .widgets import Card, Line, Panel, Switch, Tile, button, label, set_role
+from .widgets import Card, Line, Mark, Panel, Switch, button, label, set_role
 
 if TYPE_CHECKING:
     from .window import Window
@@ -68,7 +68,8 @@ class Part(Line):
         laySide.setContentsMargins(0, 0, 0, 0)
         laySide.addWidget(self.lblWhy)
         laySide.addWidget(self.chkOn)
-        super().__init__(objArea.strTitle, objArea.strWords, wgtSide, wgtLead=Tile(*objArea.tupBadge, BADGE))
+        self.wgtMark = Mark(objArea.tupBadge[0], intSize=BADGE)
+        super().__init__(objArea.strTitle, objArea.strWords, wgtSide, wgtLead=self.wgtMark)
         self.chkOn.toggled.connect(lambda blnOn: fncTurned(objArea, blnOn))
 
     def show_state(self, enmState: State, strMissing: str) -> None:
@@ -77,6 +78,7 @@ class Part(Line):
         self.chkOn.setChecked(enmState is State.ON)
         self.chkOn.dblPlace = float(enmState is State.ON)
         self.chkOn.blockSignals(False)
+        self.wgtMark.light(enmState is State.ON)
         self.chkOn.setVisible(enmState is not State.NOT_HERE)
         self.lblWhy.setVisible(enmState is State.NOT_HERE)
         self.lblHelp.setText(shown(strMissing or self.objArea.strWords))

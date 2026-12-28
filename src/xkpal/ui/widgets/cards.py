@@ -42,7 +42,9 @@ class Panel(QWidget):
         if isinstance(wgtItem, QLabel):
             wgtItem.setContentsMargins(EDGE[0], 0 if blnJoined else EDGE[1], EDGE[2], EDGE[3])
         elif isinstance(wgtItem, Broad):
-            wgtItem.layout().setContentsMargins(EDGE[0], 0 if blnJoined else EDGE[1], EDGE[2], EDGE[3])
+            wgtItem.layout().setContentsMargins(
+                *(wgtItem.tupEdge or (EDGE[0], 0 if blnJoined else EDGE[1], EDGE[2], EDGE[3]))
+            )
         if blnJoined:
             self._setJoined.add(wgtItem)
         self._layColumn.addWidget(wgtItem)

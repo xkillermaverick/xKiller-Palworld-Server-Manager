@@ -14,7 +14,7 @@ from ...core.logs import LogTail
 from ..crashes import Crashes
 from ..eventlog import EventLog
 from ..links import show_place
-from ..widgets import Page, Pane, Panes, Section, Tabs, button, label
+from ..widgets import Card, Page, Pane, Panes, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -32,8 +32,7 @@ class Console(Page):
         """Builds the page."""
         super().__init__("Console")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
-        self.wgtTabs = Tabs(list(TABS))
-        self.add(self.wgtTabs)
+        self.wgtTabs = self.add_tabs(TABS)
         # Takes all the room the window has.
         self.layBody.addWidget(Panes(self.wgtTabs, (self._server, self._events, self._crashes)), 1)
         self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
@@ -57,7 +56,7 @@ class Console(Page):
         self.txtLog.setPlaceholderText(shown("What the server prints appears here while it runs."))
         wgtPane.layColumn.addWidget(self.txtLog, 1000)
 
-        wgtTyped = Section("Commands", wgtSide=button("Open log folder", self._open))
+        wgtTyped = Card("Commands", wgtSide=button("Open log folder", self._open))
         self.txtLine = QLineEdit()
         self.txtLine.setPlaceholderText(shown("ShowPlayers"))
         self.txtLine.setAccessibleName(shown("Command"))
@@ -72,7 +71,6 @@ class Console(Page):
         wgtTyped.add_row(self.txtLine, self.btnSend)
         self.lblHelp = label("", "soft")
         wgtTyped.add(self.lblHelp)
-        wgtPane.layColumn.addSpacing(8)
         wgtPane.layColumn.addWidget(wgtTyped)
 
     def _events(self, wgtPane: Pane) -> None:

@@ -190,6 +190,8 @@ class TopBar(QWidget):
     def _set_open(self, dblValue: float) -> None:
         """Opens the picture further. The animation calls this."""
         self._dblOpen = dblValue
+        self.objStage.dblCalm = 1 - dblValue
+        self.objStage.sigFrame.emit()
         self._dress()
         self._fit()
         self.update()

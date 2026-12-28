@@ -18,7 +18,7 @@ from ..forms import Form
 from ..ownsite import TABS as OWN_TABS
 from ..ownsite import OwnSite
 from ..signin import SignInPanel
-from ..widgets import EDGE, Ask, Card, Icon, Page, Pane, Panel, Panes, Section, Tabs, button, label, row, set_role
+from ..widgets import EDGE, Ask, Card, Icon, Page, Pane, Panel, Panes, Section, button, label, row, set_role
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -65,8 +65,7 @@ class Remote(Page):
         super().__init__("Remote control")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.objOptions = self.objEngine.settings.objRemote
-        self.wgtTabs = Tabs(TABS)
-        self.add(self.wgtTabs)
+        self.wgtTabs = self.add_tabs(TABS)
         self.add(Panes(self.wgtTabs, (self._own, self._website)))
         self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
         self.finish()

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from ..playerrules import PlayerRules
 from ..scanners import Scanners
 from ..watching import Watching
-from ..widgets import Page, Pane, Panes, Tabs
+from ..widgets import Page, Pane, Panes
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -22,8 +22,7 @@ class Protection(Page):
         """Builds the page."""
         super().__init__("Protection")
         self.frmWindow = frmWindow
-        self.wgtTabs = Tabs(list(TABS))
-        self.add(self.wgtTabs)
+        self.wgtTabs = self.add_tabs(TABS)
         self.layBody.addWidget(Panes(self.wgtTabs, (self._watch, self._rules, self._scanners)), 1)
         self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
 

@@ -183,23 +183,25 @@ def _clouds(objScene: Scene) -> None:
     if not objLook.strClouds:
         return
     blnHeavy = objLook in STORMS
-    # Across and down as shares of the picture, size, and speed in dots per second.
+    # The middle across and down and the width as shares of the picture, and the speed in dots per second.
     tupSpots = (
-        ((0.52, 0.24, 46, 5.0), (0.7, 0.13, 62, 7.0), (0.92, 0.27, 74, 9.0), (0.36, 0.1, 40, 4.0))
+        ((0.3, 0.1, 0.62, 4.0), (0.72, 0.16, 0.7, 6.0), (1.05, 0.08, 0.58, 8.0))
         if blnHeavy
-        else ((0.55, 0.2, 34, 2.6), (0.95, 0.2, 44, 3.8), (0.2, 0.12, 26, 1.8))
+        else ((0.68, 0.17, 0.46, 2.6), (0.24, 0.09, 0.3, 1.8), (0.98, 0.3, 0.36, 3.8))
     )
     clrShade = QColor(objLook.strClouds)
-    clrShade.setAlpha(90 if blnHeavy else 105)
-    for dblX, dblY, dblSize, dblSpeed in tupSpots[: 2 if objScene.small and not blnHeavy else 4]:
-        dblReach = dblSize * (0.45 if objScene.small else min(1.7, max(1.0, objScene.intHigh / 320)))
-        posAt = QPointF(dblX * intWide, dblY * objScene.intHigh)
-        recPlace = QRectF(posAt.x() - dblReach * 1.1, posAt.y() - dblReach * 0.5, dblReach * 2.2, dblReach)
+    clrShade.setAlpha(64 if blnHeavy else 46)
+    for intCloud, (dblX, dblY, dblPart, dblSpeed) in enumerate(tupSpots[: 2 if objScene.small and not blnHeavy else 3]):
+        dblWide = dblPart * intWide
+        dblHigh = objScene.intHigh * 0.24 if blnHeavy else min(dblWide * 0.16, objScene.intHigh * 0.2)
+        recPlace = QRectF(dblX * intWide - dblWide / 2, dblY * objScene.intHigh - dblHigh / 2, dblWide, dblHigh)
         objScene.add(
-            sheet(
+            soft_sheet(
                 recPlace,
-                objScene.dblRatio,
-                lambda pntCanvas, posAt=posAt, dblReach=dblReach: shapes.cloud(pntCanvas, posAt, dblReach, clrShade),
+                lambda pntCanvas, recPlace=recPlace, intCloud=intCloud: shapes.cloud(
+                    pntCanvas, recPlace, 11 * intCloud + 3, clrShade, blnHeavy=blnHeavy
+                ),
+                intLess=3,
                 dblDrift=dblSpeed,
                 dblRound=intWide + recPlace.width(),
                 dblNear=0.12,

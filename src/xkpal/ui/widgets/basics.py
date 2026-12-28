@@ -107,6 +107,9 @@ def paint_card(wgtContent: QWidget, dblCorner: float | None = None, strShade: st
 class Broad(QWidget):
     """Something that has its own room at the sides, so a card gives it none."""
 
+    # The room left, above, right and below it in a card, where that is not the same as for every other row.
+    tupEdge: tuple[int, int, int, int] | None = None
+
 
 def clear(layMain: Any) -> None:
     """Takes everything out of a layout and deletes it."""
@@ -131,6 +134,28 @@ class Icon(QLabel):
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
         """Paints the icon."""
         QPainter(self).drawPixmap(0, 0, theme.icon(self._strName, self._strShade, self._intSize, self.devicePixelRatioF()))
+
+
+class Mark(QWidget):
+    """The picture in front of a row that can be on or off. It takes on the accent while that is on."""
+
+    def __init__(self, strName: str, blnOn: bool = False, intSize: int = 28) -> None:
+        """One picture, in the middle of a square, so the words of all rows begin at the same place."""
+        super().__init__()
+        self._strName, self._blnOn = strName, blnOn
+        self.setFixedSize(intSize, intSize)
+
+    def light(self, blnOn: bool) -> None:
+        """Shows whether the part behind it is on."""
+        if blnOn != self._blnOn:
+            self._blnOn = blnOn
+            self.update()
+
+    def paintEvent(self, _evtQt: QPaintEvent) -> None:
+        """Paints the picture."""
+        intEdge = (self.width() - 22) // 2
+        shpIcon = theme.icon(self._strName, "ink" if self._blnOn else "soft", 22, self.devicePixelRatioF())
+        QPainter(self).drawPixmap(intEdge, intEdge, shpIcon)
 
 
 class Tile(QWidget):

@@ -30,6 +30,9 @@ STRIPS = 8
 # A picture this small is enough to know its lightest and its darkest place.
 SAMPLE = QSize(24, 16)
 
+# How much of the landscape is taken away behind a page to work on.
+CALM = 0.4
+
 
 def extremes(pixImage: QPixmap) -> list[str]:
     """The darkest and the lightest color of a picture, once small details are gone."""
@@ -75,6 +78,8 @@ class Stage(QObject):
         self._dblStart = time.monotonic()
         self._dblTime = 0.0
         self._lstVeil: list[tuple[str, float]] = []
+        # How much quieter it is behind a page to work on, from 0 to 1.
+        self.dblCalm = 0.0
         self.blnSeen = False
         self._tmrFrame = QTimer(self)
         self._tmrFrame.setTimerType(Qt.TimerType.CoarseTimer)
@@ -245,7 +250,7 @@ class Stage(QObject):
             strLower, dblLower = lstVeil[min(STRIPS - 1, intEdge)]
             clrVeil = QColor(colors.mixed(strUpper, strLower, 0.5))
             # Between two strips the stronger one counts, so words can be read everywhere.
-            clrVeil.setAlphaF(max(dblUpper, dblLower))
+            clrVeil.setAlphaF(1 - (1 - max(dblUpper, dblLower)) * (1 - self.dblCalm * CALM))
             brsVeil.setColorAt(intEdge / STRIPS, clrVeil)
         pntCanvas.fillRect(recArea, brsVeil)
 

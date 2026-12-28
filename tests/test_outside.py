@@ -19,6 +19,7 @@ from xkpal.core import account, outside, usage
 from xkpal.core.download import DownloadError
 from xkpal.core.engine.states import Busy
 from xkpal.core.proof import NotOurs
+from xkpal.core.settings import SettingsStore
 
 DAY = 86400
 
@@ -59,7 +60,7 @@ def seen(site: Site, *, blnUp: bool = True, dblAgo: float = 0) -> None:
 def days(bench: Bench, intDays: int) -> None:
     """The app asks once on each of these days, without an answer."""
     for _ in range(intDays):
-        bench.objEngine.settings.objUse.dblKeptAway -= DAY
+        bench.objEngine.settings.objUse.dblKeptLast -= DAY
         assert not bench.objEngine.objWebsite.ask_now()
 
 
@@ -80,6 +81,9 @@ def test_after_thirty_days_the_app_locks_and_one_answer_opens_it(bench: Bench, k
     assert objUsage.days_left == usage.KEPT_DAYS
     days(bench, 1)
     assert "Days until the app locks: 29." in objUsage.away and objUsage.standing == objUsage.away
+    # Closing the app does not start the days again.
+    objSaved = SettingsStore(objEngine.objPaths.settings).objValue.objUse
+    assert (objSaved.strKeptAway, objSaved.intKeptDays) == (objEngine.settings.objUse.strKeptAway, 2)
     days(bench, 28)
     assert "Days until the app locks: 1." in objUsage.away and not objUsage.blocked and len(warned(bench)) == 7
     objEngine.start_server().objFinished.wait(20)
@@ -93,7 +97,7 @@ def test_after_thirty_days_the_app_locks_and_one_answer_opens_it(bench: Bench, k
     objEngine.stop_server().objFinished.wait(20)
     kept(blnKept=False)
     assert objEngine.objWebsite.ask_now() and not objUsage.blocked and objEngine.objFeatures.is_on("backups")
-    assert not objEngine.settings.objUse.intKeptAway
+    assert not objEngine.settings.objUse.intKeptDays
 
 
 def test_a_website_that_is_away_locks_nobody(bench: Bench, site: Site, kept: Any) -> None:
@@ -204,4 +208,4 @@ def test_the_window_says_so_and_opens_again(window: Any, bench: Bench, kept: Any
     bench.objEngine.objWebsite.apply()
     kept(blnKept=False)
     window._reach()
-    spin(lambda: not bench.objEngine.settings.objUse.intKeptAway)
+    spin(lambda: not bench.objEngine.settings.objUse.intKeptDays)

@@ -302,7 +302,9 @@ class WayPicker(Section):
         else:
             self.lblState.setText("")
         blnTyped = self._frmKeeper is not None and self._frmKeeper.password is not None
-        self.btnUse.setEnabled(self._objSetUp is None and (blnTyped or self.objDraft != objNow))
+        blnOther = self._objSetUp is None and (blnTyped or self.objDraft != objNow)
+        self.btnUse.setEnabled(blnOther)
+        self.btnUse.setVisible(blnOther)
 
     def _add_wine(self, frmMore: Form) -> None:
         """Which Wine or Proton to use, or how to get one."""

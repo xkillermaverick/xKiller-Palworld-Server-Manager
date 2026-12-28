@@ -9,15 +9,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen, QPixmap
-from PySide6.QtWidgets import QFileDialog, QWidget
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPaintEvent, QPen, QPixmap, QResizeEvent
+from PySide6.QtWidgets import QBoxLayout, QFileDialog, QVBoxLayout, QWidget
 
 from ...core.engine import Link
 from ...core.language import Name, shown
 from ...core.rest import Actor, map_position
 from .. import theme
 from ..folds import FeatureForm
-from ..widgets import Page, Table, button, label
+from ..look.controls import Glyph
+from ..widgets import Card, Line, Page, Table, button, corner, label, row
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -25,6 +26,8 @@ if TYPE_CHECKING:
 # The part of the world a whole-map picture covers, in map numbers.
 LEFT, BOTTOM = (round(intValue) for intValue in map_position(-1099400, -724400))
 RIGHT, TOP = (round(intValue) for intValue in map_position(349400, 724400))
+# How wide the list of bases is beside the map, and from which width of the page on it has a place there.
+BESIDE, WIDE = 300, 860
 
 
 def guild_color(strGuildId: str) -> QColor:
@@ -42,7 +45,7 @@ class Chart(QWidget):
     def __init__(self) -> None:
         """Starts with the whole world in view."""
         super().__init__()
-        self.setMinimumHeight(520)
+        self.setMinimumHeight(420)
         self.setMouseTracking(True)
         self.setAccessibleName(shown("Map"))
         self.lstActors: list[Actor] = []
@@ -51,6 +54,24 @@ class Chart(QWidget):
         self._posMiddle = QPointF((LEFT + RIGHT) / 2, (BOTTOM + TOP) / 2)
         self._posDrag: QPointF | None = None
         self._posMouse: QPointF | None = None
+        self.wgtZoom = Card()
+        self.wgtZoom.setParent(self)
+        self.wgtZoom.layOuter.setContentsMargins(4, 4, 4, 4)
+        self.wgtZoom.layOuter.setSpacing(2)
+        self.wgtZoom.add(Glyph("plus", "Zoom in", lambda: self._grow(1.6)))
+        self.wgtZoom.add(Glyph("minus", "Zoom out", lambda: self._grow(1 / 1.6)))
+        self.wgtZoom.add(Glyph("maximize", "Show whole map", self.whole))
+
+    def resizeEvent(self, evtQt: QResizeEvent) -> None:
+        """Keeps the buttons in the lower right corner."""
+        super().resizeEvent(evtQt)
+        self.wgtZoom.adjustSize()
+        self.wgtZoom.move(self.width() - self.wgtZoom.width() - 12, self.height() - self.wgtZoom.height() - 12)
+
+    def _grow(self, dblTimes: float) -> None:
+        """Shows it larger or smaller around its middle."""
+        self._dblZoom = min(30.0, max(1.0, self._dblZoom * dblTimes))
+        self.update()
 
     @property
     def _scale(self) -> float:
@@ -117,12 +138,24 @@ class Chart(QWidget):
         """Paints the picture, the grid and everything on it."""
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+        # The same round corners as every card.
+        shpOutline = QPainterPath()
+        shpOutline.addRoundedRect(QRectF(self.rect()), corner(self.height()), corner(self.height()))
+        pntCanvas.setClipPath(shpOutline)
         pntCanvas.fillRect(self.rect(), theme.color("side"))
         if self.pixPicture is not None:
             pntCanvas.drawPixmap(
                 QRectF(self._place(LEFT, TOP), self._place(RIGHT, BOTTOM)), self.pixPicture, QRectF(self.pixPicture.rect())
             )
         self._grid(pntCanvas)
+        self._people(pntCanvas)
+        pntCanvas.setClipping(False)
+        pntCanvas.setPen(QPen(theme.color("hair"), 1))
+        pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
+        pntCanvas.drawPath(shpOutline)
+
+    def _people(self, pntCanvas: QPainter) -> None:
+        """Paints the players and the bases, and the words of what is under the mouse."""
         tupNear: tuple[float, Actor] | None = None
         pntCanvas.setFont(theme.body_font(14, theme.QFont.Weight.Medium))
         for objActor in sorted(self.lstActors, key=lambda objItem: objItem.strKind == "Player"):
@@ -190,23 +223,30 @@ class Map(Page):
         """Builds the page."""
         super().__init__("Map")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
-        pnlForm = FeatureForm(
+        self.lblWords = label("", "soft")
+        self.lblWords.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.wgtChart = Chart()
+        self._laySides = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self._laySides.setSpacing(12)
+        layChart = QVBoxLayout()
+        layChart.addWidget(self.lblWords)
+        layChart.addWidget(self.wgtChart, 1)
+        self._laySides.addLayout(layChart, 1)
+        self.wgtMap = QWidget()
+        self.wgtMap.setLayout(self._laySides)
+        self._laySides.setContentsMargins(0, 0, 0, 0)
+        self.layBody.addWidget(self.wgtMap, 1)
+        self.pnlForm = pnlForm = FeatureForm(
             frmWindow.objBridge,
             "world_map",
             lambda _blnOn: self.refresh(),
             lstPoints=(("users", "Everyone who is playing"), ("house", "Every base"), ("image", "Your own map picture")),
         )
-        self.lblWords = label("", "soft")
-        pnlForm.pnlInside.add(self.lblWords)
-        self.wgtChart = Chart()
-        pnlForm.pnlInside.add_row(self.wgtChart, blnJoined=False)
         self.btnRemove = button("Remove picture", lambda: self._use(""))
-        pnlForm.pnlInside.add_row(
-            button("Show whole map", self.wgtChart.whole),
-            button("Use your own map picture", self._choose),
-            self.btnRemove,
-            1,
-        )
+        wgtEnd = QWidget()
+        wgtEnd.setLayout(row(self.btnRemove, button("Choose", self._choose)))
+        wgtEnd.layout().setContentsMargins(0, 0, 0, 0)
+        pnlForm.pnlInside.add(Line("Your own map picture", "Lies behind the players and bases.", wgtEnd))
         self.tblBases = Table(
             [
                 (
@@ -218,18 +258,24 @@ class Map(Page):
             ],
             "No bases to show.",
             strIcon="map",
-            intHeight=280,
+            intHeight=720,
             strName="Bases",
         )
         self.tblBases.sigPicked.connect(lambda: self.tblBases.current and self.wgtChart.center_on(self.tblBases.current))
-        pnlForm.pnlInside.add(label("Bases", "section"))
-        pnlForm.pnlInside.add(self.tblBases, blnJoined=True)
+        self.tblBases.setMinimumWidth(BESIDE)
+        self._laySides.addWidget(self.tblBases, 0, Qt.AlignmentFlag.AlignTop)
         self.add(pnlForm)
-        self.finish()
         self._tmrWait = QTimer(self, interval=5000)
         self._tmrWait.timeout.connect(self._ask)
         self._blnAsking = False
         self._use(self.objEngine.settings.objInterface.strMapPicture)
+
+    def resizeEvent(self, evtQt: QResizeEvent) -> None:
+        """A narrow window has the bases below the map."""
+        super().resizeEvent(evtQt)
+        blnBeside = self.viewport().width() >= WIDE
+        self._laySides.setDirection(QBoxLayout.Direction.LeftToRight if blnBeside else QBoxLayout.Direction.TopToBottom)
+        self.tblBases.setMaximumWidth(BESIDE if blnBeside else 16_777_215)
 
     def shown(self) -> None:
         """The page is seen: asks the server every few seconds."""
@@ -299,7 +345,8 @@ class Map(Page):
         self.tblBases.fill([objActor for objActor in lstActors if objActor.strKind == "PalBox"])
 
     def refresh(self) -> None:
-        """Empties the map when the server is not running."""
+        """Empties the map when the server is not running, and hides it while the feature is off."""
+        self.wgtMap.setVisible(self.pnlForm.usable)
         if self.frmWindow.objLatest.enmLink is not Link.READY:
             self.lblWords.setText(shown("The map fills in while the server is running."))
             self.lblWords.show()

@@ -68,6 +68,7 @@ class Page(QScrollArea):
         self.layTop.addStretch(1)
         self._strHome = strTitle
         self._wgtHub: Tabs | None = None
+        self._wgtOwn: Tabs | None = None
         self._layWords: QVBoxLayout | None = None
         self.lblText = label("", "soft")
         self.set_text(strText)
@@ -113,10 +114,23 @@ class Page(QScrollArea):
             self._fit_hub()
         return super().eventFilter(objWatched, evtQt)
 
+    def add_tabs(self, lstTabs: Sequence[str]) -> Tabs:
+        """Gives the page tabs of its own. They stand beside the title, like the ones between pages."""
+        self._wgtOwn = self._wgtHub = Tabs(lstTabs)
+        self._wgtOwn.setAccessibleName(self.lblTitle.text())
+        self.layTop.insertWidget(1, self._wgtOwn)
+        self._fit_hub()
+        return self._wgtOwn
+
     def join(self, strHub: str, lstTabs: Sequence[str], intOpen: int, fncOpen: Callable[[int], None]) -> None:
         """Shows it as one of several pages under a common name. The tabs beside the name open the others."""
         self._strHome = strHub
         self.lblTitle.setText(shown(strHub))
+        if self._wgtOwn is not None:
+            # The page has tabs too. They go below, since there is only one place beside the name.
+            self.layTop.removeWidget(self._wgtOwn)
+            self._layWords.removeWidget(self._wgtOwn)
+            self.layBody.insertWidget(1, self._wgtOwn, 0, Qt.AlignmentFlag.AlignLeft)
         self._wgtHub = Tabs(lstTabs)
         self._wgtHub.pick(intOpen)
         self._wgtHub.sigChosen.connect(fncOpen)

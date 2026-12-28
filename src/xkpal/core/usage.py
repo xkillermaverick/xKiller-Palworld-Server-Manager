@@ -245,7 +245,7 @@ class Usage:
     @property
     def days_left(self) -> int:
         """How many more days the app goes on without the website."""
-        return max(0, KEPT_DAYS + 1 - self.options.intKeptAway)
+        return max(0, KEPT_DAYS + 1 - self.options.intKeptDays)
 
     @property
     def locked(self) -> bool:
@@ -255,7 +255,7 @@ class Usage:
     @property
     def away(self) -> str:
         """What the owner has to read about it, from the second day on. One bad day can happen to anybody."""
-        if not self._kept or self.options.intKeptAway < 2 or self.locked:
+        if not self._kept or self.options.intKeptDays < 2 or self.locked:
             return ""
         intDays = self.days_left
         return f"This computer blocks xkillerclan.com. Days until the app locks: {intDays}. {self.helps}"
@@ -271,22 +271,22 @@ class Usage:
         Only days on which it really was kept away are counted, so somebody without the internet loses none.
         """
         objOptions, blnWas = self.options, self.blocked
-        varBefore = objOptions.strKeptAway, objOptions.intKeptAway
+        varBefore = objOptions.strKeptAway, objOptions.intKeptDays
         objOptions.strKeptAway = strWhy if strWhy in outside.WHY else ""
         # A little less than a day, so that a computer that is on every evening does not miss one.
-        if self._kept and abs(time.time() - objOptions.dblKeptAway) > 20 * HOUR:
-            objOptions.intKeptAway, objOptions.dblKeptAway = objOptions.intKeptAway + 1, time.time()
+        if self._kept and abs(time.time() - objOptions.dblKeptLast) > 20 * HOUR:
+            objOptions.intKeptDays, objOptions.dblKeptLast = objOptions.intKeptDays + 1, time.time()
             if self.away and self.days_left in _SAID:
                 self._objEngine.announce_event(Kind.NOTE, "xkillerclan.com is blocked", self.away, Level.WARNING)
-        if varBefore != (objOptions.strKeptAway, objOptions.intKeptAway):
+        if varBefore != (objOptions.strKeptAway, objOptions.intKeptDays):
             self._objEngine.save_settings()
         if self.locked and not blnWas:
             self._objEngine.announce_event(Kind.NOTE, "Locked", self.block, Level.ERROR)
 
     def reached(self) -> None:
         """The website answered, so the days begin again the next time."""
-        if self.options.strKeptAway or self.options.intKeptAway:
-            self.options.strKeptAway, self.options.intKeptAway, self.options.dblKeptAway = "", 0, 0.0
+        if self.options.strKeptAway or self.options.intKeptDays:
+            self.options.strKeptAway, self.options.intKeptDays, self.options.dblKeptLast = "", 0, 0.0
             self._objEngine.save_settings()
 
     def choose(self, strUse: str) -> None:

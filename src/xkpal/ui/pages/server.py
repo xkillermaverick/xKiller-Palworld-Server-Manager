@@ -29,7 +29,7 @@ class Server(Page):
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the page."""
-        super().__init__("Server setup", "Start options take effect the next time the server starts.")
+        super().__init__("Server setup")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         objEngine, objOptions = self.objEngine, self.objEngine.settings.objServer
         objLaunch = objOptions.objLaunch
@@ -73,7 +73,7 @@ class Server(Page):
         self.pnlName = HomeNameCard(frmWindow)
         self.add(self.pnlName)
 
-        pnlStart = Form(self.objBridge, "Start options")
+        pnlStart = Form(self.objBridge, "Start options", "Used from the next start on.")
         self.lblKept = label("", "soft")
         pnlStart.add(self.lblKept)
         pnlStart.number("Game port", "", objLaunch, "intPort")

@@ -17,7 +17,7 @@ from ..core.catalog import Setting, Type
 from ..core.engine import PROBLEMS
 from ..core.language import shown, unit
 from .forms import Choice, Decimal, Lines, Number
-from .widgets import Group, Line, Nav, Page, SaveBar, Search, Switch, button, clear, label, set_role
+from .widgets import Card, Group, Line, Nav, Page, SaveBar, Search, Switch, button, clear, label, set_role
 
 if TYPE_CHECKING:
     from .window import Window
@@ -182,13 +182,23 @@ class SettingsPage(Page):
         """Adds the search box, the groups and the settings, and the bar to save them."""
         self.txtSearch = Search("Search settings")
         self.txtSearch.textChanged.connect(lambda _: self._draw())
-        self.add(self.txtSearch)
+        # What counts for every setting stands beside the search, on the line above all of them.
+        self._layWords.removeWidget(self.lblText)
+        self.lblText.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        layFind = QHBoxLayout()
+        layFind.setSpacing(16)
+        layFind.addWidget(self.txtSearch, 1)
+        layFind.addWidget(self.lblText, 1)
+        self.layBody.addLayout(layFind)
         layAcross = QHBoxLayout()
-        layAcross.setSpacing(18)
+        layAcross.setSpacing(12)
         self.tblGroups = Nav()
         self.tblGroups.setAccessibleName(shown("Groups of settings"))
         self.tblGroups.sigChosen.connect(self._pick)
-        layAcross.addWidget(self.tblGroups, 0, Qt.AlignmentFlag.AlignTop)
+        wgtGroups = Card()
+        wgtGroups.layOuter.setContentsMargins(6, 6, 6, 6)
+        wgtGroups.add(self.tblGroups)
+        layAcross.addWidget(wgtGroups, 0, Qt.AlignmentFlag.AlignTop)
         self.layList = QVBoxLayout()
         self.layList.setSpacing(20)
         wgtSide = QWidget()
@@ -225,7 +235,7 @@ class SettingsPage(Page):
         self.tblGroups.fill(lstNames, self.strGroup)
         self.tblGroups.setFixedWidth(min(max(LEAST, Nav.room(lstNames)), MOST))
         self.tblGroups.setFixedHeight(
-            sum(self.tblGroups.sizeHintForRow(intIndex) for intIndex in range(self.tblGroups.count())) + 8
+            sum(self.tblGroups.sizeHintForRow(intIndex) for intIndex in range(self.tblGroups.count()))
         )
         self._draw()
         return True

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .basics import EDGE, GAP, Broad, Icon, Index, Tile, button, clear, corner, label, paint_card, row, set_role
+from .basics import EDGE, GAP, Broad, Icon, Index, Mark, Tile, button, clear, corner, label, paint_card, row, set_role
 from .cards import Banner, Card, Empty, Group, Panel, Section
 from .charts import Chart
 from .dialogs import Ask
@@ -32,6 +32,7 @@ __all__ = [
     "Icon",
     "Index",
     "Line",
+    "Mark",
     "Nav",
     "NavDelegate",
     "Option",

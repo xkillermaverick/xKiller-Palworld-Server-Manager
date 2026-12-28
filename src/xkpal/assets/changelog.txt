@@ -9,6 +9,11 @@ New
 - Export, under Players, History: everyone who was ever here as a table for a spreadsheet.
 - After a crash the event log says how long the server ran.
 
+Better
+- Calmer pages: softer clouds, a quieter landscape behind everything but the dashboard, plain icons in the rows, and everything on cards that line up.
+- The map fills its page and has buttons to zoom in, zoom out and show it whole. The bases stand beside it, and click one to go there.
+- Tabs are always beside the name of the page.
+
 Fixed
 - After loading the control panel again, a page could stay half empty.
 - A preset could give a rented server more places than its plan for a moment.

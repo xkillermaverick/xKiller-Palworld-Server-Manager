@@ -23,7 +23,7 @@ from ..forms import Form
 from ..links import go
 from ..olderversions import OlderVersions
 from ..renewing import install
-from ..widgets import EDGE, Ask, Group, Page, Pane, Panes, Tabs, Tile, button, label
+from ..widgets import EDGE, Ask, Group, Page, Pane, Panes, Tile, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -100,8 +100,7 @@ class Updates(Page):
             self._in_use(wgtPane)
             self.layBody.addWidget(wgtPane, 1)
         else:
-            self.wgtTabs = Tabs(TABS)
-            self.add(self.wgtTabs)
+            self.wgtTabs = self.add_tabs(TABS)
             self.layBody.addWidget(Panes(self.wgtTabs, (self._in_use, self._older)), 1)
             self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
 

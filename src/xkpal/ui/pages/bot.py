@@ -14,7 +14,7 @@ from ..folds import FeatureForm
 from ..forms import Steps
 from ..links import go
 from ..people import People, RoleLists
-from ..widgets import EDGE, Group, Page, Pane, Panes, Tabs, button, label, set_role
+from ..widgets import EDGE, Group, Page, Pane, Panes, button, label, set_role
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -41,8 +41,7 @@ class Bot(Page):
         """Builds the page."""
         super().__init__("Bots and commands")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
-        self.wgtTabs = Tabs(TABS)
-        self.add(self.wgtTabs)
+        self.wgtTabs = self.add_tabs(TABS)
         self._lstPeople: list[People] = []
         self.add(Panes(self.wgtTabs, (self._discord, self._telegram, self._game, self._lists)))
         self.finish()

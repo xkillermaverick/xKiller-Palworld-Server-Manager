@@ -37,7 +37,7 @@ def fresh(bench: Bench):
 
 def test_the_words_have_a_number_and_say_what_counts() -> None:
     """Without the number nobody could be asked about a newer one, and the most important words must not get lost."""
-    assert agreement.version() == 1
+    assert agreement.version() == 2
     strTerms, strPrivacy = agreement.read(agreement.TERMS), agreement.read(agreement.PRIVACY)
     for strWords in ("WITHOUT ANY WARRANTY", "NOT LIABLE", "By choosing Agree", "PolyForm Noncommercial License 1.0.0"):
         assert strWords in strTerms
@@ -57,7 +57,8 @@ def test_it_is_remembered_and_a_newer_one_is_asked_again(tmp_path: Path, monkeyp
     dicNote = read_json(objPaths.agreement)
     assert agreement.accepted(objPaths) and dicNote["where"] == "app" and len(dicNote["sha256"]) == 64
     assert objPaths.agreement.parent == tmp_path / "data"
-    monkeypatch.setattr(agreement, "version", lambda: 2)
+    intNewer = agreement.version() + 1
+    monkeypatch.setattr(agreement, "version", lambda: intNewer)
     assert not agreement.accepted(objPaths)
 
 
@@ -71,7 +72,14 @@ def test_a_damaged_note_only_asks_again(tmp_path: Path, varNote: Any) -> None:
 
 @pytest.mark.parametrize(
     ("strMarker", "blnCounts"),
-    [("1 xKiller", True), ("1 XKILLER", True), ("7 xKiller", True), ("0 xKiller", False), ("1 Annie", False), ("1", False)],
+    [
+        ("2 xKiller", True),
+        ("2 XKILLER", True),
+        ("7 xKiller", True),
+        ("1 xKiller", False),
+        ("2 Annie", False),
+        ("2", False),
+    ],
 )
 def test_the_installer_already_asked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, strMarker: str, blnCounts: bool

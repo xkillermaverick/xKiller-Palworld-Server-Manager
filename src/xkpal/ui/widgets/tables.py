@@ -127,6 +127,8 @@ class Table(Broad):
     """A sortable list, as tall as its rows until it reaches ``height``. Empty, it says what to do instead."""
 
     sigPicked = Signal()
+    # Its cells have room of their own, so its words stand right below those of the other rows.
+    tupEdge = (3, 2, 1, 2)
 
     def __init__(
         self,

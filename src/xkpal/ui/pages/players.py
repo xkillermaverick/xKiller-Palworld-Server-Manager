@@ -15,7 +15,7 @@ from ...core.parts.playerlog import save_as
 from ..folds import FeatureForm
 from ..forms import Choice
 from ..playercards import Habits, PlayerCard, at
-from ..widgets import Ask, Page, Pane, Panes, Picked, Table, Tabs, button, label
+from ..widgets import Ask, Page, Pane, Panel, Panes, Picked, Table, button, label
 
 if TYPE_CHECKING:
     from ...core.parts.playerlog import PlayerLog
@@ -31,8 +31,7 @@ class Players(Page):
         """Builds the page."""
         super().__init__("Players")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
-        self.wgtTabs = Tabs(["Playing now", "Invited", "Banned", "History"])
-        self.add(self.wgtTabs)
+        self.wgtTabs = self.add_tabs(["Playing now", "Invited", "Banned", "History"])
         self.add(Panes(self.wgtTabs, (self._now, self._invited, self._banned, self._history)))
         self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
         self.finish()
@@ -105,12 +104,12 @@ class Players(Page):
             strIcon="users",
             strName="Banned players",
         )
-        wgtPane.layColumn.addWidget(self.tblBans)
+        pnlBans = Panel()
+        pnlBans.add(self.tblBans)
+        wgtPane.layColumn.addWidget(pnlBans)
         self.btnUnban = button("Unban", self._unban)
         self.btnBanId = button("Ban by ID", lambda: self._ask_ban("", ""), "danger")
-        wgtPane.layColumn.addWidget(
-            Picked(self.tblBans, "Choose a ban to remove it.", self.btnUnban, lstAlways=[self.btnBanId])
-        )
+        pnlBans.add(Picked(self.tblBans, "Choose a ban to remove it.", self.btnUnban, lstAlways=[self.btnBanId]))
 
     def _history(self, wgtPane: Pane) -> None:
         """Everyone who was ever here."""

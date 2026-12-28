@@ -10,6 +10,7 @@ import math
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QRadialGradient
 
+from .bits import share
 from .moods import Mood
 
 
@@ -74,23 +75,33 @@ def tree(pntCanvas: QPainter, posFoot: QPointF, dblTall: float, clrShade: QColor
     pntCanvas.drawPath(shpTrunk.united(shpCrown))
 
 
-def cloud(pntCanvas: QPainter, posAt: QPointF, dblSize: float, clrShade: QColor) -> None:
-    """Paints one soft cloud."""
+def cloud(pntCanvas: QPainter, recPlace: QRectF, intSeed: int, clrShade: QColor, blnHeavy: bool = False) -> None:
+    """Paints one cloud without edges: long streaks in good weather, a thick bank of puffs in a storm."""
     pntCanvas.setPen(Qt.PenStyle.NoPen)
-    pntCanvas.setBrush(clrShade)
-    shpOutline = QPainterPath()
-    shpOutline.addRoundedRect(
-        QRectF(posAt.x() - dblSize, posAt.y(), dblSize * 2, dblSize * 0.42), dblSize * 0.21, dblSize * 0.21
-    )
-    for dblX, dblRadius in ((-0.42, 0.34), (0.08, 0.46), (0.52, 0.28)):
-        shpPuff = QPainterPath()
-        shpPuff.addEllipse(
-            QPointF(posAt.x() + dblX * dblSize, posAt.y() + dblSize * 0.12), dblRadius * dblSize, dblRadius * dblSize
+    intPuffs = 26 if blnHeavy else 9
+    for intPuff in range(intPuffs):
+        dblAcross, dblDown = share(intSeed + intPuff, 0.618), share(intSeed + intPuff, 0.7548)
+        # Thick in the middle and thin at both ends. Under a bank of clouds everything is level.
+        dblMiddle = 1 - abs(dblAcross - 0.5) * 1.5
+        dblWide = (
+            recPlace.width() * ((0.12 + 0.1 * dblDown) if blnHeavy else (0.2 + 0.22 * dblDown)) * (0.6 + 0.4 * dblMiddle)
         )
-        shpOutline = shpOutline.united(shpPuff)
-    shpCut = QPainterPath()
-    shpCut.addRect(QRectF(posAt.x() - dblSize * 1.2, posAt.y() - dblSize, dblSize * 2.4, dblSize * 1.42))
-    pntCanvas.drawPath(shpOutline.intersected(shpCut))
+        dblHigh = dblWide * (0.5 if blnHeavy else 0.085)
+        posAt = QPointF(
+            recPlace.left() + dblWide + dblAcross * (recPlace.width() - 2 * dblWide),
+            recPlace.bottom() - dblHigh - dblDown * dblMiddle * max(0.0, recPlace.height() - 2 * dblHigh),
+        )
+        pntCanvas.save()
+        pntCanvas.translate(posAt)
+        pntCanvas.scale(1.0, dblHigh / dblWide)
+        brsPuff = QRadialGradient(QPointF(), dblWide)
+        for dblStep, dblPart in ((0.0, 1.0), (0.35, 0.66), (0.7, 0.2), (1.0, 0.0)):
+            clrStep = QColor(clrShade)
+            clrStep.setAlphaF(clrShade.alphaF() * dblPart)
+            brsPuff.setColorAt(dblStep, clrStep)
+        pntCanvas.setBrush(brsPuff)
+        pntCanvas.drawEllipse(QPointF(), dblWide, dblWide)
+        pntCanvas.restore()
 
 
 def peaks(

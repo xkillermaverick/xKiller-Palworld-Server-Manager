@@ -16,7 +16,7 @@ from .closed import Closed
 from .flow import Flow
 from .focus import framed
 from .forms import Form
-from .widgets import Broad, Group, Icon, Line, Panel, Switch, Tile, button, label
+from .widgets import Broad, Group, Icon, Line, Mark, Panel, Switch, Tile, button, label
 
 # The size of the picture before the name, and where the words begin behind it.
 BADGE = 28
@@ -84,7 +84,7 @@ class Fold(Panel):
             layEnd.addWidget(self.btnArrow)
             layEnd.addWidget(self.chkPower)
             objBridge.sigSettings.connect(self._tell)
-        wgtBadge = Tile(*tupBadge, BADGE) if tupBadge else None
+        self.wgtMark = wgtBadge = Mark(tupBadge[0], blnOn, BADGE) if tupBadge else None
         self.wgtHead = Line(strTitle, strText, wgtEnd, wgtLead=wgtBadge)
         self.wgtHead.lblName.setProperty("role", "fold")
         self.add(self.wgtHead)
@@ -108,6 +108,8 @@ class Fold(Panel):
     def _lay(self, blnOn: bool) -> None:
         """Shows what belongs to a part that is on, or off."""
         self.pnlInside.setVisible(blnOn and self._blnOpen)
+        if self.wgtMark is not None:
+            self.wgtMark.light(blnOn)
         blnChoices = blnOn and self._fncSays is not None and not self.pnlInside.blnNothing
         self.btnArrow.setVisible(blnChoices)
         self.btnArrow.setChecked(self._blnOpen)
@@ -205,6 +207,11 @@ class FeatureForm(Fold):
         if self.wgtInvite is not None:
             self.wgtHead.setVisible(blnOn)
             self.wgtInvite.setVisible(not blnOn)
+
+    @property
+    def usable(self) -> bool:
+        """Says if it is on and nothing keeps it closed."""
+        return self.chkPower.isChecked() and self.wgtClosed.isHidden()
 
     def showEvent(self, evtShown: QShowEvent) -> None:
         """Looks again each time it comes into view. Another page or the control panel can turn a feature on too."""

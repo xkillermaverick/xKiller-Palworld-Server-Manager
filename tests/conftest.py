@@ -299,6 +299,7 @@ def shop(monkeypatch: pytest.MonkeyPatch) -> Iterator:
 @pytest.fixture
 def window(bench: Bench):
     """The app's window over the stand-in server."""
+    from PySide6.QtCore import QCoreApplication, QEvent
     from PySide6.QtWidgets import QApplication
 
     from xkpal.core import agreement
@@ -314,6 +315,9 @@ def window(bench: Bench):
     yield frmWindow
     frmWindow.finish()
     objApp.processEvents()
+    # Old windows would be painted along with every new color, which makes each test slower than the one before.
+    frmWindow.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
 
 
 @pytest.fixture
