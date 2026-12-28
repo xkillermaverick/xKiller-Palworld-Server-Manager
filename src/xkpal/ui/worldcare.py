@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QFileDialog, QWidget
 
+from ..core import addons, saves
 from ..core.language import Name, shown
 from ..core.text import size, when
 from ..core.worlds import check
@@ -289,6 +290,59 @@ def _twice(lstPeople: list[Someone]) -> tuple[Someone, Someone] | None:
             return dicSeen[strName], objOne
         dicSeen[strName] = objOne
     return None
+
+
+class OtherEditor(Tool):
+    """PalworldSaveTools, a program of its own. The server stays off while it is open."""
+
+    def __init__(self, frmWindow: Window) -> None:
+        """Builds the only step."""
+        super().__init__(frmWindow)
+        pnlOpen = Section("", "Change players, Pals, guilds and bases. The server stays off until you close the editor.")
+        self.lblWhere = label("", "soft")
+        pnlOpen.add(self.lblWhere)
+        pnlOpen.add_row(self.btnGo, 1)
+        self.add(pnlOpen)
+        self.refresh()
+
+    @property
+    def there(self) -> bool:
+        """Says if the program is installed."""
+        return bool(self.objEngine.objAddons.version(addons.SAVE_TOOLS, self.objEngine.objLayout))
+
+    def refresh(self) -> None:
+        """Says what the button does now, and which file to choose."""
+        super().refresh()
+        objLayout, blnThere = self.objEngine.objLayout, self.there
+        blnRuns = self.frmWindow.objLatest.running
+        strDo = "Stop and edit" if blnRuns else "Open editor"
+        self.btnGo.setText(shown(strDo if blnThere else "Install PalworldSaveTools"))
+        self.lblWhere.setVisible(blnThere and objLayout is not None)
+        if blnThere and objLayout is not None:
+            pthLevel = objLayout.worlds / saves.active_world(objLayout) / "Level.sav"
+            self.lblWhere.setText(shown(f"When the editor asks for a file, choose {pthLevel}"))
+
+    def ready(self) -> bool:
+        """It needs a server."""
+        return self.objEngine.objLayout is not None
+
+    def _press(self) -> None:
+        """Opens it after a question when somebody could be playing, or the page where it can be installed."""
+        if not self.there:
+            self.frmWindow.open("mods")
+            return
+        if self.frmWindow.objLatest.running and not Ask.sure(
+            self.frmWindow, "Stop the server to edit its world?", "Players get a 1 minute warning.", "Stop and edit"
+        ):
+            return
+        super()._press()
+
+    def go(self) -> Task:
+        """Starts the job."""
+        return self.objEngine.edit_world(60 if self.frmWindow.objLatest.running else 0)
+
+    def done(self) -> None:
+        """The news says what came of it."""
 
 
 class Linked(Tool):

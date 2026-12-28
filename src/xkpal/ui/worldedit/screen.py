@@ -50,6 +50,8 @@ if TYPE_CHECKING:
 
 # With less width than this the list becomes a drop-down.
 _WIDE, _SIDE = 760, 236
+# What Qt takes for no limit.
+_ENDLESS = 16_777_215
 _PALS, _ITEMS, _PLAYER = range(3)
 
 
@@ -618,7 +620,9 @@ class SaveEditor(Tool):
         super().resizeEvent(evtQt)
         blnSmall = self.width() < _WIDE
         self.wgtPeople.make_small(blnSmall)
-        self.wgtPeople.setFixedWidth(self.width() if blnSmall else _SIDE)
+        # Only a side list has a width of its own. Above the rest, it follows the window.
+        self.wgtPeople.setMinimumWidth(0 if blnSmall else _SIDE)
+        self.wgtPeople.setMaximumWidth(_ENDLESS if blnSmall else _SIDE)
         enmWay = QHBoxLayout.Direction.TopToBottom if blnSmall else QHBoxLayout.Direction.LeftToRight
         if self.layColumns.direction() is not enmWay:
             self.layColumns.setDirection(enmWay)

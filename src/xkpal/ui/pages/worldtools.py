@@ -116,6 +116,15 @@ GROUPS: tuple[tuple[str, tuple[Job, ...]], ...] = (
                 "Convert",
             ),
             Job(
+                "other",
+                "pencil-ruler",
+                "indigo",
+                "PalworldSaveTools",
+                "Another editor, also for guilds and bases.",
+                "worldcare",
+                "OtherEditor",
+            ),
+            Job(
                 "rules",
                 "sliders-horizontal",
                 "pink",

@@ -40,7 +40,8 @@ ALSO = {
     "automation": "schedule scheduler scheduled timer cron task time clock weekly daily event weekend auto restart update save",
     "backups": "restore import undo worlds folder copies disk drive usb palworld own",
     "worldtools": "move import convert converter xbox game pass steam save co-op coop transfer character host fix repair "
-    "corrupt corrupted damaged broken level.sav json cross-save crossplay account link guid id worldoption player",
+    "corrupt corrupted damaged broken level.sav json cross-save crossplay account link guid id worldoption player "
+    "edit editor pal pals item items inventory passive skill level talent iv soul give palworldsavetools palstudio",
     "tuneup": "config configuration fixer repair settings file ini engine.ini tick rate ticks fps speed lag rubber banding "
     "60 120 performance threads priority cores optimize tweak",
     "world": "config configuration generator palworldsettings.ini paste copy file",

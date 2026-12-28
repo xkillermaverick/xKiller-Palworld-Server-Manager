@@ -1,0 +1,270 @@
+"""Checks the save editor's engine on two real worlds: reading, every change, writing, and what must stay as it was."""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from conftest import Bench, until
+from xkpal.core import backup
+from xkpal.core.worlds import beings, editing, sources, values
+from xkpal.core.worlds.edit import Being, WorldEdit
+from xkpal.core.worlds.game import MOST_LEVEL, objGame
+from xkpal.core.worlds.people import LEVEL
+from xkpal.core.worlds.savefile import SaveError, open_file
+from xkpal.core.worlds.sources import Place
+from xkpal.core.worlds.splice import Splice
+from xkpal.core.worlds.tools import Target
+
+WORLDS = Path(__file__).parent / "worlds"
+
+
+@pytest.fixture
+def world(tmp_path: Path) -> Path:
+    """A copy of a real world with one player and two Pals."""
+    return Path(shutil.copytree(WORLDS / "small", tmp_path / "world"))
+
+
+def pals(objEdit: WorldEdit) -> list[Being]:
+    """All Pals of a world."""
+    return [objOne for objOne in objEdit.objNow.dicBeings.values() if not objOne.blnPerson]
+
+
+def again(objEdit: WorldEdit, pthWorld: Path) -> WorldEdit:
+    """Writes the changes, and opens the world once more."""
+    objEdit.write(pthWorld)
+    return WorldEdit(pthWorld)
+
+
+# Values
+
+
+def test_values_are_written_as_they_were_read() -> None:
+    """Every player and Pal, taken apart and put together again, gives the same bytes."""
+    for strName in ("small", "unicode"):
+        objEdit = WorldEdit(WORLDS / strName)
+        bytData = objEdit.objSave.bytData
+        for objBeing in objEdit.objNow.dicBeings.values():
+            dicPair, intNext = values.take_apart(bytData, objBeing.intStart, objBeing.intEnd)
+            bytPair = values.write_fields(dicPair)
+            assert bytPair == bytes(bytData[objBeing.intStart : intNext])
+
+
+@pytest.mark.parametrize("strText", ["", "Maverick", "Größe", "日本語", "🤬🇺🇸"])
+def test_text_of_every_kind(strText: str) -> None:
+    """The game writes plain letters in one way and all others in another."""
+    bytText = values.text(strText)
+    assert values.text_at(bytText, 0) == (strText, len(bytText))
+
+
+def test_a_splice_changes_sizes_and_counts() -> None:
+    """Several pieces are put in at once, given by where they were before."""
+    objSplice = Splice(bytearray(b"\x02\x00\x00\x00abcdef"))
+    objSplice.put(4, 6, b"XYZ", ())
+    objSplice.put(8, 9, b"", ())
+    objSplice.count(0, 5)
+    assert objSplice.done() == b"\x07\x00\x00\x00XYZcdf"
+
+
+# Changes
+
+
+def test_a_world_nobody_changed_stays_the_same() -> None:
+    """Without a change not one byte is different."""
+    for strName in ("small", "unicode"):
+        objEdit = WorldEdit(WORLDS / strName)
+        assert objEdit.written() == open_file(WORLDS / strName / LEVEL).bytData
+
+
+def test_a_pal_is_changed_and_read_again(world: Path) -> None:
+    """Everything the editor offers for a Pal is in the save afterwards, and nobody else is different."""
+    objEdit = WorldEdit(world)
+    objPal, objOther = pals(objEdit)
+    dicWish: dict[str, Any] = {
+        "name": "Größe 日本",
+        "level": 50,
+        "gender": "Male",
+        "stars": 4,
+        "talents": {"health": 100, "attack": 90, "defense": 80},
+        "souls": {"work": 5},
+        "passives": ["Legend"],
+        "moves": ["AcidRain"],
+        "alpha": True,
+        "work": {"Handcraft": 2},
+    }
+    objEdit.apply({"do": "pal", "id": objPal.strId, "set": dicWish | {"heal": True}})
+    objSeen = again(objEdit, world)
+    dicSeen = objSeen.objNow.dicBeings[objPal.strId].dicShown
+    for strName, varWish in dicWish.items():
+        varSeen = dicSeen[strName]
+        assert (varSeen | varWish if isinstance(varWish, dict) else varWish) == varSeen, strName
+    assert dicSeen["exp"] == objGame.exp(50, blnPerson=False)
+    assert "AcidRain" in dicSeen["known"]
+    assert not dicSeen["ill"]
+    assert dicSeen["sanity"] == 100
+    assert objSeen.objNow.dicBeings[objOther.strId].dicShown == objOther.dicShown
+
+
+@pytest.mark.parametrize(
+    ("dicSet", "strWhy"),
+    [
+        ({"level": MOST_LEVEL + 1}, "The level"),
+        ({"level": "many"}, "The level"),
+        ({"stars": 5}, "stars"),
+        ({"talents": {"health": 101}}, "talent"),
+        ({"talents": {"luck": 1}}, "luck"),
+        ({"passives": ["Legend", "Rare", "Nocturnal", "Deffence_up3", "ElementBoost_Fire_2_PAL"]}, "at most 4"),
+        ({"passives": ["Nonsense"]}, "Nonsense"),
+        ({"moves": ["Nonsense"]}, "Nonsense"),
+        ({"kind": "Nonsense"}, "not known"),
+        ({"gender": "Both"}, "male or female"),
+        ({"owner": "me"}, "owner"),
+    ],
+)
+def test_impossible_wishes_change_nothing(dicSet: dict[str, Any], strWhy: str) -> None:
+    """A wish the game does not allow is refused with a reason, and the world is as it was."""
+    objEdit = WorldEdit(WORLDS / "small")
+    objPal = pals(objEdit)[0]
+    with pytest.raises(SaveError, match=strWhy):
+        objEdit.apply({"do": "pal", "id": objPal.strId, "set": {"name": "Not kept", **dicSet}})
+    assert objEdit.objNow == objEdit.objFirst
+    assert not objEdit.lstChanges
+
+
+def test_unknown_changes_are_refused() -> None:
+    """The control panel sends changes too, so anything may come."""
+    objEdit = WorldEdit(WORLDS / "small")
+    for dicWrong in ({}, {"do": "explode"}, {"do": "pal"}, {"do": "pal", "id": "x", "set": {}}, {"do": "item", "in": "x"}):
+        with pytest.raises(SaveError):
+            objEdit.apply(dicWrong)
+    assert objEdit.objNow == objEdit.objFirst
+
+
+def test_pals_are_added_copied_moved_and_removed(world: Path) -> None:
+    """New Pals belong to the owner of the box, and boxes, Pals and guild agree with each other."""
+    objEdit = WorldEdit(world)
+    (objFolk,) = objEdit.objNow.dicFolks.values()
+    objFirst, objSecond = pals(objEdit)
+    dicAdded = objEdit.apply({"do": "add", "to": objFolk.strPalbox, "set": {"kind": "Anubis", "level": 30}})
+    dicCopied = objEdit.apply({"do": "clone", "id": objFirst.strId, "times": 3, "to": objFolk.strPalbox})
+    objEdit.apply({"do": "move", "id": objFirst.strId, "to": objFolk.strPalbox})
+    objEdit.apply({"do": "remove", "id": objSecond.strId})
+    objSeen = again(objEdit, world)
+    lstIds = [objPal.strId for objPal in objSeen.pals_in(objFolk.strPalbox)]
+    assert set(lstIds) == {*dicAdded["made"], *dicCopied["made"], objFirst.strId}
+    assert objSecond.strId not in objSeen.objNow.dicBeings
+    objNew = objSeen.objNow.dicBeings[dicAdded["made"][0]]
+    assert objNew.dicShown["species"] == "Anubis"
+    assert objNew.dicShown["owner"] == objFolk.strId
+    assert objNew.dicShown["passives"] == []
+    assert objNew.strGroup == objSeen.body(objFolk.strId).strGroup
+    assert not beings.odd(objNew.dicShown)
+
+
+def test_a_full_box_takes_nobody() -> None:
+    """A team has five places."""
+    objEdit = WorldEdit(WORLDS / "small")
+    (objFolk,) = objEdit.objNow.dicFolks.values()
+    with pytest.raises(SaveError, match="no room"):
+        objEdit.apply({"do": "clone", "id": pals(objEdit)[0].strId, "times": 9, "to": objFolk.strTeam})
+    assert objEdit.objNow == objEdit.objFirst
+
+
+def test_a_player_and_the_bags(world: Path) -> None:
+    """Some of a player is in the world, some in a file of their own. Both are written."""
+    objEdit = WorldEdit(world)
+    (objFolk,) = objEdit.objNow.dicFolks.values()
+    strBag = objFolk.dicBags["bag"]
+    intFirst = min(objEdit.objNow.dicStores[strBag].dicStacks)
+    dicSet = {"name": "Maverick", "level": 20, "points": 7, "technology": 50, "ancient": 9, "stats": {"weight": 4}}
+    objEdit.apply({"do": "player", "id": objFolk.strId, "set": dicSet})
+    objEdit.apply({"do": "item", "in": strBag, "place": 20, "item": "Wood", "count": 500})
+    objEdit.apply({"do": "item", "in": strBag, "place": intFirst, "count": 0})
+    objSeen = again(objEdit, world)
+    dicSeen = objSeen.body(objFolk.strId).dicShown
+    assert (dicSeen["name"], dicSeen["level"], dicSeen["points"], dicSeen["stats"]["weight"]) == ("Maverick", 20, 7, 4)
+    assert objSeen.objNow.dicFolks[objFolk.strId].dicPoints == {"technology": 50, "ancient": 9}
+    dicStacks = objSeen.objNow.dicStores[strBag].dicStacks
+    assert (dicStacks[20].strItem, dicStacks[20].intCount) == ("Wood", 500)
+    assert intFirst not in dicStacks
+
+
+def test_an_old_world_takes_no_new_weapons() -> None:
+    """Weapons were written differently before 2025. The editor says what to do instead of guessing."""
+    objEdit = WorldEdit(WORLDS / "small")
+    (objFolk,) = objEdit.objNow.dicFolks.values()
+    with pytest.raises(SaveError, match="older Palworld"):
+        objEdit.apply({"do": "item", "in": objFolk.dicBags["bag"], "item": "AssaultRifle_Default1"})
+
+
+def test_the_last_change_is_taken_back() -> None:
+    """One step after the other, back to the beginning."""
+    objEdit = WorldEdit(WORLDS / "small")
+    strId = pals(objEdit)[0].strId
+    for intLevel in (10, 20):
+        objEdit.apply({"do": "pal", "id": strId, "set": {"level": intLevel}})
+    objEdit.take_back()
+    assert objEdit.objNow.dicBeings[strId].dicShown["level"] == 10
+    objEdit.take_back()
+    objEdit.take_back()
+    assert objEdit.objNow == objEdit.objFirst
+
+
+def test_changes_are_made_again_on_a_newer_world(world: Path, tmp_path: Path) -> None:
+    """The world goes on while somebody edits. What is not possible any more is said, the rest is done."""
+    objEdit = WorldEdit(world)
+    objFirst, objSecond = pals(objEdit)
+    objEdit.apply({"do": "pal", "id": objFirst.strId, "set": {"level": 40}})
+    objEdit.apply({"do": "pal", "id": objSecond.strId, "set": {"level": 41}})
+    pthNewer = Path(shutil.copytree(world, tmp_path / "newer"))
+    objSold = WorldEdit(pthNewer)
+    objSold.apply({"do": "remove", "id": objSecond.strId})
+    objSold.write(pthNewer)
+    objAgain, lstLeft = editing.redo(pthNewer, objEdit.lstChanges)
+    assert objAgain.objNow.dicBeings[objFirst.strId].dicShown["level"] == 40
+    assert len(lstLeft) == 1
+    assert editing.told(1, lstLeft)[1].startswith("1 change not possible any more")
+
+
+def test_what_cannot_be_in_an_ordinary_game() -> None:
+    """The mark says why, and an ordinary Pal has none."""
+    dicPal = pals(WorldEdit(WORLDS / "small"))[0].dicShown
+    assert not beings.odd(dicPal)
+    assert "above" in beings.odd(dicPal | {"level": 99})
+    assert "talent" in beings.odd(dicPal | {"talents": {"health": 200}})
+    assert "caught" in beings.odd(dicPal | {"kind": "GYM_ElecPanda"})
+    assert not beings.odd(dicPal | {"kind": "FromSomeMod", "level": 999})
+
+
+# The editor of a server
+
+
+def test_the_editor_saves_into_the_servers_world(bench: Bench, world: Path) -> None:
+    """The server stops, the world is backed up and changed, and the server comes back."""
+    bench.up()
+    objEngine = bench.objEngine
+    objTask = objEngine.objWorlds.move(sources.from_path(world), Target(Place.SERVER))
+    until(objTask.objFinished.is_set, 60)
+    assert not objTask.strProblem
+    bench.ready()
+    objEditing = objEngine.objEditing
+    objSession = objEditing.open(objEditing.own_world())
+    with pytest.raises(SaveError, match="Nothing was changed"):
+        objEditing.save()
+    objPal = pals(objSession.objEdit)[0]
+    assert [objPlace.strKind for objPlace in objSession.places()] == ["team", "palbox", "base"]
+    objSession.change({"do": "pal", "id": objPal.strId, "set": {"level": 44}})
+    assert objSession.intChanges == 1
+    objTask = objEditing.save()
+    until(objTask.objFinished.is_set, 60)
+    assert not objTask.strProblem
+    assert objEditing.objSession is None
+    assert not objSession.pthCopy.exists()
+    pthWorld = objEditing.own_world().pthFrom
+    assert WorldEdit(pthWorld).objNow.dicBeings[objPal.strId].dicShown["level"] == 44
+    assert objEngine.objWorlds.objOutcome.lstText[0] == "1 change saved."
+    assert "tools" in {objOne.strReason for objOne in backup.list_backups(objEngine.backup_folder)}
+    bench.ready()

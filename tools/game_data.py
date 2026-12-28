@@ -24,6 +24,8 @@ _LESS = re.compile("reduction|penalty|extension", re.IGNORECASE)
 _UNNAMED = re.compile(r"_|[a-z][A-Z]|[a-z]\d+$")
 # These kinds have no name in the tables.
 _KINDS = {"SpecialWeapon": "Sphere", "Ammo": "Ammo", "Blueprint": "Schematic"}
+# The second or third of the same kind.
+_RANK = re.compile(r"([23])$")
 _OTHER = re.compile(r"\{Group_[^}]*\}")
 
 
@@ -63,6 +65,8 @@ def _items(dicTables: dict[str, Any]) -> dict[str, Any]:
             continue
         if dicOne["name"] == dicOne["asset"] and _UNNAMED.search(dicOne["name"]):
             continue
+        if dicOne["asset"].startswith("PalSummon_"):
+            strKind = "Material"
         dicWears = dicTables["items_dynamic"].get(dicOne["asset"], {}).get("dynamic", {})
         dicItems[dicOne["asset"]] = {
             "name": dicOne["name"],
@@ -70,6 +74,15 @@ def _items(dicTables: dict[str, Any]) -> dict[str, Any]:
             "rarity": dicOne["rarity"],
             "most": dicOne["max_stack"],
         } | ({"wears": dicWears["type"], "lasts": dicWears["durability"]} if dicWears else {})
+    # The best plans of hats were named by a machine in the tables. Their name follows from the plain one.
+    for strId, dicOne in dicItems.items():
+        if strId.startswith("Blueprint_Head0") and (dicPlain := dicItems.get(f"{strId[:-1]}1")):
+            dicOne["name"] = f"{dicPlain['name'][:-1]}{strId[-1]}"
+            if strId.endswith("_5"):
+                dicOne["old"] = True
+        # Palworld 1.0 took "+1" and "+2" of an accessory out of the game. Old worlds still have some.
+        if dicOne["kind"] == "Accessory" and (mchRank := _RANK.search(strId)) and f"{strId[:-1]}1" in dicItems:
+            dicOne |= {"name": f"{dicOne['name']} +{int(mchRank[1]) - 1}", "old": True}
     return dict(sorted(dicItems.items(), key=lambda tupOne: (tupOne[1]["name"].lower(), tupOne[1]["rarity"])))
 
 

@@ -8,11 +8,11 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QFileDialog
 
-from ...core import addons, backup, disks, gamecopies, saves, text
+from ...core import backup, disks, gamecopies, saves, text
 from ...core.language import shown
 from ..forms import Choice, Form
 from ..links import show_place
-from ..widgets import Ask, Card, Line, Page, Picked, Section, Table, Tabs, button, label, row
+from ..widgets import Ask, Line, Page, Picked, Section, Table, Tabs, button, label, row
 
 if TYPE_CHECKING:
     from ...core.backup import Backup
@@ -163,15 +163,6 @@ class Backups(Page):
         self.tblWorlds.sigPicked.connect(self._picked)
         self.add(wgtWorlds)
 
-        pnlEdit = Card(
-            "Save editor",
-            "Change players, Pals, guilds and bases. The server stays off until you close the editor.",
-        )
-        self.lblWhere = label("", "soft")
-        pnlEdit.add(self.lblWhere)
-        self.btnEdit = button("", self._edit)
-        pnlEdit.add_row(self.btnEdit, 1)
-        self.add(pnlEdit)
         self.finish()
         self._blnListing = False
         self._varSeen: object = None
@@ -201,13 +192,6 @@ class Backups(Page):
         objNow = self.frmWindow.objLatest
         blnIdle = objNow.objTask is None
         self.btnMake.setEnabled(blnIdle and objEngine.objLayout is not None)
-        blnReady = bool(objEngine.objAddons.version(addons.SAVE_TOOLS, objEngine.objLayout))
-        self.btnEdit.setText(
-            shown("Stop and edit" if objNow.running else "Open editor" if blnReady else "Install PalworldSaveTools")
-        )
-        if objNow.running and not blnReady:
-            self.btnEdit.setText(shown("Install PalworldSaveTools"))
-        self.btnEdit.setEnabled(blnIdle and objEngine.objLayout is not None)
         self.btnForget.parentWidget().setVisible(bool(objEngine.settings.objBackup.strCopyTo))
         self._picked()
         self._show_makers()
@@ -284,11 +268,6 @@ class Backups(Page):
         self._show_disk()
         lstWorlds = objSeen.lstWorlds
         self.tblWorlds.fill(lstWorlds)
-        objActive = next((objWorld for objWorld in lstWorlds if objWorld.blnActive), None)
-        self.lblWhere.setText(
-            shown(f"When the editor asks for a file, choose {objActive.pthFolder / 'Level.sav'}" if objActive else "")
-        )
-        self.lblWhere.setVisible(objActive is not None)
 
     def _picked(self) -> None:
         """Lets only the buttons work that fit what is chosen."""
@@ -415,18 +394,6 @@ class Backups(Page):
             "Add world",
         ):
             self.objBridge.attempt(lambda: self.objEngine.import_world(Path(strPath)))
-
-    def _edit(self) -> None:
-        """Opens the save editor, or the page to install it."""
-        objEngine = self.objEngine
-        if not objEngine.objAddons.version(addons.SAVE_TOOLS, objEngine.objLayout):
-            self.frmWindow.open("mods")
-            return
-        if self.frmWindow.objLatest.running and not Ask.sure(
-            self.frmWindow, "Stop the server to edit its world?", "Players get a 1 minute warning.", "Stop and edit"
-        ):
-            return
-        self.objBridge.attempt(lambda: objEngine.edit_world(60 if self.frmWindow.objLatest.running else 0))
 
 
 create = Backups

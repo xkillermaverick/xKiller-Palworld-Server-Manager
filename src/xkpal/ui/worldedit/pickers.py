@@ -282,11 +282,14 @@ def moves(setHas: set[str]) -> list[Offer]:
 
 
 def items() -> list[Offer]:
-    """Every item, except eggs, which need a Pal in them."""
-    lstOffers = []
+    """Every item, except eggs, which need a Pal in them, and what the game no longer has."""
+    lstOffers, setSeen = [], set()
     for strId, dicOne in objGame.dicAll["items"].items():
-        if dicOne.get("wears") == "unknown":
+        # A few things are in the game twice, with nothing that tells them apart.
+        tupLooks = dicOne["name"], dicOne["kind"], dicOne["rarity"]
+        if dicOne.get("wears") == "unknown" or dicOne.get("old") or tupLooks in setSeen:
             continue
+        setSeen.add(tupLooks)
         objMark = marks.ITEMS.get(dicOne["kind"], marks.OTHER_ITEM)
         intRare = max(0, min(dicOne["rarity"], len(_RARE) - 1))
         lstMarks = [marks.Mark(objMark.strIcon, marks.rarity(intRare), "")]
