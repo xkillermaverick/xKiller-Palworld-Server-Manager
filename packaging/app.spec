@@ -17,7 +17,7 @@ Packager: @KEEPER@
 AutoReqProv: no
 Requires: libc.so.6(GLIBC_@GLIBC@)(64bit)
 @NEEDS@
-@WAYLAND@
+@MORE@
 Suggests: podman, bubblewrap, wine, clamav
 
 %description

@@ -99,6 +99,16 @@ WAYLAND = {
     "libwayland-cursor.so.0": Library("libwayland-cursor0", "wayland"),
     "libwayland-egl.so.1": Library("libwayland-egl1", "wayland"),
 }
+# The player for video backgrounds asks for these. It is only fetched by people who choose a video: core/extras.py.
+VIDEO = {
+    "libXext.so.6": Library("libxext6", "libxext"),
+    "libXrandr.so.2": Library("libxrandr2", "libxrandr"),
+    "libdrm.so.2": Library("libdrm2", "libdrm"),
+    "libpulse.so.0": Library("libpulse0", "libpulse"),
+    "libva.so.2": Library("libva2", "libva"),
+    "libva-drm.so.2": Library("libva-drm2", "libva"),
+    "libva-x11.so.2": Library("libva-x11-2", "libva"),
+}
 # Part of the system itself, and GNOME's own look, which Qt only uses where it is.
 _LEFT_OUT = re.compile(
     r"ld-linux.*|lib(c|m|dl|rt|util|resolv|pthread)\.so\..*"
@@ -190,7 +200,7 @@ def _deb(pthShown: Path, strFile: str) -> None:
         "SIZE": str(_size(pthTree) // 1024),
         "MACHINE": DEBIAN,
         "NEEDS": ", ".join(_packages(NEEDED, "strDebian")),
-        "WAYLAND": ", ".join(_packages(WAYLAND, "strDebian")),
+        "MORE": ", ".join(_packages(WAYLAND | VIDEO, "strDebian")),
     }
     (pthTree / "DEBIAN/control").write_text(_fill_in("control", dicWords), encoding="utf-8")
     run("dpkg-deb", "--root-owner-group", "-Zxz", "--build", pthTree, OUT / f"{strFile}.deb")
@@ -207,7 +217,7 @@ def _rpm(pthShown: Path, strFile: str) -> None:
     dicWords = {
         "TREE": str(pthTree),
         "NEEDS": "\n".join(f"Requires: {strName}" for strName in _by_name(NEEDED)),
-        "WAYLAND": "\n".join(f"Recommends: {strName}" for strName in _by_name(WAYLAND)),
+        "MORE": "\n".join(f"Recommends: {strName}" for strName in _by_name(WAYLAND | VIDEO)),
     }
     (pthWork / "app.spec").write_text(_fill_in("app.spec", dicWords), encoding="utf-8")
     # Its own list of packages, because the one of the system belongs to root.
@@ -221,6 +231,7 @@ def _arch(pthShown: Path, strFile: str) -> None:
     pthTree = _tree(pthShown, "arch", "opt")
     lstMore = [f"depend = glibc>={GLIBC}", *(f"depend = {strName}" for strName in _packages(NEEDED, "strArch"))]
     lstMore += [f"optdepend = {strName}: a window under Wayland" for strName in _packages(WAYLAND, "strArch")]
+    lstMore += [f"optdepend = {strName}: a video as the background" for strName in _packages(VIDEO, "strArch")]
     dicWords = {"DATE": str(int(time.time())), "SIZE": str(_size(pthTree)), "MACHINE": OTHERS, "NEEDS": "\n".join(lstMore)}
     (pthTree / ".PKGINFO").write_text(_fill_in("pkginfo", dicWords), encoding="utf-8")
     tupNobody = ("--uid", "0", "--gid", "0", "--uname", "root", "--gname", "root")

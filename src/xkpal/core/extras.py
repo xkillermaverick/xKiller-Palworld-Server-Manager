@@ -12,6 +12,8 @@ import ctypes
 import fnmatch
 import importlib
 import importlib.util
+import logging
+import os
 import re
 import zipfile
 from dataclasses import dataclass
@@ -24,6 +26,7 @@ from .files import remove_tree
 from .layout import MAC, WINDOWS
 from .tasks import Task
 
+logApp = logging.getLogger(__name__)
 READY = "ready.txt"
 LARGEST = 400 * 1024 * 1024
 
@@ -109,7 +112,7 @@ def use(objExtra: Extra, pthTools: Path) -> bool:
     strTop = objExtra.strModule.partition(".")[0]
     objTop, pthPart = importlib.import_module(strTop), pthFolder / strTop
     if WINDOWS:
-        _load_libraries(pthPart)
+        _load_libraries(Path(objTop.__path__[0]), pthPart)
     else:
         _link_libraries(Path(objTop.__path__[0]), pthPart)
     objTop.__path__.append(str(pthPart))
@@ -121,12 +124,18 @@ def use(objExtra: Extra, pthTools: Path) -> bool:
     return _can_import(objExtra)
 
 
-def _load_libraries(pthPart: Path) -> None:
-    """Windows looks for a library beside the program, but takes one that is loaded already. The order is who needs whom."""
+def _load_libraries(pthMain: Path, pthPart: Path) -> None:
+    """Windows takes a library that is loaded already, so all are loaded here. The order is who needs whom.
+
+    One of them needs a part of Qt that the app itself does not use, so Windows is told where the rest of Qt is.
+    """
+    os.add_dll_directory(str(pthMain))
     for strPattern in ("avutil-*.dll", "swresample-*.dll", "swscale-*.dll", "avcodec-*.dll", "avformat-*.dll", "Qt6*.dll"):
         for pthLibrary in pthPart.glob(strPattern):
-            with contextlib.suppress(OSError):
+            try:
                 ctypes.WinDLL(str(pthLibrary))
+            except OSError as excError:
+                logApp.warning("%s does not load: %s", pthLibrary.name, excError)
 
 
 def _link_libraries(pthMain: Path, pthPart: Path) -> None:
