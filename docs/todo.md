@@ -18,6 +18,15 @@ Everything xKillerMaverick asked for and that is still open, taken from the whol
 - [x] Paste and copy settings, so no website is needed to make the file.
 - [x] Recommended for this computer: player limit, tick rate, base limits and memory restart from the processor, memory and disk, each with its reason. After ten minutes with players it uses what the server really needed.
 
+Settings from elsewhere, for 3.2.0. Asked for on December 28, 2026.
+
+- [ ] Bring in an old settings file in one step: old names and values are updated, what the game no longer has is named, and what is new stays as it is. Name, passwords and ports only when they are wanted.
+- [ ] The same from AMP's own file, from a preset and from a co-op world.
+- [ ] AMP writes the settings file again at every start, from its own copy. So every change made here goes to AMP too, and waits when AMP cannot be reached.
+- [ ] Take the settings over from AMP, and send all of them to AMP, also for a server that AMP does not run yet.
+- [ ] World settings of a server on another computer, through AMP.
+- [ ] The same for the list of mods, which AMP writes again as well.
+
 ## 3. Palworld versions
 
 - [x] Detect the version of the installed server and the one a world was last played with, and show both.
@@ -172,6 +181,15 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [x] Roles people make themselves: ready-made ones to start from (viewer, moderator, admin, owner), each right on or off, and own names for them. The same lists count for the site, the bots and chat commands.
 - [x] App to app: this app on your own computer connects to this app on the server's computer, and then has full control, also of the program itself. Without the app over there, only what the game allows from outside is shown, and force-closing, files, installing and updating are hidden.
 - [x] The site's own name, picture, color, welcome words and landscape, which pages it has, and how strict it is.
+
+Accounts, for 3.3.0. Asked for on December 28, 2026.
+
+- [ ] A real database under accounts, sign-ins, events and players: SQLite, which comes with Python and needs no setup. What is there now moves over by itself, with a copy kept.
+- [ ] MariaDB, MySQL or PostgreSQL instead, for people who have one, with a button that tries the connection and one that moves everything there or back.
+- [ ] Names for the ready-made roles that say what they are for: Founder, Manager, Helper, Watcher, and Member for somebody who pays for a server. They can be renamed.
+- [ ] Ranks: nobody can change somebody of the same rank or above, or give away a right they do not have. One founder always stays.
+- [ ] Rights for one server only, access that ends on a date, and a list of who changed whose rights.
+
 - [ ] More of your own: what the dashboard of the control panel shows, and the wording of every message.
 - [x] Plug-ins that add pages to the site, with a guide and an example.
 - [x] Mods from the site: pak files, and Lua mods for UE4SS.
@@ -222,6 +240,16 @@ Asked for on December 27, 2026. No half measures.
 - [x] Sandbox: keep the server away from everything it does not need, with what each system has for that.
 - [x] SteamCMD everywhere: the one this app sets up, one that is already installed, and the one inside a container.
 - [x] AMP by CubeCoders: notice a server that AMP looks after, and start, stop, update and read it through AMP, so that the two never fight over it. Taking a server over from AMP, with its world and settings, is also possible. The same for Pelican, Pterodactyl, LinuxGSM, systemd, Windows services and other containers.
+
+Everywhere, for 3.3.0. Asked for on December 28, 2026.
+
+- [ ] A rented server without a screen: one line sets everything up, and the first account is made in the terminal or with a code in the browser.
+- [ ] An image of this app for Docker and Podman, for processors from Intel, AMD and ARM, with a ready Compose file.
+- [ ] An egg for Pelican and Pterodactyl and a template for AMP, so that a hosting company can offer this app beside the server.
+- [ ] Settings from the environment (address, port, folder, database), which is how hosting companies set things.
+- [ ] Behind another web server: a path of its own such as /palworld, and the right address of each visitor.
+- [ ] Hosts where nothing may be installed and only one folder is writable. What is not possible there is hidden, with the reason.
+
 - [ ] Intel Macs: Homebrew has nothing ready for them since September 2026, so a new Python by that way is built on the computer and takes long (`core/pieces.py`). Python's own package would be faster.
 - [ ] Try all of that on the real thing: AMP, Pelican, a Windows service, Docker Desktop on Windows, and a Mac. So far AMP and the panels were only stand-ins.
 
