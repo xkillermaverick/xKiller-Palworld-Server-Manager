@@ -10,10 +10,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from conftest import Bench, spin, until
-from site_standin import KEY, Site
+from site_standin import KEY, Ed25519PrivateKey, Site
 from xkpal import services
 from xkpal.core import account, commercial, productkey
 from xkpal.core.paths import AppPaths

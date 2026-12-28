@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QGuiApplication, QImage
@@ -39,18 +40,19 @@ def check_logo(frmWindow: Window) -> list[str]:
 def check_places(frmWindow: Window) -> list[str]:
     """Puts the app in the menu and on a desktop, and takes it away again. Says what did not work."""
     objPaths, lstProblems = frmWindow.objEngine.objPaths, []
-    # A name of its own, so that the real entry of a real installation is never touched.
-    objOwn = AppPaths(objPaths.pthRoot, "Self test")
+    # A name of its own, so that neither a real installation nor a second test at the same moment is ever touched.
+    strOwn = f"Self test {os.getpid()}"
+    objOwn = AppPaths(objPaths.pthRoot, strOwn)
     desktop.set_in_menu(True, objOwn)
-    if not desktop.in_menu("Self test"):
+    if not desktop.in_menu(strOwn):
         lstProblems.append(f"The app is missing here: {desktop.IN_MENU}")
     desktop.set_on_desktop(True, objPaths.pthRoot, objOwn)
-    pthEntry = desktop.on_desktop(objPaths.pthRoot, "Self test")
+    pthEntry = desktop.on_desktop(objPaths.pthRoot, strOwn)
     if not pthEntry.exists():
         lstProblems.append("The app is not on the desktop")
     desktop.set_on_desktop(False, objPaths.pthRoot, objOwn)
     desktop.set_in_menu(False, objOwn)
-    if pthEntry.exists() or desktop.in_menu("Self test"):
+    if pthEntry.exists() or desktop.in_menu(strOwn):
         lstProblems.append("The app stayed in the menu or on the desktop")
     objAwake = power.Awake("Self test")
     blnAwake, blnFast = objAwake.hold(), power.full_speed()

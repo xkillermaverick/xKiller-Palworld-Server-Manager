@@ -8,7 +8,6 @@ import urllib.error
 import zipfile
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from xkpal import HOMEPAGE, services
 from xkpal.core import download as net
@@ -16,6 +15,9 @@ from xkpal.core import proof
 from xkpal.core.download import DownloadError
 from xkpal.core.parts import updater
 from xkpal.core.tasks import Task
+
+# There is no such package for every computer the app runs on, an Intel Mac for example.
+Ed25519PrivateKey = pytest.importorskip("cryptography.hazmat.primitives.asymmetric.ed25519").Ed25519PrivateKey
 
 # Whoever builds the app, for these tests.
 _SIGNER = Ed25519PrivateKey.generate()

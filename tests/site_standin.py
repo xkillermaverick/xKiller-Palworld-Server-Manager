@@ -14,7 +14,10 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+import pytest
+
+# There is no such package for every computer the app runs on, an Intel Mac for example.
+Ed25519PrivateKey = pytest.importorskip("cryptography.hazmat.primitives.asymmetric.ed25519").Ed25519PrivateKey
 
 KEY = "7KQ2M-XH4PD-9RTWA-C6VBN-E3FGJ"
 CODE = "7KQ2-MXH4"
