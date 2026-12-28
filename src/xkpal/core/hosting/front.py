@@ -12,7 +12,7 @@ import ssl
 from pathlib import Path
 
 from ..files import write_atomic
-from ..layout import LINUX, WINDOWS
+from ..layout import LINUX, MAC, WINDOWS
 from ..programs import run_long
 from ..tasks import Task
 from . import letsencrypt
@@ -148,7 +148,6 @@ _PARTS = (
 _PART_PLACES = (
     "/usr/lib/apache2/modules", "/usr/lib64/httpd/modules", "/etc/httpd/modules", "/usr/lib/httpd/modules",
     "/usr/lib64/apache2", "/usr/lib/apache2", "/opt/homebrew/lib/httpd/modules", "/usr/local/lib/httpd/modules",
-    "/usr/libexec/apache2",
 )  # fmt: skip
 
 
@@ -157,10 +156,11 @@ def _for_apache(pthData: Path, pthProgram: Path, strName: str, intPort: int) -> 
     pthChain, pthKey = letsencrypt.files(pthData / "certificates", strName)
     pthParts = pthProgram.parents[1] / "modules"
     if not WINDOWS:
-        pthParts = next((Path(strOne) for strOne in _PART_PLACES if Path(strOne, "mod_ssl.so").is_file()), pthParts)
-    # A Mac brings its own Apache with parts for itself, and the one from Homebrew has others.
-    if pthProgram.is_relative_to("/opt/homebrew"):
-        pthParts = Path("/opt/homebrew/lib/httpd/modules")
+        tupPlaces = _PART_PLACES
+        # A Mac brings its own Apache, and the parts of the one from Homebrew do not fit it. That one names its folder.
+        if MAC and not any(bytOne in pthProgram.read_bytes() for bytOne in (b"/opt/homebrew/", b"/usr/local/")):
+            tupPlaces = ("/usr/libexec/apache2",)
+        pthParts = next((Path(strOne) for strOne in tupPlaces if Path(strOne, "mod_ssl.so").is_file()), pthParts)
     lstWork = [strPart for strPart in _WORK if (pthParts / f"mod_{strPart}.so").is_file()]
     strParts = "\n".join(
         f"LoadModule {strPart}_module {_quoted(pthParts / f'mod_{strPart}.so')}"
