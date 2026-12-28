@@ -1,4 +1,4 @@
-"""Checks the save editor's engine on two real worlds: reading, every change, writing, and what must stay as it was."""
+"""Checks the save editor's engine on three real worlds: reading, every change, writing, and what must stay as it was."""
 
 from __future__ import annotations
 
@@ -23,10 +23,10 @@ from xkpal.ui.widgets import Ask
 WORLDS = Path(__file__).parent / "worlds"
 
 
-@pytest.fixture
-def world(tmp_path: Path) -> Path:
-    """A copy of a real world with one player and two Pals."""
-    return Path(shutil.copytree(WORLDS / "small", tmp_path / "world"))
+@pytest.fixture(params=["small", "now"])
+def world(tmp_path: Path, request: pytest.FixtureRequest) -> Path:
+    """A copy of a real world with one player and a few Pals: from an old Palworld, and as 1.1.1 saved it."""
+    return Path(shutil.copytree(WORLDS / request.param, tmp_path / "world"))
 
 
 def pals(objEdit: WorldEdit) -> list[Being]:
@@ -45,7 +45,7 @@ def again(objEdit: WorldEdit, pthWorld: Path) -> WorldEdit:
 
 def test_values_are_written_as_they_were_read() -> None:
     """Every player and Pal, taken apart and put together again, gives the same bytes."""
-    for strName in ("small", "unicode"):
+    for strName in ("small", "unicode", "now"):
         objEdit = WorldEdit(WORLDS / strName)
         bytData = objEdit.objSave.bytData
         for objBeing in objEdit.objNow.dicBeings.values():
@@ -75,7 +75,7 @@ def test_a_splice_changes_sizes_and_counts() -> None:
 
 def test_a_world_nobody_changed_stays_the_same() -> None:
     """Without a change not one byte is different."""
-    for strName in ("small", "unicode"):
+    for strName in ("small", "unicode", "now"):
         objEdit = WorldEdit(WORLDS / strName)
         assert objEdit.written() == open_file(WORLDS / strName / LEVEL).bytData
 
@@ -201,6 +201,21 @@ def test_an_old_world_takes_no_new_weapons() -> None:
         objEdit.apply({"do": "item", "in": objFolk.dicBags["bag"], "item": "AssaultRifle_Default1"})
 
 
+def test_a_new_weapon_wears_out_and_is_repaired(tmp_path: Path) -> None:
+    """In the newest format, weapons and armor have a condition of their own. New ones are whole."""
+    pthWorld = Path(shutil.copytree(WORLDS / "now", tmp_path / "world"))
+    objEdit = WorldEdit(pthWorld)
+    (objFolk,) = objEdit.objNow.dicFolks.values()
+    strBag = objFolk.dicBags["bag"]
+    for intPlace, strItem in ((20, "AssaultRifle_Default1"), (21, "ClothArmor")):
+        objEdit.apply({"do": "item", "in": strBag, "place": intPlace, "item": strItem, "count": 1})
+    objSeen = again(objEdit, pthWorld)
+    dicStacks = objSeen.objNow.dicStores[strBag].dicStacks
+    assert [dicStacks[intPlace].strItem for intPlace in (20, 21)] == ["AssaultRifle_Default1", "ClothArmor"]
+    assert dicStacks[20].strThing != dicStacks[21].strThing
+    assert objSeen.written() == open_file(pthWorld / LEVEL).bytData
+
+
 def test_the_last_change_is_taken_back() -> None:
     """One step after the other, back to the beginning."""
     objEdit = WorldEdit(WORLDS / "small")
@@ -244,10 +259,11 @@ def test_what_cannot_be_in_an_ordinary_game() -> None:
 
 
 @pytest.fixture
-def filled(bench: Bench, world: Path) -> Bench:
+def filled(bench: Bench, tmp_path: Path) -> Bench:
     """A running server with a real world in it."""
+    pthWorld = Path(shutil.copytree(WORLDS / "small", tmp_path / "world"))
     bench.up()
-    objTask = bench.objEngine.objWorlds.move(sources.from_path(world), Target(Place.SERVER))
+    objTask = bench.objEngine.objWorlds.move(sources.from_path(pthWorld), Target(Place.SERVER))
     until(objTask.objFinished.is_set, 60)
     assert not objTask.strProblem
     bench.ready()

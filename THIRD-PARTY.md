@@ -24,6 +24,7 @@ Is your work here and something is wrong or missing? [Write to us](https://githu
 | [Segno](https://github.com/heuer/segno) by Lars Heuer, for QR codes | BSD-3-Clause | Yes |
 | [Inter](https://github.com/rsms/inter) typeface | [OFL-1.1](src/xkpal/assets/fonts/OFL.txt) | Yes |
 | [Lucide](https://github.com/lucide-icons/lucide) icons, some of them from Feather | [ISC and MIT](src/xkpal/assets/icons/LICENSE) | Yes |
+| The save editor's list of Pals, skills and items, from [PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools) by Pylar | [MIT](src/xkpal/assets/game-license.txt) | Yes |
 
 These bring smaller packages along, all under MIT, BSD, Apache-2.0 or PSF licenses. The license of each one is in its own folder next to it. The downloads that need no Python of your own have all of them together, in the folder `licenses`.
 
@@ -87,12 +88,18 @@ These projects showed what server owners need. Their ideas helped, and none of t
 - [palworld-hostfix-toolkit](https://github.com/quadrantbs/palworld-hostfix-toolkit) by quadrantbs, MIT
 - [palworld-save-relay](https://github.com/Aues6uen11Z/palworld-save-relay) by Aues6uen11Z and contributors, MIT
 - [Co-op to Dedicated Server Migration Tool](https://github.com/NFZ-441/Palworld-Co-op-to-Dedicated-Server-Migration-Tool) by NFZ-441, MIT
-- [palworld-save-tools](https://github.com/cheahjs/palworld-save-tools) by Jun Siang Cheah, MIT. The two small worlds in our tests come from there. They are not part of the app.
+- [palworld-save-tools](https://github.com/cheahjs/palworld-save-tools) by Jun Siang Cheah, MIT. The small worlds in our tests come from there. They are not part of the app.
 - [palworld-save-repair](https://github.com/YDKK/palworld-save-repair) by YDKK, MIT
 - [XGP-save-extractor](https://github.com/Z1ni/XGP-save-extractor) by Mark Mäkinen, MIT
 - [palworld-xgp-import](https://github.com/HarukaMa/palworld-xgp-import) by HarukaMa, public domain
 - [palworld-save-sync](https://github.com/Danielsvox/palworld-save-sync) by Danielsvox, public domain
-- [Pal Studio](https://github.com/oMaN-Rod/palstudio) by oMaN-Rod, GPL-3.0
+- [Pal Studio](https://github.com/oMaN-Rod/palstudio) by oMaN-Rod, GPL-3.0. It showed what a good save editor can do.
+- [PalEdit](https://github.com/EternalWraith/PalEdit) by EternalWraith and contributors, MIT
+- [PalworldSaveEditor](https://github.com/iebb/PalworldSaveEditor) by iebb, MIT
+- [Palworld Pal Editor](https://github.com/KrisCris/Palworld-Pal-Editor) by KrisCris, GPL-3.0
+- [Palworld Save Studio](https://github.com/RayChen200318/palworld-save-studio) by RayChen200318, GPL-3.0
+- [PalCalc](https://github.com/tylercamp/palcalc) by Tyler Camp, MIT
+- [palworld-server-toolkit](https://github.com/magicbear/palworld-server-toolkit) by magicbear, MIT
 - [palworld-save-converter](https://github.com/dedimoa-dev/palworld-save-converter) by dedimoa-dev, GPL-3.0
 - [palworld-uid-swap](https://github.com/dowoge/palworld-uid-swap) by dowoge, GPL-3.0
 - [Takaro](https://takaro.io/games/palworld), a paid service. Two of the numbers for older versions come from its connectors.
@@ -101,5 +108,7 @@ These projects showed what server owners need. Their ideas helped, and none of t
 - [Pterodactyl](https://github.com/pterodactyl/panel), MIT
 - [Pelican](https://github.com/pelican/panel), AGPL-3.0
 - [LinuxGSM](https://github.com/GameServerManagers/LinuxGSM) by Daniel Gibbs, MIT
+
+The names of Pals, skills and items belong to Pocketpair, and so does everything else from the game. No picture of the game is used.
 
 Palworld is a trademark of Pocketpair. This app is not affiliated with Pocketpair, Valve or anyone else named here, and none of them endorse it.

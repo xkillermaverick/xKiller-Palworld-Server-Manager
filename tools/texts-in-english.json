@@ -342,5 +342,21 @@
     "MMM d, yyyy",
     "rgb({join} / {to_fixed})",
     "hsl({turn}deg {full}% {light}% / {strong})",
-    "0 {rise}px"
+    "0 {rise}px",
+    "Hp",
+    "Rank",
+    "Exp",
+    "Slots",
+    "Leaf",
+    "Electricity",
+    "Earth",
+    "Seeding",
+    "Handcraft",
+    "Collection",
+    "Deforest",
+    "Transport",
+    "Cool",
+    "Pal Weapon",
+    "Essential",
+    "Sphere Modifier"
 ]

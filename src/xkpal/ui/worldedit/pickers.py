@@ -30,7 +30,7 @@ from . import marks
 from .tiles import BOLD, RIGHT, written
 
 # How rare an item is, in words.
-_RARE = ("Common", "Uncommon", "Rare", "Epic", "Legendary")
+_RARE = ("Common", "Uncommon", "Rare", "Epic¦rarity", "Legendary")
 
 
 class Offer(NamedTuple):

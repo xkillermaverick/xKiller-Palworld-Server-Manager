@@ -305,3 +305,12 @@ def test_a_changed_setting_has_the_name_from_its_page() -> None:
     assert settingnames.value_of("site.reach", "") == "Nothing"
     assert of("de").shown("Off → On") == "Aus → Ein"
     assert of("ja").shown("Alerts: ntfy") == "通知：ntfy"
+
+
+def test_a_word_with_two_meanings() -> None:
+    """The darkness of a Pal is another word than a dark window in many languages. The mark between them is never seen."""
+    assert language.shown("Dark¦element") == "Dark"
+    language.use("de")
+    assert language.shown("Dark") == "Dunkel"
+    assert language.shown("Dark¦element") == "Dunkelheit"
+    assert "¦" not in language.shown("Nobody translated this¦word")

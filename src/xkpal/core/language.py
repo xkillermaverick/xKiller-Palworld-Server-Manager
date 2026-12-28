@@ -34,6 +34,8 @@ logApp = logging.getLogger(__name__)
 
 FOLDER = Path(__file__).resolve().parent.parent / "assets" / "languages"
 ENGLISH = "en"
+# What stands between a word and which of its meanings is meant.
+MEANING = "¦"
 # Some languages write these two signs in another way. The file of the language says how.
 ENDS = {".": "@stop", ":": "@colon"}
 # The languages of Palworld itself, each under the name its speakers use.
@@ -147,7 +149,13 @@ class Language:
         return objLanguage
 
     def shown(self, strText: str) -> str:
-        """The text in this language, or as it is when nobody has translated it."""
+        """The text in this language, or as it is when nobody has translated it.
+
+        One English word can mean two things. Then it says after a broken bar which one is meant: "Dark¦element" is a kind
+        of Pal, "Dark" the look of the app. Nobody ever sees the bar.
+        """
+        if MEANING in strText:
+            return self.dicTexts.get(strText, strText.partition(MEANING)[0])
         if not strText or not self.dicTexts:
             return strText
         strKnown = self._dicSeen.get(strText)

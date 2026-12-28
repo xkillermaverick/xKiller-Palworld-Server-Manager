@@ -1,3 +1,16 @@
+Version 3.4.0
+
+New
+- Save editor, under World, World tools: change Pals, items and players in your server's world or in any other one. The server goes on while you edit, and restarts once when you save. Players online are warned first, and a backup is made before each save.
+- For a Pal: name, gender, level, stars, trust, talents, soul upgrades, passive skills, attacks, work, and whether it is an Alpha, Lucky or awakened. Edit many at once, heal, copy, move or remove them, or add a new one.
+- For a player: name, level, points, technology points and health, and everything in the bags. Weapons and armor can be repaired.
+- Only what the game allows can be chosen. A mark shows Pals that cannot be in an ordinary game, and why.
+- PalworldSaveTools is still there for guilds and bases.
+
+Fixed
+- Tune-up: a fix that needs a restart sometimes did nothing while the server was running.
+- Before Save editor or Tune-up restarts the server, the app now always says how many players are online.
+
 Version 3.3.0
 
 New

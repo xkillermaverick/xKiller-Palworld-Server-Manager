@@ -92,7 +92,8 @@ def for_people(strText: str) -> bool:
     strBare = re.sub(r"\{[a-z0-9_]*\}", "", strText).strip()
     if not _WORDS.search(strBare) or _NOT_WORDS.search(strBare):
         return False
-    return " " in strText.strip() or bool(_ONE_WORD.fullmatch(strText.strip()))
+    # "Dark¦element" is one word and says which of its meanings is meant.
+    return " " in strText.strip() or bool(_ONE_WORD.fullmatch(strText.strip().partition("¦")[0]))
 
 
 def gap_name(objNode: ast.expr) -> str:

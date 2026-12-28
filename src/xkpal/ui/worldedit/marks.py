@@ -29,9 +29,9 @@ ELEMENTS = {
     "Water": Mark("droplet", "blue", "Water"),
     "Leaf": Mark("leaf", "green", "Grass"),
     "Electricity": Mark("zap", "yellow", "Electric"),
-    "Ice": Mark("snowflake", "teal", "Ice"),
+    "Ice": Mark("snowflake", "teal", "Ice¦element"),
     "Earth": Mark("mountain", "brown", "Ground"),
-    "Dark": Mark("moon", "purple", "Dark"),
+    "Dark": Mark("moon", "purple", "Dark¦element"),
     "Dragon": Mark("origami", "indigo", "Dragon"),
 }
 WORK = {
@@ -59,7 +59,7 @@ ITEMS = {
     "Material": Mark("box", "brown", "Material"),
     "Essential": Mark("key-round", "yellow", "Key item"),
     "Glider": Mark("wind", "teal", "Glider"),
-    "Sphere": Mark("circle-dot", "teal", "Sphere"),
+    "Sphere": Mark("circle-dot", "teal", "Sphere¦item"),
     "Ammo": Mark("crosshair", "gray", "Ammo"),
     "Schematic": Mark("scroll-text", "blue", "Schematic"),
     "Sphere Modifier": Mark("circle-dot", "indigo", "Sphere modifier"),

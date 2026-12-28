@@ -6,11 +6,13 @@ December 28, 2026. The open jobs are in [todo.md](todo.md); this is the order fo
 
 **3.2.0 is released**: agreement and privacy, product keys, timetable, events, dynamic DNS, backups beside Palworld's own. It has no files for Macs with an M chip, because GitHub had none free. Those people install 3.1.0, which updates itself.
 
-**3.3.0 is the new look**: one landscape behind the whole window, glass cards, the Appearance page, the same look on the control panel, video backgrounds, and every text in all 16 languages.
+**3.3.0 is released**: one landscape behind the whole window, glass cards, the Appearance page, the same look on the control panel, video backgrounds, and every text in all 16 languages.
+
+**3.4.0 is the save editor**: players, Pals and items (`core/worlds/edit.py`, `ui/worldedit`). The real server of Palworld 1.1.1 loaded four changed worlds and saved them again, and every change was still there (`tools/real_world.py`).
 
 Next, in this order:
 
-1. The own save editor (`core/worlds/values.py` is written, the rest is not): players, Pals, items, guilds, bases.
+1. The save editor on the control panel, with the same changes. Then guilds, chests of a base, taking a Pal out as a file, missions, a breeding calculator.
 2. The small ideas under "Ideas from other tools" that need no account and no other program.
 3. Activation when xkillerclan.com does not answer, and the installer that leaves out what nobody uses.
 4. Websites of the user: PHP, database, file permissions, protection of the files.
@@ -42,7 +44,6 @@ Next, in this order:
 
 ## Ideas that are not built
 
-- An own editor for players and Pals. PalworldSaveTools does this today.
 - Passing chat between the game and Discord.
 - A language of its own for the messages that go to Discord, Telegram, phones and into the game.
 - Languages that Palworld itself does not have.
@@ -53,7 +54,8 @@ Next, in this order:
 - [x] Dynamic DNS for the server, with 22 services and every other one that knows dyndns2, or the service's own program (`core/hosting/namehosts.py`, `core/parts/homename.py`).
 - [x] Where to get a free or paid name (`ui/names.py`).
 - [x] Web servers are installed only when somebody turns the address on, and after a question. The version can be chosen (`ui/programs.py`).
-- [ ] An own save editor: players, Pals, guilds, bases. Ideas from PalStudio, PalworldSaveTools, Pal Editor and Save Studio.
+- [x] An own save editor for players, Pals and items. Ideas from PalStudio, PalworldSaveTools, Pal Editor and Save Studio.
+- [ ] The save editor for guilds, bases and their chests, and on the control panel.
 - [ ] Websites of the user: folder, PHP with a choice of versions, database, address.
 - [ ] File permissions for websites, checked and repaired, on Linux and Windows.
 - [ ] Protection of a website's files, and robots.txt, llms.txt, security.txt and the other standard files from simple choices.
@@ -71,7 +73,7 @@ Next, in this order:
 - [x] Older versions of the server (`core/versions.py`, `ui/olderversions.py`). Steam needs an account that owns the game for them.
 - [ ] That list of versions grows by itself.
 - [x] Saves of 1.1.1 are read. The real server made them: its own world, and older worlds that it had opened and saved again.
-- [ ] A world changed by the own editor is opened and saved by the real server, and the changes are still there.
+- [x] A world changed by the own editor is opened and saved by the real server, and the changes are still there.
 - [x] A feature is "disabled", not paused. Its place in the app and in the control panel says so, and why. One that moves to the commercial license says that once, and then "Commercial license required." (`ui/closed.py`).
 - [x] A disabled feature can protect worlds: for some versions of Palworld or of the app only, and the app looks once more before it changes a world.
 - [ ] Tell xKillerMaverick when both projects are done: this one complete and then its bugs fixed, Windows Manager repaired so that everything works, with its legal texts.
