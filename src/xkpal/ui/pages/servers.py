@@ -33,7 +33,7 @@ class ServersPage(Page):
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds what always stays. The list itself is made when it is known which servers there are."""
-        super().__init__("Servers", "All your servers together. Each one keeps its own window, settings and backups.")
+        super().__init__("Servers", "")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self._setPicked: set[str] = set()
         self._dicLines: dict[str, ServerLine] = {}
@@ -166,9 +166,9 @@ class ServersPage(Page):
             self._dicLines[objServer.strId].show_server(objServer, dicTurns.get(objServer.strId))
         lstShared = [objServer for objServer in lstServers if objServer.blnShares]
         self.dorBans.tell(
-            f"{text.count(len(lstShared), 'server')} share their bans. Whoever is banned on one is banned on all of them."
+            f"{text.count(len(lstShared), 'server')} share their bans."
             if len(lstShared) > 1
-            else "Whoever is banned on one server is banned on the others too. Off for now."
+            else "Whoever is banned on one server is banned on the others too."
         )
         self._show_picked()
 
@@ -356,8 +356,7 @@ class ServersPage(Page):
         lstTo = ask_which(
             self.frmWindow,
             f"Copy the world settings of {objServer.strTitle}",
-            "Its name, description, passwords, ports and number of players are not copied. "
-            "Before anything changes, you see what it is.",
+            "Its name, description, passwords, ports and number of players are not copied.",
             "Compare",
             [objOne for objOne in lstOthers if objOne.enmReach is Reach.HERE and objOne.may("settings")],
         )
@@ -403,8 +402,7 @@ class ServersPage(Page):
         lstShared = ask_which(
             self.frmWindow,
             "Shared bans",
-            "Whoever is banned on one of these servers is banned on the others too, and let in again everywhere when the "
-            "ban is lifted on one. The bans they have already are brought together.",
+            "A ban on one counts on all. The bans they have are combined.",
             "Save",
             lstServers,
             {objServer.strId for objServer in lstServers if objServer.blnShares},
@@ -424,7 +422,7 @@ class ServersPage(Page):
         if Ask.sure(
             self.frmWindow,
             f"End the link to {objServer.strTitle}?",
-            "Its server keeps running. To see it here again, the other computer has to show a new code.",
+            "Its server keeps running.",
             "End the link",
             blnDanger=True,
         ):

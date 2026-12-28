@@ -78,7 +78,7 @@ export async function show(elmPage, objSite) {
     });
     elmBack.hidden = same(dicOne.value, dicOne.usual);
     elmLine.append(
-      make("div", { class: "words" }, make("span", {}, dicOne.label), make("small", { class: "soft" }, [dicOne.help, strRange].filter(Boolean).join(" ")), dicOne.waiting ? make("small", { class: "soft" }, "Counts after the next restart.") : null),
+      make("div", { class: "words" }, make("span", {}, dicOne.label), make("small", { class: "soft" }, [dicOne.help, strRange].filter(Boolean).join(" ")), dicOne.waiting ? make("small", { class: "soft" }, "After the next restart.") : null),
       make("div", { class: "controls" }, elmBack, elmControl),
     );
     return elmLine;
@@ -113,7 +113,7 @@ export async function show(elmPage, objSite) {
     const elmWrong = elmGroups.querySelector(".changed [aria-invalid=true]");
     if (elmWrong) {
       elmWrong.focus();
-      throw new Error("One of the numbers is outside of what the game accepts.");
+      throw new Error("A number is out of range.");
     }
     say((await post("/api/settings", { values: dicChanged })).said);
     await read();

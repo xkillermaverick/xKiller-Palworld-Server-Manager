@@ -142,10 +142,9 @@ class ThisComputer(Pane):
             self.pnlLines.add(Line("Your settings suit this computer", "There is nothing to change."))
         self.lblFrom.setText(
             shown(
-                "The memory is worked out from what your own server used while people played."
+                "Based on what your own server used."
                 if objFit.blnMeasured
-                else "These are rules of thumb from other people's servers. After ten minutes of play, your own server's numbers "
-                "take their place."
+                else "Rules of thumb. Your own numbers follow after ten minutes of play."
             )
         )
 

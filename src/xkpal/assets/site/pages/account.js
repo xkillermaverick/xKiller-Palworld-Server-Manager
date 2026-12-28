@@ -8,7 +8,7 @@ import { shown } from "/site/speech.js";
 /** Shows the spare codes. They can only be seen now. */
 function spares(lstCodes) {
   return open("Keep these codes", (close) => [
-    make("p", { class: "soft" }, "Each one lets you in once if your phone is lost. They are shown only now."),
+    make("p", { class: "soft" }, "Each one works once. Keep them somewhere safe."),
     make("div", { class: "spares key" }, ...lstCodes.map((strOne) => make("span", {}, strOne))),
     make("div", { class: "foot" }, button("Copy them", () => copy(lstCodes.join("\n"))), button("I kept them", () => close(), "primary")),
   ]);
@@ -31,7 +31,7 @@ async function begin(objSite) {
       }
     });
     return [
-      make("p", { class: "soft" }, "Scan this with an app for codes, such as Apple Passwords, Google Authenticator or Aegis. On this phone, open it directly."),
+      make("p", { class: "soft" }, "Scan this with your authenticator app."),
       dicKey.picture ? make("img", { class: "square", src: dicKey.picture, alt: "The square to scan", width: 190, height: 190 }) : null,
       make("p", {}, make("a", { href: dicKey.address }, "Open it on this device")),
       make("p", { class: "soft" }, "Or type this key:"),
@@ -49,7 +49,7 @@ export async function show(elmPage, objSite) {
   const dicMe = objSite.me;
   if (dicMe.linked) {
     // Another manager opened the site for its user. It has a key instead of a password, so there is nothing to change.
-    elmPage.append(make("h1", { translate: "no" }, dicMe.name), card("Opened from another manager", "", line(dicMe.role, "What this manager may do here is decided in the app on the server's own computer.")));
+    elmPage.append(make("h1", { translate: "no" }, dicMe.name), card("Opened from another manager", "", line(dicMe.role, "Its rights are set in the app.")));
     return;
   }
   const elmVisits = make("div", {});
@@ -57,7 +57,7 @@ export async function show(elmPage, objSite) {
   async function changePassword() {
     const lstAsked = [
       { name: "old", label: "Current password", type: "password", autocomplete: "current-password" },
-      { name: "new", label: "New password", type: "password", autocomplete: "new-password", help: "At least 10 characters. A few words in a row work well." },
+      { name: "new", label: "New password", type: "password", autocomplete: "new-password", help: "At least 10 characters." },
       { name: "again", label: "The new password again", type: "password", autocomplete: "new-password" },
     ];
     const dicSaid = await form("Change your password", "You are signed out everywhere else.", lstAsked, "Change it");
@@ -90,14 +90,14 @@ export async function show(elmPage, objSite) {
     await post("/api/sign-out", {});
     location.replace("/");
   };
-  const strHelp = dicMe.two_step ? `On. ${dicMe.spares} spare codes are left.` : "After the password, the site asks for a code from your phone. A stolen password alone is not enough then.";
+  const strHelp = dicMe.two_step ? `On. ${dicMe.spares} spare codes are left.` : "A code from the phone after the password.";
   elmPage.append(
     make("div", { class: "top" }, make("h1", { translate: "no" }, dicMe.name), make("span", { class: "soft" }, dicMe.role), button("Sign out", leave, "", "log-out")),
-    dicMe.needs_two_step ? make("div", { class: "card who" }, icon("lock"), make("p", {}, "This site needs two-step sign-in. Turn it on to see the rest.")) : "",
+    dicMe.needs_two_step ? make("div", { class: "card who" }, icon("lock"), make("p", {}, "This site needs two-step sign-in.")) : "",
     card(
       "Signing in",
       "",
-      line("Password", "Yours alone. Nobody at the server can read it.", button("Change it", changePassword)),
+      line("Password", "", button("Change it", changePassword)),
       line("Two-step sign-in", strHelp, dicMe.two_step ? button("Turn it off", endTwoStep) : button("Turn it on", () => begin(objSite), "primary")),
     ),
     card("Language", "", line("Language of this site", "Only for you, on this device.", objSite.languages())),

@@ -21,10 +21,9 @@ if TYPE_CHECKING:
 TABS = ("Discord", "Telegram", "In the game", "Permission lists")
 DISCORD_STEPS = (
     "Open the Discord developer page, make a new application, and give it your server's name.",
-    "Under Bot, choose Reset Token and copy the token. Paste it here. It is kept where only your account can read it.",
+    "Under Bot, choose Reset Token and copy the token. Paste it here.",
     "Under OAuth2, tick bot and applications.commands, then open the link it makes and add the bot to your Discord server.",
-    "In Discord, turn on Developer Mode under Advanced. Right-click your server and copy its ID. Roles have an ID too, "
-    "in the server's settings under Roles.",
+    "In Discord, turn on Developer Mode under Advanced. Right-click your server and copy its ID.",
     "Type /panel in a channel for a card with buttons that keeps itself up to date.",
 )
 TELEGRAM_STEPS = (
@@ -71,16 +70,16 @@ class Bot(Page):
         pnlInside.text("Discord server ID", "Commands appear only in this server.", objOptions, "strServerId", intLimit=20)
         pnlInside.switch(
             "Anyone can check on the server",
-            "Everyone may use /status, /players and the other questions.",
+            "",
             objOptions,
             "blnAnyoneCanView",
         )
-        pnlInside.add(label("After you turn the bot off, its memory is freed the next time the app opens.", "soft"))
+        pnlInside.add(label("", "soft"))
         wgtPane.layColumn.addWidget(pnlForm)
         pnlRoles = People(
             self.frmWindow,
             "Discord roles",
-            "Whoever manages your Discord server has the Admin list without being added here.",
+            "Whoever manages your Discord server is an admin already.",
             objOptions.dicRoles,
             objOptions.dicRoleNames,
             strNobody="No role was added yet.",
@@ -113,14 +112,14 @@ class Bot(Page):
         pnlPeople = People(
             self.frmWindow,
             "People on Telegram",
-            "Anybody can find a bot on Telegram, so it only answers the people on this list.",
+            "The bot only answers people on this list.",
             objOptions.dicPeople,
             objOptions.dicNames,
-            strNobody="Nobody is on the list yet. Send your bot /start, and you appear here.",
+            strNobody="Send your bot /start, and you appear here.",
             strIdName="Telegram ID",
             strIdHint="123456789",
             fncFits=lambda strId: strId.isascii() and strId.isdigit() and 4 < len(strId) < 16,
-            strWrong="A Telegram ID is a number. The bot tells people theirs when they write to it.",
+            strWrong="The bot tells people theirs when they write to it.",
             fncOffers=self._asked,
         )
         self._lstPeople.append(pnlPeople)
@@ -140,9 +139,7 @@ class Bot(Page):
         """Commands typed in the game's own chat."""
         objOptions = self.objEngine.settings.objChat
         if self.objEngine.distant:
-            wgtPane.layColumn.addWidget(
-                label("This needs the server's log, so it only works on the server's computer.", "soft")
-            )
+            wgtPane.layColumn.addWidget(label("Only works on the server's computer.", "soft"))
             return
         pnlForm = FeatureForm(self.objBridge, "chat_commands", lambda _blnOn: self.refresh(), "Take commands from the chat")
         pnlInside = pnlForm.pnlInside
@@ -157,13 +154,13 @@ class Bot(Page):
         )
         pnlInside.switch(
             "Anyone can ask how the server is doing",
-            "Every player may use !status, !next, !top and the other questions.",
+            "",
             objOptions,
             "blnAnyoneCanView",
         )
         pnlInside.switch(
             "Ask for a code before anything serious",
-            "Before a restart or a ban, the player gets a code that only they can see. This needs PalDefender.",
+            "Needs PalDefender.",
             objOptions,
             "blnCheckTwice",
         )
@@ -171,7 +168,7 @@ class Bot(Page):
         pnlPeople = People(
             self.frmWindow,
             "Players who may do more",
-            "The app goes by the player's ID, because anybody can use any name.",
+            "",
             objOptions.dicPeople,
             objOptions.dicNames,
             strNobody="No player was added yet.",

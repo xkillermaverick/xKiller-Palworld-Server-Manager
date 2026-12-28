@@ -47,7 +47,7 @@ class LinkedManagers(Fold):
         super().__init__(
             pnlSite.objBridge,
             "Other managers",
-            "This app on another computer can show this server on its page Servers, and do what its permission list allows.",
+            "Other copies of this app that may control this server.",
             objOptions.blnManagers,
             lambda blnOn: setattr(objOptions, "blnManagers", blnOn),
         )
@@ -115,7 +115,7 @@ class LinkedManagers(Fold):
         objDialog = Ask(
             self.frmWindow,
             "Let another manager connect",
-            "It can never do more here than its permission list allows. You can change the list later, or end the link.",
+            "You can change this later.",
             "Make a code",
         )
         cboRole = role_picker(self.frmWindow, "admin")
@@ -132,8 +132,7 @@ class LinkedManagers(Fold):
         objDialog = Ask(
             self.frmWindow,
             "The code for the other manager",
-            "There, open the page Servers, choose A server on another computer, and paste it. It works once, for ten "
-            "minutes. Whoever has it can link a manager, so give it to nobody else.",
+            "Paste it there under Servers, A server on another computer. It works once, for ten minutes.",
             "Copy",
         )
         txtCode = QPlainTextEdit(strCode)
@@ -162,7 +161,7 @@ class LinkedManagers(Fold):
                 tmrLook.stop()
                 txtCode.setEnabled(False)
                 objDialog.btnGo.setEnabled(False)
-                lblWait.setText(shown("The code is too old now. Close this and make a new one."))
+                lblWait.setText(shown("The code has expired. Make a new one."))
 
         objDialog.btnGo.clicked.disconnect()
         objDialog.btnGo.clicked.connect(copy)
@@ -192,7 +191,7 @@ class LinkedManagers(Fold):
 
     def _remove(self, objHost: Host, objOne: Manager) -> None:
         """Ends a link after asking."""
-        strText = "It cannot see or do anything here any more. To link it again, make a new code."
+        strText = "It cannot see or do anything here any more."
         if not Ask.sure(self.frmWindow, f"End the link to {objOne.strName}?", strText, "End the link", blnDanger=True):
             return
         if self.objBridge.attempt(lambda: objHost.objManagers.remove(objOne.strId)):

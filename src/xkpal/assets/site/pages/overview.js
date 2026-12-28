@@ -15,7 +15,7 @@ export async function act(strAction, dicWith = {}) {
 }
 
 /** Asks how many minutes the players get, then does it. While somebody plays, it suggests five. */
-async function warned(intPlayers, strAction, strTitle, strYes, blnDanger = false, strText = "The world is saved first. Players are told how long they have.") {
+async function warned(intPlayers, strAction, strTitle, strYes, blnDanger = false, strText = "The world is saved and players are warned.") {
   const lstTimes = [["0", "At once"], ["1", "In 1 minute"], ["5", "In 5 minutes"], ["10", "In 10 minutes"], ["30", "In 30 minutes"]];
   const dicSaid = await form(strTitle, strText, [{ name: "minutes", label: "When", choices: lstTimes, value: intPlayers ? "5" : "0" }], strYes, blnDanger);
   if (dicSaid) await act(strAction, { minutes: Number(dicSaid.minutes) });
@@ -78,7 +78,7 @@ export async function show(elmPage, objSite) {
 
   /** Ends the server the hard way. */
   async function end() {
-    if (await sure("End the server without saving?", "Everything since its last save is lost. A server that has just started may only need more time.", "End it", true)) await act("kill");
+    if (await sure("End the server without saving?", "Everything since its last save is lost.", "End it", true)) await act("kill");
   }
 
   /** The view with the name, and the buttons that fit what the server is doing. */
@@ -92,7 +92,7 @@ export async function show(elmPage, objSite) {
     const blnStuck = stuck();
     const strUp = blnStuck ? "The server does not answer" : blnUp && dicNow.since ? `Running for ${lasting(Date.now() / 1000 - dicNow.since)}` : dicNow.words;
     const strGood = blnUp && dicNow.link === "ready" ? "good" : blnUp || dicNow.job ? "warning" : "";
-    const lstAbout = blnUp ? [`${intPlayers} of ${dicNow.most || "?"} players`, dicNow.day ? `World day ${dicNow.day}` : "", dicNow.version ? `Palworld ${dicNow.version.replace(/^v/, "")}` : ""] : [dicNow.asleep ? "It starts by itself when somebody joins" : dicNow.state === "no_server" ? "Set the server up in the app, on the computer it runs on" : ""];
+    const lstAbout = blnUp ? [`${intPlayers} of ${dicNow.most || "?"} players`, dicNow.day ? `World day ${dicNow.day}` : "", dicNow.version ? `Palworld ${dicNow.version.replace(/^v/, "")}` : ""] : [dicNow.asleep ? "It starts by itself when somebody joins" : dicNow.state === "no_server" ? "Set up the server in the app first" : ""];
     const lstButtons = [];
     if (objSite.may("power")) {
       if (dicNow.state === "stopped" || dicNow.asleep) lstButtons.push(button("Start", () => act("start"), "", "play"));
@@ -173,7 +173,7 @@ export async function show(elmPage, objSite) {
 
   /** Installs the newest Palworld. The world is backed up first. */
   async function update() {
-    if (dicNow.running) await warned(dicNow.players, "update", "Update the server?", "Update", false, "The world is backed up, and the server starts again after. Players are told how long they have.");
+    if (dicNow.running) await warned(dicNow.players, "update", "Update the server?", "Update", false, "The world is backed up and players are warned.");
     else if (await sure("Update the server?", "The world is backed up first.", "Update")) await act("update", { minutes: 0 });
   }
 

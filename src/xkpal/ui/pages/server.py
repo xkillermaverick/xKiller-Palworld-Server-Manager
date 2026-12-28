@@ -61,8 +61,7 @@ class Server(Page):
         pnlJoin.add(
             Line(
                 "Over the internet",
-                "Your router must send the game port (UDP) to this computer. "
-                "Looking it up asks a Cloudflare page what your address is.",
+                "Your router must send the game port (UDP) to this computer.",
                 self.btnAway,
             )
         )
@@ -107,7 +106,7 @@ class Server(Page):
         pnlExtra.add_row(self.btnCopy, 1)
         self.txtSteam = pnlExtra.folder(
             "SteamCMD folder",
-            "Valve's downloader. The app gets its own copy when this is not set.",
+            "Valve's downloader.",
             objOptions.strSteamcmdFolder,
             self._steam,
         )
@@ -173,9 +172,7 @@ class Server(Page):
             strWords = f"{strAddress}:{self.objEngine.settings.objServer.objLaunch.intPort}"
             self.btnAway.setText(shown("Look it up again"))
             QGuiApplication.clipboard().setText(strWords)
-            self.frmWindow.say(
-                f"Your internet address is {strWords}. It was copied. Share it only with people you want on the server."
-            )
+            self.frmWindow.say(f"Your internet address is {strWords}. It was copied.")
 
         self.objBridge.run(addresses.internet, show)
 
@@ -216,7 +213,7 @@ class Server(Page):
             if pthLocation.is_file():
                 self.mnuFiles.addAction(pthLocation.name, lambda pthLocation=pthLocation: self._open_file(pthLocation))
         if self.mnuFiles.isEmpty():
-            self.mnuFiles.addAction(shown("None yet. The server makes them when it first runs.")).setEnabled(False)
+            self.mnuFiles.addAction(shown("None yet.")).setEnabled(False)
 
     def _open_file(self, pthLocation: Path) -> None:
         """Opens a settings file, with a warning when the server runs."""

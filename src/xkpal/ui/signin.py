@@ -20,8 +20,8 @@ from .widgets import Card, button, label, row
 if TYPE_CHECKING:
     from .window import Window
 
-HELP = "Your browser opens the xKiller Clan website. You sign in there, so this app never sees your password."
-HINT = "Say yes on the website only when it shows this code. This page goes on by itself."
+HELP = "Opens in your browser."
+HINT = "Say yes on the website only when it shows this code."
 # The website is silent or busy for a moment. These are worth another try, anything else ends the sign-in.
 PASSING = (0, 429, 500, 502, 503, 504)
 
@@ -102,7 +102,7 @@ class KeyEntry(QWidget):
         self.txtKey.textChanged.connect(lambda strWords: self.btnGo.setEnabled(bool(strWords.strip())))
         self.txtKey.returnPressed.connect(self._use)
         layField.addLayout(row(self.txtKey, self.btnGo, 1))
-        layField.addWidget(label("A key activates this app on one computer. It signs nobody in.", "soft"))
+        layField.addWidget(label("A key activates this app on one computer.", "soft"))
         layDown.addWidget(self.wgtField)
         self._show()
 

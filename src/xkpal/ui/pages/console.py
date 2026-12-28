@@ -157,7 +157,7 @@ class Console(Page):
         elif not blnReady:
             self.lblHelp.setText(shown("Commands work while the server is running."))
         else:
-            self.lblHelp.setText(shown("PalDefender adds more commands. Its website lists them."))
+            self.lblHelp.setText("")
 
     def _send(self) -> None:
         """Sends the typed command."""

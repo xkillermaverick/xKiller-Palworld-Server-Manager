@@ -343,12 +343,7 @@ class AccountField(QWidget):
         elif strTyped:
             self.lblSaid.setText(shown("This is not a Steam ID. It has 17 digits and starts with 7656119."))
         else:
-            self.lblSaid.setText(
-                shown(
-                    "A player from the Xbox app or a PlayStation has no Steam ID. They join the server once, "
-                    "and are in the list then."
-                )
-            )
+            self.lblSaid.setText(shown("Players from Xbox or PlayStation join the server once, then they are in the list."))
         self.sigChanged.emit()
 
     def prefill(self, strSteamId: str) -> None:
@@ -387,7 +382,7 @@ class TargetStep(Group):
             strFolder = objTarget.pthFolder.name if objTarget.pthFolder else ""
             strWho = f"Account {strFolder[:17]}. The world is in the game's own list the next time it starts."
             self._offer(strTitle, strWho, objTarget)
-        self._offer("A folder", "For a game on another computer. Copy the world there yourself afterwards.", None)
+        self._offer("A folder", "", None)
         if len(self._lstOptions) > 1:
             self._pick(self._lstOptions[0][1])
 

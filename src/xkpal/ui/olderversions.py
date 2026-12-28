@@ -44,15 +44,14 @@ class OlderVersions(Pane):
         pnlForm.add(self.wgtNow)
         self.chkStay = pnlForm.switch(
             "Stay on this version",
-            "Nothing updates the server while this is on. Players on PC and Xbox get new versions by themselves and "
-            "can only join a server that has the same one.",
+            "The server is not updated. Players with a newer version cannot join.",
             objOptions,
             "blnStay",
             lambda _blnOn: self._show_now(),
         )
         pnlForm.number(
             "Older versions to keep",
-            "The one that is replaced by an update stays on the disk, so you can go back. Each takes about 5 GB.",
+            "Each takes about 5 GB.",
             objOptions,
             "intKeepVersions",
             "versions",
@@ -70,17 +69,14 @@ class OlderVersions(Pane):
         self.pnlSteam = Form(
             self.objBridge,
             "Older ones from Steam",
-            "Steam gives these only to an account that owns Palworld. You sign in at Steam's own program, in a window of "
-            "its own. This app never sees the password.",
+            "Needs a Steam account that owns Palworld. You sign in at Steam itself.",
         )
-        self.txtAccount = self.pnlSteam.text(
-            "Steam account", "The name you sign in with.", self.objEngine.settings.objServerUpdate, "strSteamAccount"
-        )
+        self.txtAccount = self.pnlSteam.text("Steam account", "", self.objEngine.settings.objServerUpdate, "strSteamAccount")
         self.pnlSteam.add(Line("Sign in", "Needed once on this computer.", button("Open Steam's sign-in", self._sign_in)))
         self.cboOlder = Choice()
         self.cboOlder.setAccessibleName(shown("Version"))
         self.cboOlder.setMinimumWidth(270)
-        self.pnlSteam.add(Line("Version", "Yours is not in the list? Type its number from Steam.", self.cboOlder))
+        self.pnlSteam.add(Line("Version", "", self.cboOlder))
         btnList = button("See all numbers", self._open_list, "link")
         self.btnFetch = button("Get it", self._fetch)
         self.pnlSteam.add_row(btnList, 1, button("Type a number", self._typed), self.btnFetch)
@@ -136,7 +132,7 @@ class OlderVersions(Pane):
         if strWorld and strWorld != objVersion.called:
             lstWords.append(f"The world was last played with version {strWorld}.")
         if not objEngine.can_keep_versions:
-            lstWords.append("Your panel looks after its files, so older versions are kept there and not here.")
+            lstWords.append("Your panel keeps the older versions.")
         self.wgtNow.lblName.setText(
             shown(objVersion.title if objVersion.called else f"{objVersion.title}, never started here")
         )
@@ -170,7 +166,7 @@ class OlderVersions(Pane):
         """Asks what should happen with the world, and changes the version."""
         blnNewer, objWorld = self.objEngine.world_for(objKept)
         strTitle = objKept.objVersion.title
-        strText = "The server stops for a moment and the world is backed up first. The version you have now is kept."
+        strText = "The server restarts and the world is backed up first."
         if blnNewer and objWorld is None:
             strText += (
                 " The world was already played with a newer version. An older server may not open it or may lose things "
@@ -183,8 +179,7 @@ class OlderVersions(Pane):
             frmAsk.layFields.addWidget(chkWorld)
             frmAsk.layFields.addWidget(
                 label(
-                    "An older server may not open a world that a newer one saved. What was played since then is missing "
-                    "in the old world, and stays in the backup.",
+                    "Everything played since then stays in the backup.",
                     "soft",
                 )
             )
@@ -206,7 +201,7 @@ class OlderVersions(Pane):
         if Ask.sure(
             self.frmWindow,
             f"Remove {strTitle[0].lower() + strTitle[1:]}?",
-            f"This frees {text.size(objKept.intSize)}. Without it you can only go back when Steam still gives you that version.",
+            f"This frees {text.size(objKept.intSize)}.",
             "Remove",
             blnDanger=True,
         ):
@@ -239,7 +234,7 @@ class OlderVersions(Pane):
         strManifest = Ask.words(
             self.frmWindow,
             "Get a version by its number",
-            "Steam calls it the manifest ID. It has up to 20 digits.",
+            "Steam calls it the manifest ID.",
             "Get it",
             strHint="5639160186534591031",
         )

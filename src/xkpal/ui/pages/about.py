@@ -140,7 +140,7 @@ class Use(Group):
 
     def __init__(self, frmWindow: Window) -> None:
         """Shows the two ways with what belongs to each."""
-        super().__init__("How you use it", "The number of players or servers never matters. This stays on your computer.")
+        super().__init__("How you use it", "This stays on your computer.")
         self.objUsage = frmWindow.objEngine.objUsage
         self.objMarks = QButtonGroup(self)
         self.dicOptions: dict[str, Option] = {}

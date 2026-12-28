@@ -6,7 +6,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from ..core.language import shown
-from ..core.layout import MAC, WINDOWS
+from ..core.layout import WINDOWS
 from ..core.service import plan
 from .widgets import Group, Line, Switch, button
 
@@ -14,23 +14,13 @@ if TYPE_CHECKING:
     from ..core.service.plan import Plan, Status
     from .window import Window
 
-TITLE = "Look after the server from the moment this computer starts"
-if WINDOWS:
-    _HOW = (
-        "Windows does it with a service, also when nobody is signed in. The service has an account of its own that can only "
-        "change the folders of this server. Windows asks for permission once."
-    )
-elif MAC:
-    _HOW = (
-        "The Mac does it by itself, also when nobody is signed in. It asks for your password when you turn this on or off."
-    )
-else:
-    _HOW = "Linux does it with a service of your own user, also when nobody is signed in. Nothing runs as root."
-_ON = "It is set up. While this window is open the service rests, and it goes on when you close the window."
+TITLE = "Start with the computer"
+_HOW = "Also when nobody is signed in."
+_ON = "Set up. It takes over when you close this window."
 _LOST = "It is set up, but it does not run now."
 _MOVED = (
     "Something has moved since then",
-    "A folder, a port or the app itself is in another place now. The service has to be told.",
+    "A folder, a port or the app itself is in another place now.",
 )
 _STOPPED = ("The service stopped", "If setting it up again does not help, the log in the app's folder says why.")
 

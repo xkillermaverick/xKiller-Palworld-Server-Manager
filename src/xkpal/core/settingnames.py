@@ -202,7 +202,7 @@ NAMES = {
     "site.certificate": "Your own certificate",
     "site.countries": "Countries",
     "site.only": "Only these addresses",
-    "site.refused": "Addresses that are kept out",
+    "site.refused": "Blocked addresses",
     "interface.language": "Language of this app",
     "interface.theme": "Theme",
     "interface.theme_file": "Colors",

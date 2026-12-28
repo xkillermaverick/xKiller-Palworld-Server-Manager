@@ -190,7 +190,7 @@ class News(QFrame):
             btnStory.clicked.connect(lambda _blnOn=False, objEvent=objEvent: self._go(objEvent))
             self._layList.addWidget(btnStory)
         if not lstEvents:
-            lblNone = label("Nothing to report. Crashes, updates and warnings show up here.", "soft")
+            lblNone = label("Nothing to report.", "soft")
             lblNone.setContentsMargins(10, 6, 10, 10)
             self._layList.addWidget(lblNone)
         self._layList.addStretch(1)

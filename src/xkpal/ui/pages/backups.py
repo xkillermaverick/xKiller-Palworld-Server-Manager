@@ -38,7 +38,7 @@ class Backups(Page):
                 ("Why", lambda objBackup: objBackup.label, lambda objBackup: objBackup.label),
                 ("Size", lambda objBackup: text.size(objBackup.intSize), lambda objBackup: objBackup.intSize),
             ],
-            "No backups yet. Make one now, or turn on scheduled backups under Automation.",
+            "No backups yet.",
             strIcon="archive",
             intHeight=360,
             strName="Backups",
@@ -61,14 +61,14 @@ class Backups(Page):
         pnlPlaces = Form(self.objBridge, "Where backups go")
         pnlPlaces.folder(
             "Folder",
-            "Moving to another folder leaves the old backups where they are.",
+            "Old backups stay where they are.",
             str(objEngine.backup_folder),
             self._move,
         )
         objOptions = objEngine.settings.objBackup
         self.txtSecond = pnlPlaces.folder(
             "Second copy",
-            "Every backup is also copied here, so one broken disk cannot take both.",
+            "Best on another disk.",
             objOptions.strCopyTo,
             self._copy_to,
         )
@@ -77,7 +77,7 @@ class Backups(Page):
         pnlPlaces.add_row(self.btnForget, 1)
         self.add(pnlPlaces)
 
-        wgtWorlds = Section("Worlds", "The world in use is backed up before another one is loaded.")
+        wgtWorlds = Section("Worlds", "")
         self.tblWorlds = Table(
             [
                 (
@@ -89,7 +89,7 @@ class Backups(Page):
                 ("Size", lambda objWorld: text.size(objWorld.intSize), lambda objWorld: objWorld.intSize),
                 ("Last saved", lambda objWorld: text.when(objWorld.dblSavedAt), lambda objWorld: objWorld.dblSavedAt),
             ],
-            "No worlds yet. The server makes one the first time it runs.",
+            "No worlds yet.",
             strIcon="globe",
             intHeight=240,
             strName="Worlds",
@@ -111,8 +111,7 @@ class Backups(Page):
 
         pnlEdit = Card(
             "Edit a saved world",
-            "PalworldSaveTools can change players, Pals, guilds and bases. The app stops the server, makes a backup, "
-            "and keeps the server off until you close the editor.",
+            "Change players, Pals, guilds and bases. The server stays off until you close the editor.",
         )
         self.lblWhere = label("", "soft")
         pnlEdit.add(self.lblWhere)
@@ -196,7 +195,7 @@ class Backups(Page):
         if Ask.sure(
             self.frmWindow,
             f"Go back to {text.when(varItem.dblMadeAt)}?",
-            f"{strRunning}Your world as it is now is backed up first, so you can undo this.",
+            f"{strRunning}The world is backed up first.",
             "Restore",
         ):
             self.objBridge.attempt(lambda: self.objEngine.restore(varItem))
@@ -256,8 +255,7 @@ class Backups(Page):
         if strPath and Ask.sure(
             self.frmWindow,
             "Add this world and use it?",
-            "It is copied, so the original is not touched. If it is from a co-op game, use World tools instead. They keep "
-            "the character of the player who hosted it.",
+            "For a co-op game, use World tools instead, so the host keeps the character.",
             "Add world",
         ):
             self.objBridge.attempt(lambda: self.objEngine.import_world(Path(strPath)))

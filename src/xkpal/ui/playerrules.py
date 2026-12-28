@@ -56,7 +56,7 @@ class PlayerRules(Pane):
         objRules, pnlInside = self.objEngine.settings.objRules, self.pnlForm.pnlInside
         pnlInside.choice(
             "Names you do not want",
-            "Also found in the middle of a name, with other signs in between or with 3 in place of e.",
+            "Also inside a name, or written with numbers.",
             objRules,
             "strNamesThen",
             HARD,
@@ -85,18 +85,16 @@ class PlayerRules(Pane):
         objRules, pnlInside = self.objEngine.settings.objRules, self.pnlForm.pnlInside
         pnlInside.switch(
             "Levels and speeds the game does not have",
-            "A sign of cheating, or of a mod that changes these. Look before you ban anybody for it.",
+            "Can also come from a mod.",
             objRules,
             "blnValues",
         )
         pnlInside.choice("When somebody has them", "", objRules, "strValuesThen", HARD)
         pnlInside.number("Highest level", "Raise it when Palworld or a mod does.", objRules, "intTopLevel")
-        pnlInside.number(
-            "Highest speed", "For several seconds in a row, so fast travel is no problem.", objRules, "intTopSpeed", "m/s"
-        )
+        pnlInside.number("Highest speed", "For several seconds in a row.", objRules, "intTopSpeed", "m/s")
         pnlInside.number(
             "Players from one internet connection",
-            "Families and flats share one. The last who joined answers for it.",
+            "Families and flats share one.",
             objRules,
             "intPerAddress",
             "players",

@@ -285,7 +285,7 @@ def ask_round(wgtParent: QWidget, objJob: Job, lstNames: Sequence[str]) -> tuple
 
 def ask_name(wgtParent: QWidget, objServer: Server, lstGroups: Sequence[str]) -> tuple[str, str] | None:
     """Asks for another name and a group."""
-    objDialog = Ask(wgtParent, "Name and group", "Only for this page. In the game the name stays as it is.", "Save")
+    objDialog = Ask(wgtParent, "Name and group", "Only for this page.", "Save")
     txtName = QLineEdit(objServer.strTitle)
     txtName.setMaxLength(60)
     _field(objDialog, "Name", txtName, "Leave it empty to use the name from the game.")
@@ -309,7 +309,6 @@ def ask_name(wgtParent: QWidget, objServer: Server, lstGroups: Sequence[str]) ->
     cboGroup.currentIndexChanged.connect(picked)
     _field(objDialog, "Group", cboGroup)
     objDialog.layFields.addWidget(txtGroup)
-    objDialog.layFields.addWidget(label("Servers of one group stand together and can be picked together.", "soft"))
     txtName.setFocus()
     if objDialog.exec() != Ask.DialogCode.Accepted:
         return None
@@ -393,8 +392,7 @@ def ask_link(frmWindow: Window, objPart: Servers) -> None:
     objDialog = Ask(
         frmWindow,
         "A server on another computer",
-        "This app has to run there too. Open Remote control there, then Your own site, and choose "
-        "Let another manager connect. Paste the code it shows here.",
+        "In the app there: Remote control, Your own site, Let another manager connect. Paste the code here.",
         "Link it",
     )
     txtCode = QLineEdit()

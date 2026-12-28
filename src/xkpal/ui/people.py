@@ -167,7 +167,7 @@ class RoleLists(Group):
         """Shows every list with what it allows."""
         super().__init__(
             "Permission lists",
-            "Every person gets one of these. A change counts for everybody who has the list.",
+            "A change counts for everybody who has the list.",
         )
         self.frmWindow, self.fncAfter = frmWindow, fncAfter
         self.lstOwn = frmWindow.objEngine.settings.objAccess.lstRoles

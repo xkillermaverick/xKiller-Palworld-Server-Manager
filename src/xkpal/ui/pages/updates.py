@@ -119,14 +119,14 @@ class Updates(Page):
             self._server_choices()
             self._choices("addon_updates").switch(
                 "Install by itself",
-                "Only when nobody is playing, because the server restarts for it.",
+                "Only when nobody is playing.",
                 self.objEngine.settings.objAddonUpdate,
                 "blnInstall",
             )
         self._choices("app_updates")
         self._choices("piece_updates").switch(
             "Get new packages by itself",
-            "They are used from the next time the app opens. If the app does not run with them, the old ones come back.",
+            "They are used from the next time the app opens.",
             self.objEngine.settings.objPieceUpdate,
             "blnInstall",
         )
@@ -142,7 +142,7 @@ class Updates(Page):
         pnlForm, objOptions = self._choices("server_updates"), self.objEngine.settings.objServerUpdate
         pnlForm.switch(
             "Install by itself",
-            "When this is off, you are told about an update and choose when to install it.",
+            "Off means you are asked first.",
             objOptions,
             "blnInstall",
         )
@@ -258,7 +258,7 @@ class Updates(Page):
         strHave = f"Version {platform.python_version()}."
         objUpdates = self.objEngine.objFeatures.get("piece_updates")
         if is_finished():
-            self.wgtPython.show_for(f"{strHave} It is part of this app. A newer one comes with a newer full download.")
+            self.wgtPython.show_for(f"{strHave} It is part of this app.")
         elif objUpdates is not None and objUpdates.strPython:
             strNewest = objUpdates.strPython
             strWords = f"{strHave} Version {strNewest} is out."
@@ -349,7 +349,7 @@ class Updates(Page):
         if blnRestart and not Ask.sure(
             self.frmWindow,
             f"Update {objAddon.strName}?",
-            "The server restarts for it. If it does not run with the new version, the old one comes back by itself.",
+            "The server restarts for it.",
             "Update",
         ):
             return
@@ -369,8 +369,7 @@ class Updates(Page):
         if not Ask.sure(
             self.frmWindow,
             f"Get Python {strVersion}?",
-            "The app closes, Python is updated by its own installer, and the app opens again. Your server keeps running, "
-            "but nothing looks after it for those minutes.",
+            "The app closes for a few minutes. Your server keeps running.",
             "Close and update",
         ):
             return

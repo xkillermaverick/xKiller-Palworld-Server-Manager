@@ -34,10 +34,8 @@ REACHES = (
     ("everywhere", "Everybody with the address"),
 )
 WARNINGS = {
-    "open": "Without encryption, passwords cross the network in the open. Only turn it off when another program on this "
-    "computer adds it.",
-    "everywhere": "For people outside your network, use a tunnel such as Cloudflare Tunnel, or let your router pass port "
-    "{port} on to this computer. Ask everybody for two-step sign-in then.",
+    "open": "Turn it off only when another program adds encryption.",
+    "everywhere": "From outside, use Cloudflare Tunnel or forward port {port} in your router.",
 }
 
 
@@ -148,12 +146,12 @@ class OwnSite(QWidget):
         pnlStay = Form(self.objBridge, "Signing in")
         pnlStay.choice(
             "Two-step sign-in",
-            "A code from the phone after the password. A stolen password alone is not enough then.",
+            "A code from the phone after the password.",
             self.objOptions,
             "strTwoStep",
             (("offered", "Everybody decides"), ("needed", "Everybody needs it")),
         )
-        pnlStay.number("Sign out after", "However often somebody comes back.", self.objOptions, "intStayDays", "days")
+        pnlStay.number("Sign out after", "", self.objOptions, "intStayDays", "days")
         pnlStay.number("Sign out when unused for", "", self.objOptions, "intIdleHours", "hours")
         wgtPane.layColumn.addWidget(pnlStay)
 
@@ -163,7 +161,7 @@ class OwnSite(QWidget):
         pnlReach.choice("Open for", "", self.objOptions, "strReach", REACHES, lambda _varNew: self._show_warnings())
         self.lblEverywhere = label("", "warn")
         pnlReach.add(self.lblEverywhere, blnJoined=True)
-        pnlReach.number("Port", "The number after the colon in the address.", self.objOptions, "intPort")
+        pnlReach.number("Port", "", self.objOptions, "intPort")
         wgtNames = Lines(self.objOptions.lstNames, "palworld.example.com", self._list("lstNames"), "Add a name")
         pnlReach.add(Line("Names", "A name of your own that leads to this computer.", wgtNames, blnStacked=True))
         wgtPane.layColumn.addWidget(pnlReach)
@@ -171,7 +169,7 @@ class OwnSite(QWidget):
         pnlSecure = Fold(
             self.objBridge,
             "Encryption",
-            "Nobody on the way can read along. The browser asks once, because the app made the certificate itself.",
+            "Your browser warns once. That is normal.",
             self.objOptions.blnSecure,
             self._secured,
         )
@@ -179,7 +177,7 @@ class OwnSite(QWidget):
         self.lblPrint.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         pnlSecure.pnlInside.add(self.lblPrint)
         for strTitle, strText, strName in (
-            ("Your own certificate", "A PEM file. The browser no longer asks then.", "strCertificate"),
+            ("Your own certificate", "A PEM file.", "strCertificate"),
             ("Its key", "A second PEM file, without a password.", "strCertificateKey"),
         ):
             pnlSecure.pnlInside.file(strTitle, strText, self.objOptions, strName, "Certificates (*.pem *.crt *.key)")
@@ -189,10 +187,7 @@ class OwnSite(QWidget):
 
         pnlBehind = Group("Behind another program")
         wgtProxies = Lines(self.objOptions.lstProxies, "127.0.0.1", self._list("lstProxies"), "Add an address")
-        strText = (
-            "The address of a program that passes visitors on, such as Cloudflare Tunnel, Caddy or nginx. "
-            "Only such a program may say who the visitor is, so blocking works for the visitor and not for the program."
-        )
+        strText = "The address of Cloudflare Tunnel, Caddy or nginx, if you use one."
         pnlBehind.add(Line("Passes visitors on", strText, wgtProxies, blnStacked=True))
         wgtPane.layColumn.addWidget(pnlBehind)
 
@@ -222,12 +217,10 @@ class OwnSite(QWidget):
         pnlFiles = Form(
             self.objBridge,
             "Files",
-            "Only this folder and what is in it can be reached, and only by people whose list allows it.",
+            "Nothing outside this folder can be reached.",
         )
-        self.txtFolder = pnlFiles.folder(
-            "Folder", "Best an empty one of its own.", self.objOptions.strFolder, self._folder, "Choose"
-        )
-        pnlFiles.switch("Look at files", "Show what is there, and download it.", self.objOptions, "blnLook")
+        self.txtFolder = pnlFiles.folder("Folder", "", self.objOptions.strFolder, self._folder, "Choose")
+        pnlFiles.switch("Look at files", "", self.objOptions, "blnLook")
         pnlFiles.switch("Upload files", "", self.objOptions, "blnUpload")
         pnlFiles.switch("Remove files", "They go to a bin first.", self.objOptions, "blnRemove")
         wgtPane.layColumn.addWidget(pnlFiles)
@@ -236,7 +229,7 @@ class OwnSite(QWidget):
         pnlLimits.number("Empty the bin after", "", self.objOptions, "intBinDays", "days")
         pnlLimits.switch(
             "Take programs too",
-            "Such as .exe, .bat and .sh. Leave this off unless you trust everybody who can upload.",
+            "Such as .exe, .bat and .sh.",
             self.objOptions,
             "blnPrograms",
         )
@@ -263,19 +256,19 @@ class OwnSite(QWidget):
         pnlShield = Fold(
             self.objBridge,
             "Protection",
-            "Slows bots down and keeps out whoever guesses passwords or looks for holes. Never this computer.",
+            "Keeps out bots and password guessers.",
             self.objOptions.blnShield,
             lambda blnOn: setattr(self.objOptions, "blnShield", blnOn),
         )
         pnlInside = pnlShield.pnlInside
-        pnlInside.number("Wrong tries", "After this many, the address is kept out.", self.objOptions, "intTries")
+        pnlInside.number("Wrong tries", "", self.objOptions, "intTries")
         pnlInside.number(
             "Keep out for", "Twice as long each time, up to a week.", self.objOptions, "intBlockMinutes", "minutes"
         )
         pnlInside.number("Requests a minute", "For each address.", self.objOptions, "intPerMinute")
         pnlInside.switch(
             "Traps for bots",
-            "Keeps an address out for a day when it asks for pages only a break-in tool asks for.",
+            "Keeps out whoever looks for holes, for a day.",
             self.objOptions,
             "blnTraps",
         )
@@ -283,7 +276,7 @@ class OwnSite(QWidget):
         wgtPane.layColumn.addWidget(self.pnlBlocked)
         pnlLists = Form(self.objBridge, "Who may come at all")
         for strTitle, strText, strName in (
-            ("Only these addresses", "Empty lets everybody try. 192.168.1.0/24 means a whole network.", "lstOnly"),
+            ("Only these addresses", "Empty lets everybody try.", "lstOnly"),
             ("Never these addresses", "", "lstRefused"),
         ):
             wgtLines = Lines(getattr(self.objOptions, strName), "203.0.113.9", self._addresses(strName), "Add an address")
@@ -294,7 +287,7 @@ class OwnSite(QWidget):
         txtCountries.setMaxLength(300)
         txtCountries.setFixedWidth(270)
         txtCountries.editingFinished.connect(lambda: self._countries(txtCountries))
-        pnlLists.add(Line("Countries", "Two letters each. Works when Cloudflare passes the visitors on.", txtCountries))
+        pnlLists.add(Line("Countries", "Two letters each. Needs Cloudflare.", txtCountries))
         pnlLists.switch("Let in only these countries", "Off keeps exactly these out.", self.objOptions, "blnOnlyCountries")
         wgtPane.layColumn.addWidget(pnlLists)
 
@@ -332,7 +325,7 @@ class OwnSite(QWidget):
         lstFiles += [(objTheme.strId, objTheme.strName) for objTheme in lstThemes]
         pnlLooks.choice(
             "Theme",
-            "Light or dark follows the phone or computer of each visitor.",
+            "",
             self.objOptions,
             "strThemeFile",
             lstFiles,
@@ -342,17 +335,15 @@ class OwnSite(QWidget):
             *((strId, strName) for strId, (strName, _strHex) in colors.ACCENTS.items()),
         ]
         pnlLooks.choice("Accent color", "", self.objOptions, "strAccent", lstColors)
-        pnlLooks.file(
-            "Picture", "Behind the sign-in page.", self.objOptions, "strPicture", "Pictures (*.png *.jpg *.jpeg *.webp)"
-        )
+        pnlLooks.file("Picture", "", self.objOptions, "strPicture", "Pictures (*.png *.jpg *.jpeg *.webp)")
         pnlLooks.switch(
             "Show the server to everybody",
-            "If it is running and how many people play, before anybody signs in.",
+            "Its state and number of players, without signing in.",
             self.objOptions,
             "blnPublic",
         )
         wgtPane.layColumn.addWidget(pnlLooks)
-        pnlPages = Group("Pages", "A page that is off is there for nobody, whatever they may do.")
+        pnlPages = Group("Pages", "")
         wgtBoxes = QWidget()
         layGrid = QGridLayout(wgtBoxes)
         layGrid.setContentsMargins(EDGE[0], EDGE[1], EDGE[2], EDGE[3] + 2)
@@ -417,7 +408,7 @@ class Accounts(_Changing):
         if not self._changed((True, *lstNow, *lstRoles)):
             return
         if not lstAll:
-            self.add(label("Nobody can sign in yet. Start with your own account.", "soft"))
+            self.add(label("Start with your own account.", "soft"))
             self.add_row(button("Make my account", self._first, "primary"), 1)
             return
         for objOne in lstAll:
@@ -443,7 +434,7 @@ class Accounts(_Changing):
         btnMore = button("More")
         btnMore.setAccessibleName(shown(f"More about {objOne.strName}"))
         mnuMore = QMenu(btnMore)
-        mnuMore.addAction(shown("New link for the password"), lambda: self._again(objOne))
+        mnuMore.addAction(shown("Reset password"), lambda: self._again(objOne))
         mnuMore.addAction(shown("Let in again" if objOne.blnStopped else "Keep out for now"), lambda: self._stop(objOne))
         mnuMore.addSeparator()
         mnuMore.addAction(shown("Remove"), lambda: self._remove(objOne))
@@ -524,9 +515,7 @@ class Accounts(_Changing):
         if self.pnlSite.objHost is None:
             return
         strLink = f"{self.pnlSite.objHost.address()}/#invite={strInvite}"
-        objDialog = Ask(
-            self.frmWindow, f"A link for {strName}", "It works once and for 7 days. Send it to nobody else.", "Copy"
-        )
+        objDialog = Ask(self.frmWindow, f"A link for {strName}", "It works once and for 7 days.", "Copy")
         txtLink = QLineEdit(strLink)
         txtLink.setReadOnly(True)
         txtLink.setAccessibleName(shown("Link"))
@@ -568,7 +557,7 @@ class Accounts(_Changing):
 
     def _remove(self, objOne: Member) -> None:
         """Removes an account after asking."""
-        strText = "The account is gone and signed out everywhere. You can invite them again later."
+        strText = "You can invite them again later."
         if Ask.sure(self.frmWindow, f"Remove {objOne.strName}?", strText, "Remove", blnDanger=True):
             self._work(
                 lambda objHost: objHost.objPeople.remove(objOne.strId),
@@ -612,7 +601,7 @@ class Blocked(_Changing):
             strShown = name(networks([objOne.strNetwork])[0])
             self.add(Line(strShown, strText, button("Let in", lambda strOne=objOne.strNetwork: self._lift(strOne))))
         if len(lstBlocks) > 50:
-            self.add(label(f"And {len(lstBlocks) - 50} more. The site shows all of them under People.", "soft"))
+            self.add(label(f"And {len(lstBlocks) - 50} more.", "soft"))
 
     def _lift(self, strNetwork: str) -> None:
         """Lets an address in again."""
@@ -630,8 +619,7 @@ class PluginList(_Changing):
         super().__init__(
             pnlSite,
             "Plug-ins",
-            "Each adds a page to the site. It runs closed off: it cannot see passwords or other pages, and it can only do what "
-            "is listed here and what the person who uses it may do.",
+            "Extra pages for the site. They cannot see passwords.",
         )
 
     def show_plugins(self) -> None:

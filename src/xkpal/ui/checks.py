@@ -79,7 +79,7 @@ class FileCheck(Group):
         self.cboGroup.activated.connect(self._share)
         self.wgtShare = Line(
             "Shared with",
-            "People in this group can then change the server's files too, each from their own account.",
+            "People in this group can then change the server's files.",
             self.cboGroup,
         )
         self.add(self.wgtShare)

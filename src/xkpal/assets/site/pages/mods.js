@@ -27,8 +27,8 @@ export async function show(elmPage) {
   async function read() {
     const dicAll = await get("/api/mods");
     elmBody.replaceChildren(
-      card("", "", line("Load mods", "Turns all of them on or off. It counts after the next restart.", toggle(dicAll.allowed, "Load mods", (blnOn) => change("/api/mods/switch", { on: blnOn })))),
-      card("", "", dicAll.mods.length ? table(["Mod", "Kind", "Note", ""], dicAll.mods.map(row)) : empty("puzzle", "There are no mods", "Upload a file with a mod. It is checked first, and loads at the next restart.")),
+      card("", "", line("Load mods", "After the next restart.", toggle(dicAll.allowed, "Load mods", (blnOn) => change("/api/mods/switch", { on: blnOn })))),
+      card("", "", dicAll.mods.length ? table(["Mod", "Kind", "Note", ""], dicAll.mods.map(row)) : empty("puzzle", "There are no mods")),
     );
   }
 

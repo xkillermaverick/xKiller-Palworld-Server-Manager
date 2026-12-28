@@ -34,13 +34,12 @@ class BringIn(Tool):
             self.title("Choose the world"),
             "It is copied, so your game keeps its own.",
             ELSEWHERE,
-            "No worlds on this computer. Choose a folder or a zip from another one.",
+            "No worlds on this computer.",
         )
         self.add(self.wgtWorld)
         self.pnlHost = Group(
             self.title("Say who hosted it"),
-            "A co-op world does not save its host by account. The server needs to know the account, or the host would "
-            "start as a new player.",
+            "The world does not say who hosted it.",
         )
         self.wgtAccount = AccountField(self, "Account of the host")
         self.wgtHost = Line("Account of the host", "", self.wgtAccount, blnStacked=True)
@@ -49,14 +48,12 @@ class BringIn(Tool):
 
         self.pnlRules = Group(self.title("Set up the server"), "Everything else is in World settings.")
         self.chkRules = Switch("Use the world's own rules", True)
-        self.wgtRules = Line(
-            "Use the world's own rules", "Difficulty, rates and the rest, as they were in the game.", self.chkRules
-        )
+        self.wgtRules = Line("Use the world's own rules", "", self.chkRules)
         self.pnlRules.add(self.wgtRules)
         self.chkGuilds = Switch("Keep guilds whose players are away", True)
         self.wgtGuilds = Line(
             "Keep guilds whose players are away",
-            "This world removes them after some days. Friends who have not joined the server yet would lose their base.",
+            "Friends who have not joined the server yet would lose their base.",
             self.chkGuilds,
         )
         self.pnlRules.add(self.wgtGuilds)
@@ -76,8 +73,7 @@ class BringIn(Tool):
         self.pnlGo.add_row(self.btnGo, 1)
         self.pnlGo.add(
             label(
-                "The server restarts for this. Its world from before is backed up and stays in the list of worlds. What "
-                "each player has uncovered of the map is saved on their own computer, so the map starts dark.",
+                "The server restarts for this. Its world from before is backed up and stays in the list of worlds.",
                 "soft",
             )
         )
@@ -159,14 +155,14 @@ class TakeOut(Tool):
         self.wgtWorld = WorldStep(
             self,
             self.title("Choose the world"),
-            "The server keeps its own. A running server saves first and keeps running.",
+            "The server keeps its own.",
             {Place.SERVER, Place.FOLDER, Place.ZIP},
-            "The server has no world yet. You can also choose a folder or a zip.",
+            "The server has no world yet.",
         )
         self.add(self.wgtWorld)
         self.wgtWho = Section(
             self.title("Choose who hosts it"),
-            "This player opens the world in the game, with the character from the server. Everybody else joins as before.",
+            "This player opens the world in the game, with the character from the server.",
         )
         self.tblPeople = PeopleTable()
         self.wgtWho.layOuter.addSpacing(6)
@@ -183,7 +179,7 @@ class TakeOut(Tool):
         self.pnlMore.add(
             Line(
                 "Keep the server's rules",
-                "Off, the game asks for the difficulty the way it does for a new world.",
+                "Off means the game asks.",
                 self.chkRules,
             )
         )
@@ -243,7 +239,7 @@ class Across(Tool):
             self.title("Choose the world"),
             "It is copied, so it stays where it is as well.",
             ELSEWHERE,
-            "No worlds on this computer. Choose a folder or a zip from another one.",
+            "No worlds on this computer.",
         )
         self.add(self.wgtWorld)
         self.wgtTarget = TargetStep(self.title("Choose the game it goes to"), "")
@@ -254,8 +250,7 @@ class Across(Tool):
         self.pnlGo.add_row(self.btnGo, 1)
         self.pnlGo.add(
             label(
-                "Close Palworld first. The host keeps the character. A friend who also changes from one to the other gets a "
-                "new account ID and with it a new character. Give a character to another player helps there.",
+                "Close Palworld first. The host keeps the character.",
                 "soft",
             )
         )
@@ -275,10 +270,7 @@ class Across(Tool):
             enmFrom = objOpened.objFound.enmPlace
             self.wgtTarget.fill({Place.STEAM, Place.XBOX} - {enmFrom})
             if objOpened.objWorld.objHost is None:
-                self.lblEmpty.tell(
-                    "This world is from a server, so nobody hosts it. Use Take the server's world into a game, where you "
-                    "choose who hosts."
-                )
+                self.lblEmpty.tell("Use Take the server's world into a game instead.")
         self.refresh()
 
     def reset(self) -> None:

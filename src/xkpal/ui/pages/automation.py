@@ -81,7 +81,7 @@ class Automation(Page):
 
     def __init__(self, frmWindow: Window) -> None:
         """Builds the page, one group for every feature."""
-        super().__init__("Automation", "Parts that are off use no memory. Changes here save by themselves.")
+        super().__init__("Automation", "")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         fncBuilders = (
             self._crash,
@@ -128,7 +128,7 @@ class Automation(Page):
         )
         pnlForm.switch(
             "Also restart after a normal close",
-            "For example, when an admin uses the shutdown command in the game.",
+            "",
             objOptions,
             "blnRestartAfterCleanExit",
         )
@@ -146,7 +146,7 @@ class Automation(Page):
 
         pnlForm.choice(
             "Keep",
-            "The first choice keeps everything from today, then one a day, then one a week.",
+            "All of today, then one a day, then one a week.",
             objOptions,
             "strKeep",
             (("spread", "Fewer as they get older"), ("count", "The newest ones")),
@@ -202,9 +202,7 @@ class Automation(Page):
             "minutes before",
             strZero="No warning",
         )
-        pnlForm.switch(
-            "Wait until nobody is playing", "The restart happens once the server is empty.", objOptions, "blnWaitUntilEmpty"
-        )
+        pnlForm.switch("Wait until nobody is playing", "", objOptions, "blnWaitUntilEmpty")
         show(objOptions.strMode)
 
     def _day(self, strDay: str, blnOn: bool) -> None:
@@ -230,10 +228,7 @@ class Automation(Page):
 
     def _world_check(self) -> None:
         """Looking at the world before the server opens it."""
-        strText = (
-            "A start takes longer with a large world. If nothing helps, the server stays off, because Palworld would begin "
-            "a new world with nobody in it."
-        )
+        strText = "If nothing helps, the server stays off."
         self._form("world_check").add(label(strText, "soft"))
 
     def _sleep(self) -> None:
@@ -242,7 +237,7 @@ class Automation(Page):
         pnlForm.number("Close after it is empty for", "", objOptions, "intMinutes", "minutes")
         pnlForm.switch(
             "Wake it when someone tries to join",
-            "Their first try fails while the server starts. They can join about a minute later.",
+            "They can join about a minute later.",
             objOptions,
             "blnWakeOnJoin",
         )
@@ -252,7 +247,7 @@ class Automation(Page):
         pnlForm, objOptions = self._form("messages"), self.objEngine.settings.objMessages
         pnlForm.text(
             "Welcome",
-            "Leave it empty for no welcome. {name} becomes the player's name.",
+            "{name} becomes the player's name.",
             objOptions,
             "strWelcome",
             blnWide=True,
@@ -284,9 +279,7 @@ class Automation(Page):
     def _themes(self) -> None:
         """Which preset to use on which day."""
         pnlForm = self._form("theme_days")
-        pnlForm.add(
-            label("A theme starts and ends with the first restart of the day, so turn on scheduled restarts too.", "soft")
-        )
+        pnlForm.add(label("Needs scheduled restarts.", "soft"))
         dicChosen = self.objEngine.settings.dicThemes
         lstFound = [objItem.strName for objItem in (*presets.BUILT_IN, *presets.saved(self.objEngine.objPaths.presets))]
         for strDay, strName in zip(WEEKDAYS, NAMES, strict=True):

@@ -65,7 +65,7 @@ class Players(Page):
                 ("Name", lambda tupGuest: Name(tupGuest[1]) or "No name", None),
                 ("Player ID", lambda tupGuest: tupGuest[0], None),
             ],
-            "Nobody is invited yet, so everyone would be removed. Invite people from Playing now, or add an ID.",
+            "Nobody is invited yet, so everyone would be removed.",
             strIcon="users",
             intHeight=280,
             strName="Invited players",
@@ -102,9 +102,6 @@ class Players(Page):
         self.btnBanId = button("Ban by ID", lambda: self._ask_ban("", ""), "danger")
         wgtPane.layColumn.addWidget(
             Picked(self.tblBans, "Choose a ban to remove it.", self.btnUnban, lstAlways=[self.btnBanId])
-        )
-        wgtPane.layColumn.addWidget(
-            label("Bans with an end are lifted while the app is open and the server is running.", "soft")
         )
 
     def _history(self, wgtPane: Pane) -> None:

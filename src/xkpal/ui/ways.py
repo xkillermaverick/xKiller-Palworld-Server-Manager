@@ -29,11 +29,7 @@ from .widgets import Ask, Line, Option, Panel, Section, button, clear, label
 if TYPE_CHECKING:
     from .window import Window
 
-SANDBOX_HELP = (
-    "The server can change nothing outside its own folder."
-    if WINDOWS
-    else "The server sees only its own folder. Your files, other programs and other disks are out of its reach."
-)
+SANDBOX_HELP = "The server can change nothing outside its own folder." if WINDOWS else "The server sees only its own folder."
 
 
 class KeeperForm(Form):
@@ -165,8 +161,7 @@ class PanelLink(Section):
         """Shows the fields, and whether something is connected now."""
         super().__init__(
             "Start it from here too",
-            "The server's own connection cannot start it. If AMP, Pelican or Pterodactyl runs it, this app can ask them to "
-            "start, stop and update it.",
+            "If AMP, Pelican or Pterodactyl runs it, this app can ask them to start, stop and update it.",
         )
         self.frmWindow, self.objEngine = frmWindow, frmWindow.objEngine
         self.layOuter.addSpacing(6)
@@ -221,9 +216,7 @@ class WayPicker(Section):
 
     def __init__(self, frmWindow: Window, fncUsed: Callable[[], object] | None = None) -> None:
         """Shows what is in use and looks around for the rest."""
-        super().__init__(
-            "How it runs", "Whatever you choose, the server's folder, worlds and settings stay on this computer."
-        )
+        super().__init__("How it runs", "Your worlds and settings stay on this computer.")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self._fncUsed = fncUsed
         self.objDraft = replace(self.objEngine.settings.objServer.objWay)
@@ -351,7 +344,7 @@ class WayPicker(Section):
             frmMore.add(Line(objTool.strTitle, objTool.strProblem, btnWake if objTool.asleep else None))
         frmMore.text(
             "Image",
-            "What the container is made from. Leave it empty for the usual one, by thijsvanloef.",
+            "Leave it empty for the usual one, by thijsvanloef.",
             self.objDraft,
             "strImage",
             IMAGE,
@@ -443,11 +436,10 @@ class WayPicker(Section):
 
     def _sure_to_fetch(self, objNew: ServerLayout) -> bool:
         """Asks before the server's program is replaced by the one for another system."""
-        strNew, strOld = ("Windows", "Linux") if objNew.blnWindows else ("Linux", "Windows")
+        strNew = "Windows" if objNew.blnWindows else "Linux"
         return Ask.sure(
             self.frmWindow,
             f"Download the server for {strNew}?",
-            f"This folder holds the server for {strOld}, which does not run this way. Steam replaces its program files, "
-            "about 5 GB. Your worlds and settings stay.",
+            "Steam replaces its program files, about 5 GB. Your worlds and settings stay.",
             "Download",
         )

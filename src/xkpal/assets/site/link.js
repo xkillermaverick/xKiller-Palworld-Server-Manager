@@ -28,7 +28,7 @@ export async function ask(strWay, strPath, dicWhat = null) {
   try {
     objAnswer = await fetch(strPath, dicAsk);
   } catch {
-    throw new Refused("The site does not answer. Is the computer it runs on switched on?");
+    throw new Refused("The site does not answer.");
   }
   const varSaid = await objAnswer.json().catch(() => ({}));
   if (objAnswer.ok) return varSaid;
@@ -48,7 +48,7 @@ export const post = (strPath, dicWhat) => ask("POST", strPath, dicWhat);
 
 /** Asks for the password once more, before something important. */
 function proveAgain() {
-  return open("Type your password again", (close) => {
+  return open("Confirm your password", (close) => {
     const { elmInput, elmAll } = field("Password", { type: "password", autocomplete: "current-password" });
     const elmWrong = make("p", { class: "wrong", role: "alert" });
     const elmForm = make("form", { method: "dialog" }, elmAll, elmWrong);
@@ -63,7 +63,7 @@ function proveAgain() {
         elmInput.select();
       }
     });
-    return [make("p", { class: "soft" }, "This is an important change. The password counts for the next ten minutes."), elmForm];
+    return [elmForm];
   });
 }
 

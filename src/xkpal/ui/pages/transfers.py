@@ -128,7 +128,7 @@ class Transfers(Page):
         self._dicRows: dict[str, Moving] = {}
         self._lstShown: list[str] = []
         self.pnlNow = Group("Now", wgtSide=button("Add a download", self._add))
-        self.wgtNone = Empty("download", "Nothing is moving. Downloads and uploads of the app show here by themselves.")
+        self.wgtNone = Empty("download", "Nothing is moving.")
         self.pnlNow.add(self.wgtNone)
         self.add(self.pnlNow)
         self.pnlPast = Group("Finished", wgtSide=button("Clear the list", self.objEngine.objTransfers.forget))
@@ -148,7 +148,7 @@ class Transfers(Page):
         numAtOnce.valueChanged.connect(lambda _intValue: objList.pump())
         pnlForm.number(
             "Speed limit",
-            "For everything together, so that players do not notice. Steam and Python packages have their own way.",
+            "For everything together, so that players do not notice.",
             objChoice,
             "intKbPerSecond",
             "KB a second",
@@ -221,7 +221,7 @@ class Transfers(Page):
             cboThen.addItem(shown("Put it in the server as a mod"), "mod")
         for strTitle, strText, wgtField in (
             ("Address", "", txtAddress),
-            ("SHA-256 checksum", "Many download pages show one. The file is only kept when it matches.", txtDigest),
+            ("SHA-256 checksum", "The file is only kept when it matches.", txtDigest),
             ("When it is here", "", cboThen),
         ):
             objDialog.layFields.addWidget(Line(strTitle, strText, wgtField, blnStacked=True))

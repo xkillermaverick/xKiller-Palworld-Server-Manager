@@ -233,9 +233,7 @@ class Dashboard(Page):
         strAddress = addresses.home() or "127.0.0.1"
         strWords = f"{strAddress}:{self.objEngine.settings.objServer.objLaunch.intPort}"
         QGuiApplication.clipboard().setText(strWords)
-        self.frmWindow.say(
-            f"Copied {strWords}. It works for people in your home. Friends elsewhere need the internet address under Server setup."
-        )
+        self.frmWindow.say(f"Copied {strWords}. For your home only.")
 
     def _say(self) -> None:
         """Sends the typed message to everyone in the game."""
@@ -315,7 +313,7 @@ class Dashboard(Page):
         dicFeatures = self.objEngine.settings.dicFeatures
         if dicFeatures.get("backups") or dicFeatures.get("scheduled_restart"):
             return "Backups and restarts are planned once the server is running."
-        return "No backups or restarts are planned. Turn them on under Automation."
+        return "No backups or restarts are planned."
 
     def _show_players(self) -> None:
         """Up to six names. The Players page has the rest."""
@@ -366,7 +364,7 @@ class Dashboard(Page):
         objUpdates, varNews = objEngine.objFeatures.get("app_updates"), objEngine.objFeatures.get("server_updates")
         if objNow.enmLink is Link.OFF and objEngine.objWorld is not None:
             self.wgtBanner.show_for(
-                "The app cannot see players or save the world, because the server's connection (REST API) is off.",
+                "The app cannot see players or save. REST API is off.",
                 ("Turn it on", self._connect),
             )
         elif objEngine.distant and objNow.enmState is State.AWAY:

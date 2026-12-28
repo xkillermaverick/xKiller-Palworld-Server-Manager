@@ -39,7 +39,7 @@ class Watching(Pane):
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.pnlDoubts = Group(
             "Was this you?",
-            "Neither Steam nor this app did it. If it was you, an admin or a mod, say that it is fine.",
+            "If it was you, an admin or a mod, say that it is fine.",
             button("All of it is fine", self._all_fine),
         )
         self.layColumn.addWidget(self.pnlDoubts)
@@ -95,26 +95,26 @@ class Watching(Pane):
         objChoice, pnlInside = self.objEngine.settings.objWatch, pnlForm.pnlInside
         pnlInside.switch(
             "Guessed passwords",
-            "Somebody who tries many admin passwords at the REST or RCON port.",
+            "Many admin passwords tried in a row.",
             objChoice,
             "blnGuesses",
         )
         pnlInside.number("Tell me after", "Wrong passwords within 5 minutes.", objChoice, "intWrong", "wrong passwords")
         pnlInside.switch(
             "Strangers at the control ports",
-            "Connections from the internet to REST or RCON. Players never use these.",
+            "Connections from the internet to REST or RCON.",
             objChoice,
             "blnStrangers",
         )
         pnlInside.switch(
             "Floods",
-            "Far more traffic than your players send, or one address with very many connections.",
+            "Far more traffic than your players send.",
             objChoice,
             "blnFloods",
         )
         pnlInside.switch(
             "Changed program files",
-            "Compares the server's programs after each start with how they were before.",
+            "Changed since the last start.",
             objChoice,
             "blnPrograms",
         )
@@ -130,20 +130,20 @@ class Watching(Pane):
         )
         pnlInside.switch(
             "The world",
-            "A save that is gone, damaged or far smaller, characters that disappear, and files that do not belong there.",
+            "A save that is gone, damaged or far smaller.",
             objChoice,
             "blnWorld",
         )
         pnlInside.switch("The backups", "Backups that something else deleted or changed.", objChoice, "blnBackups")
         pnlInside.switch(
             "This app itself",
-            "Its program files, settings, kept passwords, and the control site's accounts and plug-ins.",
+            "Its files, settings, passwords and site accounts.",
             objChoice,
             "blnApp",
         )
         pnlInside.switch(
             "Sign-ins from new places",
-            "Somebody signs in on the control site with a browser and from a network that are both new.",
+            "On the control site, with a new browser and network.",
             objChoice,
             "blnPlaces",
         )
@@ -151,7 +151,7 @@ class Watching(Pane):
         pnlInside.add(
             Line(
                 "Known addresses",
-                "Your own website, panel or home. They are never called strangers.",
+                "Your own website, panel or home.",
                 wgtKnown,
                 blnStacked=True,
             )

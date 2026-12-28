@@ -37,11 +37,9 @@ class Choices(Page):
         pnlBehave = Form(self.objBridge, "Opening and closing")
         chkStartup = Switch("Open when I sign in to this computer", autostart.is_on(self.objEngine.objPaths.strProfile))
         chkStartup.toggled.connect(self._startup)
-        strWhere = "macOS lists it under System Settings, General, Login Items. It has to stay allowed there." if MAC else ""
+        strWhere = "macOS lists it under System Settings, General, Login Items." if MAC else ""
         pnlBehave.add(Line("Open when I sign in to this computer", strWhere, chkStartup))
-        pnlBehave.switch(
-            "Start out of sight", "Opens as an icon next to the clock, without this window.", objOptions, "blnStartMinimized"
-        )
+        pnlBehave.switch("Start out of sight", "As an icon next to the clock.", objOptions, "blnStartMinimized")
         chkKeep = pnlBehave.switch(
             "Keep running when I close the window",
             "Backups and restarts only happen while the app is running.",
@@ -51,8 +49,7 @@ class Choices(Page):
         if WINDOWS:
             chkAdmin = pnlBehave.switch(
                 "Always open as administrator",
-                "Hardly ever needed. Windows asks each time, except when the app opens by itself as you sign in. "
-                "The server still runs without these rights.",
+                "Hardly ever needed.",
                 objOptions,
                 "blnAsAdministrator",
             )
@@ -63,7 +60,7 @@ class Choices(Page):
         self.add(self.pnlAlone)
         self.add(self._places())
 
-        pnlCare = Card("Help", "The report leaves out passwords, addresses and player IDs, so it is safe to share.")
+        pnlCare = Card("Help", "Leaves out addresses, player IDs and passwords.")
         pnlCare.add_row(
             button("Save a problem report", self._report),
             button(
@@ -86,7 +83,7 @@ class Choices(Page):
         strOwn = language.NAMES[language.of_computer()]
         pnlLanguage.choice(
             "Language of this app",
-            "The log and the files the app writes stay in English, so that anybody can help you with them.",
+            "The log stays in English.",
             objOptions,
             "strLanguage",
             [("auto", f"Same as this computer: {strOwn}"), *language.NAMES.items()],

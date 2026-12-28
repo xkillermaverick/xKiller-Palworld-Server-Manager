@@ -69,7 +69,7 @@ class Setup(Page):
 
         pnlFresh = Card(
             "Install a new server",
-            "Needs about 5 GB. The app downloads Valve's SteamCMD and then the free Palworld server. No Steam account is needed.",
+            "Needs about 5 GB. No Steam account is needed.",
         )
         self.btnWays = button("Choose how it runs", self._show_ways)
         pnlFresh.add_row(button("Choose where to install", self._install, "primary"), self.btnWays, 1)

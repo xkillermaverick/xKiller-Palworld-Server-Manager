@@ -63,7 +63,7 @@ class TuneUp(Page):
         self.pnlWrong = Panel(blnPlain=True)
         self.pnlCheck.add(self.pnlWrong, blnJoined=True)
         wgtPane.layColumn.addWidget(self.pnlCheck)
-        self.pnlAdvice = Group("Suggestions", "These can be on purpose, so nothing here changes by itself.")
+        self.pnlAdvice = Group("Suggestions", "")
         self.pnlTips = Panel(blnPlain=True)
         self.pnlAdvice.add(self.pnlTips)
         wgtPane.layColumn.addWidget(self.pnlAdvice)
@@ -84,8 +84,7 @@ class TuneUp(Page):
         pnlSpeed.add(
             Line(
                 "Ticks each second",
-                "How often the server works out the world. 120 can feel smoother, but it needed almost twice the processor "
-                "time when it was measured, and it does not cure rubber-banding.",
+                "Higher can feel smoother, but 120 needs almost twice the processor.",
                 self.cboRate,
             )
         )
@@ -94,8 +93,7 @@ class TuneUp(Page):
         pnlSpeed.add(
             Line(
                 "Allow more data for each player",
-                "Some hosts suggest it for rubber-banding while the server's speed stays near 60. Nobody has published "
-                "numbers for it, so change this alone and compare.",
+                "Some hosts suggest it for rubber-banding. Change this alone and compare.",
                 self.chkData,
             )
         )
@@ -108,7 +106,7 @@ class TuneUp(Page):
 
         pnlSpeed.switch(
             "Use the multithreading options",
-            "These helped older versions. Since 1.0, Pocketpair says leaving them out may run better.",
+            "Since 1.0, Pocketpair says leaving them out may run better.",
             objLaunch,
             "blnPerformanceFlags",
             flags,
@@ -137,8 +135,7 @@ class TuneUp(Page):
 
         self.pnlLog = Group(
             "What each speed did on this PC",
-            "Averages from while people played, without the first minutes after a start. Try one speed for an evening, then "
-            "another.",
+            "Try one speed for an evening, then another.",
         )
         self.tblList = Table(
             [
@@ -148,7 +145,7 @@ class TuneUp(Page):
                 ("Players", lambda objSpeed: f"{objSpeed.dblPlayers:.1f}", lambda objSpeed: objSpeed.dblPlayers),
                 ("Measured for", lambda objSpeed: text.duration(objSpeed.hours * 3600), lambda objSpeed: objSpeed.hours),
             ],
-            "Nothing measured yet. Numbers appear here after someone has played for a few minutes.",
+            "Numbers appear here after someone has played for a few minutes.",
             strIcon="gauge",
             strName="What each speed did",
         )

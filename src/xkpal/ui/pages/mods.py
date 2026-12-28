@@ -52,7 +52,7 @@ class Tool(QWidget):
         strHave = objEngine.objAddons.version(self.objAddon, objEngine.objLayout)
         strState = f"Version {strHave} is installed." if strHave else "Not installed."
         if not strHave and self._by_hand():
-            strState = "It is on the server already, but this app did not install it, so it cannot tell the version."
+            strState = "Installed by hand. The version is unknown."
         self.lblState.setText(shown(f"License: {self.objAddon.strLicense}. {strState}"))
         self.btnInstall.setText(shown("Update" if strHave else "Install"))
         blnReady = blnIdle and objEngine.objLayout is not None
@@ -77,8 +77,7 @@ class Tool(QWidget):
         if Ask.sure(
             self.frmPage.frmWindow,
             f"Get {self.objAddon.strName}?",
-            f"{strNote}It is downloaded from its authors' own GitHub page and checked before it is unpacked. "
-            "It is not part of this app, so ask its authors for help with it.",
+            f"{strNote}It comes from its authors' GitHub page.",
             "Get it",
         ):
             self.frmPage.objBridge.attempt(lambda: self.frmPage.objEngine.install_addon(self.objAddon))
@@ -129,7 +128,7 @@ class Mods(Page):
                 ("Version", self._version, None),
                 ("State", self._state, None),
             ],
-            "No mods yet. Look for some under Find mods, or add one from a file.",
+            "No mods yet.",
             strIcon="puzzle",
             intHeight=460,
             strName="Mods",
@@ -158,11 +157,7 @@ class Mods(Page):
         pnlForm.pnlInside.add(
             Line("Load Workshop mods", "Palworld's own switch for mods from the Steam Workshop.", self.chkAllowed)
         )
-        pnlForm.pnlInside.add(
-            label(
-                "Changes count from the next restart. Mods can break when Palworld updates, so make a backup first.", "soft"
-            )
-        )
+        pnlForm.pnlInside.add(label("Changes count from the next restart.", "soft"))
         wgtPane.layColumn.addWidget(pnlForm)
 
     def _find(self, wgtPane: Pane) -> None:
@@ -172,7 +167,7 @@ class Mods(Page):
 
     def _tools(self, wgtPane: Pane) -> None:
         """What other people made to go with a server."""
-        pnlTools = Group("", "Made by other people, and installed only when you ask for them.")
+        pnlTools = Group("", "")
         self.lstTools = [Tool(self, objAddon) for objAddon in addons.ALL]
         for wgtTool in self.lstTools:
             pnlTools.add(wgtTool)

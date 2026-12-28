@@ -38,7 +38,7 @@ class Crashes(Pane):
                 ),
                 ("When", lambda objCase: text.when(objCase.dblAt), lambda objCase: objCase.dblAt),
             ],
-            "No crash was seen. When one happens, its reason appears here.",
+            "No crash was seen.",
             strIcon="search",
             intHeight=290,
             strName="Crashes",
@@ -105,7 +105,7 @@ class Crashes(Pane):
         """The explanation of one crash."""
         wgtCase = Pane()
         btnCopy = button("Copy for help", lambda: self._copy(objCase))
-        btnCopy.setToolTip(shown("Copies all of this, without addresses, player IDs and passwords."))
+        btnCopy.setToolTip(shown("Leaves out addresses, player IDs and passwords."))
         strWhy = objCase.strWhy
         intTimes = self._objDetective.times(objCase) if self._objDetective is not None else 1
         if intTimes > 1:
@@ -163,7 +163,7 @@ class Crashes(Pane):
 
     def _forget(self) -> None:
         """Empties the list after asking."""
-        strWords = "The list becomes empty. Palworld's own crash folders stay where they are."
+        strWords = "Palworld's own crash folders stay where they are."
         if self._objDetective is not None and Ask.sure(self, "Forget all crashes?", strWords, "Forget them"):
             self._objDetective.objBook.clear()
             self.show_cases()

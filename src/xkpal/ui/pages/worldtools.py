@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from ..worldsteps import Tool
 
 TITLE = "World tools"
-TEXT = "Move, repair and change worlds. Every job works on a copy, and keeps what was there before."
+TEXT = "Every job works on a copy."
 
 
 class Job(NamedTuple):
@@ -39,7 +39,7 @@ GROUPS: tuple[tuple[str, tuple[Job, ...]], ...] = (
                 "server",
                 "blue",
                 "Bring a world to this server",
-                "From a co-op game on Steam or the Xbox app, a folder or a zip. The host keeps the character.",
+                "From a co-op game on Steam or the Xbox app, a folder or a zip.",
                 "worldmoves",
                 "BringIn",
             ),
@@ -48,7 +48,7 @@ GROUPS: tuple[tuple[str, tuple[Job, ...]], ...] = (
                 "house",
                 "green",
                 "Take the server's world into a game",
-                "Play it alone, or host it for friends. You choose who hosts.",
+                "Play it alone, or host it for friends.",
                 "worldmoves",
                 "TakeOut",
             ),
@@ -71,7 +71,7 @@ GROUPS: tuple[tuple[str, tuple[Job, ...]], ...] = (
                 "hammer",
                 "orange",
                 "Check and repair a world",
-                "Finds damaged files and brings them back, from what is left or from the newest good copy.",
+                "Finds and repairs damaged files.",
                 "worldcare",
                 "Repair",
             ),
@@ -80,7 +80,7 @@ GROUPS: tuple[tuple[str, tuple[Job, ...]], ...] = (
                 "user",
                 "purple",
                 "Give a character to another player",
-                "After a change of account, or when somebody suddenly started as a new player.",
+                "When somebody suddenly starts as a new player.",
                 "worldcare",
                 "HandOver",
             ),

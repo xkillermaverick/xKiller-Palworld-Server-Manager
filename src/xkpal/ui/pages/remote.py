@@ -99,8 +99,7 @@ class Remote(Page):
         layPane = wgtPane.layColumn
         layPane.addWidget(
             label(
-                "Everything on this computer works without an account. Signing in lets your xKiller Clan account look after "
-                "this server from the website.",
+                "Control the server from xkillerclan.com.",
                 "soft",
             )
         )
@@ -126,7 +125,7 @@ class Remote(Page):
         self.pnlForm.pnlInside.add(self.lblState)
         self.pnlForm.pnlInside.number(
             "Warn players",
-            "Used when the website stops, restarts or updates the server.",
+            "",
             self.objOptions,
             "intWarnMinutes",
             "minutes before",
@@ -161,8 +160,7 @@ class Remote(Page):
         pnlOffline = Form(self.objBridge)
         pnlOffline.switch(
             "Offline mode",
-            "This app never contacts xkillerclan.com. App updates then come from GitHub, and everything on this computer "
-            "keeps working. A license for good stays active, and one with a limit says in time when it needs the website.",
+            "This app never contacts xkillerclan.com.",
             self.objOptions,
             "blnOffline",
             fncAfter=self._offline,
@@ -237,9 +235,7 @@ class Remote(Page):
         return Ask.sure(
             self.frmWindow,
             "Allow remote control?",
-            f"{self.objOptions.objAccount.strAccount} is signed in on this computer. That person will be able to control this "
-            "program from the website: see the server, start, stop, restart, save, update and back it up, and send messages "
-            "to its players. You can turn this off at any time.",
+            f"{self.objOptions.objAccount.strAccount} will be able to see and control this server from the website. You can turn this off at any time.",
             "Allow",
         )
 
@@ -252,7 +248,7 @@ class Remote(Page):
             if blnAnswered:
                 self.frmWindow.say("The website answered.", "good")
             else:
-                self.frmWindow.say("The website is not answering. What it said last still counts.", "warn")
+                self.frmWindow.say("The website is not answering.", "warn")
 
         self.objBridge.run(lambda: account.look(self.objEngine, blnAll=True), done)
 

@@ -40,8 +40,7 @@ def downloads_folder() -> Path:
 def get_file(frmWindow: Window, objPart: ModStore, objFound: Found, objFile: ModFile, objKept: Kept | None) -> bool:
     """Gets a file: right here when the website gives it to everybody, and otherwise with the browser."""
     if objKept is not None and frmWindow.objLatest.running:
-        strNew = f"{objFound.strName} {objFile.strVersion}".strip()
-        strText = f"The server stops for a moment to change to {strNew}, and starts again. The version from before is kept."
+        strText = "The server restarts. The old version is kept."
         if not Ask.sure(frmWindow, f"Update {objFound.strName}?", strText, "Update"):
             return False
     if objFile.strAddress:
@@ -330,7 +329,7 @@ class ModView(QWidget):
             if Ask.sure(
                 self.frmWindow,
                 f"Install {strNames}?",
-                f"{strRestart}It comes from its authors' own GitHub page. Other people made it, so ask them for help with it.",
+                f"{strRestart}It comes from its authors' GitHub page.",
                 "Install",
             ):
                 self.objBridge.attempt(lambda: self.frmWindow.objEngine.install_addon(*lstMissing))
@@ -370,20 +369,15 @@ class FindMods(QWidget):
         frmInside = self.pnlSetup.pnlInside
         frmInside.switch(
             "Nexus Mods",
-            "The largest collection. You need a free account there, and download with your browser. "
-            "This app then finds the file and puts it in the right folder.",
+            "The largest collection. Needs a free account.",
             objOptions,
             "blnNexus",
         )
-        frmInside.switch(
-            "Thunderstore", "A small collection. No account is needed, and one click is enough.", objOptions, "blnThunder"
-        )
-        frmInside.switch(
-            "Look for new versions once a day", "Tells you when a mod from a website has one.", objOptions, "blnLook"
-        )
+        frmInside.switch("Thunderstore", "A small collection. No account is needed.", objOptions, "blnThunder")
+        frmInside.switch("Look for new versions once a day", "", objOptions, "blnLook")
         frmInside.switch(
             "Install new versions while nobody is playing",
-            "Only for mods from Thunderstore. The version from before is kept, so you can go back.",
+            "Only for mods from Thunderstore.",
             objOptions,
             "blnInstall",
         )

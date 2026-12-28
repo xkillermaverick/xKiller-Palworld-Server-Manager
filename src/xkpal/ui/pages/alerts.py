@@ -52,7 +52,7 @@ class Alerts(Page):
         self.pnlForm = pnlForm.pnlInside
         self.add(pnlForm)
         self._kinds()
-        self.wgtWays = Section("Where they go", "Use as many as you like.")
+        self.wgtWays = Section("Where they go", "")
         self.wgtWays.setVisible(pnlForm.chkPower.isChecked())
         self.layPlaces = QVBoxLayout()
         self.layPlaces.setSpacing(10)
@@ -76,9 +76,7 @@ class Alerts(Page):
             chkBox.toggled.connect(lambda blnOn, enmKind=enmKind: self._kind(enmKind, blnOn))
             layGrid.addWidget(chkBox)
         self.pnlForm.add(wgtHolder, blnJoined=True)
-        self.pnlForm.add(
-            label("Players joining and leaving also need Player history, under Players.", "soft"), blnJoined=True
-        )
+        self.pnlForm.add(label("Joining and leaving need Player history.", "soft"), blnJoined=True)
 
     def _kind(self, strKind: str, blnOn: bool) -> None:
         """Adds or removes one kind of event."""
@@ -111,7 +109,7 @@ class Alerts(Page):
     def _discord(self) -> None:
         """The fields for a Discord channel."""
         objTarget = self.objEngine.settings.objNotifications.objDiscord
-        pnlInside = self._way("Discord channel", "Posts through a webhook, so no bot is needed.", objTarget)
+        pnlInside = self._way("Discord channel", "", objTarget)
         if not account.works(self.objEngine, "discord.alerts"):
             pnlInside.add(label(account.NOT_FREE, "warn"))
         pnlInside.secret(
@@ -126,7 +124,7 @@ class Alerts(Page):
     def _email(self) -> None:
         """The fields for email."""
         objTarget = self.objEngine.settings.objNotifications.objEmail
-        pnlInside = self._way("Email", "Gmail and Outlook need an app password, not your normal one.", objTarget)
+        pnlInside = self._way("Email", "Gmail and Outlook need an app password.", objTarget)
         pnlInside.text("Mail server", "", objTarget, "strHost")
         pnlInside.number("Port", "", objTarget, "intPort")
         pnlInside.choice(
@@ -162,7 +160,7 @@ class Alerts(Page):
     def _ntfy(self) -> None:
         """The fields for ntfy."""
         objTarget = self.objEngine.settings.objNotifications.objNtfy
-        pnlInside = self._way("Phone, through ntfy", "A free app that shows alerts on iPhone and Android.", objTarget)
+        pnlInside = self._way("Phone, through ntfy", "Free app for iPhone and Android.", objTarget)
         pnlInside.secret(
             "Topic",
             "Pick a long name nobody can guess, then add the same one in the ntfy app.",
@@ -179,7 +177,7 @@ class Alerts(Page):
         pnlInside = self._way(
             "Phone, through Pushover", "An app for iPhone and Android. It costs a few dollars once.", objTarget
         )
-        pnlInside.secret("User key", "It is on the first page after you sign in at pushover.net.", "pushover_user")
+        pnlInside.secret("User key", "On your first page at pushover.net.", "pushover_user")
         pnlInside.secret("Application token", "Make an application at pushover.net and copy its token.", "pushover_token")
         pnlInside.text("Device", "Leave it empty for all your devices.", objTarget, "strDevice", intLimit=25)
         pnlInside.switch("Problems break through quiet hours", "A crash makes a sound even at night.", objTarget, "blnLoud")
@@ -197,7 +195,7 @@ class Alerts(Page):
     def _slack(self) -> None:
         """The fields for a Slack channel."""
         objTarget = self.objEngine.settings.objNotifications.objSlack
-        pnlInside = self._way("Slack channel", "Posts through an incoming webhook.", objTarget)
+        pnlInside = self._way("Slack channel", "", objTarget)
         pnlInside.secret(
             "Webhook address",
             "Make a Slack app and turn on Incoming Webhooks.",

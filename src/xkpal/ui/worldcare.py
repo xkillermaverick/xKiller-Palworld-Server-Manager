@@ -60,8 +60,7 @@ class Repair(Tool):
         self.pnlGo.add_row(self.btnGo, 1)
         self.pnlGo.add(
             label(
-                "What can be repaired is repaired. What is lost comes from the newest good copy, so a little of the last "
-                "play time may be missing. The world as it is now is kept.",
+                "What is lost comes from the newest good copy. The world as it is now is kept.",
                 "soft",
             )
         )
@@ -78,8 +77,7 @@ class Repair(Tool):
         """The older copies of the world, to go back to one of them whole."""
         self.pnlOlder = Section(
             self.title("Go back to an older copy"),
-            "For when a repair is not enough. The world and everybody in it are as they were then. "
-            "The world as it is now is kept.",
+            "For when a repair is not enough.",
         )
         self.tblOlder = Table(
             [
@@ -163,10 +161,7 @@ class Repair(Tool):
         objOlder = self.tblOlder.current
         if objOlder is None:
             return
-        strText = (
-            f"The world is as it was {when(objOlder.objCopy.dblMadeAt, blnInside=True)}, for everybody. What was built and "
-            "caught after that is not in it. The world as it is now is kept, so you can change your mind."
-        )
+        strText = f"The world is as it was {when(objOlder.objCopy.dblMadeAt, blnInside=True)}, for everybody. What was built and caught after that is not in it."
         if Ask.sure(self.frmWindow, "Replace the world?", strText, "Replace it", blnDanger=True):
             self._objCopy = objOlder.objCopy
             self._press()
@@ -224,8 +219,7 @@ class HandOver(Tool):
             if tupTwice := _twice(lstPeople):
                 objOld, objNew = tupTwice
                 self.wgtTwice.tell(
-                    f"{objOld.strShown} is in this world twice, at level {objOld.intLevel} and level {objNew.intLevel}. "
-                    "That happens after a change of account.",
+                    f"{objOld.strShown} is in this world twice, at level {objOld.intLevel} and level {objNew.intLevel}.",
                     (f"Give back the level {objOld.intLevel} one", lambda: self._suggest(objOld, objNew)),
                 )
         self._picked()
@@ -312,8 +306,7 @@ class Linked(Tool):
         self.pnlHow.add(
             Line(
                 "Hand the character over by itself",
-                "At every restart, to the account that joined last. The game reads characters only when the server starts, so "
-                "an account that comes first sees a new character until then.",
+                "At every restart, to the account that joined last.",
                 self.chkFollow,
             )
         )
@@ -403,7 +396,7 @@ class Convert(Tool):
         pnlWays.add(
             Line(
                 "A save into text",
-                "For people who want to read or change one by hand. The save stays as it is.",
+                "For people who want to read or change one by hand.",
                 button("Choose a save", self._to_text),
             )
         )
@@ -413,8 +406,7 @@ class Convert(Tool):
         self.add(pnlWays)
         self.add(
             label(
-                "A large world makes a text file of several hundred megabytes. Change only what you understand, and keep the "
-                "old save.",
+                "Change only what you understand, and keep the old save.",
                 "soft",
             )
         )

@@ -14,10 +14,7 @@ from ..widgets import Ask, Card, Line, Page, Section, button, label
 if TYPE_CHECKING:
     from ..window import Window
 
-CONNECT_HELP = (
-    "On the server, set an admin password and turn on REST API under World settings, Network. "
-    "Use this at home or over a VPN. The connection is not encrypted, so never open it to the internet."
-)
+CONNECT_HELP = "Needs an admin password and REST API on the server. Only at home or over a VPN, never over the internet."
 
 
 class Connect(Form):
@@ -75,12 +72,7 @@ class Distant(Page):
         pnlLimits = Card("What works from here")
         pnlLimits.layOuter.setSpacing(8)
         pnlLimits.add(label("You can see players and the map, send messages, save, stop, kick and ban."))
-        pnlLimits.add(
-            label(
-                "Starting and updating need AMP or a panel, connected here. Backups, mods and world settings have to be done "
-                "on the computer that runs it."
-            )
-        )
+        pnlLimits.add(label("Starting and updating need AMP or a panel, connected here."))
         self.add(pnlLimits)
         pnlLeave = Card("Stop using this server", "The server itself is not changed.")
         pnlLeave.add_row(button("Disconnect", self._leave, "danger"), 1)

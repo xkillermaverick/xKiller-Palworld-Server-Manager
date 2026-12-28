@@ -45,7 +45,7 @@ class Appearance(Form):
         self.add(Line("Theme", "", self.wgtThemes, blnStacked=True))
         self._add_files()
         self.wgtColors = Swatches(self.objOptions.strAccent, self._accent)
-        self.add(Line("Accent color", "Used for what is chosen and for the main button.", self.wgtColors, blnStacked=True))
+        self.add(Line("Accent color", "", self.wgtColors, blnStacked=True))
         fncScenes = [(strKey, strName, paint_scene) for strKey, (strName, _, _) in sky.LANDSCAPES.items()]
         self.wgtScenes = Gallery(
             "Landscape",
@@ -56,22 +56,20 @@ class Appearance(Form):
         self.add(
             Line(
                 "Landscape",
-                "The view behind the server's name. The sky always shows how the server is doing.",
+                "The view behind the server's name.",
                 self.wgtScenes,
                 blnStacked=True,
             )
         )
         self.choice(
             "Touch controls",
-            "Larger buttons and rows. Automatic follows what you use, also when you control this computer from a phone.",
+            "Larger buttons and rows.",
             self.objOptions,
             "strTouch",
             [("auto", "Automatic"), ("on", "Always"), ("off", "Never")],
             lambda _: self.frmWindow.use_theme(),
         )
-        self.number(
-            "Size", "Makes everything smaller or larger the next time the app opens.", self.objOptions, "intScale", "%"
-        )
+        self.number("Size", "After you reopen the app.", self.objOptions, "intScale", "%")
         self.show_files()
 
     # Theme files
@@ -84,7 +82,7 @@ class Appearance(Form):
         self.layFiles.setSpacing(4)
         self.lblFile = label("", "soft")
         self.lblWrong = label("", "warn")
-        self.add(Line("Colors", "Ready themes, and theme files of your own or from others.", wgtHolder, blnStacked=True))
+        self.add(Line("Colors", "", wgtHolder, blnStacked=True))
         self.add(self.lblFile, blnJoined=True)
         self.add(self.lblWrong, blnJoined=True)
         self.btnRemove = button("Remove this theme file", self._remove)
@@ -111,11 +109,7 @@ class Appearance(Form):
             lstWords.append(shown(f"Made by {objChosen.strBy}."))
         if objChosen is not None and objChosen.only:
             lstWords.append(
-                shown(
-                    "This theme only has dark colors, so light and dark look the same."
-                    if objChosen.only == "dark"
-                    else "This theme only has light colors, so light and dark look the same."
-                )
+                shown("This theme is always dark." if objChosen.only == "dark" else "This theme is always light.")
             )
         self.lblFile.setText(" ".join(lstWords))
         self.lblFile.setVisible(bool(lstWords))
@@ -163,8 +157,7 @@ class Appearance(Form):
         strName = Ask.words(
             self.frmWindow,
             "Make your own theme",
-            "The colors you see now are written into a file. Change them in any text editor, and the app shows them as "
-            "soon as you save.",
+            "Edit the file in any text editor. The app follows as you save.",
             "Make it",
             shown("My colors"),
         )
@@ -194,7 +187,7 @@ class Appearance(Form):
         if Ask.sure(
             self.frmWindow,
             f"Remove {objTheme.strName}?",
-            "The theme file is deleted, and the app goes back to its standard colors.",
+            "The app goes back to its own colors.",
             "Remove",
             blnDanger=True,
         ) and self.objBridge.attempt(lambda: themefile.remove(objTheme.strId, self.pthThemes)):

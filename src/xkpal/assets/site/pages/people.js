@@ -9,7 +9,7 @@ import { face } from "/site/pages/players.js";
 function invitation(strName, strInvite) {
   const strLink = `${location.origin}/#invite=${strInvite}`;
   return open(`An invitation for ${strName}`, (close) => [
-    make("p", { class: "soft" }, "Send this link in a private message. It works once, for the next three days, and lets them choose their own password."),
+    make("p", { class: "soft" }, "Works once, for three days. They choose their own password."),
     make("p", { class: "key" }, strLink),
     make("div", { class: "foot" }, button("Done", () => close()), button("Copy the link", () => copy(strLink), "primary")),
   ]);
@@ -31,7 +31,7 @@ export async function show(elmPage) {
     });
     const strNote = dicOne.stopped ? "Kept out for now" : dicOne.invited ? "Invited, not here yet" : dicOne.two_step ? "Two-step sign-in is on" : "Only a password";
     const again = async () => {
-      if (!(await sure(`Invite ${dicOne.name} again?`, "The old password stops working, and two-step sign-in is turned off. They choose a new password with the link.", "Make a new link"))) return;
+      if (!(await sure(`Invite ${dicOne.name} again?`, "The old password and two-step sign-in stop working.", "Make a new link"))) return;
       const dicSaid = await post("/api/people/invite", { id: dicOne.id });
       await invitation(dicSaid.name, dicSaid.invite);
       await read();
@@ -47,21 +47,21 @@ export async function show(elmPage) {
 
   /** The managers on other computers that are linked to this one. There is nothing to show while that is off. */
   function managers(lstAll) {
-    const end = async (dicOne) => (await sure(`End the link to ${dicOne.name}?`, "It cannot see or do anything here any more. A new link needs a code from the app.", "End the link", true)) && change("/api/managers/remove", { id: dicOne.id }, "The link was ended.");
+    const end = async (dicOne) => (await sure(`End the link to ${dicOne.name}?`, "It cannot see or do anything here any more.", "End the link", true)) && change("/api/managers/remove", { id: dicOne.id }, "The link was ended.");
     const lstRows = lstAll.map((dicOne) => [
       make("div", { class: "words" }, make("span", { translate: dicOne.you ? null : "no" }, dicOne.you ? `${dicOne.name} (you)` : dicOne.name), make("small", { class: "soft" }, dicOne.stopped ? "Kept out for now" : dicOne.address)),
       dicOne.role_name,
       ago(dicOne.seen),
       make("div", { class: "controls" }, ...(dicOne.you || !dicOne.mine ? [] : [button(dicOne.stopped ? "Let in" : "Keep out", () => change("/api/managers/stop", { id: dicOne.id, stopped: !dicOne.stopped }, "Saved.")), button("End the link", () => end(dicOne))])),
     ]);
-    return lstRows.length ? card("Other managers", "The same app on other computers. They see this server on their page Servers.", table(["Name", "May do", "Last here", ""], lstRows)) : "";
+    return lstRows.length ? card("Other managers", "The same app on other computers.", table(["Name", "May do", "Last here", ""], lstRows)) : "";
   }
 
   async function read() {
     if (strTab === "blocks") {
       const lstBlocks = await get("/api/blocks");
       const lstRows = lstBlocks.map((dicOne) => [dicOne.network.replace(/\/32$/, ""), dicOne.by ? `${dicOne.why}, by ${dicOne.by}` : dicOne.why, when(dicOne.until), make("div", { class: "controls" }, button("Let in", () => change("/api/blocks/lift", { network: dicOne.network }, "It may use the site again.")))]);
-      elmBody.replaceChildren(card("Addresses that are kept out", "Wrong passwords and programs that look for holes land here by themselves.", lstRows.length ? table(["Address", "Why", "Until", ""], lstRows) : empty("shield-check", "Nobody is kept out"), make("div", { class: "foot" }, button("Block an address", block))));
+      elmBody.replaceChildren(card("Blocked addresses", "", lstRows.length ? table(["Address", "Why", "Until", ""], lstRows) : empty("shield-check", "Nobody is kept out"), make("div", { class: "foot" }, button("Block an address", block))));
       return;
     }
     const [dicAll, lstManagers] = await Promise.all([get("/api/people"), get("/api/managers")]);
@@ -69,7 +69,7 @@ export async function show(elmPage) {
     elmBody.replaceChildren(
       card("", "", table(["Name", "May do", "Last here", ""], dicAll.people.map((dicOne) => row(dicOne, lstRoles))), make("div", { class: "foot" }, button("Invite somebody", () => invite(lstRoles), "primary"))),
       managers(lstManagers),
-      card("What each list allows", "Your own lists are made in the app, under Remote control.", ...dicAll.roles.map((dicRole) => line(dicRole.name, dicRole.rights.join(" · ")))),
+      card("What each list allows", "Make your own in the app.", ...dicAll.roles.map((dicRole) => line(dicRole.name, dicRole.rights.join(" · ")))),
     );
   }
 

@@ -24,8 +24,7 @@ FACTS = (
     ("Where it runs", "On Windows and on 64-bit Linux. It is made by Zvendson and is free."),
     (
         "What it sends to its makers",
-        "Every ten seconds: a number for your server, its country, its system and versions, how long it runs and how many people play. "
-        "No names, no accounts and no addresses. PalDefender itself has no switch for this.",
+        "Every ten seconds: a number for your server, its country, its system and versions, how long it runs and how many people play. No names, no accounts and no addresses.",
     ),
 )
 
@@ -50,7 +49,7 @@ class PalDefender(SettingsPage):
         for strTitle, strText in FACTS:
             self.pnlAbout.add(Line(strTitle, strText))
         self.add(self.pnlAbout)
-        self.pnlShared = Group("Working together", "What PalDefender does and what this app does, so nothing happens twice.")
+        self.pnlShared = Group("Working together", "")
         self.add(self.pnlShared)
         self.build_list()
         self._varDuties: object = None
@@ -108,7 +107,7 @@ class PalDefender(SettingsPage):
         )
         if objGuard.damaged():
             self.wgtBanner.show_for(
-                "PalDefender cannot read its settings file, so it ignores it. This app can still read it and write it again.",
+                "PalDefender cannot read its settings file, so it ignores it.",
                 ("Repair it", lambda: self._store({})),
             )
         elif self.objEngine.guard_refused():
@@ -129,8 +128,7 @@ class PalDefender(SettingsPage):
             )
         elif not objGuard.line_open():
             self.wgtBanner.show_for(
-                "Let this app talk to PalDefender. Changes then work at once, and it can give items and answer one player only. "
-                "Only programs on this computer can use this, and it starts at the next restart.",
+                "Changes then work at once. Starts at the next restart.",
                 ("Turn it on", self._connect),
             )
         else:
@@ -160,10 +158,10 @@ class PalDefender(SettingsPage):
             objUpdates = self.objEngine.settings.objServerUpdate
             chkUpdate = Switch("Update it with Palworld", objUpdates.blnGuardToo)
             chkUpdate.toggled.connect(self._set_update)
-            strText = "A new Palworld usually needs a new PalDefender before it can start."
+            strText = "A new Palworld usually needs a new PalDefender."
             self.pnlShared.add(Line("Update it with Palworld", strText, chkUpdate))
         if blnLine:
-            strText = "Changes work at once, and it can give items and answer one player only."
+            strText = "Changes work at once."
             self.pnlShared.add(Line("This app can talk to PalDefender", strText, button("Turn it off", self._disconnect)))
 
     # Doing things
@@ -205,8 +203,7 @@ class PalDefender(SettingsPage):
         if Ask.sure(
             self.frmWindow,
             "Get PalDefender?",
-            f"{strNote}It is downloaded from its maker's own GitHub page and checked before it is unpacked. "
-            "Your settings for it stay.",
+            f"{strNote}It comes from its maker's GitHub page. Your settings stay.",
             "Get it",
         ):
             self.objBridge.attempt(lambda: self.objEngine.install_addon(PALDEFENDER))

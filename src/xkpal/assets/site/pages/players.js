@@ -45,7 +45,7 @@ export async function show(elmPage, objSite) {
   async function ban(dicOne) {
     const lstAsked = [{ name: "hours", label: "How long", choices: TIMES }, { name: "reason", label: "Reason", maxlength: 200 }];
     if (!dicOne) lstAsked.unshift({ name: "id", label: "The player's ID", placeholder: "steam_76561198000000000", maxlength: 80 });
-    const dicSaid = await form(dicOne ? `Ban ${dicOne.name}?` : "Ban somebody who is not here", "They cannot join until the ban ends.", lstAsked, "Ban", true);
+    const dicSaid = await form(dicOne ? `Ban ${dicOne.name}?` : "Ban by ID", "They cannot join until the ban ends.", lstAsked, "Ban", true);
     if (!dicSaid) return;
     say((await post("/api/bans/add", { id: dicOne?.id ?? dicSaid.id, name: dicOne?.name ?? "", hours: Number(dicSaid.hours), reason: dicSaid.reason })).said || "Banned.");
     await read();
@@ -62,7 +62,7 @@ export async function show(elmPage, objSite) {
       );
     } else if (strTab === "past") {
       elmBody.replaceChildren(
-        card("", "", dicKnown.past.length ? table(["Player", "Level", "Played", "Last here", ""], dicKnown.past.map((dicOne) => [who(dicOne), dicOne.level, lasting(dicOne.seconds), ago(dicOne.last), controls(dicOne, false)])) : empty("clock", "Nobody was here yet", "The app remembers who played while the player log is turned on.")),
+        card("", "", dicKnown.past.length ? table(["Player", "Level", "Played", "Last here", ""], dicKnown.past.map((dicOne) => [who(dicOne), dicOne.level, lasting(dicOne.seconds), ago(dicOne.last), controls(dicOne, false)])) : empty("clock", "Nobody was here yet", "Turn on the player log in the app to see who played.")),
       );
     } else {
       const lstRows = lstBans.map((dicOne) => {

@@ -48,10 +48,10 @@ class Scanners(Pane):
         self._objSetUp: Task | None = None
         self._strShown = ""
 
-        self.pnlHeld = Group("Held back", "These files are in a closed folder. Nothing opens them until you decide.")
+        self.pnlHeld = Group("Held back", "Nothing opens them until you decide.")
         self.layColumn.addWidget(self.pnlHeld)
         self._scanners()
-        self.pnlServer = Group("Server folder", "Programs, mods and downloads. Nothing found here is changed by itself.")
+        self.pnlServer = Group("Server folder", "Programs, mods and downloads.")
         self.pnlServer.setVisible(not self.objEngine.distant)
         self.layColumn.addWidget(self.pnlServer)
         self._choices()
@@ -65,7 +65,7 @@ class Scanners(Pane):
     def _scanners(self) -> None:
         """The scanners, each with its own switch."""
         objChoice = self.objEngine.settings.objScanner
-        pnlWhich = Group("Virus scanners", "Use one, several or none. One warning is enough to hold a file back.")
+        pnlWhich = Group("Virus scanners", "One warning is enough to hold a file back.")
         if WINDOWS:
             strProblem = Defender().problem()
             chkDefender = self._switch("Microsoft Defender", "blnDefender", blnReady=not strProblem)
@@ -132,14 +132,14 @@ class Scanners(Pane):
         self.pnlChoices.switch("Downloads, uploads and mods", "Before they are used.", objChoice, "blnDownloads")
         self.pnlChoices.switch(
             "Hold back when no scanner can say",
-            "For example because a file is too large. Off means the file is used, and the list below says so.",
+            "For example because a file is too large.",
             objChoice,
             "blnHoldUnsure",
         )
         if not self.objEngine.distant:
             self.pnlChoices.number(
                 "Look at the server folder every",
-                "Runs quietly in the background.",
+                "",
                 objChoice,
                 "intEveryDays",
                 "days",
@@ -307,9 +307,7 @@ class Scanners(Pane):
 
     def _let_through(self, objHeld: Held) -> None:
         """Puts a file where it was going, after asking."""
-        strText = (
-            f"{answers(objHeld.lstSaid)} Only do this when you know where the file comes from. It is trusted from then on."
-        )
+        strText = f"{answers(objHeld.lstSaid)} Only do this when you know where the file comes from."
         if not Ask.sure(self.frmWindow, f"Let {objHeld.strName} through?", strText, "Let it through", blnDanger=True):
             return
         objScanner = self._objScanner

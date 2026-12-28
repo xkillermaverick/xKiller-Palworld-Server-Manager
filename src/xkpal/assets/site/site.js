@@ -70,7 +70,7 @@ function outside(...lstInside) {
 /** Asks for a name and a password, and for a code when the account has one. */
 function signIn(strWords = "") {
   if (dicHello.empty) {
-    outside(make("h1", {}, "Nobody has an account yet"), make("p", { class: "soft" }, "Open the app on the server's computer, go to Remote control, and make the first account under Your own site."));
+    outside(make("h1", {}, "No accounts yet"), make("p", { class: "soft" }, "Make the first account in the app: Remote control, Your own site."));
     return;
   }
   const objName = field("Name", { name: "username", autocomplete: "username", autocapitalize: "none", spellcheck: "false", required: true });
@@ -112,7 +112,7 @@ async function invitation(strInvite) {
     return;
   }
   const objName = field("Name", { name: "username", autocomplete: "username", value: strName, readonly: true });
-  const objPassword = field("Choose a password", { name: "password", type: "password", autocomplete: "new-password", minlength: 10 }, "At least 10 characters. A few words in a row work well.");
+  const objPassword = field("Choose a password", { name: "password", type: "password", autocomplete: "new-password", minlength: 10 }, "At least 10 characters.");
   const objAgain = field("The same password again", { type: "password", autocomplete: "new-password" });
   const elmWrong = make("p", { class: "wrong", role: "alert" });
   const elmForm = make("form", {}, objName.elmAll, objPassword.elmAll, objAgain.elmAll, elmWrong, make("button", { type: "submit", class: "button primary wide" }, "Open the site"));
