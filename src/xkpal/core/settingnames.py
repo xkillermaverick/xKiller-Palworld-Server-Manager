@@ -108,6 +108,7 @@ NAMES = {
     "server_update.warn_minutes": "Warn players",
     "server_update.guard_too": "Update PalDefender too",
     "server_update.stay": "Stay on this version",
+    "server_update.try_first": "Test first",
     "server_update.keep_versions": "Older versions to keep",
     "server_update.steam_account": "Steam account",
     "addon_update.install": "Install automatically",

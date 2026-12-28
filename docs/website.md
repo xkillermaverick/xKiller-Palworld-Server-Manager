@@ -22,6 +22,10 @@ Changes stay a draft until you choose **Publish**. Thirty earlier versions are k
 
 Status, address, players, map, top players, guilds, world settings, mods, next events and numbers. They show what the server says right now. The map shows bases. Players and their names are off there until you turn them on. Top players and playtime need the part **Player history**.
 
+## Its theme engine
+
+It follows the one of the xKiller Clan website. A theme is a short list of colors, and the app works out the rest: light and dark, and words that stay readable on them. A [theme file](themes.md) made for the app works here too, and your own CSS comes last, so it always wins.
+
 ## Move it
 
 **Export** in **Design**, **Advanced** saves the design and its files in one file. **Import** opens that file on another computer. It becomes a draft there, so nothing changes until you publish it.

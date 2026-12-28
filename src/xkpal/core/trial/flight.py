@@ -57,9 +57,9 @@ def _switched_on(objLayout: ServerLayout, *, blnAll: bool = False) -> list[Mod]:
     return [objMod for objMod in mods.list_mods(objLayout) if objMod.blnEnabled and (blnAll or objMod.can_switch)]
 
 
-def _lost(intMany: int, strWhat: str) -> str:
+def _lost(strMany: str) -> str:
     """What is not in the world any more."""
-    return f"{text.count(intMany, strWhat)} missing in the world after the update."
+    return f"{strMany} missing in the world after the update."
 
 
 def _compare(objBefore: WorldInfo | None, pthAfter: Path) -> str:
@@ -71,11 +71,11 @@ def _compare(objBefore: WorldInfo | None, pthAfter: Path) -> str:
         # A new version may save in a way this app cannot read yet. The server read it, and that is what counts.
         return ""
     if len(objAfter.lstPeople) < len(objBefore.lstPeople):
-        return _lost(len(objBefore.lstPeople) - len(objAfter.lstPeople), "player")
+        return _lost(text.count(len(objBefore.lstPeople) - len(objAfter.lstPeople), "player"))
     if len(objAfter.lstGuilds) < len(objBefore.lstGuilds):
-        return _lost(len(objBefore.lstGuilds) - len(objAfter.lstGuilds), "guild")
+        return _lost(text.count(len(objBefore.lstGuilds) - len(objAfter.lstGuilds), "guild"))
     if objAfter.intPals < objBefore.intPals * 0.98:
-        return _lost(objBefore.intPals - objAfter.intPals, "Pal")
+        return _lost(text.count(objBefore.intPals - objAfter.intPals, "Pal"))
     return f"The world has damaged files: {', '.join(lstBad[:3])}." if lstBad else ""
 
 

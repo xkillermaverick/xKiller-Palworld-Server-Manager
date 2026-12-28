@@ -66,6 +66,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Backups:** on a timer and before restarts. Each one is checked, and can go to a second disk.
 - **Tune-up:** looks at your processor, memory and disk and recommends settings for the number of players you want, each with its reason. It also finds mistakes in the settings files.
 - **Palworld versions:** keeps the version before each update, so you can go back to it with the world of that time, or stay on the one you have.
+- **Test an update first:** the new Palworld starts on a hidden copy with your world and mods. You see if it runs, how fast, and which mod breaks it. When it fails, your server stays as it is.
 - **Keeping it running:** restarts after a crash or freeze, scheduled restarts with a countdown, a memory limit, and updates when Palworld has one.
 - **Crash detective:** after a crash it reads what Palworld and the computer wrote down, and says what happened and what helps. It also notices a server that hangs, and names the mod that causes it.
 - **Protection:** one page shows everything that is protected: the control ports, the server's programs and mods, world settings, bans, the world, its backups, the control panel and the app's own files. You are told about guessed passwords, strangers, floods, and anything that was changed without you. It never turns the server off by itself.
@@ -78,6 +79,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Discord bot:** check and control the server from your own Discord.
 - **Mods:** search Nexus Mods and Thunderstore, see what works on a server and what each mod needs, and add, update, turn off or undo mods. Each one goes in its right folder.
 - **More than one server:** each has its own window, and the page Servers shows them all, also those on other computers. Start, stop, restart, update or back up several in one step, one after the other, and share their bans.
+- **Renting out servers:** each customer sees only their own servers on the control panel, and paid orders from Stripe, WHMCS or your own shop set themselves up. This one is for a business and needs a product key.
 - **Themes:** the app's own look in light and dark, five more (Midnight, Forest, Dusk, Paper and High contrast), or one small file with [your own colors](docs/themes.md) for the app and the control panel. Words stay readable whatever the colors are.
 - **Languages:** the app and the control panel speak all 17 languages of Palworld. A machine made the translations, and [you can put a word right](docs/languages.md) without waiting for an update.
 
@@ -104,6 +106,14 @@ Behind it is a control panel for you. The people you invite sign in with a brows
 It runs on your own computer, and only opens there at first. Let others in under **Remote control**, **Your website**. To reach it from outside, use Cloudflare Tunnel, Caddy or nginx, or open the port in your router.
 
 ![The first page of the control panel, with the server, its numbers, who plays and what comes next](docs/control-panel.png)
+
+### Customers
+
+For those who rent out servers. Give each customer their servers, a player limit and a last day. They sign in to the same control panel, see only what is theirs, and can invite their own people. [Connect a shop](docs/shop.md), and paid orders do all of this by themselves.
+
+![The page Customers, with who rents which server and until when](docs/customers.png)
+
+This has been tried with stand-ins, not yet with a real shop.
 
 ### Several computers
 

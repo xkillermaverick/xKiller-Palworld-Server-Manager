@@ -35,7 +35,7 @@ _HARMLESS = "If that was you, say so on the Protection page."
 
 def app_programs(objEngine: Engine) -> Programs:
     """The list of this app's own program files. Only the finished program has one."""
-    return Programs(objEngine.objPaths.watched_app, programs.APP_ENDINGS, {"data", "__pycache__"})
+    return Programs(objEngine.objPaths.watched_app, programs.APP_ENDINGS, {"data"})
 
 
 class ProtectionWatch(BaseRuntime):

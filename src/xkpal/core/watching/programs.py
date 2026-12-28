@@ -17,6 +17,7 @@ from pathlib import Path
 import psutil
 
 from ..files import fingerprint, from_row, read_json, to_row, write_json
+from ..layout import COPY_FOLDER
 
 ENDINGS = (".exe", ".dll", ".so", ".sh", ".bat", ".cmd", ".lua", ".pak", ".utoc", ".ucas")
 # Which endings the list above has. A record made with fewer learns the new ones without a word.
@@ -28,8 +29,9 @@ APP_ENDINGS = (".exe", ".dll", ".so", ".dylib", ".pyd", ".py", ".sh", ".bat", ".
 _WHOLE = 64 * 1024**2
 _PIECE, _PIECES = 256 * 1024, 64
 PARTLY = "parts:"
-# The server's own folder for worlds and settings, what Steam puts beside a download, and older versions that do not run.
-_SKIPPED = frozenset({"saved", "steamapps", "__pycache__", "kept-versions"})
+# The server's own folder for worlds and settings, what Steam puts beside a download, older versions that do not run, and
+# the copy an update is tested on. Only in these places: a folder of the same name inside a mod is looked at.
+_SKIPPED = frozenset({"pal/saved", "steamapps", "kept-versions", COPY_FOLDER})
 # Programs the server starts by itself: its console window, and what sends a crash report.
 _OWN = ("palserver", "crashreportclient", "conhost", "openconsole", "werfault", "wermgr", "crashpad_handler", "xdg-user-dir")
 CHANGED, NEW, GONE = "changed", "new", "gone"
@@ -74,9 +76,14 @@ class Known:
 
 
 def files(pthRoot: Path, tupEndings: tuple[str, ...] = ENDINGS, setSkipped: Collection[str] = _SKIPPED) -> Iterator[Path]:
-    """The program files in a folder. Links are not followed, so nothing outside is read."""
+    """The program files in a folder. Links are not followed, so nothing outside is read.
+
+    setSkipped has the folders to leave out, in small letters and seen from pthRoot.
+    """
     for strFolder, lstFolders, lstFiles in os.walk(pthRoot):
-        lstFolders[:] = [strName for strName in lstFolders if strName.lower() not in setSkipped]
+        strInside = Path(strFolder).relative_to(pthRoot).as_posix().lower()
+        strStart = "" if strInside == "." else f"{strInside}/"
+        lstFolders[:] = [strName for strName in lstFolders if strStart + strName.lower() not in setSkipped]
         for strName in lstFiles:
             pthFile = Path(strFolder, strName)
             if strName.lower().endswith(tupEndings) and not pthFile.is_symlink():

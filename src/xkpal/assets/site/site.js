@@ -334,6 +334,8 @@ whenSignedOut(() => {
   signIn("You were signed out.");
 });
 addEventListener("hashchange", async (objEvent) => {
+  // A question belongs to the page it was asked on. Leaving with the browser's own button answers it with Cancel.
+  for (const elmDialog of document.querySelectorAll("dialog[open]")) elmDialog.requestClose?.();
   if (location.hash.startsWith("#invite=") || location.hash.startsWith("#here=")) {
     begin();
   } else if (!objSite.unsaved?.() || (await sure("Leave without saving?", "What you changed on this page is lost.", "Leave", true))) {

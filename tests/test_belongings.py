@@ -252,6 +252,15 @@ def test_new_kinds_of_files_are_learned_silently(tmp_path: Path) -> None:
     assert [objOne.strFile for objOne in Programs(pthRecord).look(pthRoot, "1", {}, blnThorough=True)] == ["other.lua"]
 
 
+def test_only_the_servers_own_places_are_left_out(tmp_path: Path) -> None:
+    """A copy for a test, kept versions and saves say nothing. A mod's folder with such a name hides nothing."""
+    for strFolder in ("test-run/Pal", "kept-versions/1", "Pal/Saved", "steamapps", "Pal/Mods/saved", "Pal/test-run"):
+        (tmp_path / strFolder).mkdir(parents=True)
+        (tmp_path / strFolder / "one.dll").write_bytes(b"MZ")
+    lstSeen = sorted(pthFile.relative_to(tmp_path).as_posix() for pthFile in programs.files(tmp_path))
+    assert lstSeen == ["Pal/Mods/saved/one.dll", "Pal/test-run/one.dll"]
+
+
 def test_very_large_files_are_read_in_parts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The beginning, the end and places in between count."""
     monkeypatch.setattr(programs, "_WHOLE", 1000)

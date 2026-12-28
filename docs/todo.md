@@ -74,7 +74,7 @@ Free for everybody, also for somebody with ten servers of their own. Each server
 - [x] When a computer goes silent, the others say so.
 - [ ] Start the world of a silent computer somewhere else from the newest backup. A choice for the user, because two living copies of one world would drift apart.
 - [ ] One place for the alerts and the event log of all of them.
-- [ ] People with their own rights for each server, which hosting for others needs.
+- [x] People with their own servers: an account can be kept to the ones you choose.
 
 ## 5c. Made for a business
 
@@ -82,16 +82,19 @@ What makes a product key worth paying for. The ideas come from what [TCAdmin](ht
 
 Customers
 
-- [ ] Each customer signs in to the control panel and sees only their own servers. They can invite friends and choose what those may do.
-- [ ] Limits for each server: players, memory, processor, disk space and number of backups.
-- [ ] Pause a customer in one step and bring everything back in one step. After a cancellation the last backup is kept for a number of days, and the customer can download it.
+- [x] Each customer signs in to the control panel and sees only their own servers. They can invite friends and choose what those may do. In 3.0.0.
+- [x] Limits for each customer: players, people they can invite, and a last day.
+- [ ] More limits for each server: memory, processor, disk space and number of backups.
+- [x] Pause a customer in one step and bring everything back in one step.
+- [ ] After a cancellation the last backup is kept for a number of days, and the customer can download it.
 - [ ] Staff can look at the site the way a customer sees it, to help them. The event log always says so.
 
 Selling
 
-- [ ] An interface for shops with its own keys: create, pause, resume, change and remove a server. Every call is written down, and the same order never makes two servers.
+- [x] An interface for shops with its own keys: create, pause, resume, change and remove. The same order never gets two servers. Also Stripe directly. Not tried with a real shop. See [shop.md](shop.md).
 - [ ] Signed messages to other systems when a server is ready, paused, down, or has a new backup.
-- [ ] A module for WHMCS. Paymenter, Blesta and WemX can use the same interface.
+- [x] A module for WHMCS. Not tried inside a real WHMCS.
+- [ ] Modules for Paymenter, Blesta and WemX, which can use the same interface.
 - [ ] Templates: a finished server with settings, mods, limits and ports in one step. The app picks free ports and the computer with the most room.
 
 Running many
@@ -120,7 +123,8 @@ Next level: things no other panel does
 
 This app already reads saved worlds, explains crashes and measures what a server needs. These build on that. What helps somebody with their own server stays free. The key pays for doing it for other people.
 
-- [ ] Test flight: before an update of Palworld or a mod, start a hidden copy of the world with it, on other ports, and say if it opens, how fast it runs and which mod breaks it. Free for your own server. The key does it for every customer's world and updates only the ones that passed.
+- [x] Test an update on a hidden copy of the server, with its world and mods: does it open, how fast does it run, which mod breaks it. Free for everybody. In 3.0.0.
+- [ ] The same test for a new version of a mod.
 - [ ] Bring back one player: take one character with Pals and items out of an older copy, without setting anybody else back. Free by hand. The key lets customers do it themselves, within limits you set.
 - [ ] A help desk that answers first: a customer presses "Something is wrong", the app looks at the server, repairs what it knows and explains the rest in the customer's language. Only what is left becomes a ticket, with all the facts in it.
 - [ ] A spare computer: it always has a fresh copy of the worlds. When the first computer goes silent, the servers start there, and the first one is kept from starting them too.

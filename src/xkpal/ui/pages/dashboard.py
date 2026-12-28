@@ -386,7 +386,7 @@ class Dashboard(Page):
             )
         elif varNews is not None and varNews.available and objEngine.refused(varNews.available):
             self.wgtBanner.show_for(
-                "The newer Palworld server failed the test, so yours stays as it is.",
+                "The new Palworld failed the test. Your server stays as it is.",
                 ("Show", lambda: frmWindow.open("updates")),
             )
         elif varNews is not None and varNews.available and objNow.enmState is not State.INSTALLING:

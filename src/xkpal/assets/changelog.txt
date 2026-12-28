@@ -1,3 +1,22 @@
+Version 3.0.0
+
+New
+- Customers: rent out servers. Each customer signs in to the control panel, sees only the servers they rent, and can invite their own people. You set the players, the number of people and the last day, and can pause everything in one step.
+- A shop: paid orders from Stripe, WHMCS or your own shop become customers by themselves and get a free server. Late payments pause it, a new payment brings it back.
+- Test an update first: the new Palworld starts on a hidden copy with your world and mods. You see if it runs, how fast, and which mod breaks it. When the test fails, your server stays as it is.
+
+Better
+- The control panel shows which servers a person may use, and a customer never sees anybody else's.
+- Linked managers no longer count against the limit on requests.
+
+Safer
+- The protection watch looks into every folder of a mod, also into folders with a harmless name.
+- Events about accounts and signing in are only shown to people who manage accounts.
+
+Good to know
+- Customers and the shop are for a business and need a product key. Everything else stays free, with as many servers and linked managers as you like.
+- The test needs disk space and memory for a second server. It is off until you turn it on under Updates.
+
 Version 2.9.0
 
 New
