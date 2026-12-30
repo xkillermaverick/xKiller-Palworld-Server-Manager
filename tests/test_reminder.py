@@ -90,6 +90,7 @@ def test_it_comes_more_and_more_often(bench: Bench) -> None:
 
 def test_five_days_in_a_row_are_reported_as_ignored(bench: Bench, site: Site) -> None:
     objReminder, objUse = bench.objEngine.objReminder, bench.objEngine.settings.objUse
+    activation(bench)
     rents(bench)
     # At first the website hears no more from a business than from anybody else.
     assert ask(bench)
