@@ -159,6 +159,72 @@ def test_saving_from_the_page(editor: Browser) -> None:
     assert WorldEdit(pthWorld).objNow.dicBeings[strPal].dicShown["level"] == 44
 
 
+def test_the_chests_and_the_guild_of_a_base(editor: Browser) -> None:
+    """A base shows its chests and its guild, and a player's page shows the same guild."""
+    strBase = next(dicOne["id"] for dicOne in editor.ask("GET", "/api/worldtools")[1]["people"] if dicOne["kind"] == "base")
+
+    def base() -> dict[str, Any]:
+        """The base, as it is with all changes."""
+        return editor.ask("GET", f"/api/worldtools/somebody?id={strBase}")[1]
+
+    dicBase = base()
+    assert "player" not in dicBase
+    assert [dicBag["name"] for dicBag in dicBase["bags"]] == ["Workbench"]
+    dicGuild = dicBase["guild"]
+    assert (dicGuild["name"], dicGuild["level"], dicGuild["most"]) == ("Local Loot Goblins", 1, 35)
+    assert [dicOne["name"] for dicOne in dicGuild["members"]] == ["Deathsnacks"]
+    dicWood = {"do": "item", "in": dicBase["bags"][0]["id"], "item": "Wood", "count": 9}
+    dicName = {"do": "guild", "id": dicGuild["id"], "set": {"name": "Night Shift", "level": 7}}
+    assert change(editor, dicWood, dicName)[0] == 200
+    assert base()["bags"][0]["stacks"][0]["count"] == 9
+    assert (player(editor)["guild"]["name"], player(editor)["guild"]["level"]) == ("Night Shift", 7)
+    for dicSet in ({"name": ""}, {"leader": "me"}, {"level": 99}, {"level": "9"}, {"owner": 1}, [], None):
+        assert change(editor, {"do": "guild", "id": dicGuild["id"], "set": dicSet})[0] == 400, dicSet
+    assert change(editor, {"do": "guild", "id": "none", "set": {}})[0] == 400
+
+
+def test_pals_as_a_file(editor: Browser) -> None:
+    """The file says nothing about whose the Pals were, and brings the same ones back."""
+    dicBefore = player(editor)
+    lstIds = [dicOne["id"] for dicOne in pals(dicBefore)]
+    intStatus, dicFile = editor.ask("POST", "/api/worldtools/file", {"ids": lstIds})
+    assert (intStatus, dicFile["sort"], len(dicFile["pals"])) == (200, "Palworld Pals", len(lstIds))
+    assert not {"id", "owner", "box", "health"} & set(dicFile["pals"][0])
+    strBox = dicBefore["places"][1]["id"]
+    assert change(editor, {"do": "bring", "to": strBox, "pals": dicFile["pals"]})[0] == 200
+    lstNow = pals(player(editor))
+    assert len(lstNow) == 2 * len(lstIds)
+    assert sorted(dicOne["species"] for dicOne in lstNow) == sorted(2 * [dicOne["species"] for dicOne in pals(dicBefore)])
+    for varIds in ([], ["nobody"], "all", None):
+        assert editor.ask("POST", "/api/worldtools/file", {"ids": varIds})[0] == 400
+    for varPals in (
+        [],
+        None,
+        "x",
+        [3],
+        [{}],
+        [{"kind": "NoSuchPal"}],
+        [{"kind": "Anubis", "owner": "me"}],
+        [{"kind": "Anubis"}] * 961,
+    ):
+        assert change(editor, {"do": "bring", "to": strBox, "pals": varPals})[0] == 400, varPals
+    assert len(pals(player(editor))) == len(lstNow)
+
+
+def test_breeding_on_the_page(editor: Browser) -> None:
+    """The way starts at the Pals of this world, and two parents have a child."""
+    strWho = editor.ask("GET", "/api/worldtools")[1]["people"][0]["id"]
+    dicSaid = editor.ask("GET", "/api/worldtools/breeding?to=CuteFox")[1]
+    assert [lstPair[2] for lstPair in dicSaid["way"]] == ["Ganesha", "CuteFox"]
+    lstThere = [lstPair[4] for lstPair in dicSaid["parents"]]
+    assert lstThere == sorted(lstThere, reverse=True)
+    # The player alone has only one of the two. The other one works at the base.
+    assert editor.ask("GET", f"/api/worldtools/breeding?to=CuteFox&who={strWho}")[1]["way"] is None
+    assert editor.ask("GET", "/api/worldtools/breeding?to=nothing")[1] == {"way": None, "parents": []}
+    lstChildren = editor.ask("GET", "/api/worldtools/breeding?one=CatMage&other=FoxMage")[1]["children"]
+    assert sorted(lstPair[2:] for lstPair in lstChildren) == [["CatMage_Fire", True], ["FoxMage_Dark", True]]
+
+
 def test_only_who_may_change_the_world(bench: Bench, tmp_path: Path) -> None:
     """Whoever may restore backups may not change what is in them. Without a world the owner reads why there is nothing."""
     objOpen = Open(bench, tmp_path)
@@ -167,7 +233,13 @@ def test_only_who_may_change_the_world(bench: Bench, tmp_path: Path) -> None:
     for strRole in ("moderator", "viewer", "keeper"):
         objBrowser = objOpen.browser(strRole)
         assert "worldtools" not in objBrowser.ask("GET", "/api/me")[1]["pages"]
-        for strWay, strPath in (("GET", ""), ("GET", "/somebody?id=1"), ("GET", "/lists"), ("POST", "/change")):
+        for strWay, strPath in (
+            ("GET", ""),
+            ("GET", "/somebody?id=1"),
+            ("GET", "/lists"),
+            ("POST", "/change"),
+            ("POST", "/file"),
+        ):
             assert objBrowser.ask(strWay, f"/api/worldtools{strPath}", {} if strWay == "POST" else None)[0] == 403
     intStatus, dicSaid = objOpen.browser("owner").ask("GET", "/api/worldtools")
     assert intStatus == 400

@@ -17,7 +17,7 @@ Another bot goes on from here. [AGENTS.md](../AGENTS.md) says how to work on thi
 Next, in this order:
 
 1. **Parts on demand.** The installer leaves out what nobody uses and fetches it later from GitHub, has an offline mode, and takes a product key. A signed list of the parts (`core/packs.py`, not there yet). The commercial code comes only after a valid key. The window always shows everything.
-2. **Save editor:** guilds, chests of a base, taking a Pal out as a file and bringing one in, missions, and the raw data for people who know what they do.
+2. **Save editor:** missions, and the raw data for people who know what they do. Guilds, chests of a base, Pals as a file and breeding are done and part of the next release.
 3. **Websites:** in the control panel too, texts for an own nginx, Apache, IIS or Caddy in front, favicon, manifest, humans.txt and ads.txt, and a database that already runs on the computer (MySQL on Linux cannot be beside MariaDB, so the app leaves it alone).
 4. **The look:** more landscapes and a storm, and the control panel, the website and the page maker with the same care as the window: a grid of 4 pixels, equal rows, one accent, one bright thing on each screen, contrast of at least 4.5 to 1. The timetable and the save editor in German and Japanese.
 5. The small ideas under "Ideas from other tools" that need no account and no other program.
@@ -29,6 +29,7 @@ Small things left over:
 - [ ] A test that remote control is refused while the website is dark after a hack.
 - [ ] The line about the agreement in `COMMERCIAL-USE.md`.
 - [ ] A hint for Xbox and PlayStation under "How players join".
+- [x] At some widths of the window the last Pals or items of a box were out of sight, because Qt put one tile less in a line than there was room for. Repaired after 3.6.0 in `ui/worldedit/tiles.py`, part of the next release.
 - [x] The self-test of a finished build does not say that the version runs well, so a slow computer could take a new version for a broken one. Repaired after 3.6.0 in `core/bundle.py`, part of the next release.
 - [ ] An Intel Mac stopped answering in the self-test of 3.5.0 and once more in 3.6.0 (job 161997761339): the window was open, the main thread waited in `ui/app.py` line 215, and the time limit of 200 seconds ended it. The second try passed both times. The cause is not known.
 
@@ -70,7 +71,7 @@ Small things left over:
 - [x] Web servers are installed only when somebody turns the address on, and after a question. The version can be chosen (`ui/programs.py`).
 - [x] An own save editor for players, Pals and items. Ideas from PalStudio, PalworldSaveTools, Pal Editor and Save Studio.
 - [x] The save editor on the control panel, also on a phone.
-- [ ] The save editor for guilds, bases and their chests.
+- [x] The save editor for guilds (name, leader, base level), the chests of a base and the one the guild shares (`core/worlds/guilds.py`, `chests.py`), and Pals as a file (`palfile.py`). In the window and on the control panel. Tried on worlds with one player and one base; a guild with several members only by moving its parts by hand.
 - [x] Websites of the user: folder, PHP with a choice of versions, database, address.
 - [x] File permissions for websites, checked and repaired, on Linux and Windows.
 - [x] Protection of a website's files, and robots.txt, llms.txt, security.txt and the other standard files from simple choices.
@@ -145,7 +146,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 **World tools**
 
 - [ ] The active world is chosen from a list, one player's save is deleted, and a co-op host character is noticed and offered the repair ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
-- [x] Breeding: every pair for a Pal, and the shortest way there, in the window under World tools (`core/worlds/breeding.py`, `ui/breeding.py`). Not in the control panel yet ([Palworld Panel](https://github.com/uitok/palworld-panel), [PalCalc](https://github.com/tylercamp/palcalc)).
+- [x] Breeding: every pair for a Pal, and the shortest way there, under World tools in the window and beside the save editor on the control panel (`core/worlds/breeding.py`) ([Palworld Panel](https://github.com/uitok/palworld-panel), [PalCalc](https://github.com/tylercamp/palcalc)).
 - [ ] How far the levels of the players are apart ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
 
 ## For the website

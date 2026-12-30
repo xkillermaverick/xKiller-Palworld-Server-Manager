@@ -18,10 +18,11 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from xkpal.core.worlds import beings, boxes, goods, values
+from xkpal.core.worlds import beings, boxes, chests, goods, guilds, palfile, values
 from xkpal.core.worlds.beings import Details
 from xkpal.core.worlds.boxes import Box
 from xkpal.core.worlds.goods import Stack, Store, Thing
+from xkpal.core.worlds.guilds import Guild
 from xkpal.core.worlds.people import LEVEL, WorldInfo, player_files, read_people
 from xkpal.core.worlds.savefile import SaveError, SaveFile, open_file
 from xkpal.core.worlds.splice import Splice, around, hidden
@@ -114,11 +115,17 @@ class State:
     dicStores: dict[str, Store]
     dicThings: dict[str, Thing]
     dicFolks: dict[str, Folk]
+    dicGuilds: dict[str, Guild]
 
     def copy(self) -> State:
         """The same again. What is inside never changes, so only the lists have to be new."""
         return State(
-            dict(self.dicBeings), dict(self.dicBoxes), dict(self.dicStores), dict(self.dicThings), dict(self.dicFolks)
+            dict(self.dicBeings),
+            dict(self.dicBoxes),
+            dict(self.dicStores),
+            dict(self.dicThings),
+            dict(self.dicFolks),
+            dict(self.dicGuilds),
         )
 
 
@@ -169,6 +176,7 @@ class WorldEdit:
         try:
             self._objWorld, self._dicParts = _world(self.objSave.bytData)
             self.lstBases = self._bases()
+            self.lstChests = chests.read(self.objSave.bytData, self._dicParts)
             self.objFirst = self._read()
         except (TagError, KeyError, IndexError, struct.error) as excWhy:
             raise SaveError(f"The world opens, but the editor cannot read all of it. {excWhy}") from excWhy
@@ -187,6 +195,7 @@ class WorldEdit:
             goods.read(bytData, dicParts[goods.PART]) if goods.PART in dicParts else {},
             goods.read_things(bytData, dicParts[goods.THINGS]) if goods.THINGS in dicParts else {},
             {strId: _folk(strId, _file_values(open_file(pthFile))[1]) for strId, pthFile in self.dicFiles.items()},
+            guilds.read(bytData, self._objWorld, dicParts[_GROUPS]) if _GROUPS in dicParts else {},
         )
 
     def _beings(self) -> dict[str, Being]:
@@ -415,6 +424,13 @@ class WorldEdit:
 
         self._rewrite(objNew, fresh)
 
+    def _bring(self, dicDone: Change) -> None:
+        """Several new Pals at once, from a file. All of them, or none."""
+        beings.whole(len(dicDone["pals"]), 1, palfile.MOST, "The number of Pals")
+        lstMade = dicDone.setdefault("made", [id_text(uuid4().bytes) for _dicPal in dicDone["pals"]])
+        for strId, dicPal in zip(lstMade, dicDone["pals"], strict=True):
+            self._add({"set": dicPal, "to": dicDone["to"], "made": [strId]})
+
     def _remove(self, dicDone: Change) -> None:
         """Takes Pals out of the world."""
         for strId in dicDone.get("ids") or [dicDone["id"]]:
@@ -455,6 +471,10 @@ class WorldEdit:
             dblNew = float(goods.item_of(objStack.strItem).get("lasts", 0))
             if objThing and objThing.strForm != "egg" and objThing.dblWear < dblNew:
                 self.objNow.dicThings[objStack.strThing] = replace(objThing, dblWear=dblNew)
+
+    def _guild(self, dicDone: Change) -> None:
+        """Changes the name, the leader or the level of a guild."""
+        self.objNow.dicGuilds[dicDone["id"]] = guilds.change(self.objNow.dicGuilds[dicDone["id"]], dicDone["set"])
 
     # Writing
 
@@ -530,6 +550,7 @@ class WorldEdit:
         objFirst, objNow = self.objFirst, self.objNow
         self._splice_beings(objSplice)
         self._splice_groups(objSplice)
+        guilds.write(objSplice, objFirst.dicGuilds, objNow.dicGuilds)
         if boxes.PART in dicParts:
             dicPlayers = {strId: objOne.strPlayer for strId, objOne in objNow.dicBeings.items()}
             boxes.write(objSplice, self._objWorld, dicParts[boxes.PART], objFirst.dicBoxes, objNow.dicBoxes, dicPlayers)
@@ -552,6 +573,7 @@ class WorldEdit:
             == {strId: objOne.dicStacks for strId, objOne in objWanted.dicStores.items()}
             and objSeen.dicThings.keys() == objWanted.dicThings.keys()
             and objSeen.dicFolks == objWanted.dicFolks
+            and objSeen.dicGuilds == objWanted.dicGuilds
         )
         if not blnSame:
             raise SaveError("The changed world does not say what was wished for, so it was not kept.")
@@ -591,9 +613,11 @@ _DO: dict[str, Callable[[WorldEdit, Change], None]] = {
     "move": WorldEdit._move,
     "clone": WorldEdit._clone,
     "add": WorldEdit._add,
+    "bring": WorldEdit._bring,
     "remove": WorldEdit._remove,
     "item": WorldEdit._item,
     "repair": WorldEdit._repair,
+    "guild": WorldEdit._guild,
 }
 
 

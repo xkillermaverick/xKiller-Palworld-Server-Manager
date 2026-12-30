@@ -27,6 +27,8 @@ class Member:
     strName: str
     # In the server's own clock: ten million steps a second, from an unknown start.
     intLast: int
+    # Where the role stands in the save. Guilds from before July 2026 have none.
+    intRoleAt: int = -1
 
 
 @dataclass(slots=True)
@@ -40,6 +42,10 @@ class Group:
     lstMembers: list[Member] = field(default_factory=list)
     # Where a player's ID stands, counted from the start of the save.
     lstPlaces: list[int] = field(default_factory=list)
+    # Where the level of its bases, its name and its leader stand.
+    intLevelAt: int = -1
+    intNameAt: int = -1
+    intLeaderAt: int = -1
 
 
 class _Reader:
@@ -91,10 +97,10 @@ def _members(objReader: _Reader, objGroup: Group, blnRoles: bool) -> None:
         objGroup.lstPlaces.append(objReader.intAt)
         bytId = objReader.id()
         intLast = int.from_bytes(objReader.bytData[objReader.skip(8) : objReader.intAt], "little", signed=True)
-        objGroup.lstMembers.append(Member(bytId, objReader.text(), intLast))
-        if blnRoles:
-            objReader.skip(1)
+        strName = objReader.text()
+        objGroup.lstMembers.append(Member(bytId, strName, intLast, objReader.skip(1) if blnRoles else -1))
 
+    objGroup.intLeaderAt = objReader.intAt
     objGroup.lstPlaces.append(objReader.intAt)
     objGroup.bytLeader = objReader.id()
     objReader.each(one)
@@ -110,8 +116,9 @@ def _guild(objReader: _Reader, objGroup: Group, blnRoles: bool) -> None:
 
     objReader.skip(1 + 4)
     objGroup.intBases = objReader.each(objReader.id)
-    objReader.skip(8)
+    objGroup.intLevelAt = objReader.skip(8) + 4
     objReader.each(objReader.id)
+    objGroup.intNameAt = objReader.intAt
     objGroup.strName = objReader.text()
     objGroup.lstPlaces.append(objReader.skip(ID_SIZE))
     # The last 16 bytes of a mark on the guild's map say who made it.
@@ -129,8 +136,9 @@ def _first_guild(objReader: _Reader, objGroup: Group) -> None:
     """A guild from the first months of the game."""
     objReader.skip(1)
     objGroup.intBases = objReader.each(objReader.id)
-    objReader.skip(4)
+    objGroup.intLevelAt = objReader.skip(4)
     objReader.each(objReader.id)
+    objGroup.intNameAt = objReader.intAt
     objGroup.strName = objReader.text()
     _members(objReader, objGroup, False)
 

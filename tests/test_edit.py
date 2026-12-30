@@ -7,12 +7,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from PySide6.QtWidgets import QApplication, QFileDialog
 
 from conftest import Bench, spin, until
 from xkpal.core import backup
 from xkpal.core.worlds import beings, editing, sources, values
 from xkpal.core.worlds.edit import Being, WorldEdit
 from xkpal.core.worlds.game import MOST_LEVEL, objGame
+from xkpal.core.worlds.goods import Stack
 from xkpal.core.worlds.people import LEVEL
 from xkpal.core.worlds.savefile import SaveError, open_file
 from xkpal.core.worlds.sources import Place
@@ -23,6 +25,7 @@ from xkpal.ui.worldedit import pickers
 from xkpal.ui.worldedit.palsheet import PalSheet
 from xkpal.ui.worldedit.pickers import Pick, PickItem
 from xkpal.ui.worldedit.screen import newborn
+from xkpal.ui.worldedit.tiles import ItemPaint, Tiles, say_item
 
 WORLDS = Path(__file__).parent / "worlds"
 
@@ -355,7 +358,7 @@ def test_every_part_of_the_editor_is_painted(filled: Bench, window, monkeypatch:
     spin(lambda: objEditor.objSession is not None)
     for objSomebody in list(objEditor._dicPeople.values()):
         objEditor.open_somebody(objSomebody.strId)
-        for intPart in range(1 if objSomebody.blnBase else 3):  # A base has nothing but Pals.
+        for intPart in range(3):
             objEditor.wgtParts.pick(intPart)
             objEditor._show_part(intPart)
             assert not window.grab().isNull()
@@ -369,6 +372,106 @@ def test_every_part_of_the_editor_is_painted(filled: Bench, window, monkeypatch:
     Pick(objEditor, "Attacks", "Add", pickers.moves(set()), "Search").ask()
     PickItem(objEditor).ask_item()
     assert lstSeen == ["PalSheet"] * 3 + ["Pick"] * 4 + ["PickItem"]
+
+
+def test_every_tile_has_its_place(window) -> None:
+    """At a width that three tiles filled exactly, Qt put only two in a line, and the last ones were out of sight."""
+    wgtTiles = Tiles(ItemPaint, "Bag", say_item)
+    wgtTiles.fill([(intPlace, Stack("Wood", 5)) for intPlace in range(7)], lambda tupPlace: tupPlace[0])
+    wgtTiles.show()
+    for intWidth in range(380, 1200, 7):
+        wgtTiles.resize(intWidth, wgtTiles.height())
+        QApplication.processEvents()
+        recLast = wgtTiles.visualRect(wgtTiles.objModel.index(6))
+        assert wgtTiles.rect().contains(recLast), intWidth
+    wgtTiles.close()
+
+
+def test_the_guild_and_the_chests_in_the_window(filled: Bench, window) -> None:
+    """A base has its chests and its guild, and a player's page shows the same guild."""
+    window.open("worldtools:edit")
+    objEditor = window.page.wgtTool
+    spin(lambda: objEditor.objSession is not None)
+    objBase = next(objOne for objOne in objEditor._dicPeople.values() if objOne.blnBase)
+    objPlayer = next(objOne for objOne in objEditor._dicPeople.values() if not objOne.blnBase)
+    objEditor.open_somebody(objBase.strId)
+    objEditor.wgtParts.pick(1)
+    (wgtShelf,) = objEditor.wgtItems.dicShelves.values()
+    assert wgtShelf.lblTitle.text() == "Workbench"
+    assert objEditor.wgtItems.wgtNone.isHidden()
+    objEditor.wgtParts.pick(2)
+    assert objEditor.wgtGuild.isVisible()
+    assert objEditor.wgtPlayer.isHidden()
+    assert objEditor.wgtGuild.cboLeader.currentText() == "Deathsnacks"
+    assert objEditor.objSession.intChanges == 0, "filling the fields in is no change"
+    objEditor.wgtGuild.numLevel.setValue(12)
+    objEditor.wgtGuild.txtName.setText("Night Shift")
+    objEditor.wgtGuild.txtName.editingFinished.emit()
+    assert objEditor.objSession.intChanges == 2
+    objEditor.open_somebody(objPlayer.strId)
+    assert objEditor.wgtPlayer.isVisible()
+    assert objEditor.wgtGuild.txtName.text() == "Night Shift"
+    assert objEditor.wgtGuild.numLevel.value() == 12
+    # A base without anything that holds items says so.
+    objEditor.objSession.objEdit.lstChests.clear()
+    objEditor.open_somebody(objBase.strId)
+    objEditor.wgtParts.pick(1)
+    assert objEditor.wgtItems.wgtNone.isVisible()
+    assert not window.grab().isNull()
+
+
+def test_pals_go_out_and_in_as_a_file(filled: Bench, window, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two Pals are written into a file and brought into the Palbox. They are the same, but new ones."""
+    pthFile = tmp_path / "Pals.json"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_lstRest: (str(pthFile), ""))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_lstRest: (str(pthFile), ""))
+    window.open("worldtools:edit")
+    objEditor = window.page.wgtTool
+    spin(lambda: objEditor.objSession is not None)
+    objEdit = objEditor.objSession.objEdit
+    lstOld = pals(objEdit)[:2]
+    objEditor.do(
+        {"do": "pal", "id": lstOld[0].strId, "set": {"level": 40, "name": "Käthe", "passives": ["Legend"], "alpha": True}}
+    )
+    lstOld = [objEdit.objNow.dicBeings[objPal.strId] for objPal in lstOld]
+    monkeypatch.setattr(type(objEditor), "_pals", property(lambda _wgtSelf: lstOld))
+    objEditor.keep_pals()
+    assert "OwnerPlayerUId" not in pthFile.read_text(encoding="utf-8")
+    assert lstOld[0].strPlayer not in pthFile.read_text(encoding="utf-8") or lstOld[0].strPlayer.strip("0") == ""
+    setBefore = set(objEdit.objNow.dicBeings)
+    strBox = next(objPlace.strId for objPlace in objEditor.objSession.places() if objPlace.strKind == "palbox")
+    objEditor.bring_pals(strBox)
+    lstNew = [objPal for strId, objPal in objEdit.objNow.dicBeings.items() if strId not in setBefore]
+    assert len(lstNew) == 2
+    for objOld, objNew in zip(lstOld, lstNew, strict=True):
+        for strField in (
+            "kind",
+            "name",
+            "gender",
+            "level",
+            "stars",
+            "talents",
+            "passives",
+            "moves",
+            "trust",
+            "alpha",
+            "lucky",
+        ):
+            assert objNew.dicShown[strField] == objOld.dicShown[strField], strField
+        assert objNew.strBox == strBox
+    # One step back takes both away again.
+    objEditor.objSession.take_back()
+    assert set(objEdit.objNow.dicBeings) == setBefore
+    for strWrong in (
+        "",
+        "[]",
+        '{"pals": []}',
+        '{"sort": "Palworld Pals", "version": 1, "pals": [{"kind": "Anubis", "owner": "x"}]}',
+    ):
+        pthFile.write_text(strWrong, encoding="utf-8")
+        intBefore = objEditor.objSession.intChanges
+        objEditor.bring_pals(strBox)
+        assert objEditor.objSession.intChanges == intBefore
 
 
 def test_the_breeding_page(filled: Bench, window, monkeypatch: pytest.MonkeyPatch) -> None:

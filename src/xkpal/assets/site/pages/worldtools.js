@@ -6,6 +6,7 @@
 
 import { button, choice, empty, form, icon, line, make, picture, say, sure, tabs } from "/site/dom.js";
 import { get, post } from "/site/link.js";
+import { breeding } from "/site/pages/breeding.js";
 import { MARKS, badge, elements, itemMark, newborn, palSheet, pick, pickItem, pickPal, shade } from "/site/pages/palsheet.js";
 import { face } from "/site/pages/players.js";
 import { shown } from "/site/speech.js";
@@ -40,6 +41,7 @@ export async function show(elmPage, objSite) {
   let strOrder = "game";
   let dicState = {};
   let blnSaving = false;
+  let blnBreeding = false; // The breeding pairs stand where the editor is.
   let intReading = 0; // The newest reading counts. An older answer that comes late does not.
   const setChosen = new Set(); // IDs of Pals, or the bag and the place of items.
   let elmLast = null; // Where a choice with Shift begins.
@@ -52,13 +54,15 @@ export async function show(elmPage, objSite) {
   const elmTools = make("div", { class: "finding" }, elmFind, choice(ORDERS, strOrder, "Order", (strNew) => ((strOrder = strNew), fill())));
   const elmBar = make("div", { class: "saving editing", hidden: true });
   const elmBody = make("div", { class: "editor" });
-  elmPage.append(make("div", { class: "top" }, make("h1", {}, "Save editor"), elmFacts), elmBody, elmBar);
+  const elmTitle = make("h1", {}, "Save editor");
+  const btnBreeding = button("Breeding", () => ((blnBreeding = !blnBreeding), dicWorld && draw()));
+  elmPage.append(make("div", { class: "top" }, elmTitle, elmFacts, btnBreeding), elmBody, elmBar);
   elmFind.addEventListener("input", () => fill());
 
   /** Something instead of the world: that it is being read, or why there is none. */
   function instead(strIcon, strText, ...lstMore) {
     elmBody.replaceChildren(make("section", { class: "card" }, empty(strIcon, strText, "", ...lstMore)));
-    elmBar.hidden = true;
+    elmBar.hidden = btnBreeding.hidden = true;
     elmFacts.textContent = "";
   }
 
@@ -96,15 +100,22 @@ export async function show(elmPage, objSite) {
 
   /* Showing */
 
-  /** Draws the people at the left and whoever is open at the right. */
+  /** Draws the people at the left and whoever is open at the right, or the breeding pairs instead. */
   function draw() {
+    elmTitle.textContent = shown(blnBreeding ? "Breeding" : "Save editor");
+    btnBreeding.textContent = shown(blnBreeding ? "Save editor" : "Breeding");
+    btnBreeding.hidden = false;
+    if (blnBreeding) {
+      if (!elmBody.querySelector(".breeding")) elmBody.replaceChildren(make("div", { class: "open-one breeding" }, breeding(dicLists, dicWorld.people)));
+      elmBar.hidden = true;
+      return;
+    }
     elmFacts.textContent = shown([dicWorld.world, dicWorld.day ? `day ${dicWorld.day}` : ""].filter(Boolean).join(", "));
     if (!elmPeople.isConnected) elmBody.replaceChildren(elmPeople, make("div", { class: "open-one" }, elmHead, elmTools, elmShelves));
     drawPeople();
     const dicOne = dicWorld.people.find((dicAny) => dicAny.id === strWho);
     const blnBase = dicOne.kind === "base";
-    if (blnBase) strPart = "pals";
-    elmHead.replaceChildren(sign(dicOne, "large"), words(dicOne), ...(blnBase ? [] : [tabs([["pals", "Pals"], ["items", "Items"], ["player", "Player"]], strPart, (strNew) => ((strPart = strNew), letGo(), fill()))]));
+    elmHead.replaceChildren(sign(dicOne, "large"), words(dicOne), tabs([["pals", "Pals"], ["items", "Items"], ["player", blnBase ? "Guild" : "Player"]], strPart, (strNew) => ((strPart = strNew), letGo(), fill())));
     fill();
   }
 
@@ -148,7 +159,7 @@ export async function show(elmPage, objSite) {
   /** Fills the open part, and lets go of what is not there any more. */
   function fill() {
     elmTools.hidden = strPart !== "pals";
-    const lstShelves = strPart === "pals" ? dicWho.places.map(palShelf) : strPart === "items" ? Object.keys(BAGS).flatMap((strBag) => dicWho.bags.filter((dicBag) => dicBag.name === strBag).map(bagShelf)) : playerCards();
+    const lstShelves = { pals: () => dicWho.places.map(palShelf), items: bagShelves, player: () => [...(dicWho.player ? playerCards() : []), ...guildCard()] }[strPart]();
     elmShelves.replaceChildren(...lstShelves);
     const setThere = new Set([...elmShelves.querySelectorAll(".thing")].map((elmOne) => elmOne.dataset.id));
     for (const strOne of setChosen) if (!setThere.has(strOne)) setChosen.delete(strOne);
@@ -197,9 +208,10 @@ export async function show(elmPage, objSite) {
     if (SORTS[strOrder]) lstFound.sort(SORTS[strOrder]);
     const btnAll = button("Choose all", () => (lstFound.forEach((dicPal) => setChosen.add(dicPal.id)), mark()), "plain");
     const btnAdd = button("Add a Pal", () => addPal(dicPlace.id));
-    btnAdd.disabled = dicPlace.list.length >= dicPlace.size;
+    const btnFile = button("From a file", () => bringPals(dicPlace.id));
+    btnAdd.disabled = btnFile.disabled = dicPlace.list.length >= dicPlace.size;
     const strNone = lstFound.length ? "" : dicPlace.list.length ? "No Pal fits." : "No Pals here.";
-    return shelf(KINDS[dicPlace.kind], `${number(dicPlace.list.length)} of ${number(dicPlace.size)}`, strNone, lstFound.map(palTile), ...(lstFound.length > 1 ? [btnAll] : []), btnAdd);
+    return shelf(KINDS[dicPlace.kind], `${number(dicPlace.list.length)} of ${number(dicPlace.size)}`, strNone, lstFound.map(palTile), ...(lstFound.length > 1 ? [btnAll] : []), btnFile, btnAdd);
   }
 
   /** A Pal in one sentence, for a screen reader and under the mouse. */
@@ -247,13 +259,19 @@ export async function show(elmPage, objSite) {
     );
   }
 
-  /** One bag of a player. */
+  /** The bags of a player in the order people need them, or the chests of a base. */
+  function bagShelves() {
+    if (!dicWho.player) return dicWho.bags.length ? dicWho.bags.map(bagShelf) : [make("section", { class: "card" }, empty("archive", "No chests at this base."))];
+    return Object.keys(BAGS).flatMap((strBag) => dicWho.bags.filter((dicBag) => dicBag.name === strBag).map(bagShelf));
+  }
+
+  /** One bag or chest. */
   function bagShelf(dicBag) {
     const btnRepair = button("Repair all", () => change([{ do: "repair", in: dicBag.id }]));
     const btnAdd = button("Add an item", () => addItem(dicBag.id));
     btnAdd.disabled = dicBag.stacks.length >= dicBag.size;
     const blnWorn = dicBag.stacks.some((dicOne) => dicOne.wear !== null && dicOne.wear < 1);
-    return shelf(BAGS[dicBag.name], `${number(dicBag.stacks.length)} of ${number(dicBag.size)}`, dicBag.stacks.length ? "" : "Nothing in it.", dicBag.stacks.map((dicOne) => itemTile(dicBag, dicOne)), ...(blnWorn ? [btnRepair] : []), btnAdd);
+    return shelf(BAGS[dicBag.name] ?? dicBag.name, `${number(dicBag.stacks.length)} of ${number(dicBag.size)}`, dicBag.stacks.length ? "" : "Nothing in it.", dicBag.stacks.map((dicOne) => itemTile(dicBag, dicOne)), ...(blnWorn ? [btnRepair] : []), btnAdd);
   }
 
   /** A stack of items: what it is, how many, and how worn. */
@@ -270,30 +288,54 @@ export async function show(elmPage, objSite) {
     return thing(`${dicBag.id}/${dicOne.place}`, "item", `${dicOne.name}, ${number(dicOne.count)}`, countItem, elmTile, make("span", { class: "words" }, make("strong", { translate: "no" }, dicOne.name), elmUnder));
   }
 
-  /** The player: name, level and points. Every field is one change when it is left. */
+  /** A line with a whole number that is one change when it is left. */
+  function whole(strTitle, intValue, intLeast, intMost, fncSet) {
+    const elmNumber = make("input", { class: "field number", type: "number", min: intLeast, max: intMost, value: intValue, inputmode: "numeric", "aria-label": strTitle });
+    elmNumber.addEventListener("change", () => {
+      const intNew = Math.max(intLeast, Math.min(intMost, Math.round(elmNumber.valueAsNumber)));
+      if (Number.isNaN(intNew) || intNew === intValue) elmNumber.value = intValue;
+      else attempt(() => fncSet(intNew));
+    });
+    return line(strTitle, "", elmNumber);
+  }
+
+  /** A line with a name that is one change when it is left. */
+  function naming(strValue, intMost, fncSet) {
+    const elmName = make("input", { class: "field", maxlength: intMost, value: strValue, "aria-label": "Name", autocomplete: "off", spellcheck: "false" });
+    elmName.addEventListener("change", () => elmName.value.trim() !== strValue && attempt(() => fncSet(elmName.value.trim())));
+    return line("Name", "", elmName);
+  }
+
+  /** Lines that belong together. */
+  const group = (strTitle, ...lstLines) => make("section", { class: "card" }, make("header", {}, make("h2", {}, strTitle)), ...lstLines);
+
+  /** The player: name, level and points. */
   function playerCards() {
     const dicOne = dicWho.player;
     const set = (dicSet, strSaid) => change([{ do: "player", id: strWho, set: dicSet }], strSaid);
-    const whole = (strTitle, intValue, intLeast, intMost, fncSet) => {
-      const elmNumber = make("input", { class: "field number", type: "number", min: intLeast, max: intMost, value: intValue, inputmode: "numeric", "aria-label": strTitle });
-      elmNumber.addEventListener("change", () => {
-        const intNew = Math.max(intLeast, Math.min(intMost, Math.round(elmNumber.valueAsNumber)));
-        if (Number.isNaN(intNew) || intNew === intValue) elmNumber.value = intValue;
-        else attempt(() => fncSet(intNew));
-      });
-      return line(strTitle, "", elmNumber);
-    };
-    const elmName = make("input", { class: "field", maxlength: 24, value: dicOne.name, "aria-label": "Name", autocomplete: "off", spellcheck: "false" });
-    elmName.addEventListener("change", () => elmName.value.trim() !== dicOne.name && attempt(() => set({ name: elmName.value.trim() })));
-    const group = (strTitle, ...lstLines) => make("section", { class: "card" }, make("header", {}, make("h2", {}, strTitle)), ...lstLines);
     return [
-      group("Character", line("Name", "", elmName), whole("Level", dicOne.level, 1, dicLists.most.level, (intNew) => set({ level: intNew })), line("Health and food", "", button("Heal", () => set({ heal: true }, "Healed")))),
+      group("Character", naming(dicOne.name, 24, (strNew) => set({ name: strNew })), whole("Level", dicOne.level, 1, dicLists.most.level, (intNew) => set({ level: intNew })), line("Health and food", "", button("Heal", () => set({ heal: true }, "Healed")))),
       group(
         "Points",
         whole("Not used yet", dicOne.points, 0, 65535, (intNew) => set({ points: intNew })),
         ...Object.keys(STATS).filter((strOne) => strOne in dicOne.stats).map((strOne) => whole(STATS[strOne], dicOne.stats[strOne], 0, 999, (intNew) => set({ stats: { [strOne]: intNew } }))),
       ),
       group("Technology", whole("Technology points", dicOne.technology ?? 0, 0, 99999, (intNew) => set({ technology: intNew })), whole("Ancient technology points", dicOne.ancient ?? 0, 0, 99999, (intNew) => set({ ancient: intNew }))),
+    ];
+  }
+
+  /** The guild: its name, who leads it, and how far its bases are. Nothing for somebody who is alone. */
+  function guildCard() {
+    const dicGuild = dicWho.guild;
+    if (!dicGuild) return dicWho.player ? [] : [make("section", { class: "card" }, empty("users", "This base has no guild."))];
+    const set = (dicSet) => change([{ do: "guild", id: dicGuild.id, set: dicSet }]);
+    return [
+      group(
+        "Guild",
+        naming(dicGuild.name, 32, (strNew) => set({ name: strNew })),
+        line("Leader", "", choice(dicGuild.members.map((dicOne) => [dicOne.id, dicOne.name, "no"]), dicGuild.leader, "Leader", (strNew) => attempt(() => set({ leader: strNew })))),
+        whole("Base level", dicGuild.level, 1, dicGuild.most, (intNew) => set({ level: intNew })),
+      ),
     ];
   }
 
@@ -314,6 +356,7 @@ export async function show(elmPage, objSite) {
 
   /** Frames what is chosen, and shows the buttons that make sense now. */
   function mark() {
+    if (blnBreeding) return;
     for (const elmOne of elmShelves.querySelectorAll(".thing")) elmOne.setAttribute("aria-pressed", String(setChosen.has(elmOne.dataset.id)));
     const [lstPals, lstItems, intChanges] = [pals(), items(), dicWorld.changes];
     const blnChosen = lstPals.length + lstItems.length > 0;
@@ -326,7 +369,7 @@ export async function show(elmPage, objSite) {
       make("span", { class: "words", role: "status" }, make("strong", {}, lstWords[0]), lstWords[1] ? make("small", { class: "soft" }, lstWords[1]) : null),
       ...(lstPals.length ? [button("Edit", editPals), button("Heal", () => change([{ do: "pal", ids: lstPals.map((dicPal) => dicPal.id), set: { heal: true } }], "Healed"))] : []),
       ...(lstPals.length === 1 ? [button("Copy", copyPal)] : []),
-      ...(lstPals.length ? [button("Move", movePals)] : []),
+      ...(lstPals.length ? [button("Move", movePals), button("Save as a file", keepPals)] : []),
       ...(lstItems.length === 1 && !lstItems[0].single ? [button("Number", countItem)] : []),
       ...(blnChosen ? [button("Remove", remove, "danger"), picture("x", "Choose nothing", letGo)] : []),
       ...(intChanges ? [picture("undo-2", "Take the last change back", takeBack), btnSave] : []),
@@ -388,6 +431,34 @@ export async function show(elmPage, objSite) {
     const lstMarks = { team: ["users", "blue"], palbox: ["archive", "indigo"], base: ["house", "brown"] };
     const dicChosen = await pick("Where to?", "Move", lstRooms.map((dicRoom) => ({ id: dicRoom.id, name: dicRoom.words, side: dicRoom.side, marks: [lstMarks[dicRoom.kind]], square: true })), "Search");
     if (dicChosen) await change([{ do: "move", ids: lstPals.map((dicPal) => dicPal.id), to: dicChosen.id }]);
+  }
+
+  /** Saves the chosen Pals as a file on this device. */
+  async function keepPals() {
+    const lstPals = pals();
+    const dicFile = await post("/api/worldtools/file", { ids: lstPals.map((dicPal) => dicPal.id) });
+    const strUrl = URL.createObjectURL(new Blob([JSON.stringify(dicFile, null, 2)], { type: "application/json" }));
+    make("a", { href: strUrl, download: `${lstPals.length === 1 ? lstPals[0].species : "Pals"}.json` }).click();
+    URL.revokeObjectURL(strUrl);
+  }
+
+  /** Adds the Pals of a file from this device. */
+  async function bringPals(strBox) {
+    const elmFile = make("input", { type: "file", accept: ".json,application/json" });
+    const objFile = await new Promise((fncDone) => {
+      elmFile.addEventListener("change", () => fncDone(elmFile.files[0]));
+      elmFile.addEventListener("cancel", () => fncDone(null));
+      elmFile.click();
+    });
+    if (!objFile) return;
+    let dicFile = null;
+    try {
+      dicFile = JSON.parse(await objFile.text());
+    } catch {
+      // Said below, together with every other file that is none of ours.
+    }
+    if (dicFile?.sort !== "Palworld Pals" || !Array.isArray(dicFile.pals)) throw new Error("There are no Pals in this file.");
+    await change([{ do: "bring", to: strBox, pals: dicFile.pals }]);
   }
 
   /** Asks which item and how many. */

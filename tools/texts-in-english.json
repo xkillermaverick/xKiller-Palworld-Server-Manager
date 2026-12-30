@@ -12,6 +12,8 @@
     "Epic",
     "\"Default Palworld Server\"",
     "Json",
+    "JSON (*.json)",
+    "Palworld Pals",
     "Applications",
     "Contents",
     "#!/bin/sh\nexec {join}\n",

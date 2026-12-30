@@ -288,7 +288,8 @@ class Tiles(QListView):
 
     def _measure(self) -> None:
         """Shares the width among as many tiles as fit, and makes the list as high as its lines."""
-        intWide = max(self.width(), 1)
+        # One less than there is. Qt starts a new line when the tiles fill it to the last pixel.
+        intWide = max(self.width() - 1, 1)
         intColumns = max(1, intWide // self._typPaint.WIDTH)
         sizOne = QSize(intWide // intColumns, self._typPaint.HEIGHT + _GAP)
         if self.gridSize() != sizOne:

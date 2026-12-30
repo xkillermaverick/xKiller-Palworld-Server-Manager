@@ -7,6 +7,7 @@ then, the result is proven, and the server starts again.
 
 from __future__ import annotations
 
+import contextlib
 import shutil
 import tempfile
 import threading
@@ -18,7 +19,9 @@ from typing import TYPE_CHECKING
 from xkpal.core import text
 from xkpal.core.worlds import beings, goods, sources
 from xkpal.core.worlds.edit import Being, Change, Folk, WorldEdit
+from xkpal.core.worlds.game import objGame
 from xkpal.core.worlds.goods import Store
+from xkpal.core.worlds.guilds import Guild
 from xkpal.core.worlds.savefile import SaveError
 
 if TYPE_CHECKING:
@@ -97,6 +100,40 @@ class Session:
         """A player's own bags."""
         dicStores, objFolk = self.objEdit.objNow.dicStores, self.objEdit.objNow.dicFolks[strPlayer]
         return [(strName, dicStores[strId]) for strName, strId in objFolk.dicBags.items() if strId in dicStores]
+
+    def kinds_of(self, strPlayer: str = "") -> set[str]:
+        """Which kinds of Pals a player has, or everybody together with the bases."""
+        return {
+            objPal.dicShown["kind"]
+            for objPlace in self.places()
+            if not strPlayer or objPlace.strPlayer == strPlayer
+            for objPal in self.objEdit.pals_in(objPlace.strId)
+        }
+
+    def guild_of(self, strWho: str) -> Guild | None:
+        """The guild of a player or of a base. Somebody who is alone has none."""
+        strGroup = next((objOne.strGroup for objOne in self.objEdit.lstBases if objOne.strBox == strWho), "")
+        if not strGroup:
+            with contextlib.suppress(SaveError):
+                strGroup = self.objEdit.body(strWho).strGroup
+        return self.objEdit.objNow.dicGuilds.get(strGroup)
+
+    def chests(self, strBox: str) -> list[tuple[str, Store]]:
+        """Everything at a base that holds items, by its name, and the chest its guild shares. Two of a kind get a number."""
+        dicStores = self.objEdit.objNow.dicStores
+        objBase = next((objOne for objOne in self.objEdit.lstBases if objOne.strBox == strBox), None)
+        if objBase is None:
+            return []
+        lstHere = [
+            (objGame.building(objOne.strKind), dicStores[objOne.strStore])
+            for objOne in self.objEdit.lstChests
+            if objOne.strWhere in {objBase.strId, objBase.strGroup} and objOne.strStore in dicStores
+        ]
+        lstNames = [strName for strName, _objStore in lstHere]
+        return [
+            (f"{strName} {lstNames[: intAt + 1].count(strName)}" if lstNames.count(strName) > 1 else strName, objStore)
+            for intAt, (strName, objStore) in enumerate(lstHere)
+        ]
 
     def wear(self, strThing: str, strItem: str) -> float | None:
         """How good a weapon or an armor still is, from 0 to 1. Nothing for what does not wear out."""

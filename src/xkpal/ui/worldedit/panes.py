@@ -10,13 +10,14 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QLineEdit, QVBoxLayout,
 
 from ...core import text
 from ...core.language import shown
-from ...core.worlds import beings, game
+from ...core.worlds import beings, game, guilds
 from ...core.worlds.edit import Being
 from ...core.worlds.editing import Place, Session
 from ...core.worlds.goods import Stack, Store, item_of
+from ...core.worlds.guilds import Guild
 from .. import theme
 from ..forms import Choice, Number
-from ..widgets import Group, Line, Search, button, label
+from ..widgets import Empty, Group, Line, Search, button, label
 from .tiles import ItemPaint, PalPaint, Tiles, say_item, say_pal
 
 if TYPE_CHECKING:
@@ -146,8 +147,9 @@ class PalPane(_Pane):
         wgtTiles.sigRemove.connect(self.objEditor.remove)
         btnAll = button("Choose all", wgtTiles.selectAll, "link")
         btnAdd = button("Add a Pal", lambda: self.objEditor.add_pal(strBox))
-        wgtShelf = _Shelf(_KINDS[objPlace.strKind], wgtTiles, btnAll, btnAdd)
-        wgtShelf.btnAll, wgtShelf.btnAdd = btnAll, btnAdd  # type: ignore[attr-defined]
+        btnFile = button("From a file", lambda: self.objEditor.bring_pals(strBox))
+        wgtShelf = _Shelf(_KINDS[objPlace.strKind], wgtTiles, btnAll, btnFile, btnAdd)
+        wgtShelf.btnAll, wgtShelf.lstAdd = btnAll, [btnAdd, btnFile]  # type: ignore[attr-defined]
         return wgtShelf
 
     def refresh(self) -> None:
@@ -167,7 +169,8 @@ class PalPane(_Pane):
             strNone = "" if lstFound else "No Pal fits." if lstPals else "No Pals here."
             wgtShelf.tell(f"{len(lstPals)} of {objPlace.intSize}", strNone)
             wgtShelf.btnAll.setVisible(len(lstFound) > 1)  # type: ignore[attr-defined]
-            wgtShelf.btnAdd.setEnabled(len(lstPals) < objPlace.intSize)  # type: ignore[attr-defined]
+            for btnOne in wgtShelf.lstAdd:  # type: ignore[attr-defined]
+                btnOne.setEnabled(len(lstPals) < objPlace.intSize)
         self._blnQuiet = False
         self.objEditor.follow()
 
@@ -197,26 +200,32 @@ def _order(intOrder: int) -> Callable[[Being], Any]:
 
 
 class ItemPane(_Pane):
-    """What a player carries."""
+    """What a player carries, or what is in the chests of a base."""
 
-    def show_player(self, strPlayer: str) -> None:
-        """Shows the bags of a player."""
-        self._strPlayer = strPlayer
+    def __init__(self, objEditor: SaveEditor) -> None:
+        """Adds a sentence for a base without anything that holds items."""
+        super().__init__(objEditor)
+        self._dicStores: dict[str, str] = {}
+        self.wgtNone = Empty("archive", "No chests at this base.")
+        self.layMain.addWidget(self.wgtNone)
+
+    def show_stores(self, lstStores: list[tuple[str, Store]]) -> None:
+        """Shows some bags or chests, each with its name."""
         objSession = self.objEditor.objSession
         if objSession is None:
             return
-        self._dicBags = {objStore.strId: (strName, objStore) for strName, objStore in objSession.bags(strPlayer)}
-        lstOrder = sorted(self._dicBags, key=lambda strId: list(_BAGS).index(self._dicBags[strId][0]))
-        self._rebuild(lstOrder, self._shelf)
+        self._dicStores = {objStore.strId: strName for strName, objStore in lstStores}
+        self.wgtNone.setVisible(not lstStores)
+        self._rebuild(list(self._dicStores), self._shelf)
         self._blnQuiet = True
-        for strId, (_strName, objStore) in self._dicBags.items():
-            self._fill(objSession, self.dicShelves[strId], objStore)
+        for _strName, objStore in lstStores:
+            self._fill(objSession, self.dicShelves[objStore.strId], objStore)
         self._blnQuiet = False
         self.objEditor.follow()
 
     def _shelf(self, strStore: str) -> _Shelf:
-        """The shelf of one bag."""
-        strName = _BAGS[self._dicBags[strStore][0]]
+        """The shelf of one bag or chest."""
+        strName = self._dicStores[strStore]
         wgtTiles = Tiles(ItemPaint, strName, say_item)
         wgtTiles.sigOpened.connect(self.objEditor.count_item)
         wgtTiles.sigRemove.connect(self.objEditor.remove)
@@ -330,6 +339,57 @@ class PlayerPane(QWidget):
     def _heal(self) -> None:
         """Makes the player healthy and fed."""
         self.objEditor.do({"do": "player", "id": self._strPlayer, "set": {"heal": True}}, "Healed")
+
+
+class GuildPane(Group):
+    """The guild of a player or a base: its name, who leads it, and how far its bases are."""
+
+    def __init__(self, objEditor: SaveEditor) -> None:
+        """Builds the fields."""
+        super().__init__("Guild")
+        self.objEditor = objEditor
+        self._strGuild = ""
+        self.txtName = QLineEdit()
+        self.txtName.setMaxLength(32)
+        self.txtName.setMinimumWidth(200)
+        self.txtName.editingFinished.connect(lambda: self._set("name", self.txtName.text().strip()))
+        self.cboLeader = Choice()
+        self.cboLeader.setMinimumWidth(200)
+        self.cboLeader.activated.connect(lambda intAt: self._set("leader", self.cboLeader.itemData(intAt)))
+        self.numLevel = Number()
+        self.numLevel.setKeyboardTracking(False)
+        self.numLevel.setMinimumWidth(120)
+        self.numLevel.valueChanged.connect(lambda intLevel: self._set("level", intLevel))
+        for strTitle, wgtField in (("Name", self.txtName), ("Leader", self.cboLeader), ("Base level", self.numLevel)):
+            self.add(Line(strTitle, "", wgtField))
+
+    def show_guild(self, objGuild: Guild | None) -> None:
+        """Shows a guild, or nothing for somebody who is alone."""
+        self.setVisible(objGuild is not None)
+        # Nothing the app fills in is a change somebody made.
+        self._strGuild = ""
+        if objGuild is None:
+            return
+        self.txtName.setText(objGuild.strName)
+        self.cboLeader.clear()
+        for strId, strName in objGuild.tupMembers:
+            self.cboLeader.addItem(strName, strId)
+        self.cboLeader.setCurrentIndex(self.cboLeader.findData(objGuild.strLeader))
+        self.numLevel.setRange(1, max(guilds.MOST_LEVEL, objGuild.intLevel))
+        self.numLevel.setValue(objGuild.intLevel)
+        self._strGuild = objGuild.strId
+        self._dicShown = {"name": objGuild.strName, "leader": objGuild.strLeader, "level": objGuild.intLevel}
+
+    def _set(self, strField: str, varValue: str | int) -> None:
+        """A field was left or changed."""
+        if self._strGuild and varValue != self._dicShown[strField]:
+            self.objEditor.do({"do": "guild", "id": self._strGuild, "set": {strField: varValue}})
+
+
+def bags_of(objSession: Session, strPlayer: str) -> list[tuple[str, Store]]:
+    """The bags of a player, by the names people see, in the order they need them."""
+    dicBags = dict(objSession.bags(strPlayer))
+    return [(strShown, dicBags[strName]) for strName, strShown in _BAGS.items() if strName in dicBags]
 
 
 def number_of(lstPlaces: list[Place]) -> str:

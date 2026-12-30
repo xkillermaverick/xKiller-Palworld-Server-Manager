@@ -105,14 +105,11 @@ class Breeding(Tool):
         """Offers everybody who has Pals. A base counts for all of them together only."""
         if objSession is None:
             return
-        self._dicOwned = {_ALL: set()}
+        self._dicOwned = {_ALL: objSession.kinds_of()}
         dicNames = {_ALL: shown("Everybody")}
-        for objPlace in objSession.places():
-            setKinds = {objPal.dicShown["kind"].lower() for objPal in objSession.objEdit.pals_in(objPlace.strId)}
-            self._dicOwned[_ALL] |= setKinds
-            if objPlace.strPlayer:
-                self._dicOwned.setdefault(objPlace.strPlayer, set()).update(setKinds)
-                dicNames[objPlace.strPlayer] = objPlace.strName
+        for objFolk in objSession.players():
+            self._dicOwned[objFolk.strId] = objSession.kinds_of(objFolk.strId)
+            dicNames[objFolk.strId] = objSession.name_of(objFolk.strId)
         if self._dicOwned[_ALL]:
             for strId, strName in dicNames.items():
                 self.cboWhose.addItem(strName, strId)
@@ -120,9 +117,8 @@ class Breeding(Tool):
 
     @property
     def owned(self) -> set[str]:
-        """The kinds of Pals that count, in small letters. An Alpha is the same Pal."""
-        setKinds = self._dicOwned.get(self.cboWhose.currentData() or _NONE, set())
-        return {objGame.kind(strKind).strId.lower() for strKind in setKinds}
+        """The kinds of Pals that count."""
+        return self._dicOwned.get(self.cboWhose.currentData() or _NONE, set())
 
     # Showing
 
@@ -157,10 +153,8 @@ class Breeding(Tool):
         self.wgtParents.setVisible(bool(self.strWanted))
         if self.strWanted:
             self._show_way(setOwned)
-            lstPairs = objBreeding.parents(self.strWanted)
-            # What somebody can do right now comes first, then what lacks one of the two.
-            lstPairs.sort(key=lambda objPair: -_there(objPair, setOwned))
-            self.lstParents.objModel.fill([_pair(objPair, setOwned) for objPair in lstPairs])
+            lstPairs = objBreeding.pairs_for(self.strWanted, setOwned)
+            self.lstParents.objModel.fill([_pair(objPair, intThere) for objPair, intThere in lstPairs])
             self.txtFind.setVisible(len(lstPairs) > 8)
             self._find()
         self.wgtChild.setVisible(bool(self.strOne and self.strOther))
@@ -197,11 +191,6 @@ def _size(lstView: OfferList) -> None:
     lstView.setFixedHeight(max(0, lstView.sizeHintForRow(0)) * intLines + 2)
 
 
-def _there(objPair: Pair, setOwned: set[str]) -> int:
-    """How many of the two somebody has."""
-    return (objPair.strOne.lower() in setOwned) + (objPair.strOther.lower() in setOwned)
-
-
 def _both(objPair: Pair) -> str:
     """The names of the parents."""
     return f"{objGame.kind(objPair.strOne).strName} + {objGame.kind(objPair.strOther).strName}"
@@ -212,9 +201,9 @@ def _female(objPair: Pair) -> str:
     return shown(f"Female: {Name(objGame.kind(objPair.strOne).strName)}") if objPair.blnFemaleOne else ""
 
 
-def _pair(objPair: Pair, setOwned: set[str]) -> Offer:
+def _pair(objPair: Pair, intThere: int) -> Offer:
     """A line for two parents."""
-    strSide = shown("Both there") if _there(objPair, setOwned) == 2 else ""
+    strSide = shown("Both there") if intThere == 2 else ""
     return Offer("", _both(objPair), _female(objPair), strSide, _marks(objPair.strOne))
 
 

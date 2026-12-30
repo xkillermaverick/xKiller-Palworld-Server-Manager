@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from ...worlds import beings, game, marks, sources
+from ...worlds import beings, game, guilds, marks, palfile, sources
+from ...worlds.breeding import objBreeding
 from ...worlds.edit import Being
 from ...worlds.editing import Place, Session
 from ...worlds.game import objGame
@@ -116,8 +117,23 @@ def _bag_row(objSession: Session, strName: str, objStore: Store) -> dict[str, An
     return {"id": objStore.strId, "name": strName, "size": objStore.intSize, "stacks": lstStacks}
 
 
+def _guild_row(objSession: Session, strWho: str) -> dict[str, Any] | None:
+    """The guild of a player or a base, or nothing for somebody who is alone."""
+    objGuild = objSession.guild_of(strWho)
+    if objGuild is None:
+        return None
+    return {
+        "id": objGuild.strId,
+        "name": objGuild.strName,
+        "leader": objGuild.strLeader,
+        "level": objGuild.intLevel,
+        "most": max(guilds.MOST_LEVEL, objGuild.intLevel),
+        "members": [{"id": strId, "name": strName} for strId, strName in objGuild.tupMembers],
+    }
+
+
 def somebody(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
-    """The Pals, the bags and the numbers of a player, or the Pals of a base."""
+    """The Pals, the bags and the numbers of a player, or the Pals and the chests of a base. Both have a guild."""
     objSession, strId = _session(objHost), text_of(dicAsked, "id")
     with objSession.objLock:
         lstPlaces = [objPlace for objPlace in objSession.places() if strId in {objPlace.strPlayer, objPlace.strId}]
@@ -129,6 +145,8 @@ def somebody(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, An
                 _place_row(objPlace) | {"list": [_pal_row(objPal) for objPal in objSession.objEdit.pals_in(objPlace.strId)]}
                 for objPlace in lstPlaces
             ],
+            "bags": [_bag_row(objSession, strName, objStore) for strName, objStore in objSession.chests(strId)],
+            "guild": _guild_row(objSession, strId),
             **_changes(objHost, objSession),
         }
         objFolk = objSession.objEdit.objNow.dicFolks.get(strId)
@@ -143,6 +161,33 @@ def somebody(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, An
                 **objFolk.dicPoints,
             }
         return dicSaid
+
+
+def as_file(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
+    """Some Pals, the way they stand in a file."""
+    objSession, varIds = _session(objHost), dicAsked.get("ids")
+    with objSession.objLock:
+        dicBeings = objSession.objEdit.objNow.dicBeings
+        lstPals = [dicBeings[strId] for strId in varIds if strId in dicBeings] if isinstance(varIds, list) else []
+        if not 0 < len(lstPals) <= palfile.MOST or any(objPal.blnPerson for objPal in lstPals):
+            raise SiteError("That is not there any more.")
+        return palfile.content(objPal.dicShown for objPal in lstPals)
+
+
+def breeding(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
+    """What two Pals can have, or the shortest way to one and every pair it comes from.
+
+    A pair is [one, other, child, whether the first has to be female], and for parents how many of them are there.
+    """
+    if strOne := text_of(dicAsked, "one"):
+        return {"children": objBreeding.children(strOne, text_of(dicAsked, "other"))}
+    objSession, strTo = _session(objHost), text_of(dicAsked, "to")
+    with objSession.objLock:
+        setHave = objSession.kinds_of(text_of(dicAsked, "who"))
+    return {
+        "way": objBreeding.way(setHave, strTo),
+        "parents": [[*objPair, intThere] for objPair, intThere in objBreeding.pairs_for(strTo, setHave)],
+    }
 
 
 def lists(_objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
@@ -235,6 +280,8 @@ ROUTES = (
     Route("GET", "/api/worldtools", look, "edit", "worldtools"),
     Route("GET", "/api/worldtools/somebody", somebody, "edit", "worldtools"),
     Route("GET", "/api/worldtools/lists", lists, "edit", "worldtools"),
+    Route("GET", "/api/worldtools/breeding", breeding, "edit", "worldtools"),
+    Route("POST", "/api/worldtools/file", as_file, "edit", "worldtools"),
     Route("POST", "/api/worldtools/change", change, "edit", "worldtools"),
     Route("POST", "/api/worldtools/back", take_back, "edit", "worldtools"),
     Route("POST", "/api/worldtools/save", save, "edit", "worldtools", blnProof=True),

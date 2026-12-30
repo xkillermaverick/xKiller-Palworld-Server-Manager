@@ -7,12 +7,14 @@ moment, backs the world up, and makes the changes on the world as it is then.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from PySide6.QtCore import QEvent, QRectF, QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtGui import QPainter, QResizeEvent
 from PySide6.QtWidgets import (
     QDialog,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QListView,
@@ -24,8 +26,9 @@ from PySide6.QtWidgets import (
 )
 
 from ...core import text
+from ...core.files import write_json
 from ...core.language import Name, shown
-from ...core.worlds import sources
+from ...core.worlds import palfile, sources
 from ...core.worlds.beings import Details
 from ...core.worlds.edit import Being, Change
 from ...core.worlds.editing import Place, Session
@@ -40,7 +43,7 @@ from ..widgets import Ask, Bar, Empty, Index, Line, Page, Search, Tabs, Tile, bu
 from ..worldsteps import Tool, WorldStep
 from . import pickers
 from .palsheet import PalSheet
-from .panes import ItemPane, PalPane, PlayerPane, number_of, stacks
+from .panes import GuildPane, ItemPane, PalPane, PlayerPane, bags_of, number_of, stacks
 from .pickers import Pick, PickItem
 from .tiles import BOLD, Things, written
 
@@ -186,9 +189,10 @@ class EditBar(Bar):
         self.btnHeal = button("Heal", objEditor.heal)
         self.btnCopy = button("Copy", objEditor.copy_pal)
         self.btnMove = button("Move", objEditor.move_pals)
+        self.btnFile = button("Save as a file", objEditor.keep_pals)
         self.btnCount = button("Number", objEditor.count_item)
         self.btnRemove = button("Remove", objEditor.remove, "danger")
-        self.lstPals = [self.btnEdit, self.btnHeal, self.btnCopy, self.btnMove]
+        self.lstPals = [self.btnEdit, self.btnHeal, self.btnCopy, self.btnMove, self.btnFile]
         for btnOne in (*self.lstPals, self.btnCount, self.btnRemove):
             self.layMain.addWidget(btnOne)
         self.btnNothing = Glyph("x", "Choose nothing", objEditor.let_go)
@@ -263,11 +267,12 @@ class SaveEditor(Tool):
         layHead.addWidget(self.wgtHouse)
         layHead.addLayout(layWords, 1)
         layHead.addWidget(self.wgtParts, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.wgtPals, self.wgtItems, self.wgtPlayer = PalPane(self), ItemPane(self), PlayerPane(self)
+        self.wgtPals, self.wgtItems = PalPane(self), ItemPane(self)
+        self.wgtPlayer, self.wgtGuild = PlayerPane(self), GuildPane(self)
         layRight = QVBoxLayout()
         layRight.setSpacing(18)
         layRight.addLayout(layHead)
-        for wgtPane in (self.wgtPals, self.wgtItems, self.wgtPlayer):
+        for wgtPane in (self.wgtPals, self.wgtItems, self.wgtPlayer, self.wgtGuild):
             layRight.addWidget(wgtPane)
         layRight.addStretch(1)
         self.layColumns = QHBoxLayout()
@@ -397,22 +402,28 @@ class SaveEditor(Tool):
         self.wgtFace.setVisible(not objOne.blnBase)
         self.wgtHouse.setVisible(objOne.blnBase)
         self.wgtFace.show_player(objOne.strName, objOne.strId)
-        self.wgtParts.setVisible(not objOne.blnBase)
-        self._show_part(_PALS if objOne.blnBase else self.wgtParts.intChosen)
+        self.wgtParts.rename(_PLAYER, "Guild" if objOne.blnBase else "Player")
+        self._show_part(self.wgtParts.intChosen)
 
     def _show_part(self, intPart: int) -> None:
-        """Opens the Pals, the items or the player."""
-        objOne = self._dicPeople.get(self._strChosen)
-        if objOne is None:
+        """Opens the Pals, the items, or the player with the guild. A base has only a guild there."""
+        objOne, objSession = self._dicPeople.get(self._strChosen), self.objSession
+        if objOne is None or objSession is None:
             return
-        for intAt, wgtPane in enumerate((self.wgtPals, self.wgtItems, self.wgtPlayer)):
-            wgtPane.setVisible(intAt == intPart)
+        self.wgtPals.setVisible(intPart == _PALS)
+        self.wgtItems.setVisible(intPart == _ITEMS)
+        self.wgtPlayer.setVisible(intPart == _PLAYER and not objOne.blnBase)
+        self.wgtGuild.hide()
         if intPart == _PALS:
             self.wgtPals.show_places(objOne.lstPlaces)
         elif intPart == _ITEMS:
-            self.wgtItems.show_player(objOne.strId)
+            self.wgtItems.show_stores(
+                objSession.chests(objOne.strId) if objOne.blnBase else bags_of(objSession, objOne.strId)
+            )
         else:
-            self.wgtPlayer.show_player(objOne.strId)
+            if not objOne.blnBase:
+                self.wgtPlayer.show_player(objOne.strId)
+            self.wgtGuild.show_guild(objSession.guild_of(objOne.strId))
         self.follow()
 
     @property
@@ -534,6 +545,32 @@ class SaveEditor(Tool):
             lambda: self.do({"do": "clone", "id": lstPals[0].strId, "times": numTimes.value(), "to": cboPlace.currentData()})
         )
         objAsk.exec()
+
+    def keep_pals(self) -> None:
+        """Writes the chosen Pals into a file. The world stays as it is."""
+        if not (lstPals := self._pals):
+            return
+        strName = lstPals[0].dicShown["species"] if len(lstPals) == 1 else "Pals"
+        strFile, _strKind = QFileDialog.getSaveFileName(
+            self.window(), shown("Save as a file"), f"{strName}.json", "JSON (*.json)"
+        )
+        if strFile:
+            pthFile = Path(strFile)
+            dicFile = palfile.content(objPal.dicShown for objPal in lstPals)
+            if self.objBridge.attempt(lambda: write_json(pthFile, dicFile)):
+                self.frmWindow.say("Saved", "good")
+
+    def bring_pals(self, strBox: str) -> None:
+        """Adds the Pals of a file. They are new ones, so the file can be used as often as somebody likes."""
+        strFile, _strKind = QFileDialog.getOpenFileName(self.window(), shown("From a file"), "", "JSON (*.json)")
+        if not strFile:
+            return
+        try:
+            lstPals = palfile.read(Path(strFile))
+        except (SaveError, OSError) as excWhy:
+            self.frmWindow.say(str(excWhy), "bad")
+            return
+        self.do({"do": "bring", "to": strBox, "pals": lstPals})
 
     def move_pals(self) -> None:
         """Asks where the chosen Pals go."""

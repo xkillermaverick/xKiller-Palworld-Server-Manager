@@ -76,6 +76,15 @@ class Breeding:
         """Every pair a Pal comes from."""
         return [objPair for objPair in self.lstPairs if objPair.strChild.lower() == strChild.lower()]
 
+    def pairs_for(self, strChild: str, setHave: set[str]) -> list[tuple[Pair, int]]:
+        """Every pair a Pal comes from, with how many of the two somebody has. What can be done right now is first."""
+        setSmall = {strOne.lower() for strOne in setHave}
+        lstPairs = [
+            (objPair, (objPair.strOne.lower() in setSmall) + (objPair.strOther.lower() in setSmall))
+            for objPair in self.parents(strChild)
+        ]
+        return sorted(lstPairs, key=lambda tupOne: -tupOne[1])
+
     def way(self, itrHave: Iterable[str], strTo: str) -> list[Pair] | None:
         """The way with the fewest eggs from the Pals somebody has, in the order to do it.
 

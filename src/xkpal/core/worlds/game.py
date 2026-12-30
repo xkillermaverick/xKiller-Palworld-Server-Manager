@@ -121,6 +121,10 @@ class Game:
         """The name of a passive skill."""
         return self.dicAll["passives"].get(strId, {}).get("name", strId)
 
+    def building(self, strId: str) -> str:
+        """The name of something people build. One from a mod is called by its ID."""
+        return self.dicAll["buildings"].get(strId) or _WORDS.sub(" ", strId)
+
     # Levels
 
     def exp(self, intLevel: int, *, blnPerson: bool) -> int:

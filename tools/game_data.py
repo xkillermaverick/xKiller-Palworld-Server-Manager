@@ -124,6 +124,15 @@ def _moves(lstMoves: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _buildings(lstBuildings: list[dict[str, Any]]) -> dict[str, str]:
+    """What people build, except walls and floors, which hold nothing: only the name."""
+    return {
+        dicOne["asset"]: dicOne["name"]
+        for dicOne in sorted(lstBuildings, key=lambda dicOne: dicOne["name"].lower())
+        if dicOne["type_a"] and not dicOne["type_a"].endswith(("::Foundation", "::Light")) and dicOne["name"] not in _NOTHING
+    }
+
+
 def make(pthFolder: Path) -> dict[str, Any]:
     """Everything together."""
     dicLevels = _load(pthFolder, "pal_exp_table")
@@ -136,6 +145,7 @@ def make(pthFolder: Path) -> dict[str, Any]:
         "passives": _passives(dicSkills["passives"]),
         "moves": _moves(dicSkills["skills"]),
         "work": {dicOne["id"]: dicOne["display_name"] for dicOne in _load(pthFolder, "work_suitability")["work_types"]},
+        "buildings": _buildings(_load(pthFolder, "world")["structures"]),
         "person_exp": [dicOne["TotalEXP"] for dicOne in lstLevels],
         "pal_exp": [dicOne["PalTotalEXP"] for dicOne in lstLevels],
         "trust": sorted(
