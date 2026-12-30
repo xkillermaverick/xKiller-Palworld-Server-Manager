@@ -289,7 +289,10 @@ def test_wordpress(programs: Kit, house: House, tmp_path: Path) -> None:
     objSite = WebsiteSettings("press", "Press", str(pthFolder), intPort=free_port(), strPhp=objPhp.strId, blnFirstPage=True)
     objSite.strDatabase, objSite.strAddress, objSite.blnSetup, objSite.blnHome = "press", "www.example.com", True, True
     wordpress.set_up(objSite, "aPasswordForTests123", "de", Task("Setting up"))
-    assert not (pthFolder / ".xk-new").exists() and (pthFolder / "wp-content" / "languages" / "de_DE.mo").is_file()
+    assert not (pthFolder / ".xk-new").exists()
+    # While its makers pack the German one again, the app takes the English one.
+    blnGerman = "de_DE" in (pthFolder / "wp-includes" / "version.php").read_text("utf-8")
+    assert (pthFolder / "wp-content" / "languages" / "de_DE.mo").is_file() == blnGerman
     with pytest.raises(KitError, match="empty"):
         wordpress.set_up(objSite, "aPasswordForTests123", "de", Task("Setting up"))
     objAll = WebsitesSettings(intDatabasePort=free_port(), lstSites=[objSite])

@@ -87,7 +87,7 @@ def main() -> int:
         assert "Server stopped" in strSaid, strSaid
         docker("start", NAME)
         wait("It comes back with the server", lambda: ask("/api/state")["link"] == "ready", 300)
-        assert "#invite=" not in docker("logs", "--since", "2m", NAME)
+        assert docker("logs", NAME).count("#invite=") == 1, "The link of the founder was given out a second time."
     finally:
         print(docker("logs", NAME)[-6000:])
         docker("rm", "-f", "-v", NAME)
