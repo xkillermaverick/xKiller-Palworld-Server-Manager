@@ -26,9 +26,9 @@ Next, in this order:
 
 Small things left over:
 
-- [ ] A test that remote control is refused while the website is dark after a hack.
-- [ ] The line about the agreement in `COMMERCIAL-USE.md`.
-- [ ] A hint for Xbox and PlayStation under "How players join".
+- [x] A test that remote control is refused while the website is dark after a hack.
+- [x] The line about the agreement in `COMMERCIAL-USE.md`.
+- [x] A hint for Xbox and PlayStation under "How players join".
 - [x] At some widths of the window the last Pals or items of a box were out of sight, because Qt put one tile less in a line than there was room for. Repaired after 3.6.0 in `ui/worldedit/tiles.py`, part of the next release.
 - [x] The self-test of a finished build does not say that the version runs well, so a slow computer could take a new version for a broken one. Repaired after 3.6.0 in `core/bundle.py`, part of the next release.
 - [ ] An Intel Mac stopped answering in the self-test of 3.5.0 and once more in 3.6.0 (job 161997761339): the window was open, the main thread waited in `ui/app.py` line 215, and the time limit of 200 seconds ended it. The second try passed both times. The cause is not known.

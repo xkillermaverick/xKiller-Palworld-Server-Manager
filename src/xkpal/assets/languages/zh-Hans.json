@@ -4271,6 +4271,8 @@
 "Look up": "查找",
 "Internet address": "互联网地址",
 "Your router must send the game port (UDP) to this computer.": "你的路由器必须把游戏端口（UDP）转发到这台电脑。",
+"Xbox and PlayStation": "Xbox 和 PlayStation",
+"They find the server only in the community server list.": "他们只能在社区服务器列表中找到服务器。",
 "Used from the next start on.": "从下次启动起使用。",
 "Anyone can find it, so set a server password under World settings.": "任何人都能找到它，所以请在“世界设置”中设置服务器密码。",
 "Only for the community list, and only when it shows the wrong one.": "仅用于社区列表，且只在显示错误时才需要。",

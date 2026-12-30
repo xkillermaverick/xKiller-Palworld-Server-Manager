@@ -116,6 +116,8 @@ Every other use needs written permission from xKillerMaverick. An active product
 
 Copies of version 2 published here before that license was added, on December 27, 2026, were under the MIT License and stay under it. The older versions in the history were made by Andrew Rutherford, who keeps all rights to them.
 
+Before the first use, the app also shows its [user agreement](src/xkpal/assets/agreement.md), and you accept it there or in the installer. For what is free and what needs a license, it points to this page.
+
 A license covers this app and nothing else. A business also has to look at these:
 
 - **Palworld:** [its agreement](https://eula.pocketpair.jp/eula-pdf/common/eula_20250318_en.pdf) allows personal, noncommercial use, and names internet cafés, gaming centers and renting out as not allowed. Ask Pocketpair first.

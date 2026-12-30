@@ -429,6 +429,22 @@ def test_orders_are_done_once_and_answered(bench: Bench, site: Site) -> None:
     assert bench.titles().count("Website: backed up") == 1
 
 
+def test_a_hacked_website_controls_nothing(bench: Bench, site: Site) -> None:
+    """Whoever took the website over could send orders, so the app stops asking for them at once, and stays away."""
+    connect(bench, site)
+    bench.objEngine.objWebsite.go_dark("It offered an update from another website.")
+    until(lambda: "hacked" in bench.objEngine.objFeatures.get("remote").strProblem)
+    site.lstOrders = [{"id": 12, "server": "main", "do": "start", "text": ""}]
+    site.lstReceived.clear()
+    # The same feature turned off and on again, or the app started again, changes nothing about it.
+    bench.objEngine.objFeatures.get("remote").reload()
+    bench.objEngine.objWebsite.tick(time.time() + 60)
+    time.sleep(1.5)
+    assert not site.lstReceived
+    assert bench.objEngine.objProcess.find() is None
+    assert "hacked" in bench.objEngine.objFeatures.get("remote").strProblem
+
+
 def test_stop_and_restart(bench: Bench, site: Site) -> None:
     bench.objEngine.settings.objRemote.intWarnMinutes = 0
     bench.up()

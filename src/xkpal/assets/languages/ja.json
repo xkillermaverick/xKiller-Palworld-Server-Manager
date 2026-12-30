@@ -4271,6 +4271,8 @@
 "Look up": "検索",
 "Internet address": "インターネットアドレス",
 "Your router must send the game port (UDP) to this computer.": "ルーターがゲームのポート（UDP）をこのコンピューターに転送する必要があります。",
+"Xbox and PlayStation": "XboxとPlayStation",
+"They find the server only in the community server list.": "コミュニティサーバーの一覧からしか見つけられません。",
 "Used from the next start on.": "次の起動から使います。",
 "Anyone can find it, so set a server password under World settings.": "誰でも見つけられるので、「ワールド設定」でサーバーのパスワードを設定してください。",
 "Only for the community list, and only when it shows the wrong one.": "コミュニティの一覧用で、間違ったアドレスが表示されるときだけ使います。",

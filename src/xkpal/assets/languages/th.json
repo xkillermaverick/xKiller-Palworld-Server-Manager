@@ -4269,6 +4269,8 @@
 "Look up": "ค้นหา",
 "Internet address": "ที่อยู่อินเทอร์เน็ต",
 "Your router must send the game port (UDP) to this computer.": "เราเตอร์ต้องส่งพอร์ตเกม (UDP) มายังคอมพิวเตอร์นี้",
+"Xbox and PlayStation": "Xbox และ PlayStation",
+"They find the server only in the community server list.": "หาเซิร์ฟเวอร์พบได้เฉพาะในรายการเซิร์ฟเวอร์ชุมชน",
 "Used from the next start on.": "ใช้ตั้งแต่การเริ่มครั้งถัดไป",
 "Anyone can find it, so set a server password under World settings.": "ใครก็ค้นพบได้ จึงควรตั้งรหัสผ่านเซิร์ฟเวอร์ใน “การตั้งค่าโลก”",
 "Only for the community list, and only when it shows the wrong one.": "ใช้เฉพาะกับรายการชุมชน และเฉพาะเมื่อแสดงผิด",

@@ -67,6 +67,10 @@ class Server(Page):
                 self.btnAway,
             )
         )
+        # Consoles have no field for an address. They only find what is in the game's own list.
+        self.wgtConsoles = pnlJoin.add(
+            Line("Xbox and PlayStation", "They find the server only in the community server list.")
+        )
         self.wgtWall = WallLine(frmWindow)
         pnlJoin.add(self.wgtWall)
         self.add(pnlJoin)
@@ -145,6 +149,7 @@ class Server(Page):
                 objLaunch, blnMapData=self.objEngine.objFeatures.is_on("world_map")
             )
             self.lblCommand.setText(subprocess.list2cmdline(lstCommand))
+        self.wgtConsoles.setVisible(not objLaunch.blnCommunity)
         self.wgtWall.look(objLaunch.intPort)
 
     def _look(self) -> None:

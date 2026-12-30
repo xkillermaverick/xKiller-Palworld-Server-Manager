@@ -4269,6 +4269,8 @@
 "Look up": "Найти",
 "Internet address": "Адрес в интернете",
 "Your router must send the game port (UDP) to this computer.": "Роутер должен передавать игровой порт (UDP) на этот компьютер.",
+"Xbox and PlayStation": "Xbox и PlayStation",
+"They find the server only in the community server list.": "Они находят сервер только в списке серверов сообщества.",
 "Used from the next start on.": "Используется со следующего запуска.",
 "Anyone can find it, so set a server password under World settings.": "Его может найти любой, поэтому задайте пароль сервера в разделе «Настройки мира».",
 "Only for the community list, and only when it shows the wrong one.": "Только для списка сообщества и только если там неверный.",

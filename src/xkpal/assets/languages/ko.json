@@ -4269,6 +4269,8 @@
 "Look up": "조회",
 "Internet address": "인터넷 주소",
 "Your router must send the game port (UDP) to this computer.": "공유기가 게임 포트(UDP)를 이 컴퓨터로 보내야 합니다.",
+"Xbox and PlayStation": "Xbox와 PlayStation",
+"They find the server only in the community server list.": "커뮤니티 서버 목록에서만 서버를 찾을 수 있습니다.",
 "Used from the next start on.": "다음 시작부터 사용합니다.",
 "Anyone can find it, so set a server password under World settings.": "누구나 찾을 수 있으므로 '월드 설정'에서 서버 비밀번호를 정하세요.",
 "Only for the community list, and only when it shows the wrong one.": "커뮤니티 목록용이며, 잘못된 주소가 표시될 때만 필요합니다.",
