@@ -1,6 +1,6 @@
 """The event log to keep: for each month the plain data, and beside it a text file to read that is drawn from it.
 
-The data has one event on each line, with a seal in front: the SHA-256 of the seal before it and of the line itself. Whoever
+The data has one event on each line, with a seal in front: the SHA-256 of the seal before it in this month and of the line itself. Whoever
 changes, adds or removes a line afterwards breaks that. The text is only a picture of the data. It is drawn again every day
 and with every new design, so writing something into it changes nothing.
 """
@@ -70,8 +70,9 @@ def _rows(pthData: Path) -> Iterator[tuple[Row, str, str]]:
 
 def changed(pthFolder: Path) -> list[str]:
     """The days whose lines are no longer as the app wrote them."""
-    dicWrong, strBefore = {}, ""
+    dicWrong = {}
     for pthData in sorted(pthFolder.glob(f"{_MONTHS}.jsonl")):
+        strBefore = ""
         for objRow, strSeal, strLine in _rows(pthData):
             if strSeal != seal(strBefore, strLine):
                 dicWrong[objRow.day] = True
@@ -109,15 +110,15 @@ class EventFile:
 
     def _write(self, objRow: Row) -> None:
         """Adds a line to the data and to the text. The text is drawn anew with the first event of each day."""
-        objBefore = self._objLast
-        if objBefore is None:
+        objBefore, pthData = self._objLast, self.pthFolder / f"{objRow.day[:7]}.jsonl"
+        if objBefore is None or objBefore.day[:7] != objRow.day[:7]:
+            # Each month has seals of its own, so a clock that was wrong for a while breaks nothing.
             self.pthFolder.mkdir(parents=True, exist_ok=True)
-            for pthData in sorted(self.pthFolder.glob(f"{_MONTHS}.jsonl"))[-1:]:
-                for _objRow, self._strSeal, _strLine in _rows(pthData):
-                    pass
+            self._strSeal = ""
+            for _objRow, self._strSeal, _strLine in _rows(pthData):
+                pass
         strLine = json.dumps(list(objRow), ensure_ascii=False)
         strSeal = seal(self._strSeal, strLine)
-        pthData = self.pthFolder / f"{objRow.day[:7]}.jsonl"
         with pthData.open("a", encoding="utf-8", newline="\n") as filData:
             filData.write(f"{strSeal} {strLine}\n")
         self._objLast, self._strSeal = objRow, strSeal

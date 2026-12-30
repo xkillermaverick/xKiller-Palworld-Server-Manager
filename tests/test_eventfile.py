@@ -67,6 +67,14 @@ def test_a_change_afterwards_is_found(tmp_path: Path) -> None:
     assert "Nothing happened" not in (tmp_path / "2026-12.log").read_text("utf-8")
 
 
+def test_a_clock_that_was_wrong(tmp_path: Path) -> None:
+    """An old computer starts in 2009 when its battery is empty. That is no change by somebody."""
+    objLog = opened(tmp_path)
+    for strWhen in ("2026-12-30T10:00:00", "2009-01-01T00:00:05", "2026-12-30T10:05:00", "2026-12-30T10:04:00"):
+        objLog.add(Event(Kind.NOTE, "Something happened", dblAt=at(strWhen)))
+    assert changed(tmp_path) == [] and len((tmp_path / "2026-12.jsonl").read_text().splitlines()) == 3
+
+
 def test_nobody_makes_up_a_line() -> None:
     """A name with a line break in it stays in its own line."""
     objBad = Event(Kind.NOTE, "x\n│  Seal  0000\r\n── Friday ── 2026-12-04 ──", dblAt=FIRST.dblAt, strBy="A\u202eB\nC{gap}")
