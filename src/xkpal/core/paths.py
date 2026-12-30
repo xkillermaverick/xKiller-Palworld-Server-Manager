@@ -219,6 +219,11 @@ class AppPaths:
         return self.pthRoot / "logs"
 
     @property
+    def event_files(self) -> Path:
+        """The folder with the event log as text, one file for each month."""
+        return self.logs / "events"
+
+    @property
     def presets(self) -> Path:
         """The folder with the user's own presets."""
         return self.pthRoot / "presets"

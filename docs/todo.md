@@ -121,7 +121,7 @@ Looking professional
 - [ ] A public status page with planned maintenance.
 - [ ] A monthly report for each customer: time online, players, restarts, backups and what was done.
 - [ ] Sign in with the company's own accounts (OpenID Connect).
-- [ ] The event log as a file for an accountant or a dispute.
+- [x] The event log as a file for an accountant or a dispute: a file for each month, drawn with a design that the website can renew, and as text or table from the page.
 
 Events and schools
 
@@ -141,7 +141,7 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [ ] What each server costs and earns: electricity, memory and processor it really used, beside its price.
 - [ ] A promise that can be proven: time online for each customer, what broke it, and the credit you owe for it.
 - [ ] Two people for dangerous things: deleting a server or going back to an old world waits until a second person agrees.
-- [ ] An event log nobody can change afterwards, not even the owner. Every line is tied to the one before.
+- [ ] An event log nobody can change afterwards, not even the owner. Each line of the files has a seal that holds everything before it, and the app says when one is broken. Whoever writes all later seals again as well is not found yet; for that a seal has to be kept somewhere else, such as in a message to Discord.
 - [ ] Seasons: a start and an end, a table of the best players and guilds taken from the world, and an archive of the old world to visit.
 - [ ] One look for each brand: several sites from one installation, each with its own name, address and design, and without a word about this app.
 
@@ -264,7 +264,7 @@ Asked for on December 27, 2026. No half measures.
 Everywhere, for 3.3.0. Asked for on December 28, 2026.
 
 - [x] A rented server without a screen: one line sets everything up, and the first account is made in the terminal or with a code in the browser.
-- [ ] An image of this app for Docker and Podman, for processors from Intel, AMD and ARM, with a ready Compose file.
+- [x] An image of this app for Docker and Podman, with a ready Compose file. For Intel and AMD only, because Palworld has no server for ARM. Tried at GitHub with the real server: install, start, stop, start again.
 - [ ] An egg for Pelican and Pterodactyl and a template for AMP, so that a hosting company can offer this app beside the server.
 - [x] Settings from the environment (address, port, folder), which is how hosting companies set things.
 - [ ] Behind another web server: a path of its own such as /palworld, and the right address of each visitor.

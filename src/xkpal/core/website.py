@@ -19,7 +19,7 @@ import random
 import threading
 import time
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from .. import services
@@ -78,6 +78,8 @@ class Website:
         self.lstMessages: list[greetings.Message] = []
         # The website has a page with links that pay a commission. The app itself has none and counts nothing.
         self.blnPartners = False
+        # Newer looks for the text of the event log (eventlook.py). Read again there before they are used.
+        self.dicDesigns: Any = None
         # The first question is over, with or without an answer.
         self.blnAsked = False
         # The logo and the switches were asked about since something that uses them is on.
@@ -414,6 +416,10 @@ class Website:
         self._dblEvery = min(DAY, max(_SOONEST, varEvery) * 60) if blnNumber else DAY
         self.lstMessages = greetings.read(objSigned.dicSaid.get("messages"))
         self.blnPartners = objSigned.dicSaid.get("partners") is True
+        if (varDesigns := objSigned.dicSaid.get("log")) != self.dicDesigns:
+            self.dicDesigns = varDesigns
+            if self.blnAsked:
+                self._objEngine.background(self._objEngine.objEventFile.draw_all, "Drawing the event log")
         objRemote = self._objEngine.settings.objRemote
         varFree, varDisabled, varWhy = (objSigned.dicSaid.get(strName) for strName in ("free", "disabled", "why"))
         dicFree = varFree if isinstance(varFree, dict) else {}

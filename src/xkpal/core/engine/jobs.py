@@ -46,6 +46,7 @@ class Jobs(Base):
         """Records an event and sends it to everyone who listens."""
         objEvent = Event(strKind, strTitle, strDetail, strLevel, strBy=whom.who(), strPicture=strPicture)
         self.objHistory.add(objEvent)
+        self.objEventFile.add(objEvent)
         logApp.info("%s: %s %s", strKind, strTitle, strDetail)
         self.objBus.publish(objEvent)
 

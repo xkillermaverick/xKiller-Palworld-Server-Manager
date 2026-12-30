@@ -107,6 +107,9 @@ class InterfaceSettings:
     dblReadAt: float = 0.0
     # Wishes on holidays, and messages from the website's owner.
     blnGreetings: bool = True
+    # The event log as files to keep, one for each month, and how its text looks.
+    blnEventFile: bool = True
+    strEventDesign: str = "timeline"
     # The hint that xkillerclan.com has offers of partners.
     blnPartners: bool = True
 

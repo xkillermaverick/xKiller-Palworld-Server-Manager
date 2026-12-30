@@ -551,6 +551,9 @@ def test_what_a_setting_was_changed_to(opened: Open) -> None:
     assert "Discord: Address" in strSeen
     assert "secret.example" not in strSeen
     assert "Discord: Address" not in json.dumps(objModerator.ask("GET", "/api/events?find=secret.example")[1])
+    # The same as a text file: neither the secret nor who signed in.
+    strText = objModerator.ask("GET", "/api/events/text")[1]["text"]
+    assert "Discord: Address" in strText and "secret.example" not in strText and "signed in" not in strText
 
 
 def write_plugin(pthFolder: Path, **dicMore: Any) -> Path:

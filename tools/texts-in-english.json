@@ -446,5 +446,8 @@
     "{name} is not known.",
     "{name} cannot be {word}.",
     "Control panel: {address}",
-    "Open this link and choose a password. It works once."
+    "Open this link and choose a password. It works once.",
+    "Table (*.csv);;Text (*.txt)",
+    "Drawing the event log",
+    "{quiet} h {quiet2} min"
 ]

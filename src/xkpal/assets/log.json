@@ -1,0 +1,108 @@
+{
+ "v": 1,
+ "designs": [
+  {
+   "id": "timeline",
+   "name": "Timeline",
+   "wide": 80,
+   "quiet": 60,
+   "bars": "·░▒▓█",
+   "marks": {
+    "self": "○",
+    "person": "●",
+    "warning": "▲",
+    "problem": "■"
+   },
+   "head": [
+    "╔{gap:═}╗",
+    "║  {program}{gap}{month}  ║",
+    "║  {where}{gap}  ║",
+    "╚{gap:═}╝",
+    "",
+    "   ● {=by a person}    ○ {=by itself}    ▲ {=take a look}    ■ {=went wrong}"
+   ],
+   "day": [
+    "",
+    "",
+    "── {day} {gap:─} {date} ──",
+    "             │"
+   ],
+   "event": "   {time}  {mark}  {who:14}{what}",
+   "more": "             │                {what}",
+   "pause": "             :  {pause}",
+   "foot": [
+    "             │",
+    "┌────────────┴{gap:─}┐",
+    "│  {=Events:9}{events}   {=Problems} {problems}{gap}│",
+    "│  {=Who:9}{people}{gap}│",
+    "│  {=Hours:9}{hours}{gap}│",
+    "│           0           6           12          18         24{gap}│",
+    "│  {=Seal:9}{seal}{gap}│",
+    "└{gap:─}┘"
+   ]
+  },
+  {
+   "id": "ledger",
+   "name": "Ledger",
+   "wide": 80,
+   "quiet": 0,
+   "bars": ".-=#@",
+   "marks": {
+    "self": " ",
+    "person": " ",
+    "warning": "!",
+    "problem": "X"
+   },
+   "head": [
+    "{gap:=}",
+    "  {program}{gap}{month}  ",
+    "  {where}",
+    "{gap:=}"
+   ],
+   "day": [
+    "",
+    "",
+    "  {day}{gap}{date}  ",
+    "{gap:=}",
+    "  {=Time:12}{=Who:16}{=Event}",
+    "{gap:-}"
+   ],
+   "event": "{mark} {time:12}{who:16}{what}",
+   "more": "                              {what}",
+   "pause": "",
+   "foot": [
+    "{gap:-}",
+    "  {=Events:12}{events}   {=Problems} {problems}",
+    "  {=Who:12}{people}",
+    "  {=Seal:12}{seal}",
+    "{gap:=}"
+   ]
+  },
+  {
+   "id": "compact",
+   "name": "Compact",
+   "wide": 100,
+   "quiet": 0,
+   "bars": "·░▒▓█",
+   "marks": {
+    "self": "·",
+    "person": "•",
+    "warning": "▲",
+    "problem": "■"
+   },
+   "head": [
+    "{program}  ·  {where}  ·  {month}"
+   ],
+   "day": [
+    "",
+    "{date}  {day}"
+   ],
+   "event": "{time} {mark} {who:12}{what}",
+   "more": "                       {what}",
+   "pause": "",
+   "foot": [
+    "{=Seal} {seal}"
+   ]
+  }
+ ]
+}

@@ -327,6 +327,10 @@ def texts() -> dict[str, list[str]]:
         dicFiles[pthFile.relative_to(SOURCE).as_posix()] = [
             strText for strText in _site_texts(pthFile.read_text(encoding="utf-8")) if for_people(strText)
         ]
+    # The names and the words of the designs for the event log.
+    dicLog = json.loads((SOURCE / "assets" / "log.json").read_text(encoding="utf-8"))
+    dicFiles["log.json"] = [dicOne["name"] for dicOne in dicLog["designs"]]
+    dicFiles["log.json"] += re.findall(r"\{=([A-Za-z ]+)", json.dumps(dicLog))
     dicFiles["pieces"] = list(_PIECED)
     dicOnce = {}
     for strFile, lstFound in dicFiles.items():

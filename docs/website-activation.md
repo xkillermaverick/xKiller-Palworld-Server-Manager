@@ -53,6 +53,7 @@ From "The idea" on, everything is only for this switch being on.
 | `why` | The reason why a feature is disabled, or why it moved to the commercial license. Up to 300 letters |
 | `partners` | `true` when the page with paid links exists. The app then points to it. See [Paid links](#paid-links) |
 | `messages` | See [Messages to everybody](#messages-to-everybody) |
+| `log` | Designs for the text of the event log, in the form of [log.json](../src/xkpal/assets/log.json). One with the name of a design of the app replaces it, another one is added. The app draws all its logs again when they change. It leaves out a design that hides something |
 
 **The app tells everybody about each change by itself:** disabled, works again, moved to the commercial license, free for everybody now. The reason stands beside it. So there is nothing to send for that.
 

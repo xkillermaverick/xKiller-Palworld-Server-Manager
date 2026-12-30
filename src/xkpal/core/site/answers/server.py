@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from dataclasses import replace
+from itertools import islice
 from typing import TYPE_CHECKING, Any
 
 from .... import __version__
-from ... import actions
+from ... import actions, eventfile
 from ...engine import Engine, Snapshot
 from ...events import Event, Kind
 from ...metrics import pieces
@@ -172,21 +175,28 @@ def ban_id(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
     return {"said": f"{strName or strId} was banned."}
 
 
-def events(objHost: Host, objCaller: Caller, dicAsked: Asked) -> list[dict[str, Any]]:
-    """The event log, the newest first."""
+def _seen(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Iterator[Event]:
+    """The events this person may see and looks for, the newest first."""
     strLook = text_of(dicAsked, "find", 80).casefold()
     dblBefore = number_of(dicAsked, "before") or 1e15
-    lstFound = []
     for objEvent in reversed(objHost.objEngine.objHistory.recent()):
         if objEvent.dblAt >= dblBefore or not may_see(objEvent, objCaller.objPerson):
             continue
         # The search looks at the finished line, so it cannot find out what is not shown.
-        dicRow = event_row(objEvent, objCaller.objPerson)
-        if not strLook or strLook in f"{dicRow['title']}\n{dicRow['detail']}\n{dicRow['by']}".casefold():
-            lstFound.append(dicRow)
-        if len(lstFound) == 200:
-            break
-    return lstFound
+        objShown = replace(objEvent, strDetail=event_row(objEvent, objCaller.objPerson)["detail"])
+        if not strLook or strLook in f"{objShown.strTitle}\n{objShown.strDetail}\n{objShown.strBy}".casefold():
+            yield objShown
+
+
+def events(objHost: Host, objCaller: Caller, dicAsked: Asked) -> list[dict[str, Any]]:
+    """The event log, the newest first."""
+    return [event_row(objEvent, objCaller.objPerson) for objEvent in islice(_seen(objHost, objCaller, dicAsked), 200)]
+
+
+def events_text(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """The same as a text to keep, the oldest first."""
+    lstEvents = list(_seen(objHost, objCaller, dicAsked))[::-1]
+    return {"text": eventfile.written(lstEvents, objHost.objEngine.server_name, objHost.objEngine.event_design)}
 
 
 def hold(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
@@ -208,4 +218,5 @@ ROUTES = (
     Route("GET", "/api/bans", bans, "ban", "players"),
     Route("POST", "/api/bans/add", ban_id, "ban", "players"),
     Route("GET", "/api/events", events, "events", "events"),
+    Route("GET", "/api/events/text", events_text, "events", "events"),
 )

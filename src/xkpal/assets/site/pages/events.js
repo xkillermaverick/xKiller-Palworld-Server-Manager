@@ -53,12 +53,20 @@ export async function show(elmPage, objSite) {
     elmMore.hidden = lstFound.length < 200;
   }
 
+  /** Saves what is shown as a text file. */
+  async function keep() {
+    const dicSaid = await get(`/api/events/text?${new URLSearchParams({ find: elmFind.value.trim() })}`);
+    const strUrl = URL.createObjectURL(new Blob([dicSaid.text], { type: "text/plain;charset=utf-8" }));
+    make("a", { href: strUrl, download: "Palworld events.txt" }).click();
+    URL.revokeObjectURL(strUrl);
+  }
+
   let intWait = 0;
   elmFind.addEventListener("input", () => {
     clearTimeout(intWait);
     intWait = setTimeout(() => read(), 250);
   });
-  elmPage.append(make("div", { class: "top" }, make("h1", {}, "Events")), elmFind, card("", "", elmList, make("div", { class: "foot" }, elmMore)));
+  elmPage.append(make("div", { class: "top" }, make("h1", {}, "Events"), button("Save as text", keep)), elmFind, card("", "", elmList, make("div", { class: "foot" }, elmMore)));
   await read();
   return objSite.news.on("event", (dicNew) => {
     if (elmFind.value) return;

@@ -9,9 +9,13 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QFileDialog
 
 from ..core import text
+from ..core.eventfile import changed, written
+from ..core.eventlook import built_in, read
 from ..core.events import Event, Kind, Level, save_as
+from ..core.files import write_atomic
 from ..core.language import shown
-from .forms import Choice
+from .forms import Choice, Form
+from .links import show_place
 from .widgets import Pane, Search, Table, button, label, row
 
 if TYPE_CHECKING:
@@ -57,7 +61,14 @@ class EventLog(Pane):
             # It may get narrower than its longest choice, so that a small window has room for all of them.
             cboFilter.setMinimumWidth(110)
             cboFilter.currentIndexChanged.connect(lambda _intIndex: self.show_events())
-        layTop = row(self.txtFind, self.cboKind, self.cboDays, button("Export", self._save), intSpacing=8)
+        layTop = row(
+            self.txtFind,
+            self.cboKind,
+            self.cboDays,
+            button("Open as text", self._open),
+            button("Export", self._save),
+            intSpacing=8,
+        )
         layTop.setStretch(0, 1)
         self.layColumn.addLayout(layTop)
         self.tblEvents = Table(
@@ -75,6 +86,27 @@ class EventLog(Pane):
         self.lblMore = label("", "soft")
         self.layColumn.addWidget(self.lblMore)
         self.tblEvents.sigPicked.connect(self._show_more)
+        self.lblChanged = label("", "bad")
+        self.lblChanged.setVisible(False)
+        self.layColumn.addWidget(self.lblChanged)
+        pnlText = Form(frmWindow.objBridge)
+        objOptions = self.objEngine.settings.objInterface
+        pnlText.switch(
+            "Keep as files",
+            "One for each month. A seal under every day shows if somebody changed it.",
+            objOptions,
+            "blnEventFile",
+        )
+        lstDesigns = [*built_in(), *read(self.objEngine.objWebsite.dicDesigns)]
+        pnlText.choice(
+            "Design",
+            "",
+            objOptions,
+            "strEventDesign",
+            list({dicOne["id"]: dicOne["name"] for dicOne in lstDesigns}.items()),
+            lambda _varValue: frmWindow.objBridge.run(self.objEngine.objEventFile.draw_all),
+        )
+        self.layColumn.addWidget(pnlText)
 
     @staticmethod
     def _words(objEvent: Event) -> str:
@@ -109,11 +141,38 @@ class EventLog(Pane):
         if objEvent is not None:
             self.lblMore.setText(shown(f"{text.when(objEvent.dblAt)}. {self._words(objEvent)}"))
 
+    def look_after(self) -> None:
+        """Says when a text file is no longer as the app wrote it."""
+
+        def show(lstWrong: list[str]) -> None:
+            """The days that do not fit their seal."""
+            self.lblChanged.setVisible(bool(lstWrong))
+            self.lblChanged.setText(shown(f"Changed afterwards: {', '.join(lstWrong[:5])}"))
+
+        self.frmWindow.objBridge.run(lambda: changed(self.objEngine.objPaths.event_files), show)
+
+    def _open(self) -> None:
+        """Opens the newest text file, or their folder while there is none."""
+        pthFolder = self.objEngine.objPaths.event_files
+        lstFiles = sorted(pthFolder.glob("????-??.log"))
+        show_place(lstFiles[-1] if lstFiles else self.objEngine.objPaths.logs)
+
     def _save(self) -> None:
-        """Keeps the events that are shown as a file for a spreadsheet."""
+        """Keeps the events that are shown as a table for a spreadsheet or as a text."""
         strPath, _ = QFileDialog.getSaveFileName(
-            self.frmWindow, shown("Export events"), "Palworld events.csv", "Table (*.csv)"
+            self.frmWindow, shown("Export events"), "Palworld events.csv", "Table (*.csv);;Text (*.txt)"
         )
         if strPath:
-            lstEvents = self._chosen()
-            self.frmWindow.objBridge.run(lambda: save_as(lstEvents, Path(strPath)), strSaid="Events saved.")
+            lstEvents, pthTarget = self._chosen(), Path(strPath)
+
+            def keep() -> None:
+                """Writes the kind of file that its name asks for."""
+                if pthTarget.suffix.lower() == ".txt":
+                    write_atomic(
+                        pthTarget,
+                        written(lstEvents[::-1], self.objEngine.server_name, self.objEngine.event_design).encode("utf-8"),
+                    )
+                else:
+                    save_as(lstEvents, pthTarget)
+
+            self.frmWindow.objBridge.run(keep, strSaid="Events saved.")

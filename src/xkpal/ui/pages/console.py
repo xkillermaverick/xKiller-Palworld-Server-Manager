@@ -89,6 +89,7 @@ class Console(Page):
 
     def shown(self) -> None:
         """The page is seen: reads the log every second."""
+        self.pnlEvents.look_after()
         self._tmrWait.start()
         self._tmrFetch.start()
         self._fetch()

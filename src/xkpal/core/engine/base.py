@@ -9,12 +9,13 @@ import re
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from .. import versions, ways
+from .. import eventlook, ini, versions, ways
 from ..addons import Addons
 from ..commercial import License
 from ..door import Door
+from ..eventfile import EventFile
 from ..events import EventBus, History, Kind
 from ..features import FeatureHost
 from ..greetings import Greetings
@@ -61,6 +62,12 @@ class Base:
         self.objSecrets = SecretStore(objPaths.secrets)
         self.objBus = EventBus()
         self.objHistory = History(objPaths.history)
+        self.objEventFile = EventFile(
+            objPaths.event_files,
+            lambda: self.server_name,
+            lambda: self.settings.objInterface.blnEventFile,
+            lambda: self.event_design,
+        )
         self.objMetrics = MetricHistory(objPaths.graph)
         self.objFeatures = FeatureHost(self)
         self.objWebsite = Website(self)
@@ -106,6 +113,16 @@ class Base:
         self.fncCheckOwn: Callable[[Path], None] | None = None
         self.objTransfers.dicThen["mod"] = self._mod_arrived
         self.objMods = Keeper(objPaths.pthRoot / "mods.json")
+
+    @property
+    def event_design(self) -> dict[str, Any]:
+        """How the text of the event log looks."""
+        return eventlook.choose(eventlook.read(self.objWebsite.dicDesigns), self.settings.objInterface.strEventDesign)
+
+    @property
+    def server_name(self) -> str:
+        """What the server is called in its settings."""
+        return (ini.unquote(self.objWorld.raw().get("ServerName", "")) if self.objWorld else "") or "Palworld server"
 
     @property
     def settings(self):
