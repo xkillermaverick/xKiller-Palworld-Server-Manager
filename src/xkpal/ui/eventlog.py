@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QFileDialog
 
 from ..core import text
 from ..core.eventfile import changed, written
-from ..core.eventlook import bring
+from ..core.eventlook import bring, origin, own
 from ..core.events import Event, Kind, Level, save_as
 from ..core.files import write_atomic
 from ..core.language import shown
@@ -102,7 +102,7 @@ class EventLog(Pane):
             "",
             objOptions,
             "strEventDesign",
-            [(strId, dicOne["name"]) for strId, dicOne in self.objEngine.event_designs.items()],
+            [(strId, self._called(dicOne)) for strId, dicOne in self.objEngine.event_designs.items()],
             lambda _varValue: frmWindow.objBridge.run(self.objEngine.objEventFile.draw_all),
         )
         pnlText.add(Line("Another design", "", button("From a file", self._bring)))
@@ -151,6 +151,10 @@ class EventLog(Pane):
 
         self.frmWindow.objBridge.run(lambda: changed(self.objEngine.objPaths.event_files), show)
 
+    def _called(self, dicDesign: dict[str, Any]) -> str:
+        """The name of a design, and where it is from."""
+        return f"{shown(dicDesign['name'])} · {shown(origin(dicDesign, own(self.objEngine.objPaths.event_designs)))}"
+
     def _bring(self) -> None:
         """Adds a design from a file, and uses it."""
         strPath, _ = QFileDialog.getOpenFileName(self.frmWindow, shown("From a file"), "", "JSON (*.json)")
@@ -162,7 +166,7 @@ class EventLog(Pane):
         """Puts the new designs into the list and chooses the first of them."""
         for dicOne in lstNew:
             if self.cboDesign.findData(dicOne["id"]) < 0:
-                self.cboDesign.addItem(shown(dicOne["name"]), dicOne["id"])
+                self.cboDesign.addItem(self._called(dicOne), dicOne["id"])
         intAt = self.cboDesign.findData(lstNew[0]["id"])
         if intAt == self.cboDesign.currentIndex():
             self.frmWindow.objBridge.run(self.objEngine.objEventFile.draw_all)

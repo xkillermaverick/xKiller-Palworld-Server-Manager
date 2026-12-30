@@ -131,6 +131,12 @@ def test_a_design_from_a_file(tmp_path: Path, bench: Bench) -> None:
         eventlook.bring(pthFrom, pthOwn)
     bench.objEngine.objWebsite.dicDesigns = {"v": 1, "designs": [{**LEDGER, "id": "far"}]}
     assert "far" not in bench.objEngine.event_designs
+    lstOwn = eventlook.own(pthOwn)
+    assert [eventlook.origin(dicOne, lstOwn) for dicOne in (TIMELINE, lstOwn[0], {**LEDGER, "id": "far"})] == [
+        "Built in",
+        "Yours",
+        "DLC",
+    ]
 
 
 def test_off_means_off(tmp_path: Path) -> None:

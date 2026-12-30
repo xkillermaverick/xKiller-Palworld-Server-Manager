@@ -9,6 +9,7 @@ Everything xKillerMaverick asked for and that is still open, taken from the whol
 - [x] A one-page [code guide](code-guide.md): the prefixes, and where to find what.
 - [x] An automatic check that flags a new variable without a prefix.
 - [ ] Replace add-ons that have a better or newer alternative. Checked on December 27, 2026: all of them are the newest version.
+- [ ] Themes and designs of the log as a gallery on the website: the list says of each one whether it is built in, from the website (DLC) or the user's own. The log has that already; the themes of the window and of the control panel come next. The ones of the website need a signed-in user.
 - [ ] A last pass for bugs, speed and memory, security, design and organization.
 
 ## 2. Tune-up

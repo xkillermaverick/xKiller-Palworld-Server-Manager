@@ -122,6 +122,11 @@ def built_in() -> tuple[dict[str, Any], ...]:
     return tuple(read(read_json(asset("log.json"))))
 
 
+def origin(dicDesign: dict[str, Any], lstOwn: list[dict[str, Any]]) -> str:
+    """Where a design is from, in a word for the list. One the website only repeats is still a built-in one."""
+    return "Yours" if dicDesign in lstOwn else "Built in" if dicDesign in built_in() else "DLC"
+
+
 def own(pthFile: Path) -> list[dict[str, Any]]:
     """The designs that the user brought."""
     try:
