@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import queue
@@ -49,8 +50,8 @@ class _NoDetours(urllib.request.HTTPRedirectHandler):
 _objOpener = urllib.request.build_opener(_NoDetours)
 
 
-def _post(strUrl: str, bytData: bytes, dicHeaders: dict[str, str]) -> None:
-    """Sends one alert to a web address."""
+def _post(strUrl: str, bytData: bytes, dicHeaders: dict[str, str]) -> str:
+    """Sends one alert to a web address. Returns the start of the answer."""
     objParts = urllib.parse.urlsplit(strUrl)
     if objParts.scheme not in ("https", "http") or not objParts.hostname:
         raise AlertError("The web address is not valid.")
@@ -59,7 +60,7 @@ def _post(strUrl: str, bytData: bytes, dicHeaders: dict[str, str]) -> None:
     )
     try:
         with _objOpener.open(objRequest, timeout=15) as objResponse:
-            objResponse.read(4096)
+            return str(objResponse.read(4096).decode("utf-8", "replace"))
     except urllib.error.HTTPError as excError:
         excError.close()
         if excError.code in (401, 403, 404):
@@ -201,9 +202,24 @@ def send_slack(objEngine: Engine, objEvent: Event) -> None:
     _post(strUrl, json.dumps({"text": f"*{strTitle}*\n{strDetail}"}).encode(), {"Content-Type": "application/json"})
 
 
+def _known(strUrl: str, objEvent: Event) -> dict[str, object] | None:
+    """The alert the way a known service wants it, told by its address. Nothing for every other place."""
+    objParts = urllib.parse.urlsplit(strUrl)
+    strDetail, blnBad = objEvent.strDetail or objEvent.strTitle, objEvent.strLevel in (Level.ERROR, Level.WARNING)
+    if objParts.hostname in ("qyapi.weixin.qq.com", "oapi.dingtalk.com"):
+        # WeCom takes 2048 bytes, and a sign can have three.
+        return {"msgtype": "text", "text": {"content": f"{objEvent.strTitle}\n{objEvent.strDetail}".strip()[:650]}}
+    if objParts.hostname == "api.day.app":
+        return {"title": objEvent.strTitle, "body": strDetail, "level": "timeSensitive" if blnBad else "active"}
+    if objParts.path.endswith("/message") and "token" in urllib.parse.parse_qs(objParts.query):
+        return {"title": objEvent.strTitle, "message": strDetail, "priority": 8 if blnBad else 4}
+    return None
+
+
 def send_webhook(objEngine: Engine, objEvent: Event) -> None:
-    """Sends an alert as JSON to the user's own web address."""
-    dicBody = {
+    """Sends an alert to another service it recognizes, such as Gotify, or as JSON to the user's own web address."""
+    strUrl = objEngine.objSecrets.get("webhook_url").strip()
+    dicBody = _known(strUrl, objEvent) or {
         "kind": objEvent.strKind,
         "title": objEvent.strTitle,
         "detail": objEvent.strDetail,
@@ -211,7 +227,12 @@ def send_webhook(objEngine: Engine, objEvent: Event) -> None:
         "at": objEvent.dblAt,
         "by": objEvent.strBy,
     }
-    _post(objEngine.objSecrets.get("webhook_url"), json.dumps(dicBody).encode(), {"Content-Type": "application/json"})
+    strSaid = _post(strUrl, json.dumps(dicBody).encode(), {"Content-Type": "application/json"})
+    # WeCom and DingTalk always answer that all is well, and write the problem into the text.
+    with contextlib.suppress(ValueError, AttributeError):
+        dicSaid = json.loads(strSaid)
+        if dicSaid.get("errcode"):
+            raise AlertError(f"The service refused the message: {str(dicSaid.get('errmsg', ''))[:200]}")
 
 
 Sender = Callable[[Engine, Event], None]

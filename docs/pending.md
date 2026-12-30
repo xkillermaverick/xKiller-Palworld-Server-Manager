@@ -133,7 +133,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 - [x] A question before stop and restart in Discord ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
 - [x] The number of players as the name of a voice channel ([palworld-server-manager](https://github.com/TRRabbit/palworld-server-manager)).
 - [x] The last lines of the log in Discord (xKiller Clan Server Tool).
-- [ ] Alerts to WeCom, DingTalk, Bark, Gotify and Home Assistant ([PalworldServerTools](https://github.com/shupershuff/PalworldServerTools)).
+- [x] Alerts to WeCom, DingTalk, Bark, Gotify and Home Assistant: paste the address under Other service, the app recognizes it. Not tried with real accounts ([PalworldServerTools](https://github.com/shupershuff/PalworldServerTools)).
 - [ ] Own words for each message, without a sound when wanted ([palworld-server-docker](https://github.com/thijsvanloef/palworld-server-docker)).
 
 **Mods**

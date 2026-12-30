@@ -213,7 +213,9 @@ class Alerts(Page):
     def _webhook(self) -> None:
         """The fields for any other web address."""
         objTarget = self.objEngine.settings.objNotifications.objWebhook
-        pnlInside = self._way("Other service", "Sends each alert as JSON to an address you choose.", objTarget)
+        pnlInside = self._way(
+            "Other service", "Home Assistant, Gotify, Bark, WeCom, DingTalk, or JSON to your own address.", objTarget
+        )
         pnlInside.secret("Address", "", "webhook_url", "https://example.com/alerts")
         self._test(pnlInside, "webhook")
         self.lblProblem = label("", "bad")
