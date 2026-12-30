@@ -22,6 +22,8 @@ docker compose -f packaging/container/compose.yaml logs
 
 The link for the first account is in the log. Everything is kept in the volume `palworld`: the app, the server and the world. Stopping the container saves the world first, so give it two minutes: `docker stop -t 120`.
 
+Docker 29.4.2 keeps SteamCMD offline, so the server does not install there. Update Docker to 29.4.3 or newer.
+
 The image is for processors from Intel and AMD, because Palworld has no server for ARM.
 
 ## Choices

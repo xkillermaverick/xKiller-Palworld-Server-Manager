@@ -247,6 +247,9 @@ class SteamCmd:
             )
             objTask.update("Trying again")
             objTask.sleep(3)
+        if "needs to be online" in strProblem:
+            # Docker 29.4.2 forbids 32-bit programs every connection. 29.4.3 took that back.
+            raise SteamError("SteamCMD cannot reach the internet. If the app runs in Docker 29.4.2, update Docker.")
         raise SteamError(f"SteamCMD did not finish the install: {strProblem}")
 
     def sign_in_command(self, strAccount: str) -> list[str]:

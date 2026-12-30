@@ -2655,6 +2655,7 @@
 "files of the server are missing in {server}": "{server}にサーバーのファイルが足りません",
 "exit code {code}": "終了コード{code}",
 "Trying again": "もう一度試しています",
+"SteamCMD cannot reach the internet. If the app runs in Docker 29.4.2, update Docker.": "SteamCMD がインターネットに接続できません。Docker 29.4.2 で動かしている場合は、Docker を更新してください。",
 "SteamCMD did not finish the install: {problem}": "SteamCMDがインストールを終えられませんでした：{problem}",
 "The number of a version has digits only.": "バージョンの番号は数字だけです。",
 "Downloading the older version": "古いバージョンをダウンロードしています",

@@ -2653,6 +2653,7 @@
 "files of the server are missing in {server}": "thiếu tệp của máy chủ trong {server}",
 "exit code {code}": "mã thoát {code}",
 "Trying again": "Đang thử lại",
+"SteamCMD cannot reach the internet. If the app runs in Docker 29.4.2, update Docker.": "SteamCMD không kết nối được internet. Nếu ứng dụng chạy trong Docker 29.4.2, hãy cập nhật Docker.",
 "SteamCMD did not finish the install: {problem}": "SteamCMD không hoàn tất việc cài đặt: {problem}",
 "The number of a version has digits only.": "Số của một phiên bản chỉ có chữ số.",
 "Downloading the older version": "Đang tải phiên bản cũ hơn",

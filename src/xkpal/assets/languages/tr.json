@@ -2653,6 +2653,7 @@
 "files of the server are missing in {server}": "{server} içinde sunucunun dosyaları eksik",
 "exit code {code}": "çıkış kodu {code}",
 "Trying again": "Yeniden deneniyor",
+"SteamCMD cannot reach the internet. If the app runs in Docker 29.4.2, update Docker.": "SteamCMD internete ulaşamıyor. Uygulama Docker 29.4.2 içinde çalışıyorsa Docker’ı güncelle.",
 "SteamCMD did not finish the install: {problem}": "SteamCMD kurulumu bitirmedi: {problem}",
 "The number of a version has digits only.": "Bir sürümün numarası yalnızca rakamlardan oluşur.",
 "Downloading the older version": "Eski sürüm indiriliyor",

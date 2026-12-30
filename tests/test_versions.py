@@ -375,3 +375,7 @@ def test_steam_gets_the_whole_path_and_a_finished_download_without_a_server_is_e
     with pytest.raises(SteamError, match="files of the server are missing"):
         SteamCmd(tmp_path / "steam").install(ServerLayout(Path("server"), False), Task("Install"), lambda _strLine: None)
     assert str(tmp_path / "server") in lstSeen[0]
+    lstOffline = ["[----] !!! Fatal Error: Steamcmd needs to be online to update."]
+    monkeypatch.setattr(SteamCmd, "_run", lambda *_: (1, lstOffline))
+    with pytest.raises(SteamError, match="cannot reach the internet"):
+        SteamCmd(tmp_path / "steam").install(ServerLayout(Path("server"), False), Task("Install"), lambda _strLine: None)

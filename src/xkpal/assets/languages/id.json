@@ -2653,6 +2653,7 @@
 "files of the server are missing in {server}": "berkas server kurang di {server}",
 "exit code {code}": "kode keluar {code}",
 "Trying again": "Mencoba lagi",
+"SteamCMD cannot reach the internet. If the app runs in Docker 29.4.2, update Docker.": "SteamCMD tidak bisa menjangkau internet. Jika aplikasi berjalan di Docker 29.4.2, perbarui Docker.",
 "SteamCMD did not finish the install: {problem}": "SteamCMD tidak menyelesaikan pemasangan: {problem}",
 "The number of a version has digits only.": "Nomor versi hanya terdiri dari angka.",
 "Downloading the older version": "Mengunduh versi lama",

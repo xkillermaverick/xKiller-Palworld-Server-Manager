@@ -2655,6 +2655,7 @@
 "files of the server are missing in {server}": "{server} 中缺少伺服器的檔案",
 "exit code {code}": "結束代碼 {code}",
 "Trying again": "正在重試",
+"SteamCMD cannot reach the internet. If the app runs in Docker 29.4.2, update Docker.": "SteamCMD 無法連上網際網路。如果應用程式在 Docker 29.4.2 中執行，請更新 Docker。",
 "SteamCMD did not finish the install: {problem}": "SteamCMD 沒有完成安裝：{problem}",
 "The number of a version has digits only.": "版本的編號只包含數字。",
 "Downloading the older version": "正在下載舊版本",

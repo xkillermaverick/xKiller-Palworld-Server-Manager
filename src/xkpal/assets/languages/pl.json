@@ -2653,6 +2653,7 @@
 "files of the server are missing in {server}": "w {server} brakuje plików serwera",
 "exit code {code}": "kod wyjścia {code}",
 "Trying again": "Kolejna próba",
+"SteamCMD cannot reach the internet. If the app runs in Docker 29.4.2, update Docker.": "SteamCMD nie ma dostępu do internetu. Jeśli aplikacja działa w Dockerze 29.4.2, zaktualizuj Dockera.",
 "SteamCMD did not finish the install: {problem}": "SteamCMD nie dokończył instalacji: {problem}",
 "The number of a version has digits only.": "Numer wersji składa się tylko z cyfr.",
 "Downloading the older version": "Pobieranie starszej wersji",

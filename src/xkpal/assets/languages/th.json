@@ -2653,6 +2653,7 @@
 "files of the server are missing in {server}": "ไฟล์ของเซิร์ฟเวอร์หายไปใน {server}",
 "exit code {code}": "รหัสออก {code}",
 "Trying again": "กำลังลองอีกครั้ง",
+"SteamCMD cannot reach the internet. If the app runs in Docker 29.4.2, update Docker.": "SteamCMD เชื่อมต่ออินเทอร์เน็ตไม่ได้ ถ้าแอปทำงานใน Docker 29.4.2 ให้อัปเดต Docker",
 "SteamCMD did not finish the install: {problem}": "SteamCMD ติดตั้งไม่เสร็จ: {problem}",
 "The number of a version has digits only.": "หมายเลขของเวอร์ชันมีเฉพาะตัวเลข",
 "Downloading the older version": "กำลังดาวน์โหลดเวอร์ชันเก่า",

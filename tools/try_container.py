@@ -48,6 +48,8 @@ def wait(strWhat: str, fncReady: Callable[[], Any], intSeconds: int) -> Any:
     print(strWhat, flush=True)
     dblEnd = time.monotonic() + intSeconds
     while time.monotonic() < dblEnd:
+        if "did not finish" in (strSaid := docker("logs", NAME)):
+            raise SystemExit(f"This went wrong: {strWhat}\n{strSaid}")
         try:
             if varFound := fncReady():
                 return varFound

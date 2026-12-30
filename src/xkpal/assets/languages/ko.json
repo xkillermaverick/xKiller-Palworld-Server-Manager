@@ -2653,6 +2653,7 @@
 "files of the server are missing in {server}": "{server}에 서버 파일이 없습니다",
 "exit code {code}": "종료 코드 {code}",
 "Trying again": "다시 시도하는 중",
+"SteamCMD cannot reach the internet. If the app runs in Docker 29.4.2, update Docker.": "SteamCMD가 인터넷에 연결할 수 없습니다. 앱이 Docker 29.4.2에서 실행 중이라면 Docker를 업데이트하세요.",
 "SteamCMD did not finish the install: {problem}": "SteamCMD가 설치를 끝내지 못했습니다: {problem}",
 "The number of a version has digits only.": "버전 번호는 숫자로만 이루어집니다.",
 "Downloading the older version": "이전 버전을 다운로드하는 중",
