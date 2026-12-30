@@ -24,11 +24,6 @@ from .tuning import EngineConfig
 from .worldconfig import WorldConfig
 
 THREADING = ("-useperfthreads", "-noasyncloadingthread", "-usemultithreadfords")
-# Names that guides and old generators still hand out.
-RENAMED = {
-    "busedefenseotherguildplayer": "bEnableDefenseOtherGuildPlayer",
-    "bdeathpenalty": "DeathPenalty",
-}
 _YES, _NO = {"1", "yes", "on"}, {"0", "no", "off"}
 
 
@@ -211,10 +206,7 @@ def _names(dicValues: Mapping[str, str], dicDefaults: Mapping[str, str]) -> tupl
                 "Capital letters matter to some tools that read this file.",
             )
         else:
-            strRight = RENAMED.get(strKey.lower())
-            if strRight is None:
-                lstClose = difflib.get_close_matches(strKey.lower(), dicKnown, 1, 0.86)
-                strRight = dicKnown[lstClose[0]] if lstClose else None
+            strRight = catalog.meant(strKey, dicKnown)
             strTitle = f"{strKey} is not a setting"
             strWords = f"It looks like {strRight} was meant, so the server ignores it."
         if strRight is None:

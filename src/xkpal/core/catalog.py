@@ -8,6 +8,7 @@ the server's own file but Pocketpair does not explain it, and the app says so.
 from __future__ import annotations
 
 import contextlib
+import difflib
 import json
 import math
 from collections.abc import Mapping
@@ -536,7 +537,20 @@ SETTINGS: tuple[Setting, ...] = (
 
 BY_KEY: Mapping[str, Setting] = {objSetting.strKey: objSetting for objSetting in SETTINGS}
 
+# What settings were called before, or in guides that got them wrong.
+RENAMED = {
+    "busedefenseotherguildplayer": "bEnableDefenseOtherGuildPlayer",
+    "bdeathpenalty": "DeathPenalty",
+}
 SECRET_KEYS = frozenset(objSetting.strKey for objSetting in SETTINGS if objSetting.enmType is Type.SECRET)
+
+
+def meant(strKey: str, dicKnown: Mapping[str, str]) -> str | None:
+    """The setting that somebody meant with a name the game does not have. ``dicKnown`` gives them by small letters."""
+    if strRight := dicKnown.get(strKey.lower()) or RENAMED.get(strKey.lower()):
+        return strRight
+    lstClose = difflib.get_close_matches(strKey.lower(), dicKnown, 1, 0.86)
+    return dicKnown[lstClose[0]] if lstClose else None
 
 
 class SettingError(ValueError):

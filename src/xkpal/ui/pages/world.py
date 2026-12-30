@@ -13,8 +13,9 @@ from PySide6.QtWidgets import QFileDialog, QMenu
 from ...core import catalog, doctor, ini, presets, saves, text
 from ...core.catalog import Setting
 from ...core.language import shown
+from ...core.text import count
 from ..settings_page import SettingsPage
-from ..widgets import Ask, Banner, button, label
+from ..widgets import Ask, Banner, Line, Switch, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -193,10 +194,21 @@ class World(SettingsPage):
             self.frmWindow,
             shown("Choose a file with settings"),
             "",
-            "Presets, settings and co-op rules (*.json *.ini *.sav)",
+            "Settings from a server, AMP, a preset or a co-op world (*.ini *.kvp *.json *.sav)",
         )
         if strPath:
-            self.objBridge.attempt(lambda: self.use_values(Path(strPath).stem, presets.import_file(Path(strPath))))
+            self.objBridge.attempt(lambda: self._fill_in(Path(strPath).stem, presets.bring(Path(strPath))))
+
+    def _fill_in(self, strName: str, objFound: presets.Found) -> None:
+        """Fills in what was found. When there is more to say than that, it is said first."""
+        dicValues = dict(objFound.dicValues)
+        if objFound.dicPersonal or objFound.dicRenamed or objFound.lstGone or objFound.lstWrong:
+            frmBrought = Brought(self.frmWindow, objFound)
+            if not frmBrought.exec():
+                return
+            if frmBrought.chkPersonal.isChecked():
+                dicValues |= objFound.dicPersonal
+        self.use_values(strName, dicValues)
 
     def _export(self, objItem: presets.Preset) -> None:
         """Saves a preset as a file to share."""
@@ -216,6 +228,35 @@ class World(SettingsPage):
             blnDanger=True,
         ):
             self.objBridge.attempt(lambda: objItem.pthLocation.unlink(missing_ok=True))
+
+
+class Brought(Ask):
+    """What was found in a file with settings: what comes in, what has a new name, and what is left out."""
+
+    def __init__(self, frmWindow: Window, objFound: presets.Found) -> None:
+        """Lists only what there is something to say about."""
+        super().__init__(frmWindow, "Import settings", "", "Fill in")
+        self.lstWords = [count(len(objFound.dicValues), "setting")]
+        self.layFields.addWidget(label(self.lstWords[0]))
+        for strTitle, lstNames in (
+            ("With a new name", [f"{strOld} → {strNew}" for strOld, strNew in objFound.dicRenamed.items()]),
+            ("Not in the game any more", objFound.lstGone),
+            ("With a value the game does not take", objFound.lstWrong),
+        ):
+            if lstNames:
+                self.lstWords += [strTitle, *lstNames]
+                self.layFields.addWidget(label(strTitle, "name"))
+                lblNames = label("", "soft")
+                lblNames.setText("\n".join(lstNames))
+                self.layFields.addWidget(lblNames)
+        self.chkPersonal = Switch("Name, passwords and ports too")
+        wgtLine = Line("Name, passwords and ports too", "", self.chkPersonal)
+        wgtLine.setVisible(bool(objFound.dicPersonal))
+        self.layFields.addWidget(wgtLine)
+
+    def words(self) -> str:
+        """Everything it says."""
+        return "\n".join(self.lstWords)
 
 
 create = World

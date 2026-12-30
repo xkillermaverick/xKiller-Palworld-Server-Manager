@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import catalog, ini
@@ -155,21 +156,83 @@ def save(pthFolder: Path, strName: str, dicValues: Mapping[str, str]) -> Path:
     return pthLocation
 
 
-def import_file(pthLocation: Path) -> dict[str, str]:
-    """Reads settings from a server's settings file, from a preset, or from a co-op world's own rules."""
-    if pthLocation.suffix.lower() == ".json":
+@dataclass(slots=True)
+class Found:
+    """What was in a file with settings, sorted by what can be done with it."""
+
+    dicValues: dict[str, str] = field(default_factory=dict)
+    # The same for what belongs to one server: its name, passwords and ports.
+    dicPersonal: dict[str, str] = field(default_factory=dict)
+    # Old or misspelled names, with the ones they have now.
+    dicRenamed: dict[str, str] = field(default_factory=dict)
+    # Names the game does not have, and settings with a value it would not take.
+    lstGone: list[str] = field(default_factory=list)
+    lstWrong: list[str] = field(default_factory=list)
+
+
+def _sort_out(dicRaw: Mapping[str, object]) -> Found:
+    """Checks every value, and gives old names their new ones. A setting under its right name always counts more."""
+    objFound, dicKnown = Found(), {strKey.lower(): strKey for strKey in catalog.BY_KEY}
+    for strKey, varRaw in sorted(dicRaw.items(), key=lambda tupOne: tupOne[0] not in catalog.BY_KEY):
+        strRight = strKey if strKey in catalog.BY_KEY else catalog.meant(strKey, dicKnown)
+        if strRight is None:
+            objFound.lstGone.append(strKey)
+            continue
+        dicPlace = objFound.dicPersonal if strRight in PERSONAL else objFound.dicValues
+        if strRight in dicPlace:
+            continue
+        objSetting = catalog.BY_KEY[strRight]
+        try:
+            varValue = catalog.to_python(objSetting, str(varRaw))
+            if objSetting.enmType is catalog.Type.CHOICE and varValue not in dict(objSetting.tupChoices):
+                raise catalog.SettingError
+            dicPlace[strRight] = catalog.to_raw(objSetting, varValue)
+        except catalog.SettingError:
+            objFound.lstWrong.append(strRight)
+            continue
+        if strRight != strKey:
+            objFound.dicRenamed[strKey] = strRight
+    return objFound
+
+
+def _from_amp(strText: str) -> dict[str, object]:
+    """The settings in AMP's own file: most of them in one line, and two that AMP has for every game."""
+    dicLines = dict(strLine.partition("=")[::2] for strLine in strText.splitlines() if "=" in strLine)
+    try:
+        varAll = json.loads(dicLines.get("App.AppSettings", "{}"))
+    except ValueError:
+        varAll = {}
+    # AMP also keeps things there that are none of the game, and words in curly brackets that it replaces at the start.
+    dicAll = {strKey: varRaw for strKey, varRaw in varAll.items() if strKey in catalog.BY_KEY and "{{" not in str(varRaw)}
+    for strLine, strKey in (("App.MaxUsers", "ServerPlayerMaxNum"), ("App.RemoteAdminPassword", "AdminPassword")):
+        if dicAll and dicLines.get(strLine, "").strip():
+            dicAll[strKey] = dicLines[strLine].strip()
+    return dicAll
+
+
+def bring(pthLocation: Path) -> Found:
+    """Reads settings from a server's settings file, AMP's own file, a preset, or a co-op world's own rules."""
+    dicRaw: Mapping[str, object]
+    strKind = pthLocation.suffix.lower()
+    if strKind == ".json":
         varRaw = read_json(pthLocation)
         if not isinstance(varRaw, dict) or not isinstance(varRaw.get("settings"), dict):
             raise ValueError("That file is not a settings preset.")
-        dicValues = known(varRaw["settings"])
-    elif pthLocation.suffix.lower() == ".sav":
+        dicRaw = varRaw["settings"]
+    elif strKind == ".sav":
         from .worlds.options import read_options
         from .worlds.savefile import open_file
 
-        dicValues = known(read_options(open_file(pthLocation).bytData).dicWorld)
+        dicRaw = read_options(open_file(pthLocation).bytData).dicWorld
     else:
         strText, _ = ini.read_text(pthLocation)
-        dicValues = known(ini.understand(strText, catalog.BY_KEY).dicValues)
-    if not dicValues:
+        dicRaw = _from_amp(strText) if strKind == ".kvp" else ini.understand(strText, catalog.BY_KEY).dicValues
+    objFound = _sort_out(dicRaw)
+    if not objFound.dicValues and not objFound.dicPersonal:
         raise ValueError("No Palworld settings were found in that file.")
-    return dicValues
+    return objFound
+
+
+def import_file(pthLocation: Path) -> dict[str, str]:
+    """The settings in a file without anything personal to a server."""
+    return bring(pthLocation).dicValues

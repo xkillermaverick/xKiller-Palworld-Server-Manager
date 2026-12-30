@@ -20,8 +20,8 @@ Everything xKillerMaverick asked for and that is still open, taken from the whol
 
 Settings from elsewhere, for 3.2.0. Asked for on December 28, 2026.
 
-- [ ] Bring in an old settings file in one step: old names and values are updated, what the game no longer has is named, and what is new stays as it is. Name, passwords and ports only when they are wanted.
-- [ ] The same from AMP's own file, from a preset and from a co-op world.
+- [x] Bring in an old settings file in one step: old names and values are updated, what the game no longer has is named, and what is new stays as it is. Name, passwords and ports only when they are wanted.
+- [x] The same from AMP's own file, from a preset and from a co-op world.
 - [ ] AMP writes the settings file again at every start, from its own copy. So every change made here goes to AMP too, and waits when AMP cannot be reached.
 - [ ] Take the settings over from AMP, and send all of them to AMP, also for a server that AMP does not run yet.
 - [ ] World settings of a server on another computer, through AMP.
