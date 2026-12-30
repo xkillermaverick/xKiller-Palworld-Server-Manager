@@ -78,6 +78,9 @@ ignore = [
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-q"
+# A test that hangs says where it stands and ends the run, instead of waiting for GitHub to stop it without a word.
+faulthandler_timeout = 420
+faulthandler_exit_on_timeout = true
 # Each test lays out a small server. Only the ones that failed are worth keeping.
 tmp_path_retention_count = 1
 tmp_path_retention_policy = "failed"
