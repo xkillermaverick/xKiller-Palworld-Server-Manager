@@ -176,13 +176,17 @@ class RoleLists(Group):
     def show_lists(self) -> None:
         """Shows the lists again."""
         self.empty()
-        for objRole in access.BUILT_IN:
-            self.add(
-                Line(
-                    objRole.strName, self._words(objRole), button("Copy", lambda objRole=objRole: self._edit(None, objRole))
+        for objRole in access.roles(self.lstOwn)[: len(access.BUILT_IN)]:
+            wgtBoth = QWidget()
+            wgtBoth.setLayout(
+                row(
+                    button("Rename", lambda objRole=objRole: self._rename(objRole)),
+                    button("Copy", lambda objRole=objRole: self._edit(None, objRole)),
                 )
             )
-        for objRole in self.lstOwn:
+            wgtBoth.layout().setContentsMargins(0, 0, 0, 0)
+            self.add(Line(objRole.strName, self._words(objRole), wgtBoth))
+        for objRole in access.own(self.lstOwn):
             wgtBoth = QWidget()
             wgtBoth.setLayout(
                 row(
@@ -204,6 +208,18 @@ class RoleLists(Group):
             return f"Everything except: {_sentence(lstMissing)}."
         lstHas = [objRight.strTitle for objRight in access.RIGHTS if objRight.strId in objRole.lstRights]
         return f"{_sentence(lstHas, blnStart=True)}." if lstHas else "Nothing."
+
+    def _rename(self, objRole: Role) -> None:
+        """Gives one of the first four another name. Nothing typed brings the usual one back."""
+        strUsual = next(objOne.strName for objOne in access.BUILT_IN if objOne.strId == objRole.strId)
+        strName = Ask.words(self.frmWindow, "Rename role", "", "Save", objRole.strName, strUsual)
+        lstOthers = [objOne.strName.casefold() for objOne in access.roles(self.lstOwn) if objOne.strId != objRole.strId]
+        if strName is None or strName.casefold() in lstOthers:
+            return
+        self.lstOwn[:] = [objOne for objOne in self.lstOwn if objOne.strId != objRole.strId]
+        if strName and strName != strUsual:
+            self.lstOwn.append(Role(objRole.strId, strName[:40]))
+        self._saved(f"Role {strName or strUsual}", "Renamed")
 
     def _edit(self, objOld: Role | None, objFrom: Role) -> None:
         """Asks for a name and what the list allows."""

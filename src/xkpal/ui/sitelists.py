@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING, Any
 
+from PySide6.QtCore import QDate, QDateTime, QTime
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QFileDialog, QLineEdit, QMenu, QWidget
+from PySide6.QtWidgets import QDateEdit, QFileDialog, QLineEdit, QMenu, QWidget
 
 from ..core import text
 from ..core.access import BY_ID
@@ -14,7 +16,7 @@ from ..core.language import Name, shown
 from ..core.site.people import SHORTEST, Member, SiteError, check_password
 from ..core.site.shield import name, networks
 from .people import role_name, role_picker
-from .widgets import Ask, Group, Line, button, label, row
+from .widgets import Ask, Group, Line, Switch, button, label, row
 
 if TYPE_CHECKING:
     from ..core.site.host import Host
@@ -57,7 +59,15 @@ class Accounts(_Changing):
         lstAll = [objOne for objOne in objHost.objPeople.everyone() if not objOne.strCustomer]
         lstRoles = [(objRole.strId, objRole.strName) for objRole in self.frmWindow.objEngine.settings.objAccess.lstRoles]
         lstNow = [
-            (objOne.strId, objOne.strRole, objOne.blnStopped, objOne.two_step, bool(objOne.strProof), self._seen(objOne))
+            (
+                objOne.strId,
+                objOne.strRole,
+                objOne.blnStopped,
+                objOne.dblEnds,
+                objOne.two_step,
+                bool(objOne.strProof),
+                self._seen(objOne),
+            )
             for objOne in lstAll
         ]
         if not self._changed((True, *lstNow, *lstRoles)):
@@ -79,11 +89,15 @@ class Accounts(_Changing):
         """One account with its list and what can be done with it."""
         if objOne.blnStopped:
             strNote = "Suspended."
+        elif objOne.out:
+            strNote = "Access has ended."
         elif not objOne.strProof:
             strNote = "Invited."
         else:
             strNote = f"Last seen {self._seen(objOne)}." if objOne.dblSeen else "Not here yet."
             strNote += " Two-step sign-in is on." if objOne.two_step else ""
+        if objOne.dblEnds and not objOne.out:
+            strNote += f" Access until {text.when(objOne.dblEnds, blnInside=True)}."
         cboRole = role_picker(self.frmWindow, objOne.strRole)
         cboRole.currentIndexChanged.connect(lambda _intIndex: self._give(objOne, cboRole.currentData()))
         btnMore = button("More")
@@ -91,6 +105,7 @@ class Accounts(_Changing):
         mnuMore = QMenu(btnMore)
         mnuMore.addAction(shown("Reset password"), lambda: self._again(objOne))
         mnuMore.addAction(shown("Allow" if objOne.blnStopped else "Suspend"), lambda: self._stop(objOne))
+        mnuMore.addAction(shown("Last day"), lambda: self._until(objOne))
         mnuMore.addSeparator()
         mnuMore.addAction(shown("Remove"), lambda: self._remove(objOne))
         btnMore.setMenu(mnuMore)
@@ -208,6 +223,31 @@ class Accounts(_Changing):
         self._work(
             lambda objHost: objHost.objPeople.stop(objOne.strId, blnStopped),
             lambda _varNone: self._done("", strWords),
+        )
+
+    def _until(self, objOne: Member) -> None:
+        """Asks for the last day somebody may come in, or lets them stay."""
+        objDialog = Ask(self.frmWindow, f"Access of {objOne.strName}", "", "Save")
+        chkEnds, dtmLast = Switch("Access ends"), QDateEdit()
+        dtmLast.setCalendarPopup(True)
+        dtmLast.setMinimumDate(QDate.currentDate())
+        dtmLast.setAccessibleName(shown("Last day"))
+        dtmLast.setDate(QDateTime.fromSecsSinceEpoch(int(objOne.dblEnds or time.time() + 30 * 86400)).date())
+        chkEnds.setChecked(bool(objOne.dblEnds))
+        dtmLast.setEnabled(chkEnds.isChecked())
+        chkEnds.toggled.connect(dtmLast.setEnabled)
+        objDialog.layFields.addWidget(Line("Access ends", "", chkEnds))
+        objDialog.layFields.addWidget(Line("Last day", "", dtmLast))
+        if not objDialog.exec():
+            return
+        dblEnds = float(QDateTime(dtmLast.date(), QTime(23, 59, 59)).toSecsSinceEpoch()) if chkEnds.isChecked() else 0.0
+        self._work(
+            lambda objHost: objHost.objPeople.ends(objOne.strId, dblEnds),
+            lambda _varNone: self._done(
+                "",
+                f"Control panel: {objOne.strName}",
+                f"Access ends: {text.when(dblEnds)}" if dblEnds else "Access does not end",
+            ),
         )
 
     def _remove(self, objOne: Member) -> None:

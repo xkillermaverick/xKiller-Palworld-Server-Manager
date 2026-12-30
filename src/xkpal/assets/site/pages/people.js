@@ -2,7 +2,7 @@
 
 import { button, card, choice, empty, form, line, make, say, sure, table, tabs } from "/site/dom.js";
 import { get, post } from "/site/link.js";
-import { ago, when } from "/site/words.js";
+import { ago, date, when } from "/site/words.js";
 import { invitation } from "/site/pages/invitation.js";
 import { face } from "/site/pages/players.js";
 
@@ -26,12 +26,17 @@ export async function show(elmPage) {
     const elmRole = dicOne.you || !dicOne.mine ? dicOne.role_name : choice(lstRoles, dicOne.role, `Role of ${dicOne.name}`, async (strRole) => {
       await change("/api/people/role", { id: dicOne.id, role: strRole }, "Saved.").catch(async (objError) => (await read(), Promise.reject(objError)));
     });
-    const strNote = dicOne.stopped ? "Suspended" : dicOne.invited ? "Invited" : dicOne.two_step ? "Two-step sign-in is on" : "Password only";
+    const strNote = dicOne.stopped ? "Suspended" : dicOne.ended ? "Access has ended" : dicOne.ends ? `Access until ${date(dicOne.ends)}` : dicOne.invited ? "Invited" : dicOne.two_step ? "Two-step sign-in is on" : "Password only";
     const again = async () => {
       if (!(await sure(`Invite ${dicOne.name} again?`, "The old password and two-step sign-in stop working.", "Create new link"))) return;
       const dicSaid = await post("/api/people/invite", { id: dicOne.id });
       await invitation(dicSaid.name, dicSaid.invite);
       await read();
+    };
+    const until = async () => {
+      const strDay = (dtmDay) => `${dtmDay.getFullYear()}-${String(dtmDay.getMonth() + 1).padStart(2, "0")}-${String(dtmDay.getDate()).padStart(2, "0")}`;
+      const dicChosen = await form(`Access of ${dicOne.name}`, "Leave it empty for no end.", [{ name: "day", label: "Last day", type: "date", min: strDay(new Date()), value: dicOne.ends ? strDay(new Date(dicOne.ends * 1000)) : "" }], "Save");
+      if (dicChosen) await change("/api/people/ends", { id: dicOne.id, ends: dicChosen.day ? new Date(`${dicChosen.day}T23:59:59`).getTime() / 1000 : 0 }, "Saved.");
     };
     const remove = async () => (await sure(`Remove ${dicOne.name}?`, "They are signed out everywhere and cannot come back.", "Remove", true)) && change("/api/people/remove", { id: dicOne.id }, "Removed.");
     const servers = async () => {
@@ -42,7 +47,7 @@ export async function show(elmPage) {
       make("div", { class: "who" }, face(dicOne.name), make("div", { class: "words" }, make("span", { translate: dicOne.you ? null : "no" }, dicOne.you ? `${dicOne.name} (you)` : dicOne.name), make("small", { class: "soft" }, strNote))),
       elmRole,
       ago(dicOne.seen),
-      make("div", { class: "controls" }, ...(dicOne.you || !dicOne.mine ? [] : [lstServers.length ? button("Servers", servers) : null, button("Reset password", again), button(dicOne.stopped ? "Allow" : "Suspend", () => change("/api/people/stop", { id: dicOne.id, stopped: !dicOne.stopped }, "Saved.")), button("Remove", remove)])),
+      make("div", { class: "controls" }, ...(dicOne.you || !dicOne.mine ? [] : [lstServers.length ? button("Servers", servers) : null, button("Reset password", again), button("Last day", until), button(dicOne.stopped ? "Allow" : "Suspend", () => change("/api/people/stop", { id: dicOne.id, stopped: !dicOne.stopped }, "Saved.")), button("Remove", remove)])),
     ];
   }
 

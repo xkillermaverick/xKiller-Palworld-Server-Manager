@@ -25,7 +25,7 @@ Next, in this order:
 3. **Websites:** done. A MySQL or MariaDB that was on the computer before can be used too (`core/websites/theirs.py`); what is in one database does not move to the other by itself.
 4. **The look:** more landscapes and a storm, and the control panel, the website and the page maker with the same care as the window: a grid of 4 pixels, equal rows, one accent, one bright thing on each screen, contrast of at least 4.5 to 1. The timetable and the save editor in German and Japanese.
 5. The small ideas under "Ideas from other tools" that need no account and no other program.
-6. Accounts on SQLite, ranks and better names for the roles (section 8 of the list), settings in from old INI files and out to AMP (section 2), and the app on rented servers and in containers (section 10).
+6. Accounts on SQLite (section 8 of the list), settings in from old INI files and out to AMP (section 2), and the app on rented servers and in containers (section 10).
 7. A last pass for bugs, speed and security, new pictures for the README, and then a report to xKillerMaverick.
 
 Small things left over:

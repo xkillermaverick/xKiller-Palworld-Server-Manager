@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import sys
 import time
 from pathlib import Path
@@ -11,6 +12,7 @@ import pytest
 from PySide6.QtWidgets import QPushButton
 
 from conftest import free_port, spin, until
+from xkpal.core.download import DownloadError
 from xkpal.core.hosting import backends, front
 from xkpal.core.hosting.door import DIRECT, TUNNEL
 from xkpal.core.hosting.kit import Kit, KitError
@@ -214,3 +216,28 @@ def test_the_updates_page_shows_them(bench, websites, window, tmp_path: Path) ->
     spin(lambda: wgtRow.isHidden())
     assert websites.objKit.version(PHP) == ""
     assert not (websites.objKit.pthFolder / PHP.strId).exists()
+
+
+def test_wordpress_with_a_sum_that_is_late(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A translation was packed again and its checksum is still the old one. The English files come then, never a wrong one."""
+    from xkpal.core.websites import wordpress
+
+    lstAsked: list[str] = []
+
+    def download(strUrl: str, pthTarget: Path, *_tupMore: object, **_dicMore: object) -> Path:
+        """Gives a file that says where it is from."""
+        lstAsked.append(strUrl)
+        pthTarget.write_text(strUrl)
+        return pthTarget
+
+    dicSums = {"en": hashlib.sha1(b"https://en", usedforsecurity=False).hexdigest(), "de": "0" * 40}
+    monkeypatch.setattr(wordpress, "_newest", lambda strLanguage: f"https://{strLanguage}")
+    monkeypatch.setattr(wordpress, "fetch_bytes", lambda strUrl, **_dicMore: dicSums[strUrl[8:10]].encode())
+    monkeypatch.setattr(wordpress, "download", download)
+    monkeypatch.setattr(Task, "sleep", lambda _objTask, _dblSeconds: None)
+    pthFile = wordpress._fetch("de", tmp_path / "wordpress.zip", Task("Downloading"))
+    assert pthFile.read_text() == "https://en" and lstAsked == ["https://de", "https://de", "https://en"]
+    dicSums["en"] = "1" * 40
+    with pytest.raises(DownloadError, match="checksum"):
+        wordpress._fetch("de", tmp_path / "wordpress.zip", Task("Downloading"))
+    assert not (tmp_path / "wordpress.zip").exists()

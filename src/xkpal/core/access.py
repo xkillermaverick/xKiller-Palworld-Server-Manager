@@ -55,18 +55,26 @@ class Role:
     lstRights: list[str] = field(default_factory=list)
 
 
-# These four are always there and stay as they are. People who want something else add their own.
+# These four are always there and keep their rights. People who want something else add their own.
 BUILT_IN: tuple[Role, ...] = (
-    Role("viewer", "Viewer", ["view"]),
-    Role("moderator", "Moderator", ["view", "talk", "save", "kick", "ban", "events"]),
-    Role("admin", "Admin", [strId for strId in ALL if strId not in ("people", "command", "files_remove")]),
-    Role("owner", "Owner", list(ALL)),
+    Role("viewer", "Watcher", ["view"]),
+    Role("moderator", "Helper", ["view", "talk", "save", "kick", "ban", "events"]),
+    Role("admin", "Manager", [strId for strId in ALL if strId not in ("people", "command", "files_remove")]),
+    Role("owner", "Founder", list(ALL)),
 )
 
 
 def roles(lstOwn: Sequence[Role]) -> list[Role]:
-    """Every role there is: the four of the app, then the user's own."""
-    return [*BUILT_IN, *lstOwn]
+    """Every role there is: the four of the app, then the user's own. One with the ID of the four only renames it."""
+    dicNames = {objRole.strId: objRole.strName for objRole in lstOwn if objRole.strName}
+    lstFirst = [Role(objRole.strId, dicNames.get(objRole.strId, objRole.strName), objRole.lstRights) for objRole in BUILT_IN]
+    return [*lstFirst, *own(lstOwn)]
+
+
+def own(lstOwn: Sequence[Role]) -> list[Role]:
+    """The roles the user made, without the new names of the first four."""
+    setFirst = {objRole.strId for objRole in BUILT_IN}
+    return [objRole for objRole in lstOwn if objRole.strId not in setFirst]
 
 
 def rights(strRole: str, lstOwn: Sequence[Role]) -> frozenset[str]:

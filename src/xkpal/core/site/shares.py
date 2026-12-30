@@ -64,11 +64,11 @@ class Shares:
 
     def main(self, objMember: Member) -> Share:
         """What an account of the owner's own people, or a linked manager, may do on the main server."""
-        return Share(self._rights(objMember.strRole)) if not objMember.blnStopped else NOTHING
+        return Share(self._rights(objMember.strRole)) if not objMember.out else NOTHING
 
     def on(self, objMember: Member, strServer: str) -> Share:
         """What somebody may do on a server."""
-        if objMember.blnStopped:
+        if objMember.out:
             return NOTHING
         if objMember.strCustomer:
             return self._rented(objMember, strServer)

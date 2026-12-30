@@ -16,7 +16,7 @@ from ..settings import from_dict, to_dict
 SWITCH = "customers"  # What this part is called in the features and in the switches of the website.
 ROLE = "customer"
 # What a new customer may do on their own servers. The owner can change it like every other role.
-FIRST_ROLE = Role(ROLE, "Customer", ["view", "power", "save", "talk", "kick", "ban", "settings", "world", "events"])
+FIRST_ROLE = Role(ROLE, "Member", ["view", "power", "save", "talk", "kick", "ban", "settings", "world", "events"])
 # These are about the owner's website and computer, so no customer ever gets them, whatever the role says.
 NEVER = frozenset({"people", "design", "sites", "files", "files_add", "files_remove"})
 NOT_PAID = "The paid time is over."

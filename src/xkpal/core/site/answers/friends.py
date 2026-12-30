@@ -43,7 +43,7 @@ def _roles(objHost: Host) -> dict[frozenset[str], Role]:
     """The roles a friend can have, by what is left of them within the rights of a customer. None is there twice."""
     setMost = access.rights(ROLE, objHost.objEngine.settings.objAccess.lstRoles) - NEVER
     dicRoles: dict[frozenset[str], Role] = {}
-    for objRole in access.BUILT_IN:
+    for objRole in access.roles(objHost.objEngine.settings.objAccess.lstRoles)[: len(access.BUILT_IN)]:
         dicRoles.setdefault(frozenset(setMost.intersection(objRole.lstRights)), objRole)
     return dicRoles
 

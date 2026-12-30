@@ -48,6 +48,8 @@ class Database:
 
     # What only one kind of server wants when a database is written into a file.
     lstDump: tuple[str, ...] = ()
+    # Where websites come from: "localhost" is the way through a file, and the number is the way through the port.
+    tupFrom: tuple[str, ...] = ("localhost", "127.0.0.1")
     # More lines for the small programs, so that they get in.
     strMore = ""
 
@@ -107,8 +109,7 @@ class Database:
         lstOrders = []
         for strName, strPassword in self._dicUsers.items():
             lstOrders.append(f"CREATE DATABASE IF NOT EXISTS `{strName}` CHARACTER SET utf8mb4;")
-            # "localhost" is the way through a file, and the number is the way through the port.
-            for strFrom in ("localhost", "127.0.0.1"):
+            for strFrom in self.tupFrom:
                 strUser = f"'{strName}'@'{strFrom}'"
                 lstOrders.append(f"CREATE USER IF NOT EXISTS {strUser} IDENTIFIED BY '{strPassword}';")
                 lstOrders.append(f"ALTER USER {strUser} IDENTIFIED BY '{strPassword}';")
@@ -305,7 +306,7 @@ class Database:
         if not _NAME.fullmatch(strName):
             return
         lstOrders = [f"DROP DATABASE IF EXISTS `{strName}`"]
-        lstOrders += [f"DROP USER IF EXISTS '{strName}'@'{strFrom}'" for strFrom in ("localhost", "127.0.0.1")]
+        lstOrders += [f"DROP USER IF EXISTS '{strName}'@'{strFrom}'" for strFrom in self.tupFrom]
         self.tell("; ".join(lstOrders))
 
     def stop(self) -> None:

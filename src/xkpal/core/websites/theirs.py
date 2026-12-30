@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import shutil
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -103,7 +104,10 @@ class TheirDatabase(Database):
         _intCode, strAbout = run_long([str(self._tool("mariadb", "mysql")), "--version"], Task("Database"), dblLimit=30)
         blnMaria = "MariaDB" in strAbout
         self.strMore = "ssl-verify-server-cert=0\n" if blnMaria else ""
-        strVersion, _, strSocket = self.tell("SELECT VERSION(), @@socket").partition("\t")
+        strVersion, strSocket, strWho = self.tell("SELECT VERSION(), @@socket, USER()").split("\t")
+        # A server in a container sees the address of the container's network, and lets nobody in from elsewhere.
+        strFrom = strWho.rpartition("@")[2]
+        self.tupFrom = tuple(dict.fromkeys((*Database.tupFrom, *([strFrom] if re.fullmatch(r"[\w.:-]+", strFrom) else []))))
         self.strName = "MariaDB" if "MariaDB" in strVersion else "MySQL"
         # Without this a copy only goes back into MySQL with the rights of its owner.
         self.lstDump = () if blnMaria or self.strName == "MariaDB" else ("--set-gtid-purged=OFF", "--no-tablespaces")

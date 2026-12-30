@@ -206,9 +206,9 @@ Accounts, for 3.3.0. Asked for on December 28, 2026.
 
 - [ ] A real database under accounts, sign-ins, events and players: SQLite, which comes with Python and needs no setup. What is there now moves over by itself, with a copy kept.
 - [ ] MariaDB, MySQL or PostgreSQL instead, for people who have one, with a button that tries the connection and one that moves everything there or back.
-- [ ] Names for the ready-made roles that say what they are for: Founder, Manager, Helper, Watcher, and Member for somebody who pays for a server. They can be renamed.
-- [ ] Ranks: nobody can change somebody of the same rank or above, or give away a right they do not have. One founder always stays.
-- [ ] Rights for one server only, access that ends on a date, and a list of who changed whose rights.
+- [x] Names for the ready-made roles that say what they are for: Founder, Manager, Helper, Watcher, and Member for somebody who pays for a server. They can be renamed.
+- [x] Ranks: nobody can change somebody of the same rank or above, or give away a right they do not have. One founder always stays.
+- [x] Rights for one server only (a role for each server), access that ends on a date, and a list of who changed whose rights (the event log says who did it).
 
 - [ ] More of your own: what the dashboard of the control panel shows, and the wording of every message.
 - [x] Plug-ins that add pages to the site, with a guide and an example.

@@ -68,6 +68,8 @@ class Member:
     dblMade: float = 0.0
     dblSeen: float = 0.0
     blnStopped: bool = False
+    # When the access ends by itself. 0 means never.
+    dblEnds: float = 0.0
     # Set for a customer and the friends of one, who only see the servers this customer rents.
     strCustomer: str = ""
     # The role on servers other than the main one, by the ID each has on the Servers page.
@@ -79,6 +81,11 @@ class Member:
     def two_step(self) -> bool:
         """Says if a code is needed after the password."""
         return bool(self.strKey)
+
+    @property
+    def out(self) -> bool:
+        """Says if this person may not come in now."""
+        return self.blnStopped or 0 < self.dblEnds < time.time()
 
 
 @dataclass(slots=True)
@@ -236,7 +243,7 @@ class People:
                     objMember.strInvite
                     and hmac.compare_digest(objMember.strInvite, strMark)
                     and objMember.dblInviteEnds > time.time()
-                    and not objMember.blnStopped
+                    and not objMember.out
                 ):
                     return objMember
         raise SiteError("This invitation was used or is too old. Ask for a new one.")
@@ -288,6 +295,12 @@ class People:
             self.find(strId).blnStopped = blnStopped
             if blnStopped:
                 self._end(strId)
+            self._save()
+
+    def ends(self, strId: str, dblEnds: float) -> None:
+        """Lets the access of somebody end at a time, or never with 0."""
+        with self._lckGuard:
+            self.find(strId).dblEnds = dblEnds
             self._save()
 
     def remove(self, strId: str) -> None:
@@ -348,7 +361,7 @@ class People:
         with self._lckGuard:
             objMember = self._named(strName)
         blnRight = is_right(objMember.strProof if objMember else "", strPassword)
-        if objMember is None or not blnRight or objMember.blnStopped:
+        if objMember is None or not blnRight or objMember.out:
             return None, False
         if not objMember.two_step:
             return objMember, False
@@ -413,7 +426,7 @@ class People:
                 objMember = next(
                     (objItem for objItem in self._objKept.lstMembers if objItem.strId == objVisit.strMember), None
                 )
-                if objMember is None or objMember.blnStopped:
+                if objMember is None or objMember.out:
                     return None
                 objVisit.dblSeen = objMember.dblSeen = dblNow
                 if dblNow - self._dblWritten > 300:

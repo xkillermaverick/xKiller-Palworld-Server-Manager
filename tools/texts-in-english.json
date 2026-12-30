@@ -438,7 +438,7 @@
     "CREATE USER IF NOT EXISTS {who} IDENTIFIED BY '{password}'; ALTER USER {who2} IDENTIFIED BY '{password2}'; GRANT ALL ON *.* TO {who3} WITH GRANT OPTION",
     "\"{program}\" -u root -p",
     "sudo {program}",
-    "SELECT VERSION(), @@socket",
+    "SELECT VERSION(), @@socket, USER()",
     "SHOW GRANTS",
     "WITH GRANT OPTION",
     " ON *.* "

@@ -1,13 +1,16 @@
 """The accounts of the site, and the addresses that are kept out.
 
-Somebody who may manage people can never give, change or remove more than they may do themselves.
+Somebody who may manage people can never give more than they may do themselves, and only changes the accounts of people
+who may do less. So no founder can throw out another one, and one always stays.
 """
 
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING, Any
 
 from ... import access
+from ...text import when
 from ..people import Member, SiteError
 from ..shield import group, name, plain
 from . import Asked, Route, number_of, text_of
@@ -31,15 +34,21 @@ def _within(objHost: Host, objCaller: Caller, strRole: str) -> None:
         raise SiteError("That role allows more than yours.")
 
 
+def _below(objHost: Host, objCaller: Caller, objMember: Member) -> bool:
+    """Says if an account may do less than the person who asks. A suspended one counts with the role it has."""
+    lstOwn = objHost.objEngine.settings.objAccess.lstRoles
+    return access.rights(objMember.strRole, lstOwn) < objCaller.objPerson.setRights
+
+
 def _other(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Member:
-    """The account that is meant. Nobody can change their own, or one that may do more."""
+    """The account that is meant. Nobody can change their own, or one that may do as much."""
     objMember = objHost.objPeople.find(text_of(dicAsked, "id", 40))
     if objMember.strCustomer:
         raise SiteError("This account belongs to a customer.")
     if objMember.strId == objCaller.objMember.strId:
         raise SiteError("You cannot change your own account here.")
-    if not objHost.person(objMember).setRights <= objCaller.objPerson.setRights:
-        raise SiteError(f"{objMember.strName} may do more than you, so you cannot change that account.")
+    if not _below(objHost, objCaller, objMember):
+        raise SiteError(f"{objMember.strName} may do at least as much as you, so you cannot change that account.")
     return objMember
 
 
@@ -66,7 +75,9 @@ def everyone(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, An
                 "stopped": objOne.blnStopped,
                 "seen": objOne.dblSeen,
                 "you": objOne.strId == objCaller.objMember.strId,
-                "mine": objHost.person(objOne).setRights <= setMine,
+                "ends": objOne.dblEnds,
+                "ended": 0 < objOne.dblEnds < time.time(),
+                "mine": _below(objHost, objCaller, objOne),
                 "servers": objOne.dicServers,
             }
             for objOne in objHost.objPeople.everyone()
@@ -145,6 +156,16 @@ def stop(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     )
 
 
+def ends(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Lets the access of somebody end on a day, or takes that back."""
+    objMember, dblEnds = _other(objHost, objCaller, dicAsked), number_of(dicAsked, "ends", 0)
+    if dblEnds and dblEnds <= time.time():
+        raise SiteError("Choose a day that is still to come.")
+    objHost.objPeople.ends(objMember.strId, dblEnds)
+    strWords = f"Access ends: {when(dblEnds)}" if dblEnds else "Access does not end"
+    objHost.note(objCaller, f"Control panel: {objMember.strName}", strWords)
+
+
 def remove(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     """Removes an account."""
     objMember = _other(objHost, objCaller, dicAsked)
@@ -196,6 +217,7 @@ ROUTES = (
     Route("POST", "/api/people/role", set_role, "people", "people", blnProof=True),
     Route("POST", "/api/people/servers", set_servers, "people", "people", blnProof=True),
     Route("POST", "/api/people/stop", stop, "people", "people", blnProof=True),
+    Route("POST", "/api/people/ends", ends, "people", "people", blnProof=True),
     Route("POST", "/api/people/remove", remove, "people", "people", blnProof=True),
     Route("GET", "/api/blocks", blocks, "people", "people"),
     Route("POST", "/api/blocks/add", block, "people", "people", blnProof=True),

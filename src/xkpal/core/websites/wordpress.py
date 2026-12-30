@@ -90,6 +90,25 @@ def _newest(strLanguage: str) -> str:
     raise DownloadError("The makers of WordPress do not say where it is.")
 
 
+def _fetch(strLanguage: str, pthPacked: Path, objTask: Task) -> Path:
+    """Downloads it and compares it with its checksum.
+
+    The files in other languages are packed again whenever a translation changes, and for a while the sum is still the one
+    of the file before. So a second try comes a little later, and then the English one, which never changes.
+    """
+    for strWanted, dblWait in ((strLanguage, 5.0), (strLanguage, 0.0), ("en", 0.0)):
+        strUrl = _newest(strWanted)
+        strSum = fetch_bytes(f"{strUrl}.sha1", intLimit=4096).decode("ascii", "replace").strip().lower()
+        download(strUrl, pthPacked, objTask, intLimit=_LARGEST, strName="WordPress")
+        with pthPacked.open("rb") as filPacked:
+            # Its makers offer no better sum. Nobody can change the file on the way, because the connection is encrypted.
+            if hashlib.file_digest(filPacked, lambda: hashlib.sha1(usedforsecurity=False)).hexdigest() == strSum:
+                return pthPacked
+        pthPacked.unlink()
+        objTask.sleep(dblWait)
+    raise DownloadError("The download does not match its published checksum, so it was deleted.")
+
+
 def set_up(objSite: WebsiteSettings, strPassword: str, strLanguage: str, objTask: Task) -> None:
     """Puts WordPress into the empty folder of a website. The folder is empty again when that fails."""
     pthFolder = Path(objSite.strFolder)
@@ -99,13 +118,7 @@ def set_up(objSite: WebsiteSettings, strPassword: str, strLanguage: str, objTask
     try:
         pthNew.mkdir()
         objTask.update("Downloading WordPress")
-        strUrl = _newest(strLanguage)
-        strSum = fetch_bytes(f"{strUrl}.sha1", intLimit=4096).decode("ascii", "replace").strip().lower()
-        pthPacked = download(strUrl, pthNew / "wordpress.zip", objTask, intLimit=_LARGEST, strName="WordPress")
-        with pthPacked.open("rb") as filPacked:
-            # Its makers offer no better sum. Nobody can change the file on the way, because the connection is encrypted.
-            if hashlib.file_digest(filPacked, lambda: hashlib.sha1(usedforsecurity=False)).hexdigest() != strSum:
-                raise DownloadError("The download does not match its published checksum, so it was deleted.")
+        pthPacked = _fetch(strLanguage, pthNew / "wordpress.zip", objTask)
         objTask.update("Unpacking")
         with zipfile.ZipFile(pthPacked) as filZip:
             if sum(objItem.file_size for objItem in filZip.infolist()) > 2 * _LARGEST:
