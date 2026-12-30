@@ -100,9 +100,11 @@ class SiteSettings:
     lstNames: list[str] = field(default_factory=list)
     lstProxies: list[str] = field(default_factory=list)
     # The address on the internet that the app looks after: none, one from Cloudflare that changes ("quick"), a name of
-    # your own through Cloudflare ("tunnel"), or a name of your own that leads straight here ("direct").
+    # your own through Cloudflare ("tunnel"), a name of your own that leads straight here ("direct"), or one that comes
+    # through a web server of your own ("own"), which has this port in its settings.
     strDoor: str = ""
     strDoorName: str = ""
+    intOwnPort: int = 8481
     # The web server for a name that leads straight here.
     strWebServer: str = "caddy"
     # What it looks like. Empty means the same as the app.

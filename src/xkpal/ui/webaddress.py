@@ -15,6 +15,7 @@ from ..core.language import shown
 from ..core.tasks import Cancelled, Task
 from . import names
 from .links import go
+from .ownserver import OwnServer
 from .programs import Pick, ask_install, ask_server, needs
 from .widgets import EDGE, Ask, Group, Option, button, label, row, set_role
 
@@ -28,14 +29,16 @@ WAYS = (
     ("", "None", "Only this network, or a port you forward yourself."),
     (door.DIRECT, "Your domain", "Your router has to forward the ports 80 and 443."),
     (door.TUNNEL, "Your domain through Cloudflare", "Nothing to change in your router."),
+    (door.OWN, "Your own web server", "nginx, Apache, Caddy or IIS on this computer."),
     (door.QUICK, "Free address from Cloudflare", "No account needed. It changes each time the app starts."),
 )
+_NAMED = (door.TUNNEL, door.DIRECT, door.OWN)
 # What Cloudflare says about the free one. People should know it before they build on it.
 _FREE = "Cloudflare means it for trying things out, and does not promise that it is always there."
 
 
 class WebAddress(Group):
-    """Picks one of the four, asks for the name when one is needed, and says how it is going."""
+    """Picks one of them, asks for the name when one is needed, and says how it is going."""
 
     def __init__(self, frmWindow: Window, fncSite: Callable[[], Site | None], fncAfter: Callable[[], None]) -> None:
         """``fncSite`` gives the running site, and ``fncAfter`` is called when something changed."""
@@ -54,8 +57,9 @@ class WebAddress(Group):
         self.btnPage = button("Open the page", lambda: go(self._strPage), "primary")
         self.btnName = button("Change name", lambda: self._pick(self.objOptions.strDoor, blnAgain=True))
         self.btnServer = button("Change web server", self._change_server)
+        self.btnOwn = button("Show settings", self._show_own)
         self.btnCancel = button("Cancel", self._cancel)
-        self.lstButtons = [self.btnPage, self.btnName, self.btnServer, self.btnCancel]
+        self.lstButtons = [self.btnPage, self.btnOwn, self.btnName, self.btnServer, self.btnCancel]
         self.wgtButtons = QWidget()
         layButtons = row(*self.lstButtons, 1)
         layButtons.setContentsMargins(EDGE[0], 1, EDGE[2], EDGE[3] + 2)
@@ -77,7 +81,8 @@ class WebAddress(Group):
         self.lblState.setVisible(bool(strWords))
         self.btnPage.setVisible(blnBusy and bool(self._strPage))
         self.btnCancel.setVisible(blnBusy)
-        self.btnName.setVisible(not blnBusy and self.objOptions.strDoor in (door.TUNNEL, door.DIRECT))
+        self.btnName.setVisible(not blnBusy and self.objOptions.strDoor in _NAMED)
+        self.btnOwn.setVisible(not blnBusy and self.objOptions.strDoor == door.OWN)
         self.btnServer.setVisible(not blnBusy and self.objOptions.strDoor == door.DIRECT)
         self.wgtButtons.setVisible(any(not btnOne.isHidden() for btnOne in self.lstButtons))
 
@@ -101,7 +106,7 @@ class WebAddress(Group):
         if objSite is None or self._objTask is not None or (strWay == self.objOptions.strDoor and not blnAgain):
             self.refresh()
             return
-        strName = self._ask_name(strWay) if strWay in (door.TUNNEL, door.DIRECT) else ""
+        strName = self._ask_name(strWay) if strWay in _NAMED else ""
         objPick: Pick | None = Pick(self.objOptions.strWebServer, "")
         objKit = objSite.objDoor.objKit
         tupNew = () if objKit.version(CLOUDFLARED) else (CLOUDFLARED,)
@@ -120,6 +125,10 @@ class WebAddress(Group):
             self._set_up(objSite, strWay, strName, objPick if strWay == door.DIRECT and not blnAgain else None)
         else:
             self.refresh()
+
+    def _show_own(self) -> None:
+        """Shows what belongs into the settings of the user's web server."""
+        OwnServer(self.frmWindow, {self.objOptions.strDoorName: self.objOptions.intOwnPort}).exec()
 
     def _change_server(self) -> None:
         """Lets another web server do the same."""
@@ -177,6 +186,8 @@ class WebAddress(Group):
             self._objTask, self._strPage = None, ""
             self.refresh()
             self._fncAfter()
+            if strWay == door.OWN and self.objOptions.strDoor == door.OWN:
+                self._show_own()
             if lstTaken and Ask.sure(
                 self.frmWindow,
                 "Lead the name here?",

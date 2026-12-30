@@ -9,7 +9,7 @@ from uuid import uuid4
 from PySide6.QtWidgets import QHBoxLayout, QMenu, QVBoxLayout, QWidget
 
 from ..core.hosting import backends, front
-from ..core.hosting.door import DIRECT, TUNNEL
+from ..core.hosting.door import DIRECT, OWN, TUNNEL
 from ..core.hosting.tunnel import NameTaken
 from ..core.language import Name, shown
 from ..core.settings import WebsiteSettings
@@ -18,6 +18,7 @@ from ..core.websites.php import errors_file
 from . import names, websitecheck, websitecopies, websiteform
 from .folds import FeatureForm
 from .links import go, show_place
+from .ownserver import OwnServer
 from .programs import ask_install, ask_server
 from .wall import WallLine
 from .widgets import Ask, Group, Line, Option, Switch, button, label, set_role
@@ -32,6 +33,7 @@ WAYS = (
     ("", "None", "Only this computer and this network."),
     (DIRECT, "Your domain", "Your router has to forward the ports 80 and 443."),
     (TUNNEL, "Your domain through Cloudflare", "Nothing to change in your router."),
+    (OWN, "Your own web server", "nginx, Apache, Caddy or IIS on this computer."),
 )
 
 
@@ -74,6 +76,8 @@ class OtherSites(QWidget):
             "Every website needs a name", "Give it one under More, Edit.", button("Get a domain", self._get_name)
         )
         self.pnlShared.add(self.wgtNameLine)
+        self.wgtOwnLine = Line("Settings for your web server", "", button("Show settings", self._show_own))
+        self.pnlShared.add(self.wgtOwnLine)
         self.btnServer = button("Change", self._pick_server)
         self.wgtServerLine = Line("Web server", "", self.btnServer)
         self.pnlShared.add(self.wgtServerLine)
@@ -114,6 +118,7 @@ class OtherSites(QWidget):
         set_role(self.lblDoor, "warn")
         blnNamed = any(objSite.strAddress for objSite in self.objOptions.lstSites)
         self.wgtNameLine.setVisible(bool(self.objOptions.strWay) and not blnNamed)
+        self.wgtOwnLine.setVisible(self.objOptions.strWay == OWN and blnNamed)
         lstHome = [objSite.intPort for objSite in self.objOptions.lstSites if objSite.blnOn and objSite.blnHome]
         if lstHome:
             self.wgtWall.look(lstHome[0])
@@ -304,6 +309,11 @@ class OtherSites(QWidget):
             self._work(lambda objTask, blnReplace: objWork.set_way(strWay, objTask, blnReplace=blnReplace))
         else:
             self.refresh()
+
+    def _show_own(self) -> None:
+        """Shows what belongs into the settings of the user's web server."""
+        dicNames = {objSite.strAddress: objSite.intPort for objSite in self.objOptions.lstSites if objSite.strAddress}
+        OwnServer(self.frmWindow, dicNames).exec()
 
     def _get_name(self) -> None:
         """Shows where names can be had."""

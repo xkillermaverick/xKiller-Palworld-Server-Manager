@@ -261,6 +261,15 @@ def test_an_address_on_the_internet(page, bench: Bench, window, monkeypatch: pyt
     pnlAddress.btnServer.click()
     spin(lambda: len(lstSet) == 5 and pnlAddress._objTask is None)
     assert (lstSet.pop(), lstServers[-1]) == (("direct", "play.example.com", False), ("nginx", "1.30"))
+    # The user's own web server needs no program, and the text for it shows at once.
+    lstShown: list[object] = []
+    monkeypatch.setattr("xkpal.ui.webaddress.OwnServer.exec", lambda frmText: lstShown.append(frmText.dicNames))
+    lstTyped[:] = ["play.example.com"]
+    pnlAddress.dicWays["own"].chkMark.click()
+    spin(lambda: lstShown and pnlAddress._objTask is None)
+    assert (lstSet.pop(), lstServers[-1]) == (("own", "play.example.com", False), ("", None))
+    assert lstShown == [{"play.example.com": page.objOptions.intOwnPort}]
+    assert not pnlAddress.btnOwn.isHidden() and pnlAddress.btnServer.isHidden()
     pnlAddress.dicWays[""].chkMark.click()
     spin(lambda: len(lstSet) == 5 and pnlAddress._objTask is None)
     assert page.objOptions.strDoor == ""

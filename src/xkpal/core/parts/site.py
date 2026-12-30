@@ -11,13 +11,14 @@ from ..engine import Engine
 from ..events import Kind
 from ..features import BaseRuntime
 from ..hosting import front, getting, tunnel
-from ..hosting.door import DIRECT, QUICK, TUNNEL, Door, program_for
+from ..hosting.door import DIRECT, OWN, QUICK, TUNNEL, Door, program_for
 from ..hosting.kit import Kit, KitError
 from ..hosting.makers import DOORS, Program
 from ..layout import LINUX
 from ..site.host import Host
 from ..site.server import Server
 from ..tasks import Task
+from ..websites import ports
 
 logApp = logging.getLogger(__name__)
 
@@ -32,6 +33,7 @@ _DEEP = (
     "lstProxies",
     "strDoor",
     "strDoorName",
+    "intOwnPort",
     "strWebServer",
 )
 _TIDY = 3600.0
@@ -69,7 +71,9 @@ class Site(BaseRuntime):
         objOptions = self.objHost.options
         if objOptions.strDoor and self.objServer.intDoorPort:
             self.objHost.strDoorName = objOptions.strDoorName if objOptions.strDoor != QUICK else ""
-            if not self.objDoor.objKit.version(program_for(objOptions.strDoor, objOptions.strWebServer)):
+            if objOptions.strDoor != OWN and not self.objDoor.objKit.version(
+                program_for(objOptions.strDoor, objOptions.strWebServer)
+            ):
                 self.objEngine.background(self._bring_back, "door-program")
             self.objDoor.start(
                 objOptions.strDoor, objOptions.strDoorName, self.objServer.intDoorPort, objOptions.strWebServer
@@ -104,7 +108,14 @@ class Site(BaseRuntime):
         """
         objOptions, objKit = self.objHost.options, self.objDoor.objKit
         objProgram = program_for(strWay, strServer or objOptions.strWebServer)
-        if strWay and strLine is not None and objKit.version(objProgram) and strLine != objKit.line(objProgram):
+        if strWay == OWN:
+            if objOptions.strDoor != OWN:
+                lstTaken = [
+                    objOptions.intPort,
+                    *(objSite.intPort for objSite in self.objEngine.settings.objWebsites.lstSites),
+                ]
+                objOptions.intOwnPort = ports.next_free(objOptions.intOwnPort, lstTaken)
+        elif strWay and strLine is not None and objKit.version(objProgram) and strLine != objKit.line(objProgram):
             self.update_program(objProgram, objTask, strLine)
         elif strWay and not objKit.version(objProgram):
             self.install_program(objProgram, objTask, strLine)

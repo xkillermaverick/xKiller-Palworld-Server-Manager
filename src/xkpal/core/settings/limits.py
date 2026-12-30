@@ -72,6 +72,7 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (EmailSettings, "intPort"): (1, 65535),
     (RemoteSettings, "intWarnMinutes"): (0, 60),
     (SiteSettings, "intPort"): (1, 65535),
+    (SiteSettings, "intOwnPort"): (1, 65535),
     (SiteSettings, "intStayDays"): (1, 90),
     (SiteSettings, "intIdleHours"): (1, 720),
     (SiteSettings, "intTries"): (3, 50),
@@ -100,10 +101,10 @@ CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
     (BackupSettings, "strKeep"): ("spread", "count"),
     (EmailSettings, "strSecurity"): ("starttls", "tls", "none"),
     (SiteSettings, "strReach"): ("here", "home", "everywhere"),
-    (SiteSettings, "strDoor"): ("", "quick", "tunnel", "direct"),
+    (SiteSettings, "strDoor"): ("", "quick", "tunnel", "direct", "own"),
     (SiteSettings, "strWebServer"): ("caddy", "nginx", "apache"),
     (WebsitesSettings, "strWebServer"): ("caddy", "nginx", "apache"),
-    (WebsitesSettings, "strWay"): ("", "direct", "tunnel"),
+    (WebsitesSettings, "strWay"): ("", "direct", "tunnel", "own"),
     (SiteSettings, "strTwoStep"): ("offered", "needed"),
     **{
         (RuleSettings, strName): ("tell", "warn", "kick", "ban")

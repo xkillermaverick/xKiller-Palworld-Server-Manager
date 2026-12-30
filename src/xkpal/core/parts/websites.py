@@ -16,7 +16,7 @@ from ..events import Kind, Level
 from ..features import BaseRuntime
 from ..files import remove_tree
 from ..hosting import backends, front, getting, tunnel
-from ..hosting.door import DIRECT, TUNNEL, Door, program_for
+from ..hosting.door import DIRECT, OWN, TUNNEL, Door, program_for
 from ..hosting.kit import Kit, KitError
 from ..hosting.makers import Program
 from ..language import current
@@ -212,7 +212,7 @@ class Websites(BaseRuntime):
 
     def address(self, objSite: WebsiteSettings) -> str:
         """Where the website opens: under its name once that works, and else on this computer."""
-        if objSite.strAddress and objSite.strAddress in self.door().setOpen:
+        if objSite.strAddress and (self.options.strWay == OWN or objSite.strAddress in self.door().setOpen):
             return f"https://{objSite.strAddress}"
         return f"http://localhost:{objSite.intPort}"
 
@@ -242,6 +242,7 @@ class Websites(BaseRuntime):
         if objSite.intPort in (
             *(objOther.intPort for objOther in lstOthers),
             objPanel.intPort,
+            objPanel.intOwnPort,
             self.options.intDatabasePort,
         ):
             return f"Port {objSite.intPort} is already used."
@@ -260,8 +261,9 @@ class Websites(BaseRuntime):
 
     def next_port(self) -> int:
         """A port for one more website."""
-        lstTaken = [objSite.intPort for objSite in self.options.lstSites]
-        return ports.next_free(8600, [*lstTaken, self.objEngine.settings.objSite.intPort, self.options.intDatabasePort])
+        objPanel = self.objEngine.settings.objSite
+        lstTaken = [objPanel.intPort, objPanel.intOwnPort, self.options.intDatabasePort]
+        return ports.next_free(8600, [*lstTaken, *(objSite.intPort for objSite in self.options.lstSites)])
 
     def needed(self, objSite: WebsiteSettings) -> list[Program]:
         """The programs that one website needs and that are not here yet."""

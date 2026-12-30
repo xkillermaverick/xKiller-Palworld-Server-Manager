@@ -430,5 +430,7 @@
     "DROP DATABASE IF EXISTS `{name}`; CREATE DATABASE `{name2}` CHARACTER SET utf8mb4",
     "source {as_posix}",
     "define( '{key}', '{token_urlsafe}' );",
-    "SHOW TABLES IN `{database}` LIKE 'wp_users'"
+    "SHOW TABLES IN `{database}` LIKE 'wp_users'",
+    "{name} {\n    reverse_proxy 127.0.0.1:{port}\n}\n",
+    "# Needs once: a2enmod proxy proxy_http headers\n"
 ]

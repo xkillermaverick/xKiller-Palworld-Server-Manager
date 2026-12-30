@@ -43,7 +43,8 @@ class WebsitesSettings:
     """What all of them share, and the list."""
 
     strWebServer: str = "caddy"
-    # How the names get here: not at all, straight ("direct") or through Cloudflare ("tunnel").
+    # How the names get here: not at all, straight ("direct"), through Cloudflare ("tunnel") or a web server
+    # of the user ("own").
     strWay: str = ""
     intDatabasePort: int = 3307
     intDatabaseMb: int = 128

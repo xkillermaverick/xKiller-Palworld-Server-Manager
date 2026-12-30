@@ -18,7 +18,8 @@ from .renewal import Renewal
 logApp = logging.getLogger(__name__)
 
 QUICK, TUNNEL, DIRECT = "quick", "tunnel", "direct"
-WAYS = ("", DIRECT, QUICK, TUNNEL)
+# A web server that the user runs. The app only gives the settings for it.
+OWN = "own"
 # How long to wait before the next try, longer each time. Cloudflare refuses who asks for too many addresses.
 _PAUSES = (5.0, 20.0, 60.0, 300.0)
 _KNOWN = 45.0  # Seconds until a new name has to be found. Some that Cloudflare gives never are.
@@ -79,6 +80,10 @@ class Door:
             self.strWay, self._intPort, self.objProgram = strWay, intPort, program_for(strWay, strServer)
             self._intFailed = self._intOthers = 0
             self.strName = "" if strWay == QUICK else strName
+            if strWay == OWN:
+                # shortcut: it counts as open at once. Only the user's web server knows if it is.
+                self._opened()
+                return
             self.objKit.end_leftovers(self.objProgram)
             self._objRenewal.start()
             self._begin()
@@ -172,7 +177,7 @@ class Door:
     def tick(self) -> None:
         """Starts it again when it ended, and finds out if it works. Called every few seconds."""
         with self._lckWork:
-            if not self.strWay:
+            if self.strWay in ("", OWN):
                 return
             dblNow = time.monotonic()
             if self._dblAgain:

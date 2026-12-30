@@ -79,7 +79,9 @@ def networks(itrTexts: Iterable[str]) -> list[Network]:
 
 
 def plain(strAddress: str) -> Address | None:
-    """An address in its simplest form. An IPv4 address inside IPv6 comes out as itself."""
+    """An address in its simplest form. An IPv4 address inside IPv6 comes out as itself, and a port behind it goes."""
+    if strAddress.count(":") == 1 or "]:" in strAddress:
+        strAddress = strAddress.rpartition(":")[0]
     try:
         objAddress = ipaddress.ip_address(strAddress.split("%")[0].strip("[]"))
     except ValueError:

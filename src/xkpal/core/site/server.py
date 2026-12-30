@@ -25,6 +25,7 @@ from aiohttp import web
 from .. import account, free
 from ..access import NotAllowed
 from ..actions import TROUBLE
+from ..hosting.door import OWN
 from ..linked.code import read_key_line
 from . import acting, certificate, people
 from .answering import ADDRESS, answered, said
@@ -74,6 +75,8 @@ class Server:
         # A second way in, only for the program behind the address on the internet. Visitors who come here are told apart
         # from everybody else for certain, and no other setting is needed for it.
         self.intDoorPort = 0
+        # The port that is being opened besides the main one, so that the words about a problem name the right one.
+        self._intTrying = 0
         self._lstProxies = networks(objHost.options.lstProxies)
         self._objLoop: asyncio.AbstractEventLoop | None = None
         self._objEnd: asyncio.Event | None = None
@@ -122,7 +125,7 @@ class Server:
         """Says what is wrong in a way that helps."""
         if isinstance(excError, certificate.CertificateError):
             return str(excError)
-        intPort = self.objHost.options.intPort
+        intPort = self._intTrying or self.objHost.options.intPort
         if isinstance(excError, PermissionError):
             return f"This system does not let programs use port {intPort}. Choose one above 1024."
         return f"Port {intPort} is used by another program. Choose another one."
@@ -159,7 +162,11 @@ class Server:
         if self.objHost.options.strDoor:
             fncTalk = objRunner.server
             assert fncTalk is not None
-            objSide = await self._objLoop.create_server(lambda: Connection(self, fncTalk()), host="127.0.0.1", port=0)
+            # A web server of the user has the port in its settings, so that one stays the same.
+            self._intTrying = self.objHost.options.intOwnPort if self.objHost.options.strDoor == OWN else 0
+            objSide = await self._objLoop.create_server(
+                lambda: Connection(self, fncTalk()), host="127.0.0.1", port=self._intTrying
+            )
             self.intDoorPort = objSide.sockets[0].getsockname()[1]
         self.objLive.begin()
         self._objReady.set()
