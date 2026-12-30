@@ -1,0 +1,9 @@
+# Only the program goes into the image: packaging/container/Dockerfile
+*
+!src
+!pyproject.toml
+!README.md
+!LICENSE
+!THIRD-PARTY.md
+!COMMERCIAL-USE.md
+**/__pycache__

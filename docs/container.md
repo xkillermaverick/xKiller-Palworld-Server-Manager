@@ -1,0 +1,39 @@
+# Without a screen
+
+For a rented server, a small computer in a cupboard, or a container. The control panel in your browser is the screen.
+
+## On a rented computer
+
+```
+python3 -m pip install git+https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager
+XKPAL_SERVER_FOLDER=~/palworld python3 -m xkpal --no-window --control-panel
+```
+
+It asks for your agreement, and then shows a link. Open it and choose a password: that is the first account. After that, press **Install a new server** on the overview.
+
+The browser warns once, because the certificate is the app's own. To start it with the computer, use `--at-boot on`.
+
+## In Docker or Podman
+
+```
+docker compose -f packaging/container/compose.yaml up -d
+docker compose -f packaging/container/compose.yaml logs
+```
+
+The link for the first account is in the log. Everything is kept in the volume `palworld`: the app, the server and the world. Stopping the container saves the world first, so give it two minutes: `docker stop -t 120`.
+
+The image is for processors from Intel and AMD, because Palworld has no server for ARM.
+
+## Choices
+
+Words in the environment count at every start. Everything else is changed in the control panel.
+
+| Name | What it does |
+| --- | --- |
+| `XKPAL_ACCEPT_AGREEMENT` | `yes` accepts the [agreement](../src/xkpal/assets/agreement.md) |
+| `XKPAL_PANEL` | `on` opens the control panel |
+| `XKPAL_PANEL_PORT` | its port, 8480 without a choice |
+| `XKPAL_PANEL_NAME` | the name or the address you type to get there |
+| `XKPAL_SERVER_FOLDER` | where the server is, or where it will be |
+| `XKPAL_SERVER_PORT` | the port of the game, 8211 without a choice |
+| `XKPAL_DATA` | where the app keeps its own files |

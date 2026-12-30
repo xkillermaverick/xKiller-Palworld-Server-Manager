@@ -16,6 +16,9 @@ def _options(lstArguments: list[str]) -> argparse.Namespace:
         *("--no-window", "--headless"), action="store_true", help="look after the server without a window, until Ctrl+C"
     )
     objParser.add_argument(
+        "--control-panel", action="store_true", help="with --no-window: open the control panel and show how to sign in"
+    )
+    objParser.add_argument(
         "--at-boot",
         choices=("on", "off", "show", "forget"),
         metavar="{on,off,show}",
@@ -60,10 +63,17 @@ def main() -> int:
 
 def _without_window(objOptions: argparse.Namespace) -> int:
     """Everything that works in a terminal, on a computer without a screen too."""
+    import os
+
     from .core import agreement
     from .core.paths import AppPaths, clean_profile
+    from .core.service import firststart
 
     strProfile = clean_profile(objOptions.profile)
+    if objOptions.no_window:
+        dicWords = {**os.environ, **({"XKPAL_PANEL": "on"} if objOptions.control_panel else {})}
+        for strWrong in firststart.take(AppPaths.default(strProfile).ensure(), dicWords):
+            print(strWrong)
     blnAsk = not objOptions.service and objOptions.at_boot != "forget"
     if blnAsk and not agreement.ask_in_terminal(AppPaths.default(strProfile)):
         print("Nothing was started.")

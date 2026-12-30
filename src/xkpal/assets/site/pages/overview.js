@@ -76,14 +76,15 @@ export async function show(elmPage, objSite) {
     const blnUp = dicNow.state === "running";
     const strMood = mood(dicNow);
     const intPlayers = dicNow.players;
-    const strLook = [strMood, intPlayers, dicNow.words, dicNow.paused, dicNow.name, dicNow.day, dicNow.link, dicNow.restart, Boolean(dicNow.job), stuck(), Math.floor(Date.now() / 60000)].join();
+    const strLook = [strMood, intPlayers, dicNow.words, dicNow.paused, dicNow.name, dicNow.day, dicNow.link, dicNow.ready, dicNow.restart, Boolean(dicNow.job), stuck(), Math.floor(Date.now() / 60000)].join();
     if (strLook === strDrawn) return; // Otherwise a button would be replaced while somebody presses it.
     strDrawn = strLook;
     const blnStuck = stuck();
     const strUp = blnStuck ? "The server does not answer" : blnUp && dicNow.since ? `Running for ${lasting(Date.now() / 1000 - dicNow.since)}` : dicNow.paused && !blnUp ? "Paused" : dicNow.words;
     const strGood = blnUp && dicNow.link === "ready" ? "good" : blnUp || dicNow.job ? "warning" : "";
-    const lstAbout = blnUp ? [`${intPlayers} of ${dicNow.most || "?"} players`, dicNow.day ? `day ${dicNow.day}` : "", dicNow.version ? `Palworld ${dicNow.version.replace(/^v/, "")}` : ""] : [dicNow.asleep ? "Starts when someone joins" : dicNow.state === "no_server" ? "Set up the server in the app first" : ""];
+    const lstAbout = blnUp ? [`${intPlayers} of ${dicNow.most || "?"} players`, dicNow.day ? `day ${dicNow.day}` : "", dicNow.version ? `Palworld ${dicNow.version.replace(/^v/, "")}` : ""] : [dicNow.asleep ? "Starts when someone joins" : dicNow.state === "no_server" && !dicNow.ready ? "Set up the server in the app first" : ""];
     const lstButtons = [];
+    if (dicNow.state === "no_server" && dicNow.ready && objSite.may("update")) lstButtons.push(button("Install a new server", () => act("update"), "primary", "download"));
     if (objSite.may("power")) {
       if (dicNow.state === "stopped" || dicNow.asleep) lstButtons.push(button("Start", start, "", "play"));
       if (blnUp) lstButtons.push(button("Restart", () => warned(intPlayers, "restart", "Restart the server?", "Restart")), button("Stop", () => warned(intPlayers, "stop", "Stop the server?", "Stop", true)));

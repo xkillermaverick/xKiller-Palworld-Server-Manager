@@ -1,0 +1,24 @@
+# The app and a Palworld server in one container. Start it with: docker compose up -d
+# The link for the first account is in: docker compose logs
+services:
+  palworld:
+    image: xkiller-palworld
+    build:
+      context: ../..
+      dockerfile: packaging/container/Dockerfile
+    restart: unless-stopped
+    # Time to save the world.
+    stop_grace_period: 2m
+    ports:
+      - "8211:8211/udp"
+      - "8480:8480"
+    volumes:
+      - palworld:/data
+    environment:
+      # Write "yes" when you accept the agreement: src/xkpal/assets/agreement.md
+      XKPAL_ACCEPT_AGREEMENT: ""
+      # The name or the address you type to open the control panel.
+      XKPAL_PANEL_NAME: ""
+
+volumes:
+  palworld:

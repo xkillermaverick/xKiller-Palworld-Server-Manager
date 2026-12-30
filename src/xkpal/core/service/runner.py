@@ -19,11 +19,13 @@ from .. import pieces, power, unpack, ways
 from ..engine import Engine, State
 from ..events import Event
 from ..files import read_json
+from ..identity import in_container
 from ..layout import LINUX
 from ..logs import set_up_logging
 from ..paths import AppPaths
 from ..process import ServerProcess
 from ..settings import AppSettings, LaunchSettings, from_dict
+from . import firststart
 from .deputy import CLOSE, END, FOLDER, LIMIT, RESTING, START, WORKING, Order, Post
 from .turn import Turn
 
@@ -153,6 +155,8 @@ class Runner:
         fncLeave = objEngine.objBus.subscribe(_print_event) if self._blnShow else lambda: None
         blnBack = self._blnFirst and self._came_back()
         objEngine.start(blnFirst=self._blnFirst, blnBack=blnBack)
+        if self._blnShow and self._blnFirst:
+            objEngine.background(lambda: firststart.tell(objEngine, self._evtEnd.is_set), "first-start")
         self._blnFirst = False
         power.full_speed()
         dblBegan, blnProven = time.monotonic(), False
@@ -210,6 +214,8 @@ class Runner:
 
     def _came_back(self) -> bool:
         """Says if the server ran when the computer was turned off or lost its power."""
+        if in_container():
+            return self._pthRan.is_file()
         try:
             return self._pthRan.stat().st_mtime < psutil.boot_time()
         except OSError:
@@ -265,6 +271,9 @@ def run(strProfile: str = "", *, blnService: bool = False) -> int:
 
     for intSignal in {signal.SIGINT, signal.SIGTERM, getattr(signal, "SIGBREAK", signal.SIGTERM)}:
         signal.signal(intSignal, asked)
-    if blnService:
+    if in_container():
+        # The game ends with the container, so ending this program is the same as turning a computer off.
+        objRunner.fncShutsDown = lambda: True
+    elif blnService:
         objRunner.fncShutsDown = _shuts_down
     return objRunner.run()

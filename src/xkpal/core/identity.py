@@ -75,9 +75,14 @@ def computer() -> str:
     return hmac.new(_APP, bytOwn, hashlib.sha256).hexdigest()[:32] if bytOwn else ""
 
 
+def in_container() -> bool:
+    """Says if this is a container, which has no computer of its own and ends together with its first program."""
+    return any(os.path.exists(strMark) for strMark in ("/.dockerenv", "/run/.containerenv"))  # noqa: PTH110
+
+
 def _linux() -> bytes:
     """What the system wrote down when it was installed. In a container it comes from an image that many people share."""
-    if any(os.path.exists(strMark) for strMark in ("/.dockerenv", "/run/.containerenv")):  # noqa: PTH110
+    if in_container():
         return b""
     strSaid = Path("/etc/machine-id").read_text(encoding="ascii", errors="replace").strip().lower()
     return strSaid.encode() if re.fullmatch(r"[0-9a-f]{32}", strSaid) and strSaid.strip("0") else b""

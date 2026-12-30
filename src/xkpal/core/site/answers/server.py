@@ -27,6 +27,8 @@ def state_row(objEngine: Engine, objNow: Snapshot) -> dict[str, Any]:
     objVerdict = objEngine.verdict_on(strNewer) if strNewer else None
     return {
         "state": str(objNow.enmState),
+        # A folder is chosen, so a server can be installed there with one press.
+        "ready": objEngine.objLayout is not None,
         "words": actions.LABELS.get(objNow.enmState, "Away"),
         "asleep": objNow.blnAsleep,
         "running": objNow.running,

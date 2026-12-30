@@ -263,10 +263,10 @@ Asked for on December 27, 2026. No half measures.
 
 Everywhere, for 3.3.0. Asked for on December 28, 2026.
 
-- [ ] A rented server without a screen: one line sets everything up, and the first account is made in the terminal or with a code in the browser.
+- [x] A rented server without a screen: one line sets everything up, and the first account is made in the terminal or with a code in the browser.
 - [ ] An image of this app for Docker and Podman, for processors from Intel, AMD and ARM, with a ready Compose file.
 - [ ] An egg for Pelican and Pterodactyl and a template for AMP, so that a hosting company can offer this app beside the server.
-- [ ] Settings from the environment (address, port, folder, database), which is how hosting companies set things.
+- [x] Settings from the environment (address, port, folder), which is how hosting companies set things.
 - [ ] Behind another web server: a path of its own such as /palworld, and the right address of each visitor.
 - [ ] Hosts where nothing may be installed and only one folder is writable. What is not possible there is hidden, with the reason.
 

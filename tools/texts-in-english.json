@@ -441,5 +441,9 @@
     "SELECT VERSION(), @@socket, USER()",
     "SHOW GRANTS",
     "WITH GRANT OPTION",
-    " ON *.* "
+    " ON *.* ",
+    "{name} is not known.",
+    "{name} cannot be {word}.",
+    "Control panel: {address}",
+    "Open this link and choose a password. It works once."
 ]
