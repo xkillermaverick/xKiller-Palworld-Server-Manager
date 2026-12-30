@@ -75,6 +75,15 @@ GROUPS: tuple[tuple[str, tuple[Job, ...]], ...] = (
                 "SaveEditor",
             ),
             Job(
+                "breed",
+                "egg",
+                "yellow",
+                "Breeding",
+                "Which parents a Pal needs.",
+                "breeding",
+                "Breeding",
+            ),
+            Job(
                 "repair",
                 "hammer",
                 "orange",

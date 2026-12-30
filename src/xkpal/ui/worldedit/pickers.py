@@ -49,8 +49,12 @@ class _Offers(QAbstractListModel):
     def __init__(self, wgtParent: QWidget, lstAll: Sequence[Offer]) -> None:
         """Starts with all of them."""
         super().__init__(wgtParent)
+        self.fill(lstAll)
+
+    def fill(self, lstAll: Sequence[Offer]) -> None:
+        """Shows other lines."""
         self._lstAll = [(f"{objOne.strName} {objOne.strText} {objOne.strSide}".casefold(), objOne) for objOne in lstAll]
-        self.lstShown = list(lstAll)
+        self.find("")
 
     def find(self, strTyped: str) -> None:
         """Shows only what has every word that was typed. A name that begins with it comes first."""
@@ -121,8 +125,22 @@ class _Line(QStyledItemDelegate):
         pntCanvas.restore()
 
 
-class _List(QListView):
+class OfferList(QListView):
     """The list itself. It shows where the keyboard is only to people who use it."""
+
+    def __init__(self, strName: str, lstOffers: Sequence[Offer] = ()) -> None:
+        """Shows everything. ``strName`` is what a screen reader calls it."""
+        super().__init__()
+        self.objModel = _Offers(self, lstOffers)
+        self.setModel(self.objModel)
+        self.setItemDelegate(_Line(self))
+        self.setAccessibleName(shown(strName))
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setMouseTracking(True)
+        self.setUniformItemSizes(True)
+        self.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setStyleSheet("QListView { background: transparent; border: none; }")
 
     def paintEvent(self, evtQt: Any) -> None:
         """Paints the lines, and a frame around them for the keyboard."""
@@ -141,17 +159,8 @@ class Pick(Ask):
         super().__init__(wgtParent, strTitle, "", strAction)
         self.setMinimumWidth(540)
         self.txtFind = Search(strHint)
-        self.objModel = _Offers(self, lstOffers)
-        self.lstView = _List()
-        self.lstView.setModel(self.objModel)
-        self.lstView.setItemDelegate(_Line(self.lstView))
-        self.lstView.setAccessibleName(shown(strTitle))
-        self.lstView.setFrameShape(QFrame.Shape.NoFrame)
-        self.lstView.setMouseTracking(True)
-        self.lstView.setUniformItemSizes(True)
-        self.lstView.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
-        self.lstView.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.lstView.setStyleSheet("QListView { background: transparent; border: none; }")
+        self.lstView = OfferList(strTitle, lstOffers)
+        self.objModel = self.lstView.objModel
         QScroller.grabGesture(self.lstView.viewport(), QScroller.ScrollerGestureType.TouchGesture)
         self.lstView.setFixedHeight(min(380, max(120, 46 * len(lstOffers) + 6)))
         if len(lstOffers) > 6:

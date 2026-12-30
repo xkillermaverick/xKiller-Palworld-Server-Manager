@@ -25,6 +25,7 @@ Is your work here and something is wrong or missing? [Write to us](https://githu
 | [Inter](https://github.com/rsms/inter) typeface | [OFL-1.1](src/xkpal/assets/fonts/OFL.txt) | Yes |
 | [Lucide](https://github.com/lucide-icons/lucide) icons, some of them from Feather | [ISC and MIT](src/xkpal/assets/icons/LICENSE) | Yes |
 | The save editor's list of Pals, skills and items, from [PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools) by Pylar | [MIT](src/xkpal/assets/game-license.txt) | Yes |
+| The numbers for breeding, made from [PalCalc](https://github.com/tylercamp/palcalc) by Tyler Camp | MIT, in [the file itself](src/xkpal/assets/breeding.json) | Yes |
 
 These bring smaller packages along, all under MIT, BSD, Apache-2.0 or PSF licenses. The license of each one is in its own folder next to it. The downloads that need no Python of your own have all of them together, in the folder `licenses`.
 
@@ -105,7 +106,6 @@ These projects showed what server owners need. Their ideas helped, and none of t
 - [PalworldSaveEditor](https://github.com/iebb/PalworldSaveEditor) by iebb, MIT
 - [Palworld Pal Editor](https://github.com/KrisCris/Palworld-Pal-Editor) by KrisCris, GPL-3.0
 - [Palworld Save Studio](https://github.com/RayChen200318/palworld-save-studio) by RayChen200318, GPL-3.0
-- [PalCalc](https://github.com/tylercamp/palcalc) by Tyler Camp, MIT
 - [palworld-server-toolkit](https://github.com/magicbear/palworld-server-toolkit) by magicbear, MIT
 - [palworld-save-converter](https://github.com/dedimoa-dev/palworld-save-converter) by dedimoa-dev, GPL-3.0
 - [palworld-uid-swap](https://github.com/dowoge/palworld-uid-swap) by dowoge, GPL-3.0

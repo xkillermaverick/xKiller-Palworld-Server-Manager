@@ -17,7 +17,7 @@ Another bot goes on from here. [AGENTS.md](../AGENTS.md) says how to work on thi
 Next, in this order:
 
 1. **Parts on demand.** The installer leaves out what nobody uses and fetches it later from GitHub, has an offline mode, and takes a product key. A signed list of the parts (`core/packs.py`, not there yet). The commercial code comes only after a valid key. The window always shows everything.
-2. **Save editor:** guilds, chests of a base, taking a Pal out as a file and bringing one in, missions, a breeding calculator, and the raw data for people who know what they do.
+2. **Save editor:** guilds, chests of a base, taking a Pal out as a file and bringing one in, missions, and the raw data for people who know what they do.
 3. **Websites:** in the control panel too, texts for an own nginx, Apache, IIS or Caddy in front, favicon, manifest, humans.txt and ads.txt, and a database that already runs on the computer (MySQL on Linux cannot be beside MariaDB, so the app leaves it alone).
 4. **The look:** more landscapes and a storm, and the control panel, the website and the page maker with the same care as the window: a grid of 4 pixels, equal rows, one accent, one bright thing on each screen, contrast of at least 4.5 to 1. The timetable and the save editor in German and Japanese.
 5. The small ideas under "Ideas from other tools" that need no account and no other program.
@@ -145,7 +145,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 **World tools**
 
 - [ ] The active world is chosen from a list, one player's save is deleted, and a co-op host character is noticed and offered the repair ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
-- [ ] Breeding: every pair for a Pal, and the shortest way there ([Palworld Panel](https://github.com/uitok/palworld-panel), [PalCalc](https://github.com/tylercamp/palcalc)).
+- [x] Breeding: every pair for a Pal, and the shortest way there, in the window under World tools (`core/worlds/breeding.py`, `ui/breeding.py`). Not in the control panel yet ([Palworld Panel](https://github.com/uitok/palworld-panel), [PalCalc](https://github.com/tylercamp/palcalc)).
 - [ ] How far the levels of the players are apart ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
 
 ## For the website

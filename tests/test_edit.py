@@ -369,3 +369,43 @@ def test_every_part_of_the_editor_is_painted(filled: Bench, window, monkeypatch:
     Pick(objEditor, "Attacks", "Add", pickers.moves(set()), "Search").ask()
     PickItem(objEditor).ask_item()
     assert lstSeen == ["PalSheet"] * 3 + ["Pick"] * 4 + ["PickItem"]
+
+
+def test_the_breeding_page(filled: Bench, window, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without a chosen Pal nothing is claimed. Then the way starts at the Pals of this world, and two parents have a child."""
+    window.open("worldtools:breed")
+    wgtTool = window.page.wgtTool
+    assert wgtTool.wgtParents.isHidden()
+    spin(lambda: wgtTool.cboWhose.count() == 2)
+    assert wgtTool.owned
+    monkeypatch.setattr(Pick, "ask", lambda _wgtSelf: "Anubis")
+    wgtTool.btnWanted.click()
+    assert wgtTool.btnWanted.text() == "Anubis"
+    # This world has a Lamball and a Chikipi, which are not enough for an Anubis.
+    assert wgtTool.lblWay.text() == "These Pals do not lead there."
+    lstParents = wgtTool.lstParents.objModel.lstShown
+    wgtTool.txtFind.setText("paladius")
+    assert 0 < len(wgtTool.lstParents.objModel.lstShown) < len(lstParents)
+    assert not window.grab().isNull()
+    # Those two have a child, and with it a second one.
+    wgtTool.show_pal("CuteFox")
+    assert wgtTool.txtFind.text() == ""
+    assert [objOffer.strName for objOffer in wgtTool.lstWay.objModel.lstShown] == [
+        objGame.kind(strKind).strName for strKind in ("Ganesha", "CuteFox")
+    ]
+    assert wgtTool.lblWay.text() == "2 eggs"
+    wgtTool.show_pal("Ganesha")
+    assert wgtTool.lstParents.objModel.lstShown[0].strSide == "Both there"
+    wgtTool.show_pal(objGame.kind(next(iter(wgtTool.owned))).strId)
+    assert wgtTool.lblWay.text() == "That Pal is already there."
+    assert wgtTool.lstWay.isHidden()
+    wgtTool.wgtParts.pick(1)
+    assert wgtTool.wgtTo.isHidden()
+    monkeypatch.setattr(Pick, "ask", lambda _wgtSelf: "CatMage")
+    wgtTool.btnOne.click()
+    monkeypatch.setattr(Pick, "ask", lambda _wgtSelf: "FoxMage")
+    wgtTool.btnOther.click()
+    lstChildren = wgtTool.lstChild.objModel.lstShown
+    assert len(lstChildren) == 2
+    assert all(objOffer.strText.startswith("Female: ") for objOffer in lstChildren)
+    assert not window.grab().isNull()

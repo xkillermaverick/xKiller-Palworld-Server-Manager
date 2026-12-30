@@ -71,6 +71,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Without a window:** a service that starts with the computer and does everything the app does, also when nobody is signed in. Opening the app takes over, closing it hands the work back. In a terminal, use `--no-window`, or `--at-boot on`.
 - **World tools:** bring a co-op world to the server, take the server's world into a co-op game, move worlds between Steam and the Xbox app, and give a character to another account. Repair a damaged world, clean out what does not belong in a save, or go back to an older copy. A check at every start is there too, if you turn it on. Every job works on a copy.
 - **Save editor:** change Pals, bags and characters in the world of your server, or in any other world. Levels, talents, skills, work, items and more, for one Pal or a hundred at once. It allows what the game allows, points out what cannot be in an ordinary game, and makes a backup first. The server is only off for the short restart.
+- **Breeding:** which parents a Pal needs, what two Pals can have, and the shortest way to a Pal from the ones you or your friends have.
 - **World settings:** all 123 settings of Palworld 1.1 with search, plain names and presets.
 - **Players:** kick, ban, bans that end by themselves, an invited players list, history and a live map.
 - **Backups:** on a timer and before restarts, beside the ones Palworld makes itself or instead of them. Each one is checked, and can go to a second disk.
