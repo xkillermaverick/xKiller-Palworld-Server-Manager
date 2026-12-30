@@ -228,8 +228,7 @@ def test_visitors_through_the_address(shop, bench: Bench, tmp_path: Path) -> Non
     Kit(bench.objEngine.objPaths.programs).install(CLOUDFLARED, task())
     bench.objEngine.settings.objSite.strDoor = QUICK
     bench.objEngine.objFeatures.sync()
-    until(lambda: objOpened.part.objDoor.address and objOpened.server.intDoorPort)
-    assert "Your website has a new address" in bench.titles()
+    until(lambda: objOpened.server.intDoorPort and "Your website has a new address" in bench.titles())
     strName = objOpened.part.objDoor.strName
 
     def ask(strPath: str, **dicMore: str) -> tuple[int, bytes]:

@@ -21,6 +21,7 @@ from xkpal.core.settings import WebsiteSettings, WebsitesSettings
 from xkpal.core.tasks import Task
 from xkpal.core.websites import copies, wordpress
 from xkpal.core.websites.house import House
+from xkpal.core.websites.php import errors_file
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("GITHUB_ACTIONS") and not os.environ.get("WEB_PROGRAMS"), reason="needs the real programs"
@@ -69,6 +70,13 @@ def ask(intPort: int, strPath: str, *, strMethod: str = "GET", bytBody: bytes | 
         return excError.code, excError.read().decode("utf-8", "replace"), excError.headers
 
 
+def heard(house: House) -> list[str]:
+    """What the web server and each PHP said last, for a test that fails."""
+    lstFiles = [errors_file(house.own(strId)) for strId in house.dicStates]
+    lstPhps = [pthOne.read_text("utf-8", "replace")[-1500:] for pthOne in lstFiles if pthOne.is_file()]
+    return [house.strProblem, house._last_words(), *lstPhps]
+
+
 def website(pthFolder: Path, strId: str, **dicMore: object) -> WebsiteSettings:
     """A website with a few files in it, good and bad ones."""
     for strFile, strText in {
@@ -107,7 +115,7 @@ def test_files(objServer: Program, programs: Kit, house: House, tmp_path: Path) 
     (tmp_path / "my site" / "code.php").write_text("<?php $strPassword = 1;")
     objApp = website(tmp_path / "app", "app", blnFirstPage=True)
     house.bring(WebsitesSettings(strWebServer=objServer.strId, lstSites=[objSite, objApp]))
-    assert house.dicStates == {"plain": "", "app": ""}, (house.strProblem, house._last_words())
+    assert house.dicStates == {"plain": "", "app": ""}, heard(house)
     intPort = objSite.intPort
     intCode, strText, dicHeaders = ask(intPort, "/")
     assert (intCode, strText) == (200, "<h1>start</h1>")
@@ -152,7 +160,7 @@ def test_php(objServer: Program, programs: Kit, house: House, tmp_path: Path, mo
         (pthFolder / "broken.php").write_text("<?php throw new Exception('strange thing');")
         (pthFolder / "phpinfo.phtml").write_text(strShows)
     house.bring(WebsitesSettings(strWebServer=objServer.strId, lstSites=[objSite, objPress]))
-    assert house.dicStates == {"shop": "", "press": ""}, (house.strProblem, house._last_words())
+    assert house.dicStates == {"shop": "", "press": ""}, heard(house)
     intPort = objSite.intPort
     dicSaid = json.loads(ask(intPort, "/")[1])
     assert dicSaid["script"] == "/index.php"
@@ -210,7 +218,7 @@ def test_htaccess(programs: Kit, house: House, tmp_path: Path) -> None:
     )
     (tmp_path / "rules" / "closed.txt").write_text("closed")
     house.bring(WebsitesSettings(strWebServer="apache", lstSites=[objSite]))
-    assert house.dicStates == {"rules": ""}, (house.strProblem, house._last_words())
+    assert house.dicStates == {"rules": ""}, heard(house)
     assert ask(objSite.intPort, "/old")[1] == "a{}"
     assert ask(objSite.intPort, "/closed.txt")[0] == 403
 
@@ -286,7 +294,7 @@ def test_wordpress(programs: Kit, house: House, tmp_path: Path) -> None:
         wordpress.set_up(objSite, "aPasswordForTests123", "de", Task("Setting up"))
     objAll = WebsitesSettings(intDatabasePort=free_port(), lstSites=[objSite])
     house.bring(objAll)
-    assert house.dicStates == {"press": ""}, house._last_words()
+    assert house.dicStates == {"press": ""}, (heard(house), ask(objSite.intPort, "/")[:2])
     intPort = objSite.intPort
     assert not wordpress.has_owner(house.objDatabase, objSite)
     assert 'name="admin_password"' in ask(intPort, "/")[1]
