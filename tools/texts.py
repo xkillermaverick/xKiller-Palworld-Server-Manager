@@ -414,10 +414,10 @@ def main() -> int:
             if strText in setMissing:
                 print(intNumber, strText.replace("\n", "\\n"))
         return 0
-    blnFine = True
+    blnFine, setOrder = True, set(lstOrder)
     for pthFile in sorted(FOLDER.glob("*.json")):
         strCode, dicTexts = pthFile.stem, read(pthFile.stem)
-        lstOld = [strKey for strKey in dicTexts if strKey not in set(lstOrder) and not strKey.startswith("@")]
+        lstOld = [strKey for strKey in dicTexts if strKey not in setOrder and not strKey.startswith("@")]
         if objChosen.tidy:
             write(strCode, {strKey: strShown for strKey, strShown in dicTexts.items() if strKey not in lstOld})
         intMissing, lstWrong = len(missing(strCode, lstOrder)), wrong(dicTexts)

@@ -76,7 +76,7 @@ Set-Content -Path "$strFolder\\web.config" -Encoding UTF8 -Value @'
 <configuration>
   <system.webServer>
     <security><requestFiltering allowDoubleEscaping="true"><requestLimits maxAllowedContentLength="4294967295" /></requestFiltering></security>
-    <rewrite><rules>
+    <rewrite><rules useOriginalURLEncoding="false">
       <rule name="App" stopProcessing="true">
         <match url=".*" />
         <conditions><add input="{{CACHE_URL}}" pattern="^(https?)://" /></conditions>

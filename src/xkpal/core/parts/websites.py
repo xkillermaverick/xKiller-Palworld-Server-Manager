@@ -25,10 +25,12 @@ from ..settings import WebsiteSettings, WebsitesSettings
 from ..tasks import Task
 from ..text import when
 from ..websites import copies, database, house, kinds, ports, wordpress
+from ..websites.theirs import TheirDatabase
 
 logApp = logging.getLogger(__name__)
 
 _WAYS = (DIRECT, TUNNEL)
+_THEIRS = "website_database_theirs"  # The password of the account in a database that was here before.
 # Seconds before the first look for due backups, and between two of them.
 _FIRST_LOOK, _NEXT_LOOK = 300, 600
 _DAY = 86400
@@ -49,6 +51,7 @@ class Websites(BaseRuntime):
         super().__init__(objEngine)
         self.objKit = Kit(objEngine.objPaths.programs)
         self.objHouse = house.House(self.objKit, objEngine.objPaths.pthRoot / "websites", self._changed, self.password)
+        self._choose_database()
         # Only open when the control panel has no way of the same kind that the names could use too.
         self.objDoor = Door(self.objKit, self._changed)
         self._lckWork = threading.Lock()
@@ -232,10 +235,9 @@ class Websites(BaseRuntime):
             return "WordPress needs PHP and a database."
         if objSite.blnSetup and backends.SYSTEM_PHP in backends.ALL_PHPS and objSite.strPhp != backends.SYSTEM_PHP.strId:
             return "WordPress needs the PHP of your system."
-        if objSite.strDatabase and (strRival := backends.MARIADB.rival()):
+        if objSite.strDatabase and not self.options.blnTheirs and (strRival := backends.MARIADB.rival()):
             return (
-                f"{strRival} is on this computer, and {backends.MARIADB.strName} would replace it. "
-                "Turn the database off here, and use yours in the website itself."
+                f"{strRival} is on this computer, and {backends.MARIADB.strName} would replace it. Choose it under Database."
             )
         if self._holds_the_app(Path(objSite.strFolder)):
             return "The app keeps its own files in this folder. Choose another one."
@@ -267,7 +269,9 @@ class Websites(BaseRuntime):
 
     def needed(self, objSite: WebsiteSettings) -> list[Program]:
         """The programs that one website needs and that are not here yet."""
-        objAlone = WebsitesSettings(self.options.strWebServer, self.options.strWay, lstSites=[objSite])
+        objAlone = WebsitesSettings(
+            self.options.strWebServer, self.options.strWay, blnTheirs=self.options.blnTheirs, lstSites=[objSite]
+        )
         lstAll = house.needed(objAlone)
         if objSite.strAddress and self.options.strWay in _WAYS:
             lstAll.append(program_for(self.options.strWay, self.options.strWebServer))
@@ -331,6 +335,46 @@ class Websites(BaseRuntime):
             self._let_in(strWay, lstNames, objTask, blnReplace=blnReplace)
         objTask.check()
         self.options.strWay = strWay
+        self.objEngine.save_settings()
+
+    def _choose_database(self) -> None:
+        """Lets the websites use the app's own database, or the one that was here before."""
+        pthOwn, objOptions = self.objHouse.pthData / "database", self.options
+        self.objHouse.objDatabase = (
+            TheirDatabase(
+                pthOwn, objOptions.intTheirPort, objOptions.strTheirUser, lambda: self.objEngine.objSecrets.get(_THEIRS)
+            )
+            if objOptions.blnTheirs
+            else database.Database(self.objKit, pthOwn)
+        )
+
+    def _no_data_left(self) -> None:
+        """What is in one database does not move to the other one, so no website may still have one."""
+        # shortcut: moving the data is left out, because MySQL and MariaDB do not understand each other's files in full.
+        if lstNames := [objSite.strName for objSite in self.options.lstSites if objSite.strDatabase]:
+            raise KitError(f"First turn the database off here: {', '.join(lstNames)}.")
+
+    def use_theirs(self, intPort: int, strUser: str, strPassword: str, objTask: Task) -> None:
+        """Uses a database server that was here before, once the account works. Its password goes to the other secrets."""
+        self._no_data_left()
+        objTask.update("Trying the account")
+        TheirDatabase(self.objHouse.pthData / "database", intPort, strUser, lambda: strPassword).look()
+        self.objEngine.objSecrets.set(_THEIRS, strPassword)
+        self.options.blnTheirs, self.options.intTheirPort, self.options.strTheirUser = True, intPort, strUser
+        self._swap_database()
+
+    def use_ours(self) -> None:
+        """Goes back to the app's own database, and forgets the account."""
+        self._no_data_left()
+        self.objEngine.objSecrets.set(_THEIRS, "")
+        self.options.blnTheirs = False
+        self._swap_database()
+
+    def _swap_database(self) -> None:
+        """Ends what was used before, and takes the other one."""
+        with self._lckWork, self._lckCopies:
+            self.objHouse.objDatabase.stop()
+            self._choose_database()
         self.objEngine.save_settings()
 
     def set_server(self, strServer: str, strLine: str, objTask: Task) -> None:

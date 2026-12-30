@@ -48,4 +48,8 @@ class WebsitesSettings:
     strWay: str = ""
     intDatabasePort: int = 3307
     intDatabaseMb: int = 128
+    # A MySQL or MariaDB that was here before, and the account the app uses there. Its password is with the secrets.
+    blnTheirs: bool = False
+    intTheirPort: int = 3306
+    strTheirUser: str = ""
     lstSites: list[WebsiteSettings] = field(default_factory=list)

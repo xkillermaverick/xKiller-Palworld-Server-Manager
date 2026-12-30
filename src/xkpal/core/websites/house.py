@@ -53,7 +53,8 @@ def needed(objSettings: WebsitesSettings) -> list[Program]:
     lstOn = [objSite for objSite in objSettings.lstSites if objSite.blnOn]
     lstAll = [server_for(objSettings.strWebServer)] if lstOn else []
     lstAll += [objOne for objOne in backends.ALL_PHPS if any(objSite.strPhp == objOne.strId for objSite in lstOn)]
-    return [*lstAll, backends.MARIADB] if any(objSite.strDatabase for objSite in lstOn) else lstAll
+    blnOurs = not objSettings.blnTheirs and any(objSite.strDatabase for objSite in lstOn)
+    return [*lstAll, backends.MARIADB] if blnOurs else lstAll
 
 
 class House:

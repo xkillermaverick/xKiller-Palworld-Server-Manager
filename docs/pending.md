@@ -22,7 +22,7 @@ Next, in this order:
 
 1. **Parts on demand.** The installer leaves out what nobody uses and fetches it later from GitHub, has an offline mode, and takes a product key. A signed list of the parts (`core/packs.py`, not there yet). The commercial code comes only after a valid key. The window always shows everything.
 2. **Save editor:** missions, and the raw data for people who know what they do. Guilds, chests of a base, Pals as a file and breeding are done and part of the next release.
-3. **Websites:** a database that already runs on the computer (MySQL on Linux cannot be beside MariaDB, so the app leaves it alone).
+3. **Websites:** done. A MySQL or MariaDB that was on the computer before can be used too (`core/websites/theirs.py`); what is in one database does not move to the other by itself.
 4. **The look:** more landscapes and a storm, and the control panel, the website and the page maker with the same care as the window: a grid of 4 pixels, equal rows, one accent, one bright thing on each screen, contrast of at least 4.5 to 1. The timetable and the save editor in German and Japanese.
 5. The small ideas under "Ideas from other tools" that need no account and no other program.
 6. Accounts on SQLite, ranks and better names for the roles (section 8 of the list), settings in from old INI files and out to AMP (section 2), and the app on rented servers and in containers (section 10).

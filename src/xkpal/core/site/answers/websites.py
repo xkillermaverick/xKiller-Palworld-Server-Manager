@@ -66,7 +66,10 @@ def _row(objWork: Websites, objSite: WebsiteSettings) -> dict[str, Any]:
         "setup": objSite.blnSetup,
         # Another device cannot open a page that only answers on this computer.
         "address": strAddress if strAddress.startswith("https://") else "",
-        "runs": [objOne.strName for objOne in (objProgram, backends.MARIADB if objSite.strDatabase else None) if objOne],
+        "runs": [
+            *([objProgram.strName] if objProgram else []),
+            *([objWork.objHouse.objDatabase.strName] if objSite.strDatabase else []),
+        ],
         "saved": lstCopies[0].dblMadeAt if lstCopies else 0,
         "errors": bool(_errors(objWork, objSite)),
         **{strKey: varValue for strKey, varValue in to_dict(objSite).items() if strKey in CHANGEABLE},

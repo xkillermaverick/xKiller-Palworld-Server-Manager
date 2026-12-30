@@ -288,7 +288,8 @@ class DatabaseAccess(Sheet):
         super().__init__(frmWindow, "Database")
         pnlAll = Group("")
         self.layInside.addWidget(pnlAll)
-        intPort = objWork.options.intDatabasePort
+        objOptions = objWork.options
+        intPort = objOptions.intTheirPort if objOptions.blnTheirs else objOptions.intDatabasePort
         for strTitle, strValue in (
             ("Database", objSite.strDatabase),
             ("User", objSite.strDatabase),

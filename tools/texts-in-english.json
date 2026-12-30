@@ -432,5 +432,14 @@
     "define( '{key}', '{token_urlsafe}' );",
     "SHOW TABLES IN `{database}` LIKE 'wp_users'",
     "{name} {\n    reverse_proxy 127.0.0.1:{port}\n}\n",
-    "# Needs once: a2enmod proxy proxy_http headers\n"
+    "# Needs once: a2enmod proxy proxy_http headers\n",
+    "MySQL/MySQL Server */bin",
+    "MariaDB */bin",
+    "CREATE USER IF NOT EXISTS {who} IDENTIFIED BY '{password}'; ALTER USER {who2} IDENTIFIED BY '{password2}'; GRANT ALL ON *.* TO {who3} WITH GRANT OPTION",
+    "\"{program}\" -u root -p",
+    "sudo {program}",
+    "SELECT VERSION(), @@socket",
+    "SHOW GRANTS",
+    "WITH GRANT OPTION",
+    " ON *.* "
 ]

@@ -46,8 +46,14 @@ def new_password() -> str:
 class Database:
     """Makes the files at the first start, keeps it running, and ends it so that nothing is lost."""
 
+    # What only one kind of server wants when a database is written into a file.
+    lstDump: tuple[str, ...] = ()
+    # More lines for the small programs, so that they get in.
+    strMore = ""
+
     def __init__(self, objKit: Kit, pthOwn: Path) -> None:
         """``pthOwn`` holds the databases. It is no part of the programs, so removing those keeps them."""
+        self.strName = MARIADB.strName
         self.objKit, self.pthOwn = objKit, pthOwn
         self.intPort = 0
         self.pthSocket: Path | None = None
@@ -96,18 +102,9 @@ class Database:
             raise KitError(f"{MARIADB.strName} could not make its files. {strLast}".strip())
         pthNew.rename(pthFiles)
 
-    def _orders(self) -> str:
-        """What it does before anybody can reach it. Only names and passwords made by the app are in there."""
-        lstOrders = [
-            # On Windows it comes with a database for everybody, and lets everybody into each one called "test_…".
-            "DROP DATABASE IF EXISTS test;",
-            "DELETE FROM mysql.db WHERE User IN ('', 'PUBLIC') AND Db LIKE 'test%';",
-            "FLUSH PRIVILEGES;",
-            "ALTER USER IF EXISTS 'root'@'localhost' ACCOUNT LOCK;" if WINDOWS else "",
-            f"CREATE USER IF NOT EXISTS '{_KEEPER}'@'127.0.0.1' IDENTIFIED BY '{self._strKeeper}';",
-            f"ALTER USER '{_KEEPER}'@'127.0.0.1' IDENTIFIED BY '{self._strKeeper}';",
-            f"GRANT ALL PRIVILEGES ON *.* TO '{_KEEPER}'@'127.0.0.1';",
-        ]
+    def _grants(self) -> list[str]:
+        """The orders that give each website its database and its user. Only names and passwords made by the app are in there."""
+        lstOrders = []
         for strName, strPassword in self._dicUsers.items():
             lstOrders.append(f"CREATE DATABASE IF NOT EXISTS `{strName}` CHARACTER SET utf8mb4;")
             # "localhost" is the way through a file, and the number is the way through the port.
@@ -117,13 +114,32 @@ class Database:
                 lstOrders.append(f"ALTER USER {strUser} IDENTIFIED BY '{strPassword}';")
                 # An underscore stands for any letter there, so it needs a sign in front of it.
                 lstOrders.append(f"GRANT ALL PRIVILEGES ON `{strName.replace('_', chr(92) + '_')}`.* TO {strUser};")
+        return lstOrders
+
+    def _orders(self) -> str:
+        """What it does before anybody can reach it."""
+        lstOrders = [
+            # On Windows it comes with a database for everybody, and lets everybody into each one called "test_…".
+            "DROP DATABASE IF EXISTS test;",
+            "DELETE FROM mysql.db WHERE User IN ('', 'PUBLIC') AND Db LIKE 'test%';",
+            "FLUSH PRIVILEGES;",
+            "ALTER USER IF EXISTS 'root'@'localhost' ACCOUNT LOCK;" if WINDOWS else "",
+            f"CREATE USER IF NOT EXISTS '{_KEEPER}'@'127.0.0.1' IDENTIFIED BY '{self._strKeeper}';",
+            f"ALTER USER '{_KEEPER}'@'127.0.0.1' IDENTIFIED BY '{self._strKeeper}';",
+            f"GRANT ALL PRIVILEGES ON *.* TO '{_KEEPER}'@'127.0.0.1';",
+            *self._grants(),
+        ]
         return "\n".join(filter(None, lstOrders)) + "\n"
 
-    def bring(self, intPort: int, intMb: int, dicUsers: Mapping[str, str], pthRun: Path) -> None:
-        """Lets it run with these users, each with the database of the same name. Raises KitError when it does not."""
+    def _check(self, dicUsers: Mapping[str, str]) -> None:
+        """Lets nothing through that could be an order of its own."""
         for strName, strPassword in dicUsers.items():
             if not _NAME.fullmatch(strName) or not re.fullmatch(r"[A-Za-z0-9]{12,64}", strPassword):
                 raise KitError(f"The database {strName} has a name or a password that does not work.")
+
+    def bring(self, intPort: int, intMb: int, dicUsers: Mapping[str, str], pthRun: Path) -> None:
+        """Lets it run with these users, each with the database of the same name. Raises KitError when it does not."""
+        self._check(dicUsers)
         tupChoice = (intPort, intMb, dict(dicUsers), str(self.objKit.file(MARIADB)), self.objKit.version(MARIADB))
         if self.running and tupChoice == self._tupChoice:
             return
@@ -233,7 +249,14 @@ class Database:
         with self._as_keeper() as lstWho:
             lstWords = [str(self._tool("mariadb-dump", "mysqldump")), *lstWho, "--single-transaction", "--routines"]
             # Without the time in it, two copies of the same database are the same.
-            lstWords += ["--triggers", "--hex-blob", "--skip-dump-date", f"--result-file={pthTarget}", strName]
+            lstWords += [
+                "--triggers",
+                "--hex-blob",
+                "--skip-dump-date",
+                *self.lstDump,
+                f"--result-file={pthTarget}",
+                strName,
+            ]
             intCode, strSaid = run_long(lstWords, objTask, dblLimit=3600)
         if intCode or not pthTarget.is_file():
             pthTarget.unlink(missing_ok=True)
@@ -254,20 +277,17 @@ class Database:
     def _fill(self, strName: str, strPassword: str, pthSource: Path, objTask: Task) -> None:
         """Does it as the user of the website, so that nothing in the file can reach another database."""
         self.tell(f"DROP DATABASE IF EXISTS `{strName}`; CREATE DATABASE `{strName}` CHARACTER SET utf8mb4")
-        pthWho, pthFile = self.pthOwn / "website.cnf", self.pthOwn / "load.sql"
+        pthWho = self.pthOwn / "website.cnf"
         # What its tables do by themselves belongs to the user as the website signs in: through a file, or the port.
         strWay = f"socket={self.pthSocket}" if self.pthSocket else f"host=127.0.0.1\nport={self.intPort}\nprotocol=tcp"
-        strWho = f"[client]\nuser={strName}\npassword={strPassword}\n{strWay}\ndefault-character-set=utf8mb4\n"
+        strWho = f"[client]\nuser={strName}\npassword={strPassword}\n{strWay}\ndefault-character-set=utf8mb4\n{self.strMore}"
         write_atomic(pthWho, strWho.encode(), blnPrivate=True)
         try:
-            shutil.copyfile(pthSource, pthFile)
-            lstWords = [str(self._tool("mariadb", "mysql")), f"--defaults-file={pthWho}", "--batch"]
-            # Without this it goes on after an error, and half of a database would look like a whole one.
-            lstWords += ["--abort-source-on-error", strName]
-            intCode, strSaid = run_long([*lstWords, "-e", f"source {pthFile.as_posix()}"], objTask, dblLimit=3600)
+            # Read this way, it stops at the first mistake. Half of a database would look like a whole one.
+            lstWords = [str(self._tool("mariadb", "mysql")), f"--defaults-file={pthWho}", "--batch", strName]
+            intCode, strSaid = run_long(lstWords, objTask, dblLimit=3600, pthInput=pthSource)
         finally:
             pthWho.unlink(missing_ok=True)
-            pthFile.unlink(missing_ok=True)
         if intCode:
             raise KitError(f"The database {strName} could not be restored. {strSaid.strip()[-200:]}".strip())
 

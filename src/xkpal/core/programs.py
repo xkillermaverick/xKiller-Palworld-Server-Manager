@@ -57,17 +57,25 @@ def open_console(lstCommand: Sequence[str], pthFolder: Path) -> bool:
 
 
 def run_long(
-    lstCommand: Sequence[str], objTask: Task, *, dicMore: Mapping[str, str] | None = None, dblLimit: float = 3600
+    lstCommand: Sequence[str],
+    objTask: Task,
+    *,
+    dicMore: Mapping[str, str] | None = None,
+    dblLimit: float = 3600,
+    pthInput: Path | None = None,
 ) -> tuple[int, str]:
-    """Runs a program at low priority until it is done. Returns its code and everything it said."""
+    """Runs a program at low priority until it is done. Returns its code and everything it said.
+
+    ``pthInput`` is a file that it reads as if somebody typed it.
+    """
     intFlags = subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS if WINDOWS else 0
     dblEnd = time.monotonic() + dblLimit
     # A file and not a pipe: a program that says a lot would otherwise stop and wait for somebody to read it.
-    with tempfile.TemporaryFile() as filOutput:
+    with tempfile.TemporaryFile() as filOutput, Path(pthInput or os.devnull).open("rb") as filInput:
         try:
             prcOther = subprocess.Popen(
                 list(lstCommand),
-                stdin=subprocess.DEVNULL,
+                stdin=filInput,
                 stdout=filOutput,
                 stderr=subprocess.STDOUT,
                 creationflags=intFlags,

@@ -20,6 +20,7 @@ from .folds import FeatureForm
 from .links import go, show_place
 from .ownserver import OwnServer
 from .programs import ask_install, ask_server
+from .theirdatabase import choose
 from .wall import WallLine
 from .widgets import Ask, Group, Line, Option, Switch, button, label, set_role
 
@@ -84,6 +85,10 @@ class OtherSites(QWidget):
         self.wgtWall = WallLine(frmWindow, "tcp")
         self.pnlShared.add(self.wgtWall)
         layMain.addWidget(self.pnlShared)
+        self.pnlData = Group("Database")
+        self.wgtDataLine = Line("", "", button("Change", self._pick_database))
+        self.pnlData.add(self.wgtDataLine)
+        layMain.addWidget(self.pnlData)
         layMain.addStretch(1)
         self.refresh()
 
@@ -101,9 +106,14 @@ class OtherSites(QWidget):
         objWork = self.objWork
         self.pnlSites.setVisible(blnOn and objWork is not None)
         self.pnlShared.setVisible(blnOn and objWork is not None and bool(self.objOptions.lstSites))
+        self.pnlData.setVisible(self.pnlShared.isVisibleTo(self))
         if not blnOn or objWork is None:
             return
         self._draw(objWork)
+        blnTheirs, intPort = self.objOptions.blnTheirs, self.objOptions.intTheirPort
+        self.wgtDataLine.lblName.setText(shown("One that was here before" if blnTheirs else "MariaDB, by the app"))
+        self.wgtDataLine.lblHelp.setText(shown(f"Port {intPort}") if blnTheirs else "")
+        self.wgtDataLine.lblHelp.setVisible(blnTheirs)
         for strWay, wgtOption in self.dicWays.items():
             wgtOption.chkMark.setChecked(strWay == self.objOptions.strWay)
             wgtOption.setEnabled(self._objTask is None)
@@ -167,7 +177,7 @@ class OtherSites(QWidget):
         if objProgram is not None:
             lstParts.append(shown(objProgram.strName))
         if objSite.strDatabase:
-            lstParts.append(backends.MARIADB.strName)
+            lstParts.append(objWork.objHouse.objDatabase.strName)
         return " · ".join(lstParts if strState == "Running" else [lstParts[0], *lstParts[2:]]), "soft"
 
     def _controls(self, objWork: Websites, objSite: WebsiteSettings) -> QWidget:
@@ -314,6 +324,12 @@ class OtherSites(QWidget):
         """Shows what belongs into the settings of the user's web server."""
         dicNames = {objSite.strAddress: objSite.intPort for objSite in self.objOptions.lstSites if objSite.strAddress}
         OwnServer(self.frmWindow, dicNames).exec()
+
+    def _pick_database(self) -> None:
+        """Lets the websites use another database server."""
+        if self.objWork is not None and self._objTask is None:
+            choose(self.frmWindow, self.objWork)
+            self.refresh()
 
     def _get_name(self) -> None:
         """Shows where names can be had."""
