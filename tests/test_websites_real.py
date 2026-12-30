@@ -70,11 +70,11 @@ def ask(intPort: int, strPath: str, *, strMethod: str = "GET", bytBody: bytes | 
         return excError.code, excError.read().decode("utf-8", "replace"), excError.headers
 
 
-def heard(house: House) -> list[str]:
+def heard(objHouse: House) -> list[str]:
     """What the web server and each PHP said last, for a test that fails."""
-    lstFiles = [errors_file(house.own(strId)) for strId in house.dicStates]
+    lstFiles = [errors_file(objHouse.own(strId)) for strId in objHouse.dicStates]
     lstPhps = [pthOne.read_text("utf-8", "replace")[-1500:] for pthOne in lstFiles if pthOne.is_file()]
-    return [house.strProblem, house._last_words(), *lstPhps]
+    return [objHouse.strProblem, objHouse._last_words(), *lstPhps]
 
 
 def website(pthFolder: Path, strId: str, **dicMore: object) -> WebsiteSettings:
