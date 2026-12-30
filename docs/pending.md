@@ -2,7 +2,11 @@
 
 ## Where the work stopped
 
-December 28, 2026. The open jobs are in [todo.md](todo.md); this is the order for the next days.
+December 30, 2026. The open jobs are in [todo.md](todo.md); this is the order for the next days.
+
+On `main` after 3.6.0, not released yet: guilds, chests of a base, Pals as a file and breeding in the save editor; the app says when nobody can reach the internet address; alerts to Gotify, Bark, WeCom, DingTalk and Home Assistant; icon, manifest, humans.txt and ads.txt for the user's websites. The checks passed on Windows and Linux (run 52793090854). The Intel Mac at GitHub sometimes has no internet, then the tests with real programs fail there.
+
+`test_wordpress` failed once in each of two full runs on Windows ("It answers with an error") and passed in every run since. It now shows PHP's own words when it happens again.
 
 Releases so far: 3.2.0 (agreement, product keys, timetable, dynamic DNS), 3.3.0 (the new look), 3.4.0 (save editor), 3.5.0 (save editor and timetable in the control panel, seven-day graphs, what happens when the website is away) and **3.6.0** (websites of the user), published with every file, both Macs too. 3.3.0 and 3.5.0 have no file for Macs with an M chip, because GitHub had none of those computers free. Everybody should use 3.6.0.
 
