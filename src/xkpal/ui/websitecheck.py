@@ -43,7 +43,7 @@ _ASKS = {
     ),
     "contact": ("Who gets reports?", "Everyone can read it, so do not take a private address.", "security@example.com"),
 }
-_TALLEST = 480
+_TALLEST = 540
 
 
 class Sheet(Ask):
