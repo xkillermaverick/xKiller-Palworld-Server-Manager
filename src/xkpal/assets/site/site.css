@@ -10,8 +10,8 @@
   --glass-side: color-mix(in srgb, var(--side) var(--solid-side), transparent);
   --glass-box: color-mix(in srgb, var(--field) var(--solid-box), transparent);
   --glass-button: color-mix(in srgb, var(--raised) var(--solid-button), transparent);
-  /* What floats over other words is less clear, and blurs what is behind it. */
-  --glass-over: color-mix(in srgb, var(--panel) max(88%, var(--solid-card)), transparent);
+  /* What floats over other words covers them. Not every browser blurs what is behind it. */
+  --glass-over: color-mix(in srgb, var(--panel) max(97%, var(--solid-card)), transparent);
   --frost: blur(22px) saturate(1.5);
 }
 
