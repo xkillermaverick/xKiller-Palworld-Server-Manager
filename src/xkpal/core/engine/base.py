@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .. import eventlook, ini, versions, ways
+from .. import account, eventlook, ini, versions, ways
 from ..addons import Addons
 from ..commercial import License
 from ..door import Door
@@ -117,7 +117,15 @@ class Base:
     @property
     def event_design(self) -> dict[str, Any]:
         """How the text of the event log looks."""
-        return eventlook.choose(eventlook.read(self.objWebsite.dicDesigns), self.settings.objInterface.strEventDesign)
+        dicAll = self.event_designs
+        return dicAll.get(self.settings.objInterface.strEventDesign) or next(iter(dicAll.values()))
+
+    @property
+    def event_designs(self) -> dict[str, dict[str, Any]]:
+        """Every design there is: of the app, of the website for whoever is signed in, and from files of the user."""
+        lstWebsite = eventlook.read(self.objWebsite.dicDesigns) if account.signed_in(self) else []  # type: ignore[arg-type]
+        lstAll = [*eventlook.built_in(), *lstWebsite, *eventlook.own(self.objPaths.event_designs)]
+        return {dicOne["id"]: dicOne for dicOne in lstAll}
 
     @property
     def server_name(self) -> str:

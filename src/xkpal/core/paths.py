@@ -224,6 +224,11 @@ class AppPaths:
         return self.logs / "events"
 
     @property
+    def event_designs(self) -> Path:
+        """Designs for that text which the user brought."""
+        return self.pthRoot / "log-designs.json"
+
+    @property
     def presets(self) -> Path:
         """The folder with the user's own presets."""
         return self.pthRoot / "presets"

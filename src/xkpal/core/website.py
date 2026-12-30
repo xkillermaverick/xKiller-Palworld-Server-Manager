@@ -78,7 +78,7 @@ class Website:
         self.lstMessages: list[greetings.Message] = []
         # The website has a page with links that pay a commission. The app itself has none and counts nothing.
         self.blnPartners = False
-        # Newer looks for the text of the event log (eventlook.py). Read again there before they are used.
+        # More designs for the text of the event log (eventlook.py), for whoever is signed in. Checked there before use.
         self.dicDesigns: Any = None
         # The first question is over, with or without an answer.
         self.blnAsked = False

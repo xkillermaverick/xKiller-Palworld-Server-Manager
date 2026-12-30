@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import copy
+import json
 from datetime import datetime
 from pathlib import Path
 
+import pytest
+
 from conftest import Bench, until
-from xkpal.core import eventlook
+from xkpal.core import account, eventlook
 from xkpal.core.eventfile import EventFile, changed, written
 from xkpal.core.events import Event, Kind, Level
 from xkpal.core.proof import Signed
 
-TIMELINE, LEDGER, COMPACT = eventlook.built_in()
+TIMELINE, LEDGER, PANEL, JOURNAL, COMPACT = eventlook.built_in()
 
 
 def at(strWhen: str) -> float:
@@ -93,8 +96,33 @@ def test_only_a_harmless_design_counts() -> None:
     ]
     assert eventlook.read({"v": 1, "designs": lstBad}) == [] == eventlook.read({"v": 2, "designs": [TIMELINE]})
     dicNewer = copy.deepcopy(TIMELINE) | {"name": "Newer"}
-    assert eventlook.choose(eventlook.read({"v": 1, "designs": [dicNewer]}), "timeline")["name"] == "Newer"
-    assert eventlook.choose([], "gone") is TIMELINE
+    assert eventlook.read({"v": 1, "designs": [dicNewer, None]}) == [dicNewer]
+
+
+def test_every_design_fits_its_width() -> None:
+    """Frames close on the right, what stands in the middle does, and nothing is wider than it should be."""
+    strLong = "A name that is far too long for its column"
+    objLong = Event(Kind.NOTE, "日本語" * 20, "x" * 200, dblAt=FIRST.dblAt, strBy=strLong)
+    for dicOne in eventlook.built_in():
+        strText = written([FIRST, objLong, CRASH], "Clan Server", dicOne)
+        assert max(map(eventlook.wide, strText.splitlines())) <= dicOne["wide"], dicOne["id"]
+    lstFramed = [strLine for strLine in written([FIRST, objLong], "", PANEL).splitlines() if strLine]
+    assert {(eventlook.wide(strLine), strLine[-1] in "█┐│┤┘") for strLine in lstFramed} == {(84, True)}
+    strMonth = next(strLine for strLine in written([FIRST], "", JOURNAL).splitlines() if "December 2026" in strLine)
+    assert len(strMonth) - len(strMonth.lstrip()) == (76 - 13) // 2
+
+
+def test_a_design_from_a_file(tmp_path: Path, bench: Bench) -> None:
+    """The user brings one. A file without any is refused, and the website's count only for whoever is signed in."""
+    pthFrom, pthOwn = tmp_path / "from.json", bench.objEngine.objPaths.event_designs
+    pthFrom.write_text(json.dumps({"v": 1, "designs": [{**LEDGER, "id": "mine", "name": "Mine"}]}))
+    assert [dicOne["id"] for dicOne in eventlook.bring(pthFrom, pthOwn)] == ["mine"]
+    assert "mine" in bench.objEngine.event_designs and bench.objEngine.event_design["id"] == "timeline"
+    pthFrom.write_text('{"v": 1, "designs": [{"id": "x"}]}')
+    with pytest.raises(ValueError, match="no design"):
+        eventlook.bring(pthFrom, pthOwn)
+    bench.objEngine.objWebsite.dicDesigns = {"v": 1, "designs": [{**LEDGER, "id": "far"}]}
+    assert "far" not in bench.objEngine.event_designs
 
 
 def test_off_means_off(tmp_path: Path) -> None:
@@ -105,8 +133,9 @@ def test_off_means_off(tmp_path: Path) -> None:
     opened(tmp_path / "file" / "events").add(FIRST)
 
 
-def test_the_website_sends_a_design(bench: Bench) -> None:
+def test_the_website_sends_a_design(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
     """It comes with the signed switches, and what was written before gets the new look."""
+    monkeypatch.setattr(account, "signed_in", lambda _objEngine: True)
     objEngine = bench.objEngine
     objEngine.announce_event(Kind.NOTE, "Something happened")
     pthText = next(objEngine.objPaths.event_files.glob("*.log"))

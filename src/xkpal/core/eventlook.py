@@ -3,7 +3,7 @@
 A line of a design holds words and gaps in braces:
   {what}      what the caller fills in; {who:14} the same, filled up to 14 signs
   {=Events}   a word of this app in the language of the user
-  {gap}       spaces until the line is full; {gap:=} the same with another sign
+  {gap}       spaces until the line is full; {gap:=} the same with another sign. Several share the room, so two are the middle
 A line in which nothing could be filled in is left out. The same rules hold in xKiller Command, so one file serves both.
 """
 
@@ -11,15 +11,15 @@ from __future__ import annotations
 
 import logging
 import re
-import textwrap
 import unicodedata
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import datetime
 from functools import cache
+from pathlib import Path
 from typing import Any, NamedTuple
 
-from .files import read_json
+from .files import read_json, write_json
 from .language import shown
 from .paths import asset
 
@@ -30,6 +30,7 @@ _HOLE = re.compile(r"\{(=?)([A-Za-z ]+)(?::([^{}]+))?\}")
 _NEEDED = {"day": ("{date}",), "event": ("{time", "{mark}", "{who", "{what}"), "more": ("{what}",), "foot": ("{seal}",)}
 _MARKS = ("self", "person", "warning", "problem")
 _LINES = ("head", "day", "foot")
+_LARGEST = 1024 * 1024
 
 
 class Row(NamedTuple):
@@ -57,16 +58,32 @@ def plain(strText: str) -> str:
     return " ".join("".join(" " if unicodedata.category(strOne)[0] == "C" else strOne for strOne in strText).split())
 
 
-def _wide(strText: str) -> int:
+def wide(strText: str) -> int:
     """How much room a text takes. Japanese, Chinese and Korean signs are twice as wide as the others."""
     return sum(2 if unicodedata.east_asian_width(strOne) in "WF" else 1 for strOne in strText)
 
 
 def _cut(strText: str, intMost: int) -> str:
     """The beginning of a text that fits."""
-    while _wide(strText) > max(0, intMost):
+    while wide(strText) > max(0, intMost):
         strText = strText[:-1]
     return strText
+
+
+def _wrap(strText: str, intMost: int) -> Iterator[str]:
+    """A text in pieces that fit. A long word without a gap, and Japanese, are cut."""
+    strNow = ""
+    for strWord in strText.split():
+        if strNow and wide(strNow) + 1 + wide(strWord) > intMost:
+            yield strNow
+            strNow = ""
+        strNow += f" {strWord}" if strNow else strWord
+        while wide(strNow) > intMost:
+            strPiece = _cut(strNow, intMost)
+            yield strPiece
+            strNow = strNow[len(strPiece) :]
+    if strNow:
+        yield strNow
 
 
 def good(varIs: Any) -> bool:
@@ -105,38 +122,58 @@ def built_in() -> tuple[dict[str, Any], ...]:
     return tuple(read(read_json(asset("log.json"))))
 
 
-def choose(lstNewer: Iterable[dict[str, Any]], strId: str) -> dict[str, Any]:
-    """The chosen design: the one of the website, or else the one of the app."""
-    dicAll = {dicOne["id"]: dicOne for dicOne in (*built_in(), *lstNewer)}
-    return dicAll.get(strId) or built_in()[0]
+def own(pthFile: Path) -> list[dict[str, Any]]:
+    """The designs that the user brought."""
+    try:
+        return read(read_json(pthFile))
+    except (OSError, ValueError):
+        return []
 
 
-def line(strPattern: str, dicIs: Mapping[str, str], intWide: int) -> str | None:
-    """One line of a design with everything filled in, or nothing when there was nothing to fill in."""
-    lstEnds, strGap, blnAsked, blnFound = [""], " ", False, False
+def bring(pthFrom: Path, pthFile: Path) -> list[dict[str, Any]]:
+    """Adds the designs of a file to the ones of the user. One with a name that is there already takes its place."""
+    try:
+        lstNew = read(read_json(pthFrom)) if pthFrom.stat().st_size < _LARGEST else []
+    except (OSError, ValueError):
+        lstNew = []
+    if not lstNew:
+        raise ValueError("There is no design for the log in this file.")
+    dicAll = {dicOne["id"]: dicOne for dicOne in (*own(pthFile), *lstNew)}
+    write_json(pthFile, {"v": 1, "designs": list(dicAll.values())})
+    return lstNew
+
+
+def line(strPattern: str, dicIs: Mapping[str, str], intWide: int) -> str:
+    """One line of a design with everything filled in. Empty when there was nothing to fill in."""
+    lstEnds, lstGaps, blnAsked, blnFound = [""], [], False, False
     intAt = 0
     for objHole in _HOLE.finditer(strPattern):
         lstEnds[-1] += strPattern[intAt : objHole.start()]
         intAt = objHole.end()
         blnWord, strName, strMore = objHole[1] == "=", objHole[2], objHole[3] or ""
         if strName == "gap" and not blnWord:
-            strGap = strMore[:1] or " "
+            lstGaps.append(strMore[:1] or " ")
             lstEnds.append("")
             continue
         strIs = shown(strName) if blnWord else dicIs.get(strName, "")
         blnAsked, blnFound = blnAsked or not blnWord, blnFound or bool(strIs and not blnWord)
         if strMore.isdecimal():
             strIs = _cut(strIs, int(strMore) - 1)
-            strIs += " " * (int(strMore) - _wide(strIs))
+            strIs += " " * (int(strMore) - wide(strIs))
         lstEnds[-1] += strIs
     lstEnds[-1] += strPattern[intAt:]
     if blnAsked and not blnFound:
-        return None
-    if len(lstEnds) == 1:
+        return ""
+    if not lstGaps:
         return lstEnds[0]
-    strRight = "".join(lstEnds[1:])
-    strLeft = _cut(lstEnds[0], intWide - _wide(strRight))
-    return strLeft + strGap * (intWide - _wide(strLeft) - _wide(strRight)) + strRight
+    # What does not fit is cut off at the last words before the end of the line.
+    intAt = max((intOne for intOne, strOne in enumerate(lstEnds[:-1]) if strOne), default=0)
+    lstEnds[intAt] = _cut(lstEnds[intAt], intWide - sum(wide(strOne) for strOne in lstEnds) + wide(lstEnds[intAt]))
+    intFree, strAll = max(0, intWide - sum(wide(strOne) for strOne in lstEnds)), lstEnds[0]
+    for intLeft, strGap, strEnd in zip(range(len(lstGaps), 0, -1), lstGaps, lstEnds[1:], strict=True):
+        strAll += strGap * (intFree // intLeft) + strEnd
+        intFree -= intFree // intLeft
+    return strAll
 
 
 class Look:
@@ -148,8 +185,8 @@ class Look:
 
     def _all(self, strPart: str, dicIs: Mapping[str, str]) -> str:
         """The lines of one part."""
-        lstLines = (line(strOne, dicIs, self._dicDesign["wide"]) for strOne in self._dicDesign[strPart])
-        return "".join(f"{strOne.rstrip()}\n" for strOne in lstLines if strOne is not None)
+        lstLines = ((strOne, line(strOne, dicIs, self._dicDesign["wide"])) for strOne in self._dicDesign[strPart])
+        return "".join(f"{strIs.rstrip()}\n" for strOne, strIs in lstLines if strIs or not strOne)
 
     def head(self, objFirst: Row) -> str:
         """The top of the file of a month."""
@@ -163,29 +200,25 @@ class Look:
     def event(self, objRow: Row, objBefore: Row | None) -> str:
         """One event. Before it the time in which nothing happened, if the design shows that."""
         intQuiet = int(objRow.dblAt - objBefore.dblAt) // 60 if objBefore else 0
-        strAll = ""
-        if self._dicDesign["pause"] and intQuiet >= self._dicDesign["quiet"] > 0:
-            strAll = f"{line(self._dicDesign['pause'], {'pause': f'{intQuiet // 60} h {intQuiet % 60:02} min'}, 200)}\n"
+        strAll, dicDesign = "", self._dicDesign
+        if dicDesign["pause"] and intQuiet >= dicDesign["quiet"] > 0:
+            strPause = f"{intQuiet // 60} h {intQuiet % 60:02} min"
+            strAll = f"{line(dicDesign['pause'], {'pause': strPause}, dicDesign['wide']).rstrip()}\n"
         strSign = {"error": "problem", "warning": "warning"}.get(objRow.strLevel, "person" if objRow.strWho else "self")
-        dicIs = {
-            "time": objRow.when.strftime("%H:%M:%S"),
-            "mark": self._dicDesign["marks"][strSign],
-            "who": self._who(objRow),
-        }
-        strFirst = self._filled("event", dicIs)
-        strNext = self._filled("more", dicIs)
+        dicIs = {"time": objRow.when.strftime("%H:%M:%S"), "mark": dicDesign["marks"][strSign], "who": self._who(objRow)}
+        # The room for the words is what the rest of the line leaves.
+        intRest = max(
+            wide(line(dicDesign[strPart].replace("{gap}", ""), {**dicIs, "what": "."}, 0)) for strPart in ("event", "more")
+        )
         lstWords = [
             strPiece
             for strText in (objRow.strWhat, objRow.strMore)
             if strText
-            for strPiece in textwrap.wrap(plain(shown(strText)), max(20, self._dicDesign["wide"] - _wide(strFirst)))
-        ]
-        strAll += (strFirst + "".join(lstWords[:1])).rstrip() + "\n"
-        return strAll + "".join(f"{strNext}{strPiece}\n" for strPiece in lstWords[1:])
-
-    def _filled(self, strPart: str, dicIs: Mapping[str, str]) -> str:
-        """What stands before the words of an event."""
-        return line(self._dicDesign[strPart].partition("{what}")[0], dicIs, 200) or ""
+            for strPiece in _wrap(plain(shown(strText)), max(20, dicDesign["wide"] - intRest + 1))
+        ] or [""]
+        for strPart, strPiece in zip(("event", *["more"] * len(lstWords)), lstWords, strict=False):
+            strAll += f"{line(dicDesign[strPart], {**dicIs, 'what': strPiece}, dicDesign['wide']).rstrip()}\n"
+        return strAll
 
     @staticmethod
     def _who(objRow: Row) -> str:

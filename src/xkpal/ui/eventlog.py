@@ -4,17 +4,17 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtWidgets import QFileDialog
 
 from ..core import text
 from ..core.eventfile import changed, written
-from ..core.eventlook import built_in, read
+from ..core.eventlook import bring
 from ..core.events import Event, Kind, Level, save_as
 from ..core.files import write_atomic
 from ..core.language import shown
-from .forms import Choice, Form
+from .forms import Choice, Form, Line
 from .links import show_place
 from .widgets import Pane, Search, Table, button, label, row
 
@@ -97,15 +97,15 @@ class EventLog(Pane):
             objOptions,
             "blnEventFile",
         )
-        lstDesigns = [*built_in(), *read(self.objEngine.objWebsite.dicDesigns)]
-        pnlText.choice(
+        self.cboDesign = pnlText.choice(
             "Design",
             "",
             objOptions,
             "strEventDesign",
-            list({dicOne["id"]: dicOne["name"] for dicOne in lstDesigns}.items()),
+            [(strId, dicOne["name"]) for strId, dicOne in self.objEngine.event_designs.items()],
             lambda _varValue: frmWindow.objBridge.run(self.objEngine.objEventFile.draw_all),
         )
+        pnlText.add(Line("Another design", "", button("From a file", self._bring)))
         self.layColumn.addWidget(pnlText)
 
     @staticmethod
@@ -150,6 +150,23 @@ class EventLog(Pane):
             self.lblChanged.setText(shown(f"Changed afterwards: {', '.join(lstWrong[:5])}"))
 
         self.frmWindow.objBridge.run(lambda: changed(self.objEngine.objPaths.event_files), show)
+
+    def _bring(self) -> None:
+        """Adds a design from a file, and uses it."""
+        strPath, _ = QFileDialog.getOpenFileName(self.frmWindow, shown("From a file"), "", "JSON (*.json)")
+        if strPath:
+            pthOwn = self.objEngine.objPaths.event_designs
+            self.frmWindow.objBridge.run(lambda: bring(Path(strPath), pthOwn), self._brought)
+
+    def _brought(self, lstNew: list[dict[str, Any]]) -> None:
+        """Puts the new designs into the list and chooses the first of them."""
+        for dicOne in lstNew:
+            if self.cboDesign.findData(dicOne["id"]) < 0:
+                self.cboDesign.addItem(shown(dicOne["name"]), dicOne["id"])
+        intAt = self.cboDesign.findData(lstNew[0]["id"])
+        if intAt == self.cboDesign.currentIndex():
+            self.frmWindow.objBridge.run(self.objEngine.objEventFile.draw_all)
+        self.cboDesign.setCurrentIndex(intAt)
 
     def _open(self) -> None:
         """Opens the newest text file, or their folder while there is none."""

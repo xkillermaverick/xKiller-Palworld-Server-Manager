@@ -79,6 +79,79 @@
    ]
   },
   {
+   "id": "panel",
+   "name": "Panel",
+   "wide": 84,
+   "quiet": 0,
+   "bars": "·░▒▓█",
+   "marks": {
+    "self": "○",
+    "person": "●",
+    "warning": "▲",
+    "problem": "■"
+   },
+   "head": [
+    "█{gap:▀}█",
+    "█   {program}{gap}{month}   █",
+    "█   {where}{gap}█",
+    "█{gap:▄}█"
+   ],
+   "day": [
+    "",
+    "",
+    "┌{gap:─}┐",
+    "│ ▓▒░  {day}{gap}{date}  ░▒▓ │",
+    "├──────────┬───┬──────────────┬{gap:─}┤"
+   ],
+   "event": "│ {time} │ {mark} │ {who:13}│ {what}{gap} │",
+   "more": "│          │   │              │ {what}{gap} │",
+   "pause": "",
+   "foot": [
+    "├──────────┴───┴──────────────┴{gap:─}┤",
+    "│ {=Hours:9}{hours}{gap}{=Events} {events}   {=Problems} {problems} │",
+    "│ {=Who:9}{people}{gap}│",
+    "│ {=Seal:9}{seal}{gap}│",
+    "└{gap:─}┘"
+   ]
+  },
+  {
+   "id": "journal",
+   "name": "Journal",
+   "wide": 76,
+   "quiet": 180,
+   "bars": " .:|#",
+   "marks": {
+    "self": "-",
+    "person": "-",
+    "warning": "?",
+    "problem": "!"
+   },
+   "head": [
+    "",
+    "{gap}{program}{gap}",
+    "{gap}{month}{gap}",
+    "{gap}{where}{gap}",
+    ""
+   ],
+   "day": [
+    "",
+    "{gap}*{gap}",
+    "",
+    "{gap}{day}{gap}",
+    "{gap}{date}{gap}",
+    ""
+   ],
+   "event": "  {time:10}{mark} {who:14}{what}",
+   "more": "                            {what}",
+   "pause": "{gap}.  .  .{gap}",
+   "foot": [
+    "",
+    "{gap}{=Events} {events}, {=Problems} {problems}{gap}",
+    "{gap}{people}{gap}",
+    "{gap}{seal}{gap}"
+   ]
+  },
+  {
    "id": "compact",
    "name": "Compact",
    "wide": 100,
