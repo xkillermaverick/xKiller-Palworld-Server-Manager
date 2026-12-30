@@ -53,6 +53,7 @@ PAGES = (
     ("files", "Files"),
     ("events", "Events"),
     ("website", "Website"),
+    ("websites", "Other websites"),
     ("people", "People"),
     ("customers", "Customers"),
 )
@@ -218,6 +219,7 @@ class Host:
             "files": "files",
             "events": "events",
             "website": "design",
+            "websites": "sites",
             "people": "people",
             "customers": "people",
         }
@@ -229,6 +231,7 @@ class Host:
             and (objPerson.may(dicNeeds[strId]) or (strId == "backups" and objPerson.may("save")))
             and (strId != "files" or blnFiles)
             and (strId != "customers" or self.objCustomers is not None)
+            and (strId != "websites" or self.objEngine.objFeatures.get("websites") is not None)
             # A server on another computer has a timetable of its own there.
             and (strId != "timetable" or not self.objEngine.distant)
         ]

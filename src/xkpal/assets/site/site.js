@@ -19,6 +19,7 @@ const PAGES = {
   files: ["Files", "folder"],
   events: ["Events", "bell"],
   website: ["Website", "app-window"],
+  websites: ["Other websites", "panels-top-left"],
   people: ["People", "key-round"],
   friends: ["People", "key-round"],
   customers: ["Customers", "users-round"],

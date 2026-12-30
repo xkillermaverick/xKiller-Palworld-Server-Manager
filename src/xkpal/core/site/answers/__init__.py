@@ -57,6 +57,7 @@ def routes() -> list[Route]:
         server,
         shop,
         timetable,
+        websites,
         world,
         worldedit,
     )
@@ -67,6 +68,7 @@ def routes() -> list[Route]:
         world,
         worldedit,
         timetable,
+        websites,
         files,
         design,
         people,

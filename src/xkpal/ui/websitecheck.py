@@ -22,12 +22,6 @@ if TYPE_CHECKING:
     from ..core.parts.websites import Websites
     from .window import Window
 
-_WRONG = {
-    "everybody": "Every user of this computer can change it.",
-    "read": "It has passwords in it, and others on this computer can read it.",
-    "leads": "It leads to a place outside of the folder.",
-    "cannot": "The website cannot read it.",
-}
 _WHO = (
     (rootfiles.NO_TRAINING, "Search engines, no AI training"),
     (rootfiles.EVERYONE, "Everyone"),
@@ -122,7 +116,7 @@ class SecurityCheck(Sheet):
             self.pnlFound.add(label("Nothing suspicious was found.", "good"))
         self.pnlRights.empty()
         for objWrong in lstWrong:
-            self.pnlRights.add(self._line(Name(objWrong.strPath or "."), _WRONG[objWrong.strWhat], objWrong.strPath))
+            self.pnlRights.add(self._line(Name(objWrong.strPath or "."), rights.WORDS[objWrong.strWhat], objWrong.strPath))
         if not lstWrong:
             self.pnlRights.add(label("Only you can change the files.", "good"))
         lstButtons = []

@@ -10,7 +10,7 @@ On `main` after 3.6.0, not released yet: guilds, chests of a base, Pals as a fil
 
 Releases so far: 3.2.0 (agreement, product keys, timetable, dynamic DNS), 3.3.0 (the new look), 3.4.0 (save editor), 3.5.0 (save editor and timetable in the control panel, seven-day graphs, what happens when the website is away) and **3.6.0** (websites of the user), published with every file, both Macs too. 3.3.0 and 3.5.0 have no file for Macs with an M chip, because GitHub had none of those computers free. Everybody should use 3.6.0.
 
-**3.6.0 is the websites of the user**: PHP, MariaDB, standard files, the security check and the repair of permissions (`core/websites`, `core/hosting`, `ui/websites.py`). Each one has backups with its database, and an empty folder can get a new WordPress. Still missing there: websites in the control panel, and texts for an own nginx, Apache or IIS in front.
+**3.6.0 is the websites of the user**: PHP, MariaDB, standard files, the security check and the repair of permissions (`core/websites`, `core/hosting`, `ui/websites.py`). Each one has backups with its database, and an empty folder can get a new WordPress. They are in the control panel too since the versions after 3.6.0. Still missing: texts for an own nginx, Apache or IIS in front.
 
 3.5.0 has a broken save editor in the window: Pals and items are not drawn. The one in the control panel works. 3.6.0 repairs it.
 
@@ -22,7 +22,7 @@ Next, in this order:
 
 1. **Parts on demand.** The installer leaves out what nobody uses and fetches it later from GitHub, has an offline mode, and takes a product key. A signed list of the parts (`core/packs.py`, not there yet). The commercial code comes only after a valid key. The window always shows everything.
 2. **Save editor:** missions, and the raw data for people who know what they do. Guilds, chests of a base, Pals as a file and breeding are done and part of the next release.
-3. **Websites:** in the control panel too, texts for an own nginx, Apache, IIS or Caddy in front, and a database that already runs on the computer (MySQL on Linux cannot be beside MariaDB, so the app leaves it alone).
+3. **Websites:** texts for an own nginx, Apache, IIS or Caddy in front, and a database that already runs on the computer (MySQL on Linux cannot be beside MariaDB, so the app leaves it alone).
 4. **The look:** more landscapes and a storm, and the control panel, the website and the page maker with the same care as the window: a grid of 4 pixels, equal rows, one accent, one bright thing on each screen, contrast of at least 4.5 to 1. The timetable and the save editor in German and Japanese.
 5. The small ideas under "Ideas from other tools" that need no account and no other program.
 6. Accounts on SQLite, ranks and better names for the roles (section 8 of the list), settings in from old INI files and out to AMP (section 2), and the app on rented servers and in containers (section 10).
@@ -77,6 +77,7 @@ Small things left over:
 - [x] The save editor on the control panel, also on a phone.
 - [x] The save editor for guilds (name, leader, base level), the chests of a base and the one the guild shares (`core/worlds/guilds.py`, `chests.py`), and Pals as a file (`palfile.py`). In the window and on the control panel. Tried on worlds with one player and one base; a guild with several members only by moving its parts by hand.
 - [x] Websites of the user: folder, PHP with a choice of versions, database, address.
+- [x] Websites of the user in the control panel (`core/site/answers/websites.py`): state, on and off, backups and the way back, the security check, PHP's errors, and the settings that are safe from afar. Folder, port, address, database and what PHP may do stay in the window: whoever broke in there could open any folder. It has a right of its own, which customers never get.
 - [x] File permissions for websites, checked and repaired, on Linux and Windows.
 - [x] Protection of a website's files, and robots.txt, llms.txt, security.txt and the other standard files from simple choices.
 - [ ] Take over every idea that is missing here from the bots, managers and tools nobody looks after any more. They are read; what is open stands below.

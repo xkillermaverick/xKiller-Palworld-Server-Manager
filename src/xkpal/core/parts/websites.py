@@ -6,6 +6,7 @@ import contextlib
 import logging
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from .. import firewall, programs, runtimes
@@ -58,6 +59,10 @@ class Websites(BaseRuntime):
         self._dblAsked = 0.0
         # When the backup of a website failed, so that it is tried again tomorrow and not every few minutes.
         self._dicMissed: dict[str, float] = {}
+        # What somebody started on the control panel, for which website, and what came of the last one.
+        self.objJob: Task | None = None
+        self.strJobFor, self.strJobSaid, self.blnJobWell = "", "", True
+        self._lckJob = threading.Lock()
 
     @property
     def options(self) -> WebsitesSettings:
@@ -392,6 +397,28 @@ class Websites(BaseRuntime):
         """Closes or opens the website that is being restored. The caller holds the lock."""
         if self._blnOn:
             self.objHouse.bring(self.options)
+
+    def begin(self, objSite: WebsiteSettings, strTitle: str, fncDo: Callable[[Task], object]) -> bool:
+        """Does something slow beside everything else, one thing at a time. Says if it could begin."""
+        with self._lckJob:
+            if self.objJob is not None:
+                return False
+            objTask = self.objJob = Task(strTitle)
+            self.strJobFor, self.strJobSaid, self.blnJobWell = objSite.strId, "", True
+
+        def work() -> None:
+            """The slow part, and what the page says at the end."""
+            strSaid, blnWell = "That did not work.", False
+            try:
+                fncDo(objTask)
+                strSaid, blnWell = "Backup finished" if strTitle == "Backing up" else "Done", True
+            except (KitError, OSError, programs.ProgramError) as excError:
+                strSaid = str(excError)
+            finally:
+                self.strJobSaid, self.blnJobWell, self.objJob = strSaid, blnWell, None
+
+        self.objEngine.background(work, "websites-job", blnHeavy=True)
+        return True
 
     def _copy_due(self) -> None:
         """Makes the backups that are due, one after the other."""

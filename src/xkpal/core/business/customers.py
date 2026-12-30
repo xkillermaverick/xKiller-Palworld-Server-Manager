@@ -18,7 +18,7 @@ ROLE = "customer"
 # What a new customer may do on their own servers. The owner can change it like every other role.
 FIRST_ROLE = Role(ROLE, "Customer", ["view", "power", "save", "talk", "kick", "ban", "settings", "world", "events"])
 # These are about the owner's website and computer, so no customer ever gets them, whatever the role says.
-NEVER = frozenset({"people", "design", "files", "files_add", "files_remove"})
+NEVER = frozenset({"people", "design", "sites", "files", "files_add", "files_remove"})
 NOT_PAID = "The paid time is over."
 MOST_PLAYERS = 1000
 NAME_LIMIT = 40

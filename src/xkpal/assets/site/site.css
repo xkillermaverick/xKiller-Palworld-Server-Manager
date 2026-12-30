@@ -79,7 +79,7 @@ a[data-page="worldtools"] .tile { background: var(--blue); }
 .tile.large { width: 32px; height: 32px; border-radius: 9px; }
 .tile.large .icon { width: 19px; height: 19px; }
 a[data-page="mods"] .tile, .tile.purple { background: #a64bd6; }
-a[data-page="website"] .tile { background: #0c8f83; }
+a[data-page="website"] .tile, a[data-page="websites"] .tile { background: #0c8f83; }
 a[data-page="files"] .tile { background: #1f9fb8; }
 a[data-page="people"] .tile, a[data-page="friends"] .tile { background: #dd3a31; }
 a[data-page="customers"] .tile { background: #28b14c; }
@@ -499,6 +499,7 @@ dialog:has(.sheet) > .foot { position: sticky; bottom: -22px; margin: 0 -22px -2
   .plan { flex-wrap: wrap; }
   .plan > .words { flex: 1 0 calc(100% - 52px); }
   .plan .controls { width: 100%; justify-content: space-between; padding-inline-start: 50px; }
+  .plan.bare .controls { padding-inline-start: 0; }
   .somebody .tabs { width: 100%; }
   .somebody .tabs button { flex: 1; }
   .finding { flex-direction: column; }

@@ -33,6 +33,15 @@ SECRETS = re.compile(
 )
 
 
+# What each kind of mistake means for the owner of the website.
+WORDS = {
+    "everybody": "Every user of this computer can change it.",
+    "read": "It has passwords in it, and others on this computer can read it.",
+    "leads": "It leads to a place outside of the folder.",
+    "cannot": "The website cannot read it.",
+}
+
+
 @dataclass(frozen=True, slots=True)
 class Wrong:
     """One file or folder whose rights are too wide, or that leads somewhere else."""
