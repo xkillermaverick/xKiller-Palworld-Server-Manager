@@ -105,7 +105,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 - [x] Backups made by hand never age out ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
 - [x] After a crash: exit code, time online and Palworld's own reason in one line ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher), [Palisade](https://github.com/Shakes63/palisade)).
 - [ ] Look from outside if players can reach the port, and warn when RCON or the REST API can be reached too ([PalworldServerLauncher](https://github.com/SSyl/PalworldServerLauncher)).
-- [ ] Say when the internet provider shares one address between customers, and offer Tailscale or playit.gg ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
+- [x] Say when the internet provider shares one address between customers, or a second router is in front, and offer playit.gg (`core/routers.py`). Only routers with UPnP tell their address. Tried with a played router ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
 - [ ] Freeze the program while nobody plays instead of closing it, and wake it at the first knock ([palworld-server-docker](https://github.com/thijsvanloef/palworld-server-docker), [PalWorldServerProxy](https://github.com/krova/PalWorldServerProxy)).
 - [ ] Open ports on pfSense, UniFi and MikroTik routers with one click ([Palisade](https://github.com/Shakes63/palisade)).
 - [ ] Backups to WebDAV, SFTP or a Discord channel ([palworld-panel](https://github.com/uitok/palworld-panel), [palbot](https://github.com/dkoz/palworld-palbot)).

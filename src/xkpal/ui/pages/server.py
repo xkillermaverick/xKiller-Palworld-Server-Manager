@@ -9,19 +9,26 @@ from typing import TYPE_CHECKING
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QMenu
 
-from ...core import addresses, ways
+from ...core import addresses, routers, ways
 from ...core.language import shown
 from ...core.layout import WINDOWS
 from ..checks import FileCheck
 from ..forms import Form
 from ..homename import HomeNameCard
-from ..links import show_place
+from ..links import go, show_place
 from ..wall import WallLine
 from ..ways import WayPicker
 from ..widgets import Ask, Group, Line, Page, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
+
+
+# Why friends elsewhere cannot join, although the port is open in the router.
+_UNREACHED = {
+    routers.Why.SHARED: "Your internet provider shares it with other customers. Ask for an address of your own, or use a tunnel.",
+    routers.Why.BEHIND: "There is a second router in front of yours. Open the port in both, or use a tunnel.",
+}
 
 
 class Server(Page):
@@ -67,6 +74,11 @@ class Server(Page):
                 self.btnAway,
             )
         )
+        # Shown when the router itself only has an address inside another network.
+        self.wgtShared = pnlJoin.add(
+            Line("Nobody can reach this address", " ", button("playit.gg", lambda: go("https://playit.gg")))
+        )
+        self.wgtShared.setVisible(False)
         # Consoles have no field for an address. They only find what is in the game's own list.
         self.wgtConsoles = pnlJoin.add(
             Line("Xbox and PlayStation", "They find the server only in the community server list.")
@@ -162,7 +174,13 @@ class Server(Page):
             QGuiApplication.clipboard().setText(strWords)
             self.frmWindow.say(f"Your internet address is {strWords}. It was copied.")
 
+        def tell(enmWhy: routers.Why) -> None:
+            """Says when nobody can reach it. The router may need a few seconds for its answer."""
+            self.wgtShared.setVisible(enmWhy is not routers.Why.NOTHING)
+            self.wgtShared.lblHelp.setText(shown(_UNREACHED.get(enmWhy, " ")))
+
         self.objBridge.run(addresses.internet, show)
+        self.objBridge.run(lambda: routers.why(routers.outside()), tell)
 
     def _use(self, strFolder: str) -> None:
         """Uses another server folder."""
