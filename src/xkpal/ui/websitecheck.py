@@ -6,9 +6,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtCore import QBuffer, Qt, QTimer
+from PySide6.QtGui import QGuiApplication, QImage
+from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLineEdit, QScrollArea, QVBoxLayout, QWidget
 from shiboken6 import isValid
 
 from ..core.language import Name, shown
@@ -35,6 +35,12 @@ _WHO = (
 )
 _ASKS = {
     "about": ("What is the website about?", "One sentence.", "A clan for people who play Palworld together."),
+    "people": ("Who made the website?", "Everyone can read it.", "Anna, Bo"),
+    "ads": (
+        "Who sells the ads?",
+        "Your ad service gives you this line.",
+        "google.com, pub-1234567890, DIRECT, f08c47fec0942fa0",
+    ),
     "contact": ("Who gets reports?", "Everyone can read it, so do not take a private address.", "security@example.com"),
 }
 _TALLEST = 480
@@ -206,6 +212,9 @@ class StandardFiles(Sheet):
                 "OK",
             )
             return
+        elif objFile.strAsks == "picture":
+            self._pick_picture()
+            return
         elif objFile.strAsks in _ASKS:
             strTitle, strText, strHint = _ASKS[objFile.strAsks]
             strSaid = Ask.words(self, strTitle, strText, "Make", "", strHint)
@@ -213,12 +222,35 @@ class StandardFiles(Sheet):
                 strSaid = Ask.words(self, strTitle, strWrong, "Make", strSaid, strHint)
         if strSaid is None:
             return
+        self._attempt(lambda: rootfiles.make(self.objSite, objFile, strSaid))
+        if objFile.strAsks == "line" and Ask.sure(
+            self, "One line for your pages", "Phones find it through a line in the head of each page.", "Copy the line"
+        ):
+            QGuiApplication.clipboard().setText(f'<link rel="manifest" href="/{objFile.strFile}">')
+
+    def _attempt(self, fncWork: Callable[[], object]) -> None:
+        """Writes something, says when that does not work, and shows what is there now."""
+        self.lblProblem.hide()
         try:
-            rootfiles.make(self.objSite, objFile, strSaid)
+            fncWork()
         except OSError as excError:
             self.lblProblem.setText(shown(f"It could not be written. {excError.strerror or ''}".strip()))
             self.lblProblem.show()
         self._show()
+
+    def _pick_picture(self) -> None:
+        """Makes the small pictures from one the user chooses."""
+        strFile, _strKind = QFileDialog.getOpenFileName(
+            self, shown("Choose a picture"), "", "PNG, JPEG, WebP (*.png *.jpg *.jpeg *.webp)"
+        )
+        if not strFile:
+            return
+        dicPngs = pictures_from(strFile)
+        if not dicPngs:
+            self.lblProblem.setText(shown("This picture cannot be read."))
+            self.lblProblem.show()
+            return
+        self._attempt(lambda: rootfiles.put_pictures(self.objSite, dicPngs))
 
     def _ask_who(self) -> str | None:
         """Asks who may read the website."""
@@ -228,6 +260,22 @@ class StandardFiles(Sheet):
             cboWho.addItem(shown(strWords), strWho)
         frmAsk.layFields.addWidget(cboWho)
         return str(cboWho.currentData()) if frmAsk.exec() else None
+
+
+def pictures_from(strFile: str) -> dict[int, bytes]:
+    """The middle of a picture in every size a website needs, or nothing when it cannot be read."""
+    objWhole = QImage(strFile)
+    if objWhole.isNull():
+        return {}
+    intSide = min(objWhole.width(), objWhole.height())
+    objSquare = objWhole.copy((objWhole.width() - intSide) // 2, (objWhole.height() - intSide) // 2, intSide, intSide)
+    dicPngs = {}
+    for intSize in rootfiles.PICTURES:
+        objBuffer = QBuffer()
+        objBuffer.open(QBuffer.OpenModeFlag.WriteOnly)
+        objSquare.scaled(intSize, intSize, mode=Qt.TransformationMode.SmoothTransformation).save(objBuffer, "PNG")
+        dicPngs[intSize] = bytes(objBuffer.data().data())
+    return dicPngs
 
 
 def across(wgtBox: QWidget) -> QHBoxLayout:

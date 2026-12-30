@@ -6,6 +6,8 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QPushButton
 
 from conftest import spin, until
@@ -246,7 +248,7 @@ def test_the_checks_and_files_open(sites, tmp_path: Path, monkeypatch: pytest.Mo
     frmCheck.close()
 
     frmFiles = websitecheck.StandardFiles(sites.frmWindow, objSite)
-    assert len(_buttons(frmFiles, "Make")) == 5
+    assert len(_buttons(frmFiles, "Make")) == 9
     monkeypatch.setattr(Ask, "exec", lambda _frmAsk: 1)
     _buttons(frmFiles, "Make")[0].click()
     assert "Content-Signal" in (pthFolder / "robots.txt").read_text("utf-8")
@@ -255,6 +257,22 @@ def test_the_checks_and_files_open(sites, tmp_path: Path, monkeypatch: pytest.Mo
     monkeypatch.setattr(Ask, "words", lambda *_tupMore, **_dicMore: lstSaid.pop(0))
     frmFiles._make(websitecheck.rootfiles.ALL[3])
     assert "security@example.com" in (pthFolder / ".well-known" / "security.txt").read_text("utf-8")
+
+    # A wide picture keeps its middle. One that is none is told.
+    objIcon = next(objOne for objOne in websitecheck.rootfiles.ALL if objOne.strAsks == "picture")
+    objWide = QImage(300, 100, QImage.Format.Format_RGB32)
+    objWide.fill(Qt.GlobalColor.red)
+    objWide.save(str(tmp_path / "wide.png"))
+    (tmp_path / "bad.png").write_text("no picture", "utf-8")
+    lstPicked = [str(tmp_path / "bad.png"), str(tmp_path / "wide.png")]
+    monkeypatch.setattr(websitecheck.QFileDialog, "getOpenFileName", lambda *_tupMore: (lstPicked.pop(0), ""))
+    frmFiles._make(objIcon)
+    assert not frmFiles.lblProblem.isHidden() and not (pthFolder / "favicon.ico").exists()
+    frmFiles._make(objIcon)
+    assert QImage(str(pthFolder / "favicon.ico")).size().toTuple() == (48, 48)
+    assert QImage(str(pthFolder / "icon-512.png")).size().toTuple() == (512, 512)
+    frmFiles._make(next(objOne for objOne in websitecheck.rootfiles.ALL if objOne.strAsks == "line"))
+    assert "icon-512.png" in (pthFolder / "site.webmanifest").read_text("utf-8")
     frmFiles.close()
 
     frmData = websitecheck.DatabaseAccess(sites.frmWindow, sites.objWork, objSite)

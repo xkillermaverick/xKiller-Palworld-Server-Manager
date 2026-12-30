@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import struct
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -199,9 +201,39 @@ def test_the_page_for_lost_visitors_is_safe(pages: WebsiteSettings) -> None:
     assert "<site>" not in strPage
 
 
+def test_who_made_it_and_who_sells_ads(pages: WebsiteSettings) -> None:
+    """The people get a file of their own. A second ad service is added, and none is lost or named twice."""
+    assert _made(pages, rootfiles.HUMANS, "Anna, Bo").startswith("/* TEAM */\nAnna, Bo\n")
+    strOne, strTwo = "google.com, pub-1, DIRECT, f08c47fec0942fa0", "ads.example.com, 7, reseller"
+    assert _made(pages, rootfiles.ADS, strOne) == f"{strOne}\n"
+    assert _made(pages, rootfiles.ADS, strTwo) == f"{strOne}\n{strTwo}\n"
+    assert _made(pages, rootfiles.ADS, strOne) == f"{strOne}\n{strTwo}\n"
+
+
+def test_the_picture_and_the_app_for_phones(pages: WebsiteSettings) -> None:
+    """One picture gives the file every browser asks for and the ones for phones, which the manifest names."""
+    pthFolder = Path(pages.strFolder)
+    assert "icons" not in json.loads(_made(pages, rootfiles.MANIFEST))
+    rootfiles.put_pictures(pages, {48: b"\x89PNG small", 180: b"apple", 192: b"middle", 512: b"large"})
+    bytIcon = (pthFolder / "favicon.ico").read_bytes()
+    # One picture of 48 pixels, 22 bytes in, as the format wants it.
+    assert bytIcon[:8] == b"\0\0\1\0\1\0\x30\x30" and bytIcon[14:22] == struct.pack("<II", 10, 22)
+    assert bytIcon[22:] == b"\x89PNG small"
+    assert (pthFolder / "apple-touch-icon.png").read_bytes() == b"apple"
+    dicSaid = json.loads(_made(pages, rootfiles.MANIFEST))
+    assert (dicSaid["name"], dicSaid["start_url"]) == ("Clan <site>", "/")
+    assert [dicOne["sizes"] for dicOne in dicSaid["icons"]] == ["192x192", "512x512"]
+    rootfiles.put_pictures(pages, {48: b"new", 180: b"apple", 192: b"middle", 512: b"large"})
+    assert (pthFolder / "favicon.ico.old").read_bytes() == bytIcon
+
+
 @pytest.mark.parametrize(
     ("strAsks", "strSaid", "blnFits"),
     [
+        ("people", "", False),
+        ("people", "Anna", True),
+        ("ads", "google.com, pub-1, DIRECT, f08c47fec0942fa0", True),
+        ("ads", "google.com pub-1", False),
         ("contact", "a@b.de", True),
         ("contact", "https://example.com/report", True),
         ("contact", "call me", False),

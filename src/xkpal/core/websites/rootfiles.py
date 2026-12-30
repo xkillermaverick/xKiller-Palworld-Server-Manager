@@ -6,7 +6,9 @@ What robots.txt says is a request. Most services follow it, and nobody can make 
 from __future__ import annotations
 
 import html
+import json
 import re
+import struct
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -16,6 +18,9 @@ from ..settings import WebsiteSettings
 from .rights import walk
 
 ROBOTS, LLMS, SECURITY, SITEMAP, LOST = "robots.txt", "llms.txt", ".well-known/security.txt", "sitemap.xml", "404.html"
+ICON, MANIFEST, HUMANS, ADS = "favicon.ico", "site.webmanifest", "humans.txt", "ads.txt"
+# The pictures made from one, by their size: for browser tabs, for iPhones, and two for the manifest.
+PICTURES = {48: ICON, 180: "apple-touch-icon.png", 192: "icon-192.png", 512: "icon-512.png"}
 # Who robots.txt lets in.
 EVERYONE, NO_TRAINING, NOBODY = "everyone", "no_training", "nobody"
 # The names under which services come that collect texts to train an AI with.
@@ -42,6 +47,10 @@ ALL = (
     RootFile(LLMS, "Tells AI services in short what the website is about.", "about"),
     RootFile(SECURITY, "Says where somebody can report a security hole.", "contact"),
     RootFile(LOST, "What visitors see when a page is not there."),
+    RootFile(ICON, "The small picture in browser tabs and on phones.", "picture"),
+    RootFile(MANIFEST, "Lets phones keep the website like an app.", "line"),
+    RootFile(HUMANS, "Says who made the website.", "people"),
+    RootFile(ADS, "Says who may sell ads on the website.", "ads"),
 )
 
 
@@ -154,12 +163,38 @@ p {{ margin: 0 0 24px; }}
 """
 
 
+def _manifest(objSite: WebsiteSettings, _strSaid: str) -> str:
+    """The website as an app, in the words of https://www.w3.org/TR/appmanifest"""
+    dicAll: dict[str, object] = {"name": objSite.strName, "start_url": "/", "display": "standalone"}
+    lstIcons = [
+        {"src": f"/{PICTURES[intSize]}", "sizes": f"{intSize}x{intSize}", "type": "image/png"}
+        for intSize in (192, 512)
+        if (Path(objSite.strFolder) / PICTURES[intSize]).is_file()
+    ]
+    return json.dumps(dicAll | ({"icons": lstIcons} if lstIcons else {}), ensure_ascii=False, indent=2) + "\n"
+
+
+def _humans(objSite: WebsiteSettings, strSaid: str) -> str:
+    """The people behind the website, the way https://humanstxt.org wants it."""
+    return f"/* TEAM */\n{strSaid}\n\n/* SITE */\n{_home(objSite)}\nLast update: {datetime.now(UTC):%Y/%m/%d}\n"
+
+
+def _ads(objSite: WebsiteSettings, strSaid: str) -> str:
+    """Who may sell ads, the way https://iabtechlab.com/ads-txt wants it. The services that are there already stay."""
+    pthFile = Path(objSite.strFolder) / ADS
+    lstLines = pthFile.read_text("utf-8", "replace").splitlines() if pthFile.is_file() else []
+    return "\n".join(lstLines if strSaid in lstLines else [*lstLines, strSaid]) + "\n"
+
+
 _MAKERS: dict[str, Callable[[WebsiteSettings, str], str]] = {
     ROBOTS: _robots,
     SITEMAP: _sitemap,
     LLMS: _llms,
     SECURITY: _security,
     LOST: _lost,
+    MANIFEST: _manifest,
+    HUMANS: _humans,
+    ADS: _ads,
 }
 
 
@@ -171,16 +206,35 @@ def wrong(objFile: RootFile, strSaid: str) -> str:
         return "Say it in a sentence."
     if objFile.strAsks == "contact" and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+|(https://|mailto:|tel:)\S+", strSaid):
         return "Type in an email address, or the address of a page."
+    if objFile.strAsks == "people" and not strSaid:
+        return "Type in at least one name."
+    if objFile.strAsks == "ads" and not re.fullmatch(
+        r"[\w.-]+\.\w+\s*,\s*[^,]+,\s*(DIRECT|RESELLER)\s*(,\s*\w+)?", strSaid, re.IGNORECASE
+    ):
+        return "Copy the whole line from your ad service."
     return ""
 
 
 def make(objSite: WebsiteSettings, objFile: RootFile, strSaid: str = "") -> Path:
     """Writes a good first version. One that is there is kept beside it, unless it is the same."""
-    pthFile = file(objSite, objFile)
-    strText = _MAKERS[objFile.strFile](objSite, strSaid.strip())
-    if pthFile.is_file() and pthFile.read_text("utf-8", "replace") != strText:
+    return _write(file(objSite, objFile), _MAKERS[objFile.strFile](objSite, strSaid.strip()).encode())
+
+
+def put_pictures(objSite: WebsiteSettings, dicPngs: dict[int, bytes]) -> None:
+    """Writes the pictures for tabs and phones. Each comes as a PNG of its size, listed in ``PICTURES``."""
+    for intSize, strFile in PICTURES.items():
+        bytPicture = dicPngs[intSize]
+        if strFile == ICON:
+            # The old format takes a PNG when a list with one entry stands in front of it.
+            bytPicture = struct.pack("<3H4B2H2I", 0, 1, 1, intSize, intSize, 0, 0, 1, 32, len(bytPicture), 22) + bytPicture
+        _write(Path(objSite.strFolder) / strFile, bytPicture)
+
+
+def _write(pthFile: Path, bytNew: bytes) -> Path:
+    """Writes a file, and keeps another one that was there beside it."""
+    if pthFile.is_file() and pthFile.read_bytes() != bytNew:
         # The web servers never give out a file with this ending.
         pthFile.replace(pthFile.with_name(f"{pthFile.name}.old"))
     pthFile.parent.mkdir(parents=True, exist_ok=True)
-    pthFile.write_text(strText, "utf-8", newline="\n")
+    pthFile.write_bytes(bytNew)
     return pthFile
