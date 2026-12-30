@@ -203,7 +203,7 @@ def test_a_round_over_both(pair: Pair) -> None:
     assert [objTurn.enmStep for objTurn in objRound.lstTurns] == ["done", "done"], objRound.lstTurns
     until(lambda: pair.near.dicState["since"] > dblBefore[0] and pair.far.dicState["since"] > dblBefore[1])
     assert pair.far.dicState["since"] > pair.near.dicState["since"]
-    assert any("2 of 2 done" in strTitle for strTitle in pair.objNear.titles())
+    until(lambda: any("2 of 2 done" in strTitle for strTitle in pair.objNear.titles()))
 
 
 def test_shared_bans(pair: Pair, monkeypatch: pytest.MonkeyPatch) -> None:
