@@ -244,6 +244,11 @@ class AppPaths:
         return self.pthRoot / "looks.json"
 
     @property
+    def map_picture(self) -> Path:
+        """The folder with the clean copy of the picture behind the map."""
+        return self.pthRoot / "map-picture"
+
+    @property
     def themes(self) -> Path:
         """The folder with theme files that were added or made by hand."""
         return self.pthRoot / "themes"

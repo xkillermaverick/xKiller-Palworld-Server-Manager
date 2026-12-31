@@ -57,3 +57,31 @@ def test_tabs_stand_beside_the_title(bench: Bench, window: Any, strPage: str) ->
     (wgtTabs,) = pnlPage.wgtHead.findChildren(Tabs)
     spin(lambda: wgtTabs.isVisible() and wgtTabs.geometry().left() >= pnlPage.lblTitle.geometry().right())
     assert abs(wgtTabs.geometry().center().y() - pnlPage.lblTitle.geometry().center().y()) <= 3
+
+
+def test_a_picture_for_the_map_is_copied_clean(bench, window, tmp_path, monkeypatch) -> None:
+    """The app keeps its own copy, so the first one can be moved or deleted. What is no picture changes nothing."""
+    from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QFileDialog
+
+    from xkpal.ui.pages.map import Map
+
+    objOptions = bench.objEngine.settings.objInterface
+    pthPicture, pthWrong = tmp_path / "map.png", tmp_path / "wrong.png"
+    objImage = QImage(64, 64, QImage.Format.Format_RGB32)
+    objImage.fill(0x336699)
+    objImage.save(str(pthPicture))
+    pthWrong.write_bytes(b"MZ this is a program")
+    wgtMap = Map(window)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_varAny: (str(pthPicture), ""))
+    wgtMap._choose()
+    spin(lambda: objOptions.strMapPicture != "")
+    assert objOptions.strMapPicture.startswith(str(bench.objEngine.objPaths.map_picture))
+    pthPicture.unlink()
+    assert not wgtMap.wgtChart.pixPicture.isNull()
+    strBefore, lstSaid = objOptions.strMapPicture, []
+    window.objBridge.sigNotice.connect(lambda strText, _strKind: lstSaid.append(strText))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_varAny: (str(pthWrong), ""))
+    wgtMap._choose()
+    spin(lambda: bool(lstSaid))
+    assert objOptions.strMapPicture == strBefore

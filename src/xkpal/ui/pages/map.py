@@ -12,6 +12,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPaintEvent, QPen, QPixmap, QResizeEvent
 from PySide6.QtWidgets import QBoxLayout, QFileDialog, QVBoxLayout, QWidget
 
+from ...core import lookfile
 from ...core.engine import Link
 from ...core.language import Name, shown
 from ...core.rest import Actor, map_position
@@ -292,7 +293,8 @@ class Map(Page):
             self.frmWindow, shown("Choose a picture of the whole map"), "", "Pictures (*.png *.jpg *.jpeg *.webp)"
         )
         if strPath:
-            self._use(strPath)
+            pthOwn = self.objEngine.objPaths.map_picture
+            self.objBridge.run(lambda: str(lookfile.take_background(Path(strPath), pthOwn)), self._use)
 
     def _use(self, strPath: str) -> None:
         """Uses a picture, or none."""
