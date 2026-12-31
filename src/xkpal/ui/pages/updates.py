@@ -15,7 +15,7 @@ from ...core import addons, pieces, runtimes, text
 from ...core.hosting import backends, makers
 from ...core.language import shown
 from ...core.layout import LINUX, WINDOWS
-from ...core.paths import is_finished
+from ...core.paths import is_finished, profiles
 from ...core.tasks import Task
 from ..closed import Closed
 from ..folds import FeatureForm
@@ -204,6 +204,13 @@ class Updates(Page):
             )
             self.wgtNoTrial = Closed(self.objBridge, "tool.trial")
             pnlForm.add(self.wgtNoTrial, blnJoined=True)
+        if self.objEngine.objPaths.strProfile or profiles():
+            pnlForm.switch(
+                "Download once for every server here",
+                "The others copy it from the first one, and Steam checks it.",
+                objOptions,
+                "blnFromHere",
+            )
         pnlForm.number("Check every", "", objOptions, "dblCheckHours", "hours")
         pnlForm.number("Warn players", "", objOptions, "intWarnMinutes", "minutes before", strZero="No warning")
         pnlForm.switch(

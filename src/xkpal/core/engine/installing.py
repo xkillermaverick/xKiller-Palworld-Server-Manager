@@ -64,7 +64,7 @@ class Installing(Trying):
                 self._enmTaskState = State.INSTALLING
                 if not blnFresh and self.objLayout is not None and saves.list_worlds(self.objLayout):
                     self._backup_or_warn(objTask, "update")
-                if not blnFresh:
+                if not self._bring_here(objTask, objTarget) and not blnFresh:
                     self._keep_version(objTask)
                 # Windows asks for permission at the beginning, while somebody still sits here.
                 blnFine = self._offer_runtime(objTask, objTarget)
@@ -110,7 +110,8 @@ class Installing(Trying):
                     return  # The test takes too long for a start. It is done while the server runs.
             if saves.list_worlds(objLayout):
                 self._backup_or_warn(objTask, "update")
-            self._keep_version(objTask)
+            if not self._bring_here(objTask, objLayout):
+                self._keep_version(objTask)
             with self.lckSteamLock:
                 self.objProcess.install(self.steamcmd, objTask, lambda strLine: self.objBus.publish(LogLine(strLine)))
             if (strAfter := objLayout.installed_build()) != strBefore:

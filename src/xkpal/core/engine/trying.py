@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import logging
 import shutil
 import tempfile
 from pathlib import Path
@@ -10,15 +11,18 @@ from typing import TYPE_CHECKING
 
 import psutil
 
-from .. import account, addons, backup, saves
+from .. import account, addons, backup, saves, versions
 from ..addons import PALDEFENDER, Addons
 from ..backup import BackupError
 from ..events import Kind, Level
-from ..layout import COPY_FOLDER
+from ..files import read_json
+from ..layout import COPY_FOLDER, ServerLayout
+from ..paths import AppPaths, profiles
 from ..process import LaunchError
 from ..steamcmd import SteamError
 from ..tasks import Task
 from ..text import size
+from ..versions import VersionError
 from .states import LogLine
 from .steps import Steps
 
@@ -26,8 +30,22 @@ if TYPE_CHECKING:
     from ..trial import Verdict
     from ..trial.double import Double
 
+logApp = logging.getLogger(__name__)
+
 # What a small world needs. A server that runs says itself how much more it is.
 _LEAST_MEMORY = 2 * 1024**3
+
+
+def _others(objTarget: ServerLayout) -> list[ServerLayout]:
+    """The other servers this app looks after on this computer, for the same system as this one."""
+    lstFound = []
+    for strProfile in ("", *profiles()):
+        varRead = read_json(AppPaths.default(strProfile).settings)
+        varServer = varRead.get("server") if isinstance(varRead, dict) else None
+        strFolder = varServer.get("folder") if isinstance(varServer, dict) else None
+        if isinstance(strFolder, str) and strFolder and Path(strFolder).resolve() != objTarget.pthRoot.resolve():
+            lstFound.append(ServerLayout(Path(strFolder), objTarget.blnWindows))
+    return lstFound
 
 
 class Trying(Steps):
@@ -80,6 +98,29 @@ class Trying(Steps):
         with self.lckSteamLock:
             return self.steamcmd.latest_build(objTask)
 
+    def _bring_here(self, objTask: Task, objTarget: ServerLayout) -> bool:
+        """Copies the newest version from another server on this computer, when one has it already.
+
+        Steam still looks at every file afterwards, and then has nothing to send. When this does not work, everything is
+        done the usual way, so nobody has to know about it.
+        """
+        if not self.settings.objServerUpdate.blnFromHere or self.settings.objServer.objWay.strWay == "kept":
+            return False
+        lstOthers = [objOne for objOne in _others(objTarget) if versions.whole(objOne)]
+        if not lstOthers:
+            return False
+        strNewest = self._newest(objTask)
+        objFrom = next((objOne for objOne in lstOthers if objOne.installed_build() == strNewest), None)
+        if not strNewest or objFrom is None or objTarget.installed_build() == strNewest:
+            return False
+        try:
+            versions.bring(objFrom, objTarget, objTask)
+            versions.thin(objTarget, self.objVersions, self.settings.objServerUpdate.intKeepVersions)
+        except (VersionError, OSError) as excError:
+            logApp.info("The new version was not copied from %s: %s", objFrom.pthRoot, excError)
+            return False
+        return True
+
     def _try_first(self, objTask: Task) -> None:
         """Tests an update before it is installed, if the owner wants that. Stops the update when it does not work."""
         if not self.settings.objServerUpdate.blnTryFirst or not self.can_try or self.objLayout is None:
@@ -126,6 +167,7 @@ class Trying(Steps):
                 def update(objCopy: Double) -> None:
                     """Puts the new version into the copy, and the PalDefender that goes with it."""
                     if strNewest not in ("", objCopy.objLayout.installed_build()):
+                        self._bring_here(objTask, objCopy.objLayout)
                         with self.lckSteamLock:
                             objCopy.objProcess.install(
                                 self.steamcmd, objTask, lambda strLine: self.objBus.publish(LogLine(strLine))

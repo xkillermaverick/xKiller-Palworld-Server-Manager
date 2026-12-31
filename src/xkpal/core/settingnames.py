@@ -121,6 +121,7 @@ NAMES = {
     "server_update.at_start": "Check before each start",
     "server_update.stay": "Stay on this version",
     "server_update.try_first": "Test first",
+    "server_update.from_here": "Download once for every server here",
     "server_update.keep_versions": "Older versions to keep",
     "server_update.steam_account": "Steam account",
     "addon_update.install": "Install automatically",

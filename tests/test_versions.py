@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import time
 import zipfile
@@ -268,6 +269,77 @@ def test_an_account_name_is_only_a_name(strAccount):
     """It becomes a part of a command."""
     with pytest.raises(SteamError):
         steamcmd.tidy_account(strAccount)
+
+
+# From one server to the next
+
+
+def test_the_next_server_takes_it_from_the_first(tmp_path):
+    """The game comes from there, and everything of the owner stays. The old version is kept for going back."""
+    objFirst, objNext = make_server(tmp_path / "first", NEW), make_server(tmp_path / "next", OLD)
+    write(objFirst.paks / "Only theirs.pak", "mod of the first")
+    write(objFirst.saved / "SaveGames/0/B/Level.sav", "world of the first")
+    dicBefore = look(objFirst)
+    versions.bring(objFirst, objNext, Task("Update"))
+    dicNow = look(objNext)
+    assert versions.identify(objNext) == versions.Version(*NEW)
+    assert "game 100" not in dicNow.values() and "game 101" in dicNow.values()
+    assert not [strFile for strFile, strText in dicNow.items() if "of the first" in strText]
+    assert dicNow["Pal/Saved/SaveGames/0/A/Level.sav"] == "world" and dicNow["Pal/Content/Paks/MyMod.pak"] == "mod"
+    assert [pthOne.name for pthOne in versions.folder(objNext).iterdir()] == [OLD[0]]
+    assert look(objFirst) == dicBefore
+
+
+def test_a_new_server_starts_with_it(tmp_path):
+    """An empty folder gets the game and nothing else, and nothing half done stays there."""
+    objFirst, objFresh = make_server(tmp_path / "first", NEW), ServerLayout(tmp_path / "fresh", False)
+    versions.bring(objFirst, objFresh, Task("Install"))
+    assert versions.whole(objFresh)
+    assert set(look(objFresh).values()) >= {"game 101"} and "mod" not in look(objFresh).values()
+    assert not list(versions.folder(objFresh).iterdir())
+
+
+def test_a_server_that_changes_meanwhile_is_not_taken(tmp_path, monkeypatch):
+    """Steam works on the first one while it is copied. Then the next one stays as it was."""
+    objFirst, objNext = make_server(tmp_path / "first", NEW), make_server(tmp_path / "next", OLD)
+    dicBefore, fncKeep = look(objNext), versions.keep
+
+    def keep(objLayout, *varMore):
+        """Copies it, and then Steam begins with the first one."""
+        fncKeep(objLayout, *varMore)
+        pthRecord = objLayout.manifest()
+        pthRecord.write_text(pthRecord.read_text().replace('"StateFlags"\t\t"4"', '"StateFlags"\t\t"1026"'))
+
+    monkeypatch.setattr(versions, "keep", keep)
+    with pytest.raises(versions.VersionError, match="changed at the same time"):
+        versions.bring(objFirst, objNext, Task("Update"))
+    assert not versions.whole(objFirst)
+    assert look(objNext) == dicBefore and not list(versions.folder(objNext).iterdir())
+
+
+@pytest.mark.parametrize("blnOn", [True, False])
+def test_steam_sends_a_version_once(bench, monkeypatch, tmp_path, blnOn):
+    """The engine finds the other server by its settings, and Steam still has the last word."""
+    objEngine, objOther = bench.objEngine, make_server(tmp_path / "other", NEW)
+    objOther = ServerLayout(objOther.pthRoot, objEngine.objLayout.blnWindows)
+    make_server(objOther.pthRoot, NEW, blnWindows=objOther.blnWindows)
+    monkeypatch.setenv("XKPAL_DATA", str(tmp_path / "data"))
+    write(tmp_path / "data/servers/Second/settings.json", json.dumps({"server": {"folder": str(objOther.pthRoot)}}))
+    versions.write_record(objEngine.objLayout, *OLD)
+    objEngine.settings.objServerUpdate.blnFromHere = blnOn
+    grow_up(bench, monkeypatch)
+    lstBefore = []
+    fncInstall = type(objEngine.objProcess).install
+    monkeypatch.setattr(
+        type(objEngine.objProcess),
+        "install",
+        lambda *varWhat: (lstBefore.append(objEngine.objLayout.installed_build()), fncInstall(*varWhat)),
+    )
+    objTask = objEngine.install_server()
+    assert objTask.objFinished.wait(60) and not objTask.strProblem
+    assert lstBefore == ["101" if blnOn else "100"]
+    assert (objEngine.objLayout.pthRoot / "Engine/Content/Slate.txt").is_file() == blnOn
+    assert [objKept.pthFolder.name for objKept in versions.kept(objEngine.objLayout, objEngine.objVersions)] == ["100"]
 
 
 # The whole way

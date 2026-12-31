@@ -15,6 +15,7 @@ New
 - Bring back one player: Save editor, Player, Choose a copy. The character, the Pals and the items of one player come back out of an older copy of the world, and everybody else goes on as they are. In the control panel too.
 - Customers and others who may restore backups bring back one player themselves: control panel, Backups. How often a week is up to you.
 - Two people for dangerous things: on the control panel, going back to a backup, removing people or customers and emptying the bin can wait until somebody else agrees. Turn it on in Remote control, People.
+- Several servers on one computer: a new Palworld is downloaded once. The other servers copy it from the first one, and Steam checks it.
 - A start screen: the two halves of the logo come together while the app opens. A click skips it, and it can be turned off under App settings.
 - A damaged backup, or a damaged zip with a world: what can still be read is saved as a new one, and the app says what is lost. In the control panel too.
 - Damaged files, files with a password and files that are something else are refused in plain words everywhere.

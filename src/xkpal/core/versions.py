@@ -279,20 +279,21 @@ def _listed(pthRoot: Path) -> set[str]:
 # Keeping a copy
 
 
-def keep(objLayout: ServerLayout, objTask: Task) -> Path | None:
-    """Copies the installed version aside. None when it is already there.
+def keep(objLayout: ServerLayout, objTask: Task, objOwner: ServerLayout | None = None) -> Path | None:
+    """Copies the installed version aside, for ``objOwner`` when that is another server. None when it is already there.
 
     Raises VersionError when there is not enough room, or when the copy did not work out.
     """
     objVersion = identify(objLayout)
     if not (objVersion.strBuild or objVersion.strManifest):
         raise VersionError("Steam's record of the installed version is missing, so it was not kept.")
-    pthTarget = _place(objLayout, objVersion)
+    pthTarget = _place(objOwner or objLayout, objVersion)
     if ServerLayout(pthTarget, objLayout.blnWindows).installed:
         return None
-    pthPartial = folder(objLayout) / f".{pthTarget.name}"
+    pthPartial = pthTarget.with_name(f".{pthTarget.name}")
     lstFiles = list(game_files(objLayout))
     intTotal = sum((objLayout.pthRoot / pthFile).stat().st_size for pthFile in lstFiles)
+    strDoing = "Keeping the old version" if objOwner is None else "Copying from another server here"
     try:
         shutil.rmtree(pthPartial, ignore_errors=True)
         pthPartial.mkdir(parents=True)
@@ -302,7 +303,7 @@ def keep(objLayout: ServerLayout, objTask: Task) -> Path | None:
         for pthFile in lstFiles:
             pthTo = pthPartial / pthFile
             pthTo.parent.mkdir(parents=True, exist_ok=True)
-            intDone = _copy(objLayout.pthRoot / pthFile, pthTo, objTask, intDone, intTotal)
+            intDone = _copy(objLayout.pthRoot / pthFile, pthTo, objTask, intDone, intTotal, strDoing)
         pthRecord = objLayout.manifest()
         assert pthRecord is not None
         (pthPartial / RECORD).parent.mkdir(exist_ok=True)
@@ -321,7 +322,7 @@ def _place(objLayout: ServerLayout, objVersion: Version) -> Path:
     return folder(objLayout) / (objVersion.strBuild or f"m{objVersion.strManifest}")
 
 
-def _copy(pthFrom: Path, pthTo: Path, objTask: Task, intDone: int, intTotal: int) -> int:
+def _copy(pthFrom: Path, pthTo: Path, objTask: Task, intDone: int, intTotal: int, strDoing: str) -> int:
     """Copies one file and says how far everything is. Nearly all of it is one large file, so it goes in pieces."""
     if clone_file(pthFrom, pthTo):
         return intDone + pthTo.stat().st_size
@@ -330,9 +331,44 @@ def _copy(pthFrom: Path, pthTo: Path, objTask: Task, intDone: int, intTotal: int
             objTask.check()
             filTo.write(bytPiece)
             intDone += len(bytPiece)
-            objTask.update("Keeping the old version", intDone * 100 / max(1, intTotal))
+            objTask.update(strDoing, intDone * 100 / max(1, intTotal))
     shutil.copystat(pthFrom, pthTo)
     return intDone
+
+
+def whole(objLayout: ServerLayout) -> bool:
+    """Says if Steam had finished with this server, so that nothing of it is half done."""
+    pthRecord = objLayout.manifest()
+    if pthRecord is None or not objLayout.installed:
+        return False
+    try:
+        return bool(re.search(r'"StateFlags"\s+"4"', pthRecord.read_text(encoding="utf-8", errors="replace")))
+    except OSError:
+        return False
+
+
+def bring(objFrom: ServerLayout, objTo: ServerLayout, objTask: Task) -> None:
+    """Gives a server the version that another one on this computer has.
+
+    Everything is copied beside it first and then put in place at once. The version that was there is kept, like before
+    every change. Raises VersionError when it did not work out, and then the server is as it was.
+    """
+    objVersion = identify(objFrom)
+    keep(objFrom, objTask, objTo)
+    pthReady = _place(objTo, objVersion)
+    if identify(objFrom) != objVersion or not whole(objFrom):
+        shutil.rmtree(pthReady, ignore_errors=True)
+        raise VersionError("The other server was changed at the same time.")
+    if objTo.installed:
+        swap(objTo, Kept(pthReady, objVersion, 0))
+        return
+    try:
+        for pthFile in [pthOne for pthOne in pthReady.rglob("*") if pthOne.is_file()]:
+            move_file(pthFile, objTo.pthRoot / pthFile.relative_to(pthReady))
+    except OSError as excError:
+        raise VersionError(f"The files could not be put in place: {excError.strerror or excError}") from excError
+    finally:
+        shutil.rmtree(pthReady, ignore_errors=True)
 
 
 def thin(objLayout: ServerLayout, objLog: VersionLog, intKeep: int) -> None:
