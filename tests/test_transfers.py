@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import socket
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -161,3 +163,29 @@ def test_names_stay_in_their_folder(tmp_path: Path) -> None:
     (tmp_path / "Mod.zip").touch()
     assert free_name(tmp_path, "Mod.zip").name == "Mod (2).zip"
     assert free_name(tmp_path, "...").name == "download"
+
+
+def test_downloads_go_through_the_proxy() -> None:
+    """The proxy is asked for the host, SteamCMD gets the same address, and a proxy that fails is named."""
+    objDoor = socket.create_server(("127.0.0.1", 0))
+    lstAsked: list[bytes] = []
+
+    def answer() -> None:
+        """Plays a proxy that refuses."""
+        objLine = objDoor.accept()[0]
+        lstAsked.append(objLine.recv(4096).split(b"\r\n")[0])
+        objLine.sendall(b"HTTP/1.1 502 No\r\n\r\n")
+        objLine.close()
+
+    thrProxy = threading.Thread(target=answer, daemon=True)
+    thrProxy.start()
+    try:
+        fetching.use_proxy(f"127.0.0.1:{objDoor.getsockname()[1]}")
+        assert fetching.with_proxy()["https_proxy"] == f"http://127.0.0.1:{objDoor.getsockname()[1]}"
+        with pytest.raises(fetching.DownloadError, match=r"example.com through your proxy"):
+            fetching.fetch_bytes("https://example.com/file")
+        thrProxy.join(5)
+        assert lstAsked == [b"CONNECT example.com:443 HTTP/1.0"] or lstAsked == [b"CONNECT example.com:443 HTTP/1.1"]
+    finally:
+        fetching.use_proxy("")
+        objDoor.close()

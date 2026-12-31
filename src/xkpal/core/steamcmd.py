@@ -13,7 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import packages
-from .download import download
+from .download import download, with_proxy
 from .layout import CAN_HOST, LINUX, MAC, SERVER_APP, WINDOWS, ServerLayout
 from .power import copy_file
 from .programs import ProgramError
@@ -145,6 +145,7 @@ class SteamCmd:
             prcSteam = subprocess.Popen(
                 lstCommand,
                 cwd=self.pthFolder if self.pthFolder.is_dir() else None,
+                env=with_proxy(),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,

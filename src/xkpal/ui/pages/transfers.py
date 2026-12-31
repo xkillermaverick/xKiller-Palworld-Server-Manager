@@ -153,6 +153,12 @@ class Transfers(Page):
             "KB a second",
             strZero="No limit",
         )
+        pnlForm.secret(
+            "Proxy",
+            "For countries where Steam or GitHub is slow. Empty uses the one of your system. SteamCMD may ignore it.",
+            "download_proxy",
+            "http://192.168.1.2:8080",
+        )
 
         def pick(strFolder: str) -> None:
             """Uses another folder from the next download on."""

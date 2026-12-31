@@ -56,6 +56,26 @@ class _SecureRedirects(urllib.request.HTTPRedirectHandler):
 
 
 _objOpener = urllib.request.build_opener(_SecureRedirects)
+_strProxy = ""
+
+
+def use_proxy(strProxy: str) -> None:
+    """Sends every download through this address. Without one, it goes the way the system says."""
+    global _objOpener, _strProxy
+    strProxy = strProxy.strip()
+    if strProxy and "://" not in strProxy:
+        strProxy = f"http://{strProxy}"
+    if strProxy == _strProxy:
+        return
+    dicBoth = {"http": strProxy, "https": strProxy}
+    lstWay = [urllib.request.ProxyHandler(dicBoth)] if strProxy else []
+    _objOpener, _strProxy = urllib.request.build_opener(_SecureRedirects, *lstWay), strProxy
+
+
+def with_proxy() -> dict[str, str]:
+    """The environment for another program that downloads, so that it goes the same way."""
+    dicProxy = dict.fromkeys(("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"), _strProxy)
+    return {**os.environ, **(dicProxy if _strProxy else {})}
 
 
 def closed(strUrl: str) -> str:
@@ -92,17 +112,21 @@ def _open(
     if (strWhy := closed(strUrl)) and not blnEven:
         raise DownloadError(strWhy)
     objRequest = urllib.request.Request(strUrl, bytBody, {"User-Agent": USER_AGENT, **(dicHeaders or {})})
+    strHost = objRequest.host  # A proxy puts its own name there.
     # GitHub answers a stranger only sixty times an hour. Many programs share this name for a key that lifts that.
-    if objRequest.host == "api.github.com" and (strKey := os.environ.get("GITHUB_TOKEN")):
+    if strHost == "api.github.com" and (strKey := os.environ.get("GITHUB_TOKEN")):
         objRequest.add_unredirected_header("Authorization", f"Bearer {strKey}")
     try:
         return _objOpener.open(objRequest, timeout=dblTimeout)
     except urllib.error.HTTPError as excError:
-        strWords = _too_often(excError) or f"{objRequest.host} answered with error {excError.code}."
+        strWords = _too_often(excError) or f"{strHost} answered with error {excError.code}."
         excError.close()
         raise DownloadError(strWords) from excError
     except (OSError, ValueError) as excError:
-        raise DownloadError(f"Could not reach {objRequest.host}. Check the internet connection.") from excError
+        if _strProxy:
+            strWords = f"Could not reach {strHost} through your proxy. Look at its address under Downloads."
+            raise DownloadError(strWords) from excError
+        raise DownloadError(f"Could not reach {strHost}. Check the internet connection.") from excError
 
 
 def fetch_bytes(

@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .. import account, eventlook, ini, language, themefile, versions, ways
+from .. import account, download, eventlook, ini, language, themefile, versions, ways
 from ..addons import Addons
 from ..commercial import License
 from ..door import Door
@@ -60,6 +60,7 @@ class Base:
         self.objPaths = objPaths.ensure()
         self.objStore = SettingsStore(objPaths.settings)
         self.objSecrets = SecretStore(objPaths.secrets)
+        download.use_proxy(self.objSecrets.get("download_proxy"))
         self.objBus = EventBus()
         self.objHistory = History(objPaths.history)
         self.objEventFile = EventFile(
@@ -313,6 +314,7 @@ class Base:
         self.objStore.save()
         for strTitle, strDetail in lstChanges:
             self.announce_event(Kind.SETTING, strTitle, strDetail)
+        download.use_proxy(self.objSecrets.get("download_proxy"))
         self.objWebsite.apply()
         self._blnFeaturesDirty = True
         self._objWake.set()

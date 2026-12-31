@@ -113,7 +113,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 - [ ] Freeze the program while nobody plays instead of closing it, and wake it at the first knock ([palworld-server-docker](https://github.com/thijsvanloef/palworld-server-docker), [PalWorldServerProxy](https://github.com/krova/PalWorldServerProxy)).
 - [ ] Open ports on pfSense, UniFi and MikroTik routers with one click ([Palisade](https://github.com/Shakes63/palisade)).
 - [x] Backups to WebDAV and S3 (`core/away.py`): after each backup, thinned there too, and brought back on a new computer. Tried against a small server of our own, and the signature against Amazon's published example. SFTP needs another library and is left out ([palworld-panel](https://github.com/uitok/palworld-panel), [palbot](https://github.com/dkoz/palworld-palbot)).
-- [ ] A proxy for downloads, for countries where Steam or GitHub is slow ([palworld-panel](https://github.com/uitok/palworld-panel)).
+- [x] A proxy for downloads, for countries where Steam or GitHub is slow (`download.use_proxy`). SteamCMD gets it too, but nobody has seen yet if it listens ([palworld-panel](https://github.com/uitok/palworld-panel)).
 - [x] A support file with versions, settings and logs, without passwords, is under Settings, App, Save report ([AutoPalExpress](https://github.com/Kvitekvist/AutoPalExpress)).
 - [x] Gaps in the graphs stay gaps, and one more graph for seven days ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
 
