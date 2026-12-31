@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 from ...core import text
 from ...core.files import write_json
 from ...core.language import Name, shown
-from ...core.worlds import palfile, sources
+from ...core.worlds import palfile, recall, sources
 from ...core.worlds.beings import Details
 from ...core.worlds.edit import Being, Change
 from ...core.worlds.editing import Place, Session
@@ -39,7 +39,7 @@ from .. import faces, theme
 from ..faces import Face
 from ..forms import Choice, Number
 from ..look.controls import Glyph
-from ..widgets import Ask, Bar, Empty, Index, Line, Page, Search, Tabs, Tile, button, corner, label
+from ..widgets import Ask, Bar, Empty, Index, Line, Page, Search, Switch, Tabs, Tile, button, corner, label
 from ..worldsteps import Tool, WorldStep
 from . import pickers
 from .palsheet import PalSheet
@@ -49,6 +49,7 @@ from .tiles import BOLD, Things, written
 
 if TYPE_CHECKING:
     from ...core.tasks import Task
+    from ...core.worlds.check import Copy
     from ..window import Window
 
 # With less width than this the list becomes a drop-down.
@@ -56,6 +57,12 @@ _WIDE, _SIDE = 760, 236
 # What Qt takes for no limit.
 _ENDLESS = 16_777_215
 _PALS, _ITEMS, _PLAYER = range(3)
+# What can come back out of an older copy, and what that means.
+_RECALLED = {
+    recall.CHARACTER: ("Character", "Level, points, technology, everything done so far, and the place."),
+    recall.PALS: ("Pals", "Those that are gone come back. Pals in a base belong to the guild and stay as they are."),
+    recall.ITEMS: ("Items", "The bags become what they were. What is in them now is gone."),
+}
 
 
 class Somebody(NamedTuple):
@@ -500,6 +507,40 @@ class SaveEditor(Tool):
         if self.objSession is not None:
             self.objSession.take_back()
             self.show_now()
+
+    def recall(self, strPlayer: str) -> None:
+        """Looks for older copies this player is in, asks which one and what of it, and brings that back."""
+
+        def ask(lstCopies: list[Copy]) -> None:
+            """Asks, as soon as all copies were looked at."""
+            objSession = self.objSession
+            if objSession is None:
+                return
+            if not lstCopies:
+                self.frmWindow.say("This player is in no older copy of the world.", "bad")
+                return
+            objAsk = Ask(self, f"Bring back {Name(objSession.name_of(strPlayer))}", "", "Bring back")
+            cboCopy = Choice()
+            for objCopy in lstCopies:
+                cboCopy.addItem(shown(text.when(objCopy.dblMadeAt)), objCopy)
+            objAsk.layFields.addWidget(Line("The copy from", "", cboCopy))
+            dicParts = {strPart: Switch(strTitle, blnOn=True) for strPart, (strTitle, _strHelp) in _RECALLED.items()}
+            for strPart, (strTitle, strHelp) in _RECALLED.items():
+                objAsk.layFields.addWidget(Line(strTitle, strHelp, dicParts[strPart]))
+                dicParts[strPart].toggled.connect(
+                    lambda _blnOn: objAsk.btnGo.setEnabled(any(chkOne.isChecked() for chkOne in dicParts.values()))
+                )
+            if objAsk.exec() == QDialog.DialogCode.Accepted:
+                setParts = {strPart for strPart, chkOne in dicParts.items() if chkOne.isChecked()}
+                objCopy = cboCopy.currentData()
+                self.objBridge.run(lambda: self.objEditing.recall(objCopy, strPlayer, setParts), done)
+
+        def done(strSaid: str) -> None:
+            """Shows the player as they are now."""
+            self.show_now()
+            self.frmWindow.say(strSaid, "good")
+
+        self.objBridge.run(lambda: self.objEditing.copies_of(strPlayer), ask)
 
     def _ids(self) -> list[str]:
         """The IDs of the chosen Pals."""

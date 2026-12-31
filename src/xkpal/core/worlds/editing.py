@@ -17,16 +17,18 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from xkpal.core import text
-from xkpal.core.worlds import beings, goods, sources
+from xkpal.core.worlds import beings, goods, recall, sources
 from xkpal.core.worlds.edit import Being, Change, Folk, WorldEdit
 from xkpal.core.worlds.game import objGame
 from xkpal.core.worlds.goods import Store
 from xkpal.core.worlds.guilds import Guild
+from xkpal.core.worlds.people import PLAYERS
 from xkpal.core.worlds.savefile import SaveError
 
 if TYPE_CHECKING:
     from xkpal.core.engine import Engine
     from xkpal.core.tasks import Task
+    from xkpal.core.worlds.check import Copy
     from xkpal.core.worlds.sources import Found
 
 # An editor nobody uses gives its memory back. A large world takes a few hundred megabytes.
@@ -243,6 +245,33 @@ class Editing:
         objSession = self.objSession
         if objSession and not objSession.intChanges and time.monotonic() - objSession.dblUsedAt > IDLE:
             self.close()
+
+    def _with_file(self, strPlayer: str) -> tuple[Session, str]:
+        """The open world, and the name of a player's own file."""
+        objSession = self.objSession
+        if objSession is None or strPlayer not in objSession.objEdit.dicFiles:
+            raise SaveError("This player has no file of their own.")
+        return objSession, objSession.objEdit.dicFiles[strPlayer].name
+
+    def copies_of(self, strPlayer: str) -> list[Copy]:
+        """The older copies of the world that this player is in, the newest first. Opens each, so not in the window's thread."""
+        objSession, strFile = self._with_file(strPlayer)
+        lstAll = [objOne.objCopy for objOne in self._objEngine.objWorlds.older(objSession.objFound)]
+        return [objCopy for objCopy in lstAll if f"{PLAYERS}/{strFile}" in objCopy.players()]
+
+    def recall(self, objCopy: Copy, strPlayer: str, setParts: set[str]) -> str:
+        """Brings a player back as an older copy has them. Says what came of it.
+
+        Reads that copy, so not in the window's own thread.
+        """
+        objSession, strFile = self._with_file(strPlayer)
+        with tempfile.TemporaryDirectory(prefix="xkpal-recall-", ignore_cleanup_errors=True) as strFolder:
+            recall.take_out(objCopy, strFile, Path(strFolder))
+            dicChange = recall.wanted(WorldEdit(Path(strFolder)), strPlayer, setParts)
+        intLeft = objSession.change(dicChange)["left"]
+        if intLeft:
+            return f"Brought back. No room was left for {text.count(intLeft, 'thing')}."
+        return "Brought back. It counts when you save."
 
     def save(self) -> Task:
         """Writes all changes into the world."""

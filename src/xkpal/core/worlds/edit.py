@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from xkpal.core.worlds import beings, boxes, chests, goods, guilds, palfile, values
+from xkpal.core.worlds import beings, boxes, chests, goods, guilds, palfile, recall, values
 from xkpal.core.worlds.beings import Details
 from xkpal.core.worlds.boxes import Box
 from xkpal.core.worlds.goods import Stack, Store, Thing
@@ -104,6 +104,8 @@ class Folk:
     dicBags: dict[str, str] = field(default_factory=dict)
     dicPoints: dict[str, int] = field(default_factory=dict)
     lstTechnology: list[str] = field(default_factory=list)
+    # All values of the file, when they come from an older copy of the world.
+    bytSelf: bytes = field(default=b"", compare=False, repr=False)
 
 
 @dataclass(slots=True)
@@ -387,11 +389,12 @@ class WorldEdit:
         for strId in lstMade:
             self._born(objPal, strId, dicDone.get("to") or objPal.strBox)
 
-    def _born(self, objLike: Being, strId: str, strBox: str) -> Being:
-        """A new Pal that is the same as another one."""
+    def _born(self, objLike: Being, strId: str, strBox: str, bytSelf: bytes = b"", intPlace: int | None = None) -> Being:
+        """A new Pal that is the same as another one, or has the values of ``bytSelf``."""
         if strId in self.objNow.dicBeings:
             raise SaveError("This Pal is there already.")
-        bytRaw = values.write_fields(self._apart(objLike)[0]) + self._apart(objLike)[1]
+        dicTop, bytTail = self._apart(objLike)
+        bytRaw = (bytSelf or values.write_fields(dicTop)) + bytTail
         objNew = replace(
             objLike,
             strId=strId,
@@ -401,13 +404,18 @@ class WorldEdit:
             objRaw=None,
             strLike=objLike.strLike or objLike.strId,
         )
-        return self._stand(objNew, strBox, None)
+        return self._stand(objNew, strBox, intPlace)
 
-    def _add(self, dicDone: Change) -> None:
-        """A new Pal. It begins as a bare one, and gets what somebody wished for."""
+    def _any_pal(self) -> Being:
+        """Some Pal, to see how this world writes one."""
         objLike = next((objOne for objOne in self.objFirst.dicBeings.values() if not objOne.blnPerson), None)
         if objLike is None:
             raise SaveError("Nobody in this world has a Pal yet. Catch one first.")
+        return objLike
+
+    def _add(self, dicDone: Change) -> None:
+        """A new Pal. It begins as a bare one, and gets what somebody wished for."""
+        objLike = self._any_pal()
         dicSet = {"level": 1, "gender": "Female", "heal": True} | dicDone["set"]
         strId = dicDone.setdefault("made", [id_text(uuid4().bytes)])[0]
         # Whoever is copied may have been removed since. The save still has it.
@@ -430,6 +438,93 @@ class WorldEdit:
         lstMade = dicDone.setdefault("made", [id_text(uuid4().bytes) for _dicPal in dicDone["pals"]])
         for strId, dicPal in zip(lstMade, dicDone["pals"], strict=True):
             self._add({"set": dicPal, "to": dicDone["to"], "made": [strId]})
+
+    def _recall(self, dicDone: Change) -> None:
+        """Brings a player back as an older copy of the world has them. Says how much had no room."""
+        strId = dicDone["id"]
+        objFolk, objBody = self.objNow.dicFolks.get(strId), self.body(strId)
+        if objFolk is None:
+            raise SaveError("This player has no file of their own.")
+        dicDone["left"] = 0
+        if bytBody := dicDone.get("body"):
+
+            def become(dicSelf: Fields) -> None:
+                """Takes over everything about the character."""
+                dicNew = recall.merged(dicSelf, recall.fields_in(bytBody)[_SELF].varData)
+                dicSelf.clear()
+                dicSelf.update(dicNew)
+
+            self._rewrite(objBody, become)
+            dicNow = _file_values(open_file(self.dicFiles[strId]))[1]
+            dicSelf = recall.merged(dicNow, recall.fields_in(dicDone["file"]))
+            objFolk = replace(_folk(strId, dicSelf), bytSelf=values.write_fields(dicSelf))
+            self.objNow.dicFolks[strId] = objFolk
+        for strPal, blnTeam, intPlace, bytPal in dicDone.get("pals", ()):
+            # One that lives in a base now, or with somebody else, is not lost.
+            if strPal not in self.objNow.dicBeings:
+                dicDone["left"] += not self._return_pal(objFolk, strPal, blnTeam, intPlace, bytPal)
+        if "bags" in dicDone:
+            dicDone["left"] += self._return_items(objFolk, dicDone["bags"])
+
+    def _return_pal(self, objFolk: Folk, strPal: str, blnTeam: bool, intPlace: int, bytPal: bytes) -> bool:
+        """Puts a lost Pal where it was, or into the Palbox when somebody is there now. Says if there was room."""
+        dicBoxes = self.objNow.dicBoxes
+        for strBox, varPlace in ((objFolk.strTeam if blnTeam else objFolk.strPalbox, intPlace), (objFolk.strPalbox, None)):
+            objBox = dicBoxes[strBox]
+            blnRoom = len(objBox.dicPlaces) < objBox.intSize
+            if blnRoom and (varPlace is None or (varPlace < objBox.intSize and varPlace not in objBox.dicPlaces)):
+                objPal = self._born(self._any_pal(), strPal, strBox, bytPal, varPlace)
+                self._rewrite(objPal, self._without_lost_bag)
+                return True
+        return False
+
+    def _without_lost_bag(self, dicSelf: Fields) -> None:
+        """What a Pal wore is a small store of its own. When that is gone, the game makes a new one."""
+        dicBag = beings.get(dicSelf, "EquipItemContainerId", {})
+        if dicBag and id_text(beings.get(dicBag, "ID", NOBODY)) not in self.objNow.dicStores:
+            del dicSelf["EquipItemContainerId"]
+
+    def _return_items(self, objFolk: Folk, dicBags: dict[str, list[Any]]) -> int:
+        """Makes the bags what they were. Says how many stacks had no room."""
+        dicStores, dicThings, intLeft = self.objNow.dicStores, self.objNow.dicThings, 0
+        dicOwn = {strBag: strId for strBag, strId in objFolk.dicBags.items() if strBag in dicBags and strId in dicStores}
+        for strId in dicOwn.values():
+            for objStack in dicStores[strId].dicStacks.values():
+                dicThings.pop(objStack.strThing, None)
+            dicStores[strId] = replace(dicStores[strId], dicStacks={})
+        blnNew = goods.THINGS in self._dicParts and goods.takes_new(self.objSave.bytData, self._dicParts[goods.THINGS])
+        for strBag, strId in dicOwn.items():
+            for intPlace, strItem, intCount, strThing, objThing in dicBags[strBag]:
+                # A weapon that lies in a chest now is not lost, and one without its entry cannot be written.
+                if strThing != _NO_ID and (objThing is None or strThing in dicThings):
+                    continue
+                if objThing is not None and strThing not in self.objFirst.dicThings and not blnNew:
+                    raise SaveError("This world is from an older Palworld. Let the server save it once first.")
+                objStore = dicStores[strId]
+                if len(objStore.dicStacks) >= objStore.intSize:
+                    intLeft += 1
+                    continue
+                if intPlace >= objStore.intSize or intPlace in objStore.dicStacks:
+                    intPlace = objStore.free()
+                dicStores[strId] = objStore.put(intPlace, Stack(strItem, intCount, strThing))
+                if objThing is not None:
+                    dicThings[strThing] = objThing
+        return intLeft
+
+    # For another world
+
+    def raw_of(self, objBeing: Being) -> bytes:
+        """Somebody's values as bytes, without what belongs to this world only."""
+        return values.write_fields(self._apart(objBeing)[0])
+
+    def raw_file(self, strPlayer: str) -> bytes:
+        """The values of a player's own file as bytes."""
+        return values.write_fields(_file_values(open_file(self.dicFiles[strPlayer]))[1])
+
+    def things(self) -> dict[str, Thing]:
+        """All weapons, armors and eggs with their whole entries."""
+        objList = self._dicParts.get(goods.THINGS)
+        return goods.read_things(self.objSave.bytData, objList, blnWhole=True) if objList else {}
 
     def _remove(self, dicDone: Change) -> None:
         """Takes Pals out of the world."""
@@ -614,6 +709,7 @@ _DO: dict[str, Callable[[WorldEdit, Change], None]] = {
     "clone": WorldEdit._clone,
     "add": WorldEdit._add,
     "bring": WorldEdit._bring,
+    "recall": WorldEdit._recall,
     "remove": WorldEdit._remove,
     "item": WorldEdit._item,
     "repair": WorldEdit._repair,
@@ -666,6 +762,8 @@ def _write_folk(pthFrom: Path, objFolk: Folk, pthTo: Path) -> None:
     objTag, _dicSeen = _file_values(objFile)
     intEnd = objTag.intAt + objTag.intSize
     dicSelf, intNext = values.take_apart(objFile.bytData, objTag.intAt, intEnd)
+    if objFolk.bytSelf:
+        dicSelf = recall.fields_in(objFolk.bytSelf)
     for strName, strGame in _POINTS.items():
         if objFolk.dicPoints[strName] != beings.get(dicSelf, strGame, 0):
             beings.put(dicSelf, strGame, values.number(objFolk.dicPoints[strName]))

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from ...worlds import beings, game, guilds, marks, palfile, sources
+from ...worlds import beings, game, guilds, marks, palfile, recall, sources
 from ...worlds.breeding import objBreeding
 from ...worlds.edit import Being
 from ...worlds.editing import Place, Session
@@ -244,7 +244,8 @@ def change(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]
         try:
             for dicOne in lstWanted:
                 varIds = dicOne.get("ids", []) if isinstance(dicOne, dict) else None
-                if not isinstance(varIds, list) or len(varIds) > _MOST_AT_ONCE:
+                # A player only comes back out of a copy that is on this computer.
+                if not isinstance(varIds, list) or len(varIds) > _MOST_AT_ONCE or dicOne.get("do") == "recall":
                     raise SiteError("That was not understood.")
                 # The editor chooses the IDs of new Pals and items itself.
                 objSession.change({strName: varValue for strName, varValue in dicOne.items() if strName != "made"})
@@ -255,6 +256,33 @@ def change(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]
                 objSession.take_back()
             raise SiteError(str(excWhy)) from excWhy
         return _changes(objHost, objSession)
+
+
+def copies(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> list[dict[str, Any]]:
+    """The older copies of the world that a player is in."""
+    _session(objHost)
+    try:
+        lstCopies = objHost.objEngine.objEditing.copies_of(text_of(dicAsked, "id"))
+    except SaveError as excWhy:
+        raise SiteError(str(excWhy)) from excWhy
+    return [{"id": objCopy.pthFrom.name, "at": objCopy.dblMadeAt} for objCopy in lstCopies]
+
+
+def bring_back(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
+    """Brings a player back out of an older copy. Like every change, it counts when somebody saves."""
+    objEditing, varParts = objHost.objEngine.objEditing, dicAsked.get("parts")
+    if objEditing.saving:
+        raise SiteError("The changes are being saved. Wait a moment.")
+    if not isinstance(varParts, list) or not varParts or not all(strPart in recall.PARTS for strPart in varParts):
+        raise SiteError("That was not understood.")
+    objSession, strPlayer = _session(objHost), text_of(dicAsked, "id")
+    try:
+        for objCopy in objEditing.copies_of(strPlayer):
+            if objCopy.pthFrom.name == text_of(dicAsked, "copy"):
+                return {"said": objEditing.recall(objCopy, strPlayer, set(varParts)), **_changes(objHost, objSession)}
+    except SaveError as excWhy:
+        raise SiteError(str(excWhy)) from excWhy
+    raise SiteError("That is not there any more.")
 
 
 def take_back(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
@@ -283,6 +311,8 @@ ROUTES = (
     Route("GET", "/api/worldtools/breeding", breeding, "edit", "worldtools"),
     Route("POST", "/api/worldtools/file", as_file, "edit", "worldtools"),
     Route("POST", "/api/worldtools/change", change, "edit", "worldtools"),
+    Route("GET", "/api/worldtools/copies", copies, "edit", "worldtools"),
+    Route("POST", "/api/worldtools/recall", bring_back, "edit", "worldtools"),
     Route("POST", "/api/worldtools/back", take_back, "edit", "worldtools"),
     Route("POST", "/api/worldtools/save", save, "edit", "worldtools", blnProof=True),
 )

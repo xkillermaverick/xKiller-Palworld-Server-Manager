@@ -279,6 +279,13 @@ class PlayerPane(QWidget):
         pnlMain.add(Line("Name", "", self.txtName))
         pnlMain.add(self._number("level", "Level", 1, game.MOST_LEVEL))
         pnlMain.add(Line("Health and food", "", button("Heal", self._heal)))
+        pnlMain.add(
+            Line(
+                "Bring back from an older copy",
+                "This player as they were then. Everybody else goes on as they are.",
+                button("Choose a copy", lambda: self.objEditor.recall(self._strPlayer)),
+            )
+        )
         layMain.addWidget(pnlMain)
         self.pnlStats = Group("Points")
         self.pnlStats.add(self._number("points", "Not used yet", 0, 65_535))

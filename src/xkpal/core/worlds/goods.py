@@ -78,6 +78,8 @@ class Thing:
     intBullets: int = 0
     # The passive skills of a weapon, or the Pal in an egg.
     lstMore: list[str] = field(default_factory=list)
+    # The whole entry, for one that comes from an older copy of the world.
+    bytRaw: bytes = field(default=b"", compare=False, repr=False)
 
 
 def _thing(bytRaw: bytes) -> tuple[str, Thing]:
@@ -113,7 +115,9 @@ def _worn(bytRaw: bytes, objThing: Thing) -> bytes:
 
 
 def _new_thing(strId: str, objThing: Thing) -> bytes:
-    """The entry of a new thing."""
+    """The entry of a new thing. What an egg or a weapon with skills is made of only stands in its own entry."""
+    if objThing.bytRaw and objThing.lstMore:
+        return objThing.bytRaw
     bytMore = _GAP + _FLOAT.pack(objThing.dblWear)
     if objThing.strForm == "weapon":
         bytMore += _TWO.pack(objThing.intBullets, 0)
@@ -178,15 +182,15 @@ def read(bytData: bytes | bytearray, objMap: Tag) -> dict[str, Store]:
     return dicStores
 
 
-def read_things(bytData: bytes | bytearray, objList: Tag) -> dict[str, Thing]:
-    """All weapons, armors and eggs in a world."""
+def read_things(bytData: bytes | bytearray, objList: Tag, *, blnWhole: bool = False) -> dict[str, Thing]:
+    """All weapons, armors and eggs in a world, and their whole entries when somebody wants to take them elsewhere."""
     dicThings = {}
     _strKind, intCount, intAt, intEnd = items(bytData, objList)
     for _ in range(intCount):
         dicOne, intAt = values.read_fields(bytData, intAt, intEnd)
         if len(dicOne["RawData"].varData) > 2 * ID_SIZE:
             strId, objThing = _thing(dicOne["RawData"].varData)
-            dicThings[strId] = objThing
+            dicThings[strId] = replace(objThing, bytRaw=dicOne["RawData"].varData) if blnWhole else objThing
     return dicThings
 
 
