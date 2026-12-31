@@ -46,6 +46,7 @@ class Kind(StrEnum):
     MEMORY_HIGH = "server.memory_high"
     PLAYER_JOINED = "player.joined"
     PLAYER_LEFT = "player.left"
+    PLAYER_MILESTONE = "player.milestone"
     PLAYER_MODERATED = "player.moderated"
     PLAYER_RULE = "player.rule"
     THREAT = "protection.threat"
@@ -63,7 +64,18 @@ class Kind(StrEnum):
 
 
 # Written down for later, but nothing anybody has to be told about.
-QUIET = frozenset({Kind.SETTING, Kind.COMMAND, Kind.CHAT, Kind.PLAYER_JOINED, Kind.PLAYER_LEFT, Kind.PERSON, Kind.SIGN_IN})
+QUIET = frozenset(
+    {
+        Kind.SETTING,
+        Kind.COMMAND,
+        Kind.CHAT,
+        Kind.PLAYER_JOINED,
+        Kind.PLAYER_LEFT,
+        Kind.PLAYER_MILESTONE,
+        Kind.PERSON,
+        Kind.SIGN_IN,
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)

@@ -18,7 +18,7 @@ from xkpal.core import access, actions, chat
 from xkpal.core.access import NotAllowed, Person, Role
 from xkpal.core.events import Event, History, Kind, Level, save_as
 from xkpal.core.parts import notify, telegram
-from xkpal.core.parts.playerlog import Visitor
+from xkpal.core.parts.playerlog import PlayerLog, Visitor
 from xkpal.core.parts.playerlog import save_as as save_players
 from xkpal.core.rest import Player
 from xkpal.core.whom import YOU
@@ -555,3 +555,20 @@ def test_the_event_log_can_be_searched(bench: Bench, window) -> None:
     assert [objEvent.strTitle for objEvent in pnlEvents.tblEvents.objModel.lstItems] == ["The server crashed"]
     pnlEvents.txtFind.setText("nothing like this")
     assert not pnlEvents.tblEvents.objModel.lstItems
+
+
+def test_milestones_are_told_once(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A round level and a round number of hours, also when a level is skipped, and in the game only when that is on."""
+    lstSaid: list[str] = []
+    monkeypatch.setattr(bench.objEngine, "say", lstSaid.append)
+    bench.enable("messages")
+    until(lambda: bench.objEngine.objFeatures.get("messages"))
+    bench.objEngine.settings.objInterface.strTold = "de"
+    objLog, objVisitor = PlayerLog(bench.objEngine), Visitor("steam_1", "Bad Gremlin", 0, 0, 36010, 21)
+    objLog._milestones(objVisitor, 19, 35990)
+    objLog._milestones(objVisitor, 21, 36010)
+    lstTold = [objEvent.strTitle for objEvent in bench.lstEvents if objEvent.strKind == Kind.PLAYER_MILESTONE]
+    assert lstTold == ["Bad Gremlin reached level 20", "Bad Gremlin has played on this server for 10 hours"] and not lstSaid
+    bench.objEngine.settings.objMessages.blnMilestones = True
+    objLog._milestones(objVisitor, 19, 36010)
+    assert lstSaid == ["Bad Gremlin hat Level 20 erreicht."]

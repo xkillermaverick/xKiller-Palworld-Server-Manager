@@ -284,6 +284,12 @@ class Automation(Page):
         )
         pnlForm.add(Line("Repeat these", "One at a time, in order, while someone is playing.", wgtLines, blnStacked=True))
         pnlForm.number("One message every", "", objOptions, "intEveryMinutes", "minutes")
+        pnlForm.switch(
+            "Milestones",
+            "Tells everyone when a player reaches level 10, 20 and so on, or 10, 50 or 100 hours. Needs Player history.",
+            objOptions,
+            "blnMilestones",
+        )
         if self.objEngine.distant:
             return
         wgtCommands = Lines(

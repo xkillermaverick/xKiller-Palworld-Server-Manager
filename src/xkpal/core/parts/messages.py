@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Callable
 
 from .. import duties
 from ..engine import PROBLEMS, Engine, Link
+from ..events import Event, Kind
 from ..features import BaseRuntime
 from ..rest import RestError
 
@@ -20,9 +22,11 @@ class Messages(BaseRuntime):
         self._dblNextAt: float | None = None
         self._intIndex = 0
         self._dblCommandsAt: float | None = None
+        self._fncUnsubscribe: Callable[[], None] | None = None
 
     def start(self) -> None:
-        """Plans the first message."""
+        """Plans the first message, and listens for milestones."""
+        self._fncUnsubscribe = self.objEngine.objBus.subscribe(self._heard)
         self.reload()
 
     def reload(self) -> None:
@@ -34,6 +38,15 @@ class Messages(BaseRuntime):
     def stop(self) -> None:
         """The player list is no longer needed for this."""
         self.objEngine.watch_players("messages", False)
+        if self._fncUnsubscribe:
+            self._fncUnsubscribe()
+
+    def _heard(self, varMessage: object) -> None:
+        """Tells everybody about a milestone, in the language for messages."""
+        if not isinstance(varMessage, Event) or varMessage.strKind != Kind.PLAYER_MILESTONE:
+            return
+        if self.objEngine.settings.objMessages.blnMilestones:
+            self._say(self.objEngine.told(f"{varMessage.strTitle}."))
 
     def tick(self, dblNow: float) -> None:
         """Does what is due."""

@@ -181,6 +181,8 @@ class MessageSettings:
     strWelcome: str = "Welcome, {name}."
     intEveryMinutes: int = 30
     lstLines: list[str] = field(default_factory=list)
+    # Tells everybody in the game when a player reaches a round level or number of hours.
+    blnMilestones: bool = False
     intCommandMinutes: int = 60
     lstCommands: list[str] = field(default_factory=list)
 

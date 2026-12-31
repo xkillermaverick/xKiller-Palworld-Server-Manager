@@ -116,6 +116,8 @@ class Pattern:
     # Whether it is made of several texts itself, and whether it goes over several lines.
     blnSeveral: bool
     blnLines: bool
+    # The gap at the end of the English sentence, when the translation has something behind it.
+    strLast: str
 
 
 @dataclass(slots=True)
@@ -263,8 +265,13 @@ class Language:
             ]
         for objPattern in sorted(lstFitting, key=lambda objPattern: -objPattern.intFixed):
             if mchFound := objPattern.rgxEnglish.fullmatch(strText):
-                dicInside = {strName: self._inside(strValue) for strName, strValue in mchFound.groupdict().items()}
-                return _filled(objPattern.strShown, dicInside)
+                dicFound, strEnd = mchFound.groupdict(), ""
+                strLast = dicFound.get(objPattern.strLast, "")
+                # "reached level 20." ends with a full stop that belongs behind the last word of the translation.
+                if strLast.endswith(".") and " " not in strLast:
+                    dicFound[objPattern.strLast], strEnd = strLast[:-1], self.dicTexts.get(ENDS["."], ".")
+                dicInside = {strName: self._inside(strValue) for strName, strValue in dicFound.items()}
+                return _filled(objPattern.strShown, dicInside) + strEnd
         return None
 
     def _inside(self, strValue: str) -> str:
@@ -378,6 +385,7 @@ def _pattern(strEnglish: str, strShown: str) -> tuple[Pattern, str]:
         intFixed,
         bool(_JOINTS.search(strEnglish)),
         "\n" in strEnglish,
+        lstParts[-2] if not lstParts[-1] and not strShown.endswith(f"{{{lstParts[-2]}}}") else "",
     )
     return objPattern, strWord
 

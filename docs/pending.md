@@ -126,7 +126,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 - [ ] The game's chat in Discord and back, and between servers ([Sphere](https://github.com/projectsphere/sphere)).
 - [ ] Link a Discord account with a player, and a role for whoever is linked or invited ([Ahhh-Bot](https://github.com/zensi-dev/Ahhh-Bot)).
 - [x] The player list as a file for a spreadsheet, and ban somebody who is not online ([PalworldServerTools](https://github.com/shupershuff/PalworldServerTools)).
-- [ ] Milestones and achievements of players, told in Discord and in the game (xKiller Clan Server Tool).
+- [x] Milestones of players, told in Discord and in the game: every tenth level, and 10 to 5,000 hours on this server (xKiller Clan Server Tool). Achievements of their own are not built.
 - [ ] Trails, own pins, bosses and landmarks on the map, last place of players who left, and a click that fills in coordinates ([palworld-admin-panel](https://github.com/TheWISPRer/palworld-admin-panel), [palserver-gui](https://github.com/palserver-gui/palserver-gui)).
 - [ ] Teleport points and player to player, through PalDefender ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
 - [ ] Players of each day, and how much is said in the chat ([palworld-admin-panel](https://github.com/TheWISPRer/palworld-admin-panel)).

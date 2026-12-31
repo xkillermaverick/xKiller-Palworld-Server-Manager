@@ -109,6 +109,7 @@ NAMES = {
     "messages.welcome": "Welcome",
     "messages.every_minutes": "One message every",
     "messages.lines": "Message",
+    "messages.milestones": "Milestones",
     "messages.command_minutes": "Run every",
     "messages.commands": "Command",
     "guests.message": "Message",

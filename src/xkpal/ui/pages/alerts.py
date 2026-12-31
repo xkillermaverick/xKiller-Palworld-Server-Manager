@@ -34,6 +34,7 @@ KINDS = (
     (Kind.RESTORED, "A backup was restored"),
     (Kind.PLAYER_JOINED, "A player joined"),
     (Kind.PLAYER_LEFT, "A player left"),
+    (Kind.PLAYER_MILESTONE, "A player reached a milestone"),
     (Kind.PLAYER_MODERATED, "A player was kicked or banned"),
     (Kind.PLAYER_RULE, "A player broke one of your rules"),
     (Kind.THREAT, "A virus scanner warns about a file"),
@@ -85,7 +86,7 @@ class Alerts(Page):
             chkBox.toggled.connect(lambda blnOn, enmKind=enmKind: self._kind(enmKind, blnOn))
             layGrid.addWidget(chkBox)
         self.pnlForm.add(wgtHolder, blnJoined=True)
-        self.pnlForm.add(label("Joining and leaving need Player history.", "soft"), blnJoined=True)
+        self.pnlForm.add(label("Joining, leaving and milestones need Player history.", "soft"), blnJoined=True)
 
     def _kind(self, strKind: str, blnOn: bool) -> None:
         """Adds or removes one kind of event."""

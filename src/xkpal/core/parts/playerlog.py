@@ -17,6 +17,9 @@ from ..sheet import moment, write_sheet
 
 LIMIT = 5000
 SAVE_EVERY = 300
+# What is worth telling the others: every tenth level, and so many hours on this server.
+LEVEL_STEP = 10
+HOURS = (10, 50, 100, 250, 500, 1000, 2500, 5000)
 
 
 @dataclass(slots=True)
@@ -101,9 +104,11 @@ class PlayerLog(BaseRuntime):
         for strUserId, objPlayer in dicPresent.items():
             if strUserId in self.dicOnline:
                 objVisitor = self.dicVisitors[strUserId]
+                intLevel, dblSeconds = objVisitor.intLevel, objVisitor.dblSeconds
                 objVisitor.dblSeconds += max(0.0, min(dblNow - objVisitor.dblLastSeen, 60.0))
                 objVisitor.dblLastSeen, objVisitor.intLevel = dblNow, objPlayer.intLevel
                 objVisitor.strName, objVisitor.strPlayerId = objPlayer.strName, objPlayer.strPlayerId
+                self._milestones(objVisitor, intLevel, dblSeconds)
                 self._blnChanged = True
             else:
                 self._joined(objPlayer, dblNow)
@@ -115,6 +120,16 @@ class PlayerLog(BaseRuntime):
             # The hours count also while nobody is here.
             self._blnChanged = True
             self._save()
+
+    def _milestones(self, objVisitor: Visitor, intLevel: int, dblSeconds: float) -> None:
+        """Announces a round level and a round number of hours, each at the moment it is passed."""
+        intRound = objVisitor.intLevel // LEVEL_STEP * LEVEL_STEP
+        if intLevel < intRound:
+            self.objEngine.announce_event(Kind.PLAYER_MILESTONE, f"{objVisitor.strName} reached level {intRound}")
+        for intHours in HOURS:
+            if dblSeconds < intHours * 3600 <= objVisitor.dblSeconds:
+                strWhat = f"{objVisitor.strName} has played on this server for {intHours} hours"
+                self.objEngine.announce_event(Kind.PLAYER_MILESTONE, strWhat)
 
     def _joined(self, objPlayer: Player, dblNow: float) -> None:
         """Someone joined."""
