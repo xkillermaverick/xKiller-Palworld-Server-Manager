@@ -74,7 +74,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Breeding:** which parents a Pal needs, what two Pals can have, and the shortest way to a Pal from the ones you or your friends have.
 - **World settings:** all 123 settings of Palworld 1.1 with search, plain names and presets.
 - **Players:** kick, ban, bans that end by themselves, an invited players list, history and a live map.
-- **Backups:** on a timer and before restarts, beside the ones Palworld makes itself or instead of them. Each one is checked, and can go to a second disk.
+- **Backups:** on a timer and before restarts, beside the ones Palworld makes itself or instead of them. Each one is checked, and can go to a second disk, a WebDAV folder such as Nextcloud, or S3 storage.
 - **Tune-up:** looks at your processor, memory and disk and recommends settings for the number of players you want, each with its reason. It also finds mistakes in the settings files.
 - **Palworld versions:** keeps the version before each update, so you can go back to it with the world of that time, or stay on the one you have.
 - **Test an update first:** the new Palworld starts on a hidden copy with your world and mods. You see if it runs, how fast, and which mod breaks it. When it fails, your server stays as it is.

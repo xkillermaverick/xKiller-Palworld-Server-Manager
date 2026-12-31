@@ -41,7 +41,7 @@ REASONS = {
     FROM_GAME: "Made by Palworld",
 }
 # What somebody asked for. It is never deleted to make room.
-_WANTED = {"manual", FROM_GAME}
+WANTED = {"manual", FROM_GAME}
 MAX_RESTORE = 200 * 1024**3
 
 
@@ -66,6 +66,18 @@ class Backup:
         return REASONS.get(self.strReason, "Backup")
 
 
+def read_name(strName: str) -> tuple[float, str] | None:
+    """When a backup was made and why, out of the name of its file. None when this app did not make it."""
+    mchFound = _NAME.fullmatch(strName)
+    if not mchFound:
+        return None
+    try:
+        dblMade = datetime.strptime(mchFound[1], "%Y%m%d-%H%M%S").timestamp()
+    except ValueError:
+        return None
+    return dblMade + int(mchFound[2] or 0) / 1000, mchFound[3]
+
+
 def list_backups(pthFolder: Path) -> list[Backup]:
     """Newest first. Files this app did not make are ignored."""
     lstFound = []
@@ -74,12 +86,9 @@ def list_backups(pthFolder: Path) -> list[Backup]:
     except OSError:
         return []
     for pthEntry in lstEntries:
-        mchFound = _NAME.fullmatch(pthEntry.name)
-        if not mchFound:
-            continue
-        with contextlib.suppress(OSError, ValueError):
-            dblMade = datetime.strptime(mchFound[1], "%Y%m%d-%H%M%S").timestamp()
-            lstFound.append(Backup(pthEntry, dblMade + int(mchFound[2] or 0) / 1000, mchFound[3], pthEntry.stat().st_size))
+        if tupIs := read_name(pthEntry.name):
+            with contextlib.suppress(OSError):
+                lstFound.append(Backup(pthEntry, *tupIs, pthEntry.stat().st_size))
     return sorted(lstFound, key=lambda objBackup: objBackup.dblMadeAt, reverse=True)
 
 
@@ -224,7 +233,7 @@ def remove(pthBackup: Path) -> None:
 
 def thin(pthFolder: Path, intKeepCount: int, intKeepDays: int) -> list[Path]:
     """Delete old backups by count and age. The newest one always stays, and so do yours."""
-    lstBackups = [objBackup for objBackup in list_backups(pthFolder) if objBackup.strReason not in _WANTED]
+    lstBackups = [objBackup for objBackup in list_backups(pthFolder) if objBackup.strReason not in WANTED]
     dblOldest = time.time() - intKeepDays * 86400 if intKeepDays else 0.0
     lstRemoved = []
     for intIndex, objBackup in enumerate(lstBackups):
@@ -245,7 +254,7 @@ def spread(pthFolder: Path) -> list[Path]:
     lstRemoved = []
     for intIndex, objBackup in enumerate(list_backups(pthFolder)):
         dblAge = dblNow - objBackup.dblMadeAt
-        if intIndex == 0 or objBackup.strReason in _WANTED or dblAge < 2 * 86400:
+        if intIndex == 0 or objBackup.strReason in WANTED or dblAge < 2 * 86400:
             continue
         strSlot = datetime.fromtimestamp(objBackup.dblMadeAt).strftime("%Y-%m-%d" if dblAge < 31 * 86400 else "%Y-%m")
         if strSlot not in setKept:

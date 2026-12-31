@@ -10,7 +10,7 @@ from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .. import backup, text
+from .. import away, backup, text
 from ..backup import Backup, BackupError
 from ..catalog import BY_KEY
 from ..events import Kind, Level
@@ -260,7 +260,19 @@ class Steps(RuntimeJobs):
             except (OSError, BackupError) as excError:
                 self.announce_event(Kind.BACKUP_FAILED, "Second copy failed", str(excError), Level.WARNING)
         self.announce_event(Kind.BACKUP_DONE, "Backup finished", text.size(objMade.intSize), Level.GOOD)
+        if objOptions.strAway:
+            self.background(self.send_away, "away", blnHeavy=True)
         return objMade
+
+    def send_away(self) -> None:
+        """Takes the new backups to the place on the internet. Two at once would send the same file twice."""
+        with self._lckAway:
+            try:
+                if objPlace := away.place_of(self):
+                    lstHere = backup.list_backups(self.backup_folder)
+                    away.send_new(objPlace, lstHere, self.settings.objBackup.intAwayKeep, Task("Copy on the internet"))
+            except (OSError, BackupError) as excError:
+                self.announce_event(Kind.BACKUP_FAILED, "The copy on the internet failed", str(excError), Level.WARNING)
 
     def _backup_or_warn(self, objTask: Task, strReason: str) -> None:
         """A failed backup is reported but never leaves the server down."""

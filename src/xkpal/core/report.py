@@ -90,6 +90,8 @@ def save(objEngine: Engine, pthTarget: Path) -> Path:
     if "backup" in dicChoices:
         dicChoices["backup"].pop("folder", None)
         dicChoices["backup"].pop("copy_to", None)
+        dicChoices["backup"].pop("away_address", None)
+        dicChoices["backup"].pop("away_user", None)
     dicWorld = {}
     if objEngine.objWorld is not None:
         setSecret = {*catalog.SECRET_KEYS, "ServerName", "ServerDescription", "PublicIP"}

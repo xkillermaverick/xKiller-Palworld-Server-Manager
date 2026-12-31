@@ -7,9 +7,9 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .. import account, backup, doctor, gamecopies, saves, text
+from .. import account, away, backup, doctor, gamecopies, saves, text
 from ..addons import SAVE_TOOLS
-from ..backup import Backup
+from ..backup import Backup, BackupError
 from ..catalog import SECRET_KEYS
 from ..events import Kind, Level
 from ..process import LaunchError
@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     pass
 
 logApp = logging.getLogger(__name__)
+MOST_BACK = 10  # So many backups come back from the internet at once.
 
 
 class WorldJobs(Steps):
@@ -71,6 +72,20 @@ class WorldJobs(Steps):
             self.announce_event(Kind.BACKUP_DONE, "Palworld's copy is kept", strDetail, Level.GOOD)
 
         return self._begin("Keeping a copy", None, work, blnAlways=True)
+
+    def bring_backups(self) -> Task:
+        """Brings the newest backups back from the place on the internet."""
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            objPlace = away.place_of(self)
+            if objPlace is None:
+                raise BackupError("Write the address first.")
+            intMany = away.bring_back(objPlace, self.backup_folder, MOST_BACK, objTask)
+            strMany = text.count(intMany, "backup") if intMany else "Nothing new was there"
+            self.announce_event(Kind.BACKUP_DONE, "Backups brought back", strMany, Level.GOOD)
+
+        return self._begin("Bringing backups back", None, work, blnAlways=True)
 
     def move_backups(self, pthTo: Path) -> Task:
         """Uses another folder for backups and takes the ones that are there along. Each is checked before the old one goes."""

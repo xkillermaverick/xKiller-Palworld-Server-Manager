@@ -111,7 +111,7 @@ Running many
 
 - [ ] Download a game update once and give it to every server on the computer.
 - [ ] Try an update on one server first, and go on with the others only when it stayed healthy. Go back by itself when it did not.
-- [ ] Backups on S3 storage or over SFTP, with a rule for how long they stay and a test that they can be opened.
+- [x] Backups on S3 storage or in a WebDAV folder (`core/away.py`), with a number that stays there. One that comes back is opened first. Not over SFTP.
 - [ ] Move a server to another computer with one short stop.
 - [ ] Room left: how many more servers fit on each computer, measured from what the ones there really use.
 - [x] Numbers for Prometheus and Grafana (`core/site/numbers.py`): `/metrics` on the control panel, with a key that is made when it is turned on under Remote control, People. "Copy the settings" gives the lines for prometheus.yml. Never tried with a real Prometheus.

@@ -87,6 +87,7 @@ class Base:
         self._objWake = threading.Event()
         self._objClosing = threading.Event()
         self._lckGuard = threading.RLock()
+        self._lckAway = threading.Lock()
         self._objTask: Task | None = None
         self.objEnded = Ended()
         self._enmTaskState: State | None = None

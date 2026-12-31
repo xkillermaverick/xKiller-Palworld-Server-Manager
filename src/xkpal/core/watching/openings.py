@@ -71,7 +71,7 @@ def _way_back(objEngine: Engine) -> Iterator[Opening]:
     if not objEngine.objFeatures.is_on("backups"):
         strWords = "When the world is damaged or deleted, there is nothing to go back to. Turn on scheduled backups."
         yield Opening("Automatic backups are off", strWords, "automation", "Turn on")
-    elif not objEngine.settings.objBackup.strCopyTo.strip():
+    elif not (objEngine.settings.objBackup.strCopyTo.strip() or objEngine.settings.objBackup.strAway):
         strWords = (
             "Whoever gets to the world gets to the backups too. Keep a second copy on another drive or in a cloud folder."
         )

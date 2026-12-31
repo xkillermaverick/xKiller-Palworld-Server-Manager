@@ -474,5 +474,9 @@
     "Milliseconds for one frame",
     "Bases in the world",
     "Days in the world",
-    "(*.exe *.bat *.cmd *.ps1)"
+    "(*.exe *.bat *.cmd *.ps1)",
+    "Basic {decode}",
+    "Basic ",
+    "Destination",
+    "Overwrite"
 ]

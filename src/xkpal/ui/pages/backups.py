@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QFileDialog
 
-from ...core import backup, disks, gamecopies, saves, text
+from ...core import away, backup, disks, gamecopies, saves, text
 from ...core.language import shown
 from ..forms import Choice, Form
 from ..links import show_place
@@ -31,6 +31,13 @@ _MEANING = {
     gamecopies.APP: "One set, with less work for the disk.",
     gamecopies.GAME: "Palworld keeps about a week, beside the world. This app still backs up before it changes the world.",
     gamecopies.NOBODY: "This app still backs up before it changes the world.",
+}
+
+# The copy on the internet: the kinds, and what an address of each looks like.
+AWAY = (("", "Not used"), ("webdav", "WebDAV, such as Nextcloud"), ("s3", "S3, such as Backblaze B2"))
+AWAY_LIKE = {
+    "webdav": "https://cloud.example.com/remote.php/dav/files/mia/palworld",
+    "s3": "https://s3.eu-central-1.example.com/my-bucket/palworld",
 }
 
 
@@ -128,6 +135,7 @@ class Backups(Page):
         self.btnForget = button("Stop second copy", lambda: self._copy_to(""))
         pnlPlaces.add_row(self.btnForget, 1)
         self.add(pnlPlaces)
+        self._away()
 
         pnlWorlds = Group("Worlds")
         self.tblWorlds = Table(
@@ -165,6 +173,47 @@ class Backups(Page):
         self._varSeen: object = None
         self._objSeen = Seen([], [], [], None, None)
         self._list()
+
+    def _away(self) -> None:
+        """The copy on the internet: where, who asks, and how many stay there."""
+        objOptions = self.objEngine.settings.objBackup
+        pnlAway = Form(self.objBridge, "Copy on the internet")
+        pnlAway.choice("Kind", "", objOptions, "strAway", AWAY, lambda _varNew: self._fit_away())
+        txtAddress = pnlAway.text("Address", "", objOptions, "strAwayAddress", blnWide=True)
+        txtUser = pnlAway.text("Name", "", objOptions, "strAwayUser", blnWide=True)
+        txtSecret = pnlAway.secret("Password", "Backups hold the server's passwords too.", away.KEPT_AS)
+        numKeep = pnlAway.number("How many there", "", objOptions, "intAwayKeep")
+        btnTry = button("Try it", self._try_away)
+        pnlAway.add_row(btnTry, button("Get backups from there", self._bring), 1)
+        self.txtAway, self.lblAwayUser = txtAddress, txtUser.parentWidget().lblName
+        self.lstAway = [txtAddress.parentWidget(), txtUser.parentWidget(), txtSecret.parentWidget().parentWidget()]
+        self.lstAway += [numKeep.parentWidget(), btnTry.parentWidget()]
+        self.add(pnlAway)
+        self._fit_away()
+
+    def _fit_away(self) -> None:
+        """Shows only what the chosen kind needs, with its own words."""
+        strKind = self.objEngine.settings.objBackup.strAway
+        for wgtRow in self.lstAway:
+            wgtRow.setVisible(bool(strKind))
+        self.lblAwayUser.setText(shown("Access key" if strKind == "s3" else "Name"))
+        self.txtAway.setPlaceholderText(AWAY_LIKE.get(strKind, ""))
+
+    def _try_away(self) -> None:
+        """Asks that place for its list, which takes the right address, name and password."""
+
+        def ask() -> str:
+            """Counts what is there."""
+            objPlace = away.place_of(self.objEngine)
+            if objPlace is None:
+                raise away.AwayError("Write the address first.")
+            return f"It works. {text.count(len(objPlace.names()), 'backup')} there."
+
+        self.objBridge.run(ask, lambda strSaid: self.frmWindow.say(strSaid, "good"))
+
+    def _bring(self) -> None:
+        """Brings the backups back that are not here."""
+        self.objBridge.attempt(self.objEngine.bring_backups)
 
     def _makers(self) -> None:
         """Who makes backups: this app, Palworld or both, and where they should be."""

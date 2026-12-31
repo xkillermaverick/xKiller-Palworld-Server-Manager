@@ -125,6 +125,11 @@ class BackupSettings:
 
     strFolder: str = ""
     strCopyTo: str = ""
+    # A copy on the internet: none, a "webdav" folder or "s3" storage. Its password is among the app's passwords.
+    strAway: str = ""
+    strAwayAddress: str = ""
+    strAwayUser: str = ""
+    intAwayKeep: int = 30
     intEveryMinutes: int = 60
     strKeep: str = "spread"
     intKeepCount: int = 48
