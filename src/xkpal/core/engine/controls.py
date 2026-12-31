@@ -48,18 +48,20 @@ class Controls(Jobs):
         """Asks the server to save the world."""
         self.client().save()
 
-    def kick(self, objPlayer: Player, strMessage: str = "") -> None:
-        """Removes a player, who may come back."""
-        self.client().kick(objPlayer.strUserId, strMessage)
+    def kick(self, objPlayer: Player, strMessage: str = "", *, blnOurs: bool = False) -> None:
+        """Removes a player, who may come back. Only words of this app are translated for them."""
+        self.client().kick(objPlayer.strUserId, self.told(strMessage) if blnOurs else strMessage)
         self.announce_event(Kind.PLAYER_MODERATED, f"{objPlayer.strName} was kicked", strMessage)
 
-    def ban(self, objPlayer: Player, strMessage: str = "", dblHours: float = 0) -> None:
+    def ban(self, objPlayer: Player, strMessage: str = "", dblHours: float = 0, *, blnOurs: bool = False) -> None:
         """Bans a player, for a number of hours or for good when that is 0."""
-        self.ban_id(objPlayer.strUserId, strMessage, dblHours, strName=objPlayer.strName)
+        self.ban_id(objPlayer.strUserId, strMessage, dblHours, strName=objPlayer.strName, blnOurs=blnOurs)
 
-    def ban_id(self, strUserId: str, strMessage: str = "", dblHours: float = 0, *, strName: str = "") -> None:
+    def ban_id(
+        self, strUserId: str, strMessage: str = "", dblHours: float = 0, *, strName: str = "", blnOurs: bool = False
+    ) -> None:
         """Works for people who are offline too. With hours, the ban is lifted by itself."""
-        self.client().ban(strUserId, strMessage)
+        self.client().ban(strUserId, self.told(strMessage) if blnOurs else strMessage)
         if dblHours:
             self.settings.dicTimedBans[strUserId] = time.time() + dblHours * 3600
             self.objStore.save()

@@ -317,3 +317,11 @@ def test_a_word_with_two_meanings() -> None:
     assert language.shown("Dark") == "Dunkel"
     assert language.shown("Dark¦element") == "Dunkelheit"
     assert "¦" not in language.shown("Nobody translated this¦word")
+
+
+def test_what_a_player_did_is_told_with_any_name() -> None:
+    """A name of two words is no reason to stay English, and a shortened word takes no second full stop."""
+    strSaid = language.told("Bad Gremlin has a name that is not wanted here. Please stop.", "de")
+    assert strSaid == "Bad Gremlin hat einen Namen, der hier nicht erwünscht ist. Bitte hör auf."
+    assert language.told("The next restart is today 10:43 AM, in 2 hours.", "de").endswith("in 2 Std.")
+    assert language.told("Server restarting in 5 minutes", "fr") == "Le serveur redémarre dans 5 min"

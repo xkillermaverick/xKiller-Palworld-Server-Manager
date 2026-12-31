@@ -6,6 +6,7 @@
 "This video wants to load something from elsewhere, so it was not added.": "Este video quiere cargar algo de otro sitio, así que no se añadió.",
 "This video has other files packed inside, so it was not added.": "Este video lleva otros archivos dentro, así que no se añadió.",
 "This is not a PNG, JPEG, WebP, GIF or AVIF picture, or a WebM or MP4 video.": "Esto no es una imagen PNG, JPEG, WebP, GIF o AVIF, ni un video WebM o MP4.",
+"Could not reach {host}. Check the internet connection.": "No se pudo conectar con {host}. Revisa la conexión a internet.",
 "Checking the backup": "Revisando la copia",
 "Also covers meteorites.": "También sirve para los meteoritos.",
 "Check player accounts": "Revisar las cuentas de los jugadores",
@@ -20,7 +21,6 @@
 "Check the disk, and make sure your backups are on another one.": "Revisa el disco y asegúrate de que tus copias de seguridad estén en otro.",
 "Check who can use this computer, and which programs may close others.": "Revisa quién puede usar este equipo y qué programas pueden cerrar otros.",
 "If it happens again at the same place, check the world for damage.": "Si vuelve a pasar en el mismo sitio, revisa si el mundo está dañado.",
-"Could not reach {host}. Check the internet connection.": "No se pudo conectar con {host}. Revisa la conexión a internet.",
 "Strangers are removed just after they join. PalDefender can stop them at the door, with the same list.": "A los desconocidos se les expulsa justo después de unirse. PalDefender puede detenerlos en la puerta con la misma lista.",
 "Video player": "Reproductor de video",
 "Copies your world on a timer and checks every copy.": "Copia tu mundo según un horario y revisa cada copia.",
@@ -128,5 +128,6 @@
 "Computer": "Computadora",
 "Computers only": "Solo computadoras",
 "Glass": "Vidrio",
-"Code from your phone": "Código de tu celular"
+"Code from your phone": "Código de tu celular",
+"Please stop.": "Detente, por favor."
 }

@@ -26,6 +26,7 @@ import sys
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 from .files import write_json
@@ -97,6 +98,8 @@ _FORMS = {
 }
 # A sentence may be longer, but a pattern is not looked for in a whole page of text.
 _LONGEST = 900
+# A sentence that ends with a shortened word, such as "in 2 Std.", needs no second full stop.
+_TWICE = re.compile(r"(?<=\w)\.\.(?=\s|$)")
 _REMEMBERED = 6000
 # How many sentences are tried as one text, counted with what stands between them.
 _TOGETHER = 11
@@ -160,7 +163,7 @@ class Language:
             return strText
         strKnown = self._dicSeen.get(strText)
         if strKnown is None:
-            strKnown = self._find(strText)
+            strKnown = _TWICE.sub(".", self._find(strText))
             if self.strCode == "ko":
                 strKnown = with_endings(strKnown)
             if len(self._dicSeen) >= _REMEMBERED:
@@ -474,6 +477,18 @@ def current() -> str:
 def shown(strText: str) -> str:
     """A text the way it is shown in the window."""
     return strText if isinstance(strText, Name) else _objCurrent.shown(strText)
+
+
+@lru_cache(maxsize=4)
+def _of(strCode: str, pthOwn: Path | None) -> Language:
+    """A language that is kept beside the one of the window."""
+    return Language.of(strCode, texts(strCode, pthOwn))
+
+
+def told(strText: str, strCode: str, pthOwn: Path | None = None) -> str:
+    """A text for people who do not sit at this window, such as the players or a channel on Discord."""
+    strWanted = of_computer() if strCode in ("", "auto") else strCode
+    return strText if strWanted == ENGLISH else _of(strWanted, pthOwn).shown(strText)
 
 
 class Name(str):

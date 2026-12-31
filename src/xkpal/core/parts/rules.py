@@ -18,7 +18,6 @@ ASKED_BY = "Player rules"
 # The same rule is not acted on twice within this time, because the list of players comes every few seconds.
 REPEAT = 60.0
 WARNINGS_LAST = 3600.0
-_VERBS = {"has": "have", "is": "are"}
 
 
 class PlayerRules(BaseRuntime):
@@ -80,7 +79,8 @@ class PlayerRules(BaseRuntime):
                 continue
             strFound = words.in_name(objPlayer.strName, objRules.lstNames)
             if strFound:
-                self._act(objPlayer, "name", objRules.strNamesThen, "has a name that is not wanted here", strFound, dblNow)
+                strWhat = f"{objPlayer.strName} has a name that is not wanted here"
+                self._act(objPlayer, "name", objRules.strNamesThen, strWhat, strFound, dblNow)
             if objRules.blnValues:
                 self._values(objPlayer, dblNow)
         if objRules.intPerAddress:
@@ -95,10 +95,11 @@ class PlayerRules(BaseRuntime):
         # The question is asked at every look, because it counts.
         blnFast = self._objConduct.too_fast(objPlayer, objRules.intTopSpeed)
         if objPlayer.intLevel > objRules.intTopLevel:
-            strWhat = f"is level {objPlayer.intLevel}, and the game ends at {objRules.intTopLevel}"
+            strWhat = f"{objPlayer.strName} is level {objPlayer.intLevel}, and the game ends at {objRules.intTopLevel}"
             self._act(objPlayer, "level", objRules.strValuesThen, strWhat, "", dblNow, blnOnce=True)
         if blnFast:
-            strWhat = f"moved at {self._objConduct.speed(objPlayer):.0f} metres per second for a while"
+            strSpeed = f"{self._objConduct.speed(objPlayer):.0f}"
+            strWhat = f"{objPlayer.strName} moved at {strSpeed} metres per second for a while"
             self._act(objPlayer, "speed", objRules.strValuesThen, strWhat, "", dblNow)
 
     def _addresses(self, tupOnline: tuple[Player, ...], dblNow: float) -> None:
@@ -109,7 +110,8 @@ class PlayerRules(BaseRuntime):
                 continue
             dicCount[objPlayer.strIp] += 1
             if dicCount[objPlayer.strIp] > self._rules.intPerAddress and not self._team(objPlayer):
-                strWhat = f"is player number {dicCount[objPlayer.strIp]} from the same internet connection"
+                intNumber = dicCount[objPlayer.strIp]
+                strWhat = f"{objPlayer.strName} is player number {intNumber} from the same internet connection"
                 self._act(objPlayer, "address", self._rules.strAddressThen, strWhat, "", dblNow, blnOnce=True)
 
     def _twice(self, tupOnline: tuple[Player, ...]) -> None:
@@ -133,7 +135,8 @@ class PlayerRules(BaseRuntime):
         for objPlayer in tupOnline:
             dblAway = self._objConduct.away(objPlayer, dblNow)
             if dblAway >= objRules.intAwayMinutes * 60 and not self._team(objPlayer):
-                self._act(objPlayer, "away", "kick", f"did not move for {objRules.intAwayMinutes} minutes", "", dblNow)
+                strWhat = f"{objPlayer.strName} did not move for {objRules.intAwayMinutes} minutes"
+                self._act(objPlayer, "away", "kick", strWhat, "", dblNow)
 
     def _hear(self, objSaid: chat.Said, dblNow: float) -> None:
         """Judges one message."""
@@ -143,7 +146,8 @@ class PlayerRules(BaseRuntime):
             return
         strFound = words.in_message(objSaid.strText, objRules.lstWords)
         if strFound:
-            self._act(objPlayer, "word", objRules.strWordsThen, "wrote something that is not wanted here", strFound, dblNow)
+            strWhat = f"{objPlayer.strName} wrote something that is not wanted here"
+            self._act(objPlayer, "word", objRules.strWordsThen, strWhat, strFound, dblNow)
         if objRules.intMessages:
             strHow = self._objConduct.floods(objPlayer, objRules.intMessages, objRules.intSeconds, dblNow)
             if strHow:
@@ -188,7 +192,7 @@ class PlayerRules(BaseRuntime):
     def _do(self, objPlayer: Player, strThen: str, strWhat: str, strFound: str) -> None:
         """Warns, kicks or bans, away from the loop because the server may answer slowly."""
         # The player is told the reason, but never which entry of the list it was.
-        strReason = f"{ASKED_BY}: {objPlayer.strName} {strWhat}."
+        strReason = f"{ASKED_BY}: {strWhat}."
 
         def run() -> None:
             """Acts, and tells the owner. Kicks and bans are told by the engine. A refusal is told here too."""
@@ -196,28 +200,20 @@ class PlayerRules(BaseRuntime):
             with asked_by(ASKED_BY):
                 try:
                     if strThen == "kick":
-                        self.objEngine.kick(objPlayer, strReason)
+                        self.objEngine.kick(objPlayer, strReason, blnOurs=True)
                         return
                     if strThen == "ban":
-                        self.objEngine.ban(objPlayer, strReason, self._rules.dblBanHours)
+                        self.objEngine.ban(objPlayer, strReason, self._rules.dblBanHours, blnOurs=True)
                         return
                     if strThen == "warn":
-                        self.objEngine.tell(objPlayer, f"{objPlayer.strName}, please stop: you {_to_you(strWhat)}.")
+                        self.objEngine.tell(objPlayer, self.objEngine.told(" ".join((f"{strWhat}.", "Please stop."))))
                         strDone = "The player was warned."
                 except PROBLEMS as excError:
                     strDone, strLevel = f"This could not be done: {excError}", Level.WARNING
                 strEntry = f' From your list: "{strFound}".' if strFound else ""
-                self.objEngine.announce_event(
-                    Kind.PLAYER_RULE, f"{objPlayer.strName} {strWhat}", f"{strDone}{strEntry}", strLevel
-                )
+                self.objEngine.announce_event(Kind.PLAYER_RULE, strWhat, f"{strDone}{strEntry}", strLevel)
 
         self.objEngine.background(run, "player rule")
-
-
-def _to_you(strWhat: str) -> str:
-    """The same words said to the player: "has a name" becomes "have a name"."""
-    strFirst, _, strRest = strWhat.partition(" ")
-    return f"{_VERBS.get(strFirst, strFirst)} {strRest}"
 
 
 create = PlayerRules

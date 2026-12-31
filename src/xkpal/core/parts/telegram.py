@@ -186,7 +186,7 @@ class TelegramBot(BaseRuntime):
     def _answer(self, strToken: str, strChat: str, strText: str) -> None:
         """Writes back. A message that gets lost is not worth a second try."""
         try:
-            write(strToken, strChat, strText)
+            write(strToken, strChat, self.objEngine.told(strText))
         except TelegramError as excError:
             logApp.info("Could not answer on Telegram: %s", excError)
 

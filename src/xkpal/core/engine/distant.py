@@ -90,7 +90,7 @@ class Distant(Jobs):
         if self.objHelper is not None:
             self.objHelper.stop()
         else:
-            objClient.shutdown(1, strMessage)
+            objClient.shutdown(1, self.told(strMessage))
         for _ in range(self.settings.objServer.intStopTimeout):
             objTask.sleep(1)
             try:

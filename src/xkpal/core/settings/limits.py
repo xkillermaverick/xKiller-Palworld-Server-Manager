@@ -127,5 +127,6 @@ CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
     },
     (UseSettings, "strUse"): ("personal", "business"),
     (InterfaceSettings, "strLanguage"): ("auto", *NAMES),
+    (InterfaceSettings, "strTold"): ("app", *NAMES),
     (InterfaceSettings, "strTheme"): ("dark", "light", "system"),
 }

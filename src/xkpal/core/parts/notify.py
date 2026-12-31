@@ -15,6 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from dataclasses import replace
 from email.message import EmailMessage
 
 from .. import account
@@ -68,6 +69,11 @@ def _post(strUrl: str, bytData: bytes, dicHeaders: dict[str, str]) -> str:
         raise AlertError(f"{objParts.hostname} answered with error {excError.code}.") from excError
     except OSError as excError:
         raise AlertError(f"Could not reach {objParts.hostname}.") from excError
+
+
+def _told(objEngine: Engine, objEvent: Event) -> Event:
+    """The same event in the language that was chosen for messages."""
+    return replace(objEvent, strTitle=objEngine.told(objEvent.strTitle), strDetail=objEngine.told(objEvent.strDetail))
 
 
 def plain(strText: str) -> str:
@@ -217,9 +223,12 @@ def _known(strUrl: str, objEvent: Event) -> dict[str, object] | None:
 
 
 def send_webhook(objEngine: Engine, objEvent: Event) -> None:
-    """Sends an alert to another service it recognizes, such as Gotify, or as JSON to the user's own web address."""
+    """Sends an alert to another service it recognizes, such as Gotify, or as JSON to the user's own web address.
+
+    A program reads the JSON, so its words stay English.
+    """
     strUrl = objEngine.objSecrets.get("webhook_url").strip()
-    dicBody = _known(strUrl, objEvent) or {
+    dicBody = _known(strUrl, _told(objEngine, objEvent)) or {
         "kind": objEvent.strKind,
         "title": objEvent.strTitle,
         "detail": objEvent.strDetail,
@@ -247,9 +256,14 @@ SENDERS: dict[str, tuple[str, Sender]] = {
 }
 
 
+def _send(objEngine: Engine, strName: str, objEvent: Event) -> None:
+    """Sends an event to one place."""
+    SENDERS[strName][1](objEngine, objEvent if strName == "webhook" else _told(objEngine, objEvent))
+
+
 def send_test(objEngine: Engine, strName: str) -> None:
     """Sends a test alert at once, so that a mistake shows straight away."""
-    SENDERS[strName][1](objEngine, Event("test", "Test alert", "Alerts from your Palworld server will look like this."))
+    _send(objEngine, strName, Event("test", "Test alert", "Alerts from your Palworld server will look like this."))
 
 
 class Alerts(BaseRuntime):
@@ -299,17 +313,17 @@ class Alerts(BaseRuntime):
                         self._thrWorker = None
                         return
                 continue
-            for strName, (strLabel, fncSender) in SENDERS.items():
+            for strName, (strLabel, _) in SENDERS.items():
                 if strName == "discord" and not account.works(self.objEngine, "discord.alerts"):
                     continue
                 if self.objEngine.settings.objNotifications.is_on(strName):
-                    self._deliver(strName, strLabel, fncSender, objEvent)
+                    self._deliver(strName, strLabel, objEvent)
 
-    def _deliver(self, strName: str, strLabel: str, objSender: Sender, objEvent: Event) -> None:
+    def _deliver(self, strName: str, strLabel: str, objEvent: Event) -> None:
         """Sends to one place and tries twice more if that fails."""
         for intPause in (3, 15, 0):
             try:
-                objSender(self.objEngine, objEvent)
+                _send(self.objEngine, strName, objEvent)
                 self.dicLastError.pop(strName, None)
                 return
             except AlertError as excError:

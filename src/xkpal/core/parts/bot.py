@@ -31,6 +31,7 @@ LONGEST = 1900
 WAIT_FOR_JOB = 14 * 60
 # What throws players out of the game. The bot asks once more before these.
 RISKY = ("stop", "restart", "kill")
+QUESTIONS = {"stop": "Stop the server?", "restart": "Restart the server?"}
 # Discord lets a bot rename a channel twice in ten minutes.
 RENAME_EVERY = 330
 BUTTONS = (
@@ -44,18 +45,19 @@ BUTTONS = (
 
 def describe(objEngine: Engine) -> discord.Embed:
     """How the server is doing, as a card."""
-    objNow = objEngine.objSnapshot
+    objNow, fncTold = objEngine.objSnapshot, objEngine.told
     intColor = GREEN if objNow.enmState is State.RUNNING else GRAY if objNow.enmState is State.STOPPED else AMBER
     strName = objNow.objInfo.strName if objNow.objInfo else "Palworld server"
     objCard = discord.Embed(
-        title=discord.utils.escape_markdown(strName)[:256], description=LABELS[objNow.enmState], color=intColor
+        title=discord.utils.escape_markdown(strName)[:256], description=fncTold(LABELS[objNow.enmState]), color=intColor
     )
     if objNow.objMetrics:
-        objCard.add_field(name="Players", value=f"{objNow.objMetrics.intPlayers} of {objNow.objMetrics.intMaxPlayers}")
-        objCard.add_field(name="In-game day", value=str(objNow.objMetrics.intDays))
-        objCard.add_field(name="Frames each second", value=str(objNow.objMetrics.intFps))
+        strPlayers = f"{objNow.objMetrics.intPlayers} of {objNow.objMetrics.intMaxPlayers}"
+        objCard.add_field(name=fncTold("Players"), value=fncTold(strPlayers))
+        objCard.add_field(name=fncTold("In-game day"), value=str(objNow.objMetrics.intDays))
+        objCard.add_field(name=fncTold("Frames each second"), value=str(objNow.objMetrics.intFps))
     if objNow.dblStartedAt:
-        objCard.add_field(name="Up for", value=text.duration(time.time() - objNow.dblStartedAt))
+        objCard.add_field(name=fncTold("Up for"), value=fncTold(text.duration(time.time() - objNow.dblStartedAt)))
     return objCard
 
 
@@ -67,7 +69,7 @@ class _Buttons(discord.ui.View):
         super().__init__(timeout=None)
         for strId, strTitle, enmStyle in BUTTONS:
             btnOne: discord.ui.Button[_Buttons] = discord.ui.Button(
-                label=strTitle, style=enmStyle, custom_id=f"xkpal:{strId}"
+                label=objClient.objEngine.told(strTitle), style=enmStyle, custom_id=f"xkpal:{strId}"
             )
             btnOne.callback = self._pressed(objClient, strId)  # type: ignore[method-assign]
             self.add_item(btnOne)
@@ -89,7 +91,8 @@ class _Sure(discord.ui.View):
     def __init__(self, objClient: _Client, strId: str, dicWith: dict[str, Any]) -> None:
         """Shows the button for a minute."""
         super().__init__(timeout=60)
-        btnYes: discord.ui.Button[_Sure] = discord.ui.Button(label=f"Yes, {strId}", style=discord.ButtonStyle.danger)
+        strYes = objClient.objEngine.told(f"Yes, {strId}")
+        btnYes: discord.ui.Button[_Sure] = discord.ui.Button(label=strYes, style=discord.ButtonStyle.danger)
 
         async def press(objInteraction: discord.Interaction) -> None:
             """Goes on. The permission is checked again."""
@@ -164,9 +167,11 @@ class _Client(discord.Client):
         )
         call.__signature__ = inspect.Signature([objFirst, *lstFields])  # type: ignore[attr-defined]
         if objAction.tupAsks:
-            app_commands.describe(**{objAsk.strName: objAsk.strHelp[:100] for objAsk in objAction.tupAsks})(call)
+            app_commands.describe(
+                **{objAsk.strName: self.objEngine.told(objAsk.strHelp)[:100] for objAsk in objAction.tupAsks}
+            )(call)
         objCommand: app_commands.Command[Any, ..., None] = app_commands.Command(
-            name=objAction.strId, description=objAction.strHelp[:100], callback=call
+            name=objAction.strId, description=self.objEngine.told(objAction.strHelp)[:100], callback=call
         )
         for objAsk in objAction.tupAsks:
             if fncHelp := self._helper(objAction, objAsk):
@@ -216,10 +221,10 @@ class _Client(discord.Client):
             return ""
         strWho = text.count(objNow.objMetrics.intPlayers if objNow.objMetrics else 0, "player")
         if objAction.strId == "kill":
-            return f"End the server with {strWho} online? What was not saved is lost."
+            return " ".join(("End the server without saving?", f"{strWho} online."))
         varMinutes = dicWith.get("minutes")
         intMinutes = 1 if varMinutes is None else int(varMinutes)
-        return f"{objAction.strId.capitalize()} the server with {strWho} online? Warning time in minutes: {intMinutes}."
+        return " ".join((QUESTIONS[objAction.strId], f"{strWho} online.", f"Warning time in minutes: {intMinutes}."))
 
     async def wanted(
         self, objInteraction: discord.Interaction, objAction: Action, dicWith: dict[str, Any], *, blnQuiet: bool = False
@@ -228,7 +233,7 @@ class _Client(discord.Client):
         strQuestion = self.question(objAction, dicWith)
         if strQuestion and self.person(objInteraction).may(objAction.strRight):
             objView = _Sure(self, objAction.strId, dicWith)
-            await objInteraction.response.send_message(strQuestion, view=objView, ephemeral=True)
+            await objInteraction.response.send_message(self.objEngine.told(strQuestion), view=objView, ephemeral=True)
             return
         await self.answer(objInteraction, objAction, dicWith, blnQuiet=blnQuiet)
 
@@ -241,7 +246,7 @@ class _Client(discord.Client):
         if not strRefusal and not objPerson.may(objAction.strRight):
             strRefusal = "You do not have permission to do that."
         if strRefusal:
-            await objInteraction.response.send_message(strRefusal, ephemeral=True)
+            await objInteraction.response.send_message(self.objEngine.told(strRefusal), ephemeral=True)
             return
         if objAction.strId == "status":
             await objInteraction.response.send_message(embed=describe(self.objEngine), ephemeral=blnQuiet)
@@ -252,17 +257,18 @@ class _Client(discord.Client):
         try:
             varResult = await asyncio.to_thread(actions.perform, self.objEngine, objPerson, objAction.strId, dicWith)
         except (*actions.TROUBLE, NotAllowed) as excError:
-            await self._say(objInteraction, str(excError))
+            await self._say(objInteraction, self.objEngine.told(str(excError)))
             return
         logApp.info("%s used /%s", objPerson.strName, objAction.strId)
-        strWords = actions.answer(objAction, varResult)
+        strBegun = actions.answer(objAction, varResult)
+        strWords = self.objEngine.told(strBegun)
         if objAction.strId == "graph":
             strWords = f"```\n{strWords}\n```"
         elif isinstance(varResult, str):
             strWords = discord.utils.escape_markdown(strWords)
         await self._say(objInteraction, strWords)
         if isinstance(varResult, Task):
-            await self._say(objInteraction, await self._ended(varResult, strWords))
+            await self._say(objInteraction, self.objEngine.told(await self._ended(varResult, strBegun)))
 
     @staticmethod
     async def _ended(objTask: Task, strBegun: str) -> str:
@@ -288,7 +294,8 @@ class _Client(discord.Client):
         async def post(objInteraction: discord.Interaction) -> None:
             """Posts it here. The earlier one is forgotten."""
             if not self.person(objInteraction).may("power"):
-                await objInteraction.response.send_message("You do not have permission to do that.", ephemeral=True)
+                strRefusal = self.objEngine.told("You do not have permission to do that.")
+                await objInteraction.response.send_message(strRefusal, ephemeral=True)
                 return
             await objInteraction.response.send_message(embed=describe(self.objEngine), view=_Buttons(self))
             objMessage = await objInteraction.original_response()
@@ -297,7 +304,11 @@ class _Client(discord.Client):
             await asyncio.to_thread(self.objEngine.objStore.save)
 
         self.objTree.add_command(
-            app_commands.Command(name="panel", description="Post a card with buttons that stays up to date", callback=post),
+            app_commands.Command(
+                name="panel",
+                description=self.objEngine.told("Post a card with buttons that stays up to date")[:100],
+                callback=post,
+            ),
             guild=self.objHome,
         )
 
@@ -332,6 +343,7 @@ class _Client(discord.Client):
         strName = LABELS[objNow.enmState]
         if objNow.objMetrics:
             strName = f"Players: {objNow.objMetrics.intPlayers} of {objNow.objMetrics.intMaxPlayers}"
+        strName = self.objEngine.told(strName)
         if f"{strChannel} {strName}" == self._strCounted:
             return
         self._dblCount = time.monotonic() + RENAME_EVERY
@@ -372,8 +384,7 @@ class _Client(discord.Client):
             if objSnapshot.objMetrics:
                 strLabel = f"{objSnapshot.objMetrics.intPlayers} of {objSnapshot.objMetrics.intMaxPlayers} playing"
             blnOpen = account.works(self.objEngine, "discord.status")
-            if not blnOpen:
-                strLabel = ""
+            strLabel = self.objEngine.told(strLabel) if blnOpen else ""
             with contextlib.suppress(discord.DiscordException, OSError):
                 if strLabel != strShown:
                     await self.change_presence(activity=discord.CustomActivity(name=strLabel) if strLabel else None)
@@ -401,16 +412,22 @@ class DiscordBot(BaseRuntime):
         self._thrWorker: threading.Thread | None = None
         self._objLoop: asyncio.AbstractEventLoop | None = None
         self._objClient: _Client | None = None
-        self._tupUsing: tuple[str, str] = ("", "")
+        self._tupUsing: tuple[str, ...] = ()
 
-    def _choice(self) -> tuple[str, str]:
-        """The token and the Discord server the bot should use now."""
-        return self.objEngine.objSecrets.get("discord_bot_token"), self.objEngine.settings.objBot.strServerId.strip()
+    def _choice(self) -> tuple[str, ...]:
+        """The token, the Discord server and the language the bot should use now."""
+        objOptions = self.objEngine.settings
+        return (
+            self.objEngine.objSecrets.get("discord_bot_token"),
+            objOptions.objBot.strServerId.strip(),
+            objOptions.objInterface.strTold,
+            objOptions.objInterface.strLanguage,
+        )
 
     def start(self) -> None:
         """Connects, if everything needed is filled in."""
         self._tupUsing = self._choice()
-        strToken, strServer = self._tupUsing
+        strToken, strServer = self._tupUsing[:2]
         self.strProblem = ""
         if not strToken or not strServer.isdigit():
             self.strProblem = "Add the bot token and your Discord server ID to connect."
@@ -447,7 +464,7 @@ class DiscordBot(BaseRuntime):
             self._objLoop = None
 
     def reload(self) -> None:
-        """Connects again only when the token or the Discord server changed."""
+        """Connects again only when the token, the Discord server or the language changed."""
         if self._choice() != self._tupUsing:
             self.stop()
             self.start()

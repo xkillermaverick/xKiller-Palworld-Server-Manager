@@ -64,7 +64,6 @@ Small things left over:
 ## Ideas that are not built
 
 - Passing chat between the game and Discord.
-- A language of its own for the messages that go to Discord, Telegram, phones and into the game.
 - Languages that Palworld itself does not have.
 - A check from outside that the game port is open.
 

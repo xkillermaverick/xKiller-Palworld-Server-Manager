@@ -125,7 +125,7 @@ class ChatCommands(BaseRuntime):
             except (*actions.TROUBLE, ValueError) as excError:
                 strAnswer = str(excError)
             try:
-                self.objEngine.tell(objPlayer, strAnswer)
+                self.objEngine.tell(objPlayer, self.objEngine.told(strAnswer))
             except PROBLEMS as excError:
                 logApp.info("Could not answer %s: %s", objPlayer.strUserId, excError)
 

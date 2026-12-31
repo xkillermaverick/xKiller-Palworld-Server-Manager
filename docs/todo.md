@@ -313,7 +313,7 @@ Everywhere, for 3.3.0. Asked for on December 28, 2026.
 
 - [x] The app and the control panel in the 17 languages of Palworld, with times, dates and numbers the way each one writes them.
 - [x] Everybody on the control panel chooses for themselves, and anybody can put a word right without an update touching it.
-- [ ] A language of its own for the messages that go to Discord, Telegram, phones and into the game, because the players there may speak another one.
+- [x] A language of its own for the messages that go to Discord, Telegram, phones and into the game, because the players there may speak another one (`Engine.told`). What somebody wrote stays as it is, and so does the JSON for own programs.
 - [ ] Languages that Palworld itself does not have, such as Ukrainian, Dutch and Czech.
 - [ ] A native speaker reads each translation.
 

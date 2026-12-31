@@ -195,7 +195,7 @@ class Steps(RuntimeJobs):
                 if objProcess.blnKept:
                     objProcess.close()
                 else:
-                    objClient.shutdown(1, strMessage)
+                    objClient.shutdown(1, self.told(strMessage))
             except RestError:
                 if objProcess.running():
                     objProcess.close()
@@ -232,7 +232,7 @@ class Steps(RuntimeJobs):
                 objTask.update(f"{strMessage} in {text.duration(dblLeft)}")
                 objTask.sleep(min(1.0, dblLeft - intMark))
             with contextlib.suppress(RestError):
-                objClient.announce(f"{strMessage} in {text.duration(intMark)}")
+                objClient.announce(self.told(f"{strMessage} in {text.duration(intMark)}"))
         while (dblLeft := dblDeadline - time.monotonic()) > 0:
             objTask.update(f"{strMessage} in {text.duration(dblLeft)}")
             objTask.sleep(min(1.0, dblLeft))

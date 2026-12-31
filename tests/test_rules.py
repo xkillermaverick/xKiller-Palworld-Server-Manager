@@ -192,7 +192,7 @@ def test_warnings_for_words_end_in_a_kick(bench: Bench) -> None:
     for intNumber in (1, 2):
         type_in(bench, "Bad Gremlin", f"bad {intNumber}")
         until(lambda intNumber=intNumber: len(lstSaid) == intNumber)
-    assert "please stop" in lstSaid[0] and "Bad Gremlin" in lstSaid[0]
+    assert "Please stop." in lstSaid[0] and "Bad Gremlin" in lstSaid[0]
     type_in(bench, "Bad Gremlin", "bad again")
     until(lambda: names(bench) == ["Maverick"])
     assert len(lstSaid) == 2

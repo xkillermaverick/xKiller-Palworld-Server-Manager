@@ -139,7 +139,7 @@ class Reminder:
     def _say(self) -> None:
         """Writes it to everybody in the game, once for each time."""
         try:
-            self._objEngine.say(WORDS)
+            self._objEngine.say(self._objEngine.told(WORDS))
         except (RuntimeError, OSError) as excError:
             logApp.info("The reminder was not sent: %s", excError)
             return

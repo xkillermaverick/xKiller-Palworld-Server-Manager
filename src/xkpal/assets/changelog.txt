@@ -9,9 +9,11 @@ New
 - Visitors cannot open passwords, databases, backups or hidden files of a website, and PHP does not run in upload folders.
 - robots.txt, sitemap.xml, llms.txt, security.txt and a page for wrong addresses, each made with one button.
 - Updates lists PHP, MariaDB and the web servers. When a new version does not start, the app goes back to the one before. Databases are copied before a big step.
+- Alerts, the bots and what the app says in the game speak your language, or another one you choose beside Language in the settings.
 
 Fixed
 - The save editor in the window did not show its Pals and items in version 3.5.0. The one in the control panel was not affected.
+- What a player did is now translated for names of two words too, and countdowns are worded right in eleven more languages.
 
 Version 3.5.0
 

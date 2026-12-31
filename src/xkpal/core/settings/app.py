@@ -76,6 +76,8 @@ class InterfaceSettings:
     strKeptChanges: str = ""
     # The language of the window. "auto" follows the computer.
     strLanguage: str = "auto"
+    # The language of alerts, of the bots and of what the app says in the game. "app" is the one of the window.
+    strTold: str = "app"
     strTheme: str = "dark"
     # The theme file with the colors. Empty means the ones of the app. The accent can be "theme", for the file's own.
     strThemeFile: str = ""

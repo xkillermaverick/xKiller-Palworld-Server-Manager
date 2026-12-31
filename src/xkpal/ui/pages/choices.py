@@ -96,6 +96,13 @@ class Choices(Page):
             # The page this list is on is made again, so that has to wait until the list is closed.
             lambda _: QTimer.singleShot(0, self.frmWindow, self.frmWindow.use_language),
         )
+        pnlLanguage.choice(
+            "Language of messages",
+            "Alerts, bots and what the app says in the game.",
+            objOptions,
+            "strTold",
+            [("app", "Same as the app"), *language.NAMES.items()],
+        )
         if strMissing := missing_letters():
             pnlLanguage.add(label(strMissing, "warn"))
         pnlLanguage.add_row(button("Improve a translation", self._correct), 1)

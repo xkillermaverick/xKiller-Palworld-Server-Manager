@@ -92,9 +92,9 @@ class Conduct:
         lstFresh = [strText for dblAt, strText in objTrail.lstSaid if dblNow - dblAt <= intSeconds]
         strHow = ""
         if len(lstFresh) > intMost:
-            strHow = f"wrote {len(lstFresh)} messages in {intSeconds} seconds"
+            strHow = f"{objPlayer.strName} wrote {len(lstFresh)} messages in {intSeconds} seconds"
         elif intMost > 2 and len(lstFresh) >= 3 and len(set(lstFresh[-3:])) == 1:
-            strHow = "wrote the same three times in a row"
+            strHow = f"{objPlayer.strName} wrote the same three times in a row"
         if strHow:
             objTrail.lstSaid.clear()
         return strHow

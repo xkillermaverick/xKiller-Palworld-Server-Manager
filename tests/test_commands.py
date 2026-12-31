@@ -355,7 +355,7 @@ def test_discord_asks_before_players_are_thrown_out(bench: Bench, monkeypatch: p
     until(lambda: bench.objEngine.objSnapshot.objMetrics)
     lstDone.clear()
     objSaid = asyncio.run(ask(OWNER, "restart", minutes=5))
-    assert objSaid.lstWords[0] == "Restart the server with 1 player online? Warning time in minutes: 5."
+    assert objSaid.lstWords[0] == "Restart the server? 1 player online. Warning time in minutes: 5."
     assert lstDone == [("restart", {"minutes": 5})]
     lstDone.clear()
     assert asyncio.run(ask(VIEWER, "kill")).lstWords == ["You do not have permission to do that."]

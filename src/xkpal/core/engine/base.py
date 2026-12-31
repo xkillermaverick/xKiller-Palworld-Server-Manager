@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .. import account, eventlook, ini, themefile, versions, ways
+from .. import account, eventlook, ini, language, themefile, versions, ways
 from ..addons import Addons
 from ..commercial import License
 from ..door import Door
@@ -300,6 +300,12 @@ class Base:
             self._blnWasRunning = False
         self.objSecrets.set("server_password", "")
         self.save_settings()
+
+    def told(self, strText: str) -> str:
+        """A text of the app in the language for Discord, phones and the game. What people wrote themselves stays."""
+        objOptions = self.settings.objInterface
+        strCode = objOptions.strLanguage if objOptions.strTold == "app" else objOptions.strTold
+        return language.told(strText, strCode, self.objPaths.languages)
 
     def save_settings(self) -> None:
         """Saves the settings and lets every part know they changed."""

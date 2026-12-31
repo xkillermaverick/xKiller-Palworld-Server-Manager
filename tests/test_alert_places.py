@@ -52,3 +52,22 @@ def test_a_refusal_behind_a_friendly_answer_is_told(bench, monkeypatch) -> None:
         notify.send_webhook(bench.objEngine, TOLD)
     monkeypatch.setattr(notify, "_post", lambda *_tupMore: '{"errcode": 0, "errmsg": "ok"}')
     notify.send_webhook(bench.objEngine, TOLD)
+
+
+def test_messages_have_a_language_of_their_own(bench, monkeypatch) -> None:
+    """People read the chosen language. A program that takes the JSON always reads English."""
+    lstSent = []
+    monkeypatch.setattr(notify, "_post", lambda *tupMore: lstSent.append(json.loads(tupMore[1])) or "{}")
+    objOptions = bench.objEngine.settings.objInterface
+    bench.objEngine.objSecrets.set("discord_webhook", "https://discord.com/api/webhooks/1/x")
+    bench.objEngine.objSecrets.set("webhook_url", "https://home.example/api/webhook/pal")
+    objOptions.strLanguage, objOptions.strTold = "en", "de"
+    notify._send(bench.objEngine, "discord", TOLD)
+    notify._send(bench.objEngine, "webhook", TOLD)
+    assert lstSent[0]["embeds"][0]["title"] == "Der Server ist abgestürzt"
+    assert lstSent[1]["title"] == "The server crashed"
+    assert bench.objEngine.told("Restarting the server in 5 minutes") != "Restarting the server in 5 minutes"
+    objOptions.strTold = "app"
+    assert bench.objEngine.told("The server crashed") == "The server crashed"
+    objOptions.strLanguage = "ja"
+    assert bench.objEngine.told("The server crashed") == "サーバーがクラッシュしました"

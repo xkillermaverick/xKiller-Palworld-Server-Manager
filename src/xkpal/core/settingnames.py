@@ -220,6 +220,7 @@ NAMES = {
     "site.only": "Allowed addresses",
     "site.refused": "Blocked addresses",
     "interface.language": "Language",
+    "interface.told": "Language of messages",
     "interface.theme": "Theme",
     "interface.theme_file": "Colors",
     "interface.accent": "Accent color",
