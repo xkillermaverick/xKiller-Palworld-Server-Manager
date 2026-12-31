@@ -7,6 +7,7 @@ import json
 import os
 import threading
 import time
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 from typing import Any
@@ -16,6 +17,7 @@ import pytest
 from conftest import Bench, until
 from xkpal.core import access, actions, chat
 from xkpal.core.access import NotAllowed, Person, Role
+from xkpal.core.engine import Link
 from xkpal.core.events import Event, History, Kind, Level, save_as
 from xkpal.core.parts import notify, telegram
 from xkpal.core.parts.playerlog import PlayerLog, Visitor
@@ -555,6 +557,27 @@ def test_the_event_log_can_be_searched(bench: Bench, window) -> None:
     assert [objEvent.strTitle for objEvent in pnlEvents.tblEvents.objModel.lstItems] == ["The server crashed"]
     pnlEvents.txtFind.setText("nothing like this")
     assert not pnlEvents.tblEvents.objModel.lstItems
+
+
+def test_each_day_counts_players_new_ones_and_the_chat(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Somebody who came back is not new, and whoever was here yesterday does not count today."""
+    dblNoon = datetime(2026, 12, 31, 12).timestamp()
+    objLog = PlayerLog(bench.objEngine)
+    objLog.dicVisitors = {
+        "steam_1": Visitor("steam_1", "Back Again", dblNoon - 9e6, dblNoon - 9e6),
+        "steam_2": Visitor("steam_2", "Yesterday", dblNoon - 9e6, dblNoon - 86400),
+    }
+    lstHere = [
+        Player(strName=strName, strUserId=strUserId, strPlayerId="", intLevel=5)
+        for strName, strUserId in (("Back Again", "steam_1"), ("First Time", "steam_3"))
+    ]
+    objSeen = SimpleNamespace(dblStartedAt=dblNoon, enmLink=Link.READY, tupPlayers=tuple(lstHere))
+    objLog.objEngine = SimpleNamespace(objSnapshot=objSeen, announce_event=lambda *_varAny: None)
+    monkeypatch.setattr(objLog._objEar, "heard", lambda: ["hello", "world"])
+    objLog._dblSavedAt = dblNoon
+    objLog.tick(dblNoon)
+    objLog.tick(dblNoon + 3)
+    assert objLog.objHours.dicDays == {"2026-12-31": [2, 1, 4]}
 
 
 def test_milestones_are_told_once(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -4678,6 +4678,8 @@
 "When people play": "Quand on joue",
 "Not known yet": "Pas encore connu",
 "Usually {usual} players": "D'habitude {usual} joueurs",
+"Players of each day": "Joueurs de chaque jour",
+"Players: {players}. New: {new}. Chat messages: {said}.": "Joueurs : {players}. Nouveaux : {new}. Messages du chat : {said}.",
 "Restart then": "Redémarrer à ce moment",
 "It fills up while the server runs.": "Cela se remplit pendant que le serveur tourne.",
 "The quietest time is around {at}.": "Le moment le plus calme est vers {at}.",

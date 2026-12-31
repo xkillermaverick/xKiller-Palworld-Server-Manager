@@ -4678,6 +4678,8 @@
 "When people play": "Khi nào có người chơi",
 "Not known yet": "Chưa biết",
 "Usually {usual} players": "Thường có {usual} người chơi",
+"Players of each day": "Người chơi mỗi ngày",
+"Players: {players}. New: {new}. Chat messages: {said}.": "Người chơi: {players}. Mới: {new}. Tin nhắn trò chuyện: {said}.",
 "Restart then": "Khởi động lại vào lúc đó",
 "It fills up while the server runs.": "Phần này đầy dần khi máy chủ chạy.",
 "The quietest time is around {at}.": "Vắng nhất vào khoảng {at}.",

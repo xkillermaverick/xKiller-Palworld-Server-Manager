@@ -14,7 +14,7 @@ from ...core.language import Name, shown
 from ...core.parts.playerlog import save_as
 from ..folds import FeatureForm
 from ..forms import Choice
-from ..playercards import Habits, PlayerCard, at
+from ..playercards import Daily, Habits, PlayerCard, at
 from ..widgets import Ask, Page, Pane, Panel, Panes, Picked, Table, button, label
 
 if TYPE_CHECKING:
@@ -151,6 +151,8 @@ class Players(Page):
         wgtPane.layColumn.addWidget(self.pnlPast)
         self.pnlHabits = Habits(self.frmWindow, self._restart_at)
         wgtPane.layColumn.addWidget(self.pnlHabits)
+        self.pnlDaily = Daily()
+        wgtPane.layColumn.addWidget(self.pnlDaily)
 
     # Showing
 
@@ -196,6 +198,7 @@ class Players(Page):
                 )
                 self.btnSave.setEnabled(bool(objLog and objLog.dicVisitors))
                 self.pnlHabits.refresh(objLog)
+                self.pnlDaily.refresh(objLog)
 
     @property
     def _log(self) -> PlayerLog | None:

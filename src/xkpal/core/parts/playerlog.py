@@ -5,9 +5,10 @@ from __future__ import annotations
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
-from .. import busyhours, text
+from .. import busyhours, chat, text
 from ..engine import Engine, Link
 from ..events import Kind
 from ..features import BaseRuntime
@@ -64,6 +65,7 @@ class PlayerLog(BaseRuntime):
         self.dicVisitors: dict[str, Visitor] = {}
         self.dicOnline: dict[str, float] = {}
         self.objHours = busyhours.BusyHours()
+        self._objEar = chat.Ear(objEngine)
         self._blnFirstLook = True
         self._dblSavedAt = time.time()
         self._blnChanged = False
@@ -116,6 +118,10 @@ class PlayerLog(BaseRuntime):
             self._left(strUserId, dblNow)
         self._blnFirstLook = False
         self.objHours.note(dblNow, len(dicPresent))
+        dblMidnight = datetime.fromtimestamp(dblNow).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        lstToday = [objItem for objItem in self.dicVisitors.values() if objItem.dblLastSeen >= dblMidnight]
+        intNew = sum(objItem.dblFirstSeen >= dblMidnight for objItem in lstToday)
+        self.objHours.note_day(dblNow, len(lstToday), intNew, len(self._objEar.heard()))
         if dblNow - self._dblSavedAt > SAVE_EVERY:
             # The hours count also while nobody is here.
             self._blnChanged = True

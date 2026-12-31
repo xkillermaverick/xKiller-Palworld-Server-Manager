@@ -10,6 +10,7 @@ New
 - robots.txt, sitemap.xml, llms.txt, security.txt and a page for wrong addresses, each made with one button.
 - Updates lists PHP, MariaDB and the web servers. When a new version does not start, the app goes back to the one before. Databases are copied before a big step.
 - Alerts, the bots and what the app says in the game speak your language, or another one you choose beside Language in the settings.
+- Players, History: how many players came on each day, how many were new, and how much was said in the chat.
 - A proxy for downloads, under Settings, Downloads, for countries where Steam or GitHub is slow.
 - Milestones: when a player reaches level 10, 20 and so on, or 10, 50 or 100 hours, the event log notes it, and Discord, phones and the game can tell it.
 - Alerts on Discord and by email carry the newest seal of the event log. Paste one into the event log, and it says if the log was written anew since then.

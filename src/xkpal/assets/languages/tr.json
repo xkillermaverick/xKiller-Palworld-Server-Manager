@@ -4678,6 +4678,8 @@
 "When people play": "Ne zaman oynanıyor",
 "Not known yet": "Henüz bilinmiyor",
 "Usually {usual} players": "Genellikle {usual} oyuncu",
+"Players of each day": "Her günün oyuncuları",
+"Players: {players}. New: {new}. Chat messages: {said}.": "Oyuncu: {players}. Yeni: {new}. Sohbet mesajı: {said}.",
 "Restart then": "O saatte yeniden başlat",
 "It fills up while the server runs.": "Sunucu çalıştıkça dolar.",
 "The quietest time is around {at}.": "En sakin saat yaklaşık {at}.",

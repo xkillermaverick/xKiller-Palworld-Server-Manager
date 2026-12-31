@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Sequence
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QEvent, QRectF, Qt
@@ -28,6 +28,8 @@ if TYPE_CHECKING:
 NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 # The height of one day in the view of the week, the gap between two hours, and the room under it for the times.
 HIGH, GAP, FOOT = 19, 3, 20
+# How many days are shown beside each other, and how high the busiest one is.
+SHOWN, TALL = 30, 84
 
 
 class PlayerCard(Card):
@@ -182,6 +184,76 @@ class Week(QWidget):
         return super().event(evtQt)
 
 
+class Month(QWidget):
+    """The last thirty days as bars: how many different players came on each of them."""
+
+    def __init__(self) -> None:
+        """Starts without any day."""
+        super().__init__()
+        self._dicDays: dict[str, list[int]] = {}
+        self.setFixedHeight(HIGH + TALL + FOOT)
+        self.setAccessibleName(shown("Players of each day"))
+
+    def fill(self, dicDays: dict[str, list[int]]) -> None:
+        """Shows other numbers."""
+        self._dicDays = {strDay: list(lstDay) for strDay, lstDay in dicDays.items()}
+        self.update()
+
+    def _day(self, intPlace: int) -> str:
+        """The day at this place. Today is the last one."""
+        return (date.today() - timedelta(days=SHOWN - 1 - intPlace)).isoformat()
+
+    def paintEvent(self, _evtQt: QPaintEvent) -> None:
+        """Paints a bar for each day, the number above it and the first and last date under them."""
+        pntCanvas = QPainter(self)
+        pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pntCanvas.setFont(theme.body_font(12))
+        dblWide = self.width() / SHOWN
+        intMost = max((self._dicDays.get(self._day(intPlace), [0])[0] for intPlace in range(SHOWN)), default=0) or 1
+        for intPlace in range(SHOWN):
+            lstDay = self._dicDays.get(self._day(intPlace))
+            recPlace = QRectF(intPlace * dblWide, HIGH, dblWide - GAP, TALL)
+            pntCanvas.setPen(Qt.PenStyle.NoPen)
+            pntCanvas.setBrush(theme.color("raised"))
+            # A day without the server is only hinted at.
+            pntCanvas.setOpacity(1.0 if lstDay else 0.35)
+            pntCanvas.drawRoundedRect(recPlace, 3, 3)
+            pntCanvas.setOpacity(1.0)
+            if lstDay and lstDay[0]:
+                dblHigh = max(6.0, TALL * lstDay[0] / intMost)
+                pntCanvas.setBrush(theme.color("accent"))
+                pntCanvas.drawRoundedRect(recPlace.adjusted(0, TALL - dblHigh, 0, 0), 3, 3)
+                recNumber = QRectF(recPlace.x() - GAP, HIGH + TALL - dblHigh - HIGH, dblWide + GAP, HIGH - 2)
+                pntCanvas.setPen(theme.color("soft"))
+                if dblWide >= QFontMetrics(pntCanvas.font()).horizontalAdvance(f"{lstDay[0]}"):
+                    pntCanvas.drawText(
+                        recNumber, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom, f"{lstDay[0]}"
+                    )
+        pntCanvas.setPen(theme.color("soft"))
+        recFoot = QRectF(0, HIGH + TALL, self.width() - GAP, FOOT)
+        dblFirst = datetime.fromisoformat(self._day(0)).timestamp()
+        pntCanvas.drawText(recFoot, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, shown(text.day(dblFirst)))
+        pntCanvas.drawText(recFoot, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, shown("Today"))
+
+    def event(self, evtQt: QEvent) -> bool:
+        """Says everything about the day under the mouse."""
+        if isinstance(evtQt, QHelpEvent) and evtQt.type() == QEvent.Type.ToolTip:
+            intPlace = min(int(evtQt.pos().x() * SHOWN / max(self.width(), 1)), SHOWN - 1)
+            strDay = self._day(intPlace)
+            strWhen = shown(text.day(datetime.fromisoformat(strDay).timestamp()))
+            QToolTip.showText(evtQt.globalPos(), f"{strWhen}\n{shown(of_day(self._dicDays.get(strDay)))}", self)
+            return True
+        return super().event(evtQt)
+
+
+def of_day(lstDay: list[int] | None) -> str:
+    """What is known about one day, in words."""
+    if lstDay is None:
+        return "Not known"
+    intPlayers, intNew, intSaid = lstDay
+    return f"Players: {intPlayers:,}. New: {intNew:,}. Chat messages: {intSaid:,}."
+
+
 def at(intHour: int) -> str:
     """An hour as a time of day, such as 3 AM."""
     return text.clock(datetime(2024, 1, 1, intHour)).replace(":00", "")
@@ -224,3 +296,25 @@ class Habits(Card):
         objRestart, dicFeatures = self._objEngine.settings.objRestart, self._objEngine.settings.dicFeatures
         blnThere = objRestart.strMode == "daily" and objRestart.lstTimes == [f"{self._intQuiet:02}:00"]
         self.btnQuiet.setVisible(not (blnThere and dicFeatures.get("scheduled_restart")))
+
+
+class Daily(Card):
+    """The players of each day, with today in words."""
+
+    def __init__(self) -> None:
+        """Builds the card."""
+        super().__init__("Players of each day")
+        self.lblSays = label("", "soft")
+        self.add(self.lblSays)
+        self.wgtMonth = Month()
+        self.add(self.wgtMonth)
+
+    def refresh(self, objLog: PlayerLog | None) -> None:
+        """Shows what is known by now. Nothing at all is not worth a card."""
+        objHours: BusyHours | None = getattr(objLog, "objHours", None)
+        dicDays = objHours.dicDays if objHours is not None else {}
+        self.setVisible(any(lstDay[0] for lstDay in dicDays.values()))
+        if self.isHidden():
+            return
+        self.wgtMonth.fill(dicDays)
+        self.lblSays.setText(f"{shown('Today')}. {shown(of_day(dicDays.get(date.today().isoformat())))}")

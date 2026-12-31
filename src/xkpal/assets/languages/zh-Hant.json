@@ -4680,6 +4680,8 @@
 "When people play": "大家什麼時候玩",
 "Not known yet": "尚不清楚",
 "Usually {usual} players": "通常有 {usual} 名玩家",
+"Players of each day": "每日玩家",
+"Players: {players}. New: {new}. Chat messages: {said}.": "玩家：{players}。新玩家：{new}。聊天訊息：{said}。",
 "Restart then": "在那時重啟",
 "It fills up while the server runs.": "伺服器執行時，這裡會逐漸填滿。",
 "The quietest time is around {at}.": "{at} 左右最安靜。",

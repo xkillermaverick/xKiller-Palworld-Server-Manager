@@ -4678,6 +4678,8 @@
 "When people play": "사람들이 플레이하는 시간",
 "Not known yet": "아직 모름",
 "Usually {usual} players": "보통 플레이어 {usual}명",
+"Players of each day": "날짜별 플레이어",
+"Players: {players}. New: {new}. Chat messages: {said}.": "플레이어: {players}. 신규: {new}. 채팅 메시지: {said}.",
 "Restart then": "그때 다시 시작",
 "It fills up while the server runs.": "서버가 실행되는 동안 채워집니다.",
 "The quietest time is around {at}.": "{at}쯤이 가장 한가합니다.",

@@ -4678,6 +4678,8 @@
 "When people play": "Когда играют",
 "Not known yet": "Пока неизвестно",
 "Usually {usual} players": "Обычно игроков: {usual}",
+"Players of each day": "Игроки по дням",
+"Players: {players}. New: {new}. Chat messages: {said}.": "Игроков: {players}. Новых: {new}. Сообщений в чате: {said}.",
 "Restart then": "Перезапускать в это время",
 "It fills up while the server runs.": "Заполняется, пока сервер работает.",
 "The quietest time is around {at}.": "Тише всего около {at}.",

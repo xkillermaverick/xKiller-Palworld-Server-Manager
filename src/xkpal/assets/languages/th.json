@@ -4678,6 +4678,8 @@
 "When people play": "คนเล่นกันเมื่อไร",
 "Not known yet": "ยังไม่ทราบ",
 "Usually {usual} players": "ปกติมีผู้เล่น {usual} คน",
+"Players of each day": "ผู้เล่นในแต่ละวัน",
+"Players: {players}. New: {new}. Chat messages: {said}.": "ผู้เล่น: {players} ใหม่: {new} ข้อความแชต: {said}",
 "Restart then": "รีสตาร์ตเวลานั้น",
 "It fills up while the server runs.": "ข้อมูลนี้จะเพิ่มขึ้นขณะเซิร์ฟเวอร์ทำงาน",
 "The quietest time is around {at}.": "เงียบที่สุดราว {at}",

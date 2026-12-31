@@ -1,4 +1,4 @@
-"""When people play: how many are usually here at each hour of each day of the week.
+"""When people play: how many are usually here at each hour of the week, and how many came on each day.
 
 Only hours in which the server could be seen count, so a night with the server off does not look like a quiet one. Older
 weeks count for less and less, so new habits show after a while. No names are kept here.
@@ -6,8 +6,9 @@ weeks count for less and less, so new habits show after a while. No names are ke
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,8 @@ LONGEST = 120.0
 ENOUGH = 600.0
 # How many different hours of the day have to be known before one of them can be called the quiet one.
 KNOWN = 18
+# Of so many days it is remembered how many came.
+KEPT = 400
 
 
 def slot(dblAt: float) -> int:
@@ -46,6 +49,9 @@ class BusyHours:
     # The last reading, and the last time everything was made to count for less.
     dblLast: float = 0.0
     dblFaded: float = 0.0
+    # Of each day, such as 2026-12-31: the players who came, how many of them for the first time, and lines in the chat.
+    # A day without the server is not in it.
+    dicDays: dict[str, list[int]] = field(default_factory=dict)
 
     def note(self, dblNow: float, intPlayers: int) -> None:
         """Takes one reading of how many players are here."""
@@ -55,6 +61,13 @@ class BusyHours:
             intSlot = slot(dblNow)
             self.lstSeen[intSlot] += dblPassed
             self.lstPlayed[intSlot] += dblPassed * intPlayers
+
+    def note_day(self, dblNow: float, intPlayers: int, intNew: int, intSaid: int) -> None:
+        """Keeps how many players the day has had so far, and adds what was said since the last reading."""
+        lstDay = self.dicDays.setdefault(date.fromtimestamp(dblNow).isoformat(), [0, 0, 0])
+        lstDay[:] = [max(lstDay[0], intPlayers), max(lstDay[1], intNew), lstDay[2] + intSaid]
+        for strOld in sorted(self.dicDays)[:-KEPT]:
+            del self.dicDays[strOld]
 
     def _fade(self, dblNow: float) -> None:
         """Lets older weeks count for less, once a week."""
@@ -110,6 +123,7 @@ class BusyHours:
             "seen": [round(dblOne, 1) for dblOne in self.lstSeen],
             "played": [round(dblOne, 1) for dblOne in self.lstPlayed],
             "faded": self.dblFaded,
+            "days": self.dicDays,
         }
         write_json(pthFile, dicRow)
 
@@ -119,11 +133,26 @@ def read(pthFile: Path) -> BusyHours:
     varRow = read_json(pthFile)
     dicRow: dict[str, Any] = varRow if isinstance(varRow, dict) else {}
     lstSeen, lstPlayed, varFaded = dicRow.get("seen"), dicRow.get("played"), dicRow.get("faded")
+    dicDays = _days(dicRow.get("days"))
     if not _week(lstSeen) or not _week(lstPlayed) or not isinstance(varFaded, int | float):
-        return BusyHours()
+        return BusyHours(dicDays=dicDays)
     return BusyHours(
-        [float(varOne) for varOne in lstSeen], [float(varOne) for varOne in lstPlayed], dblFaded=float(varFaded)
+        [float(varOne) for varOne in lstSeen],
+        [float(varOne) for varOne in lstPlayed],
+        dblFaded=float(varFaded),
+        dicDays=dicDays,
     )
+
+
+def _days(varDays: Any) -> dict[str, list[int]]:
+    """The days that were written down. A damaged one is left out."""
+    dicGood: dict[str, list[int]] = {}
+    for strDay, varDay in varDays.items() if isinstance(varDays, dict) else ():
+        with contextlib.suppress(ValueError):
+            date.fromisoformat(strDay)
+            if isinstance(varDay, list) and len(varDay) == 3 and all(isinstance(varOne, int) for varOne in varDay):
+                dicGood[strDay] = varDay
+    return dicGood
 
 
 def _week(varList: Any) -> bool:

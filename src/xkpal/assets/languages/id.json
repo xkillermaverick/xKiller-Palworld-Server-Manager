@@ -4678,6 +4678,8 @@
 "When people play": "Kapan orang bermain",
 "Not known yet": "Belum diketahui",
 "Usually {usual} players": "Biasanya {usual} pemain",
+"Players of each day": "Pemain setiap hari",
+"Players: {players}. New: {new}. Chat messages: {said}.": "Pemain: {players}. Baru: {new}. Pesan obrolan: {said}.",
 "Restart then": "Mulai ulang pada waktu itu",
 "It fills up while the server runs.": "Ini terisi selama server berjalan.",
 "The quietest time is around {at}.": "Paling sepi sekitar {at}.",

@@ -43,6 +43,19 @@ def test_new_habits_win_after_some_weeks():
     assert objHours.by_hour()[12] < 3
 
 
+def test_each_day_keeps_its_players_and_a_damaged_one_is_left_out(tmp_path):
+    objHours = BusyHours()
+    objHours.note_day(MONDAY + 3600, 5, 2, 10)
+    objHours.note_day(MONDAY + 7200, 4, 1, 3)
+    objHours.note_day(MONDAY + 86400, 0, 0, 0)
+    assert objHours.dicDays == {"2026-12-21": [5, 2, 13], "2026-12-22": [0, 0, 0]}
+    for intDay in range(busyhours.KEPT + 5):
+        objHours.note_day(MONDAY + (2 + intDay) * 86400, 1, 0, 0)
+    assert len(objHours.dicDays) == busyhours.KEPT and "2026-12-21" not in objHours.dicDays
+    (tmp_path / "hours.json").write_text('{"days": {"2026-12-21": [5, 2, 13], "x": [1, 2, 3], "2026-12-22": ["a", 1, 2]}}')
+    assert busyhours.read(tmp_path / "hours.json").dicDays == {"2026-12-21": [5, 2, 13]}
+
+
 def test_it_is_kept_and_a_damaged_file_starts_anew(tmp_path):
     objHours = _filled(lambda intHour: intHour)
     objHours.save(tmp_path / "hours.json")

@@ -4680,6 +4680,8 @@
 "When people play": "プレイされる時間帯",
 "Not known yet": "まだ分かりません",
 "Usually {usual} players": "普段は{usual}人のプレイヤー",
+"Players of each day": "日ごとのプレイヤー",
+"Players: {players}. New: {new}. Chat messages: {said}.": "プレイヤー：{players}。新規：{new}。チャット：{said}件。",
 "Restart then": "その時に再起動",
 "It fills up while the server runs.": "サーバーが動いている間に増えていきます。",
 "The quietest time is around {at}.": "いちばん静かなのは{at}ごろです。",
