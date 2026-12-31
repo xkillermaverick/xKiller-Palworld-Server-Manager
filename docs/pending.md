@@ -63,7 +63,6 @@ Small things left over:
 
 ## Ideas that are not built
 
-- Passing chat between the game and Discord.
 - Languages that Palworld itself does not have.
 - A check from outside that the game port is open.
 
@@ -123,7 +122,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 **Players and map**
 
 - [ ] Points for time online, a shop, kits, and a Pal catching game ([palbot](https://github.com/dkoz/palworld-palbot), [Sphere](https://github.com/projectsphere/sphere)).
-- [ ] The game's chat in Discord and back, and between servers ([Sphere](https://github.com/projectsphere/sphere)).
+- [x] The game's chat in Discord and back: Bots, Discord, Channel for the game's chat. The way back needs Discord's Message Content Intent. Tried with stand-ins only. Between servers is not built ([Sphere](https://github.com/projectsphere/sphere)).
 - [ ] Link a Discord account with a player, and a role for whoever is linked or invited ([Ahhh-Bot](https://github.com/zensi-dev/Ahhh-Bot)).
 - [x] The player list as a file for a spreadsheet, and ban somebody who is not online ([PalworldServerTools](https://github.com/shupershuff/PalworldServerTools)).
 - [x] Milestones of players, told in Discord and in the game: every tenth level, and 10 to 5,000 hours on this server (xKiller Clan Server Tool). Achievements of their own are not built.

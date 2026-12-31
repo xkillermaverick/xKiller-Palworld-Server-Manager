@@ -397,6 +397,59 @@ def test_a_discord_channel_counts_the_players(bench: Bench, monkeypatch: pytest.
     assert lstNames[-1] == "Players: 1 of 32"
 
 
+def test_the_chat_of_the_game_and_a_discord_channel(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Players' words appear in the channel without tricks and without commands, and what is written there in the game."""
+    from xkpal.core.parts import bot
+
+    objOptions = bench.objEngine.settings.objBot
+    objOptions.strServerId, objOptions.strChatChannel, objOptions.blnChatBack = "55", "123", True
+    bench.objEngine.settings.dicFeatures["chat_commands"] = True
+    lstSent: list[str] = []
+    lstGame: list[str] = []
+    monkeypatch.setattr(bench.objEngine, "say", lstGame.append)
+    objPlayer = Player("Zoe **x**", "steam_1")
+
+    async def send(strWords: str) -> None:
+        """Discord shows it."""
+        lstSent.append(strWords)
+
+    def message(strText: str, intWho: int = 7, intChannel: int = 123, intGuild: int = 55, blnBot: bool = False) -> Any:
+        """Something somebody wrote on Discord."""
+        return SimpleNamespace(
+            author=SimpleNamespace(id=intWho, bot=blnBot, display_name="Annie"),
+            channel=SimpleNamespace(id=intChannel),
+            guild=SimpleNamespace(id=intGuild),
+            clean_content=strText,
+        )
+
+    async def talk() -> None:
+        """Both ways once."""
+        objClient = bot._Client(bench.objEngine, lambda *_lstMore, **_dicMore: None)
+        assert objClient.intents.message_content and not objClient.intents.members
+        objChannel = SimpleNamespace(guild=SimpleNamespace(id=55), send=send)
+        monkeypatch.setattr(objClient, "get_channel", lambda _intId: objChannel)
+        lstHeard = [chat.Said(objPlayer, strText) for strText in ("hello @everyone", "!stop 1234", "https://evil.example")]
+        monkeypatch.setattr(objClient._objEar, "heard", lambda: lstHeard)
+        await objClient._show_chat()
+        for objOne in (message("not here", intChannel=9), message("elsewhere", intGuild=66), message("me", blnBot=True)):
+            await objClient.on_message(objOne)
+        assert not lstGame
+        for intTry in range(bot.MOST_SAID + 3):
+            await objClient.on_message(message(f"line\n{intTry}"))
+        await objClient.on_message(message("x" * 500, intWho=8))
+        objOptions.blnChatBack = False
+        await objClient.on_message(message("off", intWho=9))
+        await objClient.close()
+
+    bench.up()
+    until(lambda: bench.objEngine.objSnapshot.enmLink is Link.READY)
+    asyncio.run(talk())
+    assert len(lstSent) == 1 and lstSent[0].splitlines()[0] == "**Zoe \\*\\*x\\*\\***: hello @everyone"
+    assert "1234" not in lstSent[0] and "https://" not in lstSent[0]
+    assert lstGame[:2] == ["Annie: line 0", "Annie: line 1"] and len(lstGame) == bot.MOST_SAID + 1
+    assert len(lstGame[-1]) == 200
+
+
 def test_the_last_events_without_who_signed_in(bench: Bench) -> None:
     """A moderator reads what happened, but not who signed in from where."""
     objEngine = bench.objEngine

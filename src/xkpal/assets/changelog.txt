@@ -10,6 +10,8 @@ New
 - robots.txt, sitemap.xml, llms.txt, security.txt and a page for wrong addresses, each made with one button.
 - Updates lists PHP, MariaDB and the web servers. When a new version does not start, the app goes back to the one before. Databases are copied before a big step.
 - Alerts, the bots and what the app says in the game speak your language, or another one you choose beside Language in the settings.
+- The Discord bot can show the game's chat in a channel, and what is written there in the game.
+- Websites on Windows reach their database at once under the name localhost. Each page waited two seconds before.
 - A damaged backup: Check now offers to save what can still be read as a new one, and says what is lost.
 - Damaged files, files with a password and files that are something else are refused in plain words everywhere.
 - Players, History: how many players came on each day, how many were new, and how much was said in the chat.

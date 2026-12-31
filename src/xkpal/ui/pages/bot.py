@@ -79,6 +79,19 @@ class Bot(Page):
             "strCountChannel",
             intLimit=20,
         )
+        pnlInside.text(
+            "Channel for the game's chat",
+            "The ID of a channel that shows what players write in the game.",
+            objOptions,
+            "strChatChannel",
+            intLimit=20,
+        )
+        pnlInside.switch(
+            "Also from Discord into the game",
+            "Turn on Message Content Intent under Bot on the Discord developer page first.",
+            objOptions,
+            "blnChatBack",
+        )
         pnlInside.add(label("", "soft"))
         wgtPane.layColumn.addWidget(pnlForm)
         pnlRoles = People(

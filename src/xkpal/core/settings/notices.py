@@ -120,6 +120,9 @@ class BotSettings:
     strPanelMessage: str = ""
     # A channel whose name says how many people play, by its ID. Nothing leaves every channel alone.
     strCountChannel: str = ""
+    # The channel that shows the chat of the game, and whether what is written there appears in the game.
+    strChatChannel: str = ""
+    blnChatBack: bool = False
 
 
 @dataclass(slots=True)

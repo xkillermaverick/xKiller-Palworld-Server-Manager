@@ -186,6 +186,8 @@ NAMES = {
     "notifications.telegram.chat": "Chat",
     "bot.server_id": "Discord server ID",
     "bot.anyone_can_view": "Anyone can check on the server",
+    "bot.chat_channel": "Channel for the game's chat",
+    "bot.chat_back": "Also from Discord into the game",
     "chat.mark": "Command prefix",
     "chat.anyone_can_view": "Anyone can ask how the server is doing",
     "chat.check_twice": "Confirm risky commands",

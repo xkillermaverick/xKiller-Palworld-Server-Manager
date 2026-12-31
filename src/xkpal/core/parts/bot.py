@@ -14,12 +14,13 @@ from typing import Any
 import discord
 from discord import app_commands
 
-from .. import access, account, actions, presets, text
+from .. import access, account, actions, chat, presets, text
 from ..access import NotAllowed, Person
 from ..actions import LABELS, Action
 from ..catalog import SECRET_KEYS, SETTINGS
-from ..engine import Engine, State
+from ..engine import Engine, Link, State
 from ..features import BaseRuntime
+from ..rest import MESSAGE_LIMIT
 from ..tasks import Task
 
 logApp = logging.getLogger(__name__)
@@ -34,6 +35,9 @@ RISKY = ("stop", "restart", "kill")
 QUESTIONS = {"stop": "Stop the server?", "restart": "Restart the server?"}
 # Discord lets a bot rename a channel twice in ten minutes.
 RENAME_EVERY = 330
+# The chat is read this often, and one person on Discord gets so many messages into the game in so many seconds.
+CHAT_EVERY = 2.0
+MOST_SAID, SAID_IN = 4, 15.0
 BUTTONS = (
     ("start", "Start", discord.ButtonStyle.success),
     ("restart", "Restart", discord.ButtonStyle.secondary),
@@ -59,6 +63,11 @@ def describe(objEngine: Engine) -> discord.Embed:
     if objNow.dblStartedAt:
         objCard.add_field(name=fncTold("Up for"), value=fncTold(text.duration(time.time() - objNow.dblStartedAt)))
     return objCard
+
+
+def plain(strText: str) -> str:
+    """Words of a player, so that no sign in them changes how Discord shows them or leads somewhere."""
+    return discord.utils.escape_markdown(strText).replace("://", ":\N{ZERO WIDTH SPACE}//")
 
 
 class _Buttons(discord.ui.View):
@@ -107,9 +116,11 @@ class _Client(discord.Client):
     """The bot itself. It lives on its own thread."""
 
     def __init__(self, objEngine: Engine, fncReport: Callable[..., None]) -> None:
-        """Asks Discord for as little as possible: no messages and no member list."""
+        """Asks Discord for as little as possible: no member list, and messages only when the game is to show them."""
+        objOptions = objEngine.settings.objBot
+        blnBack = objOptions.blnChatBack and objOptions.strChatChannel.strip().isdigit()
         super().__init__(
-            intents=discord.Intents(guilds=True),
+            intents=discord.Intents(guilds=True, guild_messages=blnBack, message_content=blnBack),
             allowed_mentions=discord.AllowedMentions.none(),
             max_messages=None,
             member_cache_flags=discord.MemberCacheFlags.none(),
@@ -123,6 +134,10 @@ class _Client(discord.Client):
         # The channel with the number of players: its last name, and when it may get another one.
         self._strCounted = ""
         self._dblCount = 0.0
+        # The chat of the game, and when each person on Discord wrote something for it.
+        self._objEar = chat.Ear(objEngine)
+        self._objChat: asyncio.Task[None] | None = None
+        self._dicWrote: dict[int, list[float]] = {}
         for objAction in actions.ACTIONS:
             self.objTree.add_command(self._command(objAction), guild=self.objHome)
         self._add_panel()
@@ -362,6 +377,68 @@ class _Client(discord.Client):
             self._strCounted = f"{strChannel} {strName}"
             self.fncReport("")
 
+    # The chat of the game
+
+    def _chat_id(self) -> int:
+        """The number of the channel for the chat, or 0 when there is none."""
+        strChannel = self.objEngine.settings.objBot.strChatChannel.strip()
+        return int(strChannel) if strChannel.isdigit() and account.works(self.objEngine, "discord.status") else 0
+
+    async def _keep_chat(self) -> None:
+        """Shows what players write in the game, a moment later and several lines at once."""
+        await self.wait_until_ready()
+        while not self.is_closed():
+            with contextlib.suppress(discord.DiscordException, OSError):
+                await self._show_chat()
+            await asyncio.sleep(CHAT_EVERY)
+
+    async def _show_chat(self) -> None:
+        """Passes on what is new. Commands stay in the game, because there can be a code in them."""
+        lstSaid = await asyncio.to_thread(self._objEar.heard)
+        objOptions, strMark = self.objEngine.settings, self.objEngine.settings.objChat.strMark or "!"
+        blnCommands = bool(objOptions.dicFeatures.get("chat_commands"))
+        lstLines = [
+            f"**{plain(objSaid.objPlayer.strName)}**: {plain(objSaid.strText)}"
+            for objSaid in lstSaid
+            if objSaid.strText and not (blnCommands and objSaid.strText.startswith(strMark))
+        ]
+        intChannel = self._chat_id()
+        if not intChannel or not lstLines:
+            return
+        try:
+            objChannel = self.get_channel(intChannel) or await self.fetch_channel(intChannel)
+            if getattr(getattr(objChannel, "guild", None), "id", 0) != self.objHome.id:
+                self.fncReport("That channel is not in your Discord server.", blnStays=True)
+                return
+            await objChannel.send("\n".join(lstLines)[:LONGEST])  # type: ignore[union-attr]
+        except discord.NotFound:
+            self.fncReport("There is no channel with that ID.", blnStays=True)
+        except discord.Forbidden:
+            self.fncReport("The bot may not write in the channel for the chat.", blnStays=True)
+
+    async def on_message(self, objMessage: discord.Message) -> None:
+        """Somebody wrote in the channel for the chat: everybody in the game sees it, with the name."""
+        intChannel, objWho = self._chat_id(), objMessage.author
+        if (
+            not intChannel
+            or objMessage.channel.id != intChannel
+            or objWho.bot
+            or not self.objEngine.settings.objBot.blnChatBack
+        ):
+            return
+        if getattr(objMessage.guild, "id", 0) != self.objHome.id or self.objEngine.objSnapshot.enmLink is not Link.READY:
+            return
+        strText = " ".join(objMessage.clean_content.split())
+        dblNow = time.monotonic()
+        lstWrote = [dblAt for dblAt in self._dicWrote.get(objWho.id, []) if dblNow - dblAt < SAID_IN]
+        if not strText or len(lstWrote) >= MOST_SAID:
+            return
+        if len(self._dicWrote) > 500:
+            self._dicWrote.clear()
+        self._dicWrote[objWho.id] = [*lstWrote, dblNow]
+        with contextlib.suppress(*actions.TROUBLE, ValueError):
+            await asyncio.to_thread(self.objEngine.say, f"{objWho.display_name}: {strText}"[:MESSAGE_LIMIT])
+
     # Being there
 
     async def setup_hook(self) -> None:
@@ -369,6 +446,7 @@ class _Client(discord.Client):
         self.add_view(_Buttons(self))
         await self.objTree.sync(guild=self.objHome)
         self._objPresence = asyncio.create_task(self._keep_presence())
+        self._objChat = asyncio.create_task(self._keep_chat())
 
     async def on_ready(self) -> None:
         """The connection works, so the last problem is over."""
@@ -396,8 +474,9 @@ class _Client(discord.Client):
 
     async def close(self) -> None:
         """Leaves Discord."""
-        if self._objPresence is not None:
-            self._objPresence.cancel()
+        for objWork in (self._objPresence, self._objChat):
+            if objWork is not None:
+                objWork.cancel()
         await super().close()
 
 
@@ -415,13 +494,14 @@ class DiscordBot(BaseRuntime):
         self._tupUsing: tuple[str, ...] = ()
 
     def _choice(self) -> tuple[str, ...]:
-        """The token, the Discord server and the language the bot should use now."""
+        """The token, the Discord server, the language and what the bot asks Discord for."""
         objOptions = self.objEngine.settings
         return (
             self.objEngine.objSecrets.get("discord_bot_token"),
             objOptions.objBot.strServerId.strip(),
             objOptions.objInterface.strTold,
             objOptions.objInterface.strLanguage,
+            str(objOptions.objBot.blnChatBack and objOptions.objBot.strChatChannel.strip().isdigit()),
         )
 
     def start(self) -> None:
@@ -432,6 +512,8 @@ class DiscordBot(BaseRuntime):
         if not strToken or not strServer.isdigit():
             self.strProblem = "Add the bot token and your Discord server ID to connect."
             return
+        # A name alone proves nothing, so the chat needs the player list.
+        self.objEngine.watch_players("discord", bool(self.objEngine.settings.objBot.strChatChannel.strip()))
         self._thrWorker = threading.Thread(target=self._run, args=(strToken,), name="discord-bot", daemon=True)
         self._thrWorker.start()
 
@@ -454,6 +536,10 @@ class DiscordBot(BaseRuntime):
             asyncio.run(main())
         except discord.LoginFailure:
             self._report("Discord did not accept the bot token.")
+        except discord.PrivilegedIntentsRequired:
+            self._report(
+                "Turn on Message Content Intent under Bot on the Discord developer page, then turn the bot off and on."
+            )
         except discord.Forbidden:
             self._report("The bot is not in that Discord server yet. Invite it, then turn the bot off and on.")
         except (discord.DiscordException, OSError) as excError:
@@ -464,13 +550,15 @@ class DiscordBot(BaseRuntime):
             self._objLoop = None
 
     def reload(self) -> None:
-        """Connects again only when the token, the Discord server or the language changed."""
+        """Connects again only when something changed that Discord is told at the start."""
+        self.objEngine.watch_players("discord", bool(self.objEngine.settings.objBot.strChatChannel.strip()))
         if self._choice() != self._tupUsing:
             self.stop()
             self.start()
 
     def stop(self) -> None:
         """Disconnects and waits for the thread to end."""
+        self.objEngine.watch_players("discord", False)
         objLoop, objClient, thrWorker = self._objLoop, self._objClient, self._thrWorker
         if objLoop is not None and objClient is not None:
             with contextlib.suppress(RuntimeError):
