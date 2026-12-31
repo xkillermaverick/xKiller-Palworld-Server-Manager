@@ -41,6 +41,13 @@ def next_free(intFrom: int, itrTaken: Iterable[int]) -> int:
     return next((intPort for intPort in range(intFrom, 65536) if intPort not in setTaken and is_free(intPort)), free_port())
 
 
+def greets(intPort: int) -> bool:
+    """Says if a database talks there. It opens its door first, reads its orders after that, and greets last."""
+    with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", intPort), 1) as sckDoor:
+        return bool(sckDoor.recv(1))
+    return False
+
+
 def answers(intPort: int) -> bool:
     """Says if somebody listens there."""
     with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", intPort), 2):

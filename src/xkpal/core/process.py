@@ -176,10 +176,12 @@ class ServerProcess:
 
     def find(self) -> psutil.Process | None:
         """The running server, or None. Cheap when it is already known."""
-        if self._prcServer is not None:
+        # Several parts of the app ask at the same time, and each may take the server off or put it back meanwhile.
+        prcKnown = self._prcServer
+        if prcKnown is not None:
             try:
-                if self._prcServer.is_running() and self._prcServer.status() != psutil.STATUS_ZOMBIE:
-                    return self._prcServer
+                if prcKnown.is_running() and prcKnown.status() != psutil.STATUS_ZOMBIE:
+                    return prcKnown
             except psutil.Error:
                 pass
             self._prcServer = None
@@ -196,10 +198,10 @@ class ServerProcess:
                     continue
                 if strProgram.startswith(strRoot + os.sep) and prcServer.status() != psutil.STATUS_ZOMBIE:
                     lstFound.append(prcServer)
-        if lstFound:
-            # The console build can start the real server as a child, so prefer the largest.
-            self._prcServer = max(lstFound, key=_memory)
-        return self._prcServer
+        # The console build can start the real server as a child, so prefer the largest.
+        prcFound = max(lstFound, key=_memory) if lstFound else None
+        self._prcServer = prcFound
+        return prcFound
 
     # What a way can change
 

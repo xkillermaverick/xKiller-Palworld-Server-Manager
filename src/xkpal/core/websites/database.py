@@ -23,7 +23,7 @@ from ..layout import WINDOWS
 from ..programs import run_long
 from ..tasks import Task
 from .php import surroundings
-from .ports import answers, free_on_six, is_free
+from .ports import free_on_six, greets, is_free
 
 logApp = logging.getLogger(__name__)
 
@@ -171,7 +171,8 @@ class Database:
         try:
             self._objHelper.start(lstWords, self.pthOwn, surroundings(self.pthOwn), blnAlone=True)
             dblEnd = time.monotonic() + _PATIENCE
-            while not answers(intPort):
+            # The file with its orders goes after this, so an open door alone is not enough.
+            while not greets(intPort):
                 if not self.running:
                     raise KitError(f"{MARIADB.strName} ended. {self._last_words()}".strip())
                 if time.monotonic() > dblEnd:

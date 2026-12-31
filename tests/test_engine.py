@@ -286,3 +286,26 @@ def test_the_news_of_an_update_ends_with_the_update(bench: Bench, monkeypatch: p
     assert "Palworld update available" in bench.titles()
     pthRecord.write_text('"buildid" "101"', encoding="utf-8")
     assert not objNews.available
+
+
+def test_two_look_for_the_server_at_once(bench: Bench) -> None:
+    """One part of the app finds out that the server has ended while another one asks if it runs."""
+    bench.up()
+    objProcess = bench.objEngine.objProcess
+    prcReal = objProcess.find()
+
+    class Ending:
+        """A server that somebody else takes off the list right now."""
+
+        def is_running(self) -> bool:
+            """Says yes, but the other part was faster."""
+            objProcess._prcServer = None
+            return True
+
+        def status(self) -> str:
+            """It still runs."""
+            return "running"
+
+    objProcess._prcServer = Ending()
+    assert objProcess.running()
+    assert objProcess.find() == prcReal

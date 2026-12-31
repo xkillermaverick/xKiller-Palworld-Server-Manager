@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import socket
 import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,6 +17,7 @@ from xkpal.core.hosting.kit import KitError
 from xkpal.core.hosting.makers import CADDY
 from xkpal.core.settings import WebsiteSettings
 from xkpal.core.tasks import Task
+from xkpal.core.websites import ports
 
 
 class PlayedDoor:
@@ -177,3 +179,16 @@ def test_it_opens_and_closes(bench, tmp_path: Path) -> None:
     until(lambda: not objWork.objHouse._objServer.running, 30)
     assert (tmp_path / "first" / "index.html").is_file()
     assert not objWork.in_use(CADDY)
+
+
+def test_a_database_is_there_when_it_greets() -> None:
+    """Its door is open before it has read its orders. Whoever took their file away then, ended it."""
+    with socket.create_server(("127.0.0.1", 0)) as sckDoor:
+        intPort = sckDoor.getsockname()[1]
+        assert ports.answers(intPort)
+        assert not ports.greets(intPort)
+        for _intTry in range(2):  # The two that asked above.
+            sckDoor.accept()[0].close()
+        with socket.create_connection(("127.0.0.1", intPort)):
+            sckDoor.accept()[0].close()
+    assert not ports.greets(intPort)
