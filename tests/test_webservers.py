@@ -222,9 +222,10 @@ def test_a_real_web_server(objProgram, office: int, website: int, tmp_path: Path
         while not objDoor.address:
             objDoor.tick()
             time.sleep(0.1)
-            assert time.monotonic() < dblEnd, (
-                objDoor.strProblem, list(objDoor._objHelper.objLast), front.last_words(objKit, objProgram)
-            )  # fmt: skip
+            if time.monotonic() > dblEnd:
+                # Printed, because a long message of a test is cut.
+                print("\n".join([*objDoor._objHelper.objLast, str(front.last_words(objKit, objProgram))]))
+                pytest.fail(objDoor.strProblem)
 
     try:
         objDoor.start(DIRECT, NAME, website, objProgram.strId)

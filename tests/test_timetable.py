@@ -38,6 +38,7 @@ def put(bench: Bench, *lstPlans: PlanSettings) -> Timetable:
 
 def due(objPart: Timetable, strId: str = "one", dblAgo: float = 1) -> None:
     """Makes an entry due now, as if the time had come."""
+    until(lambda: strId in objPart.dicDue)
     objPart.dicMarks[strId].dblFrom -= objPart.dicDue[strId] - time.time() + dblAgo
 
 
