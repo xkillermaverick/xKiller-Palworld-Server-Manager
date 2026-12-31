@@ -26,7 +26,8 @@ export const NAMES = {
   "zh-Hant": "繁體中文",
 };
 const GAP = /\{([a-z][a-z0-9_]*)\}/g;
-const JOINTS = /(\n+|(?<=[.:?])\s+| {2,}| · | → )/;
+// A space that never breaks belongs to a date, see moment in words.js.
+const JOINTS = /(\n+|(?<=[.:?])[^\S\u00a0]+| {2,}| · | → )/;
 const BEHIND = /^\{([a-z][a-z0-9_]*)\} ?([^\sa-z{][^{]*[.。])$/;
 const LONGEST = 900;
 // What stands between a word and which of its meanings is meant.
@@ -36,7 +37,8 @@ const TOGETHER = 11;
 // Some languages write these two signs in another way. The file of the language says how.
 const ENDS = { ".": "@stop", ":": "@colon" };
 // What may stand in a gap with this name. Everything else may be any text.
-const FITS = { duration: "\\d.*?", count: "\\d(?:(?!, ).)*?", when: "[^.]*?" };
+// The browser writes a moment its own way, such as 31.12.2026. Only a full stop before a new sentence ends it.
+const FITS = { duration: "\\d.*?", count: "\\d(?:(?!, ).)*?", when: "(?:[^.]|\\.(?! [A-Z]|$))*?" };
 
 // Korean words such as "is" have two forms: one after a consonant, one after a vowel. See _with_ending in core/language.py.
 const ENDING = /([\p{L}\p{N}]?[\p{L}\p{N}]|%)(["'”’」)\]]*)(을\(를\)|이\(가\)|은\(는\)|과\(와\)|와\(과\)|\(으\)로|\(이\)(?=[라나]))/gu;

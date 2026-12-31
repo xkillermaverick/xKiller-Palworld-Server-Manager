@@ -85,6 +85,21 @@ def test_every_text_is_found_again(strCode: str) -> None:
             assert objLanguage.shown(strAsked) == strWanted, strEnglish
 
 
+def _panel_says(strCode: str, lstAsked: list[str]) -> list[str]:
+    """What the control panel's own code makes of these texts."""
+    strSite = (HERE.parent / "src/xkpal/assets/site/speech.js").read_text(encoding="utf-8")
+    prcNode = subprocess.run(
+        ["node", str(HERE / "speech_check.mjs"), strCode],
+        input=json.dumps({"site": strSite, "texts": language.texts(strCode), "questions": lstAsked}),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+        check=True,
+    )
+    return json.loads(prcNode.stdout)
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="Needs Node")
 @pytest.mark.parametrize("strCode", LANGUAGES)
 def test_the_site_says_the_same(strCode: str) -> None:
@@ -109,22 +124,22 @@ def test_the_site_says_the_same(strCode: str) -> None:
     lstAsked += [
         f"{strName} joined" for strName in ("강철", "지우", "Steam", "Discord", "Linux", "Player 7", "AMP", "Zoë", "김")
     ]
-    strSite = (HERE.parent / "src/xkpal/assets/site/speech.js").read_text(encoding="utf-8")
-    prcNode = subprocess.run(
-        ["node", str(HERE / "speech_check.mjs"), strCode],
-        input=json.dumps({"site": strSite, "texts": dicTexts, "questions": lstAsked}),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        timeout=60,
-        check=True,
-    )
-    lstSaid = json.loads(prcNode.stdout)
+    lstSaid = _panel_says(strCode, lstAsked)
     assert [
         (strAsked, strSaid)
         for strAsked, strSaid in zip(lstAsked, lstSaid, strict=True)
         if strSaid != objLanguage.shown(strAsked)
     ] == []
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Needs Node")
+def test_the_panel_knows_its_own_dates() -> None:
+    """A browser writes a moment with full stops in some languages. The sentence around it is translated all the same."""
+    for strCode, strWhen, strSaid in (
+        ("de", "31.12.2026, 12:44", "Die Sicherung vom 31.12.2026, 12:44 ist vollständig."),
+        ("ru", "31 дек.\u00a02026 г., 12:44", "Копия от 31 дек.\u00a02026 г., 12:44 полная."),
+    ):
+        assert _panel_says(strCode, [f"The backup from {strWhen} is complete."]) == [strSaid]
 
 
 def test_the_site_offers_the_same_languages() -> None:

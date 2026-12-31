@@ -295,7 +295,7 @@ dialog[open], dialog form { display: flex; flex-direction: column; }
 .foot .apart { margin-inline-end: auto; }
 .said {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); translate: -50% 30px; opacity: 0; pointer-events: none; z-index: 20;
-  display: flex; align-items: flex-start; gap: 10px; max-width: min(520px, calc(100vw - 28px)); padding: 12px 18px; border-radius: var(--corner-in);
+  display: flex; align-items: flex-start; gap: 10px; width: max-content; max-width: min(520px, calc(100vw - 28px)); padding: 12px 18px; border-radius: var(--corner-in);
   background: color-mix(in srgb, var(--raised) 90%, transparent); backdrop-filter: var(--frost); color: var(--text); box-shadow: 0 10px 36px rgb(0 0 0 / 0.4); transition: opacity 0.18s, translate 0.18s;
 }
 .said .icon { color: var(--good); margin-top: 2px; }

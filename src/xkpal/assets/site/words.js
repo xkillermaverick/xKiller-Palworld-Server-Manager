@@ -24,19 +24,22 @@ const agoTool = () => tool("ago", (strCode) => new Intl.RelativeTimeFormat(strCo
 /** A number with its separators. */
 export const number = (dblValue) => numberTool().format(dblValue);
 
+/** A moment in words. A space that never breaks behind "31 дек." or "2026." says that no new sentence begins there. */
+const moment = (objTool, varAt) => objTool.format(varAt).replaceAll(". ", ".\u00a0");
+
 /** A day and a time. `dblAt` counts seconds. */
-export const when = (dblAt) => (dblAt ? whenTool().format(dblAt * 1000) : "Not yet");
+export const when = (dblAt) => (dblAt ? moment(whenTool(), dblAt * 1000) : "Not yet");
 
 /** The name of a day: today, yesterday, or its date. */
 export function day(dblAt) {
   const [dtmThen, dtmNow] = [new Date(dblAt * 1000), new Date()];
   const intFar = Math.round((new Date(dtmThen).setHours(0, 0, 0, 0) - new Date(dtmNow).setHours(0, 0, 0, 0)) / 86400000);
-  const strSaid = intFar === 0 || intFar === -1 ? agoTool().format(intFar, "day") : (dtmThen.getFullYear() === dtmNow.getFullYear() ? dayTool() : yearTool()).format(dtmThen);
+  const strSaid = intFar === 0 || intFar === -1 ? agoTool().format(intFar, "day") : moment(dtmThen.getFullYear() === dtmNow.getFullYear() ? dayTool() : yearTool(), dtmThen);
   return strSaid[0].toUpperCase() + strSaid.slice(1);
 }
 
 /** A date that fits beside a name. */
-export const date = (dblAt) => (new Date(dblAt * 1000).getFullYear() === new Date().getFullYear() ? dateTool() : longTool()).format(dblAt * 1000);
+export const date = (dblAt) => moment(new Date(dblAt * 1000).getFullYear() === new Date().getFullYear() ? dateTool() : longTool(), dblAt * 1000);
 
 /** A moment in the coming days: tomorrow, the name of the day, or its date, each with the time. */
 export function soon(dblAt) {

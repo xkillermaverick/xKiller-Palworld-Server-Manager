@@ -21,6 +21,7 @@ New
 
 Fixed
 - The save editor in the window did not show its Pals and items in version 3.5.0. The one in the control panel was not affected.
+- Sentences with a date in the control panel stayed half English in German, Russian and Korean. Its short messages use the width of a phone.
 - What a player did is now translated for names of two words too, and countdowns are worded right in eleven more languages.
 
 Version 3.5.0
