@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(slots=True)
@@ -41,6 +41,8 @@ class ModStoreSettings:
     blnThunder: bool = False
     blnLook: bool = True
     blnInstall: bool = False
+    # Sets of mods to switch between: a name, and what is on in it.
+    dicSets: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass(slots=True)

@@ -214,3 +214,38 @@ def test_the_update_page_knows_the_mods(shelf: Shelf, bench: Bench, window: Any,
     assert "New: Speed 2.0." in words(window.page.wgtMods)
     window.page.wgtMods.btnAct.click()
     assert window.page.wgtTabs.current == 0
+
+
+def test_sets_of_mods(bench: Bench, window: Any, answers: list[Callable[[Any], bool]]) -> None:
+    """What is on now gets a name. Going back to it turns on what is in it and everything else off."""
+    objEngine = bench.objEngine
+    bench.enable("mods")
+    pthPaks = objEngine.objLayout.pthRoot / "Pal/Content/Paks/~mods"
+    pthPaks.mkdir(parents=True)
+    for strName in ("Fast", "Big", "Loud"):
+        (pthPaks / f"{strName}.pak").write_bytes(b"x")
+
+    def on() -> set[str]:
+        """The names of the mods that are on."""
+        return {
+            objShown.strName.removesuffix(".pak")
+            for objShown in objEngine.shown_mods()
+            if objShown.can_switch and objShown.on
+        }
+
+    assert {"Fast", "Big", "Loud"} <= on()
+    window.open("mods")
+    frmPage = window.page
+    objEngine.switch_mod(next(objOne for objOne in objEngine.shown_mods() if "Loud" in objOne.strName), False)
+    objEngine.keep_set("Evening")
+    for objShown in objEngine.shown_mods():
+        if objShown.can_switch:
+            objEngine.switch_mod(objShown, "Loud" in objShown.strName)
+    assert "Loud" in on() and "Fast" not in on()
+    frmPage._show_sets("Evening")
+    frmPage.btnUseSet.click()
+    spin(lambda: on() >= {"Fast", "Big"} and "Loud" not in on())
+    (pthPaks / "Big.pak").unlink()
+    assert objEngine.use_set("Evening") == "0 mods switched. Not installed any more: 1."
+    frmPage.btnDropSet.click()
+    assert not objEngine.settings.objModStore.dicSets and not frmPage.btnUseSet.isVisible()

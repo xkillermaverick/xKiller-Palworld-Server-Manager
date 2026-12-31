@@ -14,8 +14,9 @@ from ...core.modstore.placing import schema_folder, script_folder
 from ...core.modstore.shown import Shown
 from ..findmods import MOD_FILES, Arriving, FindMods, get_file
 from ..folds import FeatureForm
+from ..forms import Choice
 from ..links import go, show_place
-from ..widgets import EDGE, Ask, Group, Line, Page, Pane, Panes, Picked, Switch, Table, button, label
+from ..widgets import EDGE, Ask, Group, Line, Page, Pane, Panes, Picked, Switch, Table, button, label, row
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -159,6 +160,16 @@ class Mods(Page):
             blnJoined=True,
         )
         self.tblList.sigPicked.connect(self._picked)
+        self.cboSets = Choice()
+        self.cboSets.setMinimumWidth(200)
+        self.btnUseSet = button("Use", self._use_set)
+        self.btnDropSet = button("Delete", self._drop_set)
+        wgtSets = QWidget()
+        laySets = row(self.cboSets, self.btnUseSet, self.btnDropSet, button("Save as a set", self._keep_set))
+        laySets.setContentsMargins(0, 0, 0, 0)
+        wgtSets.setLayout(laySets)
+        pnlForm.pnlInside.add(Line("Sets of mods", "Remember what is on now, and switch between sets.", wgtSets))
+        self._show_sets()
         self.chkAllowed = Switch("Load Workshop mods")
         self.chkAllowed.toggled.connect(self._allow)
         pnlForm.pnlInside.add(
@@ -297,6 +308,36 @@ class Mods(Page):
         self.objBridge.run(
             lambda: self.objEngine.switch_mod(objShown, not objShown.on), lambda _: self.again(), fncEnded=self.again
         )
+
+    def _show_sets(self, strChosen: str = "") -> None:
+        """Fills the list with the names of all sets."""
+        self.cboSets.clear()
+        for strName in sorted(self.objEngine.settings.objModStore.dicSets, key=str.lower):
+            self.cboSets.addItem(strName)
+        self.cboSets.setCurrentText(strChosen)
+        for wgtAny in (self.cboSets, self.btnUseSet, self.btnDropSet):
+            wgtAny.setVisible(self.cboSets.count() > 0)
+
+    def _keep_set(self) -> None:
+        """Asks for a name and remembers what is on now. The same name again replaces the set."""
+        strName = Ask.words(self.frmWindow, "Save as a set", "", "Save", self.cboSets.currentText())
+        if strName:
+            self.objBridge.run(lambda: self.objEngine.keep_set(strName[:60]), lambda _: self._show_sets(strName[:60]))
+
+    def _use_set(self) -> None:
+        """Turns on what is in the chosen set, and everything else off."""
+        strName = self.cboSets.currentText()
+        self.objBridge.run(
+            lambda: self.objEngine.use_set(strName),
+            lambda strSaid: self.frmWindow.say(strSaid, "good"),
+            fncEnded=self.again,
+        )
+
+    def _drop_set(self) -> None:
+        """Forgets the chosen set. The mods stay as they are."""
+        self.objEngine.settings.objModStore.dicSets.pop(self.cboSets.currentText(), None)
+        self.objBridge.save_soon()
+        self._show_sets()
 
     def _go_back(self) -> None:
         """Puts the version from before the last update back, after asking."""

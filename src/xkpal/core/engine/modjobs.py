@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from .. import mods
+from .. import mods, text
 from ..addons import SAVE_TOOLS, Addon
 from ..download import DownloadError, download
 from ..events import Kind, Level
@@ -194,6 +194,27 @@ class ModJobs(Steps):
         for objMod in objShown.tupMods:
             if objMod.can_switch and objMod.blnEnabled != blnOn:
                 mods.switch(self._need()[0], objMod, blnOn)
+
+    def keep_set(self, strName: str) -> None:
+        """Remembers which mods are on now, under a name."""
+        lstOn = [objShown.strMark for objShown in self.shown_mods() if objShown.can_switch and objShown.on]
+        self.settings.objModStore.dicSets[strName] = lstOn
+        self.save_settings()
+
+    def use_set(self, strName: str) -> str:
+        """Turns on what is in a set, and everything else off. Says how many were switched and what is not there."""
+        if self._uses_files():
+            raise ValueError("Stop the server first. It is using its mods.")
+        setWanted, intMany = set(self.settings.objModStore.dicSets[strName]), 0
+        for objShown in self.shown_mods():
+            blnOn = objShown.strMark in setWanted
+            setWanted.discard(objShown.strMark)
+            if objShown.can_switch and objShown.on != blnOn:
+                self.switch_mod(objShown, blnOn)
+                intMany += 1
+        strMany, intGone = text.count(intMany, "mod"), len(setWanted)
+        self.announce_event(Kind.NOTE, f"Mods: {strName}", f"{strMany} switched.")
+        return f"{strMany} switched. Not installed any more: {intGone}." if intGone else f"{strMany} switched."
 
     def remove_mod(self, objMod: mods.Mod) -> str:
         """Takes a mod out of the server, with everything that came with it. Returns the name of what went."""

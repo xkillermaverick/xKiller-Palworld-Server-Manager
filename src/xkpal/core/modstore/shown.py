@@ -25,6 +25,14 @@ class Shown:
         return self.objKept.strName if self.objKept is not None else self.tupMods[0].strName
 
     @property
+    def strMark(self) -> str:
+        """What a set of mods remembers it by. It stays the same when it is turned off, and after an update."""
+        if self.objKept is not None:
+            return self.objKept.strId
+        objMod = self.tupMods[0]
+        return objMod.strPackage or f"{objMod.strKind}/{objMod.pthLocation.name.removesuffix(mods.OFF)}"
+
+    @property
     def strKind(self) -> str:
         """The kind, or the kinds when there are several in one package."""
         return " and ".join(dict.fromkeys(str(objMod.strKind) for objMod in self.tupMods))

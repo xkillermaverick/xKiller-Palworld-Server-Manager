@@ -124,6 +124,7 @@ NAMES = {
     "server_update.steam_account": "Steam account",
     "addon_update.install": "Install automatically",
     "piece_update.install": "Update packages automatically",
+    "mod_store.sets": "Sets of mods",
     "mod_store.nexus": "Nexus Mods",
     "mod_store.thunder": "Thunderstore",
     "mod_store.look": "Check daily",

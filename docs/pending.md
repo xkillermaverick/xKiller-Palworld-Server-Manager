@@ -143,7 +143,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 
 **Mods**
 
-- [ ] Sets of mods to switch between, and the order in which they load ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
+- [x] Sets of mods to switch between (Mods, Sets of mods). The order in which they load is still open: UE4SS and Pak files each have a rule of their own. The idea is from ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
 - [ ] The mods a player needs, as one download with a short guide ([palworld-dashboard](https://github.com/Dhampyru/palworld-dashboard)).
 - [ ] Players wish for mods, and the owner agrees or not ([AutoPalExpress](https://github.com/Kvitekvist/AutoPalExpress)).
 - [ ] Change the numbers of each kind of Pal through PalSchema ([palserver-gui](https://github.com/palserver-gui/palserver-gui)).
