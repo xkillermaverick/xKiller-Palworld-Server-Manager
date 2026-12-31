@@ -93,6 +93,14 @@ def picture(intSize: int, dblRatio: float = 1.0, *, blnCrest: bool = False) -> Q
     return pixPicture
 
 
+def plain(intSize: int, dblRatio: float = 1.0) -> QPixmap:
+    """The saved logo, else the letters on red, sharp in every size."""
+    intDots = round(intSize * dblRatio)
+    pixPicture = QPixmap.fromImage(_drawn(intDots, False) if _pthSaved is not None else _painted(intDots))
+    pixPicture.setDevicePixelRatio(dblRatio)
+    return pixPicture
+
+
 def icon() -> QIcon:
     """The logo for the window, the taskbar and next to the clock."""
     icoApp = QIcon()

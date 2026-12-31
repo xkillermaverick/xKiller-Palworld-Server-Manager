@@ -15,7 +15,7 @@ import shutil
 import sys
 import time
 import urllib.request
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 
@@ -134,6 +134,9 @@ def compare(objWanted: WorldEdit, pthWorld: Path) -> list[str]:
             ]
     for strId, objWish in objWanted.objNow.dicFolks.items():
         objFolk = objSeen.dicFolks.get(strId)
+        if objFolk is not None and sorted(objWish.lstTechnology) == sorted(objFolk.lstTechnology):
+            # The game puts what a player has learned in an order of its own.
+            objFolk = replace(objFolk, lstTechnology=objWish.lstTechnology)
         lstLost += [
             f"player {strId} {objOne.name}: {getattr(objWish, objOne.name)} became {getattr(objFolk, objOne.name, None)}"
             for objOne in fields(objWish)

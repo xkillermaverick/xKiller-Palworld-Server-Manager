@@ -101,6 +101,8 @@ class InterfaceSettings:
     intScale: int = 100
     blnCloseToTray: bool = True
     blnStartMinimized: bool = False
+    # The logo that comes together while the app opens.
+    blnStartScreen: bool = True
     blnStartWithWindows: bool = False
     # Windows only. The app asks for it when it opens.
     blnAsAdministrator: bool = False

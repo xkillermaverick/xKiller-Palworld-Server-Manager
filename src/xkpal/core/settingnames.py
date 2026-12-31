@@ -239,6 +239,7 @@ NAMES = {
     "interface.scale": "Size",
     "interface.close_to_tray": "Keep running in the background",
     "interface.start_minimized": "Start minimized",
+    "interface.start_screen": "Start screen",
     "interface.as_administrator": "Run as administrator",
     "interface.start_with_windows": "Open at sign-in",
     "interface.picture": "Picture",

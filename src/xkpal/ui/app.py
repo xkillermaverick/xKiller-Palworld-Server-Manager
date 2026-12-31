@@ -27,6 +27,7 @@ from ..core.service.turn import Turn
 from . import logo, theme
 from .languages import speak
 from .links import show_place
+from .opening import Opening
 from .takeover import take_over
 
 logApp = logging.getLogger(__name__)
@@ -112,6 +113,17 @@ def show_logo(objApp: QApplication, objPaths: AppPaths) -> None:
         desktop.introduce(objPaths)
 
 
+def _opening(objPaths: AppPaths, objOptions: argparse.Namespace) -> Opening | None:
+    """Shows the start screen, unless it is turned off or the app opens out of sight."""
+    if objOptions.minimized or objOptions.self_test or _saved_choice(objPaths, "start_minimized") is True:
+        return None
+    if _saved_choice(objPaths, "start_screen") is False:
+        return None
+    wgtOpening = Opening(APP_NAME, str(_saved_choice(objPaths, "theme") or "dark"))
+    wgtOpening.start()
+    return wgtOpening
+
+
 def run(objOptions: argparse.Namespace) -> int:
     """Opens the window and stays here until the app closes."""
     if sys.platform == "win32":
@@ -165,6 +177,7 @@ def run(objOptions: argparse.Namespace) -> int:
     set_up_logging(objPaths.logs, blnShow=bool(objOptions.self_test))
     _catch_errors()
     logApp.info("%s %s", APP_NAME, __version__)
+    objOpening = _opening(objPaths, objOptions)
     objEngine = Engine(objPaths)
     objEngine.use_deputy(Deputy(objPaths.pthRoot))
     theme.load_fonts()
@@ -172,6 +185,8 @@ def run(objOptions: argparse.Namespace) -> int:
     objChosen = objEngine.settings.objInterface
     speak(objChosen, objPaths)
     theme.wear(objApp, objChosen, objPaths.themes)
+    if objOpening is not None:
+        objOpening.step(0.6)
 
     from .window import Window
 
@@ -199,6 +214,8 @@ def run(objOptions: argparse.Namespace) -> int:
     power.full_speed()
     if not (objOptions.minimized or objEngine.settings.objInterface.blnStartMinimized) or not frmWindow.tray_ready:
         frmWindow.show()
+    if objOpening is not None:
+        objOpening.end()
     if objOptions.updated:
         frmWindow.say(f"Updated to version {__version__}.", "good")
     if objOptions.update_failed:

@@ -38,6 +38,7 @@ class Choices(Page):
         strWhere = "macOS lists it under System Settings, General, Login Items." if MAC else ""
         pnlBehave.add(Line("Open at sign-in", strWhere, chkStartup))
         pnlBehave.switch("Start minimized", "As an icon next to the clock.", objOptions, "blnStartMinimized")
+        pnlBehave.switch("Start screen", "The logo while the app opens.", objOptions, "blnStartScreen")
         chkKeep = pnlBehave.switch(
             "Keep running in the background",
             "Backups and restarts only happen while the app is running.",
