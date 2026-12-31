@@ -1,7 +1,8 @@
 /* Copies of the world. */
 
-import { button, card, empty, make, say, sure, table, tabs } from "/site/dom.js";
+import { button, card, choice, empty, line, make, open, say, sure, table, tabs } from "/site/dom.js";
 import { get, post, save } from "/site/link.js";
+import { askWhatReturns } from "/site/pages/recalling.js";
 import { ago, size, when } from "/site/words.js";
 
 export async function show(elmPage, objSite) {
@@ -27,6 +28,32 @@ export async function show(elmPage, objSite) {
     const strWhen = when(dicOne.at);
     if ((await post("/api/backups/check", { id: dicOne.id })).whole) return say(`The backup from ${strWhen} is complete.`);
     if (await sure(`The backup from ${strWhen} is damaged`, "What can still be read is saved as a new backup. The damaged one stays as it is.", "Save the rest")) begun(await post("/api/backups/mend", { id: dicOne.id }));
+  }
+
+  const elmOne = make("div", {});
+
+  /** Brings one player back, and leaves everybody else as they are. */
+  async function recall() {
+    const lstPeople = await get("/api/recall/people");
+    if (!lstPeople.length) throw new Error("There are no players in this world yet.");
+    const elmWho = choice(lstPeople.map((dicOne) => [dicOne.id, `${dicOne.name} (${dicOne.level})`, "no"]), lstPeople[0].id, "Player");
+    const blnGo = await open("Bring back one player", (close) => [line("Player", "", elmWho), make("div", { class: "foot" }, button("Cancel", () => close(false)), button("Next", () => close(true), "primary"))]);
+    if (!blnGo) return;
+    const dicWho = lstPeople.find((dicOne) => dicOne.id === elmWho.value);
+    const dicChosen = await askWhatReturns(dicWho.name, await get(`/api/recall/copies?id=${encodeURIComponent(dicWho.id)}`));
+    if (!dicChosen) return;
+    begun(await post("/api/recall", { id: dicWho.id, ...dicChosen }));
+    await offer();
+  }
+
+  /** The line for one player, as long as somebody may do it. */
+  async function offer() {
+    const dicMay = blnWorld ? await get("/api/recall") : { most: 0 };
+    if (dicMay.most === 0) return elmOne.replaceChildren();
+    const elmGo = button("Choose a player", recall);
+    elmGo.disabled = dicMay.left === 0;
+    const elmLeft = dicMay.most ? make("span", { class: "soft" }, `${dicMay.left} left this week`) : null;
+    elmOne.replaceChildren(card("", "", line("Bring back one player", "Out of an older copy. Everybody else goes on as they are. The server restarts.", elmLeft, elmGo)));
   }
 
   let lstAll = [];
@@ -63,8 +90,8 @@ export async function show(elmPage, objSite) {
     fill();
   };
   const elmTabs = tabs([["app", "This app"], ["game", "Palworld"]], strTab, (strChosen) => ((strTab = strChosen), fill()));
-  elmPage.append(make("div", { class: "top" }, make("h1", {}, "Backups"), elmTabs, button("Back up now", async () => begun(await post("/api/act", { action: "backup" })), "primary")), elmBody);
-  await read();
+  elmPage.append(make("div", { class: "top" }, make("h1", {}, "Backups"), elmTabs, button("Back up now", async () => begun(await post("/api/act", { action: "backup" })), "primary")), elmOne, elmBody);
+  await Promise.all([read(), offer()]);
   return objSite.news.on("state", (dicState) => {
     // The list is read again once the app has finished what it was doing.
     if (blnBusy && !dicState.job) read().catch(() => {});

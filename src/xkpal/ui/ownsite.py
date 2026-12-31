@@ -176,6 +176,15 @@ class OwnSite(QWidget):
         pnlStay.number("Sign out after", "", self.objOptions, "intStayDays", "days")
         pnlStay.number("Sign out when unused for", "", self.objOptions, "intIdleHours", "hours")
         wgtPane.layColumn.addWidget(pnlStay)
+        pnlRecall = Form(self.objBridge, "Bring back one player")
+        pnlRecall.number(
+            "Times a week",
+            "For people who may restore backups but have no save editor.",
+            self.objOptions,
+            "intRecalls",
+            strZero="Off",
+        )
+        wgtPane.layColumn.addWidget(pnlRecall)
 
     def _numbers(self) -> Fold:
         """The address for a program that collects numbers. Its key is made when this is turned on."""

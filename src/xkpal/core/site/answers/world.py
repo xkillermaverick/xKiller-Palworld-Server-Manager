@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -9,6 +10,8 @@ from ... import actions, catalog, gamecopies, mods, presets
 from ...backup import FROM_GAME, Backup, BackupError, check, list_backups
 from ...catalog import Setting
 from ...events import Kind
+from ...worlds import recall
+from ...worlds.savefile import SaveError
 from ..people import SiteError
 from . import Asked, Route, text_of
 
@@ -19,6 +22,7 @@ if TYPE_CHECKING:
     from ...worldconfig import WorldConfig
     from ..host import Caller, Host
 
+WEEK = 7 * 86400
 # Passwords, and what the app needs to reach the server. A mistake here would lock the app out, so it is left to the app.
 CLOSED = catalog.SECRET_KEYS | {
     "RESTAPIEnabled",
@@ -204,6 +208,61 @@ def backup_file(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Path:
     return objBackup.pthLocation
 
 
+# One player
+
+
+def _recalls(objHost: Host, objCaller: Caller) -> list[float]:
+    """When somebody without the save editor brought a player back in the last week."""
+    if objCaller.objPerson.may("edit"):
+        return []
+    return [dblAt for dblAt in objHost.options.lstRecalled if dblAt > time.time() - WEEK]
+
+
+def recalls_left(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, int | None]:
+    """How often one player may still come back this week. Without a number there is no limit."""
+    if objCaller.objPerson.may("edit"):
+        return {"most": None, "left": None}
+    intMost = objHost.options.intRecalls
+    return {"most": intMost, "left": max(0, intMost - len(_recalls(objHost, objCaller)))}
+
+
+def everybody(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[dict[str, Any]]:
+    """Everybody in the world, to choose from."""
+    try:
+        lstPeople = objHost.objEngine.objEditing.everybody()
+    except SaveError as excWhy:
+        raise SiteError(str(excWhy)) from excWhy
+    return [{"id": strId, "name": strName, "level": intLevel} for strId, strName, intLevel in lstPeople]
+
+
+def copies_with(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> list[dict[str, Any]]:
+    """The older copies of the world that a player is in."""
+    try:
+        lstCopies = objHost.objEngine.objEditing.own_copies(text_of(dicAsked, "id"))
+    except SaveError as excWhy:
+        raise SiteError(str(excWhy)) from excWhy
+    return [{"id": objCopy.pthFrom.name, "at": objCopy.dblMadeAt} for objCopy in lstCopies]
+
+
+def bring_back(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Brings one player back out of an older copy. Things could be made twice that way, so there is a limit."""
+    varParts = dicAsked.get("parts")
+    if not isinstance(varParts, list) or not varParts or not all(strPart in recall.PARTS for strPart in varParts):
+        raise SiteError("That was not understood.")
+    if recalls_left(objHost, objCaller, dicAsked)["left"] == 0:
+        raise SiteError("That was often enough for this week.")
+    strCopy, strPlayer = text_of(dicAsked, "copy"), text_of(dicAsked, "id")
+    objEditing = objHost.objEngine.objEditing
+    try:
+        objHost.do(objCaller, lambda: objEditing.recall_now(strCopy, strPlayer, set(varParts)))
+    except SaveError as excWhy:
+        raise SiteError(str(excWhy)) from excWhy
+    if not objCaller.objPerson.may("edit"):
+        objHost.options.lstRecalled = [*_recalls(objHost, objCaller), time.time()]
+        objHost.objEngine.save_settings()
+    return {"said": "Changing the world"}
+
+
 # Mods
 
 
@@ -307,6 +366,10 @@ ROUTES = (
     Route("POST", "/api/backups/check", whole, "save", "backups"),
     Route("POST", "/api/backups/mend", rest, "save", "backups"),
     Route("GET", "/api/backups/file", backup_file, "world", "backups"),
+    Route("GET", "/api/recall", recalls_left, "world", "backups"),
+    Route("GET", "/api/recall/people", everybody, "world", "backups"),
+    Route("GET", "/api/recall/copies", copies_with, "world", "backups"),
+    Route("POST", "/api/recall", bring_back, "world", "backups", blnProof=True),
     Route("GET", "/api/mods", list_mods, "mods", "mods"),
     Route("POST", "/api/mods/switch", switch_mod, "mods", "mods"),
     Route("POST", "/api/mods/remove", remove_mod, "mods", "mods"),

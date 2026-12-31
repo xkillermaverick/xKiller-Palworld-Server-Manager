@@ -22,7 +22,7 @@ from xkpal.core.worlds.edit import Being, Change, Folk, WorldEdit
 from xkpal.core.worlds.game import objGame
 from xkpal.core.worlds.goods import Store
 from xkpal.core.worlds.guilds import Guild
-from xkpal.core.worlds.people import PLAYERS
+from xkpal.core.worlds.people import PLAYERS, player_files
 from xkpal.core.worlds.savefile import SaveError
 
 if TYPE_CHECKING:
@@ -213,18 +213,22 @@ class Editing:
 
     def open(self, objFound: Found) -> Session:
         """Reads a world. Takes a second or two for a large one, so not in the window's own thread."""
-        pthCopy = Path(tempfile.mkdtemp(prefix="xkpal-edit-"))
-        try:
-            self._objEngine.objWorlds.copy_to(objFound, pthCopy)
-            objSession = Session(objFound, WorldEdit(pthCopy), pthCopy)
-        except BaseException:
-            shutil.rmtree(pthCopy, ignore_errors=True)
-            raise
+        objSession = self._read(objFound)
         with self._objLock:
             self.close()
             self.objSession = objSession
             self._intOpened += 1
         return objSession
+
+    def _read(self, objFound: Found) -> Session:
+        """A world to look at, which nobody else sees yet."""
+        pthCopy = Path(tempfile.mkdtemp(prefix="xkpal-edit-"))
+        try:
+            self._objEngine.objWorlds.copy_to(objFound, pthCopy)
+            return Session(objFound, WorldEdit(pthCopy), pthCopy)
+        except BaseException:
+            shutil.rmtree(pthCopy, ignore_errors=True)
+            raise
 
     def own_world(self) -> Found:
         """The world the server loads."""
@@ -256,7 +260,11 @@ class Editing:
     def copies_of(self, strPlayer: str) -> list[Copy]:
         """The older copies of the world that this player is in, the newest first. Opens each, so not in the window's thread."""
         objSession, strFile = self._with_file(strPlayer)
-        lstAll = [objOne.objCopy for objOne in self._objEngine.objWorlds.older(objSession.objFound)]
+        return self._copies(objSession.objFound, strFile)
+
+    def _copies(self, objFound: Found, strFile: str) -> list[Copy]:
+        """The older copies of a world with this player's file in them."""
+        lstAll = [objOne.objCopy for objOne in self._objEngine.objWorlds.older(objFound)]
         return [objCopy for objCopy in lstAll if f"{PLAYERS}/{strFile}" in objCopy.players()]
 
     def recall(self, objCopy: Copy, strPlayer: str, setParts: set[str]) -> str:
@@ -265,13 +273,49 @@ class Editing:
         Reads that copy, so not in the window's own thread.
         """
         objSession, strFile = self._with_file(strPlayer)
-        with tempfile.TemporaryDirectory(prefix="xkpal-recall-", ignore_cleanup_errors=True) as strFolder:
-            recall.take_out(objCopy, strFile, Path(strFolder))
-            dicChange = recall.wanted(WorldEdit(Path(strFolder)), strPlayer, setParts)
-        intLeft = objSession.change(dicChange)["left"]
+        intLeft = objSession.change(_taken(objCopy, strFile, strPlayer, setParts))["left"]
         if intLeft:
             return f"Brought back. No room was left for {text.count(intLeft, 'thing')}."
         return "Brought back. It counts when you save."
+
+    # One player at once, for people who do not use the editor. Changes somebody has open there are left alone.
+
+    def everybody(self) -> list[tuple[str, str, int]]:
+        """The ID, the name and the level of everybody in the world the server loads."""
+        objSession = self._read(self.own_world())
+        try:
+            return [
+                (objFolk.strId, objSession.name_of(objFolk.strId), objSession.objEdit.body(objFolk.strId).dicShown["level"])
+                for objFolk in objSession.players()
+            ]
+        finally:
+            objSession.close()
+
+    def _own_file(self, strPlayer: str) -> tuple[Found, str]:
+        """The world the server loads, and the name of a player's file in it."""
+        objFound = self.own_world()
+        pthFile = player_files(objFound.pthFrom).get(strPlayer)
+        if pthFile is None:
+            raise SaveError("This player has no file of their own.")
+        return objFound, pthFile.name
+
+    def own_copies(self, strPlayer: str) -> list[Copy]:
+        """The older copies of the world the server loads that this player is in."""
+        return self._copies(*self._own_file(strPlayer))
+
+    def recall_now(self, strCopy: str, strPlayer: str, setParts: set[str]) -> Task:
+        """Brings a player back in the world itself: the server stops, the world is backed up and changed, and it starts again."""
+        objFound, strFile = self._own_file(strPlayer)
+        for objCopy in self._copies(objFound, strFile):
+            if objCopy.pthFrom.name == strCopy:
+                dicChange = _taken(objCopy, strFile, strPlayer, setParts)
+                return self._objEngine.objWorlds.edit(objFound, [dicChange], self._close_unchanged)
+        raise SaveError("That is not there any more.")
+
+    def _close_unchanged(self) -> None:
+        """Lets go of an open world that is older than the real one now. With changes it stays: they are made again when saved."""
+        if self.objSession is not None and not self.objSession.intChanges:
+            self.close()
 
     def save(self) -> Task:
         """Writes all changes into the world."""
@@ -287,6 +331,13 @@ class Editing:
 
         self._objSaving = self._objEngine.objWorlds.edit(objSession.objFound, lstChanges, saved)
         return self._objSaving
+
+
+def _taken(objCopy: Copy, strFile: str, strPlayer: str, setParts: set[str]) -> Change:
+    """The change that brings a player back, out of an older copy."""
+    with tempfile.TemporaryDirectory(prefix="xkpal-recall-", ignore_cleanup_errors=True) as strFolder:
+        recall.take_out(objCopy, strFile, Path(strFolder))
+        return recall.wanted(WorldEdit(Path(strFolder)), strPlayer, setParts)
 
 
 def redo(pthWorld: Path, lstChanges: list[Change]) -> tuple[WorldEdit, list[str]]:

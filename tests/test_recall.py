@@ -7,6 +7,7 @@ old way of writing and once in the new one.
 from __future__ import annotations
 
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,8 @@ import pytest
 from PySide6.QtWidgets import QDialog
 
 from conftest import Bench, spin, until
-from test_site_server import Open
+from test_site_server import PASSWORD, Open
+from xkpal.core.access import Role
 from xkpal.core.worlds import recall, sources
 from xkpal.core.worlds.check import Copy
 from xkpal.core.worlds.edit import WorldEdit
@@ -196,3 +198,33 @@ def test_a_player_comes_back_from_the_panel(filled: Bench, tmp_path: Path) -> No
     assert intStatus == 200 and dicSaid["changes"] == 1
     dicWho = objBrowser.ask("GET", f"/api/worldtools/somebody?id={HOST_ID}")[1]
     assert dicWho["player"]["level"] > 1 and dicWho["places"][0]["list"]
+
+
+def test_a_customer_brings_a_player_back(filled: Bench, tmp_path: Path) -> None:
+    """Whoever may restore backups does it in one step, as often as the owner allows, and nobody's open changes are lost."""
+    objEngine = filled.objEngine
+    objEngine.settings.objAccess.lstRoles.append(Role("renter", "Member", ["view", "save", "world"]))
+    objEngine.settings.objSite.intRecalls = 1
+    objOpen = Open(filled, tmp_path)
+    objOpen.host.objPeople.add("The renter", "renter", PASSWORD)
+    objBrowser, objSession = objOpen.browser("renter"), objEngine.objEditing.join()
+    objSession.change({"do": "player", "id": HOST_ID, "set": {"name": "Not saved yet"}})
+    assert objBrowser.ask("GET", "/api/recall")[1] == {"most": 1, "left": 1}
+    (dicWho,) = objBrowser.ask("GET", "/api/recall/people")[1]
+    assert (dicWho["id"], dicWho["level"]) == (HOST_ID, 1)
+    lstCopies = objBrowser.ask("GET", f"/api/recall/copies?id={HOST_ID}")[1]
+    dicAsked: dict[str, Any] = {"id": HOST_ID, "copy": lstCopies[-1]["id"], "parts": ["character", "pals"]}
+    for dicWrong in ({"parts": []}, {"parts": ["world"]}, {"copy": "../x.zip"}, {"id": "9"}):
+        assert objBrowser.ask("POST", "/api/recall", dicAsked | dicWrong)[0] == 400
+    assert objBrowser.ask("POST", "/api/recall", dicAsked)[0] == 200
+    until(lambda: not objEngine.busy, 60)
+    objNow = WorldEdit(objEngine.objEditing.own_world().pthFrom)
+    assert objNow.body(HOST_ID).dicShown["level"] > 1 and len(pals(objNow)) == 2
+    assert objEngine.objEditing.objSession is objSession and objSession.intChanges == 1
+    assert objBrowser.ask("GET", "/api/recall")[1] == {"most": 1, "left": 0}
+    assert objBrowser.ask("POST", "/api/recall", dicAsked)[0] == 400
+    # The limit is for a week, and whoever has the save editor has none.
+    objEngine.settings.objSite.lstRecalled = [time.time() - 8 * 86400]
+    assert objBrowser.ask("GET", "/api/recall")[1]["left"] == 1
+    assert objOpen.browser("owner").ask("GET", "/api/recall")[1] == {"most": None, "left": None}
+    assert objOpen.browser("moderator").ask("GET", "/api/recall")[0] == 403

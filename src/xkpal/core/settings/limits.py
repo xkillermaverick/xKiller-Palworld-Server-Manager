@@ -76,6 +76,7 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (SiteSettings, "intOwnPort"): (1, 65535),
     (SiteSettings, "intStayDays"): (1, 90),
     (SiteSettings, "intIdleHours"): (1, 720),
+    (SiteSettings, "intRecalls"): (0, 50),
     (SiteSettings, "intTries"): (3, 50),
     (SiteSettings, "intBlockMinutes"): (1, 1440),
     (SiteSettings, "intPerMinute"): (60, 10000),

@@ -4,13 +4,14 @@
  * world itself before "Save". Leaving the page loses nothing: the changes still wait when it is opened again.
  */
 
-import { button, choice, empty, form, icon, line, make, open, picture, say, sure, tabs, toggle } from "/site/dom.js";
+import { button, choice, empty, form, icon, line, make, open, picture, say, sure, tabs } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { breeding } from "/site/pages/breeding.js";
 import { MARKS, badge, elements, itemMark, newborn, palSheet, pick, pickItem, pickPal, shade } from "/site/pages/palsheet.js";
 import { face } from "/site/pages/players.js";
+import { askWhatReturns } from "/site/pages/recalling.js";
 import { shown } from "/site/speech.js";
-import { count, number, when } from "/site/words.js";
+import { count, number } from "/site/words.js";
 
 const KINDS = { team: "Team", palbox: "Palbox", base: "Pals at this base" };
 const BAGS = { bag: "Bag", weapons: "Weapons", armor: "Armor and accessories", food: "Food bag", "key items": "Key items" };
@@ -18,12 +19,6 @@ const STATS = { health: "Health", stamina: "Stamina", attack: "Attack", weight: 
 const ORDERS = [["game", "As in the game"], ["level", "Level"], ["name", "Name"], ["talents", "Talents"], ["odd", "Unusual first"]];
 const TALENTS = [["health", "green"], ["attack", "red"], ["defense", "blue"]];
 const MOST_COPIES = 100;
-// What can come back out of an older copy, and what that means.
-const RECALLED = {
-  character: ["Character", "Level, points, technology, everything done so far, and the place."],
-  pals: ["Pals", "Those that are gone come back. Pals in a base belong to the guild and stay as they are."],
-  items: ["Items", "The bags become what they were. What is in them now is gone."],
-};
 const MANY_PEOPLE = 8; // From this many on there is a field to search in.
 
 /** What a Pal is called. */
@@ -332,20 +327,10 @@ export async function show(elmPage, objSite) {
 
   /** Asks for an older copy and what of this player comes back out of it. */
   async function recall() {
-    const lstCopies = await get(`/api/worldtools/copies?id=${encodeURIComponent(strWho)}`);
-    if (!lstCopies.length) throw new Error("This player is in no older copy of the world.");
-    const setParts = new Set(Object.keys(RECALLED));
-    const elmCopy = choice(lstCopies.map((dicOne) => [dicOne.id, when(dicOne.at), "no"]), lstCopies[0].id, "The copy from");
-    const blnDo = await open(`Bring back ${dicWho.player.name}`, (close) => {
-      const elmGo = button("Bring back", () => close(true), "primary");
-      const lstParts = Object.entries(RECALLED).map(([strPart, [strTitle, strHelp]]) =>
-        line(strTitle, strHelp, toggle(true, strTitle, (blnOn) => (setParts[blnOn ? "add" : "delete"](strPart), (elmGo.disabled = !setParts.size)))),
-      );
-      return [line("The copy from", "", elmCopy), ...lstParts, make("div", { class: "foot" }, button("Cancel", () => close(false)), elmGo)];
-    });
-    if (!blnDo) return;
+    const dicChosen = await askWhatReturns(dicWho.player.name, await get(`/api/worldtools/copies?id=${encodeURIComponent(strWho)}`));
+    if (!dicChosen) return;
     try {
-      say((await post("/api/worldtools/recall", { id: strWho, copy: elmCopy.value, parts: [...setParts] })).said);
+      say((await post("/api/worldtools/recall", { id: strWho, ...dicChosen })).said);
     } finally {
       await read();
     }

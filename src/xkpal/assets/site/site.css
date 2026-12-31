@@ -126,6 +126,10 @@ main { flex: 1; min-width: 0; overflow-y: auto; padding: 10px 14px 40px; overscr
 .words { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 /* A wide field beside it leaves room for a short word. */
 .line > .words { min-width: 72px; }
+/* Two controls beside each other go below the words when there is no room. */
+.line:where(:has(> .controls > :nth-child(2))) { flex-wrap: wrap; }
+.line:where(:has(> .controls > :nth-child(2))) > .words { flex: 1 1 200px; }
+.line:where(:has(> .controls > :nth-child(2))) > .controls { margin-left: auto; }
 .controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex: none; max-width: 100%; }
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 34px 16px; }
 .empty > .icon { width: 30px; height: 30px; color: var(--faint); }

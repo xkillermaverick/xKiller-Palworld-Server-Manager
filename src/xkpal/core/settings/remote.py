@@ -142,6 +142,9 @@ class SiteSettings:
     intBinDays: int = 30
     # Managers on other computers may link themselves, each with a role. They need no account.
     blnManagers: bool = False
+    # How often a week somebody who may restore backups, and has no save editor, may bring back one player. And when it was.
+    intRecalls: int = 3
+    lstRecalled: list[float] = field(default_factory=list)
 
     @property
     def public(self) -> bool:
