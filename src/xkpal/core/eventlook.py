@@ -194,8 +194,13 @@ class Look:
         return "".join(f"{strIs.rstrip()}\n" for strOne, strIs in lstLines if strIs or not strOne)
 
     def head(self, objFirst: Row) -> str:
-        """The top of the file of a month."""
-        return self._all("head", {**self._dicFacts, "month": shown(objFirst.when.strftime("%B %Y"))})
+        """The top of the file of a month. A long name of the server or of the computer is cut where a line has no gap to give."""
+        dicIs = {**self._dicFacts, "month": shown(objFirst.when.strftime("%B %Y"))}
+        for strOne in self._dicDesign["head"]:
+            intOver = wide(line(strOne, dicIs, 0)) - self._dicDesign["wide"]
+            if "{where}" in strOne and "{gap" not in strOne and intOver > 0:
+                dicIs["where"] = _cut(dicIs["where"], wide(dicIs["where"]) - intOver)
+        return self._all("head", dicIs)
 
     def day(self, objFirst: Row) -> str:
         """The beginning of a day."""

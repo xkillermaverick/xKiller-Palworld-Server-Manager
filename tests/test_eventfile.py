@@ -11,7 +11,7 @@ import pytest
 
 from conftest import Bench, until
 from xkpal.core import account, eventlook
-from xkpal.core.eventfile import EventFile, changed, written
+from xkpal.core.eventfile import EventFile, changed, row, written
 from xkpal.core.events import Event, Kind, Level
 from xkpal.core.proof import Signed
 
@@ -113,6 +113,8 @@ def test_every_design_fits_its_width() -> None:
     objLong = Event(Kind.NOTE, "日本語" * 20, "x" * 200, dblAt=FIRST.dblAt, strBy=strLong)
     for dicOne in eventlook.built_in():
         strText = written([FIRST, objLong, CRASH], "Clan Server", dicOne)
+        assert max(map(eventlook.wide, strText.splitlines())) <= dicOne["wide"], dicOne["id"]
+        strText = eventlook.Look(dicOne, {"program": "The app", "where": "日本語 server, computer " * 9}).head(row(FIRST))
         assert max(map(eventlook.wide, strText.splitlines())) <= dicOne["wide"], dicOne["id"]
     lstFramed = [strLine for strLine in written([FIRST, objLong], "", PANEL).splitlines() if strLine]
     assert {(eventlook.wide(strLine), strLine[-1] in "█┐│┤┘") for strLine in lstFramed} == {(84, True)}
