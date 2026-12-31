@@ -173,6 +173,11 @@ def remove(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     objHost.note(objCaller, f"{objMember.strName} was removed from the control panel")
 
 
+def _leaving(objHost: Host, _strServer: str, dicAsked: Asked) -> str:
+    """Whose account would go, for the second person."""
+    return f"Remove the account of {objHost.objPeople.find(text_of(dicAsked, 'id', 40)).strName}"
+
+
 def blocks(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[dict[str, Any]]:
     """The addresses that are kept out now."""
     return [
@@ -218,7 +223,7 @@ ROUTES = (
     Route("POST", "/api/people/servers", set_servers, "people", "people", blnProof=True),
     Route("POST", "/api/people/stop", stop, "people", "people", blnProof=True),
     Route("POST", "/api/people/ends", ends, "people", "people", blnProof=True),
-    Route("POST", "/api/people/remove", remove, "people", "people", blnProof=True),
+    Route("POST", "/api/people/remove", remove, "people", "people", blnProof=True, fncSecond=_leaving),
     Route("GET", "/api/blocks", blocks, "people", "people"),
     Route("POST", "/api/blocks/add", block, "people", "people", blnProof=True),
     Route("POST", "/api/blocks/lift", lift, "people", "people", blnProof=True),

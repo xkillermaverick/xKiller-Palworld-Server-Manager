@@ -185,6 +185,14 @@ class OwnSite(QWidget):
             strZero="Off",
         )
         wgtPane.layColumn.addWidget(pnlRecall)
+        pnlSecond = Form(self.objBridge)
+        pnlSecond.switch(
+            "Two people for dangerous things",
+            "Restoring a backup, removing people or customers and emptying the bin wait until somebody else agrees.",
+            self.objOptions,
+            "blnSecond",
+        )
+        wgtPane.layColumn.addWidget(pnlSecond)
 
     def _numbers(self) -> Fold:
         """The address for a program that collects numbers. Its key is made when this is turned on."""

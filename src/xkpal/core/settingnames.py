@@ -219,6 +219,7 @@ NAMES = {
     "site.bin_days": "Empty bin after",
     "site.managers": "Other managers",
     "site.recalls": "Bring back one player",
+    "site.second": "Two people for dangerous things",
     "site.certificate": "Your own certificate",
     "site.countries": "Countries",
     "site.only": "Allowed addresses",

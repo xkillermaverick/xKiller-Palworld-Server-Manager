@@ -10,6 +10,7 @@ from ... import actions, catalog, gamecopies, mods, presets
 from ...backup import FROM_GAME, Backup, BackupError, check, list_backups
 from ...catalog import Setting
 from ...events import Kind
+from ...text import when
 from ...worlds import recall
 from ...worlds.savefile import SaveError
 from ..people import SiteError
@@ -201,6 +202,14 @@ def restore(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]
     return {"said": "Restoring the backup."}
 
 
+def _which(objHost: Host, strServer: str, dicAsked: Asked) -> str:
+    """Which backup is meant, for the second person."""
+    strId = text_of(dicAsked, "id", 120)
+    if strServer != objHost.objShares.strOwn:
+        return f"Restore {strId} on {objHost.objShares.title(strServer)}"
+    return f"Restore the backup from {when(_backup(objHost, strId).dblMadeAt, blnInside=True)}"
+
+
 def backup_file(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Path:
     """A backup to keep somewhere else."""
     objBackup = _file(objHost, dicAsked)
@@ -361,7 +370,7 @@ ROUTES = (
     Route("POST", "/api/settings", change_settings, "settings", "world"),
     Route("GET", "/api/presets", sets, "settings", "world"),
     Route("GET", "/api/backups", backups, "save", "backups"),
-    Route("POST", "/api/backups/restore", restore, "world", "backups", blnProof=True),
+    Route("POST", "/api/backups/restore", restore, "world", "backups", blnProof=True, fncSecond=_which),
     Route("POST", "/api/backups/keep", keep, "save", "backups"),
     Route("POST", "/api/backups/check", whole, "save", "backups"),
     Route("POST", "/api/backups/mend", rest, "save", "backups"),

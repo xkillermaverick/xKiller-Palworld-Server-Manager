@@ -78,11 +78,16 @@ def remove(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     objHost.note(objCaller, f"Customer removed: {objCustomer.strName}")
 
 
+def _leaving(objHost: Host, _strServer: str, dicAsked: Asked) -> str:
+    """Who would be let go, for the second person."""
+    return f"Remove the customer {objHost.objDesk.book.find(_id(dicAsked)).strName}"
+
+
 ROUTES = (
     Route("GET", "/api/customers", everyone, "people", "customers"),
     Route("POST", "/api/customers/add", add, "people", "customers", blnProof=True),
     Route("POST", "/api/customers/change", change, "people", "customers", blnProof=True),
     Route("POST", "/api/customers/pause", pause, "people", "customers", blnProof=True),
     Route("POST", "/api/customers/invite", invite, "people", "customers", blnProof=True),
-    Route("POST", "/api/customers/remove", remove, "people", "customers", blnProof=True),
+    Route("POST", "/api/customers/remove", remove, "people", "customers", blnProof=True, fncSecond=_leaving),
 )

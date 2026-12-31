@@ -53,6 +53,7 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
         "spares": len(objMember.lstSpares),
         "upload": objHost.options.blnUpload,
         "remove": objHost.options.blnRemove,
+        "second": objHost.options.blnSecond,
         "largest": objHost.options.intFileMb,
         **objHost.scenery(),
         "license": None if blnMissing else license.to_read(objHost, objCaller),

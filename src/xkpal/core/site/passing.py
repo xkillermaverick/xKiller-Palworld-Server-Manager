@@ -6,6 +6,7 @@ note that says for whom. The other side checks the same again, so a mistake on o
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -16,9 +17,10 @@ from ..access import NotAllowed, Person
 from ..linked.carry import carry
 from ..linked.line import Reach
 from . import acting
-from .answering import said
+from .answering import answered, said
 from .answers import Route, for_every_server
 from .people import SiteError
+from .second import WAITS
 
 if TYPE_CHECKING:
     from .host import Caller
@@ -71,6 +73,10 @@ class Passing:
         objCaller = self._may(await self._objServer.caller(objRequest), strServer, objRoute)
         if objRoute.blnProof and not objCaller.proved:
             return said(401, "Type your password again.", prove=True)
+        if objRoute.fncSecond is not None:
+            dicAsked = await self._objServer.asked(objRequest)
+            if await asyncio.to_thread(self._objServer.objHost.objSecond.waits, objCaller, objRoute, strServer, dicAsked):
+                return answered({"waits": True, "said": WAITS})
         objLine = self._objShares.line(strServer)
         if objLine is None or objLine.enmReach is not Reach.HERE:
             raise SiteError("This server cannot be reached now.")
@@ -102,5 +108,7 @@ class Passing:
             f"{objRoute.strPath}{strAsked}",
             fncReady=ready,
             dicMore={acting.HEADER: acting.note(objCaller.objMember.strId, objCaller.objPerson)},
+            # A question that was read above cannot be read a second time.
+            bytBody=await objRequest.read() if objRoute.fncSecond is not None else None,
             fncStill=still if objRoute.strPath == "/api/live" else None,
         )

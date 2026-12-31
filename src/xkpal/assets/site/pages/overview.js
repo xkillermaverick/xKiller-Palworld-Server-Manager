@@ -6,6 +6,7 @@ import { mood, sky } from "/site/sky.js";
 import { ago, count, lasting, number, size } from "/site/words.js";
 import { READINGS, curve, large } from "/site/pages/graphs.js";
 import { face } from "/site/pages/players.js";
+import { waiting } from "/site/pages/second.js";
 import { shown } from "/site/speech.js";
 
 const PATIENCE = 180; // Seconds without an answer after which a server counts as stuck.
@@ -47,7 +48,8 @@ export async function show(elmPage, objSite) {
     elmWords.addEventListener("keydown", (objEvent) => objEvent.key === "Enter" && !objEvent.isComposing && elmSend.click());
     elmTalk = make("div", { class: "said-by", hidden: true }, elmWords, elmSend);
   }
-  elmPage.append(elmHero, elmJob, elmNumbers, make("div", { class: "pair" }, card("Playing now", "", elmPlayers, elmTalk), card("Upcoming", "", elmNext)));
+  const elmSecond = make("div", { hidden: true });
+  elmPage.append(elmHero, elmSecond, elmJob, elmNumbers, make("div", { class: "pair" }, card("Playing now", "", elmPlayers, elmTalk), card("Upcoming", "", elmNext)));
 
   let lstPast = [];
   let dicNow = null;
@@ -203,6 +205,7 @@ export async function show(elmPage, objSite) {
   const readPast = async () => {
     lstPast = await get("/api/graph");
     if (dicNow) drawNumbers();
+    if (objSite.me.second && !objSite.me.customer) await waiting(elmSecond);
   };
   await readPast();
   const intClock = setInterval(() => document.hidden || readPast().catch(() => {}), 30000);

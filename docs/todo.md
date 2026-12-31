@@ -142,7 +142,7 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [ ] Servers move by themselves to a computer with more room, at night and while nobody plays.
 - [ ] What each server costs and earns: electricity, memory and processor it really used, beside its price.
 - [ ] A promise that can be proven: time online for each customer, what broke it, and the credit you owe for it.
-- [ ] Two people for dangerous things: deleting a server or going back to an old world waits until a second person agrees.
+- [x] Two people for dangerous things, off until the owner wants it (Remote control, People): going back to a backup of a world or a website, removing people or customers, and emptying the bin wait on the overview until somebody with the same right agrees. A new account can only agree a day later. The save editor and what is done in the app itself do not wait.
 - [x] An event log where every change shows (`core/eventfile.py`). Each line of the files has a seal that holds everything before it, and the app says when one is broken.
 - [x] Whoever writes all later seals again as well is found too: alerts on Discord and by email carry the newest seal, and Console, Events compares one (`eventfile.witnessed`).
 - [ ] Seasons: a start and an end, a table of the best players and guilds taken from the world, and an archive of the old world to visit.

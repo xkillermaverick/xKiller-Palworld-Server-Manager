@@ -121,9 +121,9 @@ def end_upload(objHost: Host, objCaller: Caller, dicAsked: Asked, pthFile: Path)
     return {"said": f"{strName} is there."}
 
 
-def _route(strWay: str, strPath: str, fncAnswer: Callable[..., Any], strRight: str, *, blnProof: bool = False) -> Route:
+def _route(strWay: str, strPath: str, fncAnswer: Callable[..., Any], strRight: str) -> Route:
     """A route of the files page."""
-    return Route(strWay, strPath, fncAnswer, strRight, "files", blnProof)
+    return Route(strWay, strPath, fncAnswer, strRight, "files")
 
 
 ROUTES = (
@@ -134,5 +134,13 @@ ROUTES = (
     _route("POST", "/api/files/rename", rename, "files_add"),
     _route("POST", "/api/files/remove", remove, "files_remove"),
     _route("POST", "/api/files/back", put_back, "files_remove"),
-    _route("POST", "/api/files/empty", empty, "files_remove", blnProof=True),
+    Route(
+        "POST",
+        "/api/files/empty",
+        empty,
+        "files_remove",
+        "files",
+        blnProof=True,
+        fncSecond=lambda *_: "Empty the bin of the files page",
+    ),
 )

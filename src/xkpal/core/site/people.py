@@ -66,6 +66,8 @@ class Member:
     strInvite: str = ""
     dblInviteEnds: float = 0.0
     dblMade: float = 0.0
+    # When it got its last invitation or role. A new account cannot agree to dangerous things at once.
+    dblChanged: float = 0.0
     dblSeen: float = 0.0
     blnStopped: bool = False
     # When the access ends by itself. 0 means never.
@@ -215,6 +217,7 @@ class People:
             objMember = Member(
                 secrets.token_hex(8), strName, strRole, strProof, dblMade=time.time(), strCustomer=strCustomer
             )
+            objMember.dblChanged = objMember.dblMade
             self._objKept.lstMembers.append(objMember)
             strInvite = "" if strPassword else self._invite(objMember)
             self._save()
@@ -225,6 +228,7 @@ class People:
         """Makes a new invitation. An earlier one stops working."""
         strInvite = secrets.token_urlsafe(24)
         objMember.strInvite, objMember.dblInviteEnds = codes.mark(strInvite), time.time() + INVITED_FOR
+        objMember.dblChanged = time.time()
         return strInvite
 
     def invite_again(self, strId: str) -> str:
@@ -276,13 +280,15 @@ class People:
     def set_role(self, strId: str, strRole: str) -> None:
         """Gives an account another role."""
         with self._lckGuard:
-            self.find(strId).strRole = strRole
+            objMember = self.find(strId)
+            objMember.strRole, objMember.dblChanged = strRole, time.time()
             self._save()
 
     def set_servers(self, strId: str, dicServers: dict[str, str]) -> None:
         """Says which role somebody has on each of the other servers."""
         with self._lckGuard:
-            self.find(strId).dicServers = dict(dicServers)
+            objMember = self.find(strId)
+            objMember.dicServers, objMember.dblChanged = dict(dicServers), time.time()
             self._save()
 
     def of_customer(self, strCustomer: str) -> list[Member]:

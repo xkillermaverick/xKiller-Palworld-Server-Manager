@@ -145,6 +145,8 @@ class SiteSettings:
     # How often a week somebody who may restore backups, and has no save editor, may bring back one player. And when it was.
     intRecalls: int = 3
     lstRecalled: list[float] = field(default_factory=list)
+    # Dangerous things wait until a second person agrees.
+    blnSecond: bool = False
 
     @property
     def public(self) -> bool:

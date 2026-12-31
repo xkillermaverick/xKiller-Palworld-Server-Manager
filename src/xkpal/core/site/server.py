@@ -38,6 +38,7 @@ from .numbers import Numbers
 from .pages import Pages
 from .passing import Passing
 from .people import SiteError
+from .second import WAITS
 from .shield import Address, inside, networks, plain
 from .shopdoor import PLACE, ShopDoor
 from .signing import Signing
@@ -429,6 +430,9 @@ class Server:
             if objRoute.blnProof and not objCaller.proved:
                 return said(401, "Type your password again.", prove=True)
             dicAsked = await self.asked(objRequest)
+            strOwn = self.objHost.objShares.strOwn
+            if await asyncio.to_thread(self.objHost.objSecond.waits, objCaller, objRoute, strOwn, dicAsked):
+                return answered({"waits": True, "said": WAITS})
             varResult = await asyncio.to_thread(
                 self.objHost.do, objCaller, lambda: objRoute.fncAnswer(self.objHost, objCaller, dicAsked)
             )

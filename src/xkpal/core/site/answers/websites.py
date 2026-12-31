@@ -165,6 +165,11 @@ def restore(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, str
     )
 
 
+def _which(objHost: Host, _strServer: str, dicAsked: Asked) -> str:
+    """Which website would go back to what, for the second person."""
+    return f"Restore {text_of(dicAsked, 'copy', 80)} of {_find(objHost, dicAsked)[1].strName}"
+
+
 def check(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
     """Looks for what attackers look for. Nothing is changed."""
     _objWork, objSite = _find(objHost, dicAsked)
@@ -208,5 +213,5 @@ ROUTES = (
     Route("POST", "/api/websites/turn", turn, "sites", "websites"),
     Route("POST", "/api/websites/save", save, "sites", "websites"),
     Route("POST", "/api/websites/copy", copy, "sites", "websites"),
-    Route("POST", "/api/websites/restore", restore, "sites", "websites", blnProof=True),
+    Route("POST", "/api/websites/restore", restore, "sites", "websites", blnProof=True, fncSecond=_which),
 )

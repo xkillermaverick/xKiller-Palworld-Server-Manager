@@ -11,6 +11,8 @@ if TYPE_CHECKING:
 
 type Asked = Mapping[str, Any]
 type Answer = Callable[[Host, Caller, Asked], Any]
+# Says in words what is asked for on which server, for the second person who has to agree.
+type Words = Callable[[Host, str, Asked], str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +28,8 @@ class Route:
     strPage: str = ""
     # The password has to be typed again first.
     blnProof: bool = False
+    # Dangerous enough for a second person, when the owner wants that.
+    fncSecond: Words | None = None
 
 
 def text_of(dicAsked: Asked, strName: str, intMost: int = 500) -> str:
@@ -54,6 +58,7 @@ def routes() -> list[Route]:
         license,
         managers,
         people,
+        second,
         server,
         shop,
         timetable,
@@ -77,6 +82,7 @@ def routes() -> list[Route]:
         shop,
         managers,
         license,
+        second,
     )
     return [objRoute for objPart in lstParts for objRoute in objPart.ROUTES]
 

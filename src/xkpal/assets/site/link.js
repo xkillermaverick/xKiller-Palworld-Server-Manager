@@ -1,6 +1,6 @@
 /* Talks to the server: questions, uploads and the news it sends by itself. */
 
-import { button, field, make, open } from "/site/dom.js";
+import { button, field, make, open, say } from "/site/dom.js";
 import { shown } from "/site/speech.js";
 
 /** Something the server refused, with its own words. `quiet` means the person already knows. */
@@ -31,8 +31,11 @@ let fncSignedOut = () => {};
 /** What to do when the sign-in has ended. */
 export const whenSignedOut = (fncWhat) => (fncSignedOut = fncWhat);
 
-/** Asks the server for something. When it wants the password again, that is asked for and the question is repeated. */
-export async function ask(strWay, strPath, dicWhat = null) {
+/** Asks the server for something. When it wants the password again, that is asked for and the question is repeated.
+ *
+ * With `strAt` it goes to that server, and not to the chosen one. "" is the one this website runs on.
+ */
+export async function ask(strWay, strPath, dicWhat = null, strAt = null) {
   const dicAsk = { method: strWay, headers: {}, credentials: "same-origin", cache: "no-store" };
   if (strWay !== "GET") {
     dicAsk.headers = { "Content-Type": "application/json", "X-Palworld-Site": "1" };
@@ -40,15 +43,20 @@ export async function ask(strWay, strPath, dicWhat = null) {
   }
   let objAnswer;
   try {
-    objAnswer = await fetch(where(strPath), dicAsk);
+    objAnswer = await fetch(strAt === null ? where(strPath) : strAt ? `/at/${encodeURIComponent(strAt)}${strPath}` : strPath, dicAsk);
   } catch {
     throw new Refused("The site does not answer.");
   }
   const varSaid = await objAnswer.json().catch(() => ({}));
+  if (objAnswer.ok && varSaid.waits) {
+    // Nothing was done yet, so the page must not go on as if it was.
+    say(varSaid.said);
+    throw new Refused("", objAnswer.status, true);
+  }
   if (objAnswer.ok) return varSaid;
   if (objAnswer.status === 401 && varSaid.prove) {
     if (!(await proveAgain())) throw new Refused("", 401, true);
-    return ask(strWay, strPath, dicWhat);
+    return ask(strWay, strPath, dicWhat, strAt);
   }
   if (objAnswer.status === 401) {
     fncSignedOut();
@@ -58,7 +66,7 @@ export async function ask(strWay, strPath, dicWhat = null) {
 }
 
 export const get = (strPath) => ask("GET", strPath);
-export const post = (strPath, dicWhat) => ask("POST", strPath, dicWhat);
+export const post = (strPath, dicWhat, strAt) => ask("POST", strPath, dicWhat, strAt);
 
 /** Asks for the password once more, before something important. */
 function proveAgain() {

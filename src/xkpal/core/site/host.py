@@ -29,6 +29,7 @@ from .here import ID, Here
 from .managers import Manager, Managers
 from .people import Member, People, SiteError, Visit
 from .plugins import Plugins
+from .second import Second
 from .shares import Shares
 from .shield import Address, Shield
 
@@ -96,6 +97,7 @@ class Host:
         self.objManagers = Managers(self.pthKeep / "managers.json")
         self.objShares = Shares(self)
         self.objHere = Here()
+        self.objSecond = Second(self)
         self.objShield = Shield(self.pthKeep / "blocks.json", self.options, self._blocked)
         self.objPlugins = Plugins(self.pthKeep / "plug-ins")
         self.objDesign = Kept(self.pthKeep / "website", lambda: objEngine.settings.objScanner.blnRedraw)

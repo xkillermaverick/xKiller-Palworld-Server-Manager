@@ -52,11 +52,13 @@ async def carry(
     fncReady: Ready,
     dicMore: Mapping[str, str] | None = None,
     fncStill: Callable[[], Awaitable[bool]] | None = None,
+    bytBody: bytes | None = None,
 ) -> web.StreamResponse:
     """Asks the other server for ``strWhat`` in the name of this manager.
 
     ``fncReady`` adds the headers this side wants. ``fncStill`` is asked every few seconds if the answer may go on, which
     matters for the news, because that answer never ends by itself.
+    ``bytBody`` is what the browser sent, when this side has read it already.
     """
     objPlace = objLine.objPlace
     # Anything else could turn the address in front of it into a name, and send the key to another computer.
@@ -65,8 +67,8 @@ async def carry(
     if objPlace is None:
         return web.json_response({"problem": "There is no connection to this server."}, status=502)
     dicHeaders = {**_headers(objRequest, objPlace.headers), **(dicMore or {})}
-    varBody: AsyncIterator[bytes] | None = None
-    if objRequest.can_read_body:
+    varBody: AsyncIterator[bytes] | bytes | None = bytBody
+    if bytBody is None and objRequest.can_read_body:
         varBody = objRequest.content.iter_chunked(256 * 1024)
         if objRequest.content_length is not None:
             dicHeaders["Content-Length"] = str(objRequest.content_length)
