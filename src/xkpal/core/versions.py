@@ -44,6 +44,8 @@ _LIBRARIES = (
     "tier0_",
     "vstdlib_",
 )
+# Steam's own libraries, which it puts beside every server. They belong to no version of the game.
+_STEAM = ("libsteam", "steamclient", "tier0_s", "vstdlib_s")
 _LISTS = ("Manifest_NonUFSFiles_*.txt", "Manifest_DebugFiles_*.txt")
 
 
@@ -336,6 +338,16 @@ def _copy(pthFrom: Path, pthTo: Path, objTask: Task, intDone: int, intTotal: int
     return intDone
 
 
+def _steam_files(objLayout: ServerLayout) -> list[Path]:
+    """What Steam put beside the server for itself. Without it, Steam would send that part again."""
+    return [
+        pthFile.relative_to(objLayout.pthRoot)
+        for pthFolder in (objLayout.pthRoot, objLayout.pthRoot / "linux64")
+        for pthFile in pthFolder.glob("*")
+        if pthFile.is_file() and pthFile.name.lower().startswith(_STEAM)
+    ]
+
+
 def whole(objLayout: ServerLayout) -> bool:
     """Says if Steam had finished with this server, so that nothing of it is half done."""
     pthRecord = objLayout.manifest()
@@ -356,6 +368,10 @@ def bring(objFrom: ServerLayout, objTo: ServerLayout, objTask: Task) -> None:
     objVersion = identify(objFrom)
     keep(objFrom, objTask, objTo)
     pthReady = _place(objTo, objVersion)
+    for pthFile in _steam_files(objFrom):
+        if not (pthReady / pthFile).exists():
+            (pthReady / pthFile).parent.mkdir(exist_ok=True)
+            shutil.copy2(objFrom.pthRoot / pthFile, pthReady / pthFile)
     if identify(objFrom) != objVersion or not whole(objFrom):
         shutil.rmtree(pthReady, ignore_errors=True)
         raise VersionError("The other server was changed at the same time.")

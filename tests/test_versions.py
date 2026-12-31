@@ -279,11 +279,13 @@ def test_the_next_server_takes_it_from_the_first(tmp_path):
     objFirst, objNext = make_server(tmp_path / "first", NEW), make_server(tmp_path / "next", OLD)
     write(objFirst.paks / "Only theirs.pak", "mod of the first")
     write(objFirst.saved / "SaveGames/0/B/Level.sav", "world of the first")
+    write(objFirst.pthRoot / "linux64/steamclient.so", "Steam itself")
     dicBefore = look(objFirst)
     versions.bring(objFirst, objNext, Task("Update"))
     dicNow = look(objNext)
     assert versions.identify(objNext) == versions.Version(*NEW)
     assert "game 100" not in dicNow.values() and "game 101" in dicNow.values()
+    assert dicNow["linux64/steamclient.so"] == "Steam itself"
     assert not [strFile for strFile, strText in dicNow.items() if "of the first" in strText]
     assert dicNow["Pal/Saved/SaveGames/0/A/Level.sav"] == "world" and dicNow["Pal/Content/Paks/MyMod.pak"] == "mod"
     assert [pthOne.name for pthOne in versions.folder(objNext).iterdir()] == [OLD[0]]
