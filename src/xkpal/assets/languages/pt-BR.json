@@ -1630,6 +1630,7 @@
 "{hostname} refused the message ({code}). Check the address.": "{hostname} recusou a mensagem ({code}). Verifique o endereço.",
 "{hostname} answered with error {code}.": "{hostname} respondeu com o erro {code}.",
 "Could not reach {hostname}.": "Não foi possível acessar {hostname}.",
+"Seal": "Selo",
 "Paste the webhook address from Discord first.": "Cole primeiro o endereço do webhook do Discord.",
 "Fill in the mail server, sender and at least one recipient.": "Preencha o servidor de e-mail, o remetente e pelo menos um destinatário.",
 "Palworld server: {title}": "Servidor de Palworld: {title}",
@@ -1693,6 +1694,7 @@
 "{name} wrote something that is not wanted here": "{name} escreveu algo indesejado aqui",
 "{what}, after {warnings} warnings": "{what}, após {warnings} avisos",
 "Nothing was done, because you only want to know.": "Nada foi feito, porque você só quer saber.",
+"Please stop.": "Pare, por favor.",
 "The player was warned.": "O jogador foi avisado.",
 "This could not be done: {error}": "Não foi possível fazer isto: {error}",
 " From your list: \"{found}\".": " Da sua lista: “{found}”.",
@@ -3526,7 +3528,11 @@
 "Design": "Design",
 "Another design": "Outro design",
 "From a file": "De um arquivo",
+"Seal from an alert": "Selo de um alerta",
+"Discord and email alerts carry one. It shows if the log was written anew since then.": "Os alertas do Discord e por e-mail trazem um. Ele mostra se o registro foi reescrito desde então.",
 "Changed afterwards: {join}": "Alterado depois: {join}",
+"This seal is not in the log. It was written anew, or it is from another computer.": "Este selo não está no registro. Ele foi reescrito, ou o selo é de outro computador.",
+"Unchanged up to {when}.": "Sem alterações até {when}.",
 "Export events": "Exportar eventos",
 "Events saved.": "Eventos salvos.",
 "Mods (*.zip *.7z *.rar *.pak)": "Mods (*.zip *.7z *.rar *.pak)",
@@ -5719,7 +5725,6 @@
 "went wrong": "deu errado",
 "Who": "Quem",
 "Hours": "Horas",
-"Seal": "Selo",
 "second": "segundo",
 "seconds": "segundos",
 "minute": "minuto",
@@ -5758,6 +5763,5 @@
 "High contrast": "Alto contraste",
 "Lagoon": "Lagoa",
 "Midnight": "Meia-noite",
-"Paper": "Papel",
-"Please stop.": "Pare, por favor."
+"Paper": "Papel"
 }

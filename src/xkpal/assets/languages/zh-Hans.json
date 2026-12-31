@@ -1632,6 +1632,7 @@
 "{hostname} refused the message ({code}). Check the address.": "{hostname} 拒绝了消息（{code}）。请检查地址。",
 "{hostname} answered with error {code}.": "{hostname} 返回了错误 {code}。",
 "Could not reach {hostname}.": "无法连接到 {hostname}。",
+"Seal": "封印",
 "Paste the webhook address from Discord first.": "请先粘贴 Discord 的 Webhook 地址。",
 "Fill in the mail server, sender and at least one recipient.": "请填写邮件服务器、发件人和至少一位收件人。",
 "Palworld server: {title}": "Palworld 服务器：{title}",
@@ -1695,6 +1696,7 @@
 "{name} wrote something that is not wanted here": "{name} 写了这里不欢迎的内容",
 "{what}, after {warnings} warnings": "{what}，此前已警告 {warnings} 次",
 "Nothing was done, because you only want to know.": "没有采取任何措施，因为你只想知道。",
+"Please stop.": "请停止。",
 "The player was warned.": "已警告该玩家。",
 "This could not be done: {error}": "无法完成：{error}",
 " From your list: \"{found}\".": "来自你的列表：“{found}”。",
@@ -3528,7 +3530,11 @@
 "Design": "设计",
 "Another design": "其他设计",
 "From a file": "从文件添加",
+"Seal from an alert": "提醒中的封印",
+"Discord and email alerts carry one. It shows if the log was written anew since then.": "Discord 和邮件提醒都带有封印，可以看出日志此后是否被重写。",
 "Changed afterwards: {join}": "事后被改动：{join}",
+"This seal is not in the log. It was written anew, or it is from another computer.": "日志中没有这个封印。日志被重写过，或者封印来自另一台电脑。",
+"Unchanged up to {when}.": "截至{when}没有改动。",
 "Export events": "导出事件",
 "Events saved.": "事件已保存。",
 "Mods (*.zip *.7z *.rar *.pak)": "模组 (*.zip *.7z *.rar *.pak)",
@@ -5721,7 +5727,6 @@
 "went wrong": "出错",
 "Who": "谁",
 "Hours": "时段",
-"Seal": "封印",
 "second": "秒",
 "seconds": "秒",
 "minute": "分钟",
@@ -5760,6 +5765,5 @@
 "High contrast": "高对比度",
 "Lagoon": "潟湖",
 "Midnight": "午夜",
-"Paper": "纸张",
-"Please stop.": "请停止。"
+"Paper": "纸张"
 }

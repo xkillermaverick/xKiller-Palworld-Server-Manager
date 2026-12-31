@@ -6,10 +6,10 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtWidgets import QFileDialog, QLineEdit
 
 from ..core import text
-from ..core.eventfile import changed, written
+from ..core.eventfile import changed, witnessed, written
 from ..core.eventlook import bring, origin, own
 from ..core.events import Event, Kind, Level, save_as
 from ..core.files import write_atomic
@@ -106,6 +106,14 @@ class EventLog(Pane):
             lambda _varValue: frmWindow.objBridge.run(self.objEngine.objEventFile.draw_all),
         )
         pnlText.add(Line("Another design", "", button("From a file", self._bring)))
+        self.txtSeal = QLineEdit()
+        self.txtSeal.setAccessibleName(shown("Seal from an alert"))
+        self.txtSeal.editingFinished.connect(self._compare)
+        strHelp = "Discord and email alerts carry one. It shows if the log was written anew since then."
+        pnlText.add(Line("Seal from an alert", strHelp, self.txtSeal))
+        self.lblSeal = label("", "soft")
+        self.lblSeal.setVisible(False)
+        pnlText.add(self.lblSeal, blnJoined=True)
         self.layColumn.addWidget(pnlText)
 
     @staticmethod
@@ -150,6 +158,22 @@ class EventLog(Pane):
             self.lblChanged.setText(shown(f"Changed afterwards: {', '.join(lstWrong[:5])}"))
 
         self.frmWindow.objBridge.run(lambda: changed(self.objEngine.objPaths.event_files), show)
+
+    def _compare(self) -> None:
+        """Looks for a seal that was kept in another place."""
+        # People may copy the word before it too.
+        strSeal = (self.txtSeal.text().split() or [""])[-1]
+        self.lblSeal.setVisible(bool(strSeal))
+
+        def show(dblUntil: float | None) -> None:
+            """Says how far the log is as it was."""
+            strWords = "This seal is not in the log. It was written anew, or it is from another computer."
+            if dblUntil is not None:
+                strWords = f"Unchanged up to {text.when(dblUntil, blnInside=True)}."
+            self.lblSeal.setText(shown(strWords))
+
+        if strSeal:
+            self.frmWindow.objBridge.run(lambda: witnessed(self.objEngine.objPaths.event_files, strSeal), show)
 
     def _called(self, dicDesign: dict[str, Any]) -> str:
         """The name of a design, and where it is from."""

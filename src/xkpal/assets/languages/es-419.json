@@ -43,6 +43,7 @@
 "The connection is blocked. Allow it in your firewall, antivirus or VPN.": "La conexión está bloqueada. Permítela en tu firewall, antivirus o VPN.",
 "{name} is installed. Restart the computer, then try again.": "{name} está instalado. Reinicia la computadora e inténtalo de nuevo.",
 "{hostname} refused the message ({code}). Check the address.": "{hostname} rechazó el mensaje ({code}). Revisa la dirección.",
+"Please stop.": "Detente, por favor.",
 "This version has no package the app can check, so it was not installed.": "Esta versión no tiene ningún paquete que la aplicación pueda revisar, así que no se instaló.",
 "This product key is in use on another computer. Remove it there first.": "Esta clave de producto se usa en otra computadora. Quítala allí primero.",
 "Its files lie loose in {root}, so their permissions are not checked. Move them into a folder that holds only the server.": "Sus archivos están sueltos en {root}, así que no se revisan sus permisos. Muévelos a una carpeta que contenga solo el servidor.",
@@ -75,6 +76,7 @@
 "Checking the players": "Revisando los jugadores",
 "Checking the result": "Revisando el resultado",
 "The world was changed": "El mundo se cambió",
+"This seal is not in the log. It was written anew, or it is from another computer.": "Este sello no está en el registro. Se escribió de nuevo, o el sello es de otra computadora.",
 "Choose picture or video": "Elegir una imagen o un video",
 "Your video": "Tu video",
 "Pictures and videos": "Imágenes y videos",
@@ -128,6 +130,5 @@
 "Computer": "Computadora",
 "Computers only": "Solo computadoras",
 "Glass": "Vidrio",
-"Code from your phone": "Código de tu celular",
-"Please stop.": "Detente, por favor."
+"Code from your phone": "Código de tu celular"
 }

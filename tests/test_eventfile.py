@@ -11,7 +11,7 @@ import pytest
 
 from conftest import Bench, until
 from xkpal.core import account, eventlook
-from xkpal.core.eventfile import EventFile, changed, row, written
+from xkpal.core.eventfile import EventFile, changed, row, seal, witnessed, written
 from xkpal.core.events import Event, Kind, Level
 from xkpal.core.proof import Signed
 
@@ -161,3 +161,20 @@ def test_the_website_sends_a_design(bench: Bench, monkeypatch: pytest.MonkeyPatc
     until(lambda: pthText.read_text("utf-8").startswith("===="))
     objEngine.objWebsite._read(Signed({}))
     until(lambda: "╔" in pthText.read_text("utf-8"))
+
+
+def test_a_seal_kept_elsewhere_finds_a_log_that_was_written_anew(tmp_path: Path) -> None:
+    """Whoever writes the whole month again gets every seal right, but not the one that an alert took along."""
+    objLog = opened(tmp_path)
+    objLog.add(FIRST)
+    strKept = objLog.witness
+    objLog.add(CRASH)
+    assert witnessed(tmp_path, strKept) == FIRST.dblAt and witnessed(tmp_path, objLog.witness.upper()) == CRASH.dblAt
+    assert witnessed(tmp_path, strKept[:5]) is None and witnessed(tmp_path, "0" * 16) is None
+    pthData, strBefore, lstNew = tmp_path / "2026-12.jsonl", "", []
+    for strOne in pthData.read_text("utf-8").splitlines():
+        strLine = strOne.partition(" ")[2].replace("Mia", "Ben")
+        strBefore = seal(strBefore, strLine)
+        lstNew.append(f"{strBefore} {strLine}")
+    pthData.write_text("\n".join(lstNew) + "\n", "utf-8")
+    assert changed(tmp_path) == [] and witnessed(tmp_path, strKept) is None

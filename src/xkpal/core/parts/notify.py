@@ -76,6 +76,12 @@ def _told(objEngine: Engine, objEvent: Event) -> Event:
     return replace(objEvent, strTitle=objEngine.told(objEvent.strTitle), strDetail=objEngine.told(objEvent.strDetail))
 
 
+def _seal(objEngine: Engine) -> str:
+    """The newest seal of the event log. Out there, nobody on this computer can change it any more."""
+    strWitness = objEngine.objEventFile.witness
+    return f"{objEngine.told('Seal')} {strWitness}" if strWitness else ""
+
+
 def plain(strText: str) -> str:
     """The text as it is, so a player's name cannot turn into a link or a heading on Discord."""
     return _rgxSigns.sub(lambda mchSign: mchSign[0] if len(mchSign[0]) > 1 else f"\\{mchSign[0]}", strText)
@@ -96,6 +102,7 @@ def send_discord(objEngine: Engine, objEvent: Event) -> None:
         "description": plain(objEvent.strDetail)[:2000],
         "color": COLORS.get(Level(objEvent.strLevel), COLORS[Level.INFO]),
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(objEvent.dblAt)),
+        **({"footer": {"text": strSeal}} if (strSeal := _seal(objEngine)) else {}),
     }
     dicBody = {
         "username": objEngine.settings.objNotifications.objDiscord.strName[:80] or "Palworld server",
@@ -118,6 +125,7 @@ def send_email(objEngine: Engine, objEvent: Event) -> None:
     objMessage["To"] = ", ".join(objOptions.lstRecipients)
     objMessage.set_content(
         f"{objEvent.strTitle}\n\n{objEvent.strDetail}\n\n{time.strftime('%c', time.localtime(objEvent.dblAt))}\n"
+        f"{_seal(objEngine)}\n"
     )
     objContext = ssl.create_default_context()
     try:

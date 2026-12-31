@@ -10,6 +10,7 @@ New
 - robots.txt, sitemap.xml, llms.txt, security.txt and a page for wrong addresses, each made with one button.
 - Updates lists PHP, MariaDB and the web servers. When a new version does not start, the app goes back to the one before. Databases are copied before a big step.
 - Alerts, the bots and what the app says in the game speak your language, or another one you choose beside Language in the settings.
+- Alerts on Discord and by email carry the newest seal of the event log. Paste one into the event log, and it says if the log was written anew since then.
 
 Fixed
 - The save editor in the window did not show its Pals and items in version 3.5.0. The one in the control panel was not affected.

@@ -1630,6 +1630,7 @@
 "{hostname} refused the message ({code}). Check the address.": "{hostname} odrzucił wiadomość ({code}). Sprawdź adres.",
 "{hostname} answered with error {code}.": "{hostname} odpowiedział błędem {code}.",
 "Could not reach {hostname}.": "Nie można połączyć się z {hostname}.",
+"Seal": "Pieczęć",
 "Paste the webhook address from Discord first.": "Najpierw wklej adres webhooka z Discorda.",
 "Fill in the mail server, sender and at least one recipient.": "Podaj serwer poczty, nadawcę i co najmniej jednego odbiorcę.",
 "Palworld server: {title}": "Serwer Palworld: {title}",
@@ -1693,6 +1694,7 @@
 "{name} wrote something that is not wanted here": "{name} pisze coś, czego tu nie chcemy",
 "{what}, after {warnings} warnings": "{what}, ostrzeżenia: {warnings}",
 "Nothing was done, because you only want to know.": "Nic nie zrobiono, bo chcesz tylko wiedzieć.",
+"Please stop.": "Przestań, proszę.",
 "The player was warned.": "Gracz dostał ostrzeżenie.",
 "This could not be done: {error}": "Nie udało się tego zrobić: {error}",
 " From your list: \"{found}\".": " Z twojej listy: „{found}”.",
@@ -3526,7 +3528,11 @@
 "Design": "Wygląd",
 "Another design": "Inny wygląd",
 "From a file": "Z pliku",
+"Seal from an alert": "Pieczęć z powiadomienia",
+"Discord and email alerts carry one. It shows if the log was written anew since then.": "Powiadomienia na Discordzie i e-mailem mają pieczęć. Pokazuje ona, czy dziennik napisano od tego czasu na nowo.",
 "Changed afterwards: {join}": "Zmienione później: {join}",
+"This seal is not in the log. It was written anew, or it is from another computer.": "Tej pieczęci nie ma w dzienniku. Napisano go na nowo albo pieczęć pochodzi z innego komputera.",
+"Unchanged up to {when}.": "Bez zmian do: {when}.",
 "Export events": "Eksportuj zdarzenia",
 "Events saved.": "Zdarzenia zapisane.",
 "Mods (*.zip *.7z *.rar *.pak)": "Mody (*.zip *.7z *.rar *.pak)",
@@ -5719,7 +5725,6 @@
 "went wrong": "nie udało się",
 "Who": "Kto",
 "Hours": "Godziny",
-"Seal": "Pieczęć",
 "second": "sek.",
 "seconds": "sek.",
 "minute": "min",
@@ -5758,6 +5763,5 @@
 "High contrast": "Wysoki kontrast",
 "Lagoon": "Laguna",
 "Midnight": "Północ",
-"Paper": "Papier",
-"Please stop.": "Przestań, proszę."
+"Paper": "Papier"
 }

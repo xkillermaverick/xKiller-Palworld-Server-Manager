@@ -65,6 +65,9 @@ def test_messages_have_a_language_of_their_own(bench, monkeypatch) -> None:
     notify._send(bench.objEngine, "discord", TOLD)
     notify._send(bench.objEngine, "webhook", TOLD)
     assert lstSent[0]["embeds"][0]["title"] == "Der Server ist abgestürzt"
+    bench.objEngine.announce_event("server.crashed", "The server crashed")
+    notify._send(bench.objEngine, "discord", TOLD)
+    assert lstSent.pop()["embeds"][0]["footer"]["text"] == f"Siegel {bench.objEngine.objEventFile.witness}"
     assert lstSent[1]["title"] == "The server crashed"
     assert bench.objEngine.told("Restarting the server in 5 minutes") != "Restarting the server in 5 minutes"
     objOptions.strTold = "app"

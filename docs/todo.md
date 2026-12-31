@@ -143,7 +143,7 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [ ] A promise that can be proven: time online for each customer, what broke it, and the credit you owe for it.
 - [ ] Two people for dangerous things: deleting a server or going back to an old world waits until a second person agrees.
 - [x] An event log where every change shows (`core/eventfile.py`). Each line of the files has a seal that holds everything before it, and the app says when one is broken.
-- [ ] Whoever writes all later seals again as well is not found yet. For that a seal has to be kept somewhere else, such as in a message to Discord.
+- [x] Whoever writes all later seals again as well is found too: alerts on Discord and by email carry the newest seal, and Console, Events compares one (`eventfile.witnessed`).
 - [ ] Seasons: a start and an end, a table of the best players and guilds taken from the world, and an archive of the old world to visit.
 - [ ] One look for each brand: several sites from one installation, each with its own name, address and design, and without a word about this app.
 

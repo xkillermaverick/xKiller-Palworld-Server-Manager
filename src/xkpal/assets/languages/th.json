@@ -1630,6 +1630,7 @@
 "{hostname} refused the message ({code}). Check the address.": "{hostname} ปฏิเสธข้อความ ({code}) ตรวจสอบที่อยู่",
 "{hostname} answered with error {code}.": "{hostname} ตอบกลับด้วยข้อผิดพลาด {code}",
 "Could not reach {hostname}.": "ติดต่อ {hostname} ไม่ได้",
+"Seal": "ตราประทับ",
 "Paste the webhook address from Discord first.": "วางที่อยู่ webhook จาก Discord ก่อน",
 "Fill in the mail server, sender and at least one recipient.": "กรอกเซิร์ฟเวอร์อีเมล ผู้ส่ง และผู้รับอย่างน้อยหนึ่งคน",
 "Palworld server: {title}": "เซิร์ฟเวอร์ Palworld: {title}",
@@ -1693,6 +1694,7 @@
 "{name} wrote something that is not wanted here": "{name} เขียนสิ่งที่ไม่เป็นที่ต้องการที่นี่",
 "{what}, after {warnings} warnings": "{what} หลังจากเตือน {warnings} ครั้ง",
 "Nothing was done, because you only want to know.": "ไม่ได้ทำอะไร เพราะคุณเพียงต้องการรับรู้",
+"Please stop.": "กรุณาหยุด",
 "The player was warned.": "เตือนผู้เล่นแล้ว",
 "This could not be done: {error}": "ทำสิ่งนี้ไม่ได้: {error}",
 " From your list: \"{found}\".": " จากรายการของคุณ: “{found}”",
@@ -3526,7 +3528,11 @@
 "Design": "การออกแบบ",
 "Another design": "ดีไซน์อื่น",
 "From a file": "จากไฟล์",
+"Seal from an alert": "ตราประทับจากการแจ้งเตือน",
+"Discord and email alerts carry one. It shows if the log was written anew since then.": "การแจ้งเตือนใน Discord และทางอีเมลมีตราประทับ ซึ่งแสดงว่าบันทึกถูกเขียนใหม่หลังจากนั้นหรือไม่",
 "Changed afterwards: {join}": "ถูกแก้ไขภายหลัง: {join}",
+"This seal is not in the log. It was written anew, or it is from another computer.": "ตราประทับนี้ไม่มีในบันทึก บันทึกถูกเขียนใหม่ หรือตราประทับมาจากคอมพิวเตอร์เครื่องอื่น",
+"Unchanged up to {when}.": "ไม่มีการเปลี่ยนแปลงจนถึง {when}",
 "Export events": "ส่งออกเหตุการณ์",
 "Events saved.": "บันทึกเหตุการณ์แล้ว",
 "Mods (*.zip *.7z *.rar *.pak)": "ม็อด (*.zip *.7z *.rar *.pak)",
@@ -5719,7 +5725,6 @@
 "went wrong": "ผิดพลาด",
 "Who": "ใคร",
 "Hours": "ชั่วโมง",
-"Seal": "ตราประทับ",
 "second": "วินาที",
 "seconds": "วินาที",
 "minute": "นาที",
@@ -5758,6 +5763,5 @@
 "High contrast": "คอนทราสต์สูง",
 "Lagoon": "ลากูน",
 "Midnight": "เที่ยงคืน",
-"Paper": "กระดาษ",
-"Please stop.": "กรุณาหยุด"
+"Paper": "กระดาษ"
 }

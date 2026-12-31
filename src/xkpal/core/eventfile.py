@@ -3,6 +3,9 @@
 The data has one event on each line, with a seal in front: the SHA-256 of the seal before it in this month and of the line itself. Whoever
 changes, adds or removes a line afterwards breaks that. The text is only a picture of the data. It is drawn again every day
 and with every new design, so writing something into it changes nothing.
+
+Somebody could write a whole month anew, with new seals. So alerts carry the newest seal out of this computer, and such a
+seal is no longer in a log that was written anew.
 """
 
 from __future__ import annotations
@@ -24,6 +27,8 @@ logApp = logging.getLogger(__name__)
 
 PROGRAM = "xKiller Palworld Server Manager"
 _MONTHS = "[0-9][0-9][0-9][0-9]-[0-9][0-9]"
+# So many signs of a seal are enough to find it again, and short enough for a message.
+WITNESS = 16
 
 
 def row(objEvent: Event) -> Row:
@@ -80,6 +85,22 @@ def changed(pthFolder: Path) -> list[str]:
     return list(dicWrong)
 
 
+def witnessed(pthFolder: Path, strWitness: str) -> float | None:
+    """The moment up to which a month is as it was when an alert took this seal along, or None."""
+    strWanted = strWitness.strip().lower()
+    if len(strWanted) < WITNESS:
+        return None
+    for pthData in sorted(pthFolder.glob(f"{_MONTHS}.jsonl")):
+        strBefore = ""
+        for objRow, strSeal, strLine in _rows(pthData):
+            if strSeal != seal(strBefore, strLine):
+                break
+            if strSeal.startswith(strWanted):
+                return objRow.dblAt
+            strBefore = strSeal
+    return None
+
+
 class EventFile:
     """Writes every event into the files of its month."""
 
@@ -96,6 +117,11 @@ class EventFile:
         self._lckGuard = threading.Lock()
         self._objLast: Row | None = None
         self._strSeal = ""
+
+    @property
+    def witness(self) -> str:
+        """The start of the newest seal, for a message that leaves this computer."""
+        return self._strSeal[:WITNESS] if self._fncOn() else ""
 
     def add(self, objEvent: Event) -> None:
         """Writes one event down."""

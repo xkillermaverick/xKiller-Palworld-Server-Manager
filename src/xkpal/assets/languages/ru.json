@@ -1630,6 +1630,7 @@
 "{hostname} refused the message ({code}). Check the address.": "{hostname} отклонил сообщение ({code}). Проверьте адрес.",
 "{hostname} answered with error {code}.": "{hostname} ответил ошибкой {code}.",
 "Could not reach {hostname}.": "Не удалось связаться с {hostname}.",
+"Seal": "Печать",
 "Paste the webhook address from Discord first.": "Сначала вставьте адрес вебхука из Discord.",
 "Fill in the mail server, sender and at least one recipient.": "Укажите почтовый сервер, отправителя и хотя бы одного получателя.",
 "Palworld server: {title}": "Сервер Palworld: {title}",
@@ -1693,6 +1694,7 @@
 "{name} wrote something that is not wanted here": "{name} — нежелательное здесь сообщение",
 "{what}, after {warnings} warnings": "{what}, предупреждений: {warnings}",
 "Nothing was done, because you only want to know.": "Ничего не сделано, потому что вы хотите только знать.",
+"Please stop.": "Пожалуйста, прекратите.",
 "The player was warned.": "Игрок предупреждён.",
 "This could not be done: {error}": "Не удалось это сделать: {error}",
 " From your list: \"{found}\".": " Из вашего списка: «{found}».",
@@ -3526,7 +3528,11 @@
 "Design": "Оформление",
 "Another design": "Другое оформление",
 "From a file": "Из файла",
+"Seal from an alert": "Печать из уведомления",
+"Discord and email alerts carry one. It shows if the log was written anew since then.": "Она есть в уведомлениях Discord и в письмах. По ней видно, переписывали ли журнал с тех пор.",
 "Changed afterwards: {join}": "Изменено позже: {join}",
+"This seal is not in the log. It was written anew, or it is from another computer.": "Этой печати нет в журнале. Его переписали, или печать с другого компьютера.",
+"Unchanged up to {when}.": "Без изменений до: {when}.",
 "Export events": "Экспорт событий",
 "Events saved.": "События сохранены.",
 "Mods (*.zip *.7z *.rar *.pak)": "Моды (*.zip *.7z *.rar *.pak)",
@@ -5719,7 +5725,6 @@
 "went wrong": "не удалось",
 "Who": "Кто",
 "Hours": "Часы",
-"Seal": "Печать",
 "second": "сек.",
 "seconds": "сек.",
 "minute": "мин.",
@@ -5758,6 +5763,5 @@
 "High contrast": "Высокий контраст",
 "Lagoon": "Лагуна",
 "Midnight": "Полночь",
-"Paper": "Бумага",
-"Please stop.": "Пожалуйста, прекратите."
+"Paper": "Бумага"
 }

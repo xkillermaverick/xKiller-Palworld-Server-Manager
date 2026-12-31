@@ -1630,6 +1630,7 @@
 "{hostname} refused the message ({code}). Check the address.": "{hostname}이(가) 메시지를 거부했습니다({code}). 주소를 확인하세요.",
 "{hostname} answered with error {code}.": "{hostname}이(가) 오류 {code}(으)로 응답했습니다.",
 "Could not reach {hostname}.": "{hostname}에 연결하지 못했습니다.",
+"Seal": "봉인",
 "Paste the webhook address from Discord first.": "먼저 Discord의 웹후크 주소를 붙여 넣으세요.",
 "Fill in the mail server, sender and at least one recipient.": "메일 서버, 보내는 사람, 받는 사람을 한 명 이상 입력하세요.",
 "Palworld server: {title}": "Palworld 서버: {title}",
@@ -1693,6 +1694,7 @@
 "{name} wrote something that is not wanted here": "{name}님이 여기서 원하지 않는 말을 썼습니다",
 "{what}, after {warnings} warnings": "{what} (경고 {warnings}번 뒤)",
 "Nothing was done, because you only want to know.": "알기만 원하셨으므로 아무것도 하지 않았습니다.",
+"Please stop.": "그만해 주세요.",
 "The player was warned.": "플레이어에게 경고했습니다.",
 "This could not be done: {error}": "할 수 없었습니다: {error}",
 " From your list: \"{found}\".": " 목록에 있는 것: '{found}'.",
@@ -3526,7 +3528,11 @@
 "Design": "디자인",
 "Another design": "다른 디자인",
 "From a file": "파일에서",
+"Seal from an alert": "알림에 있는 봉인",
+"Discord and email alerts carry one. It shows if the log was written anew since then.": "Discord와 이메일 알림에는 봉인이 있습니다. 그 뒤로 로그가 다시 쓰였는지 보여 줍니다.",
 "Changed afterwards: {join}": "나중에 변경됨: {join}",
+"This seal is not in the log. It was written anew, or it is from another computer.": "이 봉인은 로그에 없습니다. 로그가 다시 쓰였거나 다른 컴퓨터의 봉인입니다.",
+"Unchanged up to {when}.": "{when}까지 변경되지 않았습니다.",
 "Export events": "이벤트 내보내기",
 "Events saved.": "이벤트를 저장했습니다.",
 "Mods (*.zip *.7z *.rar *.pak)": "모드 (*.zip *.7z *.rar *.pak)",
@@ -5719,7 +5725,6 @@
 "went wrong": "문제 발생",
 "Who": "누가",
 "Hours": "시간대",
-"Seal": "봉인",
 "second": "초",
 "seconds": "초",
 "minute": "분",
@@ -5758,6 +5763,5 @@
 "High contrast": "고대비",
 "Lagoon": "석호",
 "Midnight": "한밤중",
-"Paper": "종이",
-"Please stop.": "그만해 주세요."
+"Paper": "종이"
 }
