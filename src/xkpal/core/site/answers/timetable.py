@@ -21,7 +21,8 @@ from . import Asked, Route, text_of
 if TYPE_CHECKING:
     from ..host import Caller, Host
 
-# The right that each kind of entry takes. It is the same one as for doing it at once.
+# The right that each kind of entry takes. It is the same one as for doing it at once. A program of the user is not in
+# it: it is chosen in the window only, or whoever broke in here could run anything on this computer.
 NEEDS: Mapping[str, str] = {
     "restart": "power",
     "start": "power",
@@ -41,7 +42,7 @@ MOST = 100
 def _may(objHost: Host, objCaller: Caller, strDo: str) -> bool:
     """Says if somebody may plan this. A page that is hidden is closed for the timetable too."""
     strPage = {"preset": "world", "command": "console", "backup": "backups"}.get(strDo, "")
-    return objCaller.objPerson.may(NEEDS[strDo]) and strPage not in {*objHost.options.lstHidden} - {""}
+    return strDo in NEEDS and objCaller.objPerson.may(NEEDS[strDo]) and strPage not in {*objHost.options.lstHidden} - {""}
 
 
 def _find(objHost: Host, objCaller: Caller, dicAsked: Asked) -> PlanSettings:
@@ -67,8 +68,8 @@ def _row(objHost: Host, objCaller: Caller, objPlan: PlanSettings) -> dict[str, A
     objMark = objPart.dicMarks.get(objPlan.strId) if objPart and objPlan.blnOn else None
     dblNext = objPart.dicDue.get(objPlan.strId) if objPart and objPlan.blnOn else None
     blnMine = _may(objHost, objCaller, objPlan.strDo)
-    # A command can hold what only those should read who may type one.
-    blnTold = blnMine or objPlan.strDo != "command"
+    # A command can hold what only those should read who may type one. Where a program lies is nobody's business.
+    blnTold = blnMine or objPlan.strDo not in ("command", "program")
     return {
         "id": objPlan.strId,
         "on": objPlan.blnOn,

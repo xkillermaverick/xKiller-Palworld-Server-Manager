@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import time
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import QCheckBox, QDateEdit, QHBoxLayout, QToolButton, QW
 
 from ..core import presets, schedule, text
 from ..core.language import shown
+from ..core.layout import WINDOWS
 from ..core.settings import WEEKDAYS, PlanSettings
 from . import theme
 from .forms import Choice, Clock, Form, NoWheel, to_time
@@ -103,6 +105,11 @@ class PlanDialog(Ask):
             frmRows.number("Back to normal after", "", self.objDraft, "intHours", "hours", strZero="Never")
         )
 
+        # Kept apart from the message until the end, so that neither turns up in the field of the other.
+        self.objProgram = SimpleNamespace(strText=self.objDraft.strText if self.objDraft.strDo == "program" else "")
+        strKinds = "(*.exe *.bat *.cmd *.ps1)" if WINDOWS else "(*)"
+        self.wgtProgram = self._row(self._row(frmRows.file("Program or script", "", self.objProgram, "strText", strKinds)))
+
         frmRows.choice("When", "", self.objDraft, "strWhen", WHEN)
         self.wgtEvery = self._row(frmRows.number("Every", "", self.objDraft, "intEveryMinutes", "minutes"))
         dtmChosen = QDate.fromString(self.objDraft.strDate, "yyyy-MM-dd")
@@ -167,6 +174,7 @@ class PlanDialog(Ask):
         self.wgtWords.lblName.setText(shown(ASKS.get(objDraft.strDo, "Message")))
         self.txtWords.setAccessibleName(shown(ASKS.get(objDraft.strDo, "Message")))
         self.wgtPreset.setVisible(blnPreset)
+        self.wgtProgram.setVisible(objDraft.strDo == "program")
         self.wgtHours.setVisible(blnPreset)
         self.wgtEvery.setVisible(not blnTimed)
         self.wgtDate.setVisible(objDraft.strWhen == "once")
@@ -183,6 +191,8 @@ class PlanDialog(Ask):
         """Closes only when everything is there."""
         if self.objDraft.strDo == "preset":
             self.objDraft.strText = str(self.cboPreset.currentData() or "")
+        elif self.objDraft.strDo == "program":
+            self.objDraft.strText = self.objProgram.strText
         schedule.tidy(self.objDraft)
         if strProblem := schedule.problem_in(self.objDraft, time.time()):
             self.lblProblem.setText(shown(strProblem))

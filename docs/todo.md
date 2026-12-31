@@ -114,7 +114,7 @@ Running many
 - [ ] Backups on S3 storage or over SFTP, with a rule for how long they stay and a test that they can be opened.
 - [ ] Move a server to another computer with one short stop.
 - [ ] Room left: how many more servers fit on each computer, measured from what the ones there really use.
-- [ ] Numbers for Prometheus and Grafana.
+- [x] Numbers for Prometheus and Grafana (`core/site/numbers.py`): `/metrics` on the control panel, with a key that is made when it is turned on under Remote control, People. "Copy the settings" gives the lines for prometheus.yml. Never tried with a real Prometheus.
 
 Looking professional
 

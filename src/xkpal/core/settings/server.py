@@ -83,7 +83,7 @@ class PlanSettings:
     # Made once, so that what was done stays known when anything else about it changes.
     strId: str = ""
     blnOn: bool = True
-    # What to do. The text is the message, the command or the name of the preset. Something this version does not know
+    # What to do. The text is the message, the command, the program or the name of the preset. Something this version does not know
     # becomes a harmless save.
     strDo: str = "save"
     strText: str = ""

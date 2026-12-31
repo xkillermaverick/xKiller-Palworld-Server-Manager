@@ -34,6 +34,7 @@ from .connection import Connection
 from .home import Home
 from .host import Caller, Host
 from .live import Live
+from .numbers import Numbers
 from .pages import Pages
 from .passing import Passing
 from .people import SiteError
@@ -86,6 +87,7 @@ class Server:
         self.objPages, self.objHome = Pages(self), Home(self)
         self._objSigning, self._objUploads, self._objPassing = Signing(self), Uploads(self), Passing(self)
         self._objShopDoor = ShopDoor(self)
+        self._objNumbers = Numbers(self)
 
     # Starting and stopping
 
@@ -213,6 +215,7 @@ class Server:
             self._objUploads,
             self._objPassing,
             self._objShopDoor,
+            self._objNumbers,
         ):
             objPart.add_routes(objRouter)
 

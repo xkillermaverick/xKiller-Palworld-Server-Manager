@@ -118,7 +118,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 - [x] A support file with versions, settings and logs, without passwords, is under Settings, App, Save report ([AutoPalExpress](https://github.com/Kvitekvist/AutoPalExpress)).
 - [x] Gaps in the graphs stay gaps, and one more graph for seven days ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
 
-- [ ] Run a program at a set time, for people who have their own scripts.
+- [x] Run a program at a set time, for people who have their own scripts. It is a kind of entry in the timetable and is chosen in the window only: from the control panel a stolen password could otherwise run anything.
 - [x] The timetable in the control panel, not only in the app.
 
 **Players and map**

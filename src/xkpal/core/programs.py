@@ -63,10 +63,11 @@ def run_long(
     dicMore: Mapping[str, str] | None = None,
     dblLimit: float = 3600,
     pthInput: Path | None = None,
+    pthFolder: Path | None = None,
 ) -> tuple[int, str]:
     """Runs a program at low priority until it is done. Returns its code and everything it said.
 
-    ``pthInput`` is a file that it reads as if somebody typed it.
+    ``pthInput`` is a file that it reads as if somebody typed it. ``pthFolder`` is where it works.
     """
     intFlags = subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS if WINDOWS else 0
     dblEnd = time.monotonic() + dblLimit
@@ -79,6 +80,7 @@ def run_long(
                 stdout=filOutput,
                 stderr=subprocess.STDOUT,
                 creationflags=intFlags,
+                cwd=pthFolder,
                 env={**os.environ, **(dicMore or {})},
             )
         except OSError as excError:
@@ -95,3 +97,15 @@ def run_long(
                 prcOther.wait(10)
         filOutput.seek(0)
         return prcOther.returncode, filOutput.read().decode("utf-8", "replace")
+
+
+def own_command(pthFile: Path) -> list[str]:
+    """How a program or a script of the user is started. Windows starts .bat and .cmd files by itself."""
+    if not pthFile.is_file():
+        raise ProgramError("That file is not there any more.")
+    if pthFile.suffix.casefold() == ".ps1":
+        strShell = shutil.which("powershell") or shutil.which("pwsh") or "powershell"
+        return [strShell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(pthFile)]
+    if not WINDOWS and not os.access(pthFile, os.X_OK):
+        return ["sh", str(pthFile)]
+    return [str(pthFile)]

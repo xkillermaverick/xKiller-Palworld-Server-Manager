@@ -19,6 +19,7 @@ const LOOKS = {
   say: ["megaphone", "yellow"],
   preset: ["sliders-horizontal", "purple"],
   command: ["square-terminal", "gray"],
+  program: ["app-window", "gray"],
 };
 
 /** The colored picture of a kind. */

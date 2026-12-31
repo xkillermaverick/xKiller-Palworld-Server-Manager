@@ -9,10 +9,11 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QCheckBox, QGridLayout, QLineEdit, QVBoxLayout, QWidget
 
-from ..core import colors, themefile
+from ..core import addresses, colors, themefile
 from ..core.events import Kind
 from ..core.language import shown
 from ..core.layout import LINUX
+from ..core.site import numbers
 from ..core.site.certificate import fingerprint
 from ..core.site.host import PAGES
 from ..core.site.people import SiteError
@@ -163,6 +164,7 @@ class OwnSite(QWidget):
         """Accounts, other managers, and how long somebody stays signed in."""
         wgtPane.layColumn.addWidget(self.pnlAccounts)
         wgtPane.layColumn.addWidget(self.pnlManagers)
+        wgtPane.layColumn.addWidget(self._numbers())
         pnlStay = Form(self.objBridge, "Signing in")
         pnlStay.choice(
             "Two-step sign-in",
@@ -174,6 +176,25 @@ class OwnSite(QWidget):
         pnlStay.number("Sign out after", "", self.objOptions, "intStayDays", "days")
         pnlStay.number("Sign out when unused for", "", self.objOptions, "intIdleHours", "hours")
         wgtPane.layColumn.addWidget(pnlStay)
+
+    def _numbers(self) -> Fold:
+        """The address for a program that collects numbers. Its key is made when this is turned on."""
+        pnlNumbers = Fold(
+            self.objBridge,
+            "Numbers for Prometheus",
+            "For Grafana and other programs that draw graphs.",
+            self.objEngine.objSecrets.has(numbers.KEPT_AS),
+            lambda blnOn: numbers.turn(self.objEngine, blnOn),
+        )
+
+        def copy() -> None:
+            """Copies what belongs into the other program's settings, with the address and the key."""
+            strKey = self.objEngine.objSecrets.get(numbers.KEPT_AS)
+            strAddress = self._address() or f"https://{addresses.home()}:{self.objOptions.intPort}"
+            self._copy(numbers.setup(strAddress, strKey), "The settings were copied.")
+
+        pnlNumbers.pnlInside.add_row(button("Copy the settings", copy), 1, blnJoined=False)
+        return pnlNumbers
 
     def _reach(self, wgtPane: Pane) -> None:
         """Who can reach the site, and under which address."""

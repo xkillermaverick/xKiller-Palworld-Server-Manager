@@ -457,5 +457,22 @@
     "Avast",
     "Bitdefender",
     "Emsisoft",
-    "xKiller Palworld"
+    "xKiller Palworld",
+    "Bypass",
+    "  - job_name: palworld",
+    "    scheme: {way}",
+    "      credentials: {key}",
+    "      - targets: ['{host}']",
+    "      insecure_skip_verify: true",
+    "1 while the server answers",
+    "Processor used by the server, 100 for one core",
+    "Memory used by the server",
+    "When the server was started",
+    "World settings that wait for a restart",
+    "Room for players",
+    "Frames per second of the server",
+    "Milliseconds for one frame",
+    "Bases in the world",
+    "Days in the world",
+    "(*.exe *.bat *.cmd *.ps1)"
 ]

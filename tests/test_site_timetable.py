@@ -14,7 +14,7 @@ from test_site_server import PASSWORD, Browser, Open
 from test_timetable import MONDAY, plan
 from xkpal.core import account, free, schedule
 from xkpal.core.access import Role
-from xkpal.core.settings import WEEKDAYS
+from xkpal.core.settings import WEEKDAYS, PlanSettings
 from xkpal.core.site.answers import timetable
 
 # What the page sends for a restart on two days.
@@ -184,3 +184,17 @@ def test_the_coming_week() -> None:
     assert lstWeek[1:5] == [[("04:00", "daily")]] * 4
     assert lstWeek[5] == [("03:00", "party"), ("04:00", "daily")]
     assert len(lstWeek) == 7 and schedule.coming_week([], MONDAY) == [[]] * 7
+
+
+def test_a_program_is_only_chosen_in_the_window(table: Open) -> None:
+    """Not even the owner plans one from afar, because then a stolen password would run anything on this computer."""
+    objBrowser = table.browser("owner")
+    assert "program" not in dict(objBrowser.ask("GET", "/api/timetable")[1]["kinds"])
+    assert send(objBrowser, "save", plan=RESTART | {"do": "program", "text": "/bin/sh"})[0] == 400
+    assert not table.objEngine.settings.objTimetable.lstPlans
+    table.objEngine.settings.objTimetable.lstPlans.append(
+        PlanSettings(strId="p", strDo="program", strText="/home/mia/night.sh")
+    )
+    (dicRow,) = objBrowser.ask("GET", "/api/timetable")[1]["plans"]
+    assert not dicRow["mine"] and "mia" not in str(dicRow)
+    assert send(objBrowser, "save", id="p", plan=RESTART)[0] == 400

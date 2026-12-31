@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 from .. import presets, schedule
 from ..engine import PROBLEMS, Busy, Engine, Held, Link
@@ -14,6 +15,7 @@ from ..events import Kind
 from ..features import BaseRuntime
 from ..files import from_row, read_json, to_row, write_json
 from ..process import LaunchError
+from ..programs import ProgramError, own_command, run_long
 from ..schedule import CLOSING, TITLES, title_of
 from ..settings import PlanSettings
 from ..steamcmd import SteamError
@@ -64,6 +66,8 @@ class Timetable(BaseRuntime):
         # What comes next, for the dashboard: when, what it does and its words.
         self.tupNext: tuple[tuple[float, str, str], ...] = ()
         self._objTask: Task | None = None
+        # Entries whose own program is still running.
+        self._setBusy: set[str] = set()
         # A restart that new world settings still need: how long to warn, and why.
         self._tupOwed: tuple[int, str] | None = None
 
@@ -222,6 +226,11 @@ class Timetable(BaseRuntime):
                     objEngine.start_server()
             case "backup":
                 objEngine.back_up("auto")
+            case "program":
+                if objPlan.strId in self._setBusy:
+                    return "The last one is still running."
+                self._setBusy.add(objPlan.strId)
+                objEngine.background(lambda: self._run_program(objPlan.strId, Path(objPlan.strText)), "timetable")
             case "save" | "say" | "command":
                 if objEngine.objSnapshot.enmLink is not Link.READY:
                     return None
@@ -246,6 +255,18 @@ class Timetable(BaseRuntime):
                     self.objEngine.run_command(objPlan.strText)
         except PROBLEMS as excError:
             self.objEngine.report_problem(f"{NAME}: {TITLES[objPlan.strDo]} was not done", str(excError))
+
+    def _run_program(self, strId: str, pthFile: Path) -> None:
+        """Runs a program of the user in its own folder, out of the way of the game. It has an hour."""
+        try:
+            intCode, strOutput = run_long(own_command(pthFile), Task(NAME), pthFolder=pthFile.parent)
+            if intCode:
+                strLast = next((strLine.strip() for strLine in reversed(strOutput.splitlines()) if strLine.strip()), "")
+                self.objEngine.report_problem(f"{NAME}: {pthFile.name} ended with code {intCode}", strLast[:300])
+        except ProgramError as excError:
+            self.objEngine.report_problem(f"{NAME}: {pthFile.name} was not run", str(excError))
+        finally:
+            self._setBusy.discard(strId)
 
     def _update(self, objPlan: PlanSettings, intSeconds: int) -> str | None:
         """Installs a newer Palworld. Nobody is disturbed when there is none."""

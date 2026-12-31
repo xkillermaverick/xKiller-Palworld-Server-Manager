@@ -11,6 +11,7 @@ import pytest
 from conftest import Bench, spin, until, words
 from xkpal.core import backup, catalog, presets, schedule, settingnames
 from xkpal.core.engine import Busy
+from xkpal.core.layout import WINDOWS
 from xkpal.core.parts.timetable import Timetable
 from xkpal.core.settings import WEEKDAYS, PlanSettings
 from xkpal.core.settings.store import SettingsStore
@@ -387,3 +388,32 @@ def test_a_check_before_the_start_never_stops_the_start(bench: Bench, monkeypatc
     bench.up()
     assert lstBuilds == (["100", "101"] if blnSteam else ["100"])
     assert ("Server updated" if blnSteam else "The server starts without its update") in bench.titles()
+
+
+# A program of the user
+
+
+@pytest.mark.skipif(WINDOWS, reason="the stand-in is a shell script")
+def test_a_program_of_the_user_runs_in_its_own_folder(bench: Bench):
+    """Also while the server is off. One that fails says so, and the same one never runs twice at once."""
+    pthFile = bench.pthRoot / "my  scripts (1)" / "night.sh"
+    pthFile.parent.mkdir()
+    pthFile.write_text("pwd > here.txt\nsleep 0.5\necho no room\nexit 3\n")
+    objPlan = plan("program", strText=str(pthFile))
+    schedule.tidy(objPlan)
+    assert objPlan.strText == str(pthFile) and schedule.title_of(objPlan) == "Run a program: night.sh"
+    objPart = put(bench, objPlan)
+    due(objPart)
+    until(lambda: (pthFile.parent / "here.txt").exists())
+    assert objPart._do(objPlan, 0, time.time()) == "The last one is still running."
+    until(lambda: not objPart._setBusy)
+    assert (pthFile.parent / "here.txt").read_text().strip() == str(pthFile.parent)
+    until(
+        lambda: any(
+            "night.sh ended with code 3" in objOne.strTitle and objOne.strDetail == "no room" for objOne in bench.lstEvents
+        )
+    )
+    pthFile.unlink()
+    due(objPart)
+    until(lambda: any(objOne.strDetail == "That file is not there any more." for objOne in bench.lstEvents))
+    assert schedule.problem_in(plan("program"), time.time()) == "Choose a program first."

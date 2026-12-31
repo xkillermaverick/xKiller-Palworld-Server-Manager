@@ -84,7 +84,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Rules for players:** names, words, spam and impossible levels, each with the answer you choose.
 - **Virus scanners:** Microsoft Defender, another antivirus of this computer, ClamAV or all of them look at mods and downloads.
 - **Sleep when empty:** closes an empty server and wakes it when someone tries to join.
-- **Timetable:** restart, start, stop, update, save, back up, send a message, use a preset or run a command, on chosen days or every few hours. An event such as double XP ends by itself.
+- **Timetable:** restart, start, stop, update, save, back up, send a message, use a preset, run a command or a program of your own, on chosen days or every few hours. An event such as double XP ends by itself.
 - **Messages:** a welcome, repeating messages, and theme days that switch presets.
 - **An address that stays:** a name such as play.example.com keeps leading to your server when your internet address changes, with 22 dynamic DNS services.
 - **Your website:** a website for your players that you build by dragging, with a control panel for you and the people you invite.

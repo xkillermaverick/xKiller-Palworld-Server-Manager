@@ -21,11 +21,17 @@ TITLES = {
     "say": "Send a message",
     "preset": "Change the world settings",
     "command": "Run a command",
+    "program": "Run a program",
 }
 # These close the server, so the players are warned.
 CLOSING = frozenset({"restart", "stop", "update", "files", "preset"})
 # What to say when the words that a kind needs are not there.
-MISSING = {"say": "Write the message first.", "command": "Write the command first.", "preset": "Choose a preset."}
+MISSING = {
+    "say": "Write the message first.",
+    "command": "Write the command first.",
+    "preset": "Choose a preset.",
+    "program": "Choose a program first.",
+}
 LONGEST = 300  # So many letters fit into a message or a command.
 
 
@@ -102,6 +108,8 @@ def coming_week(lstPlans: Iterable[PlanSettings], dtmNow: datetime) -> list[list
 def title_of(objPlan: PlanSettings) -> str:
     """What an entry does, with its message, command or preset."""
     strTitle = TITLES[objPlan.strDo]
+    if objPlan.strDo == "program":
+        return f"{strTitle}: {re.split(r'[\\/]', objPlan.strText)[-1]}"
     return (
         f"{strTitle}: {objPlan.strText}" if objPlan.strText and objPlan.strDo in ("say", "command", "preset") else strTitle
     )
@@ -110,7 +118,9 @@ def title_of(objPlan: PlanSettings) -> str:
 def tidy(objPlan: PlanSettings) -> None:
     """Takes away what does not belong to the chosen kind, so nothing old comes back when it is changed later."""
     blnWords = objPlan.strDo in ("say", "command", "preset")
-    objPlan.strText = " ".join(objPlan.strText.split())[:LONGEST] if blnWords else ""
+    # The place of a program stays as it is: a folder can have two spaces in its name.
+    if objPlan.strDo != "program":
+        objPlan.strText = " ".join(objPlan.strText.split())[:LONGEST] if blnWords else ""
     objPlan.lstDays = [strDay for strDay in WEEKDAYS if strDay in objPlan.lstDays]
     if objPlan.strDo != "preset":
         objPlan.intHours = 0
