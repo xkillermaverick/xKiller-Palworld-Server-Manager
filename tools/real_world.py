@@ -1,6 +1,7 @@
 """Lets the newest real server load worlds of an older Palworld and save them, to see today's format with people in it.
 
 After that the save editor changes every world, the server loads and saves it once more, and all changes have to be there.
+Then every player comes back out of the world as it was at first, written by an older Palworld, and the server loads that too.
 
 Run it with: python tools/real_world.py <folder to work in>. It downloads about 5 GB, so it is run at GitHub. The worlds
 are test worlds other projects published. They are fetched when needed and are not part of this app.
@@ -19,6 +20,7 @@ from urllib.parse import quote
 from realbench import RealBench
 
 from xkpal.core import saves
+from xkpal.core.worlds import recall
 from xkpal.core.worlds.edit import WorldEdit
 from xkpal.core.worlds.savefile import SaveError, open_file
 
@@ -87,6 +89,19 @@ def change(pthWorld: Path) -> WorldEdit:
     return objEdit
 
 
+def bring_back(pthWorld: Path, pthThen: Path) -> WorldEdit:
+    """Brings every player back as the world had them at first."""
+    objEdit, objThen = WorldEdit(pthWorld), WorldEdit(pthThen)
+    for strPlayer in objThen.objNow.dicFolks.keys() & objEdit.objNow.dicFolks.keys():
+        try:
+            dicDone = objEdit.apply(recall.wanted(objThen, strPlayer, set(recall.PARTS)))
+            print(f"  {strPlayer}: {len(dicDone['pals'])} Pals then, without room: {dicDone['left']}")
+        except SaveError as excWhy:
+            print(f"  left out: {strPlayer}: {excWhy}")
+    objEdit.write(pthWorld)
+    return objEdit
+
+
 def compare(objWanted: WorldEdit, pthWorld: Path) -> list[str]:
     """What the server did not keep. It may heal, feed and pay out, so only what somebody chose is looked at."""
     objSeen, lstLost = WorldEdit(pthWorld).objNow, []
@@ -147,14 +162,18 @@ def main() -> None:
             shutil.copytree(
                 pthWorld, objBench.pthFolder / "saved" / strName, ignore=shutil.ignore_patterns("backup"), dirs_exist_ok=True
             )
-            objEdit = change(pthWorld)
-            objBench.start(f"the server with the changed {strName}")
-            time.sleep(30)
-            objEngine.client().save()
-            time.sleep(15)
-            objBench.stop()
-            dicLost[strName] = compare(objEdit, pthWorld)
-            print(f"{strName}: {len(objEdit.lstChanges)} changes, not kept: {dicLost[strName] or 'none'}")
+            for strWhat, fncDo in (
+                ("changed", change),
+                ("brought back", lambda pthNow, pthCame=pthCame: bring_back(pthNow, pthCame)),
+            ):
+                objEdit = fncDo(pthWorld)
+                objBench.start(f"the server with {strName}, {strWhat}")
+                time.sleep(30)
+                objEngine.client().save()
+                time.sleep(15)
+                objBench.stop()
+                dicLost[f"{strName}, {strWhat}"] = lstLost = compare(objEdit, pthWorld)
+                print(f"{strName}, {strWhat}: {len(objEdit.lstChanges)} changes, not kept: {lstLost or 'none'}")
         assert not any(dicLost.values()), dicLost
     finally:
         objBench.close()
