@@ -27,6 +27,14 @@ def is_free(intPort: int) -> bool:
     return False
 
 
+def free_on_six(intPort: int) -> bool:
+    """Says if this computer has the newer address for itself, ::1, and nobody listens on this port there."""
+    with contextlib.suppress(OSError), socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as sckTry:
+        sckTry.bind(("::1", intPort))
+        return True
+    return False
+
+
 def next_free(intFrom: int, itrTaken: Iterable[int]) -> int:
     """The first port from there on that is free and that no other website was given."""
     setTaken = set(itrTaken)

@@ -23,7 +23,7 @@ from ..layout import WINDOWS
 from ..programs import run_long
 from ..tasks import Task
 from .php import surroundings
-from .ports import answers, is_free
+from .ports import answers, free_on_six, is_free
 
 logApp = logging.getLogger(__name__)
 
@@ -57,6 +57,8 @@ class Database:
         """``pthOwn`` holds the databases. It is no part of the programs, so removing those keeps them."""
         self.strName = MARIADB.strName
         self.objKit, self.pthOwn = objKit, pthOwn
+        if WINDOWS:
+            self.tupFrom = (*Database.tupFrom, "::1")
         self.intPort = 0
         self.pthSocket: Path | None = None
         self._strKeeper = ""
@@ -158,7 +160,10 @@ class Database:
         pthOut.mkdir(exist_ok=True)
         write_atomic(pthOrders, self._orders().encode(), blnPrivate=True)
         lstWords = [str(self.objKit.file(MARIADB)), "--no-defaults", f"--datadir={self.pthOwn / 'files'}"]
-        lstWords += [f"--port={intPort}", "--bind-address=127.0.0.1", "--skip-name-resolve", "--local-infile=0"]
+        # On Windows "localhost" means ::1 first. When nobody listens there, every page waits two seconds, and now and
+        # then a busy Windows gives no other address at all.
+        strBind = "127.0.0.1,::1" if WINDOWS and free_on_six(intPort) else "127.0.0.1"
+        lstWords += [f"--port={intPort}", f"--bind-address={strBind}", "--skip-name-resolve", "--local-infile=0"]
         lstWords += [f"--innodb-buffer-pool-size={intMb}M", "--character-set-server=utf8mb4", "--max-connections=80"]
         # Files that websites could write through the database only get into a folder where nobody looks.
         lstWords += [f"--secure-file-priv={pthOut}", f"--init-file={pthOrders}", f"--pid-file={self.pthOwn / 'pid'}"]
