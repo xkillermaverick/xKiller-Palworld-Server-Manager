@@ -128,6 +128,7 @@ NAMES = {
     "transfers.at_once": "At the same time",
     "transfers.kb_per_second": "Speed limit",
     "scanner.defender": "Microsoft Defender",
+    "scanner.other": "Another antivirus",
     "scanner.clam": "ClamAV",
     "scanner.look_up": "VirusTotal",
     "scanner.downloads": "Downloads, uploads and mods",

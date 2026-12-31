@@ -193,6 +193,7 @@ class ScannerSettings:
     """Which virus scanners look at files, and what happens with their answers."""
 
     blnDefender: bool = False
+    blnOther: bool = False  # The one that took the place of Microsoft's: ESET, Kaspersky, Bitdefender and others.
     blnClam: bool = False
     blnLookUp: bool = False
     blnDownloads: bool = True

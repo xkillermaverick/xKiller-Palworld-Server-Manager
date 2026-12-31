@@ -11,7 +11,7 @@ from ..core import text
 from ..core.heldback import Held
 from ..core.language import Name, shown
 from ..core.layout import WINDOWS
-from ..core.scanners import Answer, ClamAv, Defender, clamav, virustotal
+from ..core.scanners import Answer, ClamAv, Defender, OtherAntivirus, clamav, virustotal
 from ..core.tasks import Task
 from .forms import Form
 from .links import go
@@ -69,6 +69,11 @@ class Scanners(Pane):
             strProblem = Defender().problem()
             chkDefender = self._switch("Microsoft Defender", "blnDefender", blnReady=not strProblem)
             pnlWhich.add(Line("Microsoft Defender", strProblem or "Comes with Windows.", chkDefender))
+            objOther = OtherAntivirus()
+            strProblem = objOther.problem()
+            chkOther = self._switch(objOther.strName, "blnOther", blnReady=not strProblem)
+            strWhich = strProblem or "The antivirus that is installed here."
+            pnlWhich.add(Line(objOther.strName, strWhich, chkOther))
         self.btnClam = button("Set up", self._set_up)
         self.btnClamGone = button("Remove", self._remove_clam)
         self.chkClam = self._switch("ClamAV", "blnClam", blnReady=True)
@@ -112,7 +117,7 @@ class Scanners(Pane):
         def flip(blnOn: bool) -> None:
             """Uses a scanner, or no longer."""
             setattr(objChoice, strName, blnOn)
-            blnAny = objChoice.blnDefender or objChoice.blnClam or objChoice.blnLookUp
+            blnAny = objChoice.blnDefender or objChoice.blnOther or objChoice.blnClam or objChoice.blnLookUp
             self.objEngine.settings.dicFeatures[FEATURE] = blnAny
             self.objBridge.save_soon()
             if strName == "blnLookUp":

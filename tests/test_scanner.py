@@ -13,7 +13,7 @@ from conftest import Bench, until
 from xkpal.core import macpackage, packages
 from xkpal.core.download import HeldBack
 from xkpal.core.heldback import HeldFiles
-from xkpal.core.scanners import Answer, ClamAv, Defender, Said, ScannerError, Threat, clamav, defender
+from xkpal.core.scanners import Answer, ClamAv, Defender, OtherAntivirus, Said, ScannerError, Threat, clamav, defender, other
 from xkpal.core.scanners.virustotal import VirusTotal
 from xkpal.core.tasks import Task
 from xkpal.core.transfers import Order, Stage
@@ -218,3 +218,88 @@ def test_with_the_real_scanners(tmp_path):
         assert [objThreat.pthFile for objThreat in lstFound] == [pthBad] and "eicar" in lstFound[0].strName.lower()
         lstWorked.append(objScanner.strName)
     assert "ClamAV" in lstWorked
+
+
+# A maker's own program that answers as its paper says: it writes down what it was told, and finds the bad file.
+MAKER = """#!{python}
+import pathlib, sys
+pathlib.Path({asked!r}).open("a").write("\\n".join(sys.argv[1:]) + "\\n")
+place = pathlib.Path(next(word.split("=", 1)[-1] for word in sys.argv[1:] if pathlib.Path(word.split("=", 1)[-1]).exists()))
+bad = any(b"THIS FILE IS BAD" in file.read_bytes() for file in (place.rglob("*") if place.is_dir() else [place]) if file.is_file())
+{answer}
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="The stand-ins are scripts of a shell.")
+@pytest.mark.parametrize(
+    ("strMaker", "strWay", "strBad"),
+    [
+        ("ESET", "ESET/ESET Security/ecls.exe", "sys.exit(50 if bad else 0)"),
+        ("Kaspersky", "Kaspersky Lab/Kaspersky 21.20/avp.com", "sys.exit(102 if bad else 0)"),
+        ("Avast", "AVAST Software/Avast/ashCmd.exe", "sys.exit(1 if bad else 0)"),
+        ("AVG", "AVG/Antivirus/ashCmd.exe", "sys.exit(1 if bad else 0)"),
+        (
+            "Bitdefender",
+            "Bitdefender/Endpoint Security/product.console.exe",
+            "print(f'Scanned items: 3\\nRemaining issues: {int(bad)}\\nResolved issues: 0')",
+        ),
+        ("Emsisoft", "Emsisoft Anti-Malware/a2cmd.exe", "sys.exit(1 if bad else 0)"),
+    ],
+)
+def test_any_antivirus_is_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, strMaker: str, strWay: str, strBad: str
+) -> None:
+    """Clean, one bad file, and which one in a folder. Nobody is told to delete or clean anything."""
+    pthRoot, pthAsked = tmp_path / "programs", tmp_path / "asked.txt"
+    pthProgram = pthRoot / strWay
+    pthProgram.parent.mkdir(parents=True)
+    pthProgram.write_text(MAKER.format(python=sys.executable, asked=str(pthAsked), answer=strBad))
+    pthProgram.chmod(0o755)
+    monkeypatch.setattr(other, "_roots", lambda: [pthRoot])
+    pthIn = tmp_path / "a folder"
+    (pthIn / "deep").mkdir(parents=True)
+    (pthIn / "good.zip").write_bytes(b"good")
+    pthBad = pthIn / "deep" / "bad one.zip"
+    pthBad.write_bytes(BAD)
+    objOther = OtherAntivirus()
+    assert (objOther.strName, objOther.problem()) == (strMaker, "")
+    assert objOther.scan([pthIn / "good.zip"], Task("x")) == []
+    assert [objThreat.pthFile for objThreat in objOther.scan([pthIn], Task("x"))] == [pthBad]
+    strAsked = pthAsked.read_text()
+    assert str(pthBad) in strAsked
+    assert not any(strWord in strAsked.lower() for strWord in ("delete", "disinfect", "quarantine\n/q", "strict"))
+    # An answer nobody understands is no answer, and then the app says so.
+    pthProgram.write_text(MAKER.format(python=sys.executable, asked=str(pthAsked), answer="sys.exit(87)"))
+    with pytest.raises(ScannerError):
+        objOther.scan([pthIn], Task("x"))
+
+
+def test_the_common_door_of_windows_is_understood() -> None:
+    """Clean, not known, malware, forbidden by an administrator, and a door that is shut."""
+    assert [other.read_door(0, intSaid) for intSaid in (0, 1, 32768, 0x4001)] == [False, False, True, True]
+    assert other.read_door(-2147024875, 0) is None
+
+
+def test_without_another_antivirus_it_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nothing is found, so the switch cannot be used, and nobody hears that a file is clean."""
+    monkeypatch.setattr(other, "_roots", list)
+    monkeypatch.setattr(other, "doors", list)
+    objOther = OtherAntivirus()
+    assert objOther.problem()
+    with pytest.raises(ScannerError):
+        objOther.scan([Path(__file__)], Task("x"))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Only Windows has this door.")
+def test_the_real_door_takes_a_file(tmp_path: Path) -> None:
+    """The way through amsi.dll works on a real Windows, whoever stands there. None: nobody does right now."""
+    pthGood, pthBad = tmp_path / "good.bin", tmp_path / "bad.txt"
+    pthGood.write_bytes(os.urandom(300_000))
+    assert other._through_door(pthGood) in (False, None)
+    try:
+        pthBad.write_text(EICAR)
+        varSaid = other._through_door(pthBad)
+    except OSError:
+        return  # The antivirus was faster and has closed the file.
+    print("The door says about the test file:", varSaid)
+    assert all("Windows Defender" not in strName for strName in other.doors())

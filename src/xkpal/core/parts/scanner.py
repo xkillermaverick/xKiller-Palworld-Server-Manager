@@ -17,7 +17,7 @@ from ..events import Kind, Level
 from ..features import BaseRuntime
 from ..files import fingerprint, from_row, read_json, to_row, write_json
 from ..heldback import Held, ScanChanged
-from ..scanners import Answer, ClamAv, Defender, Said, Scanner, ScannerError, Threat, VirusTotal
+from ..scanners import Answer, ClamAv, Defender, OtherAntivirus, Said, Scanner, ScannerError, Threat, VirusTotal
 from ..tasks import Cancelled, Task
 
 if TYPE_CHECKING:
@@ -157,8 +157,8 @@ class VirusScanner(BaseRuntime):
     def _lstChosen(self) -> list[Scanner]:
         """The scanners on this computer that the user chose."""
         objChoice = self.objEngine.settings.objScanner
-        lstChosen: list[Scanner] = [Defender()] if objChoice.blnDefender else []
-        return [*lstChosen, self.objClam] if objChoice.blnClam else lstChosen
+        lstAll = [(objChoice.blnDefender, Defender()), (objChoice.blnOther, OtherAntivirus())]
+        return [objOne for blnOn, objOne in [*lstAll, (objChoice.blnClam, self.objClam)] if blnOn]
 
     def _ask_online(self, strSha256: str, objTask: Task) -> Said:
         """What VirusTotal knows about a file."""

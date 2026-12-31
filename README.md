@@ -82,7 +82,7 @@ For a server on another computer you can see players and the map, send messages,
 - **Crash detective:** after a crash it reads what Palworld and the computer wrote down, and says what happened and what helps. It also notices a server that hangs, and names the mod that causes it.
 - **Protection:** one page shows everything that is protected: the control ports, the server's programs and mods, world settings, bans, the world, its backups, the control panel and the app's own files. You are told about guessed passwords, strangers, floods, and anything that was changed without you. It never turns the server off by itself.
 - **Rules for players:** names, words, spam and impossible levels, each with the answer you choose.
-- **Virus scanners:** Microsoft Defender, ClamAV or both look at mods and downloads.
+- **Virus scanners:** Microsoft Defender, another antivirus of this computer, ClamAV or all of them look at mods and downloads.
 - **Sleep when empty:** closes an empty server and wakes it when someone tries to join.
 - **Timetable:** restart, start, stop, update, save, back up, send a message, use a preset or run a command, on chosen days or every few hours. An event such as double XP ends by itself.
 - **Messages:** a welcome, repeating messages, and theme days that switch presets.

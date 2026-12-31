@@ -449,5 +449,13 @@
     "Open this link and choose a password. It works once.",
     "Table (*.csv);;Text (*.txt)",
     "Drawing the event log",
-    "{quiet} h {quiet2} min"
+    "{quiet} h {quiet2} min",
+    "Scanned items",
+    "Remaining issues",
+    "Resolved issues",
+    "Kaspersky",
+    "Avast",
+    "Bitdefender",
+    "Emsisoft",
+    "xKiller Palworld"
 ]
