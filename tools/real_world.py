@@ -10,6 +10,7 @@ are test worlds other projects published. They are fetched when needed and are n
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 import time
@@ -37,8 +38,11 @@ WORLDS = (
 
 
 def ask(strUrl: str) -> bytes:
-    """Reads a page or a file."""
-    with urllib.request.urlopen(urllib.request.Request(strUrl, headers={"User-Agent": "xkpal"}), timeout=60) as varAnswer:
+    """Reads a page or a file. GitHub answers more often when it knows who asks."""
+    dicHeaders = {"User-Agent": "xkpal"}
+    if strUrl.startswith("https://api.github.com/") and (strToken := os.environ.get("GITHUB_TOKEN")):
+        dicHeaders["Authorization"] = f"Bearer {strToken}"
+    with urllib.request.urlopen(urllib.request.Request(strUrl, headers=dicHeaders), timeout=60) as varAnswer:
         return varAnswer.read()
 
 
