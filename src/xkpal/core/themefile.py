@@ -31,6 +31,8 @@ MEDIA_ENDINGS = (*skin.PICTURES, ".gif", *skin.FILMS)
 # A theme has a few dozen short lines. Anything much larger is something else.
 MOST_BYTES = 64 * 1024
 LONGEST_NAME = 40
+# More themes than this are not taken from the website.
+_MOST_OFFERED = 60
 # How the site says that it wants the standard colors although the app uses a theme file.
 NONE = "none"
 
@@ -170,6 +172,27 @@ def read(pthFile: Path, *, blnOurs: bool = False) -> ThemeFile:
     if pthFile.name == MAIN:
         return parse(bytData, pthFile.parent.name, blnOurs=blnOurs, pthFolder=pthFile.parent)
     return parse(bytData, pthFile.stem, blnOurs=blnOurs)
+
+
+def gallery(varRows: Any) -> list[ThemeFile]:
+    """The themes the website offers. Each is checked like a file from a stranger, and one with a mistake is left out."""
+    dicThemes: dict[str, ThemeFile] = {}
+    for varRow in varRows[:_MOST_OFFERED] if isinstance(varRows, list) else []:
+        strId = file_name(_words(varRow.get("name"))) if isinstance(varRow, dict) else ""
+        try:
+            dicThemes.setdefault(strId, parse(json.dumps(varRow).encode(), strId))
+        except ThemeError:
+            continue
+    return list(dicThemes.values())
+
+
+def keep(objTheme: ThemeFile, pthOwn: Path) -> None:
+    """Writes a theme of the website into the user's folder, so that it stays without the website too. One that is there stays."""
+    pthFile = pthOwn / (objTheme.strId + ENDING)
+    if objTheme.objLight is None or objTheme.objDark is None or pthFile.exists() or (pthOwn / objTheme.strId).exists():
+        return
+    dicLooks = {"light": color_row(objTheme.objLight), "dark": color_row(objTheme.objDark)}
+    write_json(pthFile, {"format": FORMAT, "name": str(objTheme.strName), "by": "", **dicLooks})
 
 
 def files_in(pthFolder: Path) -> list[Path]:

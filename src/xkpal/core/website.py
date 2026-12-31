@@ -80,6 +80,7 @@ class Website:
         self.blnPartners = False
         # More designs for the text of the event log (eventlook.py), for whoever is signed in. Checked there before use.
         self.dicDesigns: Any = None
+        self.varThemes: Any = None
         # The first question is over, with or without an answer.
         self.blnAsked = False
         # The logo and the switches were asked about since something that uses them is on.
@@ -416,6 +417,7 @@ class Website:
         self._dblEvery = min(DAY, max(_SOONEST, varEvery) * 60) if blnNumber else DAY
         self.lstMessages = greetings.read(objSigned.dicSaid.get("messages"))
         self.blnPartners = objSigned.dicSaid.get("partners") is True
+        self.varThemes = objSigned.dicSaid.get("themes")
         if (varDesigns := objSigned.dicSaid.get("log")) != self.dicDesigns:
             self.dicDesigns = varDesigns
             if self.blnAsked:

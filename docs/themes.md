@@ -4,7 +4,7 @@ A theme file gives the app and its control panel other colors and shapes. It is 
 
 ## Use one
 
-Open Settings, Appearance. Under Colors are the ready ones: Blossom, Dusk, Ember, Forest, Frost, High contrast, Lagoon, Midnight and Paper. More, Open look takes in a file from somebody else. It shows what is in it first, and you choose which parts to use. The control panel uses the same look as the app, or colors of its own: Remote control, Your website, Appearance.
+Open Settings, Appearance. Under Colors are the ready ones: Blossom, Dusk, Ember, Forest, Frost, High contrast, Lagoon, Midnight and Paper. Whoever is signed in also finds the themes of the website's gallery there, marked DLC; one that you use stays on this computer. More, Open look takes in a file from somebody else. It shows what is in it first, and you choose which parts to use. The control panel uses the same look as the app, or colors of its own: Remote control, Your website, Appearance.
 
 More, Save look writes what you see now into one file, as a backup or for a friend.
 

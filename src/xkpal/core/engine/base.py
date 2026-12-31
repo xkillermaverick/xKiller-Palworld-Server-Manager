@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .. import account, eventlook, ini, versions, ways
+from .. import account, eventlook, ini, themefile, versions, ways
 from ..addons import Addons
 from ..commercial import License
 from ..door import Door
@@ -126,6 +126,11 @@ class Base:
         lstWebsite = eventlook.read(self.objWebsite.dicDesigns) if account.signed_in(self) else []  # type: ignore[arg-type]
         lstAll = [*eventlook.built_in(), *lstWebsite, *eventlook.own(self.objPaths.event_designs)]
         return {dicOne["id"]: dicOne for dicOne in lstAll}
+
+    @property
+    def website_themes(self) -> list[themefile.ThemeFile]:
+        """The themes of the website's gallery, for whoever is signed in. "DLC" in the lists."""
+        return themefile.gallery(self.objWebsite.varThemes) if account.signed_in(self) else []  # type: ignore[arg-type]
 
     @property
     def server_name(self) -> str:

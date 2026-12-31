@@ -57,6 +57,7 @@ class Tones(LookForm):
         self.wgtColors = Swatches(objDesk.options.strAccent, self._accent)
         self.add(Line("Accent color", "", self.wgtColors, blnStacked=True))
         self._tupSeen: tuple[str, ...] = ()
+        self.dicDlc: dict[str, themefile.ThemeFile] = {}
         self.follows(self._show_choice)
 
     # Theme files
@@ -85,12 +86,19 @@ class Tones(LookForm):
         """Marks the theme and the accent in use. The row of themes is only made again when there are others."""
         lstThemes, dicWrong = themefile.available(self.pthThemes)
         objChosen = self.objDesk.file
-        tupSeen = tuple(f"{objTheme.strId}\n{objTheme.strName}" for objTheme in lstThemes)
+        self.dicDlc = {objTheme.strId: objTheme for objTheme in self.objEngine.website_themes}
+        # One of the website that was used before lies in the folder too. It is shown once.
+        lstThemes = [objTheme for objTheme in lstThemes if objTheme.blnOurs or objTheme.strId not in self.dicDlc]
+        tupSeen = tuple(f"{objTheme.strId}\n{objTheme.strName}" for objTheme in (*lstThemes, *self.dicDlc.values()))
         if tupSeen != self._tupSeen or not self.layFiles.count():
             self._tupSeen = tupSeen
             clear(self.layFiles)
             lstOptions = [("", "Standard", paint_look(None))]
             lstOptions += [(objTheme.strId, objTheme.strName, paint_look(objTheme)) for objTheme in lstThemes]
+            lstOptions += [
+                (strId, f"{shown(objTheme.strName)} · {shown('DLC')}", paint_look(objTheme))
+                for strId, objTheme in self.dicDlc.items()
+            ]
             # Making the row again would delete the button that was just pressed, so that waits for the next turn.
             self.wgtFiles = Gallery("Colors", lstOptions, "", self._choose)
             self.layFiles.addWidget(self.wgtFiles)
@@ -126,6 +134,8 @@ class Tones(LookForm):
 
     def _choose(self, strId: str) -> None:
         """Uses the colors of another theme, with everything else in it."""
+        if objDlc := self.dicDlc.get(strId):
+            self.objBridge.attempt(lambda: themefile.keep(objDlc, self.pthThemes))
         self.objDesk.use(themefile.find(strId, self.pthThemes) if strId else None)
 
     def _make(self) -> None:

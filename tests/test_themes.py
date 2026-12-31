@@ -8,7 +8,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from xkpal.core import colors, skin, themefile
+from xkpal.core import account, colors, skin, themefile
 from xkpal.core.colors import DARK, LIGHT
 from xkpal.core.paths import asset
 from xkpal.core.themefile import ThemeError
@@ -175,3 +175,31 @@ def test_the_window_uses_a_theme_and_follows_the_file(window, bench, tmp_path):
     assert "Mine.json" in pnlLook.lblWrong.text()
     pnlLook.deleteLater()
     theme.apply(theme.QApplication.instance(), "dark", "blue")
+
+
+def test_the_website_brings_themes(bench, window, monkeypatch):
+    """They are checked like any file, only whoever is signed in sees them, and a used one stays without the website."""
+    from xkpal.ui.look.tones import Tones
+
+    dicGood = {"format": 1, "name": "Harbor", "light": {"window": "#EEF3F6", "text": "#0E1B22"}}
+    dicGood["dark"] = {"window": "#0A1418", "text": "#E9F2F5", "accent": "#4CC3DE"}
+    lstRows = [dicGood, {**dicGood, "name": "Bad", "dark": {"window": "url(x)", "text": "#FFFFFF"}}, "x", {**dicGood}]
+    assert [objTheme.strId for objTheme in themefile.gallery(lstRows)] == ["Harbor"]
+    assert themefile.gallery({"themes": 1}) == []
+    objEngine, pthOwn = bench.objEngine, bench.objEngine.objPaths.themes
+    objEngine.objWebsite.varThemes = lstRows
+    assert objEngine.website_themes == []
+    monkeypatch.setattr(account, "signed_in", lambda _objEngine: True)
+    pnlLook = Tones(window.objDesk)
+    pnlLook.show()
+    pnlLook._choose("Harbor")
+    assert window.objDesk.file is not None and window.objDesk.file.strId == "Harbor"
+    objEngine.objWebsite.varThemes = None
+    assert themefile.find("Harbor", pthOwn).look(True).accent.upper() == "#4CC3DE"
+    # What the user changed in it since is not written over.
+    (pthOwn / "Harbor.json").write_text("{}")
+    themefile.keep(themefile.gallery(lstRows)[0], pthOwn)
+    assert (pthOwn / "Harbor.json").read_text() == "{}"
+    pnlLook.deleteLater()
+    themefile.remove("Harbor", pthOwn)
+    window.objDesk.use(None)
