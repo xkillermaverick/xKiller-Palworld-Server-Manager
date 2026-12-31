@@ -296,6 +296,14 @@ def test_offline_mode_sends_nothing(bench: Bench, site: Site) -> None:
     until(lambda: "Offline mode" in bench.objEngine.objFeatures.get("remote").strProblem)
     # A report that was on its way before that may still arrive.
     until(lambda: not any(thrOne.name in ("remote", "website") for thrOne in threading.enumerate()))
+
+    def quiet() -> bool:
+        """Says if nothing arrived for a second. On a busy computer the stand-in writes a report down late."""
+        intBefore = len(site.lstReceived)
+        time.sleep(1)
+        return len(site.lstReceived) == intBefore
+
+    until(quiet)
     intCount = len(site.lstReceived)
     bench.objEngine.objWebsite.tick(time.time() + 9 * DAY)
     for fncAsk in (
