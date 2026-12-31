@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ...airlock import AirlockError, gate, parcels
+from ...files import open_zip
 from ..folder import check_room
 from ..people import SiteError
 from . import check
@@ -47,7 +48,7 @@ def unpack(objKept: Kept, pthFile: Path, pthWork: Path) -> dict[str, Any]:
     """Takes in the files of a packed website, and gives its design with the names the files have here."""
     pthPart = pthWork / f"{pthFile.stem}-part"
     try:
-        with zipfile.ZipFile(pthFile) as filAll:
+        with open_zip(pthFile) as filAll:
             dicInside = parcels.contents(filAll, LIMITS, _known)
             if NAME not in dicInside or dicInside[NAME].file_size >= MOST_WORDS:
                 raise SiteError("This is not a website from this app.")

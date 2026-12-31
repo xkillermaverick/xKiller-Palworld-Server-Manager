@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import packages
 from .download import download, with_proxy
+from .files import open_zip
 from .layout import CAN_HOST, LINUX, MAC, SERVER_APP, WINDOWS, ServerLayout
 from .power import copy_file
 from .programs import ProgramError
@@ -104,7 +105,7 @@ class SteamCmd:
         download(PACKAGE, pthPackage, objTask, intLimit=64 * 1024**2, strName="SteamCMD")
         try:
             if WINDOWS:
-                with zipfile.ZipFile(pthPackage) as filArchive:
+                with open_zip(pthPackage) as filArchive:
                     filArchive.extractall(self.pthFolder)  # noqa: S202
             else:
                 with tarfile.open(pthPackage) as filArchive:

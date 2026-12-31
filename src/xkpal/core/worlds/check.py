@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
-from xkpal.core.files import replace_with_retry
+from xkpal.core.files import open_zip, replace_with_retry
 from xkpal.core.text import when
 from xkpal.core.worlds import clean
 from xkpal.core.worlds.build import text as write_text
@@ -259,7 +259,7 @@ class Copy:
                 shutil.copyfile(self.pthFrom / strFile, pthTarget)
             else:
                 with (
-                    zipfile.ZipFile(self.pthFrom) as filArchive,
+                    open_zip(self.pthFrom) as filArchive,
                     filArchive.open(f"world/{strFile}") as filFrom,
                     pthTarget.open("wb") as filTo,
                 ):
@@ -273,7 +273,7 @@ class Copy:
         """The players' files in this copy."""
         if self.pthFrom.is_dir():
             return [f"{PLAYERS}/{pthFile.name}" for pthFile in sorted((self.pthFrom / PLAYERS).glob("*.sav"))]
-        with zipfile.ZipFile(self.pthFrom) as filArchive:
+        with open_zip(self.pthFrom) as filArchive:
             strFront = f"world/{PLAYERS}/"
             return [
                 strName.removeprefix("world/")

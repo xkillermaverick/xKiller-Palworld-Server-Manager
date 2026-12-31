@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -376,16 +377,34 @@ class Backups(Page):
         """Checks if the chosen backup is complete."""
         varItem = self.tblList.current
 
-        def show(strProblem: str) -> None:
-            """Says how the check ended."""
-            self.frmWindow.say(
-                strProblem or f"The backup from {text.when(varItem.dblMadeAt)} is complete.", "bad" if strProblem else "good"
-            )
+        def look() -> bool:
+            """Says if it is. Palworld's own copies are folders, and cannot be saved in parts."""
+            if varItem.pthLocation.is_dir():
+                gamecopies.check(varItem)
+                return True
+            with contextlib.suppress(backup.BackupError):
+                backup.check(varItem.pthLocation)
+                return True
+            return False
 
-        blnGame = varItem.strReason == backup.FROM_GAME and varItem.pthLocation.is_dir()
-        self.objBridge.run(
-            lambda: gamecopies.check(varItem) if blnGame else backup.check(varItem.pthLocation), lambda _varSaid: show("")
-        )
+        def show(blnWhole: bool) -> None:
+            """Says how the check ended."""
+            if blnWhole:
+                self.frmWindow.say(f"The backup from {text.when(varItem.dblMadeAt)} is complete.", "good")
+            else:
+                self._offer_rest(varItem)
+
+        self.objBridge.run(look, show)
+
+    def _offer_rest(self, objDamaged: backup.Backup) -> None:
+        """Offers to save what can still be read of a damaged backup."""
+        if Ask.sure(
+            self.frmWindow,
+            f"The backup from {text.when(objDamaged.dblMadeAt)} is damaged",
+            "What can still be read is saved as a new backup. The damaged one stays as it is.",
+            "Save the rest",
+        ):
+            self.objBridge.attempt(lambda: self.objEngine.mend(objDamaged))
 
     def _delete(self) -> None:
         """Deletes the chosen backup, after asking."""

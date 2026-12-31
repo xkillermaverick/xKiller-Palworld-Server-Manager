@@ -6,13 +6,16 @@ import contextlib
 import errno
 import hashlib
 import json
+import lzma
 import os
 import re
 import shutil
 import stat
 import tempfile
 import time
-from collections.abc import Callable
+import zipfile
+import zlib
+from collections.abc import Callable, Iterator
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
@@ -105,8 +108,21 @@ def read_json(pthLocation: Path) -> Any | None:
     """Return the parsed file, or None when it is missing or damaged."""
     try:
         return json.loads(pthLocation.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
+
+
+@contextlib.contextmanager
+def open_zip(pthZip: Path) -> Iterator[zipfile.ZipFile]:
+    """Opens a packed file for reading. However it is damaged, that always ends as the same mistake: BadZipFile."""
+    try:
+        with zipfile.ZipFile(pthZip) as filAll:
+            yield filAll
+    except (zlib.error, lzma.LZMAError, EOFError, RuntimeError) as excError:
+        # For a password or an unknown way of packing Python only knows these two. Others are this app's own mistakes.
+        if isinstance(excError, RuntimeError) and type(excError) not in (RuntimeError, NotImplementedError):
+            raise
+        raise zipfile.BadZipFile("damaged") from excError
 
 
 def plain_name(strName: str) -> str:

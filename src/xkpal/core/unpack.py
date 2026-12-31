@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path, PureWindowsPath
 
 from .download import DownloadError
+from .files import open_zip
 
 MAXIMUM = 2 * 1024**3
 
@@ -22,7 +23,7 @@ def unpack(pthPackage: Path, pthFolder: Path, tupNeeds: tuple[str, str]) -> Path
     shutil.rmtree(pthFolder, ignore_errors=True)
     pthFolder.mkdir(parents=True)
     try:
-        with zipfile.ZipFile(pthPackage) as filArchive:
+        with open_zip(pthPackage) as filArchive:
             if sum(objItem.file_size for objItem in filArchive.infolist()) > MAXIMUM:
                 raise DownloadError("The update is far larger than it should be, so it was not used.")
             if any(_outside(objItem.orig_filename) for objItem in filArchive.infolist()):

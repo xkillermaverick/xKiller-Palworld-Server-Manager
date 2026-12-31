@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
 
-from xkpal.core.files import folder_size
+from xkpal.core.files import folder_size, open_zip
 from xkpal.core.layout import MAC, WINDOWS, steam_libraries
 from xkpal.core.worlds import xbox
 from xkpal.core.worlds.moves import copy_world, world_name
@@ -170,7 +170,7 @@ def from_path(pthPicked: Path) -> Found:
 def _in_zip(pthZip: Path) -> tuple[PurePosixPath, dict[str, zipfile.ZipInfo]]:
     """The world in a zip: its folder there, and its files by the name they get outside."""
     try:
-        with zipfile.ZipFile(pthZip) as filArchive:
+        with open_zip(pthZip) as filArchive:
             lstEntries = filArchive.infolist()
     except (OSError, zipfile.BadZipFile) as excWhy:
         raise SaveError("This zip cannot be opened. It may not have finished downloading.") from excWhy
@@ -214,7 +214,7 @@ def fetch(objFound: Found, pthTarget: Path) -> None:
         if objFound.enmPlace is Place.XBOX:
             xbox.take_out(xbox.read_index(objFound.pthFrom), objFound.strWorldId, pthTarget)
         elif objFound.enmPlace is Place.ZIP:
-            with zipfile.ZipFile(objFound.pthFrom) as filArchive:
+            with open_zip(objFound.pthFrom) as filArchive:
                 for strFile, objEntry in _in_zip(objFound.pthFrom)[1].items():
                     pthFile = pthTarget / strFile
                     pthFile.parent.mkdir(parents=True, exist_ok=True)
@@ -222,7 +222,9 @@ def fetch(objFound: Found, pthTarget: Path) -> None:
                         shutil.copyfileobj(filFrom, filTo, 1 << 20)
         else:
             copy_world(objFound.pthFrom, pthTarget)
-    except (OSError, zipfile.BadZipFile) as excWhy:
+    except zipfile.BadZipFile as excWhy:
+        raise SaveError("This zip is damaged or has a password, so nothing was taken from it.") from excWhy
+    except OSError as excWhy:
         raise SaveError(f"The world could not be copied: {excWhy}") from excWhy
 
 

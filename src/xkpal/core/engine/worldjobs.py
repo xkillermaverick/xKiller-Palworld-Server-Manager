@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .. import account, away, backup, doctor, gamecopies, saves, text
+from .. import account, away, backup, doctor, gamecopies, mending, saves, text
 from ..addons import SAVE_TOOLS
 from ..backup import Backup, BackupError
 from ..catalog import SECRET_KEYS
@@ -72,6 +72,22 @@ class WorldJobs(Steps):
             self.announce_event(Kind.BACKUP_DONE, "Palworld's copy is kept", strDetail, Level.GOOD)
 
         return self._begin("Keeping a copy", None, work, blnAlways=True)
+
+    def mend(self, objDamaged: Backup) -> Task:
+        """Saves what can still be read of a damaged backup, as a new one."""
+
+        def work(objTask: Task) -> None:
+            """The job itself. Names of files are said, because they are all that is known about what is gone."""
+            strActive = saves.active_world(self.objLayout) if self.objLayout else ""
+            objNew, lstLost, blnCut = mending.mend(objDamaged.pthLocation, strActive, objTask)
+            lstWords = [f"Lost: {', '.join(lstLost)}."] if lstLost else []
+            if blnCut:
+                lstWords.append("Its end was missing, so more may be lost.")
+            strDetail = " ".join(lstWords) or "Everything in it could still be read."
+            strWhat = f"The rest of the backup from {text.when(objNew.dblMadeAt)} is saved"
+            self.announce_event(Kind.BACKUP_DONE, strWhat, strDetail, Level.WARNING if lstWords else Level.GOOD)
+
+        return self._begin("Saving the rest of a backup", None, work, blnAlways=True)
 
     def bring_backups(self) -> Task:
         """Brings the newest backups back from the place on the internet."""

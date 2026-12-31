@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 
-from ..files import remove_tree, replace_with_retry
+from ..files import open_zip, remove_tree, replace_with_retry
 from ..hosting.kit import KitError
 from ..settings import WebsiteSettings
 from ..tasks import Task
@@ -124,7 +124,7 @@ def _mark(lstFiles: list[tuple[Path, str, os.stat_result]], pthData: Path | None
 
 def _details(pthFile: Path) -> dict:
     """What a backup says about itself."""
-    with contextlib.suppress(OSError, KeyError, ValueError, zipfile.BadZipFile), zipfile.ZipFile(pthFile) as filArchive:
+    with contextlib.suppress(OSError, KeyError, ValueError, zipfile.BadZipFile), open_zip(pthFile) as filArchive:
         varRaw = json.loads(filArchive.read(_DETAILS))
         return varRaw if isinstance(varRaw, dict) else {}
     return {}
@@ -191,7 +191,7 @@ def make(
             if objSite.strDatabase:
                 _add(filArchive, pthData, _DATA, objTask)
         objTask.update("Checking the backup", 95)
-        with zipfile.ZipFile(pthPart) as filArchive:
+        with open_zip(pthPart) as filArchive:
             if filArchive.testzip() is not None:
                 raise KitError("The backup could not be read again, so it was not kept.")
         pthTarget = pthKept / f"{strStamp}{f'-{strWhy}' if strWhy else ''}.zip"
@@ -336,7 +336,7 @@ def put_back(
     pthRoot, pthData = kinds.root(Path(objSite.strFolder)), pthKept / "restoring.sql"
     try:
         recover(pthRoot)
-        with zipfile.ZipFile(objCopy.pthFile) as filArchive:
+        with open_zip(objCopy.pthFile) as filArchive:
             blnData = bool(objSite.strDatabase) and _DATA in filArchive.namelist()
             if blnData and not objDatabase.running:
                 raise KitError("Its database does not run. Turn the website on first.")

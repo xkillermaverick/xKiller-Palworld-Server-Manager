@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from .download import DownloadError, download, fetch_json
-from .files import read_json, replace_with_retry, write_json
+from .files import open_zip, read_json, replace_with_retry, write_json
 from .layout import WINDOWS, ServerLayout
 from .modstore.placing import script_folder
 from .power import copy_file
@@ -345,7 +345,7 @@ def unpack(pthArchive: Path, pthFolder: Path) -> list[str]:
     """Unpack a zip, refusing anything that points outside the folder. Returns the file names."""
     lstNames = []
     try:
-        with zipfile.ZipFile(pthArchive) as filOpened:
+        with open_zip(pthArchive) as filOpened:
             lstMembers = [objItem for objItem in filOpened.infolist() if not objItem.is_dir()]
             if sum(objItem.file_size for objItem in lstMembers) > MAX_UNPACKED:
                 raise ValueError("That zip is too large.")

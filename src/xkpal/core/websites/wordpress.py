@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 from ..download import DownloadError, download, fetch_bytes, fetch_json
-from ..files import remove_tree, replace_with_retry, write_atomic
+from ..files import open_zip, remove_tree, replace_with_retry, write_atomic
 from ..hosting.kit import KitError
 from ..settings import WebsiteSettings
 from ..tasks import Task
@@ -120,7 +120,7 @@ def set_up(objSite: WebsiteSettings, strPassword: str, strLanguage: str, objTask
         objTask.update("Downloading WordPress")
         pthPacked = _fetch(strLanguage, pthNew / "wordpress.zip", objTask)
         objTask.update("Unpacking")
-        with zipfile.ZipFile(pthPacked) as filZip:
+        with open_zip(pthPacked) as filZip:
             if sum(objItem.file_size for objItem in filZip.infolist()) > 2 * _LARGEST:
                 raise DownloadError("The download of WordPress is too large.")
             # It never writes outside the folder, whatever the names in the file say.

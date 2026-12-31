@@ -22,7 +22,7 @@ from pathlib import Path
 
 from . import pieces
 from .download import DownloadError, download
-from .files import remove_tree
+from .files import open_zip, remove_tree
 from .layout import MAC, WINDOWS
 from .tasks import Task
 
@@ -190,7 +190,7 @@ def get(objExtra: Extra, pthTools: Path, objTask: Task) -> None:
 def _take_out(pthWheel: Path, pthFolder: Path, tupFiles: tuple[str, ...]) -> None:
     """Unpacks only the files that are needed."""
     try:
-        with zipfile.ZipFile(pthWheel) as filArchive:
+        with open_zip(pthWheel) as filArchive:
             lstNames = [
                 strName
                 for strName in filArchive.namelist()

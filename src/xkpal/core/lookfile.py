@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import arrangement, colors, skin, themefile
 from .airlock import AirlockError, gate, parcels
-from .files import PRIVATE, replace_with_retry, write_json
+from .files import PRIVATE, open_zip, replace_with_retry, write_json
 from .themefile import MAIN, MEDIA, MEDIA_ENDINGS, ThemeError, ThemeFile
 
 if TYPE_CHECKING:
@@ -105,7 +105,7 @@ def open_look(
 def _unpack(pthPacked: Path, pthInside: Path) -> Path | None:
     """Unpacks a look, and gives the place of its picture or video."""
     try:
-        with zipfile.ZipFile(pthPacked) as filAll:
+        with open_zip(pthPacked) as filAll:
             dicInside = parcels.contents(filAll, LIMITS, _known)
             if MAIN not in dicInside or dicInside[MAIN].file_size > themefile.MOST_BYTES:
                 raise ThemeError("This is not a theme file.")

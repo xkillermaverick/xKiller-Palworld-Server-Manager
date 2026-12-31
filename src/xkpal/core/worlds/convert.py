@@ -280,6 +280,8 @@ def from_text(strText: str) -> SaveFile:
         _Reader(bytearray(bytData)).list_at(intAt, len(bytData))
     except json.JSONDecodeError as excWhy:
         raise SaveError(f"There is a typing mistake in line {excWhy.lineno} of the text file.") from excWhy
+    except RecursionError as excWhy:
+        raise SaveError("This text file was not made by this app, so it cannot become a save.") from excWhy
     except (KeyError, TypeError, ValueError, struct.error, TagError) as excWhy:
         raise SaveError(f"Something in the text file does not fit a save: {excWhy}") from excWhy
     return SaveFile(bytearray(bytData), "none")
@@ -295,7 +297,9 @@ def convert_file(
     if pthFrom.suffix.lower() == ".json":
         try:
             strText = pthFrom.read_text("utf-8-sig")
-        except (OSError, UnicodeError) as excWhy:
+        except UnicodeError as excWhy:
+            raise SaveError("This text file was not made by this app, so it cannot become a save.") from excWhy
+        except OSError as excWhy:
             raise SaveError(f"The text file cannot be read: {excWhy}") from excWhy
         objSave = from_text(strText)
         fncShow("Writing the save", 0.6)

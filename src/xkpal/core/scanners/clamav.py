@@ -18,7 +18,7 @@ import psutil
 
 from .. import macpackage, packages
 from ..download import download, fetch_json
-from ..files import remove_tree, write_atomic
+from ..files import open_zip, remove_tree, write_atomic
 from ..layout import MAC, WINDOWS
 from ..programs import ProgramError
 from ..tasks import Task
@@ -245,7 +245,7 @@ class ClamAv:
         try:
             objTask.update("Unpacking ClamAV")
             remove_tree(pthNew)
-            with zipfile.ZipFile(pthPackage) as filArchive:
+            with open_zip(pthPackage) as filArchive:
                 filArchive.extractall(pthNew)
             pthInside = next((pthItem.parent for pthItem in pthNew.rglob("clamscan.exe")), None)
             if pthInside is None:

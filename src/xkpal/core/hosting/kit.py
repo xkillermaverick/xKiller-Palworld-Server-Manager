@@ -13,7 +13,7 @@ from pathlib import Path
 import psutil
 
 from ..download import DownloadError, download
-from ..files import read_json, remove_tree, write_json
+from ..files import open_zip, read_json, remove_tree, write_json
 from ..layout import WINDOWS
 from ..programs import ProgramError, run_long
 from ..tasks import Task
@@ -240,7 +240,7 @@ def _lay_out(pthPacked: Path, strUrl: str, pthTarget: Path, objProgram: Program)
     strKind = strUrl.lower().rpartition("/")[2]
     try:
         if strKind.endswith(".zip"):
-            with zipfile.ZipFile(pthPacked) as filZip:
+            with open_zip(pthPacked) as filZip:
                 if sum(objItem.file_size for objItem in filZip.infolist()) > 4 * _LARGEST:
                     raise KitError(f"The download of {objProgram.strName} is too large.")
                 # It never writes outside the folder, whatever the names in the file say.

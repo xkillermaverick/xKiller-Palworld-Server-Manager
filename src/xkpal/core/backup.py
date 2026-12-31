@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 from . import ownwork, saves
-from .files import replace_with_retry
+from .files import open_zip, replace_with_retry
 from .layout import ServerLayout
 from .settings import BackupSettings
 from .tasks import Task
@@ -25,8 +25,10 @@ logApp = logging.getLogger(__name__)
 MANIFEST = "backup.json"
 # A copy that Palworld made, as it lies beside the world or kept as a backup of this app.
 FROM_GAME = "game"
+# What could still be read of a damaged backup.
+MENDED = "mended"
 _NAME = re.compile(
-    r"palworld-(\d{8}-\d{6})(?:-(\d+))?-(auto|manual|restart|update|restore|edit|import|tools|version|game)\.zip"
+    r"palworld-(\d{8}-\d{6})(?:-(\d+))?-(auto|manual|restart|update|restore|edit|import|tools|version|game|mended)\.zip"
 )
 REASONS = {
     "auto": "Scheduled",
@@ -39,9 +41,10 @@ REASONS = {
     "tools": "Before World tools",
     "version": "Before a version change",
     FROM_GAME: "Made by Palworld",
+    MENDED: "The rest of a damaged backup",
 }
 # What somebody asked for. It is never deleted to make room.
-WANTED = {"manual", FROM_GAME}
+WANTED = {"manual", FROM_GAME, MENDED}
 MAX_RESTORE = 200 * 1024**3
 
 
@@ -204,7 +207,7 @@ def create(
 def check(pthLocation: Path) -> str:
     """Read the whole archive back. Returns the world ID, or raises when it is not usable."""
     try:
-        with zipfile.ZipFile(pthLocation) as filArchive:
+        with open_zip(pthLocation) as filArchive:
             setNames = set(filArchive.namelist())
             if "world/Level.sav" not in setNames or filArchive.getinfo("world/Level.sav").file_size == 0:
                 raise BackupError("This backup has no world in it.")
@@ -219,7 +222,7 @@ def check(pthLocation: Path) -> str:
 def world_in(pthLocation: Path) -> str:
     """The ID of the world in a backup, without reading all of it."""
     try:
-        with zipfile.ZipFile(pthLocation) as filArchive:
+        with open_zip(pthLocation) as filArchive:
             return str(json.loads(filArchive.read(MANIFEST)).get("world", ""))
     except (OSError, zipfile.BadZipFile, KeyError, ValueError) as excError:
         raise BackupError("This backup cannot be opened.") from excError
@@ -289,7 +292,7 @@ def copy_elsewhere(objBackup: Backup, pthFolder: Path) -> None:
             pthPartial.unlink()
 
 
-def _safe_name(strName: str) -> PurePosixPath:
+def safe_name(strName: str) -> PurePosixPath:
     """Refuses a name from a backup that points outside the world folder."""
     pthLocation = PurePosixPath(strName)
     if pthLocation.is_absolute() or ".." in pthLocation.parts or ":" in strName or "\\" in strName:
@@ -310,7 +313,7 @@ def restore(objLayout: ServerLayout, pthBackup: Path, objTask: Task) -> str:
     recover(pthTarget, pthAside)
     shutil.rmtree(pthStaging, ignore_errors=True)
     try:
-        with zipfile.ZipFile(pthBackup) as filArchive:
+        with open_zip(pthBackup) as filArchive:
             lstMembers = [
                 objItem
                 for objItem in filArchive.infolist()
@@ -322,7 +325,7 @@ def restore(objLayout: ServerLayout, pthBackup: Path, objTask: Task) -> str:
             for intIndex, objItem in enumerate(lstMembers):
                 objTask.check()
                 objTask.update("Copying the world back", 10 + intIndex * 80 / len(lstMembers))
-                pthRelative = _safe_name(objItem.filename).relative_to("world")
+                pthRelative = safe_name(objItem.filename).relative_to("world")
                 pthDestination = pthStaging.joinpath(*pthRelative.parts)
                 pthDestination.parent.mkdir(parents=True, exist_ok=True)
                 with filArchive.open(objItem) as filSource, pthDestination.open("wb") as filOutput:

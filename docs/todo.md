@@ -186,8 +186,9 @@ This app already reads saved worlds, explains crashes and measures what a server
 
 Files from outside. Asked for on December 28, 2026.
 
-- [ ] Every file somebody brings in is looked at first: is it whole, is it what its name says, is it safe. This counts for settings, presets, saves, backups, mods, looks, languages, pictures and videos.
-- [ ] A damaged one is not simply refused. Whatever can still be read is taken out and listed, with what is lost, and the original stays as it was.
+- [x] Every file somebody brings in is looked at first: is it whole, is it what its name says, is it safe. `tests/test_bad_files.py` brings nine kinds of bad files to each of fifteen places, and every one is refused in words. All zips are opened by `files.open_zip`, so a damaged one always ends as the same mistake. A new place belongs into that test.
+- [x] A damaged backup is not simply refused. Backups, Check offers to save what can still be read as a new one, and says what is lost (`core/mending.py`). It also works when the file was cut off. A file with settings already listed what it could not use.
+- [ ] The same for a damaged zip with a world in it that is no backup of this app, and in the control panel.
 - [ ] One window for all of them, so it always looks and works the same.
 
 The website on rented web space, for 3.3.0. Asked for on December 28, 2026.
