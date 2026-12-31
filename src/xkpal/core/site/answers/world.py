@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from ... import actions, catalog, gamecopies, mods, presets
-from ...backup import FROM_GAME, Backup, list_backups
+from ...backup import FROM_GAME, Backup, BackupError, check, list_backups
 from ...catalog import Setting
 from ...events import Kind
 from ..people import SiteError
@@ -144,6 +144,14 @@ def _of_palworld(objBackup: Backup) -> bool:
     return objBackup.strReason == FROM_GAME and objBackup.pthLocation.is_dir()
 
 
+def _file(objHost: Host, dicAsked: Asked) -> Backup:
+    """One backup of this app, which is a file. Palworld's own are folders."""
+    objBackup = _backup(objHost, text_of(dicAsked, "id"))
+    if _of_palworld(objBackup):
+        raise SiteError("Keep this copy first. Then it can be downloaded.")
+    return objBackup
+
+
 def backups(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[dict[str, Any]]:
     """Every backup, the newest first."""
     return [
@@ -167,6 +175,21 @@ def keep(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
     return {"said": "Keeping the copy."}
 
 
+def whole(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, bool]:
+    """Says if a backup can be read from end to end."""
+    try:
+        check(_file(objHost, dicAsked).pthLocation)
+    except BackupError:
+        return {"whole": False}
+    return {"whole": True}
+
+
+def rest(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Saves what can still be read of a damaged backup, as a new one."""
+    objBackup = _file(objHost, dicAsked)
+    return objHost.do(objCaller, lambda: objHost.objEngine.mend(objBackup))
+
+
 def restore(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
     """Puts a backup back. The world as it is now is backed up first."""
     objBackup = _backup(objHost, text_of(dicAsked, "id"))
@@ -176,9 +199,7 @@ def restore(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]
 
 def backup_file(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Path:
     """A backup to keep somewhere else."""
-    objBackup = _backup(objHost, text_of(dicAsked, "id"))
-    if _of_palworld(objBackup):
-        raise SiteError("Keep this copy first. Then it can be downloaded.")
+    objBackup = _file(objHost, dicAsked)
     objHost.note(objCaller, "A backup was downloaded", objBackup.pthLocation.name, Kind.NOTE)
     return objBackup.pthLocation
 
@@ -283,6 +304,8 @@ ROUTES = (
     Route("GET", "/api/backups", backups, "save", "backups"),
     Route("POST", "/api/backups/restore", restore, "world", "backups", blnProof=True),
     Route("POST", "/api/backups/keep", keep, "save", "backups"),
+    Route("POST", "/api/backups/check", whole, "save", "backups"),
+    Route("POST", "/api/backups/mend", rest, "save", "backups"),
     Route("GET", "/api/backups/file", backup_file, "world", "backups"),
     Route("GET", "/api/mods", list_mods, "mods", "mods"),
     Route("POST", "/api/mods/switch", switch_mod, "mods", "mods"),

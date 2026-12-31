@@ -419,6 +419,13 @@ def test_backups(opened: Open) -> None:
     strId = objBrowser.ask("GET", "/api/backups")[1][0]["id"]
     assert objBrowser.ask("GET", "/api/backups/file?id=" + quote(strId))[1][:2] == b"PK"
     assert objBrowser.ask("GET", "/api/backups/file?id=../../settings.json")[0] == 400
+    # A damaged one is found, and the rest of it becomes a new backup.
+    assert objBrowser.ask("POST", "/api/backups/check", {"id": strId})[1] == {"whole": True}
+    pthBackup = opened.objBench.objEngine.backup_folder / strId
+    pthBackup.write_bytes(pthBackup.read_bytes()[:-30])
+    assert objBrowser.ask("POST", "/api/backups/check", {"id": strId})[1] == {"whole": False}
+    until(lambda: objBrowser.ask("POST", "/api/backups/mend", {"id": strId})[0] == 200)
+    until(lambda: [dicOne for dicOne in objBrowser.ask("GET", "/api/backups")[1] if "-mended" in dicOne["id"]])
 
 
 def test_the_copies_of_palworld(opened: Open) -> None:

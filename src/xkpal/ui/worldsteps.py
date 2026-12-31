@@ -9,16 +9,16 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFileDialog, QLineEdit, QVBoxLayout, QWidget
 
-from ..core import saves, text
+from ..core import mending, saves, text
 from ..core.language import shown
 from ..core.worlds.links import known_accounts
 from ..core.worlds.people import Someone
-from ..core.worlds.sources import Found, Place, from_path
+from ..core.worlds.sources import DamagedZip, Found, Place, from_path
 from ..core.worlds.steamid import player_id, steam_id
 from ..core.worlds.tools import Opened, Outcome, Target, targets
 from .forms import Choice
 from .links import show_place
-from .widgets import Banner, Card, Group, Option, Picked, Section, Table, button, label
+from .widgets import Ask, Banner, Card, Group, Option, Picked, Section, Table, button, label
 
 if TYPE_CHECKING:
     from ..core.tasks import Task
@@ -222,14 +222,42 @@ class WorldStep(Section):
     def use(self, pthPicked: Path) -> None:
         """Adds a folder or a zip to the list and looks into it."""
 
-        def add(objFound: Found) -> None:
+        def read() -> Found | None:
+            """Looks at it. Nothing when it is a damaged zip."""
+            try:
+                return from_path(pthPicked)
+            except DamagedZip:
+                return None
+
+        def add(objFound: Found | None) -> None:
             """Puts it at the top."""
+            if objFound is None:
+                self._offer_rest(pthPicked)
+                return
             self._lstPicked.insert(0, objFound)
             self.tblWorlds.fill([objFound, *self.tblWorlds.objModel.lstItems])
             self.tblWorlds.tblView.selectRow(0)
             self.fncUse()
 
-        self._wgtTool.objBridge.run(lambda: from_path(pthPicked), add)
+        self._wgtTool.objBridge.run(read, add)
+
+    def _offer_rest(self, pthDamaged: Path) -> None:
+        """Offers to save what can still be read of a damaged zip, and goes on with that."""
+
+        def saved(tupMade: tuple[Path, list[str], bool]) -> None:
+            """Says what is lost, and puts the new zip into the list."""
+            pthNew, lstLost, blnCut = tupMade
+            strLost = mending.lost_words(lstLost, blnCut)
+            self._wgtTool.objBridge.sigNotice.emit(strLost, "warn" if lstLost or blnCut else "good")
+            self.use(pthNew)
+
+        if Ask.sure(
+            self.window(),
+            "This zip is damaged",
+            "What can still be read is saved as a new zip beside it. The damaged one stays as it is.",
+            "Save the rest",
+        ):
+            self._wgtTool.objBridge.run(lambda: mending.rescue(pthDamaged), saved)
 
     def _open(self) -> None:
         """Looks into the chosen world."""

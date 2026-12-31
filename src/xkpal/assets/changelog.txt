@@ -12,7 +12,7 @@ New
 - Alerts, the bots and what the app says in the game speak your language, or another one you choose beside Language in the settings.
 - The Discord bot can show the game's chat in a channel, and what is written there in the game.
 - Websites on Windows reach their database at once under the name localhost. Each page waited two seconds before.
-- A damaged backup: Check now offers to save what can still be read as a new one, and says what is lost.
+- A damaged backup, or a damaged zip with a world: what can still be read is saved as a new one, and the app says what is lost. In the control panel too.
 - Damaged files, files with a password and files that are something else are refused in plain words everywhere.
 - Players, History: how many players came on each day, how many were new, and how much was said in the chat.
 - A proxy for downloads, under Settings, Downloads, for countries where Steam or GitHub is slow.

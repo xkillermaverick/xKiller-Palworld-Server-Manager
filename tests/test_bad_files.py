@@ -185,6 +185,75 @@ def test_a_backup_that_was_cut_off_is_saved_as_far_as_it_goes(tmp_path: Path) ->
     assert "world/Players/A.sav" in _inside(objNew.pthLocation)
 
 
+def _streamed(dicFiles: dict[str, bytes]) -> bytes:
+    """A zip that was made while it was sent, so its sizes stand behind each file instead of in front."""
+
+    class OneWay(io.RawIOBase):
+        """Takes what is written and cannot go back."""
+
+        def __init__(self) -> None:
+            """Nothing yet."""
+            self.bytAll = b""
+
+        def writable(self) -> bool:
+            """It is only for writing."""
+            return True
+
+        def write(self, bytPiece: Any) -> int:
+            """Adds a piece."""
+            self.bytAll += bytes(bytPiece)
+            return len(bytPiece)
+
+    filSent = OneWay()
+    with zipfile.ZipFile(filSent, "w", zipfile.ZIP_DEFLATED) as filAll:
+        for strName, bytData in dicFiles.items():
+            filAll.writestr(strName, bytData)
+    return filSent.bytAll
+
+
+_PLAYER = "MyWorld/Players/" + "0123456789ABCDEF" * 2 + ".sav"
+_SHARED = {
+    "MyWorld/backup/world/2026.12.28-06.30.00/Level.sav": _NOISE[:700],
+    "MyWorld/Level.sav": _NOISE,
+    _PLAYER: _NOISE[:9000],
+    "MyWorld/holiday.jpg": _NOISE[:500],
+}
+
+
+@pytest.mark.parametrize("fncPack", [_zip, _streamed])
+def test_the_rest_of_a_damaged_zip_with_a_world_is_saved(tmp_path: Path, fncPack: Callable[..., bytes]) -> None:
+    """Somebody's zip was cut off in the middle of its last file. The world in it comes back, whoever packed it."""
+    pthOld = tmp_path / "from a friend.zip"
+    bytAll = fncPack(_SHARED)
+    pthOld.write_bytes(bytAll[: bytAll.index(b"holiday.jpg") + 60])
+    with pytest.raises(sources.DamagedZip):
+        sources.from_path(pthOld)
+    pthNew, lstLost, blnCut = mending.rescue(pthOld)
+    assert (pthNew.name, lstLost, blnCut) == ("from a friend (1).zip", [], True)
+    assert _inside(pthNew) == {strName: _SHARED[strName] for strName in ("MyWorld/Level.sav", _PLAYER)}
+    sources.fetch(sources.from_path(pthNew), tmp_path / "world")
+    assert (tmp_path / "world/Level.sav").read_bytes() == _NOISE
+    # A game's own older copy is never taken for the world.
+    pthOld.write_bytes(bytAll[: bytAll.index(b"MyWorld/Level.sav") + 900])
+    with pytest.raises(backup.BackupError, match="can no longer be read in this zip"):
+        mending.rescue(pthOld)
+    assert sorted(pthOne.name for pthOne in tmp_path.glob("*.*")) == ["from a friend (1).zip", "from a friend.zip"]
+
+
+def test_one_spoiled_player_does_not_cost_the_world(tmp_path: Path) -> None:
+    """The damage is found when the zip is chosen, and named afterwards. A password is no damage."""
+    pthOld = tmp_path / "w.zip"
+    pthOld.write_bytes(_spoiled(_zip(_SHARED), _PLAYER))
+    with pytest.raises(sources.DamagedZip):
+        sources.from_path(pthOld)
+    _pthNew, lstLost, blnCut = mending.rescue(pthOld)
+    assert mending.lost_words(lstLost, blnCut) == f"Lost: {_PLAYER}."
+    pthOld.write_bytes(_locked(_zip(_SHARED)))
+    with pytest.raises(sources.SaveError, match="password") as excSaid:
+        sources.from_path(pthOld)
+    assert not isinstance(excSaid.value, sources.DamagedZip)
+
+
 def test_without_its_world_nothing_is_saved(tmp_path: Path) -> None:
     """A backup without a readable world is no use to anybody."""
     pthOld = tmp_path / "palworld-20261230-040506-auto.zip"

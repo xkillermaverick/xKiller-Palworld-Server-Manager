@@ -188,7 +188,7 @@ Files from outside. Asked for on December 28, 2026.
 
 - [x] Every file somebody brings in is looked at first: is it whole, is it what its name says, is it safe. `tests/test_bad_files.py` brings nine kinds of bad files to each of fifteen places, and every one is refused in words. All zips are opened by `files.open_zip`, so a damaged one always ends as the same mistake. A new place belongs into that test.
 - [x] A damaged backup is not simply refused. Backups, Check offers to save what can still be read as a new one, and says what is lost (`core/mending.py`). It also works when the file was cut off. A file with settings already listed what it could not use.
-- [ ] The same for a damaged zip with a world in it that is no backup of this app, and in the control panel.
+- [x] The same for a damaged zip with a world in it that is no backup of this app (Worlds, A zip), and for backups in the control panel, where each one has Check now. A zip is read to its end when it is chosen. The game's own older copies inside a world are never taken for the world.
 - [ ] One window for all of them, so it always looks and works the same.
 
 The website on rented web space, for 3.3.0. Asked for on December 28, 2026.

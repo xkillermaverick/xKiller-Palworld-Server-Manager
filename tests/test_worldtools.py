@@ -235,3 +235,18 @@ def test_a_fix_that_restarts_asks_first(bench: Bench, window, monkeypatch: pytes
     assert window.objLatest.tupPlayers is None
     window.page._fix([Finding("own", "", "", pthWorld=bench.pthRoot)])
     assert lstAsked == ["This fix closes the server and starts it again. 1 player will be disconnected."]
+
+
+def test_a_damaged_zip_still_gives_its_world(bench: Bench, window, game: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The end of a zip is missing. The app offers to save the rest, and goes on with the new zip."""
+    bench.up()
+    pthZip = Path(shutil.make_archive(str(game.parent / "friend"), "zip", game.parent, game.name))
+    pthZip.write_bytes(pthZip.read_bytes()[:-40])
+    lstAsked: list[str] = []
+    monkeypatch.setattr(worldsteps.Ask, "sure", lambda _wgtOver, strTitle, *_varMore: not lstAsked.append(strTitle))
+    window.open("worldtools:in")
+    wgtTool = window.page.wgtTool
+    wgtTool.wgtWorld.use(pthZip)
+    wait(lambda: wgtTool.wgtWorld.objOpened)
+    assert lstAsked == ["This zip is damaged"]
+    assert wgtTool.wgtWorld.objOpened.objFound.pthFrom.name == "friend (1).zip"

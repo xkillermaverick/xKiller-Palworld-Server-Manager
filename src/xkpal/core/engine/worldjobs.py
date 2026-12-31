@@ -77,15 +77,12 @@ class WorldJobs(Steps):
         """Saves what can still be read of a damaged backup, as a new one."""
 
         def work(objTask: Task) -> None:
-            """The job itself. Names of files are said, because they are all that is known about what is gone."""
+            """The job itself."""
             strActive = saves.active_world(self.objLayout) if self.objLayout else ""
             objNew, lstLost, blnCut = mending.mend(objDamaged.pthLocation, strActive, objTask)
-            lstWords = [f"Lost: {', '.join(lstLost)}."] if lstLost else []
-            if blnCut:
-                lstWords.append("Its end was missing, so more may be lost.")
-            strDetail = " ".join(lstWords) or "Everything in it could still be read."
             strWhat = f"The rest of the backup from {text.when(objNew.dblMadeAt)} is saved"
-            self.announce_event(Kind.BACKUP_DONE, strWhat, strDetail, Level.WARNING if lstWords else Level.GOOD)
+            enmLevel = Level.WARNING if lstLost or blnCut else Level.GOOD
+            self.announce_event(Kind.BACKUP_DONE, strWhat, mending.lost_words(lstLost, blnCut), enmLevel)
 
         return self._begin("Saving the rest of a backup", None, work, blnAlways=True)
 

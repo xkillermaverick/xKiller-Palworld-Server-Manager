@@ -7,7 +7,7 @@ import os
 import shutil
 import tempfile
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
@@ -24,6 +24,10 @@ _SAVES = Path("Pal") / "Saved" / "SaveGames"
 # Everything in a world together. More than this is not a world.
 _LARGEST_ZIP = 4 * LARGEST
 _WANTED = {LEVEL.lower(): LEVEL, META.lower(): META, LOCAL.lower(): LOCAL, OPTIONS.lower(): OPTIONS}
+
+
+class DamagedZip(SaveError):
+    """A zip that cannot be read from end to end. ``mending.rescue`` may still find something in it."""
 
 
 class Place(StrEnum):
@@ -145,7 +149,9 @@ def find(pthServerWorlds: Path | None = None, strActive: str = "") -> list[Found
 def from_path(pthPicked: Path) -> Found:
     """A world the user picked: its folder, a folder around it, one of its files, or a zip."""
     if pthPicked.is_file() and pthPicked.suffix.lower() == ".zip":
-        strWorld = _in_zip(pthPicked)[0].name
+        pthRoot, dicFiles = _in_zip(pthPicked)
+        strWorld = pthRoot.name
+        _read_once(pthPicked, dicFiles.values())
         objDetails = pthPicked.stat()
         return Found(
             Place.ZIP,
@@ -173,7 +179,7 @@ def _in_zip(pthZip: Path) -> tuple[PurePosixPath, dict[str, zipfile.ZipInfo]]:
         with open_zip(pthZip) as filArchive:
             lstEntries = filArchive.infolist()
     except (OSError, zipfile.BadZipFile) as excWhy:
-        raise SaveError("This zip cannot be opened. It may not have finished downloading.") from excWhy
+        raise DamagedZip("This zip cannot be opened. It may not have finished downloading.") from excWhy
     lstLevels = [
         PurePosixPath(objEntry.filename.replace("\\", "/"))
         for objEntry in lstEntries
@@ -200,6 +206,29 @@ def _in_zip(pthZip: Path) -> tuple[PurePosixPath, dict[str, zipfile.ZipInfo]]:
     if sum(objEntry.file_size for objEntry in dicFiles.values()) > _LARGEST_ZIP:
         raise SaveError("This zip is larger than any world.")
     return pthRoot, dicFiles
+
+
+def _read_once(pthZip: Path, lstEntries: Iterable[zipfile.ZipInfo]) -> None:
+    """Reads the files of a world in a zip to their end, so that damage is found before anything is done with them."""
+    try:
+        with open_zip(pthZip) as filArchive:
+            for objEntry in lstEntries:
+                if objEntry.flag_bits & 1:
+                    raise SaveError("This zip has a password. Unpack it and choose the folder.")
+                with filArchive.open(objEntry) as filFrom:
+                    while filFrom.read(1 << 20):
+                        pass
+    except (OSError, zipfile.BadZipFile) as excWhy:
+        raise DamagedZip("This zip is damaged, so nothing was taken from it.") from excWhy
+
+
+def part_of_world(strName: str) -> bool:
+    """Says if this is a file of a world, by its name in a zip. The game's own older copies inside a world are none."""
+    strName = "/" + strName.replace("\\", "/").lower()
+    if "/backup/world/" in strName or "/backup/local/" in strName:
+        return False
+    strFolder, _, strFile = strName.rpartition("/")
+    return strFile in _WANTED or (strFolder.endswith(f"/{PLAYERS.lower()}") and _player_name(strFile))
 
 
 def _player_name(strName: str) -> bool:
