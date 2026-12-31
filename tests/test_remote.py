@@ -471,7 +471,8 @@ def test_results_are_kept_until_the_website_has_them(bench: Bench, site: Site) -
     site.lstOrders = [{"id": 20, "server": "main", "do": "backup", "text": ""}]
     connect(bench, site)
     site.dicStatus["report"] = 500
-    until(lambda: 20 in results(site), 90)
+    # After each failure the app waits longer: 20, 40, then 80 seconds. On a slow computer the backup can miss the first two.
+    until(lambda: 20 in results(site), 200)
     objRuntime = bench.objEngine.objFeatures.get("remote")
     until(lambda: not objRuntime.blnConnected)
     assert objRuntime._lstUnsent == [20]
