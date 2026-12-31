@@ -17,11 +17,14 @@ import time
 import urllib.request
 from dataclasses import fields, replace
 from pathlib import Path, PurePosixPath
+from typing import Any
 from urllib.parse import quote
 
 from realbench import RealBench
 
-from xkpal.core import saves
+from xkpal.core import saves, versions
+from xkpal.core.layout import ServerLayout
+from xkpal.core.tasks import Task
 from xkpal.core.worlds import recall
 from xkpal.core.worlds.edit import WorldEdit
 from xkpal.core.worlds.savefile import SaveError, open_file
@@ -145,12 +148,40 @@ def compare(objWanted: WorldEdit, pthWorld: Path) -> list[str]:
     return lstLost
 
 
+def from_the_next(objBench: RealBench, pthNext: Path) -> None:
+    """Gives a second server the version of the first one. Steam has to find every file right, and send nothing."""
+    objEngine, objTask = objBench.objEngine, Task("Copying")
+    objFirst, objNext = objEngine.objLayout, ServerLayout(pthNext, objEngine.objLayout.blnWindows)
+    versions._SPARE = 0  # The computers of GitHub have a small disk.
+    dblBegan = time.monotonic()
+    versions.bring(objFirst, objNext, objTask)
+    dblCopied = time.monotonic() - dblBegan
+    lstSent: list[str] = []
+    fncUpdate = objTask.update
+
+    def update(strWords: str = "", *varMore: Any, **dicMore: Any) -> None:
+        """Remembers when Steam says that it downloads."""
+        if "ownload" in strWords and "SteamCMD" not in strWords:
+            lstSent.append(strWords)
+        fncUpdate(strWords, *varMore, **dicMore)
+
+    objTask.update = update
+    objEngine.steamcmd.install(objNext, objTask, lambda strLine: print("  ", strLine))
+    print(
+        f"copied in {dblCopied:.0f} s, checked by Steam in {time.monotonic() - dblBegan - dblCopied:.0f} s, sent: {lstSent}"
+    )
+    assert versions.identify(objNext).strBuild == versions.identify(objFirst).strBuild
+    assert not lstSent, "Steam still sent something"
+    shutil.rmtree(pthNext)
+
+
 def main() -> None:
     """Loads and saves every world, and keeps what the server wrote in the folder `saved`."""
     objBench = RealBench(Path(sys.argv[1]))
     objEngine = objBench.objEngine
     try:
         objBench.install(objBench.pthFolder / "server")
+        from_the_next(objBench, objBench.pthFolder / "next")
         objLayout = objEngine.objLayout
         assert objLayout is not None
         dicLost = {}
