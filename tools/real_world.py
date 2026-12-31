@@ -156,6 +156,12 @@ def from_the_next(objBench: RealBench, pthNext: Path) -> None:
     dblBegan = time.monotonic()
     versions.bring(objFirst, objNext, objTask)
     dblCopied = time.monotonic() - dblBegan
+    dicMissing = {
+        pthFile.relative_to(objFirst.pthRoot).as_posix(): pthFile.stat().st_size
+        for pthFile in objFirst.pthRoot.rglob("*")
+        if pthFile.is_file() and not (pthNext / pthFile.relative_to(objFirst.pthRoot)).exists()
+    }
+    print(f"not copied: {len(dicMissing)} files, {sum(dicMissing.values()):,} bytes: {sorted(dicMissing.items())[:60]}")
     lstSent: list[str] = []
     fncUpdate = objTask.update
 
