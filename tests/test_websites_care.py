@@ -6,7 +6,10 @@ import json
 import os
 import struct
 from datetime import UTC, date, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from threading import Event, Thread
+from types import SimpleNamespace
 
 import pytest
 
@@ -15,6 +18,7 @@ from xkpal.core.hosting import backends
 from xkpal.core.hosting.kit import Kit
 from xkpal.core.settings import WebsiteSettings
 from xkpal.core.websites import guard, kinds, rootfiles
+from xkpal.core.websites.house import House
 
 
 def _put(pthFolder: Path, dicFiles: dict[str, str]) -> Path:
@@ -253,3 +257,30 @@ def test_new_files_can_be_read_by_the_web_server(pages: WebsiteSettings) -> None
     """A web server of the system runs as somebody else."""
     _made(pages, rootfiles.SECURITY, "a@b.de")
     assert (Path(pages.strFolder) / rootfiles.SECURITY).stat().st_mode & 0o044
+
+
+@pytest.mark.parametrize(("strDatabase", "strSaid"), [("press", ""), ("", "It answers with an error. Look at its errors.")])
+def test_a_database_that_only_just_started_is_no_error(strDatabase: str, strSaid: str) -> None:
+    """The first two pages fail. Only a website with a database is asked again."""
+    lstAsked: list[str] = []
+
+    class Page(BaseHTTPRequestHandler):
+        """A website whose database needs a moment."""
+
+        def do_GET(self) -> None:
+            """Fails twice."""
+            lstAsked.append(self.path)
+            self.send_response(500 if len(lstAsked) < 3 else 200)
+            self.end_headers()
+
+        def log_message(self, *tupWords: object) -> None:
+            """Says nothing."""
+
+    objServer = HTTPServer(("127.0.0.1", 0), Page)
+    Thread(target=objServer.serve_forever, daemon=True).start()
+    objHouse = House.__new__(House)
+    objHouse._evtEnding = Event()
+    objSite = WebsiteSettings("press", "Press", intPort=objServer.server_port, strDatabase=strDatabase)
+    assert objHouse._ask(SimpleNamespace(objSite=objSite, php=True)) == strSaid
+    assert len(lstAsked) == (3 if strDatabase else 1)
+    objServer.shutdown()

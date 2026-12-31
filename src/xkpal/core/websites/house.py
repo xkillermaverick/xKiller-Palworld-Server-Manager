@@ -253,8 +253,11 @@ class House:
             lstLines += pthErrors.read_bytes()[-4096:].decode("utf-8", "replace").splitlines()
         return lstLines[-1][-300:] if lstLines else ""
 
-    def _ask(self, objPlace: webserver.Place) -> str:
-        """Opens the start page like a visitor. Returns what is wrong, or nothing."""
+    def _ask(self, objPlace: webserver.Place, intAgain: int = 5) -> str:
+        """Opens the start page like a visitor. Returns what is wrong, or nothing.
+
+        A database that only just started turns some away, so a website with one is asked again after an error.
+        """
         objAsk = urllib.request.Request(f"http://127.0.0.1:{objPlace.objSite.intPort}/", headers={"Host": "localhost"})
         objOpener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _Stay())
         try:
@@ -264,6 +267,8 @@ class House:
             if excError.code in (502, 503, 504) and objPlace.php:
                 return "PHP does not answer."
             if excError.code == 500:
+                if intAgain and objPlace.objSite.strDatabase and not self._evtEnding.wait(1):
+                    return self._ask(objPlace, intAgain - 1)
                 return "It answers with an error. Look at its errors."
             if excError.code in (403, 404):
                 return "It has no start page yet."

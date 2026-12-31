@@ -15,6 +15,7 @@ import shutil
 import sys
 import time
 import urllib.request
+from dataclasses import fields
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 
@@ -131,8 +132,13 @@ def compare(objWanted: WorldEdit, pthWorld: Path) -> list[str]:
                 for intPlace, objStack in objStore.dicStacks.items()
                 if dicSeen.get(intPlace) != objStack
             ]
-    if objSeen.dicFolks != objWanted.objNow.dicFolks:
-        lstLost.append("a player's own file is different")
+    for strId, objWish in objWanted.objNow.dicFolks.items():
+        objFolk = objSeen.dicFolks.get(strId)
+        lstLost += [
+            f"player {strId} {objOne.name}: {getattr(objWish, objOne.name)} became {getattr(objFolk, objOne.name, None)}"
+            for objOne in fields(objWish)
+            if objOne.compare and getattr(objWish, objOne.name) != getattr(objFolk, objOne.name, None)
+        ]
     return lstLost
 
 
