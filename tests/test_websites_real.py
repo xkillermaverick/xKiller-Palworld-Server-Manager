@@ -22,6 +22,7 @@ from xkpal.core.tasks import Task
 from xkpal.core.websites import copies, wordpress
 from xkpal.core.websites.house import House
 from xkpal.core.websites.php import errors_file
+from xkpal.core.websites.ports import answers
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("GITHUB_ACTIONS") and not os.environ.get("WEB_PROGRAMS"), reason="needs the real programs"
@@ -235,6 +236,22 @@ echo $objLink->query("SELECT 1 INTO OUTFILE 'OUTSIDE'") ? 'wrote' : 'kept';
 """
 
 
+def says(objHouse: House, objSite: WebsiteSettings, strPage: str) -> str:
+    """What such a page says, with everything that helps when it could not reach the database."""
+    strSaid = ask(objSite.intPort, strPage)[1]
+    if not strSaid.startswith("no: "):
+        return strSaid
+    objBase = objHouse.objDatabase
+    lstMore = [
+        objHouse.dicStates,
+        objBase.intPort,
+        objBase.running,
+        answers(objBase.intPort),
+        list(objBase._objHelper.objLast),
+    ]
+    return f"{strSaid} {lstMore} {[ask(objSite.intPort, strPage)[1] for _ in range(3)]}"
+
+
 def test_database(programs: Kit, house: House, tmp_path: Path) -> None:
     """Each website has a database of its own, finds it under the usual name, and nothing is lost by a restart."""
     objPhp = backends.php(PHP if WINDOWS else "php-system")
@@ -252,31 +269,31 @@ def test_database(programs: Kit, house: House, tmp_path: Path) -> None:
     house.bring(objAll)
     assert house.dicStates == {"first_one": "", "other": ""}, list(house.objDatabase._objHelper.objLast)
     # The database itself and the two the system always shows would be more than one's own and "information_schema".
-    assert ask(lstSites[0].intPort, "/localhost.php")[1] == "1 2 kept"
-    assert ask(lstSites[0].intPort, "/127.0.0.1.php")[1] == "2 2 kept"
-    assert ask(lstSites[1].intPort, "/localhost.php")[1] == "1 2 kept"
+    assert says(house, lstSites[0], "/localhost.php") == "1 2 kept"
+    assert says(house, lstSites[0], "/127.0.0.1.php") == "2 2 kept"
+    assert says(house, lstSites[1], "/localhost.php") == "1 2 kept"
     house.objDatabase.export("first_one", tmp_path / "saved.sql", Task("Saving"))
     assert "CREATE TABLE `words`" in (tmp_path / "saved.sql").read_text("utf-8")
     assert not list((tmp_path / "own data" / "database").glob("*.cnf")), "no password stays behind"
     assert not (tmp_path / "own data" / "database" / "orders.sql").exists()
     house.stop()
     house.bring(objAll)
-    assert ask(lstSites[0].intPort, "/localhost.php")[1] == "3 2 kept"
+    assert says(house, lstSites[0], "/localhost.php") == "3 2 kept"
     # Back to how it was after two words, as the website's own user. A file that is broken changes nothing.
     house.objDatabase.load("first_one", "aPasswordForTests123", tmp_path / "saved.sql", Task("Restoring"))
-    assert ask(lstSites[0].intPort, "/localhost.php")[1] == "3 2 kept"
+    assert says(house, lstSites[0], "/localhost.php") == "3 2 kept"
     (tmp_path / "bad.sql").write_text("DROP TABLE words;\nCREATE TABLE half (a INT);\nNONSENSE;\n", "utf-8")
     with pytest.raises(KitError, match="could not be restored"):
         house.objDatabase.load("first_one", "aPasswordForTests123", tmp_path / "bad.sql", Task("Restoring"))
-    assert ask(lstSites[0].intPort, "/localhost.php")[1] == "4 2 kept"
+    assert says(house, lstSites[0], "/localhost.php") == "4 2 kept"
     (tmp_path / "bad.sql").write_text("DROP DATABASE other;\n", "utf-8")
     with pytest.raises(KitError, match="could not be restored"):
         house.objDatabase.load("first_one", "aPasswordForTests123", tmp_path / "bad.sql", Task("Restoring"))
-    assert ask(lstSites[1].intPort, "/localhost.php")[1] == "2 2 kept"
+    assert says(house, lstSites[1], "/localhost.php") == "2 2 kept"
     assert not list((tmp_path / "own data" / "database").glob("*.sql")), "no copy of it stays behind"
     house.objDatabase.forget("other")
-    assert ask(lstSites[1].intPort, "/localhost.php")[1].startswith("no: ")
-    assert ask(lstSites[0].intPort, "/localhost.php")[1] == "5 2 kept"
+    assert says(house, lstSites[1], "/localhost.php").startswith("no: ")
+    assert says(house, lstSites[0], "/localhost.php") == "5 2 kept"
 
 
 def test_wordpress(programs: Kit, house: House, tmp_path: Path) -> None:
