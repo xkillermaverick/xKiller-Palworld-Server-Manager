@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -264,6 +265,8 @@ def test_database(programs: Kit, house: House, tmp_path: Path) -> None:
             strText = DATABASE.replace("WHERE", strWhere).replace("NAME", strName)
             strText = strText.replace("PASSWORD", "aPasswordForTests123").replace("OUTSIDE", (tmp_path / "x").as_posix())
             (tmp_path / strName / f"{strWhere}.php").write_text(strText, encoding="utf-8")
+        strText = "<?php echo (new mysqli('localhost', 'NAME', 'aPasswordForTests123', 'NAME'))->host_info;"
+        (tmp_path / strName / "hello.php").write_text(strText.replace("NAME", strName), encoding="utf-8")
         lstSites.append(objSite)
     objAll = WebsitesSettings(intDatabasePort=free_port(), lstSites=lstSites)
     house.bring(objAll)
@@ -272,6 +275,13 @@ def test_database(programs: Kit, house: House, tmp_path: Path) -> None:
     assert says(house, lstSites[0], "/localhost.php") == "1 2 kept"
     assert says(house, lstSites[0], "/127.0.0.1.php") == "2 2 kept"
     assert says(house, lstSites[1], "/localhost.php") == "1 2 kept"
+    # The usual name is as fast as the number. On Windows it took two seconds each time.
+    lstTook = []
+    for _ in range(3):
+        dblBegan = time.monotonic()
+        ask(lstSites[1].intPort, "/hello.php")
+        lstTook.append(time.monotonic() - dblBegan)
+    assert min(lstTook) < 1, lstTook
     house.objDatabase.export("first_one", tmp_path / "saved.sql", Task("Saving"))
     assert "CREATE TABLE `words`" in (tmp_path / "saved.sql").read_text("utf-8")
     assert not list((tmp_path / "own data" / "database").glob("*.cnf")), "no password stays behind"
