@@ -77,7 +77,7 @@ class Company:
     def on(self) -> bool:
         """Says if the button is there."""
         objOptions = self._objHost.options
-        return objOptions.blnCompany and bool(objOptions.strCompany.strip() and objOptions.strCompanyId.strip())
+        return objOptions.blnCompanyOn and bool(objOptions.strCompany.strip() and objOptions.strCompanyId.strip())
 
     @property
     def name(self) -> str:

@@ -2253,6 +2253,7 @@
 "Sign out when unused for": "ออกจากระบบเมื่อไม่ได้ใช้นาน",
 "Two-step sign-in": "ลงชื่อเข้าใช้สองขั้น",
 "Company sign-in": "ลงชื่อเข้าใช้ด้วยบริษัท",
+"Address of the company sign-in": "ที่อยู่สำหรับลงชื่อเข้าใช้ของบริษัท",
 "Client ID": "รหัสไคลเอ็นต์",
 "Name on the button": "ชื่อบนปุ่ม",
 "New people": "คนใหม่",

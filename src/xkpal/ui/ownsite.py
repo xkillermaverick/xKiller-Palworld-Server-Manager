@@ -201,13 +201,13 @@ class OwnSite(QWidget):
 
         def turn(blnOn: bool) -> None:
             """The button appears on the sign-in page, or goes."""
-            objOptions.blnCompany = blnOn
+            objOptions.blnCompanyOn = blnOn
 
         pnlCompany = Fold(
             self.objBridge,
             "Company sign-in",
             "Google Workspace, Microsoft Entra, Okta, Keycloak and others with OpenID Connect.",
-            objOptions.blnCompany,
+            objOptions.blnCompanyOn,
             turn,
         )
         frmInside = pnlCompany.pnlInside

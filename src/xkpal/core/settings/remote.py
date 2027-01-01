@@ -133,7 +133,7 @@ class SiteSettings:
     strTwoStep: str = "offered"
     # The sign-in of a company that speaks OpenID Connect: its address, what this app is called there, what stands on the
     # button, and what somebody gets who has no account here yet. The secret is kept with the other passwords.
-    blnCompany: bool = False
+    blnCompanyOn: bool = False
     strCompany: str = ""
     strCompanyId: str = ""
     strCompanyName: str = ""

@@ -40,7 +40,7 @@ class Firm:
         monkeypatch.setattr(company.download, "fetch_json", self.about)
         monkeypatch.setattr(company.download, "fetch_bytes", self.token)
         objOptions = objOpen.objEngine.settings.objSite
-        objOptions.blnCompany, objOptions.strCompany, objOptions.strCompanyId = True, f"{ISSUER}/", "palworld"
+        objOptions.blnCompanyOn, objOptions.strCompany, objOptions.strCompanyId = True, f"{ISSUER}/", "palworld"
         objOptions.strCompanyName = "Example"
         objOpen.objEngine.objSecrets.set(company.KEPT_AS, "a secret")
         self.objOptions = objOptions
@@ -148,7 +148,7 @@ def test_only_the_browser_that_went_there_comes_back(firm: Firm) -> None:
     objMine.dicCookies = dicMark
     assert objMine.whole("GET", strBack).headers["Location"] == "/control#company=failed"
     assert objMine.whole("GET", f"{company.PLACE}/back?error=access_denied").headers["Location"] == "/control#company=failed"
-    firm.objOptions.blnCompany = False
+    firm.objOptions.blnCompanyOn = False
     assert objMine.ask("GET", company.PLACE)[0] == 404
 
 
