@@ -53,6 +53,46 @@ class TrialError(RuntimeError):
     pass
 
 
+def server_files(pthRoot: Path) -> Iterator[Path]:
+    """Everything that makes up a server without its worlds, seen from its folder."""
+    setOut = {strPart.lower() for strPart in _LEAVE_OUT}
+    for strFolder, lstFolders, lstFiles in os.walk(pthRoot):
+        pthFolder = Path(strFolder).relative_to(pthRoot)
+        lstFolders[:] = [strName for strName in lstFolders if (pthFolder / strName).as_posix().lower() not in setOut]
+        for strName in lstFiles:
+            # Backups can be in here as well, and they are the largest files of all.
+            if not strName.lower().startswith("palworld-20") and (pthRoot / pthFolder / strName).is_file():
+                yield pthFolder / strName
+
+
+def copy_files(pthFrom: Path, pthTo: Path, lstFiles: list[Path], objTask: Task, strDoing: str, intTimes: int = 1) -> None:
+    """Copies a server's files. ``intTimes`` is how often its size has to fit on the disk."""
+    intTotal = sum((pthFrom / pthFile).stat().st_size for pthFile in lstFiles)
+    pthTo.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(pthTo).free < intTotal * intTimes + 1024**3:
+        raise TrialError("There is not enough free space for a copy of the server.")
+    intDone = 0
+    for pthFile in lstFiles:
+        objTask.check()
+        (pthTo / pthFile).parent.mkdir(parents=True, exist_ok=True)
+        with contextlib.suppress(FileNotFoundError):  # A log or a temporary file that is gone by now.
+            intDone = _copy(pthFrom / pthFile, pthTo / pthFile, objTask, intDone, intTotal, strDoing)
+
+
+def _copy(pthFrom: Path, pthTo: Path, objTask: Task, intDone: int, intTotal: int, strDoing: str) -> int:
+    """Copies one file and says how far everything is."""
+    if clone_file(pthFrom, pthTo):
+        return intDone + pthTo.stat().st_size
+    with pthFrom.open("rb") as filFrom, pthTo.open("wb") as filTo:
+        while bytPiece := filFrom.read(_STEP):
+            objTask.check()
+            filTo.write(bytPiece)
+            intDone += len(bytPiece)
+            objTask.update(strDoing, min(100.0, intDone * 100 / max(1, intTotal)))
+    shutil.copystat(pthFrom, pthTo)
+    return intDone
+
+
 def _port(objKind: socket.SocketKind) -> int:
     """A port that is free now."""
     with socket.socket(socket.AF_INET, objKind) as sckProbe:
@@ -111,46 +151,12 @@ class Double:
 
     # Making and ending it
 
-    def _files(self) -> Iterator[Path]:
-        """Everything to copy, seen from the server's folder."""
-        pthRoot = self.objReal.pthRoot
-        setOut = {strPart.lower() for strPart in _LEAVE_OUT}
-        for strFolder, lstFolders, lstFiles in os.walk(pthRoot):
-            pthFolder = Path(strFolder).relative_to(pthRoot)
-            lstFolders[:] = [strName for strName in lstFolders if (pthFolder / strName).as_posix().lower() not in setOut]
-            # Backups can be in here as well, and they are the largest files of all.
-            yield from (pthFolder / strName for strName in lstFiles if not strName.lower().startswith("palworld-20"))
-
     def make(self, objTask: Task) -> None:
         """Copies the server's files."""
         clear(self.objReal)
-        lstFiles = [pthFile for pthFile in self._files() if (self.objReal.pthRoot / pthFile).is_file()]
-        intTotal = sum((self.objReal.pthRoot / pthFile).stat().st_size for pthFile in lstFiles)
+        pthRoot = self.objReal.pthRoot
         # The new version needs about as much again while Steam puts it in place.
-        if shutil.disk_usage(self.objReal.pthRoot).free < intTotal * 2 + 1024**3:
-            raise TrialError("There is not enough free space for a copy of the server.")
-        intDone = 0
-        for pthFile in lstFiles:
-            objTask.check()
-            pthFrom, pthTo = self.objReal.pthRoot / pthFile, self.objLayout.pthRoot / pthFile
-            pthTo.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                intDone = self._copy(pthFrom, pthTo, objTask, intDone, intTotal)
-            except FileNotFoundError:
-                continue  # A log or a temporary file that is gone by now.
-
-    def _copy(self, pthFrom: Path, pthTo: Path, objTask: Task, intDone: int, intTotal: int) -> int:
-        """Copies one file and says how far everything is."""
-        if clone_file(pthFrom, pthTo):
-            return intDone + pthTo.stat().st_size
-        with pthFrom.open("rb") as filFrom, pthTo.open("wb") as filTo:
-            while bytPiece := filFrom.read(_STEP):
-                objTask.check()
-                filTo.write(bytPiece)
-                intDone += len(bytPiece)
-                objTask.update("Copying the server", min(100.0, intDone * 100 / max(1, intTotal)))
-        shutil.copystat(pthFrom, pthTo)
-        return intDone
+        copy_files(pthRoot, self.objLayout.pthRoot, list(server_files(pthRoot)), objTask, "Copying the server", 2)
 
     def remove(self) -> None:
         """Ends the copy and deletes it."""

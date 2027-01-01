@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import time
 from collections.abc import Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QBoxLayout, QCheckBox, QHBoxLayout, QMenu, QVBoxLayout, QWidget
 
-from ...core import account, commercial, free, skin, text
+from ...core import account, commercial, free, sizing, skin, text
 from ...core.language import shown
 from ...core.linked import neighbours
 from ...core.linked.line import Reach
@@ -17,8 +18,8 @@ from ...core.linked.turns import BY_ID, JOBS
 from .. import theme
 from ..folds import FeatureForm
 from ..links import go
-from ..serverlist import ServerLine, ask_differences, ask_link, ask_name, ask_round, ask_which
-from ..widgets import EDGE, Ask, Door, Group, Page, Panel, button, clear, label
+from ..serverlist import ServerLine, ask_another, ask_differences, ask_link, ask_name, ask_round, ask_which
+from ..widgets import EDGE, Ask, Door, Group, Line, Page, Panel, button, clear, label
 
 if TYPE_CHECKING:
     from ...core.parts.servers import Server, Servers
@@ -88,6 +89,9 @@ class ServersPage(Page):
         self.dorCustomers = Door("crown", "orange", "Customers", "", self._customers)
         self.pnlMore.add(self.dorCustomers)
         self.add(self.pnlMore)
+        self.pnlRoom = Group("Room left", "For servers like this one, while all of them are busy.")
+        self.pnlRoom.hide()
+        self.add(self.pnlRoom)
         self.finish()
         self.objBridge.sigServers.connect(self._heard)
         self.objBridge.sigSettings.connect(self._heard)
@@ -153,9 +157,25 @@ class ServersPage(Page):
 
     def shown(self) -> None:
         """Tries lost connections again as soon as somebody looks."""
-        if objPart := self.part:
+        objPart = self.part
+        if objPart is not None:
             objPart.look_now()
         self.refresh()
+
+        def look() -> dict[str, int]:
+            """Works it out for this computer, and asks the others."""
+            dicRoom = {} if self.objEngine.distant else {"This computer": sizing.room_left(self.objEngine)}
+            return dicRoom | (objPart.rooms() if objPart is not None else {})
+
+        self.objBridge.run(look, self._show_room)
+
+    def _show_room(self, dicRoom: dict[str, int]) -> None:
+        """Shows a line for each computer."""
+        self.pnlRoom.empty()
+        for strWhere, intMore in dicRoom.items():
+            strWords = f"About {text.count(intMore, 'more server')}" if intMore else "Full"
+            self.pnlRoom.add(Line(strWhere, "", label(strWords, "good" if intMore else "warn", blnWrap=False)))
+        self.pnlRoom.setVisible(bool(dicRoom))
 
     def refresh(self) -> None:
         """Shows every server as it is now. The list is only built again when there are others."""
@@ -433,8 +453,12 @@ class ServersPage(Page):
 
     def _add(self) -> None:
         """One more server on this computer."""
-        strName = Ask.words(self.frmWindow, "Add server", "The name is only for you.", "Add", strHint="Hard mode")
-        if not strName:
+        tupWanted = ask_another(self.frmWindow)
+        if tupWanted is None:
+            return
+        strName, strFolder = tupWanted
+        if strFolder:
+            self.objBridge.attempt(lambda: self.objEngine.make_another(strName, Path(strFolder)))
             return
         if objPart := self.part:
             self.objBridge.run(lambda: objPart.add(strName))

@@ -479,5 +479,6 @@
     "Basic ",
     "Destination",
     "Overwrite",
-    "MMMM yyyy"
+    "MMMM yyyy",
+    "PalServer 2"
 ]

@@ -94,6 +94,23 @@ class Installing(Trying):
         strName = "Installing the server" if blnFresh else "Updating the server"
         return self._begin(strName, State.INSTALLING, work)
 
+    def make_another(self, strName: str, pthFolder: Path) -> Task:
+        """Makes one more server like this one, and opens its window. This one goes on as usual."""
+        if not self.can_try or self.objLayout is None or not self.objLayout.installed:
+            raise LaunchError("Another program looks after this server, so it cannot be copied.")
+        from .. import another
+        from ..linked import neighbours
+
+        another.check(strName, pthFolder)
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            strProfile = another.make(self, strName, pthFolder, objTask)
+            self.announce_event(Kind.NOTE, f"{strProfile} is ready", f"In {pthFolder}", Level.GOOD)
+            neighbours.open_window(strProfile)
+
+        return self._begin("Making another server", None, work)
+
     def _update_before_start(self, objTask: Task) -> None:
         """Installs a newer Palworld right before the server starts, if the owner wants that. It starts either way."""
         objOptions, objLayout = self.settings.objServerUpdate, self.objLayout

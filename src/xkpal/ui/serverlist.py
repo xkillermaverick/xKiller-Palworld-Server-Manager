@@ -15,6 +15,7 @@ from ..core.language import shown
 from ..core.linked.code import LinkError
 from ..core.linked.line import Reach
 from ..core.linked.turns import Job, Step, Turn
+from ..core.paths import clean_profile
 from . import scenery
 from .forms import Choice
 from .widgets import EDGE, Ask, Switch, button, label, row, set_role
@@ -393,6 +394,57 @@ def ask_differences(wgtParent: QWidget, dicFound: Mapping[str, Sequence[Differen
     wgtScroll.setFixedHeight(min(340, max(80, 34 * intCount + 46 * len(dicFound))))
     objDialog.layFields.addWidget(wgtScroll)
     return objDialog.exec() == Ask.DialogCode.Accepted
+
+
+def ask_another(frmWindow: Window) -> tuple[str, str] | None:
+    """Asks what one more server is called and what it starts with. The folder is empty for a server without anything."""
+    objEngine = frmWindow.objEngine
+    objDialog = Ask(frmWindow, "Add server", "", "Add")
+    txtName = QLineEdit()
+    txtName.setPlaceholderText(shown("Hard mode"))
+    txtName.setMaxLength(40)
+    _field(objDialog, "Name", txtName)
+    cboStart, txtFolder = Choice(), QLineEdit()
+    cboStart.addItem(shown("Nothing"))
+    objLayout = objEngine.objLayout
+    blnCan = objEngine.can_try and objLayout is not None and objLayout.installed
+    wgtFolder = QWidget()
+    if blnCan and objLayout is not None:
+        cboStart.addItem(shown("A copy of this server"))
+        _field(objDialog, "Start with", cboStart)
+        layFolder = QVBoxLayout(wgtFolder)
+        layFolder.setContentsMargins(0, 0, 0, 0)
+        layFolder.setSpacing(6)
+        layFolder.addWidget(
+            label("With its mods, settings and limits. Players, worlds, bots and websites stay here.", "soft")
+        )
+        lblFolder = label("Folder", "name")
+        lblFolder.setBuddy(txtFolder)
+        layFolder.addWidget(lblFolder)
+        layFolder.addWidget(txtFolder)
+        objDialog.layFields.addWidget(wgtFolder)
+        wgtFolder.hide()
+        pthBeside = objLayout.pthRoot.parent
+
+        def named(strName: str) -> None:
+            """The folder follows the name until somebody types another one."""
+            if not txtFolder.isModified():
+                txtFolder.setText(str(pthBeside / (clean_profile(strName) or "PalServer 2")))
+
+        def chosen(intStart: int) -> None:
+            """Only a copy needs a folder right away."""
+            wgtFolder.setVisible(intStart == 1)
+            objDialog.fit()
+
+        txtName.textChanged.connect(named)
+        cboStart.currentIndexChanged.connect(chosen)
+        named("")
+    txtName.textChanged.connect(lambda strNow: objDialog.btnGo.setEnabled(bool(strNow.strip())))
+    objDialog.btnGo.setEnabled(False)
+    txtName.setFocus()
+    if objDialog.exec() != Ask.DialogCode.Accepted:
+        return None
+    return txtName.text().strip(), txtFolder.text().strip() if cboStart.currentIndex() == 1 else ""
 
 
 def ask_link(frmWindow: Window, objPart: Servers) -> None:

@@ -336,6 +336,25 @@ class Servers(BaseRuntime):
                 if objLine.enmReach is not Reach.HERE:
                     self._objLoop.call_soon_threadsafe(objLine.nudge)
 
+    def rooms(self) -> dict[str, int]:
+        """How many more servers fit on each other computer that can be reached."""
+        return self._wait(self._rooms(), 20)
+
+    async def _rooms(self) -> dict[str, int]:
+        """Asks one server of every computer. An older version of the app does not know the question."""
+        dicLines: dict[str, Line] = {}
+        for strId, objLine in self._dicLines.items():
+            if not strId.startswith(HERE) and objLine.enmReach is Reach.HERE and objLine.may("update"):
+                dicLines.setdefault(self._where(strId).rpartition(":")[0] or self._where(strId), objLine)
+        lstSaid = await asyncio.gather(
+            *(objLine.call("GET", "/api/room") for objLine in dicLines.values()), return_exceptions=True
+        )
+        return {
+            strWhere: varSaid["more"]
+            for strWhere, varSaid in zip(dicLines, lstSaid, strict=True)
+            if isinstance(varSaid, dict) and isinstance(varSaid.get("more"), int)
+        }
+
     def _need(self, strId: str) -> Line:
         """The connection to a server."""
         if objLine := self._dicLines.get(strId):

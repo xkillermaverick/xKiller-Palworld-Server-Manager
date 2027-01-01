@@ -105,7 +105,7 @@ Selling
 - [ ] Signed messages to other systems when a server is ready, paused, down, or has a new backup.
 - [x] A module for WHMCS. Not tried inside a real WHMCS.
 - [ ] Modules for Paymenter, Blesta and WemX, which can use the same interface.
-- [ ] Templates: a finished server with settings, mods, limits and ports in one step. The app picks free ports and the computer with the most room.
+- [x] Templates: every server is one. Servers, Add server, "A copy of this server" makes another one with the same mods, settings and limits, a new world and free ports (`core/another.py`). Not yet: on another computer, and by itself when the shop has no server left.
 
 Running many
 
@@ -113,7 +113,7 @@ Running many
 - [ ] Try an update on one server first, and go on with the others only when it stayed healthy. Go back by itself when it did not.
 - [x] Backups on S3 storage or in a WebDAV folder (`core/away.py`), with a number that stays there. One that comes back is opened first. Not over SFTP.
 - [ ] Move a server to another computer with one short stop.
-- [ ] Room left: how many more servers fit on each computer, measured from what the ones there really use.
+- [x] Room left: how many more servers fit on each computer, measured from what the ones there really use (Servers, Room left; `sizing.room_left`).
 - [x] Numbers for Prometheus and Grafana (`core/site/numbers.py`): `/metrics` on the control panel, with a key that is made when it is turned on under Remote control, People. "Copy the settings" gives the lines for prometheus.yml. Never tried with a real Prometheus.
 
 Looking professional

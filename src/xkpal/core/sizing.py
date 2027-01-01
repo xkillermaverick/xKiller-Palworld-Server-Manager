@@ -15,7 +15,7 @@ import psutil
 
 from . import disks, paths, tuning
 from .layout import WINDOWS
-from .needs import GB, Need
+from .needs import GB, Need, NeedLog
 from .text import count
 from .tuning import Speed
 
@@ -392,6 +392,19 @@ def now(objEngine: Engine) -> Now:
 def size_up(objEngine: Engine) -> Fit:
     """Looks at this computer and this server."""
     return look(this_computer(objEngine), wish(objEngine), now(objEngine))
+
+
+def room_left(objEngine: Engine) -> int:
+    """How many more servers like this one fit into the memory of this computer while all of them are busy."""
+    from .another import servers
+
+    objComputer, objFit = this_computer(objEngine), size_up(objEngine)
+    dblFree = objComputer.room(objEngine.settings.objSize.blnPlaysHere, 1)
+    for objSettings, pthRoot in servers():
+        if objSettings.objServer.strFolder:
+            objThere = Now(lstNeeds=NeedLog(pthRoot / "needs.json").rows())
+            dblFree -= look(objComputer, Wish(objSettings.objSize.intPeople), objThere).dblBusy
+    return max(0, int(dblFree / objFit.dblBusy))
 
 
 def use(objEngine: Engine, lstAdvice: Sequence[Advice]) -> tuple[bool, Advice]:

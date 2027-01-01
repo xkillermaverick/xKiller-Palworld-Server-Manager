@@ -8,7 +8,7 @@ from itertools import islice
 from typing import TYPE_CHECKING, Any
 
 from .... import __version__
-from ... import actions, eventfile
+from ... import actions, eventfile, sizing
 from ...engine import Engine, Snapshot
 from ...events import Event, Kind
 from ...metrics import pieces
@@ -208,7 +208,14 @@ def hold(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     objHost.do(objCaller, lambda: objHost.objEngine.hold(strWhy, blnStart=blnStart) and None)
 
 
+def room(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, int | None]:
+    """How many more servers the computer of this server could carry."""
+    objEngine = objHost.objEngine
+    return {"more": None if objEngine.distant else sizing.room_left(objEngine)}
+
+
 ROUTES = (
+    Route("GET", "/api/room", room, "update"),
     Route("POST", "/api/hold", hold, "power", blnProof=True),
     Route("GET", "/api/state", state, "view"),
     Route("GET", "/api/graph", graph, "view", "overview"),
