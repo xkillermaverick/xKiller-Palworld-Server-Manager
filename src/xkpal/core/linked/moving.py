@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from .code import LinkError
 from .copying import Part, allowed, copy
@@ -31,30 +32,49 @@ def problem(objFrom: Line, objTo: Line) -> str:
     return ""
 
 
-async def _do(objLine: Line, strJob: str, fncNote: Callable[[str], None], intMinutes: int = 0) -> None:
+def quiet(_strNote: str) -> None:
+    """For work that nobody is waiting for."""
+
+
+async def do(objLine: Line, strJob: str, fncNote: Callable[[str], None] = quiet, intMinutes: int = 0) -> None:
     """Has one of them do a job, and waits for its end."""
     await work(objLine, Round(BY_ID[strJob], [Turn("", "")], {"minutes": intMinutes} if strJob == "stop" else {}), fncNote)
 
 
+async def copies(objLine: Line) -> list[dict[str, Any]]:
+    """The backups there that are files, the newest first. Palworld's own are folders."""
+    return [dicOne for dicOne in await objLine.call("GET", BACKUPS) if not dicOne["game"]]
+
+
+async def bring(objFrom: Line, objTo: Line, strId: str, pthFolder: Path) -> None:
+    """Carries one backup over, when it is not there yet."""
+    if any(dicOne["id"] == strId for dicOne in await copies(objTo)):
+        return
+    pthFile = pthFolder / "world.zip"
+    await objFrom.take(f"{BACKUPS}/file", {"id": strId}, pthFile)
+    await objTo.give(f"{BACKUPS}/upload", {"name": strId}, pthFile)
+
+
+async def put(objTo: Line, strId: str, fncNote: Callable[[str], None] = quiet) -> None:
+    """Puts a backup that is there into its place. The world that is there now is backed up first."""
+    intBefore = finished(objTo)
+    await objTo.call("POST", f"{BACKUPS}/restore", {"id": strId})
+    await wait_for_job(objTo, intBefore, fncNote)
+
+
 async def _carry(objFrom: Line, objTo: Line, pthFolder: Path, fncNote: Callable[[str], None]) -> None:
-    """Brings the world over, as the backup that was just made."""
+    """Brings the world over, as a backup that is made now."""
     fncNote("Backing up")
-    setBefore = {dicOne["id"] for dicOne in await objFrom.call("GET", BACKUPS)}
-    await _do(objFrom, "backup", fncNote)
-    lstNew = [
-        dicOne for dicOne in await objFrom.call("GET", BACKUPS) if dicOne["id"] not in setBefore and not dicOne["game"]
-    ]
+    setBefore = {dicOne["id"] for dicOne in await copies(objFrom)}
+    await do(objFrom, "backup", fncNote)
+    lstNew = [dicOne for dicOne in await copies(objFrom) if dicOne["id"] not in setBefore]
     if not lstNew:
         raise LinkError("There is no backup of the world.")
     strId = str(lstNew[0]["id"])
     fncNote("Carrying the world over")
-    pthFile = pthFolder / "world.zip"
-    await objFrom.take(f"{BACKUPS}/file", {"id": strId}, pthFile)
-    await objTo.give(f"{BACKUPS}/upload", {"name": strId}, pthFile)
+    await bring(objFrom, objTo, strId, pthFolder)
     fncNote("Putting the world in its place")
-    intBefore = finished(objTo)
-    await objTo.call("POST", f"{BACKUPS}/restore", {"id": strId})
-    await wait_for_job(objTo, intBefore, fncNote)
+    await put(objTo, strId, fncNote)
 
 
 async def move(objFrom: Line, objTo: Line, intMinutes: int, pthFolder: Path, fncNote: Callable[[str], None]) -> str:
@@ -66,15 +86,15 @@ async def move(objFrom: Line, objTo: Line, intMinutes: int, pthFolder: Path, fnc
         await copy(objFrom, objTo, set(Part), pthFolder)
     blnRan = bool(objFrom.dicState.get("running"))
     if blnRan:
-        await _do(objFrom, "stop", fncNote, intMinutes)
+        await do(objFrom, "stop", fncNote, intMinutes)
     try:
         await _carry(objFrom, objTo, pthFolder, fncNote)
-        await _do(objTo, "start", fncNote)
+        await do(objTo, "start", fncNote)
     except LinkError as excError:
         if not blnRan:
             raise
         # Players get their server back. What is on the other one is only a copy.
-        await _do(objTo, "stop", fncNote)
-        await _do(objFrom, "start", fncNote)
+        await do(objTo, "stop", fncNote)
+        await do(objFrom, "start", fncNote)
         raise LinkError(f"{excError} The server runs where it was.") from excError
     return "The world runs in its new place. Players need the new address, and the old server stays closed."

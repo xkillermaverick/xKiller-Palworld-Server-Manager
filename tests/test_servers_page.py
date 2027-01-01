@@ -11,6 +11,7 @@ from xkpal.core.linked import neighbours, turns
 from xkpal.core.linked.code import read_code
 from xkpal.core.linked.copying import Difference, Part
 from xkpal.core.linked.line import Reach
+from xkpal.core.linked.spare import Spare
 from xkpal.core.parts.servers import Server
 from xkpal.ui.forms import Choice
 
@@ -53,6 +54,7 @@ class Fleet:
     def __init__(self) -> None:
         """Four servers, each in another condition."""
         self.objRound: turns.Round | None = None
+        self.objSpare: Spare | None = None
         self.lstAsked: list[tuple[Any, ...]] = []
         self.lstServers = [
             made_up("here:", "Clan", blnThis=True, blnHere=True, strWhere="This window"),
@@ -84,6 +86,24 @@ class Fleet:
     def share(self, *varAsked: Any) -> None:
         """Shared bans."""
         self.lstAsked.append(("share", *varAsked))
+
+    def move(self, *varAsked: Any) -> None:
+        """A world goes to another server."""
+        self.lstAsked.append(("move", *varAsked))
+
+    def set_spare(self, strFrom: str, objSpare: Spare | None) -> None:
+        """Who keeps a copy of it."""
+        self.objSpare = objSpare
+        self.lstAsked.append(("spare", strFrom, objSpare and (objSpare.strTo, objSpare.intHours, objSpare.intSilent)))
+
+    @property
+    def objBook(self) -> Fleet:
+        """It is its own book."""
+        return self
+
+    def spare_of(self, _strId: str) -> Spare | None:
+        """What was chosen before."""
+        return self.objSpare
 
     def differences(self, _strFrom: str, strTo: str, _setParts: set[Part]) -> list[Difference]:
         """One setting is different."""
@@ -229,6 +249,39 @@ def test_what_the_menu_offers(fleet: Fleet, window: Any) -> None:
     assert not menu("a")["Restart"]
     assert "Unlink" in menu("b")
     assert not menu("b")["Copy to other servers"]
+
+
+def test_moving_and_a_spare_server(fleet: Fleet, window: Any, answers: list[Any]) -> None:
+    """Only servers that can take a world are offered."""
+    from PySide6.QtWidgets import QComboBox
+
+    fleet.lstServers.append(made_up("c", "Attic", setRights=moving.RIGHTS))
+
+    def choose(*tupWanted: str) -> Any:
+        """Picks these words, one in each list."""
+
+        def pick(objDialog: Any) -> bool:
+            """Somebody at the window."""
+            lstChoices = objDialog.findChildren(QComboBox)
+            assert lstChoices[0].findText("Events") < 0
+            for cboOne, strWanted in zip(lstChoices, tupWanted, strict=True):
+                assert cboOne.findText(strWanted) >= 0, [cboOne.itemText(intAt) for intAt in range(cboOne.count())]
+                cboOne.setCurrentText(strWanted)
+            return True
+
+        return pick
+
+    answers.extend(
+        (
+            choose("Attic", "5 minutes before"),
+            choose("Attic", "Every hour", "After 10 minutes"),
+            choose("None", "Every hour", "After 10 minutes"),
+        )
+    )
+    window.page._move("here:")
+    window.page._spare("here:")
+    window.page._spare("here:")
+    assert fleet.lstAsked == [("move", "here:", "c", 5), ("spare", "here:", ("c", 1, 10)), ("spare", "here:", None)]
 
 
 def test_names_bans_and_settings(fleet: Fleet, window: Any, answers: list[Any]) -> None:

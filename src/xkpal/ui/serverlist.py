@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QRectF, QSize, Qt
@@ -16,8 +16,10 @@ from ..core.language import Name, shown
 from ..core.linked.code import LinkError
 from ..core.linked.copying import RIGHTS, Part
 from ..core.linked.line import Reach
+from ..core.linked.spare import Spare
 from ..core.linked.turns import Job, Step, Turn
 from ..core.paths import clean_profile
+from ..core.schedule import every
 from . import scenery
 from .forms import Choice
 from .widgets import EDGE, Ask, Switch, button, label, row, set_role
@@ -33,6 +35,9 @@ NARROWEST = 400  # The line without any reading.
 WARNINGS = (0, 1, 5, 10, 15, 30)
 # Minutes a server is watched after its update, before the others follow.
 WATCHES = (10, 30, 60, 360, 1440)
+# How often a spare server gets a copy, and after how many minutes of silence it opens.
+SPARE_HOURS = (1, 3, 6, 12, 24)
+SPARE_SILENT = (0, 5, 10, 30, 60)
 PARTS = {Part.WORLD: "World settings", Part.SPEED: "Speed", Part.MODS: "Mods"}
 STEP_WORDS = {
     Step.WAITING: "Waiting for its turn.",
@@ -464,6 +469,43 @@ def ask_move(wgtParent: QWidget, objFrom: Server, lstServers: Sequence[Server]) 
     if objDialog.exec() != Ask.DialogCode.Accepted:
         return None
     return str(cboTo.currentData()), int(cboWarn.currentData())
+
+
+def ask_spare(
+    wgtParent: QWidget, objFrom: Server, lstServers: Sequence[Server], objNow: Spare | None
+) -> tuple[Spare | None] | None:
+    """Asks which server keeps a fresh copy of this one, and when it opens. Gives that in a tuple, or nothing."""
+    objDraft = replace(objNow) if objNow is not None else Spare(objFrom.strId)
+    strText = "It always has a fresh copy of this world."
+    if objNow is not None and objNow.blnTook:
+        strText = "The world runs on the spare server now. Move it back with Servers, Move the world."
+    objDialog = Ask(wgtParent, f"Spare server for {objFrom.strTitle}", strText, "Save")
+    cboTo, cboEvery, cboSilent = Choice(), Choice(), Choice()
+    cboTo.addItem(shown("None"), "")
+    for objServer in lstServers:
+        cboTo.addItem(Name(objServer.strTitle), objServer.strId)
+    cboTo.setCurrentIndex(max(0, cboTo.findData(objDraft.strTo)))
+    _field(objDialog, "Server", cboTo)
+    for intHours in SPARE_HOURS:
+        cboEvery.addItem(shown(every(intHours * 3600)), intHours)
+    cboEvery.setCurrentIndex(max(0, cboEvery.findData(objDraft.intHours)))
+    _field(objDialog, "Copy", cboEvery)
+    for intMinutes in SPARE_SILENT:
+        cboSilent.addItem(shown(f"After {text.duration(intMinutes * 60)}" if intMinutes else "Never"), intMinutes)
+    cboSilent.setCurrentIndex(max(0, cboSilent.findData(objDraft.intSilent)))
+    strWhy = "What was built since the last copy is missing there. The first one is closed when it comes back."
+    _field(objDialog, "Open it when this one does not answer", cboSilent, strWhy)
+    if objDialog.exec() != Ask.DialogCode.Accepted:
+        return None
+    strTo = str(cboTo.currentData())
+    if not strTo:
+        return (None,)
+    if strTo != objDraft.strTo:
+        objDraft = Spare(objFrom.strId, strTo)
+    if cboEvery.currentData() < objDraft.intHours:
+        objDraft.dblLooked = 0.0
+    objDraft.intHours, objDraft.intSilent = int(cboEvery.currentData()), int(cboSilent.currentData())
+    return (objDraft,)
 
 
 def _value(varValue: Any) -> str:

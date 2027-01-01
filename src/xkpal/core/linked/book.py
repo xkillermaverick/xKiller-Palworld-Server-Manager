@@ -9,6 +9,7 @@ from pathlib import Path
 from ..files import read_json, write_json
 from ..secrets import SecretStore
 from ..settings import from_dict, to_dict
+from .spare import Spare
 
 
 @dataclass(slots=True)
@@ -36,6 +37,7 @@ class Kept:
     lstSharing: list[str] = field(default_factory=list)
     # Those with the same invited players.
     lstInviting: list[str] = field(default_factory=list)
+    lstSpares: list[Spare] = field(default_factory=list)
 
 
 class Book:
@@ -91,6 +93,7 @@ class Book:
             objKept.dicGroups.pop(strId, None)
             objKept.lstSharing = [strOne for strOne in objKept.lstSharing if strOne != strId]
             objKept.lstInviting = [strOne for strOne in objKept.lstInviting if strOne != strId]
+            objKept.lstSpares = [objOne for objOne in objKept.lstSpares if strId not in (objOne.strFrom, objOne.strTo)]
             self._objSecrets.set(f"link.{strId}", "")
             self._save()
 
@@ -125,6 +128,24 @@ class Book:
                 dicWhere[strId] = strPlain
             else:
                 dicWhere.pop(strId, None)
+            self._save()
+
+    # Spare servers
+
+    def spares(self) -> list[Spare]:
+        """Which servers keep a copy of others."""
+        with self._lckGuard:
+            return list(self._objKept.lstSpares)
+
+    def spare_of(self, strId: str) -> Spare | None:
+        """The one that keeps a copy of this server."""
+        return next((objOne for objOne in self.spares() if objOne.strFrom == strId), None)
+
+    def set_spare(self, strId: str, objSpare: Spare | None) -> None:
+        """Keeps what was chosen or found out. Nothing ends it."""
+        with self._lckGuard:
+            lstRest = [objOne for objOne in self._objKept.lstSpares if objOne.strFrom != strId]
+            self._objKept.lstSpares = [*lstRest, objSpare] if objSpare is not None else lstRest
             self._save()
 
     # Sharing

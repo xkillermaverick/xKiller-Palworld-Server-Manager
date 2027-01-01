@@ -81,9 +81,9 @@ Free for everybody, also for somebody with ten servers of their own. Each server
 - [x] Copy world settings from one server to others, showing the differences first. Names, ports and passwords stay as they are.
 - [x] Copy the speed settings and mods the same way (`core/linked/copying.py`, `core/modstore/packing.py`). Mods that only the other server has stay. UE4SS and PalSchema do not go along; each server installs them itself. Only for linked managers, never for customers. A mod a running server uses is only replaced after that server was stopped.
 - [x] Move a world from one linked server to another (Servers, Move the world; `core/linked/moving.py`): settings and mods first, then one short stop. When something goes wrong, the old one opens again.
-- [ ] Keep backups on another linked computer. They can be sent there already (`/api/backups/upload`).
+- [x] Keep backups on another linked computer: that is what a spare server does.
 - [x] When a computer goes silent, the others say so.
-- [ ] Start the world of a silent computer somewhere else from the newest backup. A choice for the user, because two living copies of one world would drift apart.
+- [x] Start the world of a silent computer somewhere else from the newest copy (Servers, Spare server; `core/linked/spare.py`). Off until somebody chooses after how many minutes. It only happens when the first server was open when it was last seen, and when this computer reaches the internet itself. The first one is closed when it comes back, and its world is moved back by hand. Tried between two copies of the app with stand-in servers.
 - [ ] One place for the alerts and the event log of all of them.
 - [x] People with their own servers: an account can be kept to the ones you choose.
 
@@ -165,7 +165,7 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [x] Bring back one player: one character with Pals and items out of an older copy, without setting anybody else back (`core/worlds/recall.py`; Save editor, Player, and in the control panel). A Pal or a weapon that is somewhere else now is not made twice. Pals in bases, the Dimensional Pal Storage and players who are not in the world any more are left out. Tried on real worlds, not yet opened in the game.
 - [x] Customers bring back a player themselves: Backups, Choose a player. Whoever may restore backups may do it; without the save editor only so often a week (Remote control, People). Not from the window, and not yet with a limit for each customer.
 - [ ] A help desk that answers first: a customer presses "Something is wrong", the app looks at the server, repairs what it knows and explains the rest in the customer's language. Only what is left becomes a ticket, with all the facts in it.
-- [ ] A spare computer: it always has a fresh copy of the worlds. When the first computer goes silent, the servers start there, and the first one is kept from starting them too.
+- [x] A spare computer, see 5b.
 - [ ] Servers move by themselves to a computer with more room, at night and while nobody plays.
 - [ ] What each server costs and earns: electricity, memory and processor it really used, beside its price.
 - [x] A promise that can be proven: choose the time online you promised under Console, Report. The report says what broke it and how much time is owed. There is no amount of money, because the app does not know prices.

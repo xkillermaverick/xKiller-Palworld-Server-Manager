@@ -28,6 +28,7 @@ from ..serverlist import (
     ask_move,
     ask_name,
     ask_round,
+    ask_spare,
     ask_which,
 )
 from ..widgets import EDGE, Ask, Door, Group, Line, Page, Panel, button, clear, label
@@ -444,6 +445,8 @@ class ServersPage(Page):
         actCopy = mnuMore.addAction(shown("Copy to other servers"), lambda: self._copy(strId))
         actCopy.setEnabled(objServer.enmReach is Reach.HERE and len(self._dicLines) > 1)
         actMove = mnuMore.addAction(shown("Move the world"), lambda: self._move(strId))
+        actSpare = mnuMore.addAction(shown("Spare server"), lambda: self._spare(strId))
+        actSpare.setEnabled(len(self._dicLines) > 1)
         actMove.setEnabled(blnFree and objServer.enmReach is Reach.HERE and len(self._dicLines) > 1)
         if not objServer.blnHere:
             mnuMore.addSeparator()
@@ -485,17 +488,29 @@ class ServersPage(Page):
 
         self.objBridge.run(lambda: {strOne: objPart.differences(strId, strOne, setParts) for strOne in lstTo}, compared)
 
+    def _can_take(self, strId: str) -> list[Server]:
+        """The other servers that a world can be brought to."""
+        return [
+            objOne
+            for objOne in (self.part.everyone() if self.part else ())
+            if objOne.strId != strId and objOne.enmReach is Reach.HERE and objOne.setRights >= moving.RIGHTS
+        ]
+
+    def _spare(self, strId: str) -> None:
+        """Which server keeps a copy of this one."""
+        objPart, objServer = self.part, self._server(strId)
+        if objPart is None or objServer is None:
+            return
+        tupWanted = ask_spare(self.frmWindow, objServer, self._can_take(strId), objPart.objBook.spare_of(strId))
+        if tupWanted is not None:
+            self.objBridge.attempt(lambda: objPart.set_spare(strId, tupWanted[0]))
+
     def _move(self, strId: str) -> None:
         """Moves the world of one server to another one."""
         objPart, objServer = self.part, self._server(strId)
         if objPart is None or objServer is None:
             return
-        lstCan = [
-            objOne
-            for objOne in objPart.everyone()
-            if objOne.strId != strId and objOne.enmReach is Reach.HERE and objOne.setRights >= moving.RIGHTS
-        ]
-        if (tupWanted := ask_move(self.frmWindow, objServer, lstCan)) is not None:
+        if (tupWanted := ask_move(self.frmWindow, objServer, self._can_take(strId))) is not None:
             self.objBridge.attempt(lambda: objPart.move(strId, *tupWanted))
 
     def _add(self) -> None:

@@ -17,23 +17,25 @@ import threading
 import time
 from collections.abc import Callable, Collection, Coroutine
 from concurrent.futures import Future
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from pathlib import Path
 from typing import Any
 
 import aiohttp
 
 from ... import __version__
+from .. import addresses
 from ..engine import Engine
 from ..events import Kind, Level
 from ..features import BaseRuntime
-from ..linked import ServersChanged, moving, neighbours
+from ..linked import ServersChanged, moving, neighbours, spare
 from ..linked.book import Book, Known
 from ..linked.code import LinkCode, LinkError, read_code
 from ..linked.copying import Difference, Part, copy, differences
 from ..linked.gateway import Gateway, close_all
 from ..linked.line import SITE_MARK, Line, Pin, Place, Reach, Refused, fetch, pin, timeouts, words_for
 from ..linked.sharing import SharedGuests, Sharing
+from ..linked.spare import Spare
 from ..linked.turns import BY_ID, Round, Step, Turn, play
 
 logApp = logging.getLogger(__name__)
@@ -92,6 +94,7 @@ class Servers(BaseRuntime):
         self._dblLookedAt = 0.0
         self._dblSharedAt = 0.0
         self._objShare: asyncio.Task[int] | None = None
+        self._objSpare: asyncio.Task[None] | None = None
         self.objRound: Round | None = None
         self._objPlay: Future[None] | None = None
 
@@ -229,6 +232,8 @@ class Servers(BaseRuntime):
             self._dblLookedAt = dblNow
             await self._look()
         self._watch(dblNow)
+        if self.objBook.spares() and not self.busy and (self._objSpare is None or self._objSpare.done()):
+            self._objSpare = asyncio.create_task(self._look_after_spares(dblNow))
         for strId, objGateway in list(self._dicGateways.items()):
             if objGateway.idle:
                 del self._dicGateways[strId]
@@ -240,6 +245,71 @@ class Servers(BaseRuntime):
             if max(len(dicSharing), len(dicInviting)) > 1:
                 self._objShare = asyncio.create_task(self._carry(dicSharing, dicInviting))
                 self._objShare.add_done_callback(self._shared)
+
+    async def _look_after_spares(self, dblNow: float) -> None:
+        """Fresh copies for the spare servers, and what is due when a computer went silent or came back."""
+        for objSpare in self.objBook.spares():
+            objFrom, objTo = self._dicLines.get(objSpare.strFrom), self._dicLines.get(objSpare.strTo)
+            if objFrom is None or objTo is None:
+                continue
+            strFrom, strTo, tupBefore = self._title(objSpare.strFrom), self._title(objSpare.strTo), astuple(objSpare)
+            try:
+                if objFrom.enmReach is Reach.HERE and objFrom.dicState:
+                    await self._with_both(objSpare, objFrom, objTo, dblNow)
+                elif self._is_due(objSpare, objFrom, objTo, dblNow) and await asyncio.to_thread(self._online):
+                    await spare.take_over(objSpare, objTo)
+                    objSpare.blnTook = True
+                    strText = f"{strFrom} went silent. Players need the address of {strTo}."
+                    self.objEngine.announce_event(Kind.STARTED, f"{strTo} took over", strText, Level.WARNING)
+            except LinkError as excError:
+                # Once is enough. The next try is made with the next copy.
+                objSpare.blnRan = objFrom.enmReach is Reach.HERE and objSpare.blnRan
+                strTitle = f"The spare server of {strFrom} needs a look"
+                self.objEngine.announce_event(Kind.TASK_FAILED, strTitle, str(excError), Level.WARNING)
+            if astuple(objSpare) != tupBefore and self.objBook.spare_of(objSpare.strFrom) is objSpare:
+                await asyncio.to_thread(self.objBook.set_spare, objSpare.strFrom, objSpare)
+
+    async def _with_both(self, objSpare: Spare, objFrom: Line, objTo: Line, dblNow: float) -> None:
+        """The first one answers. It may not open the same world twice, and otherwise its copy is renewed."""
+        blnRuns = bool(objFrom.dicState.get("running"))
+        if objSpare.blnTook:
+            if blnRuns and objTo.enmReach is Reach.HERE and objTo.dicState.get("running"):
+                await moving.do(objFrom, "stop")
+                strTitle = f"{self._title(objSpare.strFrom)} was closed, because its world runs on the spare server"
+                strText = "Move the world back when it suits you: Servers, Move the world."
+                self.objEngine.announce_event(Kind.STOPPED, strTitle, strText, Level.WARNING)
+            elif blnRuns:
+                # Somebody closed the spare one, so the first one counts again.
+                objSpare.blnTook = False
+            return
+        objSpare.blnRan = blnRuns
+        await spare.refresh(objSpare, objFrom, objTo, dblNow)
+
+    def _is_due(self, objSpare: Spare, objFrom: Line, objTo: Line, dblNow: float) -> bool:
+        """Says if the spare one should open now."""
+        return bool(
+            objSpare.intSilent
+            and objSpare.blnRan
+            and not objSpare.blnTook
+            and objSpare.strFrom in self._setSilent
+            and dblNow - objFrom.dblChanged > objSpare.intSilent * 60
+            and objTo.enmReach is Reach.HERE
+        )
+
+    @staticmethod
+    def _online() -> bool:
+        """Says if this computer reaches the internet. If not, it is probably this one that is cut off."""
+        try:
+            return bool(addresses.internet())
+        except (OSError, ValueError):
+            return False
+
+    def set_spare(self, strFrom: str, objSpare: Spare | None) -> None:
+        """Lets one server keep a copy of another one, or ends that. The copies that are there stay."""
+        if objSpare is not None and (strWhy := moving.problem(self._need(strFrom), self._need(objSpare.strTo))):
+            raise LinkError(strWhy)
+        self.objBook.set_spare(strFrom, objSpare)
+        self._changed()
 
     async def _carry(self, dicSharing: dict[str, Line], dicInviting: dict[str, Line]) -> int:
         """Makes both kinds of lists the same. Gives how many bans were carried. An invitation is no news."""
@@ -574,6 +644,10 @@ class Servers(BaseRuntime):
                 with tempfile.TemporaryDirectory(prefix="xkpal-") as strFolder:
                     strSaid = await moving.move(objFrom, objTo, intMinutes, Path(strFolder), note)
                 objTurn.enmStep, objTurn.strNote = Step.DONE, strSaid
+                if (objSpare := self.objBook.spare_of(strTo)) is not None and objSpare.strTo == strFrom:
+                    # The world is home again.
+                    objSpare.blnTook = False
+                    await asyncio.to_thread(self.objBook.set_spare, strTo, objSpare)
                 self.objEngine.announce_event(Kind.NOTE, f"World moved: {objTurn.strName}", strSaid, Level.GOOD)
             except LinkError as excError:
                 objTurn.enmStep, objTurn.strNote = Step.FAILED, str(excError)

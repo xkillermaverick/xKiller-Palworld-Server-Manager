@@ -25,6 +25,7 @@ from xkpal.core.linked.code import LinkCode, LinkError, mark, proof, read_code, 
 from xkpal.core.linked.copying import Part
 from xkpal.core.linked.line import Line, Place, Reach
 from xkpal.core.linked.sharing import agree
+from xkpal.core.linked.spare import Spare
 from xkpal.core.modstore.keeper import Origin
 from xkpal.core.parts import servers
 from xkpal.core.parts.servers import HERE
@@ -581,3 +582,57 @@ def test_only_backups_come_in(pair: Pair, tmp_path: Path) -> None:
             give(strName)
     pthFolder = pair.objFar.objEngine.backup_folder
     assert not pthFolder.is_dir() or not any(pthFolder.iterdir())
+
+
+def test_a_spare_server_takes_over_and_gives_back(pair: Pair, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It gets a copy, opens when the other computer is silent, and keeps that one closed when it is back."""
+    monkeypatch.setattr(servers, "_SILENT", 0.5)
+    monkeypatch.setattr(servers.Servers, "_online", staticmethod(lambda: True))
+    objNear, objFar = pair.objNear, pair.objFar
+    objFar.up()
+    pair.link()
+    until(lambda: pair.far.dicState.get("link") == "ready" and pair.near.enmReach is Reach.HERE)
+    pthWorld = next(objFar.objEngine.objLayout.worlds.iterdir())
+    (pthWorld / "Players").mkdir(exist_ok=True)
+    (pthWorld / "Players" / "ada.sav").write_bytes(b"a castle")
+    strFar, strNear = pair.far.strId, pair.near.strId
+    pair.part.set_spare(strFar, Spare(strFar, strNear, intSilent=1))
+    objBook = pair.part.objBook
+    until(lambda: objBook.spare_of(strFar).strCopy and objBook.spare_of(strFar).blnRan, 60)
+    # Its computer is gone. A minute is long for a test.
+    objBook.spare_of(strFar).intSilent = 0.01
+    pair.site.stop()
+    until(lambda: objBook.spare_of(strFar).blnTook, 90)
+    until(lambda: objNear.objEngine.objSnapshot.running)
+    assert (objNear.objEngine.objLayout.worlds / pthWorld.name / "Players" / "ada.sav").read_bytes() == b"a castle"
+    assert any("took over" in strTitle for strTitle in objNear.titles())
+    # It comes back, and its server still runs: two copies of one world must not live on.
+    pair.site.start()
+    pair.part.look_now()
+    until(lambda: not objFar.objEngine.objSnapshot.running, 60)
+    until(lambda: any("was closed, because" in strTitle for strTitle in objNear.titles()))
+    until(lambda: pair.far.enmReach is Reach.HERE and pair.near.dicState.get("link") == "ready" and not pair.part.busy)
+    objRound = pair.part.move(strNear, strFar, 0)
+    until(lambda: objRound.over, 120)
+    assert objRound.lstTurns[0].enmStep == "done", objRound.lstTurns
+    until(lambda: not objBook.spare_of(strFar).blnTook)
+
+
+@pytest.mark.parametrize("strWhy", ["closed", "offline"])
+def test_a_spare_server_stays_closed(pair: Pair, monkeypatch: pytest.MonkeyPatch, strWhy: str) -> None:
+    """When the other one was closed on purpose, or when it is this computer that is cut off."""
+    monkeypatch.setattr(servers, "_SILENT", 0.5)
+    monkeypatch.setattr(servers.Servers, "_online", staticmethod(lambda: strWhy == "closed"))
+    pair.link()
+    until(lambda: pair.far.dicState and pair.near.enmReach is Reach.HERE)
+    strFar = pair.far.strId
+    pair.part.set_spare(strFar, Spare(strFar, pair.near.strId, intSilent=1, strCopy="x", blnRan=strWhy == "offline"))
+    until(lambda: pair.part._setSeen)
+    objSpare = pair.part.objBook.spare_of(strFar)
+    until(lambda: objSpare.dblLooked)
+    pair.site.stop()
+    until(lambda: strFar in pair.part._setSilent)
+    objSpare.intSilent, objSpare.blnRan = 0.01, strWhy == "offline"
+    time.sleep(3)
+    assert not objSpare.blnTook
+    assert not pair.objNear.objEngine.objSnapshot.running
