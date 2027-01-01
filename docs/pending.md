@@ -4,6 +4,8 @@
 
 December 30, 2026. The open jobs are in [todo.md](todo.md); this is the order for the next days.
 
+Everything of 3.7.0 was built and opened on real computers at GitHub on January 1 (run 53093960330): Windows on Intel and ARM, both Macs, 18 kinds of Linux. Nothing was published.
+
 On `main` as 3.7.0, not released yet (the whole list is at the top of `assets/changelog.txt`): the launcher of Windows shows a native preloader (`packaging/preloader.h`), the choice of a Python (`core/otherpython.py`), new installations go into `Program Files\xKiller Clan`; any antivirus of the computer can scan (`core/scanners/other.py`: ESET, Kaspersky, Avast, AVG, Bitdefender for businesses and Emsisoft by their own program, all others through AMSI; never tried with a real one); guilds, chests of a base, Pals as a file and breeding in the save editor; the app says when nobody can reach the internet address; alerts to Gotify, Bark, WeCom, DingTalk and Home Assistant; icon, manifest, humans.txt and ads.txt for the user's websites; the app without a screen and in a container; the event log as files, with designs that the website can renew (`core/eventfile.py`, `core/eventlook.py`, `assets/log.json`); the themes of the website's gallery under Appearance (DLC). The antivirus door of Windows (AMSI) was tried on a real Windows at GitHub (run 52928393134). The checks passed on Windows and Linux (run 52793090854). The Intel Mac at GitHub sometimes has no internet, then the tests with real programs fail there.
 
 Added in the evening of December 31: seasons (`core/seasons.py`), the report of a month with a promised time online (`core/online.py`), another server like this one and the room that is left (`core/another.py`, `sizing.room_left`), signed messages to other systems, "View as" for customers, a world that can be taken along after the end, and the download of a test that is used for the update. Seasons ran on a real Palworld server at GitHub (run 53061885921). The rest was only tried with the stand-in server.
@@ -37,7 +39,7 @@ Small things left over:
 - [x] A hint for Xbox and PlayStation under "How players join".
 - [x] At some widths of the window the last Pals or items of a box were out of sight, because Qt put one tile less in a line than there was room for. Repaired after 3.6.0 in `ui/worldedit/tiles.py`, part of the next release.
 - [x] The self-test of a finished build does not say that the version runs well, so a slow computer could take a new version for a broken one. Repaired after 3.6.0 in `core/bundle.py`, part of the next release.
-- [ ] An Intel Mac stopped answering in the self-test of 3.5.0 and once more in 3.6.0 (job 161997761339): the window was open, the main thread waited in `ui/app.py` line 215, and the time limit of 200 seconds ended it. The second try passed both times. The cause is not known.
+- [ ] An Intel Mac stopped answering in the self-test of 3.5.0 and once more in 3.6.0 (job 161997761339): the window was open, the main thread waited in `ui/app.py` line 215, and the time limit of 200 seconds ended it. It happened again with 3.7.0 (run 53093960330), always in the very first start after the build. The second try passed every time. The cause is not known.
 
 **GitHub.** Every finding of the code scan is fixed or closed with a reason, and no warning is open. Still to do: a public board with the plans, a page of its own through GitHub Pages, and the picture for shared links, which only the owner can upload (Settings, General, Social preview).
 

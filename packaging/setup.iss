@@ -41,6 +41,7 @@ SetupIconFile={#Source}\app\src\xkpal\assets\images\app.ico
 UninstallDisplayIcon={app}\{#Program}
 UninstallDisplayName={#Name}
 WizardStyle=modern dynamic
+WizardSmallImageFile=setup.png
 Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=yes
