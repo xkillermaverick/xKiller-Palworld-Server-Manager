@@ -32,6 +32,7 @@
   "part.websites": true,
   "part.home_name": true,
   "part.servers": true,
+  "part.games": true,
   "business.customers": false,
   "business.brand": false,
   "part.addon_updates": true,

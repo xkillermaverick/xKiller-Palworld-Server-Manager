@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from .games import GameServersSettings
 from .notices import AccessSettings, BotSettings, ChatSettings, NotificationSettings, TelegramSettings
 from .remote import BrandSettings, HomeNameSettings, RemoteSettings, SiteSettings
 from .server import (
@@ -155,5 +156,6 @@ class AppSettings:
     objBrand: BrandSettings = field(default_factory=BrandSettings)
     objHomeName: HomeNameSettings = field(default_factory=HomeNameSettings)
     objWebsites: WebsitesSettings = field(default_factory=WebsitesSettings)
+    objGames: GameServersSettings = field(default_factory=GameServersSettings)
     objUse: UseSettings = field(default_factory=UseSettings)
     objInterface: InterfaceSettings = field(default_factory=InterfaceSettings)

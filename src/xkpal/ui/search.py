@@ -31,6 +31,7 @@ HOMES = {
     "websites": "remote",
     "home_name": "server",
     "servers": "servers",
+    "games": "games",
     "brand": "servers",
     "app_updates": "updates",
     "server_updates": "updates",
@@ -62,6 +63,8 @@ ALSO = {
     "remote": "sign in login account website activate activation pair code offline mode control panel browser phone "
     "web panel https certificate two-step company openid oidc sso google microsoft okta keycloak invite accounts plug-ins upload files block bots firewall",
     "servers": "more add another second multiple many link manager group fleet network customers rolling all at once shared bans copy",
+    "games": "minecraft java bedrock paper fabric rust valheim ark terraria factorio satisfactory counter-strike garry's mod halo "
+    "7 days to die project zomboid enshrouded conan dayz arma unturned another game amp instance",
     "transfers": "upload transfer queue speed limit bandwidth pause resume checksum sha256",
     "about": "licenses credits version coffee usage repair damaged changed files reinstall original agreement privacy",
     "console": "log command rcon event events history record who did what csv export",

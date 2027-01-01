@@ -1,4 +1,4 @@
-"""Backups of a website: its files and its database together, in one ordinary ZIP file."""
+"""Backups of a website or a game: the files, and the database of a website, together in one ordinary ZIP file."""
 
 from __future__ import annotations
 
@@ -66,6 +66,9 @@ _LAST_BEFORE = 2
 _NEW, _OLD, _GONE = ".xk-new", ".xk-old", ".xk-gone"
 _OURS = frozenset((_NEW, _OLD, _GONE))
 
+# Says of a name in the folder, with a stroke at its end for a folder, if it is left out.
+Skip = Callable[[str], bool]
+
 
 @dataclass(frozen=True, slots=True)
 class Copy:
@@ -94,14 +97,21 @@ def _is_link(pthOne: Path) -> bool:
     return pthOne.is_symlink() or pthOne.is_junction()
 
 
-def _look(pthRoot: Path) -> list[tuple[Path, str, os.stat_result]]:
-    """Every file of a website with its name inside of it, and every folder that is empty."""
+def _no_skip(_strName: str) -> bool:
+    """A backup of a website leaves nothing out."""
+    return False
+
+
+def _look(pthRoot: Path, fncSkip: Skip = _no_skip) -> list[tuple[Path, str, os.stat_result]]:
+    """Every file in a folder with its name inside of it, and every folder that is empty."""
     lstFound = []
     for strFolder, lstNames, lstFiles in os.walk(pthRoot):
         pthFolder = Path(strFolder)
         lstNames[:] = sorted(strName for strName in lstNames if not _is_link(pthFolder / strName))
         if pthFolder == pthRoot:
             lstNames[:] = [strName for strName in lstNames if strName not in _OURS]
+        lstNames[:] = [strName for strName in lstNames if not fncSkip(f"{strName}/")]
+        lstFiles[:] = [strName for strName in lstFiles if not fncSkip(strName)]
         for pthOne in [pthFolder / strName for strName in sorted(lstFiles)] or ([] if lstNames else [pthFolder]):
             with contextlib.suppress(OSError):
                 objFacts = pthOne.lstat()
@@ -154,11 +164,40 @@ def make(
     blnEvenSame: bool = True,
 ) -> Copy | None:
     """Makes a backup and checks it. Gives nothing when it would be the same as the last one and need not be made."""
-    pthRoot = kinds.root(Path(objSite.strFolder))
-    if not pthRoot.is_dir():
-        raise KitError("Its folder is not there.")
     if objSite.strDatabase and not objDatabase.running:
         raise KitError("Its database does not run. Turn the website on first.")
+
+    def export(pthData: Path) -> None:
+        """The database goes along."""
+        objDatabase.export(objSite.strDatabase, pthData, objTask)
+
+    return pack(
+        kinds.root(Path(objSite.strFolder)),
+        objSite.strName,
+        pthKept,
+        objTask,
+        strWhy,
+        blnEvenSame=blnEvenSame,
+        fncData=export if objSite.strDatabase else None,
+        dicMore={"database": objSite.strDatabase},
+    )
+
+
+def pack(
+    pthRoot: Path,
+    strName: str,
+    pthKept: Path,
+    objTask: Task,
+    strWhy: str = "",
+    *,
+    blnEvenSame: bool = True,
+    fncData: Callable[[Path], None] | None = None,
+    fncSkip: Skip = _no_skip,
+    dicMore: dict[str, str] | None = None,
+) -> Copy | None:
+    """Makes a backup of a folder and checks it. ``fncData`` writes what goes along beside the files."""
+    if not pthRoot.is_dir():
+        raise KitError("Its folder is not there.")
     pthKept.mkdir(parents=True, exist_ok=True)
     with contextlib.suppress(OSError):
         # It holds passwords and everything visitors wrote.
@@ -167,28 +206,28 @@ def make(
     strStamp = f"{dtmNow:%Y%m%d-%H%M%S}"
     pthPart, pthData = pthKept / f"{strStamp}.partial", pthKept / f"{strStamp}.sql"
     try:
-        lstFiles = _look(pthRoot)
+        lstFiles = _look(pthRoot, fncSkip)
         intAll = sum(objFacts.st_size for _pthFile, _strName, objFacts in lstFiles)
         if shutil.disk_usage(pthKept).free < intAll + _SPARE:
             raise KitError(f"There is not enough free space in {pthKept} for a backup.")
-        if objSite.strDatabase:
+        if fncData is not None:
             objTask.update("Database")
-            objDatabase.export(objSite.strDatabase, pthData, objTask)
-        strMark = _mark(lstFiles, pthData if objSite.strDatabase else None)
+            fncData(pthData)
+        strMark = _mark(lstFiles, pthData if fncData is not None else None)
         lstHave = all_in(pthKept)
         if not blnEvenSame and lstHave and _details(lstHave[0].pthFile).get("mark") == strMark:
             return None
         with zipfile.ZipFile(pthPart, "w", zipfile.ZIP_DEFLATED, compresslevel=4) as filArchive:
-            dicDetails = {"format": 1, "name": objSite.strName, "database": objSite.strDatabase, "mark": strMark}
+            dicDetails = {"format": 1, "name": strName, **(dicMore or {}), "mark": strMark}
             filArchive.writestr(_DETAILS, json.dumps(dicDetails, indent=2))
             intDone = 0
-            for pthFile, strName, objFacts in lstFiles:
-                objTask.update(objSite.strName, intDone * 90 / max(1, intAll))
-                # Websites make and delete small files all the time.
+            for pthFile, strInside, objFacts in lstFiles:
+                objTask.update(strName, intDone * 90 / max(1, intAll))
+                # Websites and games make and delete small files all the time.
                 with contextlib.suppress(FileNotFoundError):
-                    _add(filArchive, pthFile, _FILES + strName, objTask)
+                    _add(filArchive, pthFile, _FILES + strInside, objTask)
                 intDone += objFacts.st_size
-            if objSite.strDatabase:
+            if fncData is not None:
                 _add(filArchive, pthData, _DATA, objTask)
         objTask.update("Checking the backup", 95)
         with open_zip(pthPart) as filArchive:
@@ -205,7 +244,7 @@ def make(
     return Copy(pthTarget, dtmNow.replace(microsecond=0).timestamp(), strWhy, pthTarget.stat().st_size)
 
 
-def thin(pthKept: Path) -> None:
+def thin(pthKept: Path, intLast: int = _LAST) -> None:
     """Keeps the last ones and one for each month of half a year. What somebody made by hand always stays."""
     setMonths: set[str] = set()
     lstAll = all_in(pthKept)
@@ -213,7 +252,7 @@ def thin(pthKept: Path) -> None:
     lstGone = []
     for strWhy in (BEFORE, UPDATE):
         lstGone += [objCopy for objCopy in lstAll if objCopy.strWhy == strWhy][_LAST_BEFORE:]
-    for objCopy in lstOurs[_LAST:]:
+    for objCopy in lstOurs[intLast:]:
         strMonth = f"{datetime.fromtimestamp(objCopy.dblMadeAt):%Y-%m}"
         if strMonth in setMonths or len(setMonths) >= 6:
             lstGone.append(objCopy)
@@ -295,17 +334,18 @@ def recover(pthRoot: Path) -> None:
     pthOld.rmdir()
 
 
-def _keep_links(pthRoot: Path, pthOld: Path) -> None:
-    """Links are in no backup, so the ones that were there stay."""
+def _keep_rest(pthRoot: Path, pthOld: Path, fncSkip: Skip) -> None:
+    """Links and what was left out are in no backup, so the ones that were there stay."""
     for strFolder, lstNames, lstFiles in os.walk(pthOld):
-        for pthOne in [Path(strFolder) / strName for strName in (*lstNames, *lstFiles)]:
+        for strName in (*[f"{strOne}/" for strOne in lstNames], *lstFiles):
+            pthOne = Path(strFolder) / strName.rstrip("/")
             pthPlace = pthRoot / pthOne.relative_to(pthOld)
-            if _is_link(pthOne) and pthPlace.parent.is_dir() and not pthPlace.exists():
+            if (_is_link(pthOne) or fncSkip(strName)) and pthPlace.parent.is_dir() and not pthPlace.exists():
                 with contextlib.suppress(OSError):
                     os.replace(pthOne, pthPlace)
 
 
-def _swap(pthRoot: Path, fncLoad: Callable[[], None]) -> None:
+def _swap(pthRoot: Path, fncLoad: Callable[[], None], fncSkip: Skip) -> None:
     """Puts the new files in the place of the old ones, and turns that back when one of them or the database refuses."""
     pthNew, pthOld, lstPut = pthRoot / _NEW, pthRoot / _OLD, []
     pthOld.mkdir()
@@ -321,7 +361,7 @@ def _swap(pthRoot: Path, fncLoad: Callable[[], None]) -> None:
             _drop(pthOne)
         recover(pthRoot)
         raise
-    _keep_links(pthRoot, pthOld)
+    _keep_rest(pthRoot, pthOld, fncSkip)
     # From here on it counts as done, even when the computer goes off before everything is deleted.
     replace_with_retry(pthOld, pthRoot / _GONE)
     with contextlib.suppress(OSError):
@@ -335,29 +375,54 @@ def put_back(
 
     The caller made a backup of how it is now, and nobody can open the website meanwhile.
     """
-    pthRoot, pthData = kinds.root(Path(objSite.strFolder)), pthKept / "restoring.sql"
+    pthData, blnData = pthKept / "restoring.sql", False
+
+    def get(filArchive: zipfile.ZipFile) -> None:
+        """Takes the database out of the backup."""
+        nonlocal blnData
+        blnData = bool(objSite.strDatabase) and _DATA in filArchive.namelist()
+        if blnData and not objDatabase.running:
+            raise KitError("Its database does not run. Turn the website on first.")
+        if blnData:
+            with filArchive.open(_DATA) as filSource, pthData.open("wb") as filTarget:
+                shutil.copyfileobj(filSource, filTarget, 1024 * 1024)
+
+    def load() -> None:
+        """The database comes last, because it takes back its own mistakes."""
+        if blnData:
+            objDatabase.load(objSite.strDatabase, strPassword, pthData, objTask)
+
     try:
-        recover(pthRoot)
-        with open_zip(objCopy.pthFile) as filArchive:
-            blnData = bool(objSite.strDatabase) and _DATA in filArchive.namelist()
-            if blnData and not objDatabase.running:
-                raise KitError("Its database does not run. Turn the website on first.")
-            _unpack(filArchive, pthRoot / _NEW, objTask)
-            if blnData:
-                with filArchive.open(_DATA) as filSource, pthData.open("wb") as filTarget:
-                    shutil.copyfileobj(filSource, filTarget, 1024 * 1024)
-        objTask.check()
-        objTask.update("Copying the files back", 95, blnCanCancel=False)
-
-        def load() -> None:
-            """The database comes last, because it takes back its own mistakes."""
-            if blnData:
-                objDatabase.load(objSite.strDatabase, strPassword, pthData, objTask)
-
-        _swap(pthRoot, load)
+        lay_back(kinds.root(Path(objSite.strFolder)), objCopy, objTask, fncGet=get, fncLoad=load)
     except (OSError, zipfile.BadZipFile) as excError:
         raise KitError(f"The website could not be restored: {excError}") from excError
     finally:
         with contextlib.suppress(OSError):
             pthData.unlink(missing_ok=True)
+
+
+def _nothing(*_tupAny: object) -> None:
+    """Only the files are in this backup."""
+
+
+def lay_back(
+    pthRoot: Path,
+    objCopy: Copy,
+    objTask: Task,
+    *,
+    fncGet: Callable[[zipfile.ZipFile], None] = _nothing,
+    fncLoad: Callable[[], None] = _nothing,
+    fncSkip: Skip = _no_skip,
+) -> None:
+    """Makes a folder as it was in a backup. Any mistake leaves everything as it is."""
+    try:
+        recover(pthRoot)
+        with open_zip(objCopy.pthFile) as filArchive:
+            fncGet(filArchive)
+            _unpack(filArchive, pthRoot / _NEW, objTask)
+        objTask.check()
+        objTask.update("Copying the files back", 95, blnCanCancel=False)
+        _swap(pthRoot, fncLoad, fncSkip)
+    finally:
+        with contextlib.suppress(OSError):
             _drop(pthRoot / _NEW)

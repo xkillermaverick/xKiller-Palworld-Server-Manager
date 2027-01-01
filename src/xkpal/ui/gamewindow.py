@@ -1,0 +1,420 @@
+"""The window for one server of another game: its console, its settings, its backups, and how it is looked after."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QTextCursor
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit, QStackedWidget, QVBoxLayout, QWidget
+
+from ..core import text
+from ..core.catalog import Setting
+from ..core.games import form
+from ..core.games.console import fresh
+from ..core.games.server import OFF, ON, GameServer
+from ..core.language import Name, shown
+from ..core.schedule import parse_time
+from ..core.websites import copies
+from .forms import Form, Lines
+from .links import show_place
+from .settings_page import SettingsPage
+from .widgets import Ask, Group, Icon, Line, Page, Tabs, button, label, set_role
+
+if TYPE_CHECKING:
+    from .window import Window
+
+TABS = ("Console", "Settings", "Backups", "Details")
+_WHY = {copies.BY_HAND: "Manual", copies.BEFORE: "Before a restore", "": "Scheduled"}
+
+
+def about(objServer: GameServer) -> tuple[str, str]:
+    """How a server is doing, in one line, and how good that is."""
+    if objServer.objTask is not None and objServer.strState != ON:
+        strDoing = objServer.objTask.strDetail or objServer.objTask.strName
+        dblPercent = objServer.objTask.dblPercent
+        return shown(strDoing) + (f" {dblPercent:.0f} %" if dblPercent is not None else ""), "soft"
+    if objServer.strProblem:
+        return shown(objServer.strProblem), "warn"
+    lstParts = [shown(objServer.strState if objServer.there or objServer.strState != OFF else "Not installed")]
+    if objServer.strState == ON:
+        lstParts.append(shown(f"{objServer.players} of {objServer.most} players"))
+    if objServer.port:
+        lstParts.append(shown(f"Port {objServer.port}"))
+    return " · ".join(lstParts), "soft"
+
+
+class GameSettings(SettingsPage):
+    """Every setting of the game."""
+
+    def __init__(self, frmWindow: Window, objServer: GameServer) -> None:
+        """Reads them from the files of the game."""
+        super().__init__(frmWindow, "", "", form.groups(objServer.objGame))
+        self.objServer = objServer
+        self.build_list()
+        self.read()
+
+    def load(self) -> tuple[Sequence[Setting], dict[str, str]]:
+        """What there is, and how it is now."""
+        dicNow, strTrouble = self.objServer.form()
+        if strTrouble:
+            self.frmWindow.say(strTrouble, "warn")
+        return form.settings(self.objServer.objGame, dicNow, self.objServer.objOwn.dicChosen)
+
+    def store(self, dicChanges: dict[str, str]) -> bool:
+        """Writes them into the files of the game. It reads them when it starts."""
+        if strWhy := self.objServer.change(form.changes(self.objServer.objGame, self.lstAll, dicChanges)):
+            raise ValueError(strWhy)
+        return not self.objServer.objRunner.running
+
+
+class GameWindow(Ask):
+    """Everything about one server."""
+
+    def __init__(self, frmWindow: Window, objServer: GameServer, intTab: int = 0) -> None:
+        """Opens with one of the tabs."""
+        super().__init__(frmWindow, objServer.objOwn.strName, "", "Done")
+        self.frmWindow, self.objBridge, self.objServer = frmWindow, frmWindow.objBridge, objServer
+        self.btnBack.hide()
+        self.setMinimumSize(900, 660)
+        self._lstSeen: list[str] = []
+        self._tupNames: tuple[str, ...] = ()
+        self.lblState = label("", "soft")
+        self.btnStart = button("Start", self._power, "primary")
+        self.btnPower = button("Stop", self._power)
+        self.btnAgain = button("Restart", lambda: self._begin(self.objServer.restart()))
+        self.btnAnyway = button("Start anyway", lambda: self._begin(self.objServer.anyway()))
+        layHead = QHBoxLayout()
+        layHead.setSpacing(8)
+        layHead.addWidget(self.lblState, 1)
+        for btnOne in (self.btnAnyway, self.btnAgain, self.btnPower, self.btnStart):
+            btnOne.setAutoDefault(False)
+            layHead.addWidget(btnOne)
+        self.layFields.addLayout(layHead)
+        self.wgtTabs = Tabs(TABS)
+        self.layFields.addWidget(self.wgtTabs)
+        self.layFields.addSpacing(6)
+        self.wgtStack = QStackedWidget()
+        for wgtOne in (self._console(), GameSettings(frmWindow, objServer), self._backups(), self._details()):
+            self.wgtStack.addWidget(wgtOne)
+        self.layFields.addWidget(self.wgtStack, 1)
+        self.layBody.setStretch(self.layBody.indexOf(self.lblProblem) - 1, 1)
+        self.wgtTabs.sigChosen.connect(self._open)
+        self._tmrLook = QTimer(self, interval=1000)
+        self._tmrLook.timeout.connect(self.refresh)
+        self._tmrLook.start()
+        self.wgtTabs.pick(intTab)
+        self._open(intTab)
+        self.refresh()
+
+    def fit(self) -> None:
+        """It keeps its size, whatever tab is open."""
+        sizRoom = self.frmWindow.size()
+        self.resize(max(900, min(1060, sizRoom.width() - 80)), max(660, min(820, sizRoom.height() - 60)))
+
+    def accept(self) -> None:
+        """Changes that are not saved are not lost without a word."""
+        pnlSettings = self.wgtStack.widget(1)
+        if pnlSettings.unsaved and not Ask.sure(
+            self, "Close without saving?", "The changed settings are not saved.", "Close", blnDanger=True
+        ):
+            self.wgtTabs.pick(1)
+            self._open(1)
+            return
+        super().accept()
+
+    def reject(self) -> None:
+        """Escape does the same."""
+        self.accept()
+
+    def _open(self, intTab: int) -> None:
+        """Shows a tab, with what is new on it."""
+        self.wgtStack.setCurrentIndex(intTab)
+        if intTab == 2:
+            self._show_copies()
+
+    # At the top
+
+    def refresh(self) -> None:
+        """How it is doing, what it said, and who plays."""
+        strAbout, strRole = about(self.objServer)
+        self.lblState.setText(strAbout)
+        set_role(self.lblState, strRole)
+        blnBusy, blnOn = self.objServer.objTask is not None, self.objServer.objRunner.running
+        self.btnPower.setText(shown("Cancel" if blnBusy else "Stop"))
+        self.btnPower.setVisible(blnBusy or blnOn)
+        self.btnStart.setVisible(not blnBusy and not blnOn)
+        self.btnPower.setEnabled(not blnBusy or self.objServer.objTask.blnCanCancel)
+        self.btnAgain.setVisible(blnOn and not blnBusy)
+        self.btnAnyway.setVisible(self.objServer.blnHurt and not blnBusy)
+        self.txtLine.setEnabled(blnOn)
+        self.btnSend.setEnabled(blnOn)
+        self._read()
+        self._show_players()
+
+    def _power(self) -> None:
+        """Starts it, stops it, or stops what is being done."""
+        if self.objServer.objTask is not None:
+            self.objServer.objTask.cancel()
+        else:
+            self._begin(self.objServer.want(not self.objServer.objRunner.running))
+
+    def _begin(self, blnBegun: bool) -> None:
+        """Shows that something began, or says why not."""
+        if not blnBegun:
+            self.frmWindow.say("Something else is still being done. Try again in a moment.", "warn")
+        self.refresh()
+
+    # The console
+
+    def _console(self) -> QWidget:
+        """What it says, a line to type, and the players."""
+        wgtPane = QWidget()
+        layPane = QHBoxLayout(wgtPane)
+        layPane.setContentsMargins(0, 0, 0, 0)
+        layPane.setSpacing(12)
+        layLeft = QVBoxLayout()
+        layLeft.setSpacing(10)
+        self.txtLog = QPlainTextEdit()
+        self.txtLog.setObjectName("log")
+        self.txtLog.setReadOnly(True)
+        self.txtLog.setMaximumBlockCount(3000)
+        self.txtLog.setAccessibleName(shown("Server log"))
+        self.txtLog.setPlaceholderText(shown("What the server prints appears here while it runs."))
+        layLeft.addWidget(self.txtLog, 1)
+        layTyped = QHBoxLayout()
+        layTyped.setSpacing(8)
+        self.txtLine = QLineEdit()
+        self.txtLine.setPlaceholderText(shown("Command"))
+        self.txtLine.setAccessibleName(shown("Command"))
+        self.txtLine.setMaxLength(1000)
+        self.txtLine.returnPressed.connect(self._send)
+        self.btnSend = button("Run", self._send)
+        self.btnSend.setAutoDefault(False)
+        layTyped.addWidget(self.txtLine, 1)
+        layTyped.addWidget(self.btnSend)
+        # A command with a place for a name only gets typed, and somebody fills in who.
+        for strName, strLine in self.objServer.objGame.actions[:3]:
+            btnOne = button(strName, lambda strLine=strLine: self._act(strLine))
+            btnOne.setAutoDefault(False)
+            layTyped.addWidget(btnOne)
+        layLeft.addLayout(layTyped)
+        layPane.addLayout(layLeft, 1)
+        self.pnlPlayers = Group("Players")
+        pnlBeside = Page("")
+        pnlBeside.setFixedWidth(290)
+        pnlBeside.add(self.pnlPlayers)
+        pnlBeside.finish()
+        layPane.addWidget(pnlBeside)
+        return wgtPane
+
+    def _read(self) -> None:
+        """Adds what is new, and follows the end unless somebody scrolled back."""
+        lstNow = list(self.objServer.lstLines)
+        if lstNow == self._lstSeen:
+            return
+        lstNew = fresh(self._lstSeen, lstNow)
+        if len(lstNew) == len(lstNow):
+            self.txtLog.clear()
+        self._lstSeen = lstNow
+        barBar = self.txtLog.verticalScrollBar()
+        blnFollow = barBar.value() >= barBar.maximum() - 4
+        self.txtLog.appendPlainText("\n".join(lstNew))
+        if blnFollow:
+            self.txtLog.moveCursor(QTextCursor.MoveOperation.End)
+            barBar.setValue(barBar.maximum())
+
+    def _show_players(self) -> None:
+        """Who is there, with what can be done about somebody."""
+        tupNames = (str(self.objServer.players), *self.objServer.names)
+        if tupNames == self._tupNames:
+            return
+        self._tupNames = tupNames
+        self.pnlPlayers.empty()
+        for strName in self.objServer.names:
+            wgtButtons = QWidget()
+            layButtons = QHBoxLayout(wgtButtons)
+            layButtons.setContentsMargins(0, 0, 0, 0)
+            layButtons.setSpacing(6)
+            for strWhat, strTitle in (("kick", "Kick"), ("ban", "Ban")):
+                if self.objServer.objGame.text(strWhat):
+                    btnOne = button(strTitle, lambda strWhat=strWhat, strName=strName: self._remove(strWhat, strName))
+                    btnOne.setAutoDefault(False)
+                    btnOne.setAccessibleDescription(strName)
+                    layButtons.addWidget(btnOne)
+            self.pnlPlayers.add(Line(Name(strName), "", wgtButtons))
+        if not self.objServer.names:
+            strNone = "Nobody is playing." if not self.objServer.players else "The game does not say who plays."
+            self.pnlPlayers.add(label(strNone, "soft"))
+
+    def _remove(self, strWhat: str, strName: str) -> None:
+        """Kicks or bans somebody, after asking."""
+        strDo = "Kick" if strWhat == "kick" else "Ban"
+        if Ask.sure(self, f"{strDo} {strName}?", "", strDo, blnDanger=True):
+            self.objBridge.run(lambda: self.objServer.act(strWhat, strName))
+
+    def _act(self, strLine: str) -> None:
+        """One of the game's own buttons."""
+        if "{0}" in strLine:
+            self.txtLine.setText(strLine.replace("{0}", ""))
+            self.txtLine.setFocus()
+            self.txtLine.setCursorPosition(strLine.index("{0}"))
+        else:
+            self.objBridge.run(lambda: self.objServer.tell(strLine))
+
+    def _send(self) -> None:
+        """Sends what was typed."""
+        if strLine := self.txtLine.text().strip():
+            self.txtLine.clear()
+            self.objBridge.run(lambda: self.objServer.tell(strLine), lambda _strSaid: self._read())
+
+    # Backups
+
+    def _backups(self) -> QWidget:
+        """What there is, and one more."""
+        pnlInside = Page("")
+        self.pnlCopies = Group("")
+        pnlInside.add(self.pnlCopies)
+        pnlInside.finish()
+        return pnlInside
+
+    def _show_copies(self) -> None:
+        """Draws the list again."""
+        self.pnlCopies.empty()
+        lstAll = copies.all_in(self.objServer.kept)
+        for objCopy in lstAll:
+            wgtButtons = QWidget()
+            layButtons = QHBoxLayout(wgtButtons)
+            layButtons.setContentsMargins(0, 0, 0, 0)
+            layButtons.setSpacing(8)
+            strWhen = text.when(objCopy.dblMadeAt)
+            for strTitle, fncDo in (("Restore", self._restore), ("Delete", self._delete)):
+                btnOne = button(strTitle, lambda fncDo=fncDo, objCopy=objCopy: fncDo(objCopy))
+                btnOne.setAutoDefault(False)
+                btnOne.setAccessibleDescription(shown(strWhen))
+                layButtons.addWidget(btnOne)
+            strAbout = f"{shown(_WHY.get(objCopy.strWhy, 'Manual'))} · {text.size(objCopy.intSize)}"
+            self.pnlCopies.add(Line(strWhen, strAbout, wgtButtons, wgtLead=Icon("archive", "soft", 18)))
+        if not lstAll:
+            self.pnlCopies.add(label("No backups yet.", "soft"))
+        btnMake = button("Back up now", self._copy, "primary")
+        btnFolder = button("Open folder", lambda: show_place(self.objServer.kept))
+        btnFolder.setEnabled(bool(lstAll))
+        for btnOne in (btnMake, btnFolder):
+            btnOne.setAutoDefault(False)
+        self.pnlCopies.add_row(btnMake, btnFolder, 1, blnJoined=not lstAll)
+
+    def _job(self, strTitle: str, fncDo, strSaid: str) -> None:
+        """Does something with the backups, and shows the list again at its end."""
+
+        def work(objTask) -> None:
+            """The slow part. The last words come through the bridge, because this is another thread."""
+            fncDo(objTask)
+            self.objBridge.sigNotice.emit(strSaid, "good")
+
+        self._begin(self.objServer.begin(strTitle, work))
+        tmrEnd = QTimer(self, interval=500)
+
+        def look() -> None:
+            """Waits for the end."""
+            if self.objServer.objTask is None:
+                tmrEnd.stop()
+                self._show_copies()
+
+        tmrEnd.timeout.connect(look)
+        tmrEnd.start()
+
+    def _copy(self) -> None:
+        """Makes one more."""
+        self._job("Backing up", self.objServer.copy_now, "Backup finished")
+
+    def _restore(self, objCopy: copies.Copy) -> None:
+        """Goes back to one, after asking."""
+        strText = "The world is backed up first. A running server stops for that and starts again."
+        if Ask.sure(self, f"Go back to {text.when(objCopy.dblMadeAt)}?", strText, "Restore"):
+            self._job("Restoring a backup", lambda objTask: self.objServer.put_back(objCopy, objTask), "Restored")
+
+    def _delete(self, objCopy: copies.Copy) -> None:
+        """Deletes one, after asking."""
+        if Ask.sure(self, f"Delete the backup from {text.when(objCopy.dblMadeAt)}?", "", "Delete", blnDanger=True):
+            self.objBridge.attempt(objCopy.pthFile.unlink)
+            self._show_copies()
+
+    # Details
+
+    def _details(self) -> QWidget:
+        """How the app looks after it. Every change is saved at once."""
+        pnlInside, objOwn, objGame = Page(""), self.objServer.objOwn, self.objServer.objGame
+        frmRows = Form(self.objBridge)
+        frmRows.text("Name", "", objOwn, "strName", objGame.strName, intLimit=60)
+        frmRows.switch("Restart after a crash", "", objOwn, "blnAgain")
+        if objGame.installs:
+            frmRows.switch("Update before each start", "", objOwn, "blnUpdate")
+        txtAt = frmRows.text("Daily restart", "Players are told before.", objOwn, "strRestartAt", "05:00", intLimit=5)
+        txtAt.editingFinished.connect(self._replan)
+        frmRows.number("Hours between backups", "", objOwn, "intCopyHours", strZero="Never")
+        frmRows.number("Backups to keep", "Your own always stay.", objOwn, "intKeep")
+        pnlInside.add(frmRows)
+        frmMore = Form(self.objBridge, "More")
+        frmMore.add(Line("Folder", Name(objOwn.strFolder), button("Open", lambda: show_place(objOwn.strFolder))))
+        frmMore.folder("World", self._about_world(), str(self.objServer.worlds or ""), self._world, "Choose")
+        frmMore.text("More words for its start", "", objOwn, "strMore", blnWide=True, intLimit=2000)
+        if objGame.number("shop"):
+            wgtItems = Lines(objOwn.lstItems, "3625223587", self._items, "Add mod")
+            frmMore.add(Line("Workshop mods", "The number in the address of each mod.", wgtItems, blnStacked=True))
+        if objGame.steam:
+            self.txtAccount = frmMore.text(
+                "Steam account",
+                "Steam gives this server only to people who own the game."
+                if objGame.needs_account
+                else "Only for games and mods that need one.",
+                objOwn,
+                "strAccount",
+                intLimit=64,
+            )
+            frmMore.add_row(button("Sign in to Steam", self._sign_in), 1)
+        pnlInside.add(frmMore)
+        pnlInside.finish()
+        return pnlInside
+
+    def _about_world(self) -> str:
+        """What the folder is good for."""
+        return "What the backups hold." if self.objServer.worlds else "The app finds it once the server has run."
+
+    def _replan(self) -> None:
+        """Takes a new time, or takes one back that is none."""
+        objOwn = self.objServer.objOwn
+        if objOwn.strRestartAt and parse_time(objOwn.strRestartAt) is None:
+            objOwn.strRestartAt = ""
+            self.frmWindow.say("Type a time such as 05:00.", "warn")
+        self.objServer.replan()
+
+    def _world(self, strFolder: str) -> None:
+        """Takes the folder with the worlds. It has to be inside of the one of the server."""
+        pthWorld = Path(strFolder)
+        if not pthWorld.is_relative_to(self.objServer.root):
+            self.frmWindow.say("Choose a folder inside of this one.", "warn")
+            return
+        self.objServer.objOwn.strWorld = pthWorld.relative_to(self.objServer.root).as_posix()
+        self.objBridge.save_soon()
+
+    def _items(self, lstItems: list[str]) -> None:
+        """Takes the numbers out of whatever was pasted, such as a whole address."""
+        lstNumbers = [strOne.rpartition("id=")[2].partition("&")[0].strip() for strOne in lstItems]
+        self.objServer.objOwn.lstItems = list(dict.fromkeys(strOne for strOne in lstNumbers if strOne.isdecimal()))[:200]
+        self.objBridge.save_soon()
+
+    def _sign_in(self) -> None:
+        """Opens Steam's own tool, where the password is typed. This app never sees it."""
+        strAccount = self.txtAccount.text().strip()
+        if not strAccount:
+            self.frmWindow.say("Type the name of the account first.", "warn")
+            return
+        self.objBridge.attempt(lambda: self.objServer.objEngine.sign_in_to_steam(strAccount))
+
+
+def show(frmWindow: Window, objServer: GameServer, intTab: int = 0) -> None:
+    """Opens the window for a server."""
+    GameWindow(frmWindow, objServer, intTab).exec()

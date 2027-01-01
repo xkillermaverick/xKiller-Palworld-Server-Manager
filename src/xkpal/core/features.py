@@ -226,6 +226,12 @@ FEATURES: tuple[Feature, ...] = (
         "servers",
     ),
     Feature(
+        "games",
+        "Other games",
+        "Servers of more than 300 other games, with settings, console and backups.",
+        "games",
+    ),
+    Feature(
         "customers",
         "Customers",
         "Rent out servers. Each customer only sees their own.",

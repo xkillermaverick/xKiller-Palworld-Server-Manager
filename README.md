@@ -1,6 +1,6 @@
 # xKiller Outpost
 
-The manager for Palworld servers, called xKiller Palworld Server Manager until version 3.6. A free app that installs, runs, backs up and looks after a Palworld dedicated server. It is free for everyone who plays for fun, with any number of friends, and needs no account.
+The manager for Palworld servers and those of more than 300 other games, called xKiller Palworld Server Manager until version 3.6. A free app that installs, runs, backs up and looks after a Palworld dedicated server. It is free for everyone who plays for fun, with any number of friends, and needs no account.
 
 ![The dashboard, showing players, server speed, memory and the plan for the day](docs/dashboard.webp)
 
@@ -68,6 +68,7 @@ For a server on another computer you can see players and the map, send messages,
 
 ## What it does
 
+- **Other games:** Minecraft, Rust, Valheim, ARK, Terraria and more than 300 others, each with its settings, console, players, mods from the Workshop, backups and restarts. New ones are installed with one click, and a server you already have is taken over as it is.
 - **Setup:** installs, updates and repairs the server with Valve's SteamCMD.
 - **How it runs:** by itself, in a container, with Wine or in a sandbox. If AMP, Pelican, Pterodactyl, LinuxGSM, systemd or a Windows service already runs your server, the app asks that program instead of working against it.
 - **Without a window:** a service that starts with the computer and does everything the app does, also when nobody is signed in. Opening the app takes over, closing it hands the work back. In a terminal, use `--no-window`, or `--at-boot on`. [Rented computers and containers](docs/container.md) get their first account from a link.

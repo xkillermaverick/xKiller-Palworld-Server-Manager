@@ -68,7 +68,7 @@ class Logo(QAbstractButton):
         recName = QRectF(50, 11, self.width() - 76, 18)
         for strWords, fntText, strShade in (
             (Name(brand.name(self.frmWindow.objEngine)) or CLAN, theme.display_font(15), "side_text"),
-            (shown("Palworld servers"), theme.body_font(12), "soft"),
+            (shown("Game servers"), theme.body_font(12), "soft"),
         ):
             pntCanvas.setPen(theme.color(strShade))
             pntCanvas.setFont(fntText)

@@ -86,6 +86,23 @@ Free for everybody, also for somebody with ten servers of their own. Each server
 - [ ] One place for the alerts and the event log of all of them.
 - [x] People with their own servers: an account can be kept to the ones you choose.
 
+## 5d. Servers of other games
+
+What Command learned about them, brought here (`core/games`, `core/parts/games.py`, `ui/pages/games.py`, `ui/gamewindow.py`, `core/site/answers/games.py`). The list is made with `tools/build_games.py`.
+
+- [x] 339 games with their ports, settings, files and start lines. 168 can be fetched on Linux, more on Windows; the others are taken over from their folder.
+- [x] Steam, Steam with an account, GitHub, the makers' pages, Java, .NET, and Minecraft from Mojang, Paper and Fabric.
+- [x] Start, stop, crash restart, daily restart with a countdown in the game, a console, players, kick and ban, Workshop items.
+- [x] Backups in a quiet moment, and a look at the world after a crash before the game opens it.
+- [x] The same on the control panel, without what could open the computer: folders, ports, and free words of a start line.
+- [ ] Try the ten best known ones for real, on Windows and Linux. Here only a stand-in ran (`tests/standin_game.py`), and the downloads of six makers.
+- [ ] The old servers of Halo on Windows: their console is read and typed into (`core/games/console.py`), which was never tried on a real one.
+- [ ] Protection for these servers, as Command has it. What tells a cheater apart comes signed from the website, never from this public code.
+- [ ] The timetable, alerts for one server only, messages on a timer and the bots for these servers too.
+- [ ] Mods for Minecraft (Modrinth), plugins for Rust (Oxide, Carbon), and one look for a mod store of every game.
+- [ ] A memory limit, processor cores and priority, and a fence around each server as Palworld has it.
+- [ ] On Windows, typing to a server that started before the app was opened again. Games with a port for commands can do that already.
+
 ## 5c. Made for a business
 
 For people who look after servers for others. The ideas come from what [TCAdmin](https://www.tcadmin.com/features/), [AMP Enterprise](https://cubecoders.com/AMPNetworkEdition) and newer panels sell to hosting companies. Each part is a switch of its own, off until somebody turns it on, and has a name the website can use. Needs 5b and the control panel first.

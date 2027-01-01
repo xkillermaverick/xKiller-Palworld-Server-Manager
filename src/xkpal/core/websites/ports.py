@@ -16,10 +16,10 @@ def free_port() -> int:
         return int(sckTry.getsockname()[1])
 
 
-def is_free(intPort: int) -> bool:
+def is_free(intPort: int, enmKind: socket.SocketKind = socket.SOCK_STREAM) -> bool:
     """Says if nobody listens there."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sckTry, contextlib.suppress(OSError):
-        if not WINDOWS:
+    with socket.socket(socket.AF_INET, enmKind) as sckTry, contextlib.suppress(OSError):
+        if not WINDOWS and enmKind is socket.SOCK_STREAM:
             # A port that was in use a moment ago counts as free. On Windows the same words would mean something else.
             sckTry.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sckTry.bind(("127.0.0.1", intPort))

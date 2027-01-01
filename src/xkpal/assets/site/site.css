@@ -112,7 +112,7 @@ a[data-page="mods"] .tile, .tile.purple { background: #a64bd6; }
 a[data-page="website"] .tile, a[data-page="websites"] .tile { background: #0c8f83; }
 a[data-page="files"] .tile { background: #1f9fb8; }
 a[data-page="people"] .tile, a[data-page="friends"] .tile { background: #dd3a31; }
-a[data-page="customers"] .tile { background: #28b14c; }
+a[data-page="customers"] .tile, a[data-page="games"] .tile { background: #28b14c; }
 a[data-page="timetable"] .tile { background: #dd3a31; }
 a[data-page="report"] .tile { background: #1d9a5b; }
 /* Without the tiles, the pictures are plain and as gray as the words beside them. */
@@ -450,6 +450,15 @@ dialog input[type="time"] { width: 136px; text-align: start; }
 /* The sheet about a Pal */
 dialog:has(.sheet) { width: min(880px, calc(100vw - 28px)); }
 dialog:has(.offers) { width: min(560px, calc(100vw - 28px)); }
+dialog.wide { width: min(860px, calc(100vw - 28px)); }
+dialog.wide .log { height: min(52vh, 460px); }
+dialog.wide .line .field:not(.number) { width: min(320px, 42vw); }
+/* A list to pick one thing from. */
+.picks { max-height: 240px; overflow-y: auto; border: 1px solid var(--hair); border-radius: 12px; }
+.picks button { display: block; width: 100%; min-height: 44px; padding: 10px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.picks button + button { border-top: 1px solid var(--hair); }
+.picks button[aria-selected="true"] { background: var(--blue); color: #fff; }
+.picks button:focus-visible { outline-offset: -3px; }
 .sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .part { background: var(--glass-box); border-radius: var(--corner-in); padding: 14px 16px; min-width: 0; }

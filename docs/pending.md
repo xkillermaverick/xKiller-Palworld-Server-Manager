@@ -8,6 +8,8 @@ Only the owner can rename the repository (GitHub, Settings). GitHub leads the ol
 
 ## Where the work stopped
 
+January 1, 2027: servers of other games are in (section 5d of [todo.md](todo.md) says what is left). He wants one tool for every server, so 5d goes before the list below, and Command keeps what belongs to a PC.
+
 December 30, 2026. The open jobs are in [todo.md](todo.md); this is the order for the next days.
 
 Everything of 3.7.0 was built and opened on real computers at GitHub on January 1 (run 53093960330): Windows on Intel and ARM, both Macs, 18 kinds of Linux. Nothing was published.

@@ -38,10 +38,10 @@ def _options(lstArguments: list[str]) -> argparse.Namespace:
 def main() -> int:
     """Starts the app, or does one of the small jobs that a second copy of it is started for."""
     lstArguments = sys.argv[1:]
-    if lstArguments[:1] == ["--ask-to-close"] and len(lstArguments) == 2:
+    if lstArguments[:1] == ["--ask-to-close"] and len(lstArguments) in (2, 3):
         from .core.signals import helper
 
-        return helper(int(lstArguments[1]))
+        return helper(int(lstArguments[1]), len(lstArguments) == 2)
     if lstArguments[:1] == ["--redraw"] and len(lstArguments) == 3:
         from .core.airlock.redraw import work
 

@@ -32,6 +32,7 @@ BADGES = {
     "remote": ("radio-tower", "blue"),
     "site": ("globe", "blue"),
     "websites": ("layout-template", "indigo"),
+    "games": ("gamepad-2", "green"),
     "home_name": ("link", "teal"),
     "servers": ("server", "purple"),
     "customers": ("users", "brown"),

@@ -1,0 +1,284 @@
+"""Asks a server who plays, in the way its game answers: Steam's question, Minecraft's two, Quake's or that of old Halo.
+
+A game can answer anything, so every step looks whether there is still something to read. Only this computer is asked.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import re
+import socket
+import struct
+import unicodedata
+from dataclasses import dataclass, field
+
+from .catalog import Game
+
+_LOCAL = "127.0.0.1"
+_ALL = b"\xff\xff\xff\xff"
+_WAIT = 2.5
+_BEDROCK = frozenset(("minecraft-bedrock", "endstone", "levilamina", "nukkit", "pocketmine-mp"))
+_MOST = 200  # Names. No server here has more players.
+_PAINT = re.compile(r"\^[0-9a-zA-Z]|§.")
+
+
+class NoAnswer(RuntimeError):
+    """It said something else, or ended too early."""
+
+
+@dataclass(slots=True)
+class Now:
+    """How a game is right now."""
+
+    strTitle: str = ""
+    strMap: str = ""
+    intPlayers: int = 0
+    intMost: int = 0
+    strVersion: str = ""
+    # As far as the game tells them.
+    lstNames: list[str] = field(default_factory=list)
+
+
+def clean(strText: str, intMost: int = 80) -> str:
+    """A name without signs nobody sees. Some of them have been used to crash games."""
+    strPlain = "".join(
+        strOne for strOne in strText if unicodedata.category(strOne) not in ("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp")
+    )
+    return strPlain.strip()[:intMost]
+
+
+class _Reader:
+    """Reads an answer piece by piece."""
+
+    def __init__(self, bytAll: bytes) -> None:
+        """Starts at the beginning."""
+        self._bytLeft = bytAll
+
+    def take(self, intMany: int) -> bytes:
+        """The next bytes."""
+        if intMany < 0 or len(self._bytLeft) < intMany:
+            raise NoAnswer("cut off")
+        bytPart, self._bytLeft = self._bytLeft[:intMany], self._bytLeft[intMany:]
+        return bytPart
+
+    def one(self) -> int:
+        """The next byte as a number."""
+        return self.take(1)[0]
+
+    def text(self) -> str:
+        """The next text, which ends with a zero."""
+        bytPart, bytZero, self._bytLeft = self._bytLeft.partition(b"\0")
+        if not bytZero:
+            raise NoAnswer("cut off")
+        return clean(bytPart.decode("utf-8", "replace"))
+
+    def number(self) -> int:
+        """A number the way Minecraft writes it: seven bits in each byte."""
+        intIs = 0
+        for intAt in range(5):
+            intByte = self.one()
+            intIs |= (intByte & 127) << (7 * intAt)
+            if intByte < 128:
+                return intIs
+        raise NoAnswer("too long")
+
+    @property
+    def empty(self) -> bool:
+        """Says if nothing is left."""
+        return not self._bytLeft
+
+
+def ask(sckLine: socket.socket, bytWhat: bytes) -> bytes:
+    """Sends a question and gives the answer."""
+    sckLine.send(bytWhat)
+    return sckLine.recv(65536)
+
+
+def line(intPort: int, dblWait: float = _WAIT) -> socket.socket:
+    """A line to a port of this computer."""
+    sckLine = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sckLine.settimeout(dblWait)
+    sckLine.connect((_LOCAL, intPort))
+    return sckLine
+
+
+def _steam(intPort: int) -> Now:
+    """Steam's question, which most games answer."""
+    bytWhat = _ALL + b"TSource Engine Query\0"
+    with line(intPort) as sckLine:
+        bytIs = ask(sckLine, bytWhat)
+        if len(bytIs) == 9 and bytIs[4:5] == b"A":
+            # It wants a number back first.
+            bytIs = ask(sckLine, bytWhat + bytIs[5:])
+        objNow = read_steam(bytIs)
+        if objNow.intPlayers:
+            # Some do not tell names.
+            with contextlib.suppress(OSError, NoAnswer):
+                bytIs = ask(sckLine, _ALL + b"U" + _ALL)
+                if len(bytIs) == 9 and bytIs[4:5] == b"A":
+                    bytIs = ask(sckLine, _ALL + b"U" + bytIs[5:])
+                objNow.lstNames = read_names(bytIs)
+    return objNow
+
+
+def read_steam(bytIs: bytes) -> Now:
+    """The answer to who it is: name, map, folder, game, number, players, most, bots, kind, system, lock, guard, version."""
+    objIs = _Reader(bytIs)
+    if objIs.take(5)[4:] != b"I":
+        raise NoAnswer("another answer")
+    objIs.one()
+    strTitle, strMap = objIs.text(), objIs.text()
+    objIs.text(), objIs.text(), objIs.take(2)
+    intPlayers, intMost = objIs.one(), objIs.one()
+    objIs.take(5)
+    return Now(strTitle, strMap, intPlayers, intMost, "" if objIs.empty else objIs.text())
+
+
+def read_names(bytIs: bytes) -> list[str]:
+    """The answer to who plays: a number, the name, points and time for each."""
+    objIs = _Reader(bytIs)
+    if objIs.take(5)[4:] != b"D":
+        raise NoAnswer("another answer")
+    lstNames: list[str] = []
+    for _intOne in range(objIs.one()):
+        if objIs.empty or len(lstNames) >= _MOST:
+            break
+        objIs.one()
+        strName = objIs.text()
+        objIs.take(8)
+        if strName:
+            lstNames.append(strName)
+    return lstNames
+
+
+def _quake(intPort: int) -> Now:
+    """Games made with the engines of id: one line with names and values, and then one for each player."""
+    with line(intPort) as sckLine:
+        return read_quake(ask(sckLine, _ALL + b"getstatus"))
+
+
+def read_quake(bytIs: bytes) -> Now:
+    """Their answer."""
+    if not bytIs.startswith(_ALL + b"statusResponse"):
+        raise NoAnswer("another answer")
+    lstLines = bytIs[4:].decode("utf-8", "replace").split("\n")
+    lstPairs = lstLines[1].split("\\")[1:] if len(lstLines) > 1 else []
+    dicIs = {
+        strKey.casefold(): clean(_PAINT.sub("", strIs)) for strKey, strIs in zip(lstPairs[::2], lstPairs[1::2], strict=False)
+    }
+    lstNames = [
+        clean(_PAINT.sub("", strOne.partition('"')[2].rstrip().rstrip('"'))) for strOne in lstLines[2:] if '"' in strOne
+    ]
+    strMost, strVersion = dicIs.get("sv_maxclients", ""), dicIs.get("shortversion") or dicIs.get("version", "")
+    intMost = int(strMost) if strMost.isdecimal() else 0
+    return Now(dicIs.get("sv_hostname", ""), dicIs.get("mapname", ""), len(lstNames), intMost, strVersion, lstNames[:_MOST])
+
+
+def _packed(intIs: int) -> bytes:
+    """A number the way Minecraft writes it."""
+    intLeft, bytOut = intIs & 0xFFFFFFFF, b""
+    while intLeft > 127:
+        bytOut += bytes([intLeft & 127 | 128])
+        intLeft >>= 7
+    return bytOut + bytes([intLeft])
+
+
+def _java(intPort: int) -> Now:
+    """Minecraft's list of servers asks this way. It names at most twelve of the players."""
+    bytHost = _LOCAL.encode()
+    bytHello = b"\0" + _packed(-1) + _packed(len(bytHost)) + bytHost + struct.pack(">H", intPort) + b"\1"
+    with socket.create_connection((_LOCAL, intPort), timeout=_WAIT) as sckLine, sckLine.makefile("rb") as filIn:
+        sckLine.sendall(_packed(len(bytHello)) + bytHello + b"\1\0")
+        intLong = 0
+        for intAt in range(5):
+            bytOne = filIn.read(1)
+            if not bytOne:
+                raise NoAnswer("cut off")
+            intLong |= (bytOne[0] & 127) << (7 * intAt)
+            if bytOne[0] < 128:
+                break
+        if not 2 < intLong < 1_000_000:
+            raise NoAnswer("another answer")
+        return read_java(filIn.read(intLong))
+
+
+def read_java(bytIs: bytes) -> Now:
+    """Its answer, which is JSON."""
+    objIs = _Reader(bytIs)
+    objIs.number()
+    dicIs = json.loads(objIs.take(objIs.number()))
+    dicPlayers, varText = dicIs.get("players") or {}, dicIs.get("description")
+    strTitle = str(varText.get("text", "")) if isinstance(varText, dict) else str(varText or "")
+    lstNames = [clean(str(dicOne.get("name", ""))) for dicOne in dicPlayers.get("sample") or ()]
+    return Now(
+        clean(_PAINT.sub("", strTitle)),
+        "",
+        int(dicPlayers.get("online") or 0),
+        int(dicPlayers.get("max") or 0),
+        clean(str((dicIs.get("version") or {}).get("name", ""))),
+        [strOne for strOne in lstNames if strOne][:_MOST],
+    )
+
+
+def _bedrock(intPort: int) -> Now:
+    """Minecraft for phones and consoles."""
+    bytMagic = bytes.fromhex("00ffff00fefefefefdfdfdfd12345678")
+    with line(intPort) as sckLine:
+        bytIs = ask(sckLine, b"\1" + bytes(7) + b"\1" + bytMagic + bytes(7) + b"\2")
+    lstIs = bytIs[35:].decode("utf-8", "replace").split(";") if bytIs[:1] == b"\x1c" else []
+    if len(lstIs) < 6:
+        raise NoAnswer("another answer")
+    return Now(clean(_PAINT.sub("", lstIs[1])), "", int(lstIs[4]), int(lstIs[5]), clean(lstIs[3]))
+
+
+def _halo(intPort: int) -> Now:
+    """Halo 1 answers the question that every list of servers of its time asked."""
+    with line(intPort) as sckLine:
+        bytIs = ask(sckLine, b"\\query")
+        sckLine.settimeout(0.25)
+        with contextlib.suppress(OSError):
+            # In several parts when many play. The last one says "final".
+            while len(bytIs) < 16000 and not bytIs.endswith(b"\\final\\"):
+                bytIs += sckLine.recv(65536)
+    return read_halo(bytIs)
+
+
+def read_halo(bytIs: bytes) -> Now:
+    """Its answer: names and values, all between strokes."""
+    lstIs = bytIs.decode("latin-1").split("\\")[1:]
+    dicIs = {strKey.casefold(): strIs for strKey, strIs in zip(lstIs[::2], lstIs[1::2], strict=False)}
+    if "hostname" not in dicIs:
+        raise NoAnswer("another answer")
+    lstNames = [clean(dicIs[f"player_{intWho}"]) for intWho in range(64) if f"player_{intWho}" in dicIs]
+    strPlayers, strMost = dicIs.get("numplayers", ""), dicIs.get("maxplayers", "")
+    return Now(
+        clean(dicIs["hostname"]),
+        clean(dicIs.get("mapname", "")),
+        int(strPlayers) if strPlayers.isdecimal() else len(lstNames),
+        int(strMost) if strMost.isdecimal() else 0,
+        clean(dicIs.get("gamever", "")),
+        lstNames,
+    )
+
+
+def look(objGame: Game, intPort: int) -> Now | None:
+    """Who plays. Nothing when it does not answer: it still starts, or its game does not tell."""
+    if not intPort:
+        return None
+    strTalk = objGame.text("talk")
+    fncAsk = (
+        _java
+        if objGame.strId in ("minecraft-java", "mohist", "ketting")
+        else _bedrock
+        if objGame.strId in _BEDROCK
+        else _quake
+        if strTalk == "quake"
+        else _halo
+        if strTalk == "sapp"
+        else _steam
+    )
+    try:
+        return fncAsk(intPort)
+    except (OSError, ValueError, LookupError, AttributeError, TypeError, NoAnswer):
+        return None

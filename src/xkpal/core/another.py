@@ -35,7 +35,17 @@ PARTS = (
 # Features that reach people or other services under the name of one server.
 ALONE = frozenset(
     {
-        *("notifications", "discord_bot", "telegram_bot", "chat_commands", "remote", "site", "websites", "home_name"),
+        *(
+            "notifications",
+            "discord_bot",
+            "telegram_bot",
+            "chat_commands",
+            "remote",
+            "site",
+            "websites",
+            "games",
+            "home_name",
+        ),
         *("servers", "customers", "brand", "guests"),
     }
 )

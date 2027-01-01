@@ -64,7 +64,8 @@ def make_control(objSetting: Setting, strRaw: str, fncChanged: Callable[[Any], N
             if objSetting.enmType is Type.INT:
                 numItem = Number()
                 numItem.setRange(int(min(dblLow, varValue)), int(max(dblHigh, varValue)))
-                numItem.setGroupSeparatorShown(objSetting.strUnit != "" or dblHigh > 9999)
+                # A port is a name and not an amount.
+                numItem.setGroupSeparatorShown(objSetting.strUnit != "" or (dblHigh > 9999 and dblHigh != 65535))
             else:
                 numItem = Decimal()
                 numItem.setDecimals(4)
@@ -183,7 +184,8 @@ class SettingsPage(Page):
         self.txtSearch = Search("Search settings")
         self.txtSearch.textChanged.connect(lambda _: self._draw())
         # What counts for every setting stands beside the search, on the line above all of them.
-        self._layWords.removeWidget(self.lblText)
+        if self._layWords is not None:
+            self._layWords.removeWidget(self.lblText)
         self.lblText.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         layFind = QHBoxLayout()
         layFind.setSpacing(16)
@@ -326,7 +328,7 @@ class SettingsPage(Page):
         lstWords = [objSetting.strHelp] if objSetting.strHelp else []
         if not objSetting.blnDocumented and not objSetting.strHelp:
             lstWords.append(self.MYSTERY)
-        if objSetting.enmType not in (Type.SECRET, Type.TEXT, Type.WORDS, Type.LINES) and not catalog.same(
+        if objSetting.enmType not in (Type.SECRET, Type.TEXT, Type.WORDS, Type.LINES, Type.ANY) and not catalog.same(
             objSetting, strRaw, objSetting.strDefault
         ):
             lstWords.append(f"The default is {show_value(objSetting, objSetting.strDefault)}.")

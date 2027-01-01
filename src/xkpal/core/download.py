@@ -12,7 +12,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -146,6 +146,12 @@ def fetch_bytes(
     if len(bytData) > intLimit:
         raise DownloadError("The answer was larger than expected.")
     return bytData
+
+
+def peek(strUrl: str) -> tuple[str, Mapping[str, str]]:
+    """Where an address leads in the end, and what is said about the file there. Nothing of it is fetched."""
+    with _open(strUrl) as objResponse:
+        return str(objResponse.geturl()), dict(objResponse.headers.items())
 
 
 def fetch_json(

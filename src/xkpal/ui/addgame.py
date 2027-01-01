@@ -1,0 +1,134 @@
+"""Adds a server of another game: which one, where it goes, and what its maker or Steam wants first."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLineEdit, QWidget
+
+from ..core.games import catalog, fetch
+from ..core.games.server import RULES, RULES_PAGE
+from ..core.language import shown
+from .links import go
+from .widgets import Ask, Group, Line, Search, Switch, Table, button
+
+if TYPE_CHECKING:
+    from ..core.parts.games import Games
+    from .window import Window
+
+
+def from_where(objGame: catalog.Game) -> str:
+    """Who has its server."""
+    if not objGame.installs:
+        return "You bring it"
+    if objGame.elsewhere or not objGame.steam:
+        return "Its maker"
+    return "Steam, with your account" if objGame.needs_account else "Steam"
+
+
+class AddGame(Ask):
+    """Asks for a game and a folder."""
+
+    def __init__(self, frmWindow: Window, objPart: Games) -> None:
+        """Lists every game that has a server for this system."""
+        super().__init__(frmWindow, "Add server", "", "Add")
+        self.setMinimumWidth(640)
+        self.objPart, self.strFolder = objPart, ""
+        self.txtSearch = Search("Search games")
+        self.layFields.addWidget(self.txtSearch)
+        self.tblGames = Table(
+            (
+                ("Game", lambda objGame: objGame.strName, lambda objGame: objGame.strName.casefold()),
+                ("Server from", lambda objGame: shown(from_where(objGame)), None),
+            ),
+            "No game matches that.",
+            strIcon="gamepad-2",
+            intHeight=330,
+            strName="Games",
+        )
+        self.txtSearch.textChanged.connect(self.tblGames.objSorted.setFilterFixedString)
+        self.tblGames.fill([objGame for objGame in catalog.all_games() if objGame.program])
+        self.layFields.addWidget(self.tblGames)
+        self.layFields.addSpacing(6)
+        self.pnlMore = Group("")
+        self.txtName = QLineEdit()
+        self.txtName.setMaxLength(60)
+        self.txtName.setFixedWidth(270)
+        self.pnlMore.add(Line("Name", "", self.txtName))
+        self.wgtFolder = Line("Folder", "", button("Choose", self._folder))
+        self.pnlMore.add(self.wgtFolder)
+        self.txtAccount = QLineEdit()
+        self.txtAccount.setMaxLength(64)
+        self.txtAccount.setFixedWidth(270)
+        self.wgtAccount = Line("Steam account", "Steam gives this server only to people who own the game.", self.txtAccount)
+        self.pnlMore.add(self.wgtAccount)
+        self.chkRules = Switch("I agree to the rules of Minecraft", False)
+        self.chkRules.toggled.connect(lambda _blnOn: self._show())
+        wgtRules = QWidget()
+        layRules = QHBoxLayout(wgtRules)
+        layRules.setContentsMargins(0, 0, 0, 0)
+        layRules.setSpacing(12)
+        btnRead = button("Read them", lambda: go(RULES_PAGE))
+        btnRead.setAutoDefault(False)
+        layRules.addWidget(btnRead)
+        layRules.addWidget(self.chkRules, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.wgtRules = Line("I agree to the rules of Minecraft", "Its server does not start without that.", wgtRules)
+        self.pnlMore.add(self.wgtRules)
+        self.layFields.addWidget(self.pnlMore)
+        self.tblGames.sigPicked.connect(self._picked)
+        self._picked()
+        self.txtSearch.setFocus()
+
+    @property
+    def objGame(self) -> catalog.Game | None:
+        """The chosen game."""
+        return self.tblGames.current
+
+    def _picked(self) -> None:
+        """Another game: another name, and maybe more to say."""
+        if self.objGame is not None:
+            self.txtName.setText(self.objPart.name_for(self.objGame))
+            self.strFolder = ""
+        self._show()
+
+    def _show(self) -> None:
+        """Shows only what this game needs."""
+        objGame = self.objGame
+        self.pnlMore.setVisible(objGame is not None)
+        if objGame is not None:
+            blnBring = not objGame.installs
+            strFolder = self.strFolder or ("Choose the one with its server." if blnBring else "The app makes one.")
+            self.wgtFolder.lblHelp.setText(strFolder if self.strFolder else shown(strFolder))
+            self.wgtFolder.lblHelp.setVisible(True)
+            self.wgtAccount.setVisible(objGame.needs_account and objGame.installs)
+            blnRules = objGame.strId in RULES and not (self.strFolder and fetch.agreed(Path(self.strFolder)))
+            self.wgtRules.setVisible(blnRules)
+            self.btnGo.setEnabled((not blnBring or bool(self.strFolder)) and (not blnRules or self.chkRules.isChecked()))
+        else:
+            self.btnGo.setEnabled(False)
+        self.fit()
+
+    def _folder(self) -> None:
+        """Takes another folder: an empty one, or one with a server in it."""
+        if strFolder := QFileDialog.getExistingDirectory(self, shown("Folder"), self.strFolder):
+            self.strFolder = strFolder
+            self._show()
+
+
+def ask(frmWindow: Window, objPart: Games) -> bool:
+    """Asks for a new server and puts it on the list. It is fetched at its first start, and that begins now."""
+    frmAsk = AddGame(frmWindow, objPart)
+    if not frmAsk.exec() or frmAsk.objGame is None:
+        return False
+    objGame, strName, strFolder = frmAsk.objGame, frmAsk.txtName.text(), frmAsk.strFolder
+    strAccount, blnAgreed = frmAsk.txtAccount.text().strip(), frmAsk.chkRules.isChecked()
+
+    def add() -> None:
+        """Adds it. One that is new gets its files right away."""
+        objServer = objPart.add(objGame, strName, strFolder, blnAgreed=blnAgreed, strAccount=strAccount)
+        if not objServer.there:
+            objServer.update()
+
+    return frmWindow.objBridge.attempt(add)

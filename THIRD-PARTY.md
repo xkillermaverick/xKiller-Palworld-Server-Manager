@@ -25,6 +25,7 @@ Is your work here and something is wrong or missing? [Write to us](https://githu
 | [Inter](https://github.com/rsms/inter) typeface | [OFL-1.1](src/xkpal/assets/fonts/OFL.txt) | Yes |
 | [Lucide](https://github.com/lucide-icons/lucide) icons, some of them from Feather | [ISC and MIT](src/xkpal/assets/icons/LICENSE) | Yes |
 | The save editor's list of Pals, skills and items, from [PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools) by Pylar | [MIT](src/xkpal/assets/game-license.txt) | Yes |
+| What is known about the servers of other games: names, ports, settings and files, made from the [templates for AMP](https://github.com/CubeCoders/AMPTemplates) by CubeCoders and the AMP community | [MIT](src/xkpal/assets/games-license.txt) | Yes |
 | The numbers for breeding, made from [PalCalc](https://github.com/tylercamp/palcalc) by Tyler Camp | MIT, in [the file itself](src/xkpal/assets/breeding.json) | Yes |
 
 These bring smaller packages along, all under MIT, BSD, Apache-2.0 or PSF licenses. The license of each one is in its own folder next to it. The downloads that need no Python of your own have all of them together, in the folder `licenses`.
@@ -42,6 +43,10 @@ These are separate programs. They come from their own makers, are not part of ou
 | What | License | Business |
 |---|---|---|
 | Palworld's dedicated server | [Pocketpair's agreement](https://eula.pocketpair.jp/eula-pdf/common/eula_20250318_en.pdf) | Ask Pocketpair first |
+| Servers of other games, from Steam or from their makers | Each has its own. Minecraft asks for [its rules](https://aka.ms/MinecraftEULA) before the first start | Ask the maker of the game first |
+| [Eclipse Temurin](https://adoptium.net), the Java that some of them need | GPL-2.0 with the Classpath Exception | Yes |
+| [.NET](https://github.com/dotnet/core/blob/main/license-information.md) by Microsoft, which some of them need | MIT | Yes |
+| [Paper](https://github.com/PaperMC/Paper) and [Fabric](https://fabricmc.net), servers for Minecraft | GPL-3.0 with MIT parts, and Apache-2.0 | Yes |
 | SteamCMD by Valve | [Steam Subscriber Agreement](https://store.steampowered.com/subscriber_agreement/) | Ask Valve first |
 | [PalDefender](https://github.com/Zvendson/PalDefender) by Zvendson | MIT | Yes |
 | [UE4SS for Palworld](https://github.com/Okaetsu/RE-UE4SS) by Okaetsu | MIT | Yes |

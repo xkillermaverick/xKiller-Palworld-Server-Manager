@@ -21,6 +21,7 @@ const PAGES = {
   events: ["Events", "bell"],
   report: ["Report", "activity"],
   website: ["Website", "app-window"],
+  games: ["Other games", "gamepad-2"],
   websites: ["Other websites", "panels-top-left"],
   people: ["People", "key-round"],
   friends: ["People", "key-round"],

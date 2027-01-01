@@ -1,0 +1,46 @@
+"""Settings of the servers of other games."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass(slots=True)
+class GameServerSettings:
+    """One server of another game. Its passwords are with the other secrets."""
+
+    # Never changes, so its log, its backups and its passwords stay with it.
+    strId: str = ""
+    # Which game, under its name in the list of games.
+    strGame: str = ""
+    strName: str = ""
+    strFolder: str = ""
+    # Somebody started it. So it comes back with the app, and after a crash.
+    blnOn: bool = False
+    blnAgain: bool = True
+    # Looks for a new version at each start.
+    blnUpdate: bool = True
+    # What was chosen in the form of the game, under its names. The ports begin with a "$".
+    dicChosen: dict[str, str] = field(default_factory=dict)
+    # Settings that could not be written yet, because only the game can make their file.
+    lstWaiting: list[str] = field(default_factory=list)
+    # More words behind its program.
+    strMore: str = ""
+    # The name of the Steam account that owns the game, for the few that Steam does not give to everybody.
+    strAccount: str = ""
+    # The numbers of its mods in Steam's Workshop, for games that take them there.
+    lstItems: list[str] = field(default_factory=list)
+    # The folder with its worlds, when the game does not say where that is.
+    strWorld: str = ""
+    # Hours between two backups. 0 means never.
+    intCopyHours: int = 24
+    intKeep: int = 7
+    # When it starts again each day, such as 05:00. Empty means never.
+    strRestartAt: str = ""
+
+
+@dataclass(slots=True)
+class GameServersSettings:
+    """All of them."""
+
+    lstServers: list[GameServerSettings] = field(default_factory=list)

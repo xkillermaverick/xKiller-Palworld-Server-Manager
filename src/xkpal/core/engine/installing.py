@@ -181,12 +181,13 @@ class Installing(Trying):
         ]
         return True, max(lstFit, key=lambda objBackup: objBackup.dblMadeAt, default=None)
 
-    def sign_in_to_steam(self) -> Task:
+    def sign_in_to_steam(self, strAccount: str = "") -> Task:
         """Opens SteamCMD in a window of its own. The password is typed there, and this app never sees it."""
+        strAccount = strAccount or self.settings.objServerUpdate.strSteamAccount
 
         def work(objTask: Task) -> None:
             """The job itself."""
-            lstCommand = self.steamcmd.sign_in_command(self.settings.objServerUpdate.strSteamAccount)
+            lstCommand = self.steamcmd.sign_in_command(strAccount)
             self.steamcmd.ensure(objTask)
             if not open_console(lstCommand, self.steamcmd.pthFolder):
                 raise SteamError(f"No window could be opened. Use this in a terminal: {shlex.join(lstCommand)}")

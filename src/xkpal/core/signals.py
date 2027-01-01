@@ -13,8 +13,8 @@ from .paths import helper_command
 HELPER_FLAG = "--ask-to-close"
 
 
-def ask_to_close(intPid: int) -> bool:
-    """Asks the server to close the way Ctrl+C does, so that it saves first."""
+def ask_to_close(intPid: int, *, blnBreak: bool = True) -> bool:
+    """Asks the server to close the way Ctrl+C does, so that it saves first. ``blnBreak`` is for one in a group of its own."""
     if not WINDOWS:
         with contextlib.suppress(OSError):
             os.kill(intPid, signal.SIGINT)
@@ -23,7 +23,7 @@ def ask_to_close(intPid: int) -> bool:
     # A process can only signal a console it is attached to, so a short-lived helper does it.
     try:
         objDone = subprocess.run(
-            helper_command(HELPER_FLAG, str(intPid)),
+            helper_command(HELPER_FLAG, str(intPid), *([] if blnBreak else ["c"])),
             timeout=20,
             creationflags=subprocess.DETACHED_PROCESS,
             stdin=subprocess.DEVNULL,
@@ -36,7 +36,7 @@ def ask_to_close(intPid: int) -> bool:
     return objDone.returncode == 0
 
 
-def helper(intPid: int) -> int:
+def helper(intPid: int, blnBreak: bool = True) -> int:
     """Runs inside the helper process on Windows."""
     if not WINDOWS:
         return 1
@@ -47,7 +47,7 @@ def helper(intPid: int) -> int:
     if not objKernel32.AttachConsole(intPid):
         return 2
     objKernel32.SetConsoleCtrlHandler(None, True)
-    intCtrlBreak = 1
-    varWorked = objKernel32.GenerateConsoleCtrlEvent(intCtrlBreak, intPid)
+    # Ctrl+Break reaches a group. Ctrl+C only reaches everybody at that console, and this helper does not listen.
+    varWorked = objKernel32.GenerateConsoleCtrlEvent(1, intPid) if blnBreak else objKernel32.GenerateConsoleCtrlEvent(0, 0)
     objKernel32.FreeConsole()
     return 0 if varWorked else 3

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..language import NAMES
 from .app import InterfaceSettings, UseSettings
+from .games import GameServerSettings
 from .notices import EmailSettings
 from .remote import RemoteSettings, SiteSettings
 from .server import (
@@ -28,6 +29,8 @@ from .updates import PieceUpdateSettings, ServerUpdateSettings, TransferSettings
 from .websites import WebsiteSettings, WebsitesSettings
 
 LIMITS: dict[tuple[type, str], tuple[float, float]] = {
+    (GameServerSettings, "intCopyHours"): (0, 720),
+    (GameServerSettings, "intKeep"): (1, 200),
     (LaunchSettings, "intPort"): (1, 65535),
     (LaunchSettings, "intPublicPort"): (0, 65535),
     (LaunchSettings, "intWorkerThreads"): (0, 256),

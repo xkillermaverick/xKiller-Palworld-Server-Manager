@@ -40,6 +40,7 @@ RIGHTS: tuple[Right, ...] = (
     Right("events", "View events", "App"),
     Right("design", "Edit website", "App"),
     Right("sites", "Manage other websites", "App"),
+    Right("games", "Manage other games", "App"),
     Right("people", "Manage people", "App"),
 )
 ALL = tuple(objRight.strId for objRight in RIGHTS)

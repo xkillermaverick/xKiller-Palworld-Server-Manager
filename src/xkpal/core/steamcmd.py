@@ -38,6 +38,10 @@ _WORDS = {
 }
 
 Line = Callable[[str], None]
+# What SteamCMD says when nobody has signed in with an account on this computer.
+_UNKNOWN_HERE = re.compile(
+    r"cached credentials|password:|Invalid Password|Login Failure|FAILED \(|Two-factor", re.IGNORECASE
+)
 
 # What starts 32-bit programs on Linux. SteamCMD is one, on every computer that is not ARM.
 _LOADER = Path("/lib/ld-linux.so.2")
@@ -202,21 +206,61 @@ class SteamCmd:
         that is not made for this computer.
         """
         self.ensure(objTask)
-        pthServer = objLayout.pthRoot
         check_space(objLayout)
-        lstArguments = [] if objLayout.blnWindows == WINDOWS and CAN_HOST else other_system(objLayout.blnWindows)
+        blnShare = LINUX and not objLayout.blnWindows
+        lstFirst = [] if objLayout.blnWindows == WINDOWS and CAN_HOST else other_system(objLayout.blnWindows)
+        lstLast = ["validate"] if blnValidate else []
+        self._install(SERVER_APP, objLayout.pthRoot, lambda: objLayout.installed, objTask, fncLine, lstFirst, lstLast)
+        if blnShare:
+            self._share_steam_library()
+
+    def install_game(
+        self,
+        intApp: int,
+        pthRoot: Path,
+        fncThere: Callable[[], bool],
+        objTask: Task,
+        fncLine: Line,
+        strAccount: str = "",
+        tupItems: tuple[int, list[str]] = (0, []),
+    ) -> None:
+        """Installs or updates the server of another game, with items of its Workshop. ``fncThere`` says if it is there.
+
+        Steam gives some of them only to an account that owns the game. Somebody has signed in with it here before.
+        """
+        self.ensure(objTask)
+        pthRoot.mkdir(parents=True, exist_ok=True)
+        intShop, lstItems = tupItems
+        lstLast = [strWord for strItem in lstItems for strWord in ("+workshop_download_item", str(intShop), strItem)]
+        strName = tidy_account(strAccount) if strAccount else "anonymous"
+        self._install(intApp, pthRoot, fncThere, objTask, fncLine, [], lstLast, strName)
+        if LINUX:
+            self._share_steam_library()
+
+    def _install(
+        self,
+        intApp: int,
+        pthServer: Path,
+        fncThere: Callable[[], bool],
+        objTask: Task,
+        fncLine: Line,
+        lstFirst: list[str],
+        lstLast: list[str],
+        strName: str = "anonymous",
+    ) -> None:
+        """Lets SteamCMD bring one app into a folder, and tries again when it stumbles."""
+        lstArguments = list(lstFirst)
         # SteamCMD reads a short path from its own folder, so it always gets the whole one.
         lstArguments += [
             "+force_install_dir",
             str(pthServer.absolute()),
             "+login",
-            "anonymous",
+            strName,
             "+app_update",
-            str(SERVER_APP),
+            str(intApp),
+            *lstLast,
+            "+quit",
         ]
-        if blnValidate:
-            lstArguments.append("validate")
-        lstArguments.append("+quit")
 
         def follow(strText: str) -> None:
             """Turns SteamCMD's progress lines into a percentage."""
@@ -239,10 +283,13 @@ class SteamCmd:
                 add_parts(objTask)
                 intCode, lstLines = self._run(lstArguments, objTask, follow)
             blnFinished = any("Success! App" in strItem for strItem in lstLines)
-            if blnFinished and objLayout.installed:
-                if LINUX and not objLayout.blnWindows:
-                    self._share_steam_library()
+            if blnFinished and fncThere():
                 return
+            strAll = "\n".join(lstLines)
+            if "No subscription" in strAll and intApp != SERVER_APP:
+                raise SteamError("Steam gives this server only to people who own the game.")
+            if strName != "anonymous" and _UNKNOWN_HERE.search(strAll):
+                raise SteamError("Steam does not know this computer yet. Sign in first, then try again.")
             strProblem = next(
                 (strItem for strItem in reversed(lstLines) if "error" in strItem.lower()),
                 f"files of the server are missing in {pthServer}" if blnFinished else f"exit code {intCode}",
@@ -292,9 +339,7 @@ class SteamCmd:
             return Path(mchDone[1])
         if "missing license" in strAll or "No subscription" in strAll:
             raise SteamError("This Steam account does not own Palworld, so Steam does not give it older servers.")
-        if re.search(
-            r"cached credentials|password:|Invalid Password|Login Failure|FAILED \(|Two-factor", strAll, re.IGNORECASE
-        ):
+        if _UNKNOWN_HERE.search(strAll):
             raise SteamError("Steam does not know this computer yet. Sign in first, then try again.")
         strProblem = next((strLine for strLine in reversed(lstLines) if "fail" in strLine.lower()), "it said nothing useful")
         raise SteamError(f"Steam did not send that version: {strProblem}")

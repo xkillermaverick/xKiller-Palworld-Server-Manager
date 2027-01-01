@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .app import SETTINGS_VERSION, AppSettings, InterfaceSettings, UseSettings
+from .games import GameServerSettings, GameServersSettings
 from .limits import CHOICES, LIMITS
 from .notices import (
     AccessSettings,
@@ -62,6 +63,8 @@ __all__ = [
     "DisabledSettings",
     "DiscordWebhookSettings",
     "EmailSettings",
+    "GameServerSettings",
+    "GameServersSettings",
     "GuestSettings",
     "HomeNameSettings",
     "InterfaceSettings",

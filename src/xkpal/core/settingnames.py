@@ -44,6 +44,7 @@ AREAS = {
     "chat": "Bots and commands",
     "site": "Remote control",
     "websites": "Remote control",
+    "games": "Other games",
     "home_name": "Server setup",
     "interface": "App settings",
 }
@@ -266,6 +267,7 @@ NAMES = {
     "websites.database_port": "Port of the database",
     "websites.database_mb": "Memory for the database",
     "websites.sites": "Websites",
+    "games.servers": "Servers",
 }
 
 _THEN = {"tell": "Only tell me", "warn": "Warn the player", "kick": "Kick", "ban": "Ban for a while"}
@@ -327,8 +329,8 @@ def value_of(strPath: str, varValue: object) -> str:
         return "On" if varValue else "Off"
     if strPath == "timetable.plans" and isinstance(varValue, list):
         return "; ".join(_plan(varItem) for varItem in varValue) or "Nothing"
-    if strPath == "websites.sites" and isinstance(varValue, list):
-        # Only the names. The rest of a website is on its page.
+    if strPath in ("websites.sites", "games.servers") and isinstance(varValue, list):
+        # Only the names. The rest of each is on its page.
         lstNames = [str(varOne.get("name", "")) if isinstance(varOne, dict) else varOne.strName for varOne in varValue]
         return ", ".join(filter(None, lstNames)) or "Nothing"
     if isinstance(varValue, list):
