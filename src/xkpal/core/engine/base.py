@@ -30,6 +30,7 @@ from ..process import LaunchError, ServerProcess
 from ..reminder import Reminder
 from ..rest import RestClient, RestError, ServerInfo
 from ..rightsfix import FileCare
+from ..seasons import SeasonLog
 from ..secrets import SecretStore
 from ..settings import SettingsStore, WaySettings
 from ..steamcmd import SteamCmd
@@ -105,6 +106,7 @@ class Base:
         self.objSpeeds = SpeedLog(objPaths.pthRoot / "speeds.json")
         self.objNeeds = NeedLog(objPaths.pthRoot / "needs.json")
         self.objVersions = VersionLog(objPaths.pthRoot / "versions.json")
+        self.objSeasons = SeasonLog(objPaths.pthRoot / "seasons.json")
         self._dblAnswered = 0.0
         self._tupSpeedSince: tuple[float, int] = (0.0, NORMAL)
         self._bind_server()

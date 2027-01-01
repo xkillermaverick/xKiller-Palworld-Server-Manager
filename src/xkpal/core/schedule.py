@@ -22,9 +22,10 @@ TITLES = {
     "preset": "Change the world settings",
     "command": "Run a command",
     "program": "Run a program",
+    "season": "Begin a new season",
 }
 # These close the server, so the players are warned.
-CLOSING = frozenset({"restart", "stop", "update", "files", "preset"})
+CLOSING = frozenset({"restart", "stop", "update", "files", "preset", "season"})
 # What to say when the words that a kind needs are not there.
 MISSING = {
     "say": "Write the message first.",
@@ -132,6 +133,11 @@ def problem_in(objPlan: PlanSettings, dblNow: float) -> str:
     """What is still missing in an entry, or nothing."""
     if not objPlan.strText and objPlan.strDo in MISSING:
         return MISSING[objPlan.strDo]
+    # Every new season leaves a whole world behind, so nobody gets one each night by accident.
+    if objPlan.strDo == "season" and (
+        objPlan.strWhen == "days" or (objPlan.strWhen == "every" and objPlan.intEveryMinutes < 7 * 1440)
+    ):
+        return "A season lasts a week or longer. Choose a date under Once."
     if objPlan.strWhen != "every" and parse_time(objPlan.strTime) is None:
         return "Choose a time."
     if objPlan.strWhen == "days" and not objPlan.lstDays:

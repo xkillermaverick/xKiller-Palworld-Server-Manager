@@ -110,6 +110,7 @@ CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
         "preset",
         "command",
         "program",
+        "season",
     ),
     (PlanSettings, "strWhen"): ("days", "every", "once"),
     (PlanSettings, "strWho"): ("always", "empty", "wait", "players"),

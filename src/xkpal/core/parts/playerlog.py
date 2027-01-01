@@ -82,6 +82,13 @@ class PlayerLog(BaseRuntime):
         self.objHours = busyhours.read(self.objEngine.objPaths.busy_hours)
         self.objEngine.watch_players("history", True)
 
+    def forget_levels(self) -> None:
+        """Everybody begins again in a new world. How long they played stays."""
+        for objVisitor in self.dicVisitors.values():
+            objVisitor.intLevel = 0
+        self._blnChanged = True
+        self._save()
+
     def stop(self) -> None:
         """Writes the list and lets go of the player list."""
         self.objEngine.watch_players("history", False)

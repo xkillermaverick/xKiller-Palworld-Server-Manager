@@ -271,6 +271,15 @@ ELEMENTS: tuple[Element, ...] = (
         6,
         "card",
     ),
+    Element(
+        "seasons",
+        "Past seasons",
+        "crown",
+        SERVER,
+        (TITLE, Field("most", "Players for each season", NUMBER, 3, tupRange=(1, 20))),
+        6,
+        "card",
+    ),
     Element("guilds", "Guilds", "flag", SERVER, (TITLE, Field("most", "Show", NUMBER, 10, tupRange=(3, 100))), 6, "card"),
     Element(
         "map",

@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .. import account, away, backup, doctor, gamecopies, mending, saves, text
+from .. import account, away, backup, doctor, gamecopies, mending, saves, seasons, text
 from ..addons import SAVE_TOOLS
 from ..backup import Backup, BackupError
 from ..catalog import SECRET_KEYS
@@ -147,6 +147,42 @@ class WorldJobs(Steps):
                 self.announce_event(Kind.NOTE, "World added", "The server now loads it.", Level.GOOD)
 
         return self._begin("Adding a world", State.STOPPING, work)
+
+    def next_season(self, strNext: str = "", intSeconds: int = 0) -> Task:
+        """Ends the season: its table is written down, its world is kept, and the server begins with a new one."""
+
+        def work(objTask: Task) -> None:
+            """The job itself. The table is read after the server has closed, so the last minute counts too."""
+            from ..worlds.savefile import SaveError
+
+            objLayout = self._need()[0]
+            strWorldId = saves.active_world(objLayout)
+            pthWorld = objLayout.worlds / strWorldId
+            if not strWorldId or not (pthWorld / "Level.sav").is_file():
+                raise LaunchError("There is no world yet, so there is no season to end.")
+            with self._pause(objTask, "The season is over", intSeconds):
+                backup.create(objLayout, self.backup_folder, "season", objTask)
+                objTask.update("Writing down the table", blnCanCancel=False)
+                strTrouble = ""
+                try:
+                    tupTable = seasons.table(pthWorld)
+                except (SaveError, OSError) as excWhy:
+                    tupTable, strTrouble = ([], []), f"Its table could not be read. {excWhy}"
+                saves.set_active_world(objLayout, saves.new_id())
+                objOver = self.objSeasons.turn(strWorldId, *tupTable, strNext)
+                if (objLog := self.objFeatures.get("player_log")) is not None:
+                    objLog.forget_levels()
+                strBest = (
+                    f"{tupTable[0][0]['name']} came first, with level {tupTable[0][0]['level']}." if tupTable[0] else ""
+                )
+                self.announce_event(
+                    Kind.NOTE,
+                    f"{objOver.strName} is over, {self.objSeasons.objNow.strName} begins",
+                    strTrouble or strBest,
+                    Level.WARNING if strTrouble else Level.GOOD,
+                )
+
+        return self._begin("Ending the season", State.STOPPING, work)
 
     def set_options_aside(self, pthWorld: Path) -> Task:
         """Moves WorldOption.sav away, because it overrules the settings file."""

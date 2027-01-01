@@ -3,7 +3,7 @@
 
 import { draw, icon, make } from "/site/dom.js";
 import { unit } from "/site/speech.js";
-import { ago, count, lasting, number } from "/site/words.js";
+import { ago, count, date, lasting, number } from "/site/words.js";
 import { hint } from "/site/home/content.js";
 import { put } from "/site/home/format.js";
 
@@ -81,6 +81,11 @@ export const LIVE = {
     if (!varValue) return objView.edit ? [objView.title(dicWith), hint(objView, "Turn on “Player history” in the app.")] : null;
     const lstRows = varValue.map((dicOne) => [dicOne.name, dicWith.order === "time" ? lasting(dicOne.seconds) : `Level ${dicOne.level}`]);
     return [objView.title(dicWith), lstRows.length ? names(lstRows, true) : missing("Nobody has played yet.")];
+  },
+
+  seasons(dicWith, objView, varValue) {
+    const lstSeasons = (varValue || []).map((dicOne) => put("div", { class: "season" }, put("h3", { translate: "no" }, dicOne.name), make("small", { class: "soft" }, date(dicOne.ended)), dicOne.players.length ? people(dicOne.players) : null, dicOne.guild ? make("small", {}, `Best guild: ${dicOne.guild}`) : null));
+    return [objView.title(dicWith), ...(lstSeasons.length ? lstSeasons : [missing(varValue ? "The first season is still on." : "Loading…")])];
   },
 
   guilds(dicWith, objView, varValue) {

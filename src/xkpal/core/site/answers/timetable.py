@@ -34,6 +34,7 @@ NEEDS: Mapping[str, str] = {
     "say": "talk",
     "preset": "settings",
     "command": "command",
+    "season": "world",
 }
 # More than anybody plans by hand, and few enough to look at every few seconds.
 MOST = 100
@@ -41,7 +42,7 @@ MOST = 100
 
 def _may(objHost: Host, objCaller: Caller, strDo: str) -> bool:
     """Says if somebody may plan this. A page that is hidden is closed for the timetable too."""
-    strPage = {"preset": "world", "command": "console", "backup": "backups"}.get(strDo, "")
+    strPage = {"preset": "world", "command": "console", "backup": "backups", "season": "backups"}.get(strDo, "")
     return strDo in NEEDS and objCaller.objPerson.may(NEEDS[strDo]) and strPage not in {*objHost.options.lstHidden} - {""}
 
 

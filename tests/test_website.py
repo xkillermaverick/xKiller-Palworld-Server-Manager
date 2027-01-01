@@ -299,6 +299,20 @@ def test_a_page_for_members_says_nothing_to_strangers(opened: Open) -> None:
     assert "For the owner" in page_of(objOwner, "/")
 
 
+def test_the_website_shows_the_seasons_that_are_over(opened: Open) -> None:
+    """Each with its best players, and only as many as the page asks for."""
+    objKept = opened.host.objDesign
+    objKept.save(site(block("seasons", title="Past seasons", most=2)), objKept.draft()["stamp"], "Annie")
+    objKept.publish("Annie")
+    lstPlayers = [
+        {"name": strName, "level": intLevel, "pals": 3} for strName, intLevel in (("Mia", 50), ("Tom", 41), ("Bo", 9))
+    ]
+    opened.objEngine.objSeasons.turn("A" * 32, lstPlayers, [{"name": "Night owls", "people": 3, "levels": 100}])
+    strPage = page_of(opened.browser(), "/")
+    assert all(strWord in strPage for strWord in ("Season 1", "Mia", "Tom", "Night owls"))
+    assert "Bo" not in re.findall(r'"name": ?"(\w+)"', strPage)
+
+
 def test_nobody_else_gets_into_the_page_maker(opened: Open) -> None:
     """Every question of the page maker needs its own right."""
     for strRole in ("viewer", "moderator"):

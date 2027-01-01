@@ -181,6 +181,26 @@ def from_the_next(objBench: RealBench, pthNext: Path) -> None:
     shutil.rmtree(pthNext)
 
 
+def next_season(objBench: RealBench) -> None:
+    """Ends the season while the server runs. Palworld has to make a new world under the new ID, and keep the old one."""
+    objEngine = objBench.objEngine
+    objLayout = objEngine.objLayout
+    assert objLayout is not None
+    strOld = saves.active_world(objLayout)
+    objBench.start("the server before the season ends")
+    objEngine.next_season()
+    objBench.until("the new season", lambda: objEngine.objSeasons.lstPast and objBench.ready(), 10)
+    time.sleep(30)
+    objEngine.client().save()
+    time.sleep(15)
+    strNew = saves.active_world(objLayout)
+    objBench.stop()
+    print("The seasons so far:", objEngine.objSeasons.lstPast)
+    assert strNew != strOld and (objLayout.worlds / strNew / "Level.sav").is_file(), "Palworld made no world of its own"
+    assert (objLayout.worlds / strOld / "Level.sav").is_file() and objEngine.objSeasons.lstPast[0].lstPlayers
+    print(f"New world {strNew}: {sorted(pthOne.name for pthOne in (objLayout.worlds / strNew).iterdir())}")
+
+
 def main() -> None:
     """Loads and saves every world, and keeps what the server wrote in the folder `saved`."""
     objBench = RealBench(Path(sys.argv[1]))
@@ -225,6 +245,7 @@ def main() -> None:
                 dicLost[f"{strName}, {strWhat}"] = lstLost = compare(objEdit, pthWorld)
                 print(f"{strName}, {strWhat}: {len(objEdit.lstChanges)} changes, not kept: {lstLost or 'none'}")
         assert not any(dicLost.values()), dicLost
+        next_season(objBench)
     finally:
         objBench.close()
 

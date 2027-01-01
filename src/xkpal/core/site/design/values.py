@@ -138,13 +138,29 @@ class Values:
             return None
         blnTime = dicWith.get("order") == "time"
         lstVisitors = sorted(
-            objLog.dicVisitors.values(),
+            # After a new season has begun, whoever has not been here yet has no level.
+            [objOne for objOne in objLog.dicVisitors.values() if blnTime or objOne.intLevel],
             key=lambda objOne: (objOne.dblSeconds, objOne.intLevel) if blnTime else (objOne.intLevel, objOne.dblSeconds),
             reverse=True,
         )
         return [
             {"name": objOne.strName, "level": objOne.intLevel, "seconds": round(objOne.dblSeconds)}
             for objOne in lstVisitors[: dicWith.get("most", 10)]
+        ]
+
+    def _seasons(self, dicWith: With) -> list[dict[str, Any]]:
+        """The seasons that are over, the last one first, each with its best players and its best guild."""
+        return [
+            {
+                "name": objOne.strName,
+                "ended": objOne.dblEnded,
+                "players": [
+                    {"name": dicOne["name"], "level": dicOne["level"]}
+                    for dicOne in objOne.lstPlayers[: dicWith.get("most", 3)]
+                ],
+                "guild": objOne.lstGuilds[0]["name"] if objOne.lstGuilds else "",
+            }
+            for objOne in self._objEngine.objSeasons.lstPast[:20]
         ]
 
     # The map
@@ -250,6 +266,7 @@ MAKERS: dict[str, Callable[[Values, With], Any]] = {
     "players": Values._players,
     "best": Values._best,
     "guilds": Values._guilds,
+    "seasons": Values._seasons,
     "map": Values._map,
     "settings": Values._settings,
     "mods": Values._mods,

@@ -239,6 +239,8 @@ class Timetable(BaseRuntime):
                 return self._update(objPlan, intSeconds)
             case "files":
                 objEngine.install_server(intSeconds=intSeconds)
+            case "season":
+                objEngine.next_season(intSeconds=intSeconds)
             case "preset":
                 self._start_event(objPlan, intSeconds, dblStart)
         return ""

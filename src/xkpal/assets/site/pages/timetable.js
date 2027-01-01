@@ -20,6 +20,7 @@ const LOOKS = {
   preset: ["sliders-horizontal", "purple"],
   command: ["square-terminal", "gray"],
   program: ["app-window", "gray"],
+  season: ["trophy", "yellow"],
 };
 
 /** The colored picture of a kind. */

@@ -13,6 +13,7 @@ from ...core import away, backup, disks, gamecopies, saves, text
 from ...core.language import shown
 from ..forms import Choice, Form
 from ..links import show_place
+from ..seasons import Seasons
 from ..widgets import Ask, Group, Line, Page, Panel, Picked, Table, Tabs, button, label
 
 if TYPE_CHECKING:
@@ -143,7 +144,7 @@ class Backups(Page):
             [
                 (
                     "World",
-                    lambda objWorld: f"{objWorld.strId[:8]} (in use)" if objWorld.blnActive else objWorld.strId[:8],
+                    lambda objWorld: f"{self._called(objWorld)} (in use)" if objWorld.blnActive else self._called(objWorld),
                     lambda objWorld: objWorld.strId,
                 ),
                 ("Players", lambda objWorld: objWorld.intPlayers, lambda objWorld: objWorld.intPlayers),
@@ -168,12 +169,18 @@ class Backups(Page):
         )
         self.tblWorlds.sigPicked.connect(self._picked)
         self.add(pnlWorlds)
+        self.wgtSeasons = Seasons(frmWindow)
+        self.add(self.wgtSeasons)
 
         self.finish()
         self._blnListing = False
         self._varSeen: object = None
         self._objSeen = Seen([], [], [], None, None)
         self._list()
+
+    def _called(self, objWorld: saves.World) -> str:
+        """What a world is called: the season it was played in, or the start of its ID."""
+        return self.objEngine.objSeasons.name_of(objWorld.strId) or objWorld.strId[:8]
 
     def _away(self) -> None:
         """The copy on the internet: where, who asks, and how many stay there."""
@@ -242,6 +249,7 @@ class Backups(Page):
         self.btnForget.parentWidget().setVisible(bool(objEngine.settings.objBackup.strCopyTo))
         self._picked()
         self._show_makers()
+        self.wgtSeasons.refresh()
         objOptions = objEngine.settings.objBackup
         self.txtFolder.setText(str(objEngine.backup_folder))
         tupState = (
