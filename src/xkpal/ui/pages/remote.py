@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QTimer
@@ -13,6 +14,7 @@ from ...core.account import SIGN_IN
 from ...core.features import BY_ID
 from ...core.language import shown
 from ...core.settings import StandingSettings
+from ..accountcard import AccountCard
 from ..folds import FeatureForm
 from ..forms import Form
 from ..ownsite import TABS as OWN_TABS
@@ -188,7 +190,7 @@ class Remote(Page):
         self.pnlSign.setVisible(not blnSigned)
         self.pnlSign.hold(blnOffline=blnOffline)
         self.pnlAccount.setVisible(blnSigned)
-        self.pnlAccount.show_standing(self.objOptions.objAccount, blnOffline=blnOffline)
+        self.pnlAccount.show_standing(self.objOptions.objAccount, account.face(self.objEngine), blnOffline=blnOffline)
         self.lblFile.setVisible(blnSigned and account.kept_in_file(self.objEngine))
         self.pnlForm.setVisible(blnSigned)
         blnOn = bool(self.objEngine.settings.dicFeatures.get("remote"))
@@ -268,17 +270,16 @@ class Standing(Card):
     def __init__(self, fncLeave: Callable[[], None], fncAsk: Callable[[], None]) -> None:
         """Starts empty. ``show_standing`` fills it in."""
         super().__init__("Your account")
-        self.lblName = label("", "fold")
-        self.add(self.lblName)
+        self.pnlWho = AccountCard()
+        self.add(self.pnlWho)
         self.lblSays = label("")
         self.add(self.lblSays)
         self.btnAsk = button("Check now", fncAsk)
         self.add_row(self.btnAsk, button("Sign out", fncLeave, "danger"), 1)
 
-    def show_standing(self, objSaid: StandingSettings, *, blnOffline: bool) -> None:
+    def show_standing(self, objSaid: StandingSettings, pthFace: Path | None, *, blnOffline: bool) -> None:
         """Shows what the website said last."""
-        self.lblName.setText(objSaid.strAccount)
-        self.lblName.setVisible(bool(objSaid.strAccount))
+        self.pnlWho.show_account(objSaid, pthFace)
         self.btnAsk.setVisible(not blnOffline)
         strWords, strRole = account.describe(objSaid)
         self.lblSays.setText(shown(strWords))

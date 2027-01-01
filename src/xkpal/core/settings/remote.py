@@ -6,6 +6,17 @@ from dataclasses import dataclass, field
 
 
 @dataclass(slots=True)
+class BadgeSettings:
+    """A badge that somebody earned on the website. Its words come from there, so a new one needs no update of the app."""
+
+    strId: str = ""
+    strSign: str = ""
+    # In English, Spanish and Japanese.
+    lstName: list[str] = field(default_factory=list)
+    lstHow: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
 class StandingSettings:
     """What the website said last about a sign-in or a product key, for the times when it cannot be reached."""
 
@@ -21,6 +32,12 @@ class StandingSettings:
     blnSigned: bool = False
     # Why the account may not do anything right now, in the website's words.
     strRefused: str = ""
+    # Who it is there: the rank and its number from 1 to 4, a member since when, the number of the picture, the badges.
+    strRank: str = ""
+    intLevel: int = 0
+    dblSince: float = 0.0
+    intFace: int = 0
+    lstBadges: list[BadgeSettings] = field(default_factory=list)
     # The website's own words and their signature. When the app starts, it reads all of the above from them again, so
     # writing something else in this file changes nothing.
     lstProof: list[str] = field(default_factory=list)

@@ -19,7 +19,15 @@ from .notices import (
     TelegramSettings,
     WebhookSettings,
 )
-from .remote import BrandSettings, DisabledSettings, HomeNameSettings, RemoteSettings, SiteSettings, StandingSettings
+from .remote import (
+    BadgeSettings,
+    BrandSettings,
+    DisabledSettings,
+    HomeNameSettings,
+    RemoteSettings,
+    SiteSettings,
+    StandingSettings,
+)
 from .rewards import Pack, RewardSettings
 from .server import (
     PLAN_NAMES,
@@ -57,6 +65,7 @@ __all__ = [
     "AddonUpdateSettings",
     "AppSettings",
     "BackupSettings",
+    "BadgeSettings",
     "BotSettings",
     "BrandSettings",
     "ChatSettings",

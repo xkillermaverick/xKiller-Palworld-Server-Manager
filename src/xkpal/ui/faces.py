@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPaintEvent, QPixmap
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from ..core import colors
@@ -52,6 +52,7 @@ class Face(QWidget):
         """Remembers whose badge it is."""
         super().__init__()
         self._strName, self._strUserId = strName, strUserId
+        self._imgPicture = QImage()
         self.setFixedSize(intSize, intSize)
 
     def show_player(self, strName: str, strUserId: str) -> None:
@@ -59,6 +60,19 @@ class Face(QWidget):
         self._strName, self._strUserId = strName, strUserId
         self.update()
 
+    def show_picture(self, imgPicture: QImage) -> None:
+        """Shows a picture in place of the letters. An empty one brings them back."""
+        self._imgPicture = imgPicture
+        self.update()
+
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
-        """Paints the badge."""
-        paint(QPainter(self), QRectF(self.rect()), self._strName, self._strUserId)
+        """Paints the badge, or the picture as a circle."""
+        pntCanvas, recAll = QPainter(self), QRectF(self.rect())
+        if self._imgPicture.isNull():
+            paint(pntCanvas, recAll, self._strName, self._strUserId)
+            return
+        pntCanvas.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+        shpRound = QPainterPath()
+        shpRound.addEllipse(recAll)
+        pntCanvas.setClipPath(shpRound)
+        pntCanvas.drawImage(recAll, self._imgPicture)

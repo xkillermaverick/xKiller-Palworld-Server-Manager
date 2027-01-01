@@ -3886,6 +3886,7 @@
 "The app could not start, because this Linux does not have {library}.\n\nThe package made for your system brings everything it needs. Without a screen, start the app with --no-window.": "이 Linux에 {library}이(가) 없어 앱을 시작할 수 없습니다.\n\n사용 중인 시스템용 패키지에는 필요한 것이 모두 들어 있습니다. 화면이 없으면 --no-window로 앱을 시작하세요.",
 "The app could not start.\n\n{strip}": "앱을 시작하지 못했습니다.\n\n{strip}",
 "It could not be loaded.": "불러올 수 없었습니다.",
+"Member since {date}": "{date}부터 회원",
 "You bring it": "직접 준비",
 "Its maker": "제작사",
 "Steam, with your account": "Steam, 내 계정으로",

@@ -261,7 +261,19 @@ def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator:
     from site_standin import Site
 
     objMade = Site(tmp_path)
-    for strName in ("settings", "logo", "pair", "pair/look", "me", "activate", "activate/look", "report", "use", "leave"):
+    for strName in (
+        "settings",
+        "logo",
+        "pair",
+        "pair/look",
+        "me",
+        "face",
+        "activate",
+        "activate/look",
+        "report",
+        "use",
+        "leave",
+    ):
         monkeypatch.setattr(services, strName.upper().replace("/", "_"), f"{objMade.strBase}/{strName}")
     monkeypatch.setattr(services, "WEBSITE", objMade.strBase)
     monkeypatch.setattr(services, "WEBSITE_KEYS", (objMade.strPublic,))

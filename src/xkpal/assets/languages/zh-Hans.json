@@ -3888,6 +3888,7 @@
 "The app could not start, because this Linux does not have {library}.\n\nThe package made for your system brings everything it needs. Without a screen, start the app with --no-window.": "应用无法启动，因为此 Linux 缺少 {library}。\n\n适合您系统的安装包已包含所需的一切。没有屏幕时，请用 --no-window 启动应用。",
 "The app could not start.\n\n{strip}": "应用无法启动。\n\n{strip}",
 "It could not be loaded.": "无法加载它。",
+"Member since {date}": "{date}加入",
 "You bring it": "自行提供",
 "Its maker": "开发商",
 "Steam, with your account": "Steam（使用你的账户）",

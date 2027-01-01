@@ -3886,6 +3886,7 @@
 "The app could not start, because this Linux does not have {library}.\n\nThe package made for your system brings everything it needs. Without a screen, start the app with --no-window.": "Nie udało się uruchomić aplikacji, bo w tym Linuksie brakuje {library}.\n\nPakiet dla twojego systemu zawiera wszystko, co potrzebne. Bez ekranu uruchom aplikację z --no-window.",
 "The app could not start.\n\n{strip}": "Nie udało się uruchomić aplikacji.\n\n{strip}",
 "It could not be loaded.": "Nie udało się go wczytać.",
+"Member since {date}": "Z nami od {date}",
 "You bring it": "Od ciebie",
 "Its maker": "Producent",
 "Steam, with your account": "Steam, z twoim kontem",

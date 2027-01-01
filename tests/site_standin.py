@@ -47,6 +47,7 @@ class Site:
         self.intEvery = 5
         self.blnSaidYes = False
         self.dicMe = {"account": "xKiller", "active": True, "offline_days": 0, "warning": "", "remote": True}
+        self.bytFace = b""
         self.dicKey = {"offline_days": 0, "warning": ""}
         self.strVerdict, self.strBlockedBy = "none", "install"
         self.strWhy, self.blnRefused = "", False
@@ -157,6 +158,8 @@ class Site:
                 return {"state": "paired", "token": TOKEN, **self.dicMe} if self.blnSaidYes else {"state": "wait"}
             case "me":
                 return self.dicMe
+            case "face":
+                return {"face": self.dicMe["card"]["face"], "data": base64.b64encode(self.bytFace).decode()}
             case "activate":
                 return {"token": KEY_TOKEN, **self.dicKey}
             case "activate/look":

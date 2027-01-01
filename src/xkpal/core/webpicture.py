@@ -7,6 +7,7 @@ that can do nothing else, in a folder that is gone afterwards.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -45,9 +46,21 @@ def usable(pthPicture: Path) -> bool:
 
 def fetch(strUrl: str, strDigest: str, pthTarget: Path, objEngine: Engine) -> None:
     """Loads a picture, checks it and puts it in its place. Raises DownloadError, or Infected when somebody hid something."""
+    _take(
+        lambda pthNew: download(strUrl, pthNew, Task("Picture"), strSha256=strDigest, intLimit=LARGEST), pthTarget, objEngine
+    )
+
+
+def keep(bytPicture: bytes, pthTarget: Path, objEngine: Engine) -> None:
+    """The same for a picture that came along with a signed answer."""
+    _take(lambda pthNew: pthNew.write_bytes(bytPicture[: LARGEST + 1]), pthTarget, objEngine)
+
+
+def _take(fncGet: Callable[[Path], object], pthTarget: Path, objEngine: Engine) -> None:
+    """Gets a picture into a closed folder, looks at it from every side, and only then puts it in its place."""
     with gate.closed(pthTarget.parent) as pthFolder:
         pthNew = pthFolder / "picture.png"
-        download(strUrl, pthNew, Task("Picture"), strSha256=strDigest, intLimit=LARGEST)
+        fncGet(pthNew)
         if strWrong := doubt.picture(pthNew.read_bytes()):
             raise Infected(strWrong)
         if not usable(pthNew):

@@ -3886,6 +3886,7 @@
 "The app could not start, because this Linux does not have {library}.\n\nThe package made for your system brings everything it needs. Without a screen, start the app with --no-window.": "Aplikasi tidak dapat dimulai karena Linux ini tidak memiliki {library}.\n\nPaket untuk sistem Anda membawa semua yang diperlukan. Tanpa layar, mulai aplikasi dengan --no-window.",
 "The app could not start.\n\n{strip}": "Aplikasi tidak dapat dimulai.\n\n{strip}",
 "It could not be loaded.": "Tidak dapat dimuat.",
+"Member since {date}": "Anggota sejak {date}",
 "You bring it": "Dari Anda",
 "Its maker": "Pembuatnya",
 "Steam, with your account": "Steam, dengan akun Anda",

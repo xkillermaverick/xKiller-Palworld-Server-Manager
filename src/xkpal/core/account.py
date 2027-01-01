@@ -11,9 +11,11 @@ import math
 import platform
 import time
 import uuid
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import doubt, free, productkey, proof, remote, text, vault
+from . import doubt, free, productkey, proof, remote, text, vault, webpicture
+from .download import DownloadError
 from .events import Kind, Level
 from .files import write_atomic
 from .layout import MAC, SYSTEM, WINDOWS
@@ -121,6 +123,31 @@ def _note(objSaid: StandingSettings, objStanding: Standing) -> None:
     objSaid.dblAnswered = time.time()
     objSaid.strRefused = ""
     objSaid.lstProof = list(objStanding.tupProof)
+    objSaid.strRank, objSaid.intLevel, objSaid.dblSince = objStanding.strRank, objStanding.intLevel, objStanding.dblSince
+    objSaid.intFace, objSaid.lstBadges = objStanding.intFace, list(objStanding.tupBadges)
+
+
+def face(objEngine: Engine) -> Path | None:
+    """The picture of whoever is signed in, when it is here."""
+    intFace = objEngine.settings.objRemote.objAccount.intFace
+    pthFace = objEngine.objPaths.pthRoot / f"face-{intFace}.png"
+    return pthFace if intFace and webpicture.usable(pthFace) else None
+
+
+def _get_face(objEngine: Engine) -> None:
+    """Gets the picture when it is another one than the last. One that cannot be had is no reason to bother anybody."""
+    intFace = objEngine.settings.objRemote.objAccount.intFace
+    pthFace = objEngine.objPaths.pthRoot / f"face-{intFace}.png"
+    for pthOld in objEngine.objPaths.pthRoot.glob("face-*.png"):
+        if pthOld != pthFace:
+            pthOld.unlink(missing_ok=True)
+    if not intFace or pthFace.is_file():
+        return
+    try:
+        if bytPicture := remote.look_face(token(objEngine, SIGN_IN)):
+            webpicture.keep(bytPicture, pthFace, objEngine)
+    except (RemoteError, DownloadError, webpicture.Infected, OSError) as excError:
+        logApp.info("The picture of the account was not taken: %s", excError)
 
 
 def prove(objEngine: Engine) -> None:
@@ -159,6 +186,7 @@ def sign_in(objEngine: Engine, objPass: Pass) -> Standing:
         objOptions.strAllowed = ""
     objOptions.blnWebsiteCan, objOptions.strEnded = objStanding.blnRemote, ""
     objEngine.save_settings()
+    _get_face(objEngine)
     return objStanding
 
 
@@ -255,6 +283,8 @@ def forget(objEngine: Engine, strKind: str, strEnded: str = "") -> None:
     if strKind == SIGN_IN:
         objOptions.objAccount = StandingSettings()
         objOptions.strAllowed, objOptions.blnWebsiteCan = "", False
+        for pthFace in objEngine.objPaths.pthRoot.glob("face-*.png"):
+            pthFace.unlink(missing_ok=True)
         objEngine.settings.dicFeatures["remote"] = False
         objOptions.strEnded = strEnded
     else:
@@ -324,6 +354,7 @@ def look(objEngine: Engine, *, blnAll: bool) -> bool:
         _note(objSaid, objStanding)
         if strKind == SIGN_IN:
             objOptions.blnWebsiteCan = objStanding.blnRemote
+            _get_face(objEngine)
         objEngine.save_settings()
     return blnAnswered
 

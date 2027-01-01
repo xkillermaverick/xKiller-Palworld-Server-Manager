@@ -3886,6 +3886,7 @@
 "The app could not start, because this Linux does not have {library}.\n\nThe package made for your system brings everything it needs. Without a screen, start the app with --no-window.": "Không thể khởi động ứng dụng vì bản Linux này thiếu {library}.\n\nGói dành cho hệ thống của bạn có đủ mọi thứ cần thiết. Nếu không có màn hình, hãy chạy ứng dụng với --no-window.",
 "The app could not start.\n\n{strip}": "Ứng dụng không khởi động được.\n\n{strip}",
 "It could not be loaded.": "Không nạp được nó.",
+"Member since {date}": "Thành viên từ {date}",
 "You bring it": "Bạn tự mang đến",
 "Its maker": "Nhà sản xuất",
 "Steam, with your account": "Steam, bằng tài khoản của bạn",

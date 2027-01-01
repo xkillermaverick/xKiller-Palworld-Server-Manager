@@ -23,6 +23,8 @@ PAIR_LOOK = f"{BASE}/pair/look"
 PAIR_PAGE = f"{WEBSITE}/#/pair/"
 PAIR_WORDS = "xkillerclan.com/pair"
 ME = f"{BASE}/me"
+# The picture of whoever is signed in.
+FACE = f"{BASE}/face"
 
 # Product keys that the website knows. The other kind is signed, and read without it.
 ACTIVATE = f"{BASE}/activate"

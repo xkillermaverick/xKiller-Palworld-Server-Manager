@@ -5,6 +5,7 @@ The app always calls out; nothing calls in. Whatever the website writes is only 
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import secrets
@@ -13,14 +14,17 @@ import unicodedata
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from .. import __version__, services
 from . import doubt, proof
 from .download import USER_AGENT, closed
 from .proof import Signed
+from .settings import BadgeSettings
 
 MAX_ANSWER = 256 * 1024
+MOST_BADGES = 60
 # Windows Credential Manager holds at most 1280 characters.
 TOKEN = range(16, 1281)
 
@@ -64,6 +68,12 @@ class Standing:
     # A commercial license, and the moment it ends. 0 means never.
     blnCommercial: bool = False
     dblUntil: float = 0.0
+    # Who it is there.
+    strRank: str = ""
+    intLevel: int = 0
+    dblSince: float = 0.0
+    intFace: int = 0
+    tupBadges: tuple[BadgeSettings, ...] = ()
     # The words of the website and their signature. Empty when they hold a token, which is only kept in a safe place.
     tupProof: tuple[str, ...] = ()
 
@@ -188,6 +198,39 @@ def _token(dicAnswer: dict[str, Any], strName: str) -> str:
     return varToken
 
 
+def _three(varWords: Any, intLongest: int) -> list[str]:
+    """Words in English, Spanish and Japanese. None at all when something is wrong with one of them."""
+    lstWords = [plain(varOne, intLongest) for varOne in varWords[:3]] if isinstance(varWords, list) else []
+    blnGood = len(lstWords) == 3 and all(lstWords) and not any(doubt.words(strOne) for strOne in lstWords)
+    return lstWords if blnGood else []
+
+
+def _card(dicAnswer: dict[str, Any]) -> dict[str, Any]:
+    """Who somebody is on the website: rank, picture and badges. An older website says nothing about it."""
+    varCard = dicAnswer.get("card")
+    if not isinstance(varCard, dict):
+        return {}
+    try:
+        dblSince = datetime.fromisoformat(plain(varCard.get("since"), 40)).timestamp()
+    except (ValueError, OverflowError, OSError):
+        dblSince = 0.0
+    lstBadges = []
+    varBadges = varCard.get("badges")
+    for varOne in varBadges[:MOST_BADGES] if isinstance(varBadges, list) else []:
+        lstName = _three(varOne.get("name"), 40) if isinstance(varOne, dict) else []
+        if lstName:
+            lstHow = _three(varOne.get("how"), 120)
+            lstBadges.append(BadgeSettings(plain(varOne.get("id"), 40), plain(varOne.get("sign"), 40), lstName, lstHow))
+    strRank = plain(varCard.get("rank"), 20)
+    return {
+        "strRank": "" if doubt.words(strRank) else strRank,
+        "intLevel": int(_number(varCard.get("level"), 0, 4, 0)),
+        "dblSince": dblSince,
+        "intFace": int(_number(varCard.get("face"), 0, 2**53, 0)),
+        "tupBadges": tuple(lstBadges),
+    }
+
+
 def _standing(objSigned: Signed, *, blnAccount: bool) -> Standing:
     """Reads what the website says about an account or a key."""
     dicAnswer = objSigned.dicSaid
@@ -204,7 +247,8 @@ def _standing(objSigned: Signed, *, blnAccount: bool) -> Standing:
         # A product key is a commercial license unless the website says otherwise. An account only is when it says so.
         dicAnswer.get("commercial") is True if blnAccount else dicAnswer.get("commercial") is not False,
         _number(dicAnswer.get("until"), 0, 2**40, 0),
-        () if "token" in dicAnswer else (objSigned.strText, objSigned.strSignature),
+        tupProof=() if "token" in dicAnswer else (objSigned.strText, objSigned.strSignature),
+        **(_card(dicAnswer) if blnAccount else {}),
     )
 
 
@@ -245,6 +289,19 @@ def look_code(objCode: PairCode) -> Pass | None:
 def look_account(strToken: str) -> Standing:
     """Who is signed in, and what that account may do now."""
     return _standing(_post(services.ME, {"token": strToken, "version": __version__}), blnAccount=True)
+
+
+def look_face(strToken: str) -> bytes:
+    """The picture of whoever is signed in, as it came. Nobody has opened it yet. Empty when there is none."""
+    try:
+        dicAnswer = _post(services.FACE, {"token": strToken}).dicSaid
+        return base64.b64decode(str(dicAnswer.get("data") or ""), validate=True)
+    except RemoteError as excError:
+        if excError.intStatus == 404:
+            return b""
+        raise
+    except ValueError:
+        raise RemoteError("The website sent an answer this app could not read.") from None
 
 
 # Product keys

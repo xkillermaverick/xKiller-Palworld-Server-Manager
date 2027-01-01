@@ -51,6 +51,7 @@ def test_addresses_are_the_agreed_ones() -> None:
         (services.PAIR, "pair"),
         (services.PAIR_LOOK, "pair/look"),
         (services.ME, "me"),
+        (services.FACE, "face"),
         (services.ACTIVATE, "activate"),
         (services.ACTIVATE_LOOK, "activate/look"),
         (services.REPORT, "report"),

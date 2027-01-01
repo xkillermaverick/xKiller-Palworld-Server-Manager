@@ -3886,6 +3886,7 @@
 "The app could not start, because this Linux does not have {library}.\n\nThe package made for your system brings everything it needs. Without a screen, start the app with --no-window.": "แอปเริ่มไม่ได้ เพราะ Linux นี้ไม่มี {library}\n\nแพ็กเกจสำหรับระบบของคุณมีทุกอย่างที่จำเป็น หากไม่มีหน้าจอ ให้เริ่มแอปด้วย --no-window",
 "The app could not start.\n\n{strip}": "เริ่มแอปไม่ได้\n\n{strip}",
 "It could not be loaded.": "โหลดไม่ได้",
+"Member since {date}": "เป็นสมาชิกตั้งแต่ {date}",
 "You bring it": "คุณนำมาเอง",
 "Its maker": "ผู้สร้างเกม",
 "Steam, with your account": "Steam ด้วยบัญชีของคุณ",
