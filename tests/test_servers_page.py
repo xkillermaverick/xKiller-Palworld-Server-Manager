@@ -35,6 +35,7 @@ def made_up(strId: str, strTitle: str, **dicMore: Any) -> Server:
         "strWhere": "10.0.0.9:8480",
         "strGroup": "",
         "blnShares": False,
+        "blnInvites": False,
         "blnThis": False,
         "blnHere": False,
         "enmReach": Reach.HERE,

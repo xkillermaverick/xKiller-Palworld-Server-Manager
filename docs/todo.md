@@ -77,7 +77,7 @@ Free for everybody, also for somebody with ten servers of their own. Each server
 - [x] Permissions for each link: what the other manager may see and do here. Forcing a server to close is a right of its own, and folders stay with the computer the server runs on.
 - [x] Take turns: one after the other, or a few at a time, and the next one waits until the last one is back and answers.
 - [x] Shared bans, for the servers you choose.
-- [ ] Shared invited players, for the servers you choose.
+- [x] Shared invited players, for the servers you choose (Servers, More). The control panel has the list too: Players, Invited.
 - [x] Copy world settings from one server to others, showing the differences first. Names, ports and passwords stay as they are.
 - [ ] Copy engine settings and mods the same way.
 - [ ] Keep backups on another linked computer, and move a world from one to another.

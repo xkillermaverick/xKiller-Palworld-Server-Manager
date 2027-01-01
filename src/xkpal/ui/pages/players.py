@@ -72,7 +72,7 @@ class Players(Page):
                 ("Name", lambda tupGuest: Name(tupGuest[1]) or "No name", None),
                 ("Player ID", lambda tupGuest: tupGuest[0], None),
             ],
-            "Nobody is invited yet, so everyone would be removed.",
+            "Nobody is invited yet, so everybody can join.",
             strIcon="users",
             intHeight=280,
             strName="Invited players",

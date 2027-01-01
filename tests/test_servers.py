@@ -308,6 +308,26 @@ def test_shared_bans(pair: Pair, monkeypatch: pytest.MonkeyPatch) -> None:
     assert not banned(pair.objNear) | banned(pair.objFar)
 
 
+def test_shared_invited_players(pair: Pair, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An invitation counts on both, also while the servers are closed, and so does taking it back."""
+    monkeypatch.setattr(servers, "_SHARE", 0.5)
+    pair.link()
+    until(lambda: pair.near.enmReach is pair.far.enmReach is Reach.HERE)
+    objNear, objFar = (objBench.objEngine for objBench in (pair.objNear, pair.objFar))
+    objNear.invite("steam_76561198000000001", "Ana")
+    objFar.invite("steam_76561198000000002")
+    for objOne in (pair.near, pair.far):
+        pair.part.share_guests(objOne.strId, True)
+    dicBoth = {"steam_76561198000000001": "Ana", "steam_76561198000000002": ""}
+    until(lambda: objNear.settings.objGuests.dicAllowed == objFar.settings.objGuests.dicAllowed == dicBoth)
+    objFar.uninvite("steam_76561198000000001")
+    until(lambda: [*objNear.settings.objGuests.dicAllowed] == ["steam_76561198000000002"])
+    pair.part.share_guests(pair.far.strId, False)
+    objFar.uninvite("steam_76561198000000002")
+    time.sleep(1.2)
+    assert objNear.settings.objGuests.dicAllowed
+
+
 def test_settings_are_copied(pair: Pair) -> None:
     """Only what is different is changed, and the name stays."""
     pair.link()

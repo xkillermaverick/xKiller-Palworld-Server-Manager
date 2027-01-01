@@ -1,6 +1,6 @@
-/* Who plays, who played before, and who may not join. */
+/* Who plays, who played before, who is invited, and who may not join. */
 
-import { button, card, empty, form, make, say, sure, table, tabs } from "/site/dom.js";
+import { button, card, empty, form, line, make, say, sure, table, tabs, toggle } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { ago, lasting, when } from "/site/words.js";
 
@@ -24,10 +24,12 @@ export async function show(elmPage, objSite) {
   let strTab = "now";
   let dicKnown = { now: [], past: [] };
   let lstBans = [];
+  let dicGuests = { on: false, players: [] };
 
   const read = async () => {
     dicKnown = await get("/api/players");
-    if (objSite.may("ban")) lstBans = await get("/api/bans");
+    // A server of an older version does not know the list of invited players.
+    if (objSite.may("ban")) [lstBans, dicGuests] = await Promise.all([get("/api/bans"), get("/api/guests").catch(() => null)]);
     fill();
   };
   const act = async (strAction, dicWith) => {
@@ -51,8 +53,18 @@ export async function show(elmPage, objSite) {
     await read();
   }
 
+  /** Puts somebody on the list of invited players. */
+  async function invite(dicOne) {
+    const dicSaid = dicOne ?? (await form("Invite a player", "Players can find their ID in the game's menu.", [{ name: "id", label: "Player ID", placeholder: "steam_76561198000000000", maxlength: 80 }, { name: "name", label: "Name", maxlength: 60 }], "Invite"));
+    if (!dicSaid) return;
+    await post("/api/guests/add", { id: dicSaid.id, name: dicSaid.name });
+    say(`${dicSaid.name || dicSaid.id} is invited.`);
+    await read();
+  }
+  const invited = (strId) => dicGuests.players.some((dicOne) => dicOne.id === strId);
+
   const who = (dicOne) => make("div", { class: "who" }, face(dicOne.name), make("div", { class: "words" }, make("span", { translate: "no" }, dicOne.name), make("small", { class: "soft", translate: "no" }, dicOne.id)));
-  const controls = (dicOne, blnNow) => make("div", { class: "controls" }, blnNow && objSite.may("kick") ? button("Kick", () => kick(dicOne)) : null, objSite.may("ban") ? button("Ban", () => ban(dicOne)) : null);
+  const controls = (dicOne, blnNow) => make("div", { class: "controls" }, blnNow && objSite.may("kick") ? button("Kick", () => kick(dicOne)) : null, objSite.may("ban") && dicGuests?.on && !invited(dicOne.id) ? button("Invite", () => invite(dicOne)) : null, objSite.may("ban") ? button("Ban", () => ban(dicOne)) : null);
 
   /** Fills the page with the list that is chosen. */
   function fill() {
@@ -64,6 +76,17 @@ export async function show(elmPage, objSite) {
       elmBody.replaceChildren(
         card("", "", dicKnown.past.length ? table(["Player", "Level", "Played", "Last seen", ""], dicKnown.past.map((dicOne) => [who(dicOne), dicOne.level, lasting(dicOne.seconds), ago(dicOne.last), controls(dicOne, false)])) : empty("clock", "No players yet", "Turn on the player log in the app to see who played.")),
       );
+    } else if (strTab === "guests") {
+      const turn = async (blnOn) => {
+        await post("/api/guests/on", { on: blnOn });
+        await read();
+      };
+      const leave = async (dicOne) => {
+        await post("/api/guests/remove", { id: dicOne.id });
+        await read();
+      };
+      const lstRows = dicGuests.players.map((dicOne) => [who({ ...dicOne, name: dicOne.name || dicOne.id }), make("div", { class: "controls" }, button("Remove", () => leave(dicOne)))]);
+      elmBody.replaceChildren(card("", "", line("Only invited players", "Everybody else is removed when they join.", toggle(dicGuests.on, "Only invited players", turn)), lstRows.length ? table(["Player", ""], lstRows) : empty("users", "Nobody is invited yet", "Until then everybody can join."), make("div", { class: "foot" }, button("Add by ID", () => invite(null)))));
     } else {
       const lstRows = lstBans.map((dicOne) => {
         const strName = dicKnown.past.find((dicPast) => dicPast.id === dicOne.id)?.name;
@@ -74,9 +97,10 @@ export async function show(elmPage, objSite) {
     }
   }
 
-  const lstTabs = [["now", "Playing now"], ["past", "History"], ...(objSite.may("ban") ? [["bans", "Banned"]] : [])];
-  elmPage.append(make("div", { class: "top" }, make("h1", {}, "Players"), tabs(lstTabs, strTab, (strChosen) => ((strTab = strChosen), fill()))), elmBody);
+  elmPage.append(elmBody);
   await read();
+  const lstTabs = [["now", "Playing now"], ["past", "History"], ...(objSite.may("ban") && dicGuests ? [["guests", "Invited"]] : []), ...(objSite.may("ban") ? [["bans", "Banned"]] : [])];
+  elmPage.prepend(make("div", { class: "top" }, make("h1", {}, "Players"), tabs(lstTabs, strTab, (strChosen) => ((strTab = strChosen), fill()))));
   return objSite.news.on("players", (lstNow) => {
     // The list is only drawn again when it changed, so a button never moves away below a finger.
     const blnSame = JSON.stringify(lstNow.map((dicOne) => [dicOne.id, dicOne.level])) === JSON.stringify(dicKnown.now.map((dicOne) => [dicOne.id, dicOne.level]));

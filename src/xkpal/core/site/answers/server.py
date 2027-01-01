@@ -72,6 +72,9 @@ def state_row(objEngine: Engine, objNow: Snapshot) -> dict[str, Any]:
     }
 
 
+MOST_GUESTS = 1000
+
+
 def player_row(objPlayer: Player) -> dict[str, Any]:
     """One player. The address stays here, because nobody on a website needs it."""
     return {
@@ -167,11 +170,53 @@ def bans(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[dict[str, 
     return [{"id": strId, "until": dicTimed.get(strId)} for strId in objHost.objEngine.banned()]
 
 
-def ban_id(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
-    """Bans somebody who is not online."""
+def _player_id(dicAsked: Asked) -> str:
+    """The ID of a player somebody typed."""
     strId = "".join(text_of(dicAsked, "id", 80).split())
     if not strId.replace("_", "").isalnum() or not strId.isascii():
         raise SiteError("An ID looks like steam_76561198000000000.")
+    return strId
+
+
+def guests(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
+    """Who is invited, and if only they may join."""
+    dicAllowed = objHost.objEngine.settings.objGuests.dicAllowed
+    return {
+        "on": objHost.objEngine.objFeatures.is_on("guests"),
+        "players": [{"id": strId, "name": strName} for strId, strName in dicAllowed.items()],
+    }
+
+
+def turn_guests(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Lets only invited players in, or everybody."""
+    blnOn = dicAsked.get("on") is True
+    objHost.objEngine.settings.dicFeatures["guests"] = blnOn
+    objHost.objEngine.save_settings()
+    objHost.note(
+        objCaller, "Only invited players can join" if blnOn else "Everybody can join", strKind=Kind.PLAYER_MODERATED
+    )
+
+
+def invite(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Puts a player on the list."""
+    strId, strName = _player_id(dicAsked), " ".join(text_of(dicAsked, "name", 60).split())
+    if len(objHost.objEngine.settings.objGuests.dicAllowed) >= MOST_GUESTS:
+        raise SiteError("The list is full.")
+    objHost.do(objCaller, lambda: objHost.objEngine.invite(strId, strName))
+    objHost.note(objCaller, f"{strName or strId} is invited.", strKind=Kind.PLAYER_MODERATED)
+
+
+def uninvite(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Takes a player off the list."""
+    strId = _player_id(dicAsked)
+    strName = objHost.objEngine.settings.objGuests.dicAllowed.get(strId, "")
+    objHost.do(objCaller, lambda: objHost.objEngine.uninvite(strId))
+    objHost.note(objCaller, f"{strName or strId} is not invited any more", strKind=Kind.PLAYER_MODERATED)
+
+
+def ban_id(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Bans somebody who is not online."""
+    strId = _player_id(dicAsked)
     dblHours = min(8760.0, max(0.0, number_of(dicAsked, "hours")))
     strReason, strName = text_of(dicAsked, "reason", 200), text_of(dicAsked, "name", 60)
     objHost.do(objCaller, lambda: objHost.objEngine.ban_id(strId, strReason, dblHours, strName=strName))
@@ -239,6 +284,10 @@ ROUTES = (
     Route("GET", "/api/players", players, "view", "players"),
     Route("GET", "/api/bans", bans, "ban", "players"),
     Route("POST", "/api/bans/add", ban_id, "ban", "players"),
+    Route("GET", "/api/guests", guests, "ban", "players"),
+    Route("POST", "/api/guests/on", turn_guests, "ban", "players"),
+    Route("POST", "/api/guests/add", invite, "ban", "players"),
+    Route("POST", "/api/guests/remove", uninvite, "ban", "players"),
     Route("GET", "/api/events", events, "events", "events"),
     Route("GET", "/api/events/text", events_text, "events", "events"),
 )

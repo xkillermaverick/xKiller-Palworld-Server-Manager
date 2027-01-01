@@ -31,7 +31,7 @@ from ..linked.code import LinkCode, LinkError, read_code
 from ..linked.copying import Difference, copy, differences
 from ..linked.gateway import Gateway, close_all
 from ..linked.line import SITE_MARK, Line, Pin, Place, Reach, Refused, fetch, pin, timeouts, words_for
-from ..linked.sharing import Sharing
+from ..linked.sharing import SharedGuests, Sharing
 from ..linked.turns import BY_ID, Round, Turn, play
 
 logApp = logging.getLogger(__name__)
@@ -52,6 +52,7 @@ class Server:
     strWhere: str
     strGroup: str
     blnShares: bool
+    blnInvites: bool
     # The window of this app the user is looking at.
     blnThis: bool
     # On this computer, so its window can be opened.
@@ -76,6 +77,7 @@ class Servers(BaseRuntime):
         pthRoot = objEngine.objPaths.pthRoot
         self.objBook = Book(pthRoot / "linked.json", objEngine.objSecrets)
         self._objSharing = Sharing(pthRoot / "shared-bans.json")
+        self._objInviting = SharedGuests(pthRoot / "shared-guests.json")
         self._objLoop: asyncio.AbstractEventLoop | None = None
         self._thrWorker: threading.Thread | None = None
         self._dicLines: dict[str, Line] = {}
@@ -231,9 +233,16 @@ class Servers(BaseRuntime):
         if dblNow - self._dblSharedAt >= _SHARE and (self._objShare is None or self._objShare.done()):
             self._dblSharedAt = dblNow
             dicSharing = {strId: objLine for strId, objLine in self._dicLines.items() if self.objBook.shares(strId)}
-            if len(dicSharing) > 1:
-                self._objShare = asyncio.create_task(self._objSharing.run(dicSharing))
+            dicInviting = {strId: objLine for strId, objLine in self._dicLines.items() if self.objBook.invites(strId)}
+            if max(len(dicSharing), len(dicInviting)) > 1:
+                self._objShare = asyncio.create_task(self._carry(dicSharing, dicInviting))
                 self._objShare.add_done_callback(self._shared)
+
+    async def _carry(self, dicSharing: dict[str, Line], dicInviting: dict[str, Line]) -> int:
+        """Makes both kinds of lists the same. Gives how many bans were carried. An invitation is no news."""
+        if len(dicInviting) > 1:
+            await self._objInviting.run(dicInviting)
+        return await self._objSharing.run(dicSharing) if len(dicSharing) > 1 else 0
 
     def _shared(self, objShare: asyncio.Task[int]) -> None:
         """Writes down that bans were carried from one server to others."""
@@ -306,6 +315,7 @@ class Servers(BaseRuntime):
                     strWhere=self._where(strId),
                     strGroup=self.objBook.group(strId),
                     blnShares=self.objBook.shares(strId),
+                    blnInvites=self.objBook.invites(strId),
                     blnThis=strId == HERE + self.objEngine.objPaths.strProfile,
                     blnHere=blnHere,
                     enmReach=objLine.enmReach,
@@ -437,9 +447,18 @@ class Servers(BaseRuntime):
             with contextlib.suppress(LinkError):
                 await objLine.call("POST", "/api/link/end")
         self._objSharing.forget(strId)
+        self._objInviting.forget(strId)
         await asyncio.to_thread(self.objBook.remove, strId)
         await self._drop(strId)
         self.objEngine.announce_event(Kind.PERSON, f"{strTitle} is no longer linked to this manager")
+
+    def share_guests(self, strId: str, blnOn: bool) -> None:
+        """Lets a server share its invited players, or stops that. Whoever is invited stays invited."""
+        self.objBook.share_guests(strId, blnOn)
+        if not blnOn:
+            self._objInviting.forget(strId)
+        self._dblSharedAt = 0.0
+        self._changed()
 
     def share(self, strId: str, blnOn: bool) -> None:
         """Lets a server share its bans, or stops that. Nothing that was shared is taken back."""

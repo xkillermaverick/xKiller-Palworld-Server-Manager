@@ -85,7 +85,9 @@ class ServersPage(Page):
         )
         self.pnlMore.add(self.dorLink)
         self.dorBans = Door("shield", "red", "Shared bans", "", self._share)
+        self.dorGuests = Door("users", "green", "Shared invited players", "", self._share_guests)
         self.pnlMore.add(self.dorBans)
+        self.pnlMore.add(self.dorGuests)
         self.dorCustomers = Door("crown", "orange", "Customers", "", self._customers)
         self.pnlMore.add(self.dorCustomers)
         self.pnlMore.add(
@@ -194,6 +196,7 @@ class ServersPage(Page):
         self.wgtTools.setVisible(bool(lstServers))
         self.dorLink.setVisible(objPart is not None)
         self.dorBans.setVisible(len(lstServers) > 1)
+        self.dorGuests.setVisible(len(lstServers) > 1)
         objRenting = self.objEngine.objFeatures.get("customers")
         lstCustomers = objRenting.objBook.everyone() if objRenting is not None else []
         self.dorCustomers.tell(
@@ -221,6 +224,12 @@ class ServersPage(Page):
             f"{text.count(len(lstShared), 'server')} share their bans."
             if len(lstShared) > 1
             else "Whoever is banned on one server is banned on the others too."
+        )
+        lstInviting = [objServer for objServer in lstServers if objServer.blnInvites]
+        self.dorGuests.tell(
+            f"{text.count(len(lstInviting), 'server')} share them."
+            if len(lstInviting) > 1
+            else "Whoever is invited to one server can join the others too."
         )
         self._show_picked()
 
@@ -508,6 +517,25 @@ class ServersPage(Page):
         for objServer in lstServers:
             if (blnOn := objServer.strId in lstShared) != objServer.blnShares:
                 self.objBridge.attempt(lambda strId=objServer.strId, blnOn=blnOn: objPart.share(strId, blnOn))
+        self.refresh()
+
+    def _share_guests(self) -> None:
+        """Which servers share their invited players."""
+        objPart = self.part
+        if objPart is None:
+            return
+        lstServers = objPart.everyone()
+        lstShared = ask_which(
+            self.frmWindow,
+            "Shared invited players",
+            "The lists they have are combined. Each server still decides if only invited players may join.",
+            "Save",
+            lstServers,
+            {objServer.strId for objServer in lstServers if objServer.blnInvites},
+        )
+        for objServer in lstServers if lstShared is not None else ():
+            if (blnOn := objServer.strId in (lstShared or ())) != objServer.blnInvites:
+                self.objBridge.attempt(lambda strId=objServer.strId, blnOn=blnOn: objPart.share_guests(strId, blnOn))
         self.refresh()
 
     def _unlink(self, strId: str) -> None:

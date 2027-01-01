@@ -34,6 +34,8 @@ class Kept:
     dicNames: dict[str, str] = field(default_factory=dict)
     dicGroups: dict[str, str] = field(default_factory=dict)
     lstSharing: list[str] = field(default_factory=list)
+    # Those with the same invited players.
+    lstInviting: list[str] = field(default_factory=list)
 
 
 class Book:
@@ -88,6 +90,7 @@ class Book:
             objKept.dicNames.pop(strId, None)
             objKept.dicGroups.pop(strId, None)
             objKept.lstSharing = [strOne for strOne in objKept.lstSharing if strOne != strId]
+            objKept.lstInviting = [strOne for strOne in objKept.lstInviting if strOne != strId]
             self._objSecrets.set(f"link.{strId}", "")
             self._save()
 
@@ -135,4 +138,15 @@ class Book:
         with self._lckGuard:
             lstRest = [strOne for strOne in self._objKept.lstSharing if strOne != strId]
             self._objKept.lstSharing = [*lstRest, strId] if blnOn else lstRest
+            self._save()
+
+    def invites(self, strId: str) -> bool:
+        """Says if a server has the same invited players as the others that share them."""
+        return strId in self._objKept.lstInviting
+
+    def share_guests(self, strId: str, blnOn: bool) -> None:
+        """Lets a server share its invited players, or stops that."""
+        with self._lckGuard:
+            lstRest = [strOne for strOne in self._objKept.lstInviting if strOne != strId]
+            self._objKept.lstInviting = [*lstRest, strId] if blnOn else lstRest
             self._save()

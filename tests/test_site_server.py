@@ -134,6 +134,21 @@ def test_a_visitor_learns_next_to_nothing(opened: Open) -> None:
     assert objBrowser.ask("GET", "/api/nothing")[0] == 404
 
 
+def test_invited_players(opened: Open) -> None:
+    """Somebody who may ban decides who is invited, and if only they may join."""
+    objBrowser, dicAna = opened.browser("moderator"), {"id": " steam_76561198000000001 ", "name": "Ana  Wolf"}
+    assert opened.browser("viewer").ask("GET", "/api/guests")[0] == 403
+    assert objBrowser.ask("GET", "/api/guests")[1] == {"on": False, "players": []}
+    assert objBrowser.ask("POST", "/api/guests/add", {"id": "../x"})[0] == 400
+    assert objBrowser.ask("POST", "/api/guests/add", dicAna)[0] == 200
+    assert objBrowser.ask("POST", "/api/guests/on", {"on": True})[0] == 200
+    dicSaid = objBrowser.ask("GET", "/api/guests")[1]
+    assert dicSaid == {"on": True, "players": [{"id": "steam_76561198000000001", "name": "Ana Wolf"}]}
+    assert objBrowser.ask("POST", "/api/guests/remove", {"id": "steam_76561198000000001"})[0] == 200
+    assert not opened.objEngine.settings.objGuests.dicAllowed
+    assert "Ana Wolf is invited." in opened.objBench.titles()
+
+
 def test_signing_in_and_out(opened: Open) -> None:
     """The cookie cannot be read by a page, a wrong password says nothing, and signing out counts at once."""
     objBrowser = opened.browser()
