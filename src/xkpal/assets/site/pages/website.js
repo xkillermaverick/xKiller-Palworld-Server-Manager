@@ -1,6 +1,6 @@
 /* The website for visitors: if it is on, where it is, and the way to the page maker. */
 
-import { button, card, icon, line, make, toggle } from "/site/dom.js";
+import { HOME, button, card, icon, line, make, toggle } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { mood, sky } from "/site/sky.js";
 import { ago, count } from "/site/words.js";
@@ -14,8 +14,8 @@ function preview(dicAll, objSite) {
     elmFrame.append(sky(mood({}), 0, objSite.me.landscape, objSite.me.moves));
     return elmFrame;
   }
-  const elmInside = make("iframe", { src: "/", title: "Preview", tabindex: "-1", "aria-hidden": "true" });
-  elmFrame.append(elmInside, make("a", { href: "/", target: "_blank", rel: "noopener", "aria-label": "Open website" }));
+  const elmInside = make("iframe", { src: HOME, title: "Preview", tabindex: "-1", "aria-hidden": "true" });
+  elmFrame.append(elmInside, make("a", { href: HOME, target: "_blank", rel: "noopener", "aria-label": "Open website" }));
   new ResizeObserver(() => (elmInside.style.scale = String(elmFrame.clientWidth / SCREEN))).observe(elmFrame);
   return elmFrame;
 }

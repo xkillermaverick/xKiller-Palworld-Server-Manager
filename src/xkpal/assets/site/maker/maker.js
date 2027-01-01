@@ -1,6 +1,6 @@
 /* The page maker: a page of its own, with the website in the middle and a panel beside it. */
 
-import { button, choice, icon, make, picture, say, sure } from "/site/dom.js";
+import { HOME, button, choice, icon, make, picture, say, sure } from "/site/dom.js";
 import { get, whenSignedOut } from "/site/link.js";
 import { learn, shown } from "/site/speech.js";
 import { Canvas } from "/site/maker/canvas.js";
@@ -64,7 +64,7 @@ async function start() {
   const top = () => {
     const own = (strText) => (objDraft.design.own ? strText : shown(strText));
     elmPages.replaceChildren(choice(objDraft.design.pages.map((dicOne) => [dicOne.slug, own(dicOne.title)]), objDraft.page.slug, "Page", (strSlug) => objDraft.open(strSlug)));
-    elmSee.href = objDraft.page.slug ? `/page/${objDraft.page.slug}` : "/";
+    elmSee.href = objDraft.page.slug ? `/page/${objDraft.page.slug}` : HOME;
   };
   const state = () => {
     elmUndo.disabled = !objDraft.back.length;

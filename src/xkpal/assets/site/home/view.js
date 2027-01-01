@@ -1,6 +1,6 @@
 /* Draws a page of the website from its design. Visitors and the page maker both use it, so both see the same. */
 
-import { icon, make } from "/site/dom.js";
+import { HOME, icon, make } from "/site/dom.js";
 import { mood, sky } from "/site/sky.js";
 import { NAMES, choose, chosen, shown } from "/site/speech.js";
 import { CONTENT } from "/site/home/content.js";
@@ -47,7 +47,7 @@ export class View {
   follow(elmLink, strLink) {
     if (!strLink) return elmLink;
     if (this.edit) elmLink.setAttribute("role", "link");
-    else if (/^(https?|mailto|steam|discord|tel):|^[/#]/i.test(strLink)) elmLink.setAttribute("href", strLink);
+    else if (/^(https?|mailto|steam|discord|tel):|^[/#]/i.test(strLink)) elmLink.setAttribute("href", strLink === "/" ? HOME : strLink);
     if (/^https?:/i.test(strLink) && !this.edit) {
       elmLink.setAttribute("target", "_blank");
       elmLink.setAttribute("rel", "noopener noreferrer");

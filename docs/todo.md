@@ -303,8 +303,8 @@ Everywhere, for 3.3.0. Asked for on December 28, 2026.
 - [x] An image of this app for Docker and Podman, with a ready Compose file. For Intel and AMD only, because Palworld has no server for ARM. Tried at GitHub with the real server: install, start, stop, start again.
 - [x] An egg for Pelican and Pterodactyl (`packaging/panels/pterodactyl.json`) and a template for AMP (`packaging/panels/amp`), so that a hosting company can offer this app beside the server. The egg is tried at GitHub the way Wings runs it ([container.md](container.md)), the template was never in a real AMP.
 - [x] Settings from the environment (address, port, folder), which is how hosting companies set things.
-- [ ] Behind another web server: a path of its own such as /palworld, and the right address of each visitor.
-- [ ] Hosts where nothing may be installed and only one folder is writable. What is not possible there is hidden, with the reason.
+- [x] Behind another web server: a path of its own such as /palworld (`core/site/below.py`, [container.md](container.md)), and the right address of each visitor. Tried with a real nginx in front and every page opened behind it.
+- [x] Hosts where nothing may be installed and only one folder is writable: the egg runs that way, with another user and a disk that cannot be written. Tried at GitHub with the real server from Steam.
 
 - [ ] Intel Macs: Homebrew has nothing ready for them since September 2026, so a new Python by that way is built on the computer and takes long (`core/pieces.py`). Python's own package would be faster.
 - [ ] Try all of that on the real thing: AMP, Pelican, a Windows service, Docker Desktop on Windows, and a Mac. So far AMP and the panels were only stand-ins.

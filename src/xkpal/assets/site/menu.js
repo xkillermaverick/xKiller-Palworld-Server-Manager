@@ -1,6 +1,6 @@
 /* What opens behind the mark: the other servers, every page on a phone, and the links of whoever runs this. */
 
-import { button, field, icon, make, open, say } from "/site/dom.js";
+import { HOME, button, field, icon, make, open, say } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { shown } from "/site/speech.js";
 
@@ -24,7 +24,7 @@ export async function menu(elmFrom, objSite, { title: strTitle, server: dicServe
     for (const elmPage of lstPages) elmPage.addEventListener("click", () => close());
     const lstServers = dicMe.servers.length > 1 ? dicMe.servers.map((dicOne) => line("server", dicOne.name, () => close(() => turnTo(dicOne.id)), { own: true, now: dicOne.id === dicServer.id })) : [];
     const blnHome = dicMe.home && !dicMe.links.some((dicOne) => dicOne.name === "Website");
-    const lstLinks = [blnHome ? line("globe", "Open website", "/") : null, ...dicMe.links.map((dicOne) => line(dicOne.icon, dicOne.name, dicOne.link))].filter(Boolean);
+    const lstLinks = [blnHome ? line("globe", "Open website", HOME) : null, ...dicMe.links.map((dicOne) => line(dicOne.icon, dicOne.name, dicOne.link))].filter(Boolean);
     const lstMine = dicMe.brand ? [line("gem", "Your brand", () => close(() => change(objSite)))] : [];
     const lstGroups = [lstServers.length ? [make("h3", {}, "Servers"), ...lstServers] : [], lstLinks, lstMine].filter((lstOne) => lstOne.length);
     return [make("div", { class: "pages" }, ...lstPages), ...lstGroups.flatMap((lstOne, intAt) => (intAt ? [make("hr"), ...lstOne] : lstOne))];

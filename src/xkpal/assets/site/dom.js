@@ -9,6 +9,9 @@
 
 import { shown } from "/site/speech.js";
 
+/** The front page of the site. Below a path of another web server, core/site/below.py puts that path in here. */
+export const HOME = new URL("/control/..", location.href).pathname;
+
 const SVG = "http://www.w3.org/2000/svg";
 
 // Attributes that people read, or that are read out to them.

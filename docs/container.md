@@ -46,6 +46,35 @@ The egg is [packaging/panels/pterodactyl.json](../packaging/panels/pterodactyl.j
 
 AMP runs Palworld by itself, and this app works beside it: Servers, and then how the server is started. Only if you want the app in an instance of its own there is a template in [packaging/panels/amp](../packaging/panels/amp): put the files into a repository and add it under **Configuration**, **Instance Deployment**, **Configuration Repositories**. For Linux. It was never tried in a real AMP.
 
+## Behind another web server
+
+Add its address in the app under **Remote control**, **Reverse proxy**, so that the site knows each visitor and not only that web server. The site can also live below a path, such as `example.com/palworld`. The other web server takes the path away and says so in `X-Forwarded-Prefix`:
+
+```nginx
+location /palworld/ {
+    proxy_pass https://127.0.0.1:8480/;
+    proxy_ssl_verify off;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Prefix /palworld;
+    proxy_buffering off;
+}
+```
+
+```caddy
+handle_path /palworld/* {
+    reverse_proxy https://127.0.0.1:8480 {
+        header_up X-Forwarded-Prefix /palworld
+        transport http {
+            tls_insecure_skip_verify
+        }
+    }
+}
+```
+
+Links in emails to customers and on Discord do not know that path. Give the site a name of its own if you need those.
+
 ## Choices
 
 Words in the environment count at every start. Everything else is changed in the control panel.

@@ -1,6 +1,6 @@
 /* Somebody's own account: the password, two-step sign-in, and where they are signed in. */
 
-import { button, card, copy, field, form, icon, line, make, open, say, sure } from "/site/dom.js";
+import { HOME, button, card, copy, field, form, icon, line, make, open, say, sure } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { ago } from "/site/words.js";
 import { shown } from "/site/speech.js";
@@ -88,7 +88,7 @@ export async function show(elmPage, objSite) {
 
   const leave = async () => {
     await post("/api/sign-out", {});
-    location.replace("/");
+    location.replace(HOME);
   };
   const dicCompany = dicMe.company;
   const connect = async () => location.assign((await post("/api/me/company", {})).address);

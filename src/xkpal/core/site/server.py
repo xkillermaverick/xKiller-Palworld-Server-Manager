@@ -27,7 +27,7 @@ from ..access import NotAllowed
 from ..actions import TROUBLE
 from ..hosting.door import OWN
 from ..linked.code import read_key_line
-from . import acting, certificate, people
+from . import acting, below, certificate, people
 from .answering import ADDRESS, answered, said
 from .answers import END_LOOK, Route, for_every_server, routes
 from .company import CompanyDoor
@@ -251,6 +251,10 @@ class Server:
         """Says if somebody trustworthy passes this visitor on."""
         return self.at_door(objRequest.transport) or self.trusted(plain(objRequest.remote or ""))
 
+    def below(self, objRequest: web.Request) -> str:
+        """The path of another web server that the visitor sees this site under. Usually there is none."""
+        return below.path(objRequest.headers.get(below.HEADER, "")) if self.passed_on(objRequest) else ""
+
     def _where_from(self, objRequest: web.Request) -> tuple[Address | None, str]:
         """The address of the visitor and the country, if somebody trustworthy says so."""
         objNear, blnDoor = plain(objRequest.remote or ""), self.at_door(objRequest.transport)
@@ -286,6 +290,8 @@ class Server:
             objAnswer = said(500, "That did not work. The app's log says more.")
         if not objAnswer.prepared:
             self.add_headers(objRequest, objAnswer)
+            if strPath := self.below(objRequest):
+                below.give_back(objAnswer, strPath)
         return objAnswer
 
     def add_headers(self, objRequest: web.Request, objAnswer: web.StreamResponse) -> None:
@@ -420,7 +426,8 @@ class Server:
         if objRequest.content_type != "application/json":
             raise SiteError("That was not understood.")
         try:
-            varValue = await asyncio.wait_for(objRequest.json(), 30)
+            bytAsked = await asyncio.wait_for(objRequest.read(), 30)
+            varValue = json.loads(below.take_away(bytAsked, strPath) if (strPath := self.below(objRequest)) else bytAsked)
         except (ValueError, RecursionError, TimeoutError) as excError:
             raise SiteError("That was not understood.") from excError
         return varValue if isinstance(varValue, dict) else {}
