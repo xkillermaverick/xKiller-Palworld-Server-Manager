@@ -98,7 +98,8 @@ What Command learned about them, brought here (`core/games`, `core/parts/games.p
 - [ ] Try the ten best known ones for real, on Windows and Linux. Here only a stand-in ran (`tests/standin_game.py`), and the downloads of six makers.
 - [ ] The old servers of Halo on Windows: their console is read and typed into (`core/games/console.py`), which was never tried on a real one.
 - [x] A server that opens a command line or a program somebody brought is ended at once (`core/games/warding.py`). For Palworld the protection watch only tells it until now.
-- [ ] The other protection that Command has: flooding, names and messages that crash a game, cheaters. What tells a cheater apart comes signed from the website, never from this public code.
+- [x] Signs of cheating out of the log and the anti-cheats of a server (`core/games/signs.py`): told, and with a kick or a ban when somebody wants that. The rules come signed from the website, never from this public code.
+- [ ] More that Command has: how many stones somebody mined for each diamond, what Halo servers tell over their remote control, the same address as somebody who is banned, and the shared list of cheaters.
 - [x] The timetable, with messages and commands again and again. An entry says for which server it is.
 - [x] The bots: `games`, `game` and `game_say`, on Discord, Telegram and in the chat of Palworld.
 - [ ] Alerts for one server only, and the bridge between the chat of a game and Discord.

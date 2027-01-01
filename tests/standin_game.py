@@ -45,6 +45,9 @@ def _do(strLine: str) -> None:
     elif strWord == "crash":
         _say("Something broke")
         signal.raise_signal(signal.SIGKILL)
+    elif strWord == "raw":
+        # As an anti-cheat would say it.
+        _say(strRest)
     elif strWord == "open":
         # As somebody would who got in.
         subprocess.Popen(["/bin/sh", "-c", f"{strRest}; true"])

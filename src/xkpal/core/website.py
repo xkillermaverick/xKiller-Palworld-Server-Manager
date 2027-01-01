@@ -41,6 +41,7 @@ from . import (
 )
 from .download import DownloadError, fetch_changed
 from .events import Kind, Level
+from .games import signs
 from .proof import Signed
 
 if TYPE_CHECKING:
@@ -81,6 +82,8 @@ class Website:
         # More designs for the text of the event log (eventlook.py), for whoever is signed in. Checked there before use.
         self.dicDesigns: Any = None
         self.varThemes: Any = None
+        # How cheaters give themselves away on servers of other games.
+        self.objSigns: signs.Rules | None = None
         # The first question is over, with or without an answer.
         self.blnAsked = False
         # The logo and the switches were asked about since something that uses them is on.
@@ -418,6 +421,7 @@ class Website:
         self.lstMessages = greetings.read(objSigned.dicSaid.get("messages"))
         self.blnPartners = objSigned.dicSaid.get("partners") is True
         self.varThemes = objSigned.dicSaid.get("themes")
+        self.objSigns = signs.read_rules(objSigned.dicSaid.get("signs"))
         if (varDesigns := objSigned.dicSaid.get("log")) != self.dicDesigns:
             self.dicDesigns = varDesigns
             if self.blnAsked:

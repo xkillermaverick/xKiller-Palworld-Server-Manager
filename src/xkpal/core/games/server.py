@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 from .. import programs
 from ..download import DownloadError
 from ..events import Kind, Level
-from ..files import remove_tree
+from ..files import from_row, read_json, remove_tree, to_row, write_json
 from ..hosting.kit import KitError
 from ..language import shown
 from ..layout import WINDOWS
@@ -32,7 +32,7 @@ from ..steamcmd import SteamError
 from ..tasks import Cancelled, Task
 from ..text import count, size, when
 from ..websites import copies, ports
-from . import asking, fence, fetch, sheets, talking, warding, words, worlds
+from . import asking, fence, fetch, sheets, signs, talking, warding, words, worlds
 from .catalog import MOST, PASSWORD, Field, Game
 from .mods import Mods
 from .runner import Runner
@@ -64,6 +64,7 @@ _SURELY_ON = 45  # Seconds after which one that says nothing counts as running.
 _TRIES, _TRY_TIME = 3, 15 * 60
 _FORCED = 15
 _LINES = 500
+_SIGNS = 500
 # Minutes before a restart at which the players hear of it.
 _WARN = (10, 5, 1)
 _TALK_PORT = re.compile(r"RCON|RemoteAdmin|Telnet|BattlEye|ConsolePort|AdminPort", re.IGNORECASE)
@@ -85,6 +86,9 @@ class GameServer:
         # What it started that no server starts.
         self.strStrange = ""
         self._objWatch = warding.Watch()
+        # Signs of cheating, read when the first one comes, and what was advised about whom.
+        self._lstSigns: list[signs.Sign] | None = None
+        self._dicAdvised: dict[str, str] = {}
         # When the timetable closes it, and for what.
         self._tupClosing: tuple[float, str] | None = None
         # Its world was damaged, so somebody has to decide.
@@ -624,6 +628,58 @@ class GameServer:
                 self._came(strMark, strName or strMark)
             else:
                 self._left(strMark, strName)
+            return
+        self._suspect(strLine)
+
+    def _suspect(self, strLine: str) -> None:
+        """Does it say that somebody cheats? The same sign again within a minute is one."""
+        objRules, dblNow = self.objEngine.objWebsite.objSigns, time.time()
+        if objRules is None or not self.objOwn.strCheaters:
+            return
+        objSign = objRules.read(self.objGame, strLine, self.names, dblNow)
+        if objSign is None or objSign.strWho.casefold() in {strOne.casefold() for strOne in self.objOwn.lstTrusted}:
+            return
+        if self._lstSigns is None:
+            self._lstSigns = self._signs_before()
+        lstHis = [objOne for objOne in self._lstSigns if objOne.strWho == objSign.strWho]
+        if any(objOne.strCheat == objSign.strCheat and objOne.dblAt > dblNow - 60 for objOne in lstHis):
+            return
+        self._lstSigns = [*signs.fresh(self._lstSigns), objSign][-_SIGNS:]
+        write_json(self.own / "signs.json", [to_row(objOne) for objOne in self._lstSigns])
+        objAdvice = objRules.judge([*lstHis, objSign], dblNow)
+        # Somebody hears of it when the advice is another one than before, and not for every line.
+        if self._dicAdvised.get(objSign.strWho) == objAdvice.strDo and objAdvice.strDo == signs.WATCH:
+            return
+        self._dicAdvised[objSign.strWho] = objAdvice.strDo
+        self._do_about(objSign, objAdvice)
+
+    def _signs_before(self) -> list[signs.Sign]:
+        """What was seen before the app was opened."""
+        varRows = read_json(self.own / "signs.json")
+        lstSigns = []
+        for varRow in varRows if isinstance(varRows, list) else ():
+            with contextlib.suppress(TypeError):
+                lstSigns.append(from_row(signs.Sign, varRow))
+        return signs.fresh(lstSigns)
+
+    def _do_about(self, objSign: signs.Sign, objAdvice: signs.Advice) -> None:
+        """Tells it, and sends somebody off when that is wanted and the advice. Only a certain server bans."""
+        strName, strMost = objSign.strWho, self.objOwn.strCheaters
+        strDo = objAdvice.strDo if strMost == signs.BAN else signs.KICK if strMost == signs.KICK else signs.WATCH
+        strDone = "Nothing was done."
+        if objAdvice.strDo != signs.WATCH and strDo != signs.WATCH:
+            try:
+                self.act(strDo, strName)
+                strDone = f"{strName} was banned." if strDo == signs.BAN else f"{strName} was removed."
+            except talking.TalkError as excError:
+                strDone = str(excError)
+        strDetail = f"{objSign.strFrom}: {objSign.strText}"
+        self.objEngine.announce_event(
+            Kind.PLAYER_RULE,
+            f"{strName} probably uses {objAdvice.strCheat} on {self.objOwn.strName}",
+            f"{count(objAdvice.intSigns, 'sign')}. {strDone} {strDetail}",
+            Level.WARNING,
+        )
 
     def _came(self, strMark: str, strName: str) -> None:
         """Somebody is there now."""

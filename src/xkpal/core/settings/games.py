@@ -42,6 +42,9 @@ class GameServerSettings:
     blnSandbox: bool = False
     # What happens when it opens a command line, as somebody would who got in: "stop", "tell" or nothing.
     strWard: str = "stop"
+    # What happens to somebody who probably cheats: "tell", "kick", "ban" or nothing. And whom that never touches.
+    strCheaters: str = "tell"
+    lstTrusted: list[str] = field(default_factory=list)
     # Programs that somebody said belong to it.
     lstUsual: list[str] = field(default_factory=list)
     # When it starts again each day, such as 05:00. Empty means never.

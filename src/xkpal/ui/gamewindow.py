@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from .window import Window
 
 WARD = (("stop", "Stop it at once"), ("tell", "Only tell me"), ("", "Nothing"))
+CHEATERS = (("tell", "Only tell me"), ("kick", "Kick"), ("ban", "Ban when it is certain"), ("", "Nothing"))
 _WHY = {copies.BY_HAND: "Manual", copies.BEFORE: "Before a restore", "": "Scheduled"}
 
 
@@ -395,6 +396,9 @@ class GameWindow(Ask):
         if fence.possible():
             self.chkFence = frmMore.switch("Sandbox", fence.HELP, objOwn, "blnSandbox", self._fence)
         frmMore.choice("If it opens a command line", "Only somebody who got in does that.", objOwn, "strWard", WARD)
+        frmMore.choice("If somebody cheats", self._about_signs(), objOwn, "strCheaters", CHEATERS)
+        wgtTrusted = Lines(objOwn.lstTrusted, "Name", self._trust, "Add name")
+        frmMore.add(Line("Never suspect", "Your own team, for example.", wgtTrusted, blnStacked=True))
         frmMore.text("More words for its start", "", objOwn, "strMore", blnWide=True, intLimit=2000)
         if objGame.number("shop"):
             wgtItems = Lines(objOwn.lstItems, "3625223587", self._items, "Add mod")
@@ -413,6 +417,16 @@ class GameWindow(Ask):
         pnlInside.add(frmMore)
         pnlInside.finish()
         return pnlInside
+
+    def _about_signs(self) -> str:
+        """Where the rules for that are from."""
+        blnRules = self.objServer.objEngine.objWebsite.objSigns is not None
+        return "What its log and its anti-cheat say." if blnRules else "The rules for that come from xkillerclan.com."
+
+    def _trust(self, lstNames: list[str]) -> None:
+        """Takes the names of those who are left alone."""
+        self.objServer.objOwn.lstTrusted = lstNames[:200]
+        self.objBridge.save_soon()
 
     def _about_world(self) -> str:
         """What the folder is good for."""

@@ -54,6 +54,7 @@ From "The idea" on, everything is only for this switch being on.
 | `partners` | `true` when the page with paid links exists. The app then points to it. See [Paid links](#paid-links) |
 | `messages` | See [Messages to everybody](#messages-to-everybody) |
 | `log` | Designs for the text of the event log, in the form of [log.json](../src/xkpal/assets/log.json). One with the name of a design of the app replaces it, another one is added. The app draws all its logs again when they change. It leaves out a design that hides something |
+| `signs` | How cheaters give themselves away on servers of other games, see [signs.py](../src/xkpal/core/games/signs.py). `kinds`: an `id` of that file and the `words` it is known by. `lines`: what to `find` in a line, with `(?<name>…)` and, where there are any, `(?<text>…)` and `(?<by>…)`; its `weight`, and the `games` it is for. `near`: words that count beside the name of a player. `sure`, `ban`, `day` and `month`: when it is enough. The numbers and patterns stand only on the website. Without this field, or with a mistake in it, the app judges nobody |
 
 **The app tells everybody about each change by itself:** disabled, works again, moved to the commercial license, free for everybody now. The reason stands beside it. So there is nothing to send for that.
 
