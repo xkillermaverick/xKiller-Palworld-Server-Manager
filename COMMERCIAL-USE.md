@@ -28,11 +28,11 @@ To get a license, or when you are not sure, [write on GitHub](https://github.com
 
 ## What a product key does
 
-It is your commercial license. It unlocks Customers and the shop, and it allows the uses listed above on the computer where it is entered, for as long as it is active. It is either a subscription with an end date, or perpetual.
+It is your commercial license. It unlocks Customers, the shop and your own brand, and it allows the uses listed above on the computer where it is entered, for as long as it is active. It is either a subscription with an end date, or perpetual.
 
 Enter it under Settings, About. It works without the internet, counts for every server on that computer, and nothing about it is sent anywhere.
 
-When a license ends, customers keep everything for 30 more days, and the app tells you in time. After that, their pages and the shop are paused until you enter a new key. No server stops, and nothing is deleted.
+When a license ends, customers keep everything for 30 more days, and the app tells you in time. After that, their pages and the shop are paused, and the app shows its own name and logo, until you enter a new key. No server stops, and nothing is deleted.
 
 The code of this app is open, so somebody could take the lock out. The license below does not allow using it for a business that way.
 
