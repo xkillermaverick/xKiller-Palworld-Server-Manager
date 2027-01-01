@@ -171,7 +171,7 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [ ] A help desk that answers first: a customer presses "Something is wrong", the app looks at the server, repairs what it knows and explains the rest in the customer's language. Only what is left becomes a ticket, with all the facts in it.
 - [x] A spare computer, see 5b.
 - [ ] Servers move by themselves to a computer with more room, at night and while nobody plays.
-- [ ] What each server costs and earns: electricity, memory and processor it really used, beside its price.
+- [x] What each server costs and earns: rent and electricity of its computer, shared by the processor and the memory it really used in seven days, beside its price (Servers, Costs and earnings; `core/linked/costs.py`). Servers of other games on the same computer are not counted yet.
 - [x] A promise that can be proven: choose the time online you promised under Console, Report. The report says what broke it and how much time is owed. There is no amount of money, because the app does not know prices.
 - [x] Two people for dangerous things, off until the owner wants it (Remote control, People): going back to a backup of a world or a website, removing people or customers, and emptying the bin wait on the overview until somebody with the same right agrees. A new account can only agree a day later. The save editor and what is done in the app itself do not wait.
 - [x] An event log where every change shows (`core/eventfile.py`). Each line of the files has a seal that holds everything before it, and the app says when one is broken.

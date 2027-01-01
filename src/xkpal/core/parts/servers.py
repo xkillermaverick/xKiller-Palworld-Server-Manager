@@ -32,6 +32,7 @@ from ..linked import ServersChanged, moving, neighbours, spare
 from ..linked.book import Book, Known
 from ..linked.code import LinkCode, LinkError, read_code
 from ..linked.copying import Difference, Part, copy, differences
+from ..linked.costs import Use, used
 from ..linked.gateway import Gateway, close_all
 from ..linked.line import SITE_MARK, Line, Pin, Place, Reach, Refused, fetch, pin, timeouts, words_for
 from ..linked.sharing import SharedGuests, Sharing
@@ -472,6 +473,26 @@ class Servers(BaseRuntime):
     def rooms(self) -> dict[str, int]:
         """How many more servers fit on each other computer that can be reached."""
         return self._wait(self._rooms(), 20)
+
+    def used(self) -> list[Use]:
+        """What each server that can be reached really used in the last seven days."""
+        return self._wait(self._used(), 30)
+
+    async def _used(self) -> list[Use]:
+        """Asks each one for its numbers."""
+        dicLines = {strId: objLine for strId, objLine in self._dicLines.items() if objLine.enmReach is Reach.HERE}
+        lstSaid = await asyncio.gather(
+            *(objLine.call("GET", "/api/graph", {"days": "7"}) for objLine in dicLines.values()), return_exceptions=True
+        )
+        return [
+            used(strId, self._title(strId), self._computer(strId), varSaid, time.time())
+            for strId, varSaid in zip(dicLines, lstSaid, strict=True)
+        ]
+
+    def _computer(self, strId: str) -> str:
+        """The computer a server is on, without its port. Nothing for this one."""
+        strWhere = "" if strId.startswith(HERE) else self._where(strId)
+        return strWhere.rpartition(":")[0] or strWhere
 
     async def _rooms(self) -> dict[str, int]:
         """Asks one server of every computer. An older version of the app does not know the question."""

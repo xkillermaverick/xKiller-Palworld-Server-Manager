@@ -9,6 +9,7 @@ from pathlib import Path
 from ..files import read_json, write_json
 from ..secrets import SecretStore
 from ..settings import from_dict, to_dict
+from .costs import Costs
 from .spare import Spare
 
 
@@ -40,6 +41,7 @@ class Kept:
     lstSpares: list[Spare] = field(default_factory=list)
     # The alerts of the others are sent from here too.
     blnAlerts: bool = False
+    objCosts: Costs = field(default_factory=Costs)
 
 
 class Book:
@@ -151,6 +153,16 @@ class Book:
             self._save()
 
     # Sharing
+
+    @property
+    def costs(self) -> Costs:
+        """What the computers cost and the customers pay. ``keep_costs`` saves a change."""
+        return self._objKept.objCosts
+
+    def keep_costs(self) -> None:
+        """Saves what was typed."""
+        with self._lckGuard:
+            self._save()
 
     def alerts(self) -> bool:
         """Says if the alerts of the other servers are sent from here too."""

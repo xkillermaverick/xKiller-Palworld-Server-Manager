@@ -19,6 +19,7 @@ from ...core.linked.turns import BY_ID, JOBS
 from ...core.service import setupfile
 from .. import branding, theme
 from ..allevents import AllEvents
+from ..costs import CostsWindow
 from ..folds import FeatureForm
 from ..links import go
 from ..serverlist import (
@@ -110,6 +111,9 @@ class ServersPage(Page):
             "clock", "blue", "Events of all servers", "With the alerts of all of them from here.", self._events
         )
         self.pnlMore.add(self.dorEvents)
+        self.pnlMore.add(
+            Door("gauge", "green", "Costs and earnings", "What each server costs, beside its price.", self._costs)
+        )
         self.dorCustomers = Door("crown", "orange", "Customers", "", self._customers)
         self.pnlMore.add(self.dorCustomers)
         self.pnlMore.add(
@@ -596,6 +600,11 @@ class ServersPage(Page):
         """What happened on all of them."""
         if self.part is not None:
             AllEvents(self.frmWindow, self.part).exec()
+
+    def _costs(self) -> None:
+        """What they cost and earn."""
+        if self.part is not None:
+            CostsWindow(self.frmWindow, self.part).exec()
 
     def _share_guests(self) -> None:
         """Which servers share their invited players."""

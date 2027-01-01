@@ -29,8 +29,8 @@ class AllEvents(Ask):
         self.layFields.addWidget(self.txtFind)
         self.tblEvents = Table(
             [
-                ("Server", lambda tupOne: tupOne[0], lambda tupOne: tupOne[0].casefold()),
                 ("Event", lambda tupOne: self._words(tupOne[1]), lambda tupOne: tupOne[1].strTitle.casefold()),
+                ("Server", lambda tupOne: tupOne[0], lambda tupOne: tupOne[0].casefold()),
                 ("When", lambda tupOne: text.when(tupOne[1].dblAt), lambda tupOne: tupOne[1].dblAt),
             ],
             "Nothing like that happened.",
@@ -38,10 +38,11 @@ class AllEvents(Ask):
             intHeight=430,
             strName="Events",
         )
-        self.layFields.addWidget(self.tblEvents, 1)
+        self.layFields.addWidget(self.tblEvents)
         self.lblMore = label("", "soft")
         self.layFields.addWidget(self.lblMore)
         self.tblEvents.sigPicked.connect(self._show_more)
+        self.layFields.addStretch(1)
         pnlAlerts = Group("")
         self.chkAlerts = Switch("Alerts of all servers", objPart.objBook.alerts())
         self.chkAlerts.toggled.connect(self._alerts)

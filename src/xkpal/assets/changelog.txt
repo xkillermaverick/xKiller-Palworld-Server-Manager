@@ -13,6 +13,7 @@ New
 - The events of all your servers in one list, and their alerts from one place. Servers, Events of all servers.
 - A setup file: many computers get the same server without anybody pressing anything. Servers, Setup file.
 - With AMP, every world setting you change here goes to AMP too. Before, AMP wrote its own over it at the next start.
+- What each server costs and earns in a month. Servers, Costs and earnings.
 - A spare server: another computer always has a fresh copy of a world, and can open it when the first one goes silent. Servers, Spare server.
 - WordPress stays up to date by itself: WordPress, its plug-ins, its themes and its languages, once a day. A backup is made first. If the website does not work afterwards, the app goes back, and leaves out only the one that broke it. Each website can choose: everything, all but new main versions, or nothing. More, Update WordPress does it at once, on the control panel too.
 - A new WordPress is set up completely: type in your user name, email and password, and it is ready, with addresses people can read and the clock of your computer. Two doors attackers like are closed: old apps (XML-RPC) and editing code in WordPress. Open them again in the tab WordPress if you need them.
