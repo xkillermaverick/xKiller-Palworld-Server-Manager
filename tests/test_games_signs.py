@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import time
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -11,7 +12,9 @@ import pytest
 from conftest import Bench
 from test_games_server import _events, _run, _wait, games, mine  # noqa: F401 - the fixtures are used by their names
 from xkpal.core.events import Kind
+from xkpal.core.files import write_json
 from xkpal.core.games import catalog, signs
+from xkpal.core.games.neighbours import Neighbours, address
 from xkpal.core.games.signs import BAN, KICK, WATCH, read_rules
 
 RULES: dict[str, Any] = {
@@ -118,3 +121,55 @@ def test_a_server_tells_kicks_and_bans(bench: Bench, mine) -> None:  # noqa: F81
     # It is known after the app was opened again, for a month.
     assert len(mine._signs_before()) == 3
     assert signs.fresh(mine._lstSigns, time.time() + 31 * signs.DAY) == []
+
+
+def test_stones_for_each_diamond(bench: Bench, mine) -> None:  # noqa: F811
+    """What somebody mined between two looks counts, and the limits are not in the app."""
+    dicOre = {"diamonds": 5, "stones": 3, "anew": 100, "weight": 1}
+    objRules = read_rules(RULES | {"ore": dicOre})
+    assert objRules.dig((10, 1000), (15, 1014)) == (True, "5 diamonds in only 14 stones")
+    assert objRules.dig((10, 1000), (15, 1015)) == (False, "")
+    assert objRules.dig((10, 1000), (14, 1000)) == (False, "") and objRules.dig((0, 0), (1, 101)) == (True, "")
+    assert read_rules(RULES).dig((0, 0), (500, 0)) == (False, ""), "without the rule nobody is suspected"
+    bench.objEngine.objWebsite.objSigns = objRules
+    _run(mine)
+    mine.objRunner.press("join Ben")
+    assert _wait(mine, lambda: mine.players == 1)
+    pthStats = mine.worlds / "stats" / "0a1b-2c3d.json"
+    pthStats.parent.mkdir(parents=True)
+    write_json(mine.root / "usercache.json", [{"name": "Ben", "uuid": "0a1b-2c3d"}])
+    for intDiamonds, intStones in ((2, 900), (9, 905)):
+        dicMined = {
+            "minecraft:diamond_ore": 1,
+            "minecraft:deepslate_diamond_ore": intDiamonds - 1,
+            "minecraft:stone": intStones,
+        }
+        write_json(pthStats, {"stats": {"minecraft:mined": dicMined}})
+        mine._dig(time.time())
+    strTitle = f"{Kind.PLAYER_RULE} Ben probably uses X-ray on My world"
+    assert strTitle in _events(bench)
+    assert mine._lstSigns[-1].strText == "7 diamonds in only 5 stones"
+
+
+def test_the_address_of_a_banned_one(bench: Bench, mine, tmp_path: Path) -> None:  # noqa: F811
+    """Only told, without the address itself in any file, and never for addresses at home."""
+    objAll = Neighbours(tmp_path / "addresses.json")
+    assert [address(strOne) for strOne in ("/8.8.8.8:5555", "[2001:4860:4860::8888]:7", "192.168.1.4", "x", "")] == [
+        "8.8.8.8",
+        "2001:4860:4860::8888",
+        "",
+        "",
+        "",
+    ]
+    assert objAll.came("Ben", "8.8.8.8:1") == ""
+    objAll.ban("ben")
+    objAll.ban("Nobody")
+    assert "8.8.8.8" not in (tmp_path / "addresses.json").read_text()
+    assert objAll.came("Ben", "8.8.8.8:2") == "" and objAll.came("Bennett", "8.8.8.8:3") == "ben"
+    assert Neighbours(tmp_path / "addresses.json").came("Mia", "8.8.8.8") == "ben"
+    objAll.unban("BEN")
+    assert objAll.came("Mia", "8.8.8.8") == ""
+    mine._objNeighbours = objAll
+    objAll.ban("Ben")
+    mine._neighbour("Mia", "8.8.8.8")
+    assert any("Mia has the same address as Ben" in strOne for strOne in _events(bench))

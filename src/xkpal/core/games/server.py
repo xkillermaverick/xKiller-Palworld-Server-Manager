@@ -32,7 +32,7 @@ from ..steamcmd import SteamError
 from ..tasks import Cancelled, Task
 from ..text import count, size, when
 from ..websites import copies, ports
-from . import asking, fence, fetch, loaders, sheets, signs, talking, warding, words, worlds
+from . import asking, fence, fetch, loaders, mining, neighbours, sheets, signs, talking, warding, words, worlds
 from .catalog import MOST, PASSWORD, Field, Game
 from .mods import Mods
 from .runner import Runner
@@ -59,6 +59,7 @@ RULES = frozenset(("minecraft-java", "mohist", "ketting"))
 RULES_PAGE = "https://aka.ms/MinecraftEULA"
 
 _ROOM = 500 * 1024**2  # No server is started with less than this on the disk.
+_DIG_EVERY = 300  # Seconds between two looks at what was mined. The server writes it down that often.
 _LONGEST_SAID = 200  # Letters of a line from Discord.
 _ASK_EVERY = 15
 _SURELY_ON = 45  # Seconds after which one that says nothing counts as running.
@@ -100,6 +101,10 @@ class GameServer:
         # For its channel on Discord: who said what, and what came from there.
         self.lstNews: deque[tuple[str, str]] = deque(maxlen=60)
         self._lstPassed: deque[str] = deque(maxlen=10)
+        # Who came from where, and how many diamonds and stones somebody had at the last look.
+        self._objNeighbours = neighbours.Neighbours(self.own / "addresses.json")
+        self._dicMined: dict[str, tuple[int, int]] = {}
+        self._dblDug = 0.0
         self.lstLines: deque[str] = deque(self.objRunner.last(_LINES), maxlen=_LINES)
         # What a job waits for in the log.
         self._lstHeard: list[str] = []
@@ -600,6 +605,8 @@ class GameServer:
         if not (strHow := self.objGame.text(strWhat)) or not (strName := talking.one_line(strWho)):
             raise talking.TalkError(f"{self.objGame.strName} has no way to do that.")
         self._tell(strHow.replace("{0}", strName))
+        if strWhat in ("ban", "unban"):
+            getattr(self._objNeighbours, strWhat)(strName)
 
     # Telling
 
@@ -665,6 +672,7 @@ class GameServer:
             strMark = dicSaid.get("sessionid") or dicSaid.get("userid") or strName
             if strWhat == "in":
                 self._came(strMark, strName or strMark)
+                self._neighbour(strName or strMark, dicSaid.get("endpoint") or dicSaid.get("ip") or "")
             else:
                 self._left(strMark, strName)
             return
@@ -676,8 +684,12 @@ class GameServer:
         objRules, dblNow = self.objEngine.objWebsite.objSigns, time.time()
         if objRules is None or not self.objOwn.strCheaters:
             return
-        objSign = objRules.read(self.objGame, strLine, self.names, dblNow)
-        if objSign is None or objSign.strWho.casefold() in {strOne.casefold() for strOne in self.objOwn.lstTrusted}:
+        if objSign := objRules.read(self.objGame, strLine, self.names, dblNow):
+            self._sign(objSign, objRules, dblNow)
+
+    def _sign(self, objSign: signs.Sign, objRules: signs.Rules, dblNow: float) -> None:
+        """Adds a sign to the others of the same person, and does what follows from all of them."""
+        if objSign.strWho.casefold() in {strOne.casefold() for strOne in self.objOwn.lstTrusted}:
             return
         if self._lstSigns is None:
             self._lstSigns = self._signs_before()
@@ -692,6 +704,18 @@ class GameServer:
             return
         self._dicAdvised[objSign.strWho] = objAdvice.strDo
         self._do_about(objSign, objAdvice)
+
+    def _dig(self, dblNow: float) -> None:
+        """Looks at what those who play mined since the last look."""
+        objRules, pthWorld = self.objEngine.objWebsite.objSigns, self.worlds
+        if objRules is None or not self.objOwn.strCheaters or pthWorld is None:
+            return
+        for strName, tupIs in mining.counts(self.root, pthWorld, self.names).items():
+            blnAnew, strOdd = objRules.dig(self._dicMined.setdefault(strName, tupIs), tupIs)
+            if blnAnew:
+                self._dicMined[strName] = tupIs
+            if strOdd:
+                self._sign(objRules.dug(strName, strOdd, dblNow), objRules, dblNow)
 
     def _signs_before(self) -> list[signs.Sign]:
         """What was seen before the app was opened."""
@@ -728,6 +752,16 @@ class GameServer:
             # What it answered before is old now. Until the next answer the log counts.
             self.objNow = None
             self.announce(Kind.PLAYER_JOINED, f"{strName} joined {self.objOwn.strName}")
+
+    def _neighbour(self, strName: str, strFrom: str) -> None:
+        """Tells when somebody comes from the same address as a banned one."""
+        if strOther := self._objNeighbours.came(strName, strFrom):
+            self.announce(
+                Kind.PLAYER_RULE,
+                f"{strName} has the same address as {strOther}, who is banned",
+                "It can be the same person, or somebody who lives there too.",
+                Level.WARNING,
+            )
 
     def _left(self, strMark: str, strName: str) -> None:
         """Somebody is gone. Some games name them another way than when they came."""
@@ -841,6 +875,9 @@ class GameServer:
             self._dblAsked = dblNow
             self.objEngine.background(self._ask, "game-ask")
         if self.strState == ON:
+            if self.objGame.strId in mining.GAMES and dblNow >= self._dblDug + _DIG_EVERY:
+                self._dblDug = dblNow
+                self.objEngine.background(lambda: self._dig(dblNow), "game-mined")
             self._restart_due(dblNow)
             self._copy_due(dblNow)
 

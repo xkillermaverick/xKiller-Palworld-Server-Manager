@@ -89,6 +89,10 @@ class Rules:
         self._dblNear = float(dicRaw.get("near_weight") or 1)
         self._dblSure, self._intBan = float(dicRaw["sure"]), int(dicRaw["ban"])
         self._dblDay, self._dblMonth = float(dicRaw["day"]), float(dicRaw["month"])
+        # For Minecraft: this many diamonds, with fewer stones for each of them. And when to begin again.
+        dicOre = dicRaw.get("ore") or {}
+        self._intDiamonds, self._dblStones = int(dicOre.get("diamonds") or 0), float(dicOre.get("stones") or 0)
+        self._intAnew, self._dblOre = int(dicOre.get("anew") or 1500), float(dicOre.get("weight") or 1)
         if min(self._dblSure, self._intBan, self._dblDay, self._dblMonth) <= 0 or self._intBan < 2:
             raise ValueError  # That would ban somebody for nothing.
 
@@ -122,6 +126,20 @@ class Rules:
                     return Sign(strName, dblNow, self._kind(strRest), objGame.strName, strLine.strip()[:200], self._dblNear)
                 return None
         return None
+
+    def dig(self, tupWas: tuple[int, int], tupIs: tuple[int, int]) -> tuple[bool, str]:
+        """What somebody mined between two looks. Says if the count begins anew, and what is odd about it.
+
+        It begins anew after a while, so that an honest day does not hide a dishonest hour.
+        """
+        intDiamonds, intStones = tupIs[0] - tupWas[0], tupIs[1] - tupWas[1]
+        if self._intDiamonds and intDiamonds >= self._intDiamonds and intStones < intDiamonds * self._dblStones:
+            return True, f"{intDiamonds} diamonds in only {intStones} stones"
+        return intStones > self._intAnew or intStones < 0, ""
+
+    def dug(self, strWho: str, strText: str, dblNow: float) -> Sign:
+        """The sign for that. It is a hint and no proof."""
+        return Sign(strWho, dblNow, CHEATS["xray"], "Minecraft", strText, self._dblOre)
 
     def judge(self, lstSigns: Sequence[Sign], dblNow: float) -> Advice:
         """What to do about somebody with these signs."""
