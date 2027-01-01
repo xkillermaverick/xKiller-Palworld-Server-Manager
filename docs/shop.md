@@ -67,6 +67,20 @@ Whoever stops paying can still sign in and download the world for 14 days. Anoth
 
 WHMCS then makes, pauses, resumes and removes customers by its own rules. Your buyers get a button **Open control panel** on their product page. The first time it leads them to their password, later to the sign-in.
 
+## Paymenter, Blesta and WemX
+
+All three get the same key as WHMCS: **Customers**, **WHMCS and others**, **Set up**, **Create key**. The address is the one of your control panel, with `https`.
+
+| Shop | Copy this | Then |
+|---|---|---|
+| [Paymenter](https://paymenter.org) 1 | `extensions` from `shop/paymenter` into its folder | **Servers**, new server, extension **Palworld**. Address and key, **Test**. Then choose this server in a product |
+| [Blesta](https://www.blesta.com) 5 and later | `components` from `shop/blesta` into its folder | **Settings**, **Modules**, install **Palworld (xKiller)**, **Add control panel**. Then choose the module in a package |
+| [WemX](https://wemx.net) | `app` from `shop/wemx` into its folder | Turn on the service **Palworld** and fill in address and key. Then choose it in a package |
+
+In each of them a product has **Servers**, **Players** and **People**, and four limits that can stay 0. Buyers get a button that opens their control panel, the first time with the link for their password.
+
+These three were written from the code of other extensions for the same shops and run with a stand-in of each shop, not yet inside a real one. Tell us when something does not fit.
+
 ## Your own shop
 
 Every other shop can send the same messages: `POST` to `/shop/order`, with a small JSON text and a signature.

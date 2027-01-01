@@ -1,0 +1,30 @@
+<?php
+/** Every control panel this module knows. */
+$this->Widget->clear();
+$this->Widget->setLinkButtons([
+    ['name' => $this->_('Palworld.row.add', true), 'attributes' => ['href' => $this->base_uri . 'settings/company/modules/addrow/' . $module->id]],
+]);
+$this->Widget->create($this->_('Palworld.module_rows', true), ['id' => 'manage_palworld']);
+if (empty($module->rows)) { ?>
+    <div class="empty_section"><?php $this->_('Palworld.none'); ?></div>
+<?php } else { ?>
+    <table class="table">
+        <tbody>
+        <?php foreach ($module->rows as $objRow) { ?>
+            <tr>
+                <td><?php echo $this->Html->safe($objRow->meta->name ?? ''); ?></td>
+                <td><?php echo $this->Html->safe($objRow->meta->host ?? ''); ?></td>
+                <td>
+                    <a href="<?php echo $this->Html->safe($this->base_uri . 'settings/company/modules/editrow/' . $module->id . '/' . $objRow->id . '/'); ?>"><?php $this->_('Palworld.change'); ?></a>
+                    <?php $this->Form->create($this->base_uri . 'settings/company/modules/deleterow/'); ?>
+                    <?php $this->Form->fieldHidden('id', $module->id); ?>
+                    <?php $this->Form->fieldHidden('row_id', $objRow->id); ?>
+                    <?php $this->Form->fieldSubmit('save', $this->_('Palworld.remove', true), ['class' => 'btn btn-link']); ?>
+                    <?php $this->Form->end(); ?>
+                </td>
+            </tr>
+        <?php } ?>
+        </tbody>
+    </table>
+<?php }
+$this->Widget->end();

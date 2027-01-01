@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -326,3 +327,54 @@ def test_the_whmcs_module(selling: Selling, tmp_path: Path) -> None:
     assert (selling.row()["players"], selling.row()["limits"]["cores"]) == (8, 4)
     assert play("TerminateAccount") == "success"
     assert play("SuspendAccount") == "There is no such order."
+
+
+@pytest.mark.skipif(not (os.environ.get("PHP") or shutil.which("php")), reason="needs PHP")
+@pytest.mark.parametrize("strShop", ["paymenter", "blesta", "wemx"])
+def test_the_modules_of_other_shops(selling: Selling, tmp_path: Path, strShop: str) -> None:
+    """Each module, run by a real PHP. Only the shop around it is a stand-in."""
+    selling.ready(selling.objRented.strFar)
+    pthRoot = Path(__file__).parent
+    strUrl = f"http://127.0.0.1:{selling.objRented.server.intPort}/"
+
+    def play(strDo: str, strAt: str = strUrl, strKey: str = selling.strKey, **dicPlan: int) -> dict[str, Any]:
+        """Lets the shop do one thing."""
+        objDone = subprocess.run(
+            [
+                os.environ.get("PHP") or "php",
+                str(pthRoot / "shops" / f"{strShop}.php"),
+                str(pthRoot.parent / "shop" / strShop),
+                *(strAt, strKey, strDo, json.dumps({"servers": 1, "players": 20, "people": 3} | dicPlan)),
+                str(tmp_path / "kept.json"),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=60,
+            check=True,
+        )
+        assert selling.strKey not in objDone.stdout and not objDone.stderr
+        return json.loads(objDone.stdout)
+
+    assert play("test") == {"said": True}
+    assert "problem" in play("test", strKey="x" * 40)
+    assert "problem" in play("test", "http://example.com")
+    assert "said" in play("create")
+    dicRow = selling.row()
+    assert (dicRow["name"], dicRow["players"], dicRow["limits"]["memory"]) == ("Ana Müller", 20, 0)
+    assert dicRow["order"].startswith(f"{strShop}-")
+    assert "#invite=" in play("open")["said"]
+    assert "said" in play("pause") and selling.row()["paused"]
+    assert "said" in play("resume") and not selling.row()["paused"]
+    assert "said" in play("change", players=8, cores=4)
+    assert (selling.row()["players"], selling.row()["limits"]["cores"]) == (8, 4)
+    assert "said" in play("remove")
+    assert play("pause") == {"problem": "There is no such order."}
+
+
+def test_the_modules_send_their_messages_the_same_way() -> None:
+    """Each has its own copy of the same file. Only the namespace is another one."""
+    pthShop = Path(__file__).parent.parent / "shop"
+    lstFiles = [*pthShop.rglob("PalworldManager.php"), *pthShop.rglob("palworld_manager.php")]
+    setTexts = {re.sub(r"\nnamespace [^;]+;\n", "", pthFile.read_text("utf-8")) for pthFile in lstFiles}
+    assert len(lstFiles) == 3 and len(setTexts) == 1

@@ -1,0 +1,25 @@
+{
+    "version": "1.0.0",
+    "name": "Palworld.name",
+    "description": "Palworld.description",
+    "authors": [
+        {
+            "name": "xKiller Clan",
+            "url": "https://xkillerclan.com"
+        }
+    ],
+    "service": {
+        "name_key": "name"
+    },
+    "module": {
+        "row": "Palworld.module_row",
+        "rows": "Palworld.module_rows",
+        "row_key": "name",
+        "group": "Palworld.module_group"
+    },
+    "email_tags": {
+        "module": ["host"],
+        "package": ["servers", "players", "people"],
+        "service": ["name"]
+    }
+}

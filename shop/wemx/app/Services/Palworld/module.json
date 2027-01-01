@@ -1,0 +1,11 @@
+{
+    "name": "Palworld",
+    "alias": "palworld",
+    "description": "Rent out Palworld servers that xKiller Outpost looks after",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "App\\Services\\Palworld\\Providers\\PalworldServiceProvider"
+    ],
+    "files": []
+}

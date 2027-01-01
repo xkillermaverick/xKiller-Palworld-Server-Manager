@@ -1,0 +1,20 @@
+<?php
+/** One control panel: its name, address and key. */
+$this->Widget->clear();
+$this->Form->create(null, ['class' => 'disable-on-submit']);
+$this->Widget->create($title);
+foreach (['name', 'host', 'key'] as $strName) { ?>
+    <div class="mb-3">
+        <label for="<?php echo $strName; ?>" class="form-label"><?php $this->_('Palworld.row.' . $strName); ?></label>
+        <?php if ($strName === 'key') {
+            $this->Form->fieldPassword($strName, ['id' => $strName, 'class' => 'form-control', 'autocomplete' => 'new-password']);
+        } else {
+            $this->Form->fieldText($strName, $vars->{$strName} ?? null, ['id' => $strName, 'class' => 'form-control']);
+        } ?>
+    </div>
+<?php }
+$this->Widget->footer(); ?>
+<div class="d-flex justify-content-end"><?php $this->Form->fieldSubmit('save', $this->_('Palworld.save', true), ['class' => 'btn btn-primary']); ?></div>
+<?php
+$this->Widget->end();
+$this->Form->end();
