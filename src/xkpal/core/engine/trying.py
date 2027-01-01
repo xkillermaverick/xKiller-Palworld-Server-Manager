@@ -6,6 +6,7 @@ import functools
 import logging
 import shutil
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -27,6 +28,7 @@ from .states import LogLine
 from .steps import Steps
 
 if TYPE_CHECKING:
+    from ..modstore.keeper import Origin
     from ..trial import Verdict
     from ..trial.double import Double
 
@@ -165,7 +167,56 @@ class Trying(Steps):
         return objVerdict is not None and not objVerdict.blnGood
 
     def _try(self, objTask: Task, strNewest: str) -> Verdict:
-        """The test, from the backup to the answer."""
+        """The test of a new Palworld, from the backup to the answer."""
+        objLayout = self._need()[0]
+
+        def update(objCopy: Double, pthFolder: Path) -> None:
+            """Puts the new version into the copy, and the PalDefender that goes with it."""
+            if strNewest not in ("", objCopy.objLayout.installed_build()):
+                self._bring_here(objTask, objCopy.objLayout)
+                with self.lckSteamLock:
+                    objCopy.objProcess.install(self.steamcmd, objTask, lambda strLine: self.objBus.publish(LogLine(strLine)))
+                self._need_runtime(objTask, objCopy.objLayout)
+                self._renew_guard_of(objCopy, pthFolder, objTask)
+
+        def keep(objCopy: Double) -> None:
+            """Saves the download for the real update."""
+            if objCopy.objLayout.installed_build() != objLayout.installed_build():
+                versions.set_aside(objCopy.objLayout, objLayout)
+
+        objVerdict = self._fly(objTask, update, keep)
+        objVerdict.keep(self.objPaths.pthRoot / "test-run.json")
+        self._dicVerdict["last"] = objVerdict
+        return objVerdict
+
+    def _try_mod(self, pthFile: Path, objFrom: Origin, strReplaces: str, objTask: Task) -> None:
+        """Tests a new version of a mod on a copy, if the owner wants that. Raises LaunchError when it does not run."""
+        if not self.settings.objModStore.blnTryFirst or not self.can_try or not account.works(self, "tool.trial"):
+            return
+        objLayout = self._need()[0]
+        if not saves.list_worlds(objLayout):
+            return
+
+        def update(objCopy: Double, pthFolder: Path) -> None:
+            """Puts the new version in the place of the old one, in the copy only."""
+            objKeeper = self.objMods.carried(objLayout, objCopy.objLayout, pthFolder / "mods.json")
+            objKeeper.put(objCopy.objLayout, pthFile, objFrom, strReplaces=strReplaces)
+
+        objVerdict = self._fly(objTask, update, lambda _objCopy: None, blnBlame=False)
+        if not objVerdict.blnGood:
+            raise LaunchError(
+                f"The server does not run with the new {objFrom.strName}, so the old one stays. {objVerdict.words}"
+            )
+
+    def _fly(
+        self,
+        objTask: Task,
+        fncUpdate: Callable[[Double, Path], None],
+        fncKeep: Callable[[Double], None],
+        *,
+        blnBlame: bool = True,
+    ) -> Verdict:
+        """One test run with a fresh copy of the server and of its world. The copy is gone afterwards."""
         from ..trial import Flight, TrialError
         from ..trial.double import Double
 
@@ -186,29 +237,11 @@ class Trying(Steps):
             try:
                 objWorld = backup.create(objLayout, Path(strFolder), "test", objTask)
                 objDouble = Double(objLayout, self.settings.objServer, self.objPaths.pthRoot, self.objPaths.logs)
-
-                def update(objCopy: Double) -> None:
-                    """Puts the new version into the copy, and the PalDefender that goes with it."""
-                    if strNewest not in ("", objCopy.objLayout.installed_build()):
-                        self._bring_here(objTask, objCopy.objLayout)
-                        with self.lckSteamLock:
-                            objCopy.objProcess.install(
-                                self.steamcmd, objTask, lambda strLine: self.objBus.publish(LogLine(strLine))
-                            )
-                        self._need_runtime(objTask, objCopy.objLayout)
-                        self._renew_guard_of(objCopy, Path(strFolder), objTask)
-
-                def keep(objCopy: Double) -> None:
-                    """Saves the download for the real update."""
-                    if objCopy.objLayout.installed_build() != objLayout.installed_build():
-                        versions.set_aside(objCopy.objLayout, objLayout)
-
-                objVerdict = Flight(objDouble, objWorld, objTask, look).run(update, keep)
+                return Flight(objDouble, objWorld, objTask, look).run(
+                    lambda objCopy: fncUpdate(objCopy, Path(strFolder)), fncKeep, blnBlame=blnBlame
+                )
             except (TrialError, BackupError, SteamError) as excError:
                 raise LaunchError(str(excError)) from excError
-        objVerdict.keep(self.objPaths.pthRoot / "test-run.json")
-        self._dicVerdict["last"] = objVerdict
-        return objVerdict
 
     def _renew_guard_of(self, objCopy: Double, pthFolder: Path, objTask: Task) -> None:
         """The real server would get a new PalDefender together with the new Palworld, so the copy does as well."""

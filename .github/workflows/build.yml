@@ -60,7 +60,7 @@ jobs:
           foreach ($strFor in "/CURRENTUSER", "/ALLUSERS") {
             $objDone = Start-Process -Wait -PassThru $strSetup "/VERYSILENT /SUPPRESSMSGBOXES $strFor /LOG=$env:RUNNER_TEMP\setup.log"
             if ($objDone.ExitCode) { Get-Content "$env:RUNNER_TEMP\setup.log" | Select-Object -Last 40; throw "The installer ended with $($objDone.ExitCode)." }
-            $strPlace = if ($strFor -eq "/ALLUSERS") { "$env:ProgramFiles\$env:NAME" } else { "$env:LOCALAPPDATA\Programs\$env:NAME" }
+            $strPlace = if ($strFor -eq "/ALLUSERS") { "$env:ProgramFiles\xKiller Clan\$env:NAME" } else { "$env:LOCALAPPDATA\Programs\xKiller Clan\$env:NAME" }
             $strMenu = if ($strFor -eq "/ALLUSERS") { $env:ProgramData } else { $env:APPDATA }
             if (-not (Test-Path "$strMenu\Microsoft\Windows\Start Menu\Programs\$env:NAME.lnk")) { throw "There is no entry in the Start menu." }
             $objDone = Start-Process -Wait -PassThru "$strPlace\$env:NAME.exe" "--self-test `"$env:RUNNER_TEMP\installed test`""
@@ -80,7 +80,7 @@ jobs:
             Start-Process -Wait (Get-Item "$strPlace\unins*.exe").FullName "/VERYSILENT /SUPPRESSMSGBOXES /LOG=$env:RUNNER_TEMP\gone.log"
             for ($intTry = 0; $intTry -lt 40 -and (Test-Path $strPlace); $intTry++) { Start-Sleep -Milliseconds 500 }
             if (Get-Service xkiller-palworld*) { throw "The service stayed behind." }
-            if (Test-Path $strPlace) { Get-Content "$env:RUNNER_TEMP\gone.log" | Select-Object -Last 40; Get-ChildItem -Recurse $strPlace | Select-Object -First 20; throw "Something stayed behind." }
+            if (Test-Path (Split-Path $strPlace)) { Get-Content "$env:RUNNER_TEMP\gone.log" | Select-Object -Last 40; Get-ChildItem -Recurse $strPlace | Select-Object -First 20; throw "Something stayed behind." }
           }
       - name: Open the portable copy from another folder
         shell: pwsh

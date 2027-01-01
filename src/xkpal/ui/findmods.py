@@ -16,6 +16,7 @@ from ..core.modstore import placing
 from ..core.modstore.goods import PAGE, SORTS, Details, Found, ModFile, Wish
 from ..core.modstore.judge import Fit
 from ..core.modstore.keeper import Kept
+from .closed import Closed
 from .folds import FeatureForm
 from .forms import Choice
 from .links import go
@@ -382,6 +383,14 @@ class FindMods(QWidget):
             objOptions,
             "blnInstall",
         )
+        if self.objEngine.can_try:
+            frmInside.switch(
+                "Test new versions first",
+                "On a copy, with your world. A version that fails is not installed.",
+                objOptions,
+                "blnTryFirst",
+            )
+            frmInside.add(Closed(self.objBridge, "tool.trial"), blnJoined=True)
         layColumn.addWidget(self.pnlSetup)
 
         self.wgtResults = QWidget()

@@ -118,6 +118,13 @@ class Keeper:
                 lstAll.append(replace(objKept, lstSpared=[]))
             write_json(self._pthRecords, [to_row(objOne) for objOne in lstAll])
 
+    def carried(self, objLayout: ServerLayout, objCopy: ServerLayout, pthRecords: Path) -> Keeper:
+        """A list for a copy of a server, with the same mods in it. Nothing done there is written down here."""
+        objKeeper = Keeper(pthRecords)
+        for objKept in self.kept(objLayout):
+            objKeeper._save(replace(objKept, strServer=str(objCopy.pthRoot)))
+        return objKeeper
+
     def kept(self, objLayout: ServerLayout) -> list[Kept]:
         """The mods this app put in this server, as long as something of them is still there."""
         strServer = str(objLayout.pthRoot)

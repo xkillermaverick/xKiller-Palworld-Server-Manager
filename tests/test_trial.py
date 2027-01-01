@@ -16,6 +16,7 @@ import pytest
 from conftest import Bench, until
 from xkpal.core import report, versions
 from xkpal.core.layout import COPY_FOLDER
+from xkpal.core.modstore.keeper import Origin
 from xkpal.core.steamcmd import SteamCmd
 from xkpal.core.trial import Verdict, clear, flight
 
@@ -25,7 +26,7 @@ pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="the stand-in se
 BREAK = """
 import pathlib, sys
 pthRoot = pathlib.Path.cwd()
-setOn = {pthPak.stem for pthPak in (pthRoot / "Pal/Content/Paks").glob("*.pak")}
+setOn = {pthPak.stem for pthPak in (pthRoot / "Pal/Content/Paks").rglob("*.pak")}
 if (pthRoot / "breaks.txt").exists():
     setBad = set((pthRoot / "breaks.txt").read_text().split())
     if setBad <= setOn:
@@ -141,6 +142,37 @@ def test_the_mod_to_blame_is_found(tried: Bench) -> None:
     objEngine.install_server(blnTry=False)
     tried.ready()
     assert objEngine.objLayout.installed_build() == "101"
+
+
+def test_a_new_version_of_a_mod_is_tried_first(tried: Bench, tmp_path: Path) -> None:
+    """One the server does not run with never gets to the real server. A good one does, and the list stays right."""
+    objEngine = tried.objEngine
+
+    def packed(strName: str) -> Path:
+        """A content mod in a zip."""
+        with zipfile.ZipFile(tmp_path / f"{strName}.zip", "w") as filMod:
+            filMod.writestr(f"{strName}.pak", b"pak")
+        return tmp_path / f"{strName}.zip"
+
+    objEngine.add_mod(packed("Better1"), Origin("Better", strVersion="1"))
+    (objKept,) = objEngine.objMods.kept(objEngine.objLayout)
+    pthMain = tried.pthRoot / "Pal" / "__main__.py"
+    strText = pthMain.read_text()
+    pthMain.write_text(
+        strText.replace("from __future__ import annotations\n", f"from __future__ import annotations\n{BREAK}", 1)
+    )
+    (tried.pthRoot / "breaks.txt").write_text("Better2")
+    objEngine.settings.objModStore.blnTryFirst = True
+    pthPaks, dblStarted = tried.pthRoot / "Pal/Content/Paks", objEngine.objSnapshot.dblStartedAt
+    objTask = objEngine.renew_mod(packed("Better2"), Origin("Better", strVersion="2"), objKept.strId)
+    assert objTask.objFinished.wait(90) and "the old one stays" in objTask.strProblem
+    assert [pthPak.stem for pthPak in pthPaks.rglob("Better*.pak")] == ["Better1"]
+    assert objEngine.objMods.kept(objEngine.objLayout) == [objKept] and objEngine.objSnapshot.dblStartedAt == dblStarted
+    assert objEngine.verdict is None and not (tried.pthRoot / COPY_FOLDER).exists()
+    objTask = objEngine.renew_mod(packed("Better3"), Origin("Better", strVersion="3"), objKept.strId)
+    assert objTask.objFinished.wait(90) and not objTask.strProblem
+    assert [pthPak.stem for pthPak in pthPaks.rglob("Better*.pak")] == ["Better3"]
+    assert [objOne.strVersion for objOne in objEngine.objMods.kept(objEngine.objLayout)] == ["3"]
 
 
 def test_two_mods_together_get_no_blame(tried: Bench) -> None:

@@ -19,7 +19,8 @@ AppSupportURL={#Home}/issues
 AppUpdatesURL={#Home}/releases
 VersionInfoVersion={#Version}
 AppMutex={#Identity}
-DefaultDirName={autopf}\{#Name}
+; The same folder as the other programs of the clan. A copy that is installed already is renewed where it is.
+DefaultDirName={autopf}\xKiller Clan\{#Name}
 DisableDirPage=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest

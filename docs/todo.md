@@ -136,7 +136,7 @@ Next level: things no other panel does
 This app already reads saved worlds, explains crashes and measures what a server needs. These build on that. None of it is locked.
 
 - [x] Test an update on a hidden copy of the server, with its world and mods: does it open, how fast does it run, which mod breaks it. Free for everybody. In 3.0.0.
-- [ ] The same test for a new version of a mod.
+- [x] The same test for a new version of a mod (Mods, Find, "Test new versions first"; `_try_mod` in `core/engine/trying.py`).
 - [x] Bring back one player: one character with Pals and items out of an older copy, without setting anybody else back (`core/worlds/recall.py`; Save editor, Player, and in the control panel). A Pal or a weapon that is somewhere else now is not made twice. Pals in bases, the Dimensional Pal Storage and players who are not in the world any more are left out. Tried on real worlds, not yet opened in the game.
 - [x] Customers bring back a player themselves: Backups, Choose a player. Whoever may restore backups may do it; without the save editor only so often a week (Remote control, People). Not from the window, and not yet with a limit for each customer.
 - [ ] A help desk that answers first: a customer presses "Something is wrong", the app looks at the server, repairs what it knows and explains the rest in the customer's language. Only what is left becomes a ticket, with all the facts in it.

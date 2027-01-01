@@ -131,6 +131,7 @@ NAMES = {
     "mod_store.thunder": "Thunderstore",
     "mod_store.look": "Check daily",
     "mod_store.install": "Install new versions while nobody is playing",
+    "mod_store.try_first": "Test new versions first",
     "transfers.folder": "Folder",
     "transfers.at_once": "At the same time",
     "transfers.kb_per_second": "Speed limit",

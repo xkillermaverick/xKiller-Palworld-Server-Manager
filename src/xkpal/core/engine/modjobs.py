@@ -20,7 +20,7 @@ from ..modstore.shown import Shown, gather
 from ..process import LaunchError
 from ..tasks import Task
 from .states import SettingsChanged
-from .steps import Steps
+from .trying import Trying
 
 if TYPE_CHECKING:
     pass
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 logApp = logging.getLogger(__name__)
 
 
-class ModJobs(Steps):
+class ModJobs(Trying):
     """Adds, updates and removes mods and the tools other people made."""
 
     def _undo_addons(self) -> bool:
@@ -166,6 +166,8 @@ class ModJobs(Steps):
 
     def _renew(self, pthFile: Path, objFrom: Origin, strReplaces: str, objTask: Task) -> None:
         """Puts a mod in place inside a job. For a new version the server restarts."""
+        if strReplaces:
+            self._try_mod(pthFile, objFrom, strReplaces, objTask)
         objTask.update(f"Installing {objFrom.strName}", blnCanCancel=False)
         objPause = None
         if strReplaces and self._uses_files():

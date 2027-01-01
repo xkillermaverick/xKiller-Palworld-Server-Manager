@@ -89,8 +89,12 @@ class Flight:
         """
         self._objDouble, self._objWorld, self._objTask, self._fncLook = objDouble, objWorld, objTask, fncLook
 
-    def run(self, fncUpdate: Callable[[Double], None], fncGood: Callable[[Double], None]) -> Verdict:
+    def run(
+        self, fncUpdate: Callable[[Double], None], fncGood: Callable[[Double], None], *, blnBlame: bool = True
+    ) -> Verdict:
         """Everything. ``fncUpdate`` puts the new version into the copy, ``fncGood`` can take something out of a good one.
+
+        ``blnBlame`` off goes without the search for the mod to blame, for when it is known already.
 
         Raises TrialError when the test itself was not possible.
         """
@@ -111,7 +115,7 @@ class Flight:
                 objRun.strProblem,
             )
             if objRun.strProblem:
-                objVerdict.strCulprit = self._culprit()
+                objVerdict.strCulprit = self._culprit() if blnBlame else ""
             else:
                 fncGood(objDouble)
             return objVerdict

@@ -43,6 +43,8 @@ class ModStoreSettings:
     blnThunder: bool = False
     blnLook: bool = True
     blnInstall: bool = False
+    # A new version of a mod has to run on a copy of the server first.
+    blnTryFirst: bool = False
     # Sets of mods to switch between: a name, and what is on in it.
     dicSets: dict[str, list[str]] = field(default_factory=dict)
 

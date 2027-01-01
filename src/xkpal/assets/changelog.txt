@@ -38,6 +38,7 @@ New
 - Damaged files, files with a password and files that are something else are refused in plain words everywhere.
 - Players, History: how many players came on each day, how many were new, and how much was said in the chat.
 - A proxy for downloads, under Settings, Downloads, for countries where Steam or GitHub is slow.
+- Mods: a new version can run on a copy of the server first, with your world. When the server does not run with it, the old version stays.
 - Milestones: when a player reaches level 10, 20 and so on, or 10, 50 or 100 hours, the event log notes it, and Discord, phones and the game can tell it.
 - Alerts on Discord and by email carry the newest seal of the event log. Paste one into the event log, and it says if the log was written anew since then.
 
