@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -42,7 +43,7 @@ def test_the_template_for_amp_fits_together() -> None:
     assert setUsed == {f"${strPort}" for strPort in setPorts} | setFields | {"$FullRootDir"}
 
 
-@pytest.mark.skipif(not shutil.which("bash"), reason="needs bash")
+@pytest.mark.skipif(os.name == "nt" or not shutil.which("bash"), reason="needs bash, and Windows only has a stand-in for it")
 def test_the_scripts_can_be_read() -> None:
     """Nothing is fetched here. Only bash looks if it understands them."""
     dicEgg = json.loads((PANELS / "pterodactyl.json").read_text("utf-8"))
