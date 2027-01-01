@@ -45,6 +45,11 @@ class GameServerSettings:
     # What happens to somebody who probably cheats: "tell", "kick", "ban" or nothing. And whom that never touches.
     strCheaters: str = "tell"
     lstTrusted: list[str] = field(default_factory=list)
+    # A channel on Discord only for this server, by its ID: what happens, the chat of the game, and back into the game.
+    strChannel: str = ""
+    blnChannelNews: bool = True
+    blnChannelChat: bool = True
+    blnChannelBack: bool = False
     # Programs that somebody said belong to it.
     lstUsual: list[str] = field(default_factory=list)
     # When it starts again each day, such as 05:00. Empty means never.

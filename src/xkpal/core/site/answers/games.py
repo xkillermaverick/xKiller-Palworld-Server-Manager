@@ -11,7 +11,9 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from ...games import catalog
+from ...games.mods import Mods
 from ...games.server import RULES, RULES_PAGE, GameServer
+from ...games.stores import Mod
 from ...games.talking import TalkError
 from ...process import LaunchError
 from ...tasks import Task
@@ -256,17 +258,22 @@ def restore(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]
     return dicSaid
 
 
+def _mods(objMods: Mods) -> list[Mod]:
+    """The mods, and before them what loads them."""
+    return [*((objMods.loader,) if objMods.loader else ()), *objMods.here()]
+
+
 def modded(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
     """Its mods. A mod is a program, so new ones only come from the app."""
     objMods = _find(objHost, dicAsked).mods
-    lstMods = [{"name": objMod.strName, "on": objMod.blnOn, "size": objMod.intSize} for objMod in objMods.here()]
+    lstMods = [{"name": objMod.strName, "on": objMod.blnOn, "size": objMod.intSize} for objMod in _mods(objMods)]
     return {"mods": lstMods, "missing": objMods.missing}
 
 
 def turn_mod(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
     """Turns one on or off for the next start."""
     objServer, strName, blnOn = _find(objHost, dicAsked), text_of(dicAsked, "mod", 200), dicAsked.get("on") is True
-    objMod = next((objOne for objOne in objServer.mods.here() if objOne.strName == strName), None)
+    objMod = next((objOne for objOne in _mods(objServer.mods) if objOne.strName == strName), None)
     if objMod is None:
         raise SiteError("That is not there any more.")
     try:

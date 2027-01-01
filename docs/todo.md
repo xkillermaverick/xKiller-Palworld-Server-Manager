@@ -103,9 +103,10 @@ What Command learned about them, brought here (`core/games`, `core/parts/games.p
 - [ ] More that Command has: how many stones somebody mined for each diamond, what Halo servers tell over their remote control, the same address as somebody who is banned, and the shared list of cheaters.
 - [x] The timetable, with messages and commands again and again. An entry says for which server it is.
 - [x] The bots: `games`, `game` and `game_say`, on Discord, Telegram and in the chat of Palworld.
-- [ ] Alerts for one server only, and the bridge between the chat of a game and Discord.
-- [x] Mods (`core/games/mods.py`): Minecraft from Modrinth, with what they need and with updates. For Rust, Valheim, V Rising and Factorio the files in their folder.
-- [ ] Getting the mod loaders themselves (Oxide, Carbon, BepInEx), Thunderstore for more games than Palworld, and Modrinth tried for real: here only a stand-in answered.
+- [x] A channel on Discord for each server: what happens there, the chat of the game (79 games tell it in their log), and back into the game (81 games have a command for that). It needs the Discord bot.
+- [x] Mods (`core/games/mods.py`, one file for each website in `core/games/stores`): Minecraft from Modrinth, Rust from uMod, and Valheim, V Rising, ASKA, Sons Of The Forest, Sunkenland and Holdfast from Thunderstore, with what they need and with updates. Factorio has its folder.
+- [x] The loaders themselves (`core/games/loaders.py`): BepInEx, Carbon and Oxide. Each website and each loader was really fetched on January 1, 2027; no game was started with them. On Linux only Valheim and Rust, because the other packages have no library for it.
+- [ ] Oxide for a version of Rust that came today: the app puts the newest Oxide back after an update of the game and cannot know if it fits already.
 - [x] A memory limit and processor cores for each, and servers that are on this computer already are found (`core/games/finding.py`).
 - [x] A sandbox: on Linux it sees only its own folder, on Windows it can start no other program (`core/games/fence.py`).
 - [ ] On Windows, a fence for files too. The one of Palworld (`ways/lowrights.py`) has no way to type into the server.

@@ -96,7 +96,7 @@ def _inside(pthRoot: Path, strPath: str) -> Path:
     return pthAt
 
 
-def _unpack(pthPacked: Path, pthTo: Path) -> None:
+def unpack(pthPacked: Path, pthTo: Path) -> None:
     """Opens an archive into an empty folder. Python's own means never write outside of it."""
     with pthPacked.open("rb") as filPacked:
         bytHead = filPacked.read(4)
@@ -253,7 +253,7 @@ class Fetcher:
         pthWork = self._pthRoot / _OPENED
         shutil.rmtree(pthWork, ignore_errors=True)
         pthWork.mkdir()
-        _unpack(pthPacked, pthWork)
+        unpack(pthPacked, pthWork)
         pthFrom = pthWork
         for strPart in objStep.strSub.split("/") if objStep.strSub else ():
             lstFits = [
@@ -293,7 +293,7 @@ class Fetcher:
         pthWork = self._pthRoot / _OPENED
         shutil.rmtree(pthWork, ignore_errors=True)
         pthWork.mkdir()
-        _unpack(pthPart, pthWork)
+        unpack(pthPart, pthWork)
         lstAll = list(pthWork.iterdir())
         pthFrom = lstAll[0] if blnOneDeep and len(lstAll) == 1 else pthWork
         if MAC and (pthFrom / "Contents" / "Home").is_dir():

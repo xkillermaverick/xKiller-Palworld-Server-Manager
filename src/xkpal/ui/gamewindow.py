@@ -415,8 +415,27 @@ class GameWindow(Ask):
             )
             frmMore.add_row(button("Sign in to Steam", self._sign_in), 1)
         pnlInside.add(frmMore)
+        if self.objServer.objEngine.settings.dicFeatures.get("discord_bot"):
+            pnlInside.add(self._channel())
         pnlInside.finish()
         return pnlInside
+
+    def _channel(self) -> QWidget:
+        """A channel on Discord only for this server."""
+        objOwn = self.objServer.objOwn
+        frmChannel = Form(self.objBridge, "On Discord")
+        frmChannel.text("Channel", "The ID of a channel only for this server.", objOwn, "strChannel", intLimit=20)
+        frmChannel.switch("What happens", "Started, stopped, crashed, and who comes and goes.", objOwn, "blnChannelNews")
+        if self.objServer.objGame.says("chat"):
+            frmChannel.switch("The chat of the game", "", objOwn, "blnChannelChat")
+        if self.objServer.objGame.text("say"):
+            frmChannel.switch(
+                "Also from Discord into the game",
+                "Turn on Message Content Intent under Bot on the Discord developer page first.",
+                objOwn,
+                "blnChannelBack",
+            )
+        return frmChannel
 
     def _about_signs(self) -> str:
         """Where the rules for that are from."""

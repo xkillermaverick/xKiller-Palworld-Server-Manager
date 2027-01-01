@@ -12,9 +12,10 @@ import pytest
 from conftest import spin, until, words
 from xkpal.core.download import DownloadError
 from xkpal.core.files import write_json
-from xkpal.core.games import catalog, mods
+from xkpal.core.games import catalog
 from xkpal.core.games.fetch import NOTES
 from xkpal.core.games.mods import Mods
+from xkpal.core.games.stores import modrinth as store
 from xkpal.core.settings import GameServerSettings
 from xkpal.core.tasks import Task
 
@@ -29,8 +30,8 @@ class Modrinth:
         self.dicVersions: dict[str, list[dict[str, Any]]] = {}
         self.offer("AAAA1111", "world-edit", "1.0", dependencies=[{"project_id": "BBBB2222", "dependency_type": "required"}])
         self.offer("BBBB2222", "library", "3.1", dependencies=[{"project_id": "CCCC3333", "dependency_type": "optional"}])
-        monkeypatch.setattr(mods, "fetch_json", self.ask)
-        monkeypatch.setattr(mods, "download", self.load)
+        monkeypatch.setattr(store, "fetch_json", self.ask)
+        monkeypatch.setattr(store, "download", self.load)
 
     def offer(self, strId: str, strName: str, strVersion: str, **dicMore: Any) -> None:
         """A new version of a mod. The newest stands first."""
@@ -155,7 +156,7 @@ def test_what_is_missing_is_said(modrinth: Modrinth, tmp_path: Path) -> None:
         objMods.find("")
     (tmp_path / "server").mkdir()
     write_json(tmp_path / "server" / NOTES, {"minecraft": "paper 26.1 https://example.com/x.jar abc"})
-    assert objMods.version == "26.1"
+    assert objMods.store.version == "26.1"
     with pytest.raises(DownloadError, match=r"26\.1"):
         objMods.get("ZZZZ9999", Task("Get"))
     with pytest.raises(DownloadError, match="ends with"):
@@ -171,8 +172,7 @@ def test_other_games_only_have_a_folder(tmp_path: Path) -> None:
     objMods.add(tmp_path / "Kits.cs")
     assert not objMods.missing
     assert [objMod.strName for objMod in objMods.here()] == ["Kits"]
-    with pytest.raises(DownloadError):
-        objMods.find("kits")
+    assert objMods.store.strName == "uMod" and Mods(catalog.of("factorio"), tmp_path, tmp_path, dict).store is None
     assert not Mods(catalog.of("terraria"), tmp_path, tmp_path / "own", dict).possible
 
 
@@ -191,7 +191,7 @@ def test_the_tab_and_the_search(window, modrinth: Modrinth, tmp_path: Path) -> N
     objServer = window.objEngine.objFeatures.get("games").dicServers["abc"]
     frmGame = GameWindow(window, objServer, tabs(objServer).index("Mods"))
     assert "No mods yet." in words(frmGame.pnlMods)
-    frmFind = FindGameMods(window, frmGame.pnlMods)
+    frmFind = FindGameMods(window, frmGame.pnlMods, objServer.mods.store)
     spin(lambda: "World Edit" in words(frmFind))
     frmFind._draw(*objServer.mods.find(""), "")
     frmGame.pnlMods.get(objServer.mods.find("")[1][0])

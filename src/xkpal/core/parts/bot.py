@@ -21,8 +21,10 @@ from ..actions import LABELS, Action
 from ..catalog import SECRET_KEYS, SETTINGS
 from ..engine import Engine, Link, State
 from ..features import BaseRuntime
+from ..games.server import GameServer
 from ..rest import MESSAGE_LIMIT
 from ..tasks import Task
+from .games import Games
 
 logApp = logging.getLogger(__name__)
 
@@ -69,6 +71,14 @@ def describe(objEngine: Engine) -> discord.Embed:
 def plain(strText: str) -> str:
     """Words of a player, so that no sign in them changes how Discord shows them or leads somewhere."""
     return discord.utils.escape_markdown(strText).replace("://", ":\N{ZERO WIDTH SPACE}//")
+
+
+def reads_back(objEngine: Engine) -> bool:
+    """Says if what is written in a channel goes into a game. Only then the bot may read messages at all."""
+    objOptions = objEngine.settings.objBot
+    return (objOptions.blnChatBack and objOptions.strChatChannel.strip().isdigit()) or any(
+        objOwn.blnChannelBack and objOwn.strChannel.strip().isdigit() for objOwn in objEngine.settings.objGames.lstServers
+    )
 
 
 class _Buttons(discord.ui.View):
@@ -118,8 +128,7 @@ class _Client(discord.Client):
 
     def __init__(self, objEngine: Engine, fncReport: Callable[..., None]) -> None:
         """Asks Discord for as little as possible: no member list, and messages only when the game is to show them."""
-        objOptions = objEngine.settings.objBot
-        blnBack = objOptions.blnChatBack and objOptions.strChatChannel.strip().isdigit()
+        blnBack = reads_back(objEngine)
         super().__init__(
             intents=discord.Intents(guilds=True, guild_messages=blnBack, message_content=blnBack),
             allowed_mentions=discord.AllowedMentions.none(),
@@ -399,6 +408,7 @@ class _Client(discord.Client):
         while not self.is_closed():
             with contextlib.suppress(discord.DiscordException, OSError):
                 await self._show_chat()
+                await self._show_games()
             await asyncio.sleep(CHAT_EVERY)
 
     async def _show_chat(self) -> None:
@@ -411,8 +421,28 @@ class _Client(discord.Client):
             for objSaid in lstSaid
             if objSaid.strText and not (blnCommands and objSaid.strText.startswith(strMark))
         ]
-        intChannel = self._chat_id()
-        if not intChannel or not lstLines:
+        if intChannel := self._chat_id():
+            await self._write(intChannel, lstLines)
+
+    def _game_servers(self) -> list[GameServer]:
+        """The servers of other games that have a channel of their own."""
+        objGames = self.objEngine.objFeatures.get("games")
+        if not isinstance(objGames, Games) or not account.works(self.objEngine, "discord.status"):
+            return []
+        return [objOne for objOne in list(objGames.dicServers.values()) if objOne.objOwn.strChannel.strip().isdigit()]
+
+    async def _show_games(self) -> None:
+        """The same for other games, each in its own channel, and beside the chat what happens there."""
+        for objServer in self._game_servers():
+            lstLines = [
+                f"**{plain(strWho)}**: {plain(strText)}" if strWho else plain(self.objEngine.told(strText))
+                for strWho, strText in objServer.news()
+            ]
+            await self._write(int(objServer.objOwn.strChannel), lstLines)
+
+    async def _write(self, intChannel: int, lstLines: list[str]) -> None:
+        """Writes some lines into a channel of this Discord server."""
+        if not lstLines:
             return
         try:
             objChannel = self.get_channel(intChannel) or await self.fetch_channel(intChannel)
@@ -426,16 +456,18 @@ class _Client(discord.Client):
             self.fncReport("The bot may not write in the channel for the chat.", blnStays=True)
 
     async def on_message(self, objMessage: discord.Message) -> None:
-        """Somebody wrote in the channel for the chat: everybody in the game sees it, with the name."""
-        intChannel, objWho = self._chat_id(), objMessage.author
-        if (
-            not intChannel
-            or objMessage.channel.id != intChannel
-            or objWho.bot
-            or not self.objEngine.settings.objBot.blnChatBack
-        ):
+        """Somebody wrote in a channel for the chat: everybody in the game sees it, with the name."""
+        intChannel, objWho = objMessage.channel.id, objMessage.author
+        if objWho.bot or getattr(objMessage.guild, "id", 0) != self.objHome.id:
             return
-        if getattr(objMessage.guild, "id", 0) != self.objHome.id or self.objEngine.objSnapshot.enmLink is not Link.READY:
+        blnOwn = intChannel == self._chat_id() and self.objEngine.settings.objBot.blnChatBack
+        blnOwn = blnOwn and self.objEngine.objSnapshot.enmLink is Link.READY
+        lstServers = [
+            objOne
+            for objOne in self._game_servers()
+            if objOne.objOwn.blnChannelBack and int(objOne.objOwn.strChannel) == intChannel
+        ]
+        if not blnOwn and not lstServers:
             return
         strText = " ".join(objMessage.clean_content.split())
         dblNow = time.monotonic()
@@ -445,8 +477,12 @@ class _Client(discord.Client):
         if len(self._dicWrote) > 500:
             self._dicWrote.clear()
         self._dicWrote[objWho.id] = [*lstWrote, dblNow]
-        with contextlib.suppress(*actions.TROUBLE, ValueError):
-            await asyncio.to_thread(self.objEngine.say, f"{objWho.display_name}: {strText}"[:MESSAGE_LIMIT])
+        if blnOwn:
+            with contextlib.suppress(*actions.TROUBLE, ValueError):
+                await asyncio.to_thread(self.objEngine.say, f"{objWho.display_name}: {strText}"[:MESSAGE_LIMIT])
+        for objServer in lstServers:
+            with contextlib.suppress(*actions.TROUBLE, ValueError):
+                await asyncio.to_thread(objServer.say_for, objWho.display_name, strText)
 
     # Being there
 
@@ -510,7 +546,7 @@ class DiscordBot(BaseRuntime):
             objOptions.objBot.strServerId.strip(),
             objOptions.objInterface.strTold,
             objOptions.objInterface.strLanguage,
-            str(objOptions.objBot.blnChatBack and objOptions.objBot.strChatChannel.strip().isdigit()),
+            str(reads_back(self.objEngine)),
         )
 
     def start(self) -> None:

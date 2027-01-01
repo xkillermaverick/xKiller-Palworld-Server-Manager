@@ -519,5 +519,8 @@
     "holds nothing but zeros",
     "ends in nothing but zeros",
     "is cut off",
-    "is damaged"
+    "is damaged",
+    "Carbon",
+    "Oxide",
+    "Modrinth"
 ]

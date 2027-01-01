@@ -129,7 +129,9 @@ class Runner:
         self._intRead, self._lstScreen = 0, []
         pthIn = self.pthRoot / self.objGame.text("in") if self.objGame.text("in") else self.pthRoot
         blnScreen = WINDOWS and self.objGame.flag("screen")
-        dicOptions: dict[str, object] = {"cwd": pthIn, "env": {**os.environ, **dicMore}, "close_fds": True}
+        dicOptions: dict[str, object] = {"cwd": pthIn, "close_fds": True}
+        # Behind the fence only the server gets them, and not the program that builds the fence.
+        dicOptions["env"] = {**os.environ, **({} if blnSandbox and LINUX else dicMore)}
         if WINDOWS:
             intHow = subprocess.CREATE_NEW_CONSOLE if blnScreen else subprocess.CREATE_NO_WINDOW
             dicOptions["creationflags"] = intHow

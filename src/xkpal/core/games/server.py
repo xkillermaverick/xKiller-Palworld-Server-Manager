@@ -32,7 +32,7 @@ from ..steamcmd import SteamError
 from ..tasks import Cancelled, Task
 from ..text import count, size, when
 from ..websites import copies, ports
-from . import asking, fence, fetch, sheets, signs, talking, warding, words, worlds
+from . import asking, fence, fetch, loaders, sheets, signs, talking, warding, words, worlds
 from .catalog import MOST, PASSWORD, Field, Game
 from .mods import Mods
 from .runner import Runner
@@ -59,6 +59,7 @@ RULES = frozenset(("minecraft-java", "mohist", "ketting"))
 RULES_PAGE = "https://aka.ms/MinecraftEULA"
 
 _ROOM = 500 * 1024**2  # No server is started with less than this on the disk.
+_LONGEST_SAID = 200  # Letters of a line from Discord.
 _ASK_EVERY = 15
 _SURELY_ON = 45  # Seconds after which one that says nothing counts as running.
 _TRIES, _TRY_TIME = 3, 15 * 60
@@ -96,6 +97,9 @@ class GameServer:
         self.objTask: Task | None = None
         self._lckJob = threading.Lock()
         self._lckHear = threading.Lock()
+        # For its channel on Discord: who said what, and what came from there.
+        self.lstNews: deque[tuple[str, str]] = deque(maxlen=60)
+        self._lstPassed: deque[str] = deque(maxlen=10)
         self.lstLines: deque[str] = deque(self.objRunner.last(_LINES), maxlen=_LINES)
         # What a job waits for in the log.
         self._lstHeard: list[str] = []
@@ -369,8 +373,9 @@ class GameServer:
         fetch.Fetcher(self.objGame, self.root, self.choices(), objTask).run()
         if not self.there:
             raise GameError(f"The server of {self.objGame.strName} did not arrive complete. Try again.")
+        loaders.again(self.root, self.own, objTask)
         if blnNew:
-            self.objEngine.announce_event(Kind.UPDATED, f"{self.objOwn.strName} is installed", "", Level.GOOD)
+            self.announce(Kind.UPDATED, f"{self.objOwn.strName} is installed", "", Level.GOOD)
 
     def _start(self, objTask: Task, *, blnLook: bool = True) -> None:
         """Gets what is new, looks at the worlds, writes the settings and starts it."""
@@ -407,9 +412,10 @@ class GameServer:
         self.objNow, self._blnEnded = None, False
         with self._lckHear:
             self.lstLines.clear()
+        dicMore = words.surroundings(self.objGame, self.root, dicChosen, strPassword)
         self.objRunner.start(
             words.arguments(self.objGame, self.root, dicChosen, strPassword, self.objOwn.strMore),
-            words.surroundings(self.objGame, self.root, dicChosen, strPassword),
+            dicMore | loaders.surroundings(self.root, dicMore),
             self.objOwn.blnSandbox,
         )
         (self.own / "up").touch()
@@ -467,7 +473,7 @@ class GameServer:
                 if not self.objRunner.wait_gone(_FORCED if strStop else self.objGame.patience):
                     self.objRunner.end()
             self.hear()
-            self.objEngine.announce_event(Kind.STOPPED, f"{self.objOwn.strName} stopped")
+            self.announce(Kind.STOPPED, f"{self.objOwn.strName} stopped")
         self.strState, self.objNow, self.objUse = OFF, None, None
         self.dicHere.clear()
         with contextlib.suppress(OSError):
@@ -518,7 +524,7 @@ class GameServer:
                 copies.carry(objCopy.pthFile, pthOther)
                 copies.thin(pthOther, self.objOwn.intKeep)
             except OSError as excError:
-                self.objEngine.announce_event(Kind.BACKUP_FAILED, "Second copy failed", str(excError), Level.WARNING)
+                self.announce(Kind.BACKUP_FAILED, "Second copy failed", str(excError), Level.WARNING)
         return objCopy
 
     def put_back(self, objCopy: copies.Copy, objTask: Task) -> None:
@@ -536,7 +542,7 @@ class GameServer:
         with contextlib.suppress(OSError):
             (self.own / "up").unlink(missing_ok=True)
         strAt = when(objCopy.dblMadeAt)
-        self.objEngine.announce_event(Kind.RESTORED, f"{self.objOwn.strName} was restored", strAt, Level.GOOD)
+        self.announce(Kind.RESTORED, f"{self.objOwn.strName} was restored", strAt, Level.GOOD)
         if blnRan:
             self._start(objTask, blnLook=False)
 
@@ -552,7 +558,7 @@ class GameServer:
                 self.copy_now(objTask, "")
             except PROBLEMS as excError:
                 strTitle = f"{self.objOwn.strName} was not backed up"
-                self.objEngine.announce_event(Kind.BACKUP_FAILED, strTitle, str(excError), Level.ERROR)
+                self.announce(Kind.BACKUP_FAILED, strTitle, str(excError), Level.ERROR)
 
         if self.begin("Backing up", work):
             self._dblCopied = dblNow
@@ -595,6 +601,39 @@ class GameServer:
             raise talking.TalkError(f"{self.objGame.strName} has no way to do that.")
         self._tell(strHow.replace("{0}", strName))
 
+    # Telling
+
+    def announce(self, strKind: str, strTitle: str, strDetail: str = "", strLevel: str = Level.INFO) -> None:
+        """Says what happened: to everybody who listens, and in the channel of this server."""
+        self.objEngine.announce_event(strKind, strTitle, strDetail, strLevel)
+        if self.objOwn.strChannel and self.objOwn.blnChannelNews:
+            self.lstNews.append(("", f"{strTitle}\n{strDetail}".strip()))
+
+    def news(self) -> list[tuple[str, str]]:
+        """What its channel does not know yet: who said it, or nobody, and the words."""
+        lstNew = []
+        with contextlib.suppress(IndexError):
+            while True:
+                lstNew.append(self.lstNews.popleft())
+        return lstNew
+
+    def say_for(self, strWho: str, strText: str) -> None:
+        """Brings what somebody wrote in the channel into the game."""
+        if self.strState == ON:
+            self._lstPassed.append(strText)
+            self.say(f"{strWho}: {strText}"[:_LONGEST_SAID])
+
+    def _chatted(self, strLine: str) -> bool:
+        """Is it something that a player wrote? Then the channel gets it. What came from there does not go back."""
+        strHow = self.objGame.says("chat")
+        if not strHow or not self.objOwn.strChannel or not (mchLine := re.search(strHow, strLine)):
+            return False
+        dicSaid = {strKey.rstrip("0123456789"): strIs for strKey, strIs in mchLine.groupdict().items() if strIs}
+        strName, strText = asking.clean(dicSaid.get("username", "")), asking.clean(dicSaid.get("message", ""))
+        if strName and strText and self.objOwn.blnChannelChat and not any(strOne in strText for strOne in self._lstPassed):
+            self.lstNews.append((strName, strText))
+        return True
+
     # Hearing
 
     def _heard(self) -> list[str]:
@@ -629,6 +668,7 @@ class GameServer:
             else:
                 self._left(strMark, strName)
             return
+        self._chatted(strLine)
         self._suspect(strLine)
 
     def _suspect(self, strLine: str) -> None:
@@ -674,7 +714,7 @@ class GameServer:
             except talking.TalkError as excError:
                 strDone = str(excError)
         strDetail = f"{objSign.strFrom}: {objSign.strText}"
-        self.objEngine.announce_event(
+        self.announce(
             Kind.PLAYER_RULE,
             f"{strName} probably uses {objAdvice.strCheat} on {self.objOwn.strName}",
             f"{count(objAdvice.intSigns, 'sign')}. {strDone} {strDetail}",
@@ -687,7 +727,7 @@ class GameServer:
             self.dicHere[strMark] = (strName, time.time())
             # What it answered before is old now. Until the next answer the log counts.
             self.objNow = None
-            self.objEngine.announce_event(Kind.PLAYER_JOINED, f"{strName} joined {self.objOwn.strName}")
+            self.announce(Kind.PLAYER_JOINED, f"{strName} joined {self.objOwn.strName}")
 
     def _left(self, strMark: str, strName: str) -> None:
         """Somebody is gone. Some games name them another way than when they came."""
@@ -699,12 +739,12 @@ class GameServer:
         if strWho:
             strName, _dblSince = self.dicHere.pop(strWho)
             self.objNow = None
-            self.objEngine.announce_event(Kind.PLAYER_LEFT, f"{strName} left {self.objOwn.strName}")
+            self.announce(Kind.PLAYER_LEFT, f"{strName} left {self.objOwn.strName}")
 
     def _is_on(self) -> None:
         """Players can come in now."""
         self.strState = ON
-        self.objEngine.announce_event(Kind.STARTED, f"{self.objOwn.strName} is running", "", Level.GOOD)
+        self.announce(Kind.STARTED, f"{self.objOwn.strName} is running", "", Level.GOOD)
 
     @property
     def players(self) -> int:
@@ -747,9 +787,7 @@ class GameServer:
         if not intMost or self.strState != ON or self.objUse is None or self.objUse.intMemory <= intMost:
             return
         strDetail = size(self.objUse.intMemory)
-        self.objEngine.announce_event(
-            Kind.MEMORY_HIGH, f"{self.objOwn.strName} uses too much memory", strDetail, Level.WARNING
-        )
+        self.announce(Kind.MEMORY_HIGH, f"{self.objOwn.strName} uses too much memory", strDetail, Level.WARNING)
         self.restart()
 
     # Has somebody got in?
@@ -764,7 +802,7 @@ class GameServer:
             strDetail = " ".join(filter(None, (objChild.strPath or objChild.strName, objChild.strLine[:300])))
             if objAlarm.strHow == warding.ODD:
                 strTitle = f"{strName} started {objChild.strName}"
-                self.objEngine.announce_event(Kind.WATCH, strTitle, strDetail, Level.WARNING)
+                self.announce(Kind.WATCH, strTitle, strDetail, Level.WARNING)
                 continue
             self.strStrange = objChild.strName
             strTitle = f"Somebody may have got in through {strName}"
@@ -776,7 +814,7 @@ class GameServer:
                 self.dicHere.clear()
                 self.objRunner.end(blnAtOnce=True)
                 self.objEngine.save_settings()
-            self.objEngine.announce_event(Kind.THREAT, strTitle, strDetail, Level.ERROR)
+            self.announce(Kind.THREAT, strTitle, strDetail, Level.ERROR)
 
     def belongs(self) -> None:
         """Somebody says that the strange program belongs to it."""
@@ -822,12 +860,12 @@ class GameServer:
             self.objEngine.save_settings()
             with contextlib.suppress(OSError):
                 (self.own / "up").unlink(missing_ok=True)
-            self.objEngine.announce_event(Kind.STOPPED, f"{strName} stopped")
+            self.announce(Kind.STOPPED, f"{strName} stopped")
             return
         strLast = next((strLine for strLine in reversed(self.lstLines) if strLine.strip()), "")
         self.strProblem = "It ended by itself."
         strDetail = " ".join(strOne for strOne in (f"Code {intCode}." if intCode else "", strLast[:300]) if strOne)
-        self.objEngine.announce_event(Kind.CRASHED, f"{strName} crashed", strDetail, Level.ERROR)
+        self.announce(Kind.CRASHED, f"{strName} crashed", strDetail, Level.ERROR)
         self._lstCrashes = [dblAt for dblAt in self._lstCrashes if dblAt > dblNow - _TRY_TIME] + [dblNow]
         if not self.objOwn.blnAgain:
             return
@@ -835,7 +873,7 @@ class GameServer:
             self.objOwn.blnOn = False
             self.objEngine.save_settings()
             strDetail = "It crashed again and again, so it stays off."
-            self.objEngine.announce_event(Kind.GAVE_UP, f"{strName} stays off", strDetail, Level.ERROR)
+            self.announce(Kind.GAVE_UP, f"{strName} stays off", strDetail, Level.ERROR)
             return
         self.begin("Starting", lambda objTask: self._start(objTask, blnLook=False))
 
@@ -877,7 +915,7 @@ class GameServer:
             if strDo == "stop":
                 self.want(False)
                 return
-            self.objEngine.announce_event(Kind.RESTARTING, f"{self.objOwn.strName} restarts", "Scheduled restart")
+            self.announce(Kind.RESTARTING, f"{self.objOwn.strName} restarts", "Scheduled restart")
             (self.update if strDo == "update" else self.restart)()
             return
         for intMinutes in _WARN:

@@ -1,4 +1,4 @@
-"""The mods of a server of another game: what is there, a file of one's own, and Modrinth for Minecraft."""
+"""The mods of a server of another game: what is there, its loader, a file of one's own, and the website with more."""
 
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QScrollArea, QWidget
 
 from ..core import text
 from ..core.download import DownloadError
-from ..core.games.mods import Mod
 from ..core.games.server import GameServer
+from ..core.games.stores import Mod, Store
 from ..core.language import Name, shown
-from ..core.modstore.goods import PAGE, Found
+from ..core.modstore.goods import Found
 from .links import go, show_place
 from .widgets import Ask, Group, Icon, Line, Page, Search, Switch, button, label
 
@@ -48,35 +48,43 @@ class GameMods(Page):
 
     def show_mods(self) -> None:
         """Draws the list again."""
-        objMods, blnJava = self.objServer.mods, bool(self.objServer.mods.maker)
+        objMods = self.objServer.mods
         self.pnlMods.empty()
+        if objLoader := objMods.loader:
+            self._draw_one(objLoader, objLoader.strVersion or "Without it no mod is loaded")
         lstAll = objMods.here()
         for objMod in lstAll:
-            chkOn = Switch(objMod.strName, objMod.blnOn)
-            chkOn.toggled.connect(lambda blnOn, objMod=objMod: self._change(lambda: objMods.turn(objMod, blnOn)))
-            btnDelete = button("Delete", lambda objMod=objMod: self._delete(objMod))
-            btnDelete.setAccessibleDescription(objMod.strName)
-            self.pnlMods.add(
-                Line(
-                    Name(objMod.strName),
-                    text.size(objMod.intSize),
-                    _together(btnDelete, chkOn),
-                    wgtLead=Icon("puzzle", "soft", 18),
-                )
-            )
+            strAbout = " · ".join(strOne for strOne in (objMod.strVersion, shown(text.size(objMod.intSize))) if strOne)
+            self._draw_one(objMod, Name(strAbout), lambda objMod=objMod: self._delete(objMod))
         if strMissing := objMods.missing:
             self.pnlMods.add(label(strMissing, "soft"))
+            lstGet = [button(f"Get {strName}", lambda strName=strName: self._loader(strName)) for strName in objMods.offered]
+            if lstGet:
+                self.pnlMods.add_row(*lstGet, 1, blnJoined=True)
             return
         if not lstAll:
             self.pnlMods.add(label("No mods yet.", "soft"))
-        lstButtons = [button("Find mods", self._find, "primary")] if blnJava else []
+        blnStore = objMods.store is not None
+        lstButtons = [button("Find mods", self._find, "primary")] if blnStore else []
         lstButtons.append(button("Add file", self._file))
-        if blnJava and lstAll:
+        if blnStore and (lstAll or objLoader):
             lstButtons.append(button("Update all", self._update))
         lstButtons.append(button("Open folder", self._folder))
         for btnOne in lstButtons:
             btnOne.setAutoDefault(False)
         self.pnlMods.add_row(*lstButtons, 1, blnJoined=not lstAll)
+
+    def _draw_one(self, objMod: Mod, strAbout: str, fncDelete: Callable[[], None] | None = None) -> None:
+        """One line of the list: its name, its switch, and a way to delete it."""
+        chkOn = Switch(objMod.strName, objMod.blnOn)
+        chkOn.toggled.connect(lambda blnOn: self._change(lambda: self.objServer.mods.turn(objMod, blnOn)))
+        lstParts: list[QWidget] = [chkOn]
+        if fncDelete is not None:
+            btnDelete = button("Delete", fncDelete)
+            btnDelete.setAccessibleDescription(objMod.strName)
+            lstParts.insert(0, btnDelete)
+        strIcon = "puzzle" if fncDelete is not None else "box"
+        self.pnlMods.add(Line(Name(objMod.strName), strAbout, _together(*lstParts), wgtLead=Icon(strIcon, "soft", 18)))
 
     def _change(self, fncDo: Callable[[], object]) -> None:
         """Changes the folder. A server that runs has read it already, and on Windows holds on to it."""
@@ -95,7 +103,7 @@ class GameMods(Page):
         if Ask.sure(
             self, f"Delete {objMod.strName}?", "Its settings stay in the folder of the server.", "Delete", blnDanger=True
         ):
-            self._change(objMod.pthFile.unlink)
+            self._change(lambda: self.objServer.mods.delete(objMod))
 
     def _folder(self) -> None:
         """Opens the folder, which is made with the first mod."""
@@ -112,22 +120,36 @@ class GameMods(Page):
                 break
         self.show_mods()
 
+    def _closed(self) -> bool:
+        """Says if the server is closed. What it runs with cannot be replaced before."""
+        if self.objServer.objRunner.running:
+            self.frmWindow.say("Stop the server first.", "warn")
+        return not self.objServer.objRunner.running
+
+    def _loader(self, strName: str) -> None:
+        """Gets the program that loads mods."""
+        if self._closed():
+            self._job(f"Getting {strName}", lambda objTask: self.objServer.mods.get_loader(strName, objTask), "", strName)
+
     def _update(self) -> None:
         """Gets what is newer."""
+        if not self._closed():
+            return
         self._job("Updating mods", self.objServer.mods.update, "Every mod is up to date.")
 
     def get(self, objFound: Found) -> None:
         """Gets one that was found, and what it needs."""
         self._job(f"Getting {objFound.strName}", lambda objTask: self.objServer.mods.get(objFound.strId, objTask), "")
 
-    def _job(self, strTitle: str, fncDo: Callable, strNothing: str) -> None:
+    def _job(self, strTitle: str, fncDo: Callable, strNothing: str, strName: str = "") -> None:
         """Does something that takes a while, and shows the list again at its end."""
         objBridge = self.frmWindow.objBridge
 
         def work(objTask) -> None:
             """The slow part. The last words come through the bridge, because this is another thread."""
             lstCame = fncDo(objTask)
-            objBridge.sigNotice.emit(f"{text.count(len(lstCame), 'mod')} added" if lstCame else strNothing, "good")
+            strCame = f"{strName} is installed" if strName else f"{text.count(len(lstCame), 'mod')} added"
+            objBridge.sigNotice.emit(strCame if lstCame else strNothing, "good")
 
         self._fncBegin(self.objServer.begin(strTitle, work))
         tmrEnd = QTimer(self, interval=500)
@@ -143,19 +165,21 @@ class GameMods(Page):
 
     def _find(self) -> None:
         """Opens the search."""
-        FindGameMods(self.frmWindow, self).exec()
+        if (objStore := self.objServer.mods.store) is not None:
+            FindGameMods(self.frmWindow, self, objStore).exec()
 
 
 class FindGameMods(Ask):
     """Looks for mods that run on this server."""
 
-    def __init__(self, frmWindow: Window, pnlMods: GameMods) -> None:
+    def __init__(self, frmWindow: Window, pnlMods: GameMods, objStore: Store) -> None:
         """Shows the most used ones first."""
         super().__init__(frmWindow, "Find mods", "", "Done")
         self.frmWindow, self.pnlMods, self._intPage, self._intAsked = frmWindow, pnlMods, 0, 0
         self.btnBack.hide()
         self.setMinimumSize(760, 620)
-        self.txtSearch = Search("Search Modrinth")
+        self.objStore = objStore
+        self.txtSearch = Search(f"Search {objStore.strName}")
         self.layFields.addWidget(self.txtSearch)
         self.layFields.addSpacing(6)
         self.pnlFound = Group("")
@@ -175,7 +199,7 @@ class FindGameMods(Ask):
         self.txtSearch.setFocus()
 
     def look(self, intPage: int) -> None:
-        """Asks Modrinth. An answer to an older question is not shown."""
+        """Asks the website. An answer to an older question is not shown."""
         self._intPage, self._intAsked = intPage, self._intAsked + 1
         intAsked, strWords = self._intAsked, self.txtSearch.text()
         if not intPage:
@@ -208,8 +232,8 @@ class FindGameMods(Ask):
         btnBefore = button("Previous", lambda: self.look(self._intPage - 1))
         btnNext = button("Next", lambda: self.look(self._intPage + 1))
         btnBefore.setEnabled(self._intPage > 0)
-        btnNext.setEnabled((self._intPage + 1) * PAGE < intAll)
-        if intAll > PAGE:
+        btnNext.setEnabled((self._intPage + 1) * self.objStore.intPage < intAll)
+        if intAll > self.objStore.intPage:
             for btnOne in (btnBefore, btnNext):
                 btnOne.setAutoDefault(False)
             self.pnlFound.add_row(btnBefore, btnNext, 1)
