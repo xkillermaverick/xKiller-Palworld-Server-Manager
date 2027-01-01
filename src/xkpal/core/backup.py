@@ -28,7 +28,7 @@ FROM_GAME = "game"
 # What could still be read of a damaged backup.
 MENDED = "mended"
 _NAME = re.compile(
-    r"palworld-(\d{8}-\d{6})(?:-(\d+))?-(auto|manual|restart|update|restore|edit|import|tools|version|season|game|mended)\.zip"
+    r"palworld-(\d{8}-\d{6})(?:-(\d+))?-(auto|manual|restart|update|restore|edit|import|tools|version|season|pause|game|mended)\.zip"
 )
 REASONS = {
     "auto": "Scheduled",
@@ -41,11 +41,12 @@ REASONS = {
     "tools": "Before World tools",
     "version": "Before a version change",
     "season": "The end of a season",
+    "pause": "When the server was paused",
     FROM_GAME: "Made by Palworld",
     MENDED: "The rest of a damaged backup",
 }
 # What somebody asked for. It is never deleted to make room.
-WANTED = {"manual", "season", FROM_GAME, MENDED}
+WANTED = {"manual", "season", "pause", FROM_GAME, MENDED}
 MAX_RESTORE = 200 * 1024**3
 
 

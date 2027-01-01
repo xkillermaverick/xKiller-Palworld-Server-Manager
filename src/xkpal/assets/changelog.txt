@@ -17,6 +17,7 @@ New
 - Seasons, under Backups: end one, and the best players and guilds are written down while a new world begins. The old world stays and can be opened again. The timetable can do it on a date, and the website shows the past seasons.
 - A report for each month, under Console and on the control panel: how long the server was online each day, what broke it, restarts, backups and updates. Choose a time online you promised, and it says how much time you owe. The website can show the last days and planned maintenance.
 - Another server like this one: Servers, Add server, "A copy of this server". Mods, settings and limits come along, with a new world and free ports. The same page shows how many more servers fit on each computer.
+- Customers who stop paying can still download their world for some days. How many is up to you. A backup is made whenever a server is paused.
 - View as: on the page Customers, see the control panel the way a customer sees it. Nothing can be changed meanwhile.
 - Messages to your own system can be signed: Alerts, Other service, Signing key. They also say which server they are about, and pausing a server is an event of its own.
 - Two people for dangerous things: on the control panel, going back to a backup, removing people or customers and emptying the bin can wait until somebody else agrees. Turn it on in Remote control, People.

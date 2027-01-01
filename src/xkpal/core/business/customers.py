@@ -70,6 +70,11 @@ class Customer:
             return self.strOwed
         return NOT_PAID if self.over else ""
 
+    def may_fetch(self, intDays: int) -> bool:
+        """Says if somebody who did not go on paying can still download the world. Who was paused by hand cannot."""
+        dblEnded = self.dblUntil if self.over else self.dblHeard if self.strOwed else 0.0
+        return not self.blnPaused and time.time() < dblEnded + intDays * 86400
+
 
 @dataclass(slots=True)
 class ShopRules:
@@ -79,6 +84,8 @@ class ShopRules:
     lstShops: list[str] = field(default_factory=list)
     # Servers nobody used yet. The shop hands out each one once, so nobody ever gets the world of somebody else.
     lstReady: list[str] = field(default_factory=list)
+    # How many days after the end a customer can still download the world.
+    intFetchDays: int = 14
 
 
 @dataclass(slots=True)
@@ -203,6 +210,7 @@ class Customers:
         """Changes that. A server somebody rents cannot be handed out."""
         with self._lckGuard:
             objNew = replace(self._objKept.objShop, **dicWith)  # type: ignore[arg-type]
+            objNew.intFetchDays = max(0, min(365, int(objNew.intFetchDays)))
             objNew.lstReady = [strId for strId in dict.fromkeys(objNew.lstReady) if self.owner_of(strId) is None]
             self._objKept.objShop = objNew
             self._save()

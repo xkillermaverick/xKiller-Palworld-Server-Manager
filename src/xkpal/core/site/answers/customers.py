@@ -36,6 +36,7 @@ def everyone(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, A
         "customers": objHost.objDesk.rows(),
         "servers": objHost.objDesk.servers(),
         "ready": objHost.objDesk.book.rules().lstReady,
+        "fetch": objHost.objDesk.book.rules().intFetchDays,
         "shops": shop.rows(objHost),
         # The moment all of this stops, when there is no commercial license.
         "ends": commercial.grace_ends(objHost.objEngine) if commercial.left(objHost.objEngine) is not None else 0,
@@ -78,6 +79,13 @@ def remove(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     objHost.note(objCaller, f"Customer removed: {objCustomer.strName}")
 
 
+def fetching(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Chooses how long a customer can still download the world after the end."""
+    intDays = int(number_of(dicAsked, "days"))
+    objHost.objDesk.book.set_rules(intFetchDays=intDays)
+    objHost.note(objCaller, "Customers changed", f"Days to download the world after the end: {intDays}")
+
+
 def look(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     """Shows the site the way a customer sees it, in this browser only. Nothing can be changed meanwhile."""
     objCustomer, objAccount = objHost.objDesk.book.find(_id(dicAsked)), objHost.objDesk.account(_id(dicAsked))
@@ -103,6 +111,7 @@ ROUTES = (
     Route("POST", "/api/customers/change", change, "people", "customers", blnProof=True),
     Route("POST", "/api/customers/pause", pause, "people", "customers", blnProof=True),
     Route("POST", "/api/customers/invite", invite, "people", "customers", blnProof=True),
+    Route("POST", "/api/customers/fetch", fetching, "people", "customers"),
     Route("POST", "/api/customers/look", look, "people", "customers"),
     Route("POST", END_LOOK, end_look),
     Route("POST", "/api/customers/remove", remove, "people", "customers", blnProof=True, fncSecond=_leaving),

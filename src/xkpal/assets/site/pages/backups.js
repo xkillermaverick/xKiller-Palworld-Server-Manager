@@ -7,6 +7,7 @@ import { ago, size, when } from "/site/words.js";
 
 export async function show(elmPage, objSite) {
   const elmBody = make("div", {});
+  const blnPaused = objSite.paused; // Then the world can be taken along, and nothing else.
   const blnWorld = objSite.may("world");
 
   let blnBusy = false;
@@ -48,7 +49,7 @@ export async function show(elmPage, objSite) {
 
   /** The line for one player, as long as somebody may do it. */
   async function offer() {
-    const dicMay = blnWorld ? await get("/api/recall") : { most: 0 };
+    const dicMay = blnWorld && !blnPaused ? await get("/api/recall") : { most: 0 };
     if (dicMay.most === 0) return elmOne.replaceChildren();
     const elmGo = button("Choose a player", recall);
     elmGo.disabled = dicMay.left === 0;
@@ -62,6 +63,7 @@ export async function show(elmPage, objSite) {
   /** What can be done with a copy. Palworld's own have to be kept first, because they are deleted after a while. */
   function controls(dicOne) {
     const lstButtons = [];
+    if (blnPaused) return dicOne.game ? null : button("Download", () => save(`/api/backups/file?id=${encodeURIComponent(dicOne.id)}`));
     if (dicOne.game) lstButtons.push(button("Keep", async () => begun(await post("/api/backups/keep", { id: dicOne.id }))));
     else lstButtons.push(button("Check", () => check(dicOne)));
     if (!dicOne.game && blnWorld) lstButtons.push(button("Download", () => save(`/api/backups/file?id=${encodeURIComponent(dicOne.id)}`)));
@@ -90,7 +92,7 @@ export async function show(elmPage, objSite) {
     fill();
   };
   const elmTabs = tabs([["app", "This app"], ["game", "Palworld"]], strTab, (strChosen) => ((strTab = strChosen), fill()));
-  elmPage.append(make("div", { class: "top" }, make("h1", {}, "Backups"), elmTabs, button("Back up now", async () => begun(await post("/api/act", { action: "backup" })), "primary")), elmOne, elmBody);
+  elmPage.append(make("div", { class: "top" }, make("h1", {}, "Backups"), elmTabs, blnPaused ? null : button("Back up now", async () => begun(await post("/api/act", { action: "backup" })), "primary")), elmOne, elmBody);
   await Promise.all([read(), offer()]);
   return objSite.news.on("state", (dicState) => {
     // The list is read again once the app has finished what it was doing.

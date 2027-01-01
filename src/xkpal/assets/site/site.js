@@ -165,6 +165,10 @@ const objSite = {
   get title() {
     return dicHello.title;
   },
+  /** Why the chosen server is paused for this customer, or nothing. */
+  get paused() {
+    return dicServer?.paused || "";
+  },
   may: (strRight) => (dicServer?.rights ?? dicMe.rights).includes(strRight),
   go: (strPage) => (location.hash = strPage),
   languages,

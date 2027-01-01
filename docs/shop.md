@@ -52,6 +52,8 @@ What happens later:
 | Paid after all | The customer can start the servers again |
 | The subscription ends | Paused. You decide when to remove the customer |
 
+Whoever stops paying can still sign in and download the world for 14 days. Another number, or none at all, is on the page **Customers**.
+
 ## WHMCS
 
 1. Copy the folder `modules` from `shop/whmcs` into the folder of WHMCS. It adds the module **Palworld (xKiller)**.

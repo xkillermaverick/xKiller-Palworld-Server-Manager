@@ -84,7 +84,11 @@ class Shares:
             return NOTHING
         setRights = self._rights(objMember.strRole) & self._rights(ROLE) - NEVER
         if strPaused := objCustomer.pause:
-            return Share(setRights & {"view"}, objCustomer.intPlayers, strPaused)
+            # Only to look and to download. Nothing can be changed while it is paused.
+            blnFetch = objCustomer.may_fetch(self._objHost.objDesk.book.rules().intFetchDays)
+            return Share(
+                setRights & ({"view", "save", "world"} if blnFetch else {"view"}), objCustomer.intPlayers, strPaused
+            )
         return Share(setRights, objCustomer.intPlayers)
 
     def may_invite(self, objMember: Member) -> bool:

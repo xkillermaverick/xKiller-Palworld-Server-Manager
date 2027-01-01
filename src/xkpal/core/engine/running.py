@@ -64,7 +64,11 @@ class Running(Steps):
             self.announce_event(Kind.PAUSED, "Server paused" if strWhy else "Server resumed", strWhy)
         if strWhy:
             # The players hear that it stops. Why is between the owner and whoever rents it.
-            return self.stop_server(HOLD_SECONDS, strReason="Server pausing") if self.objSnapshot.running else None
+            return (
+                self.stop_server(HOLD_SECONDS, strReason="Server pausing", blnKeep=True)
+                if self.objSnapshot.running
+                else None
+            )
         return self.start_server() if blnStart and strBefore and self.can_start and not self.objSnapshot.running else None
 
     @property
@@ -72,8 +76,8 @@ class Running(Steps):
         """Says if there is a way to start the server from here."""
         return not self.distant or self.objHelper is not None
 
-    def stop_server(self, intSeconds: int = 0, *, strReason: str = "") -> Task:
-        """Warns the players, saves the world and stops the server."""
+    def stop_server(self, intSeconds: int = 0, *, strReason: str = "", blnKeep: bool = False) -> Task:
+        """Warns the players, saves the world and stops the server. ``blnKeep`` also makes a backup of how it ended."""
         self._forget_plans()
 
         def work(objTask: Task) -> None:
@@ -82,6 +86,8 @@ class Running(Steps):
                 self._bring_down_distant(objTask, intSeconds, strReason or "Server closing")
             else:
                 self._bring_down(objTask, intSeconds, strReason or "Server closing")
+                if blnKeep:
+                    self._backup_or_warn(objTask, "pause")
             self.announce_event(Kind.STOPPED, "Server stopped", strReason)
 
         return self._begin("Stopping the server", State.STOPPING, work, blnAlways=True)

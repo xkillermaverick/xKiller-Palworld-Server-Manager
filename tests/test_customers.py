@@ -177,7 +177,12 @@ def test_a_pause_stops_the_server_and_ends_again(rented: Rented) -> None:
     with pytest.raises(Held):
         objFar.objEngine.start_server()
     dicServer = objBrowser.ask("GET", "/api/me")[1]["servers"][0]
-    assert (dicServer["paused"], dicServer["rights"]) == ("The paid time is over.", ["view"])
+    assert (dicServer["paused"], dicServer["rights"]) == ("The paid time is over.", ["save", "view", "world"])
+    # How it ended was backed up, and that can be taken along. Nothing else can be done with it.
+    lstCopies = objBrowser.ask("GET", rented.at(rented.strFar, "/api/backups"))[1]
+    strCopy = next(dicOne["id"] for dicOne in lstCopies if dicOne["why"] == "When the server was paused")
+    assert objBrowser.ask("GET", rented.at(rented.strFar, f"/api/backups/file?id={quote(strCopy)}"))[1][:2] == b"PK"
+    assert objBrowser.ask("POST", rented.at(rented.strFar, "/api/backups/restore"), {"id": strCopy})[0] == 403
     assert objBrowser.ask("GET", rented.at(rented.strFar, "/api/state"))[1]["paused"] == "The paid time is over."
     assert objBrowser.ask("POST", rented.at(rented.strFar, "/api/act"), {"action": "start"})[0] == 403
     assert objBrowser.ask("GET", "/api/friends")[0] == 403
@@ -330,3 +335,29 @@ def test_a_view_ends_with_its_customer(rented: Rented) -> None:
     assert objOwner.ask("POST", "/api/customers/look", {"id": strId})[0] == 200
     rented.host.objDesk.remove(strId)
     assert not objOwner.ask("GET", "/api/me")[1]["looking"]
+
+
+def test_how_long_the_world_can_be_taken_along(rented: Rented) -> None:
+    """For as many days as the owner wants, on both kinds of servers, and not for whoever was paused by hand."""
+    strNear = rented.host.objShares.strOwn
+    strId, objBrowser = rented.customer(strNear)
+    objOwner, objDesk = rented.browser("Boss"), rented.host.objDesk
+
+    def rights() -> list[str]:
+        """What is left for the customer."""
+        return objBrowser.ask("GET", "/api/me")[1]["servers"][0]["rights"]
+
+    objDesk.change(strId, dblUntil=time.time() - 10 * 86400)
+    assert rights() == ["save", "view", "world"]
+    assert objBrowser.ask("GET", "/api/backups")[0] == 200
+    for strPath in ("/api/backups/restore", "/api/act", "/api/settings"):
+        assert objBrowser.ask("POST", strPath, {"id": "x"})[0] == 403, strPath
+    # The account is still theirs.
+    assert objBrowser.ask("POST", "/api/me/password", {"old": PASSWORD, "new": "another-long-password"})[0] == 200
+    assert objOwner.ask("POST", "/api/customers/fetch", {"days": 7})[0] == 200
+    assert rights() == ["view"] and objBrowser.ask("GET", "/api/backups")[0] == 403
+    assert objOwner.ask("GET", "/api/customers")[1]["fetch"] == 7
+    objDesk.change(strId, dblUntil=time.time() - 86400)
+    assert rights() == ["save", "view", "world"]
+    objDesk.pause(strId, "Broken rules.")
+    assert rights() == ["view"]

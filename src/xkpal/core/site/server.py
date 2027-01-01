@@ -29,7 +29,7 @@ from ..hosting.door import OWN
 from ..linked.code import read_key_line
 from . import acting, certificate, people
 from .answering import ADDRESS, answered, said
-from .answers import END_LOOK, Route, routes
+from .answers import END_LOOK, Route, for_every_server, routes
 from .connection import Connection
 from .home import Home
 from .host import Caller, Host
@@ -86,6 +86,8 @@ class Server:
         self._objReady = threading.Event()
         self.objLive = Live(objHost)
         self.objPages, self.objHome = Pages(self), Home(self)
+        # What is about a server, and not about this website.
+        self._lstServerRoutes = for_every_server()
         self._objSigning, self._objUploads, self._objPassing = Signing(self), Uploads(self), Passing(self)
         self._objShopDoor = ShopDoor(self)
         self._objNumbers = Numbers(self)
@@ -437,14 +439,18 @@ class Server:
 
     def _answer(self, objRoute: Route) -> Handler:
         """Turns one of the routes into something aiohttp can call."""
+        blnServer = objRoute in self._lstServerRoutes
 
         async def handler(objRequest: web.Request) -> web.StreamResponse:
             """Checks who asks, does it in another thread, and answers."""
             objCaller = self.allowed(await self.caller(objRequest), objRoute)
+            strOwn = self.objHost.objShares.strOwn
+            blnChange = bool(objCaller.objMember.strCustomer) and blnServer and objRoute.strWay != "GET"
+            if blnChange and self.objHost.objShares.on(objCaller.objMember, strOwn).strPaused:
+                raise NotAllowed("This server is paused.")
             if objRoute.blnProof and not objCaller.proved:
                 return said(401, "Type your password again.", prove=True)
             dicAsked = await self.asked(objRequest)
-            strOwn = self.objHost.objShares.strOwn
             if await asyncio.to_thread(self.objHost.objSecond.waits, objCaller, objRoute, strOwn, dicAsked):
                 return answered({"waits": True, "said": WAITS})
             varResult = await asyncio.to_thread(

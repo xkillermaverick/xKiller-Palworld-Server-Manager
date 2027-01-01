@@ -96,7 +96,7 @@ Customers
 - [x] Limits for each customer: players, people they can invite, and a last day.
 - [ ] More limits for each server: memory, processor, disk space and number of backups.
 - [x] Pause a customer in one step and bring everything back in one step.
-- [ ] After a cancellation the last backup is kept for a number of days, and the customer can download it.
+- [x] After a cancellation the customer can still sign in and download the world for a number of days (Customers, Download the world after the end). A backup is made when the server is paused. It is not deleted afterwards; the owner removes the customer.
 - [x] Staff can look at the site the way a customer sees it, to help them: Customers, View as. Nothing can be changed meanwhile, and the event log says so.
 
 Selling

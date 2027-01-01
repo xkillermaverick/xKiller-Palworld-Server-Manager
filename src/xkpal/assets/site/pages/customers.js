@@ -1,6 +1,6 @@
 /* The page where the owner manages customers: who rents which server, with how many players, and until when. */
 
-import { button, card, empty, field, make, open, say, sure, table, toggle } from "/site/dom.js";
+import { button, card, choice, empty, field, line, make, open, say, sure, table, toggle } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { ago, count, day } from "/site/words.js";
 import { invitation } from "/site/pages/invitation.js";
@@ -97,12 +97,13 @@ export async function show(elmPage, objSite) {
   }
 
   async function read() {
-    const { customers: lstAll, servers: lstServers, ready: lstReady, shops: lstShops, ends: dblEnds } = await get("/api/customers");
+    const { customers: lstAll, servers: lstServers, ready: lstReady, shops: lstShops, ends: dblEnds, fetch: intFetch } = await get("/api/customers");
     const intFree = lstServers.filter((dicServer) => !dicServer.customer).length;
     const elmFoot = make("div", { class: "foot" }, make("span", { class: "soft" }, intFree ? count(intFree, "free server") : ""), button("New customer", () => add(lstServers), "primary"));
     const enterKey = async () => (await enter()) && read();
     const elmLicense = dblEnds ? card("Commercial license", `Without one, this page stops on ${day(dblEnds)}.`, make("div", { class: "foot" }, button("Enter product key", enterKey, "primary"))) : null;
-    elmBody.replaceChildren(...(elmLicense ? [elmLicense] : []), card("", "", lstAll.length ? table(["Name", "Servers", "Paid until", ""], lstAll.map((dicOne) => row(dicOne, lstServers))) : empty("users-round", "No customers yet", "Each customer only sees the servers they rent."), elmFoot), shopCard(lstShops, lstServers, lstReady, read));
+    const elmFetch = choice([0, 7, 14, 30, 90].map((intDays) => [String(intDays), intDays ? count(intDays, "day") : "Off"]), String(intFetch), "Download the world after the end", (strDays) => change("/api/customers/fetch", { days: Number(strDays) }, "Saved."));
+    elmBody.replaceChildren(...(elmLicense ? [elmLicense] : []), card("", "", lstAll.length ? table(["Name", "Servers", "Paid until", ""], lstAll.map((dicOne) => row(dicOne, lstServers))) : empty("users-round", "No customers yet", "Each customer only sees the servers they rent."), elmFoot), shopCard(lstShops, lstServers, lstReady, read), card("", "", line("Download the world after the end", "Customers who stop paying can still sign in and take their world along.", elmFetch)));
   }
 
   elmPage.append(make("h1", {}, "Customers"), elmBody);
