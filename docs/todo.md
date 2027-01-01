@@ -97,7 +97,7 @@ Customers
 - [ ] More limits for each server: memory, processor, disk space and number of backups.
 - [x] Pause a customer in one step and bring everything back in one step.
 - [ ] After a cancellation the last backup is kept for a number of days, and the customer can download it.
-- [ ] Staff can look at the site the way a customer sees it, to help them. The event log always says so.
+- [x] Staff can look at the site the way a customer sees it, to help them: Customers, View as. Nothing can be changed meanwhile, and the event log says so.
 
 Selling
 

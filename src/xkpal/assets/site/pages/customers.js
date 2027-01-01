@@ -46,7 +46,7 @@ function plan(dicOne, lstServers) {
   });
 }
 
-export async function show(elmPage) {
+export async function show(elmPage, objSite) {
   const elmBody = make("div", { class: "page" });
 
   const change = async (strPath, dicWhat, strWords) => {
@@ -72,13 +72,19 @@ export async function show(elmPage) {
       await invitation(dicSaid.name, dicSaid.invite);
       await read();
     };
+    const look = async () => {
+      await post("/api/customers/look", { id: dicOne.id });
+      location.hash = "";
+      await objSite.renew();
+      objSite.news.turn();
+    };
     const remove = async () => (await sure(`Remove ${dicOne.name}?`, "Their accounts are deleted. The servers and worlds stay.", "Remove", true)) && change("/api/customers/remove", { id: dicOne.id }, "Removed.");
     const strNote = dicOne.invited ? "Invited" : `Last seen: ${ago(dicOne.seen)}`;
     return [
       make("div", { class: "who" }, face(dicOne.name), make("div", { class: "words" }, make("span", { translate: "no" }, dicOne.name), make("small", { class: "soft" }, strNote))),
       make("span", { translate: "no" }, dicOne.servers.map((dicServer) => dicServer.name).join(", ") || (dicOne.waiting ? "" : "–"), dicOne.waiting ? make("span", { class: "pill warning", translate: "yes" }, "Waiting for a server") : null),
       dicOne.paused ? make("span", { class: "pill error" }, "Paused") : dicOne.until ? day(dicOne.until) : "No end",
-      make("div", { class: "controls" }, button("Edit", edit), button(dicOne.stopped ? "Resume" : "Pause", pause), button("Reset password", again), button("Remove", remove)),
+      make("div", { class: "controls" }, button("Edit", edit), button("View as", look), button(dicOne.stopped ? "Resume" : "Pause", pause), button("Reset password", again), button("Remove", remove)),
     ];
   }
 

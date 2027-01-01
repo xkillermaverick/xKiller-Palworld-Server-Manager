@@ -32,7 +32,7 @@ class Desk:
             raise CustomerError("Turn on Customers in the app first.")
         return objBook
 
-    def _account(self, strCustomer: str) -> Member | None:
+    def account(self, strCustomer: str) -> Member | None:
         """The account of the customer. The friends of the customer have another role."""
         lstAll = self._objHost.objPeople.of_customer(strCustomer)
         return next((objOne for objOne in lstAll if objOne.strRole == ROLE), None)
@@ -50,7 +50,7 @@ class Desk:
 
     def row(self, objCustomer: Customer) -> dict[str, Any]:
         """One customer."""
-        objAccount = self._account(objCustomer.strId)
+        objAccount = self.account(objCustomer.strId)
         return {
             "id": objCustomer.strId,
             "name": objCustomer.strName,
@@ -121,12 +121,12 @@ class Desk:
 
     def joined(self, strId: str) -> bool:
         """Says if the customer has chosen a password."""
-        objAccount = self._account(strId)
+        objAccount = self.account(strId)
         return objAccount is not None and bool(objAccount.strProof)
 
     def invite(self, strId: str) -> tuple[Customer, str]:
         """A new invitation for a customer who lost the first one, or the password."""
-        objCustomer, objAccount = self.book.find(strId), self._account(strId)
+        objCustomer, objAccount = self.book.find(strId), self.account(strId)
         if objAccount is not None:
             return objCustomer, self._objHost.objPeople.invite_again(objAccount.strId)
         return objCustomer, self._objHost.objPeople.add(objCustomer.strName, ROLE, strCustomer=strId)[1]

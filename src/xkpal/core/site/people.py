@@ -103,6 +103,8 @@ class Visit:
     dblSeen: float = 0.0
     # The password was typed again a moment ago, which some things ask for.
     dblProved: float = 0.0
+    # The account of the customer whose view this browser shows, when one of the owner's people wants to help.
+    strAs: str = ""
 
 
 @dataclass(slots=True)

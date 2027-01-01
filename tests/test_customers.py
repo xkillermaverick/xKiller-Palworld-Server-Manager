@@ -298,3 +298,35 @@ def test_the_book(tmp_path: Path) -> None:
     assert Customers(tmp_path / "customers.json").held() == {"a": "Why"}
     (tmp_path / "customers.json").write_text("{")
     assert Customers(tmp_path / "customers.json").everyone() == []
+
+
+def test_the_owner_sees_what_a_customer_sees(rented: Rented) -> None:
+    """The same servers and pages, nothing that can be changed, nothing private, and a line in the event log."""
+    strId, objCustomer = rented.customer(rented.strFar)
+    objOwner = rented.browser("Boss")
+    dicTheirs = objCustomer.ask("GET", "/api/me")[1]
+    # A customer cannot do this with anybody.
+    assert objCustomer.ask("POST", "/api/customers/look", {"id": strId})[0] == 403
+    assert objOwner.ask("POST", "/api/customers/look", {"id": strId})[0] == 200
+    dicMe = objOwner.ask("GET", "/api/me")[1]
+    assert dicMe["looking"] and dicMe["name"] == "Clan Wolf" and not dicMe["friends"]
+    assert [dicMe["servers"], dicMe["pages"]] == [dicTheirs["servers"], dicTheirs["pages"]]
+    assert objOwner.ask("GET", rented.at(rented.strFar, "/api/state"))[0] == 200
+    for strPath in (rented.at(rented.strFar, "/api/act"), "/api/me/password", "/api/customers/add", "/api/friends/add"):
+        assert objOwner.ask("POST", strPath, {"action": "backup"})[0] in (403, 404), strPath
+    assert objOwner.ask("GET", "/api/me/visits")[0] == 403
+    assert objOwner.ask("GET", "/api/customers")[0] == 403
+    # Only this browser shows it, and it ends at once.
+    assert not rented.browser("Boss").ask("GET", "/api/me")[1]["looking"]
+    assert objOwner.ask("POST", "/api/look/end", {})[0] == 200
+    assert not objOwner.ask("GET", "/api/me")[1]["looking"] and objOwner.ask("GET", "/api/customers")[0] == 200
+    assert "Looked at the control panel as Clan Wolf" in [objOne.strTitle for objOne in rented.objEngine.objHistory.recent()]
+
+
+def test_a_view_ends_with_its_customer(rented: Rented) -> None:
+    """When the customer goes, or the one who looks may not manage people any more, the own view is back."""
+    strId, _objCustomer = rented.customer(rented.strFar)
+    objOwner = rented.browser("Boss")
+    assert objOwner.ask("POST", "/api/customers/look", {"id": strId})[0] == 200
+    rented.host.objDesk.remove(strId)
+    assert not objOwner.ask("GET", "/api/me")[1]["looking"]

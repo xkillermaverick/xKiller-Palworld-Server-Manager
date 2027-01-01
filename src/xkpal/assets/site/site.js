@@ -219,6 +219,18 @@ function plan() {
   return null;
 }
 
+/** Says to one of the owner's people whose view this is, and leads back. */
+function looking() {
+  if (!dicMe.looking) return null;
+  const end = async () => {
+    await post("/api/look/end", {}, "");
+    location.hash = "customers";
+    await objSite.renew();
+    objNews.turn();
+  };
+  return make("div", { class: "lost looking", role: "status" }, icon("eye"), make("span", {}, `You see what ${dicMe.name} sees.`), button("Back to your view", end));
+}
+
 /** One entry of the list of pages. In the bar of a phone its picture stands without the colored tile. */
 function entry(strId, strWords, strIcon, blnPlain = false) {
   return make("a", { href: `#${strId}`, "data-page": strId }, blnPlain ? icon(strIcon) : make("span", { class: "tile" }, icon(strIcon)), make("span", { class: "label" }, blnPlain ? strWords.split(" ")[0] : strWords));
@@ -228,9 +240,9 @@ function entry(strId, strWords, strIcon, blnPlain = false) {
 function frame() {
   const lstPages = dicMe.pages.map((strId) => entry(strId, ...PAGES[strId]));
   const lstPlugins = dicMe.plugins.map((dicOne) => entry(`plug-in-${dicOne.id}`, dicOne.name, dicOne.icon));
-  const elmMe = entry("account", dicMe.name, "user");
-  if (dicServer?.until) elmMe.querySelector(".label").append(make("small", { class: "soft" }, `Paid until ${date(dicServer.until)}`));
-  else elmMe.append(make("small", { class: "soft" }, dicMe.role));
+  const elmMe = dicMe.looking ? make("span", {}) : entry("account", dicMe.name, "user");
+  if (dicServer?.until && !dicMe.looking) elmMe.querySelector(".label").append(make("small", { class: "soft" }, `Paid until ${date(dicServer.until)}`));
+  else if (!dicMe.looking) elmMe.append(make("small", { class: "soft" }, dicMe.role));
   const elmLost = make("div", { class: "lost", role: "status", hidden: true }, icon("wifi"), "The connection is gone. Trying again.");
   const elmChooser = servers();
   const lstBottom = [...dicMe.pages.slice(0, ON_PHONE).map((strId) => entry(strId, ...PAGES[strId], true)), entry("more", "More", "ellipsis", true)];
@@ -238,7 +250,7 @@ function frame() {
   document.body.replaceChildren(
     make("a", { class: "skip", href: "#page", onclick: (objEvent) => (objEvent.preventDefault(), document.querySelector("main").focus()) }, "Skip to content"),
     make("nav", { class: "side", "aria-label": "Pages" }, brand(), servers(), make("div", { class: "pages" }, ...lstPages, lstPlugins.length ? make("h3", {}, "Plug-ins") : null, ...lstPlugins), elmMe),
-    make("main", { tabindex: "-1" }, elmChooser && make("div", { class: "chooser" }, elmChooser), plan(), elmLost, make("div", { class: "page" })),
+    make("main", { tabindex: "-1" }, looking(), elmChooser && make("div", { class: "chooser" }, elmChooser), plan(), elmLost, make("div", { class: "page" })),
     make("nav", { class: "bottom", "aria-label": "Pages" }, ...lstBottom),
   );
   if (dicMe.whole) (objBackdrop ??= new Backdrop(dicMe)).place();
@@ -277,7 +289,7 @@ function closed(elmPage, strPage, dicWhy) {
 function more(elmPage) {
   const lstRest = dicMe.pages.slice(ON_PHONE).map((strId) => entry(strId, ...PAGES[strId]));
   const lstPlugins = dicMe.plugins.map((dicOne) => entry(`plug-in-${dicOne.id}`, dicOne.name, dicOne.icon));
-  elmPage.append(make("h1", {}, "More"), make("div", { class: "card pages" }, ...lstRest, ...lstPlugins, entry("account", "Your account", "user")));
+  elmPage.append(make("h1", {}, "More"), make("div", { class: "card pages" }, ...lstRest, ...lstPlugins, dicMe.looking ? null : entry("account", "Your account", "user")));
 }
 
 /** Opens the page the address names. */

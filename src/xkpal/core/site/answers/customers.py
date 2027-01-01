@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from ... import commercial
 from ..people import SiteError
-from . import Asked, Route, number_of, shop, text_of
+from . import END_LOOK, Asked, Route, number_of, shop, text_of
 
 if TYPE_CHECKING:
     from ..host import Caller, Host
@@ -78,6 +78,20 @@ def remove(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     objHost.note(objCaller, f"Customer removed: {objCustomer.strName}")
 
 
+def look(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Shows the site the way a customer sees it, in this browser only. Nothing can be changed meanwhile."""
+    objCustomer, objAccount = objHost.objDesk.book.find(_id(dicAsked)), objHost.objDesk.account(_id(dicAsked))
+    if objAccount is None or objCaller.linked:
+        raise SiteError("There is no such account any more.")
+    objHost.note(objCaller, f"Looked at the control panel as {objCustomer.strName}")
+    objCaller.objVisit.strAs = objAccount.strId
+
+
+def end_look(_objHost: Host, objCaller: Caller, _dicAsked: Asked) -> None:
+    """Back to the own view."""
+    objCaller.objVisit.strAs = ""
+
+
 def _leaving(objHost: Host, _strServer: str, dicAsked: Asked) -> str:
     """Who would be let go, for the second person."""
     return f"Remove the customer {objHost.objDesk.book.find(_id(dicAsked)).strName}"
@@ -89,5 +103,7 @@ ROUTES = (
     Route("POST", "/api/customers/change", change, "people", "customers", blnProof=True),
     Route("POST", "/api/customers/pause", pause, "people", "customers", blnProof=True),
     Route("POST", "/api/customers/invite", invite, "people", "customers", blnProof=True),
+    Route("POST", "/api/customers/look", look, "people", "customers"),
+    Route("POST", END_LOOK, end_look),
     Route("POST", "/api/customers/remove", remove, "people", "customers", blnProof=True, fncSecond=_leaving),
 )

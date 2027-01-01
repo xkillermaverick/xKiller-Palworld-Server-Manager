@@ -29,7 +29,7 @@ from ..hosting.door import OWN
 from ..linked.code import read_key_line
 from . import acting, certificate, people
 from .answering import ADDRESS, answered, said
-from .answers import Route, routes
+from .answers import END_LOOK, Route, routes
 from .connection import Connection
 from .home import Home
 from .host import Caller, Host
@@ -354,7 +354,7 @@ class Server:
             return await self._manager(objRequest, strKey)
         strSecret = objRequest.cookies.get(self.cookie(objRequest), "")
         if self.near(objRequest) and (objVisit := self.objHost.objHere.visit(strSecret)):
-            objMember = self.objHost.objHere.objMember
+            objMember = self._shown_as(self.objHost.objHere.objMember, objVisit)
             return Caller(objMember, objVisit, self.objHost.person(objMember), objRequest[ADDRESS])
         tupFound = await asyncio.to_thread(
             self.objHost.objPeople.visit,
@@ -364,8 +364,18 @@ class Server:
         )
         if tupFound is None:
             return None
-        objMember, objVisit = tupFound
+        objMember, objVisit = self._shown_as(*tupFound), tupFound[1]
         return Caller(objMember, objVisit, self.objHost.person(objMember), objRequest[ADDRESS])
+
+    def _shown_as(self, objMember: people.Member, objVisit: people.Visit) -> people.Member:
+        """The customer whose view is shown, as long as both are still there and the other one may manage people."""
+        if not objVisit.strAs:
+            return objMember
+        objShown = next((objOne for objOne in self.objHost.objPeople.everyone() if objOne.strId == objVisit.strAs), None)
+        if objShown is not None and objShown.strCustomer and self.objHost.person(objMember).may("people"):
+            return objShown
+        objVisit.strAs = ""
+        return objMember
 
     async def _manager(self, objRequest: web.Request, strKey: str) -> Caller | None:
         """Another manager that shows its key. It shows it every time, so nothing has to be proved again."""
@@ -404,7 +414,11 @@ class Server:
         if objCaller is None:
             raise web.HTTPUnauthorized(reason="Sign in first.")
         objOptions = self.objHost.options
-        if (
+        if objCaller.looking and objRoute.strPath != END_LOOK:
+            # The customer's password, devices and friends are nobody else's business.
+            if objRoute.strWay != "GET" or objRoute.strPath.startswith("/api/me/"):
+                raise NotAllowed("You only look at this as a customer. Nothing can be changed.")
+        elif (
             objOptions.strTwoStep == "needed"
             and not objCaller.linked
             and not objCaller.here

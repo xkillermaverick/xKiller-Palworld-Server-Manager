@@ -16,7 +16,9 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
     """Who is signed in, and what they may do."""
     objMember = objCaller.objMember
     blnMissing = (
-        objHost.options.strTwoStep == "needed" and not objMember.two_step and not (objCaller.linked or objCaller.here)
+        objHost.options.strTwoStep == "needed"
+        and not objMember.two_step
+        and not (objCaller.linked or objCaller.here or objCaller.looking)
     )
     lstPlugins = [
         {
@@ -47,7 +49,9 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
         # What a page asks the chosen server for, instead of this one.
         "passes": sorted({objRoute.strPath for objRoute in for_every_server()}) if lstServers else [],
         "customer": bool(objMember.strCustomer),
-        "friends": not blnMissing and objHost.objShares.may_invite(objMember),
+        # One of the owner's people sees what this customer sees.
+        "looking": objCaller.looking,
+        "friends": not blnMissing and not objCaller.looking and objHost.objShares.may_invite(objMember),
         "two_step": objMember.two_step,
         "needs_two_step": blnMissing,
         "spares": len(objMember.lstSpares),

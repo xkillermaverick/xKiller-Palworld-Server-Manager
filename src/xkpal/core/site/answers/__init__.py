@@ -14,6 +14,9 @@ type Answer = Callable[[Host, Caller, Asked], Any]
 # Says in words what is asked for on which server, for the second person who has to agree.
 type Words = Callable[[Host, str, Asked], str]
 
+# The one thing that somebody who looks at the site as a customer can do.
+END_LOOK = "/api/look/end"
+
 
 @dataclass(frozen=True, slots=True)
 class Route:

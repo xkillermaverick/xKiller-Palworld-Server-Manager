@@ -71,6 +71,11 @@ class Caller:
     objAddress: Address
 
     @property
+    def looking(self) -> bool:
+        """Says if somebody of the owner's people only looks at the site the way a customer sees it."""
+        return bool(self.objVisit.strAs)
+
+    @property
     def proved(self) -> bool:
         """Says if the password was typed a moment ago."""
         return time.time() - self.objVisit.dblProved < PROVED_FOR
