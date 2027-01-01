@@ -304,6 +304,15 @@ def _kick(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
     return f"{objPlayer.strName} was removed."
 
 
+def _teleport(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
+    """Puts a player beside another one."""
+    objPlayer, objThere = (find_player(objEngine, str(dicWith[strWho])) for strWho in ("player", "to"))
+    if objPlayer.strUserId == objThere.strUserId:
+        raise ActionError("Choose two different players.")
+    objEngine.bring(objPlayer.strUserId, objThere.strUserId)
+    return f"{objPlayer.strName} was sent to {objThere.strName}."
+
+
 def _ban(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
     """Bans a player, for a time or for good."""
     objPlayer = find_player(objEngine, str(dicWith["player"]))
@@ -534,6 +543,13 @@ ACTIONS: tuple[Action, ...] = (
             Ask("hours", "Hours. 0 means permanent", "number", 0, 8760),
             _REASON,
         ),
+    ),
+    Action(
+        "teleport",
+        "Send a player to another one",
+        "kick",
+        _teleport,
+        (Ask("player", "Name or ID of a player", "player"), Ask("to", "Name or ID of the other player", "player")),
     ),
     Action("unban", "Unban a player", "ban", _unban, (Ask("id", "Player ID, such as steam_7656119..."),)),
     Action(

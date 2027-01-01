@@ -139,6 +139,19 @@ class GuardJobs(Steps):
                 return lambda: self.run_command("reloadcfg")
         return None
 
+    @property
+    def can_bring(self) -> bool:
+        """Says if a player can be put beside another one: PalDefender does it, and only hears of it over RCON."""
+        if self.guard_on_duty() is None or self.objWorld is None:
+            return False
+        return self.objWorld.raw(blnIncludeWaiting=False).get("RCONEnabled", "").strip().lower() == "true"
+
+    def bring(self, strUserId: str, strToId: str) -> None:
+        """Puts a player beside another one."""
+        if not self.can_bring:
+            raise GuardError("This needs PalDefender in the server, and RCON in the world settings.")
+        self.run_command(" ".join(("tp", strUserId, strToId)))
+
     def private_line(self) -> GuardClient | None:
         """The way to write to one player alone. Only PalDefender has one."""
         objGuard = self.guard_on_duty()

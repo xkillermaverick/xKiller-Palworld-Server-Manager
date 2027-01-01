@@ -139,7 +139,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 - [x] The player list as a file for a spreadsheet, and ban somebody who is not online ([PalworldServerTools](https://github.com/shupershuff/PalworldServerTools)).
 - [x] Milestones of players, told in Discord and in the game: every tenth level, and 10 to 5,000 hours on this server (xKiller Clan Server Tool). Achievements of their own are not built.
 - [x] Trails, own pins and the last place of players who left on the map, while its page is open. Bosses and landmarks are left out: their places are only in databases without a license ([palworld-admin-panel](https://github.com/TheWISPRer/palworld-admin-panel), [palserver-gui](https://github.com/palserver-gui/palserver-gui)).
-- [ ] Teleport points and player to player, through PalDefender ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
+- [x] Player to player, through PalDefender: Teleport on the Players page, and `teleport` for the bots. Points are left out, because PalDefender only knows the way to another player. Written after its documentation and tried with a stand-in only ([MystTiq](https://github.com/Wad3M/MystTiq-Palworld-Server-Manager)).
 - [x] Players of each day, and how much is said in the chat: the last thirty days on the Players page, History (`BusyHours.dicDays`). No names are kept in it ([palworld-admin-panel](https://github.com/TheWISPRer/palworld-admin-panel)).
 - [ ] Sign in with Steam on the website before joining ([palworld-admin](https://github.com/Lukium/palworld-admin)).
 

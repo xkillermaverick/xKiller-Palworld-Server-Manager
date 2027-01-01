@@ -159,3 +159,29 @@ def test_the_window_gives_it(window: Any, line: Line, monkeypatch: pytest.Monkey
     objAsk.accept()
     spin(lambda: objAsk.result() == objAsk.DialogCode.Accepted)
     assert [tupOne[0] for tupOne in line.lstSaid] == ["items", "pals", "progress"]
+
+
+def test_a_player_is_sent_to_another_one(bench: Bench, tmp_path: Path, window: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only with PalDefender and RCON, and only between two who are online."""
+    objEngine, objBoss = bench.objEngine, Person("Boss", frozenset({"kick"}))
+    (bench.pthRoot / "players.json").write_text(json.dumps([ANA, BOB]))
+    bench.up()
+    until(lambda: len(objEngine.client().players()) == 2)
+    objBrowser = Open(bench, tmp_path).browser("moderator")
+    assert objBrowser.ask("GET", "/api/players")[1]["bring"] is False
+    with pytest.raises(guard.GuardError, match="needs PalDefender"):
+        actions.perform(objEngine, objBoss, *actions.split("teleport Ana Bob"))
+    lstSaid: list[str] = []
+    monkeypatch.setattr(type(objEngine), "can_bring", property(lambda _objEngine: True))
+    monkeypatch.setattr(objEngine, "run_command", lstSaid.append)
+    assert "Ana was sent to Bob" in actions.perform(objEngine, objBoss, *actions.split("teleport Ana Bob"))
+    dicWish = {"action": "teleport", "with": {"player": "steam_2", "to": "steam_1"}}
+    assert objBrowser.ask("GET", "/api/players")[1]["bring"] is True
+    assert objBrowser.ask("POST", "/api/act", dicWish)[0] == 200
+    assert lstSaid == ["tp steam_1 steam_2", "tp steam_2 steam_1"]
+    with pytest.raises(actions.ActionError, match="two different"):
+        actions.perform(objEngine, objBoss, *actions.split("teleport Ana Ana"))
+    window.open("players")
+    wgtPage = window.page
+    spin(lambda: len(wgtPage.tblOnline.objModel.lstItems) == 2)
+    assert not wgtPage.btnTeleport.isHidden() and not wgtPage.btnGiveAll.isHidden()

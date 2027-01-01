@@ -16,7 +16,7 @@ from .. import giving
 from ..folds import FeatureForm
 from ..forms import Choice
 from ..playercards import Daily, Habits, PlayerCard, at
-from ..widgets import Ask, Page, Pane, Panel, Panes, Picked, Table, button, label, row
+from ..widgets import Ask, Line, Page, Pane, Panel, Panes, Picked, Table, button, label, row
 
 if TYPE_CHECKING:
     from ...core.parts.playerlog import PlayerLog
@@ -54,8 +54,10 @@ class Players(Page):
             fncFace=lambda objPlayer: (objPlayer.strName, objPlayer.strUserId),
         )
         wgtPane.layColumn.addWidget(self.tblOnline)
+        self.btnGive, self.btnTeleport = button("Give", self._give), button("Teleport", self._teleport)
         lstActions = [
-            button("Give", self._give),
+            self.btnGive,
+            self.btnTeleport,
             button("Kick", self._kick),
             button("Ban", self._ban, "danger"),
             button("Invite", self._invite_online),
@@ -178,6 +180,10 @@ class Players(Page):
         match self.wgtTabs.current:
             case 0:
                 self.tblOnline.fill(lstPlayers)
+                # PalDefender stands beside the server, so a server somewhere else gives from its own computer.
+                self.btnGive.setVisible(not self.objEngine.distant)
+                self.btnGiveAll.setVisible(len(lstPlayers) > 1 and not self.objEngine.distant)
+                self.btnTeleport.setVisible(len(lstPlayers) > 1 and self.objEngine.can_bring)
                 if objNow.enmLink is Link.READY:
                     self.tblOnline.wgtEmpty.setText(shown("Nobody is playing."))
                 elif objNow.running:
@@ -250,6 +256,20 @@ class Players(Page):
     def _give(self) -> None:
         """Gives the chosen player something."""
         giving.ask(self.frmWindow, [(self.tblOnline.current.strUserId, self.tblOnline.current.strName)])
+
+    def _teleport(self) -> None:
+        """Puts the chosen player beside another one."""
+        objPlayer = self.tblOnline.current
+        cboTo = Choice()
+        for objOther in self.frmWindow.objLatest.tupPlayers or ():
+            if objOther.strUserId != objPlayer.strUserId:
+                cboTo.addItem(objOther.strName, objOther)
+        cboTo.setAccessibleName(shown("To"))
+        frmDialog = Ask(self.frmWindow, f"Teleport {objPlayer.strName}", "", "Teleport")
+        frmDialog.layFields.addWidget(Line("To", "", cboTo))
+        if frmDialog.exec() and (objThere := cboTo.currentData()):
+            strSaid = f"{objPlayer.strName} was sent to {objThere.strName}."
+            self.objBridge.run(lambda: self.objEngine.bring(objPlayer.strUserId, objThere.strUserId), strSaid=strSaid)
 
     def _give_all(self) -> None:
         """Gives everybody something who plays now."""

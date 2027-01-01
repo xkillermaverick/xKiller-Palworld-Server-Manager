@@ -45,6 +45,13 @@ export async function show(elmPage, objSite) {
     if (dicSaid) await act("kick", { player: dicOne.id, reason: dicSaid.reason });
   }
 
+  /** Puts somebody beside another player. */
+  async function teleport(dicOne) {
+    const lstOthers = dicKnown.now.filter((dicOther) => dicOther.id !== dicOne.id).map((dicOther) => [dicOther.id, dicOther.name]);
+    const dicSaid = await form(`Teleport ${dicOne.name}`, "", [{ name: "to", label: "To", choices: lstOthers }], "Teleport");
+    if (dicSaid) await act("teleport", { player: dicOne.id, to: dicSaid.to });
+  }
+
   /** Bans somebody. Works for players who are gone as well. */
   async function ban(dicOne) {
     const lstAsked = [{ name: "hours", label: "Duration", choices: TIMES }, { name: "reason", label: "Reason", maxlength: 200 }];
@@ -66,7 +73,7 @@ export async function show(elmPage, objSite) {
   const invited = (strId) => dicGuests.players.some((dicOne) => dicOne.id === strId);
 
   const who = (dicOne) => make("div", { class: "who" }, face(dicOne.name), make("div", { class: "words" }, make("span", { translate: "no" }, dicOne.name), make("small", { class: "soft", translate: "no" }, dicOne.id)));
-  const controls = (dicOne, blnNow) => make("div", { class: "controls" }, blnNow && objSite.may("give") ? make("a", { class: "button", href: `#players/give/${encodeURIComponent(dicOne.id)}` }, "Give") : null, blnNow && objSite.may("kick") ? button("Kick", () => kick(dicOne)) : null, objSite.may("ban") && dicGuests?.on && !invited(dicOne.id) ? button("Invite", () => invite(dicOne)) : null, objSite.may("ban") ? button("Ban", () => ban(dicOne)) : null);
+  const controls = (dicOne, blnNow) => make("div", { class: "controls" }, blnNow && objSite.may("give") ? make("a", { class: "button", href: `#players/give/${encodeURIComponent(dicOne.id)}` }, "Give") : null, blnNow && dicKnown.bring && dicKnown.now.length > 1 && objSite.may("kick") ? button("Teleport", () => teleport(dicOne)) : null, blnNow && objSite.may("kick") ? button("Kick", () => kick(dicOne)) : null, objSite.may("ban") && dicGuests?.on && !invited(dicOne.id) ? button("Invite", () => invite(dicOne)) : null, objSite.may("ban") ? button("Ban", () => ban(dicOne)) : null);
 
   /** Fills the page with the list that is chosen. */
   function fill() {
