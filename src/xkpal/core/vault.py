@@ -9,6 +9,7 @@ from .layout import MAC, WINDOWS
 
 logApp = logging.getLogger(__name__)
 
+# The name the app had first. Everything that is in the password store already is filed under it.
 SERVICE = "xKiller Palworld Server Manager"
 NAME = "Windows Credential Manager" if WINDOWS else "Keychain" if MAC else "the system's password store"
 

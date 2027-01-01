@@ -26,7 +26,7 @@ from pathlib import Path
 from . import libraries
 from .core.paths import appimage, builtin_python, default_data_folder, finished_folder, starter
 
-NAME = "xKiller Palworld Server Manager"
+NAME = "xKiller Outpost"
 WINDOWS = sys.platform == "win32"
 FOLDER = "program"
 APP, PARTS = "app-", "parts-"

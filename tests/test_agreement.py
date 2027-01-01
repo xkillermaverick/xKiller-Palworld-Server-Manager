@@ -124,7 +124,7 @@ def test_one_file_for_every_program_on_linux(tmp_path: Path, monkeypatch: pytest
     """The installer with every program writes one file, with a line for each of them."""
     (tmp_path / "xkiller-clan").mkdir()
     (tmp_path / "xkiller-clan/settings.conf").write_text(
-        "agree: 1\nagree palworld: 2\nxKiller Command: look=dark\nxKiller Palworld Server Manager: interface.theme=dark\n",
+        "agree: 1\nagree palworld: 2\nxKiller Command: look=dark\nxKiller Outpost: interface.theme=dark\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(installed, "finished_folder", lambda: tmp_path)

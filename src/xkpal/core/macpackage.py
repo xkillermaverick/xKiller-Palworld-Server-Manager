@@ -26,7 +26,7 @@ def commands(pthPackage: Path, strName: str) -> list[list[str]]:
     lstAsk = ["/usr/bin/osascript"]
     for strLine in _ASK:
         lstAsk += ["-e", strLine]
-    return [["/usr/bin/sudo", "-n", *lstPlain], [*lstAsk, str(pthPackage), f"xKiller Palworld Server Manager: {strName}"]]
+    return [["/usr/bin/sudo", "-n", *lstPlain], [*lstAsk, str(pthPackage), f"xKiller Outpost: {strName}"]]
 
 
 def install(pthPackage: Path, strName: str, objTask: Task) -> None:

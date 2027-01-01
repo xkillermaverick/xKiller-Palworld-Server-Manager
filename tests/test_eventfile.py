@@ -88,7 +88,7 @@ def test_another_design(tmp_path: Path) -> None:
     bytData = (tmp_path / "2026-12.jsonl").read_bytes()
     opened(tmp_path, LEDGER).draw_all()
     strText = (tmp_path / "2026-12.log").read_text("utf-8")
-    assert strText.startswith("=" * 80 + "\n  xKiller Palworld Server Manager") and strText.isascii()
+    assert strText.startswith("=" * 80 + "\n  xKiller Outpost") and strText.isascii()
     assert (tmp_path / "2026-12.jsonl").read_bytes() == bytData
     assert max(map(len, written([FIRST, CRASH], "", COMPACT).splitlines())) <= 100
 

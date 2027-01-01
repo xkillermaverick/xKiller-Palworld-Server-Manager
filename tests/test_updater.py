@@ -27,8 +27,8 @@ def package(bytMarker: bytes = b"new") -> bytes:
     """A zip file like the one of a real release: the version that runs with Python."""
     filData = io.BytesIO()
     with zipfile.ZipFile(filData, "w") as filArchive:
-        filArchive.writestr("xKiller Palworld Server Manager/launch.py", bytMarker)
-        filArchive.writestr("xKiller Palworld Server Manager/src/xkpal/__init__.py", bytMarker)
+        filArchive.writestr("xKiller Outpost/launch.py", bytMarker)
+        filArchive.writestr("xKiller Outpost/src/xkpal/__init__.py", bytMarker)
     return filData.getvalue()
 
 

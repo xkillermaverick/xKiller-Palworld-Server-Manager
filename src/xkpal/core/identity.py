@@ -31,6 +31,7 @@ if TYPE_CHECKING:
 logApp = logging.getLogger(__name__)
 
 # Never change it, or every computer becomes a new one.
+# The name the app had first. Another one would make a new computer out of each.
 _APP = b"xKiller Palworld Server Manager, mark of the computer, 1"
 _TICKET = re.compile(r"[\x21-\x7e]{16,1280}")
 # Some makers of mainboards leave one of these in every computer.

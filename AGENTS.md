@@ -1,5 +1,7 @@
 # For whoever works on this next, person or bot
 
+This is xKiller Outpost, until version 3.6 the xKiller Palworld Server Manager.
+
 Read this first, then [docs/pending.md](docs/pending.md) (where the work stopped and what comes next), [docs/todo.md](docs/todo.md) (every open job) and [docs/code-guide.md](docs/code-guide.md) (what is where).
 
 ## What xKillerMaverick wants

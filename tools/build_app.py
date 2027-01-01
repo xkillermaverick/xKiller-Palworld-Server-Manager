@@ -31,6 +31,7 @@ from building import (
     MACHINE,
     NAME,
     OUT,
+    PACKAGE,
     PORTABLE,
     SYSTEM,
     VERSION,
@@ -379,7 +380,7 @@ def make_package() -> None:
     from xkpal.core.free import FREE, usual
     from xkpal.core.ownfiles import code, seal
 
-    pthPackage = OUT / f"{FILE}-{VERSION}.zip"
+    pthPackage = OUT / f"{PACKAGE}-{VERSION}.zip"
     lstFiles = ["Launcher.cmd", "Launcher.sh", "Launcher.command", "launch.py", *KEEPS]
     with zipfile.ZipFile(pthPackage, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as filArchive:
         for strName in lstFiles:

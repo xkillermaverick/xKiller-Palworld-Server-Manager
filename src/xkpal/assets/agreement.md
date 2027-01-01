@@ -2,7 +2,7 @@
 
 Version 2, December 28, 2026
 
-This agreement is between you and xKiller Clan, who makes xKiller Palworld Server Manager ("the app") and runs xkillerclan.com ("the website"). It covers both.
+This agreement is between you and xKiller Clan, who makes xKiller Outpost ("the app", called xKiller Palworld Server Manager until version 3.6) and runs xkillerclan.com ("the website"). It covers both.
 
 By choosing Agree or installing the app, you accept it. If you do not accept it, do not use the app. If you are too young to accept an agreement where you live, a parent or guardian has to do it for you. If you accept it for a company, you confirm that you may.
 

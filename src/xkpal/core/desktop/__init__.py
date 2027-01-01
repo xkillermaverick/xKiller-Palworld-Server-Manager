@@ -7,8 +7,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..files import remove_tree
 from ..layout import MAC, WINDOWS
-from ..paths import AppPaths
+from ..paths import BEFORE, PROGRAM, AppPaths
 from .common import DESKTOP_NAME, Later, icon_file, start_command
 
 if WINDOWS:
@@ -78,6 +79,23 @@ def set_on_desktop(blnWanted: bool, pthDesktop: Path, objPaths: AppPaths) -> Non
         take(pthEntry)
 
 
+def rename(pthDesktop: Path, objPaths: AppPaths) -> None:
+    """Shortcuts that still have the name the app had before get the newer one.
+
+    Only those of an extra server. For the first one the installer makes them, and its newest version replaces them.
+    """
+    pthNew = menu_entry(objPaths.strProfile)
+    pthOld = pthNew.with_name(pthNew.name.replace(PROGRAM, BEFORE, 1))
+    if not objPaths.strProfile or pthOld == pthNew:
+        return
+    if (pthShortcut := pthDesktop / pthOld.name).exists():
+        set_on_desktop(True, pthDesktop, objPaths)
+        take(pthShortcut)
+    if pthOld.exists():
+        set_in_menu(True, objPaths)
+        remove_tree(pthOld) if pthOld.is_dir() else pthOld.unlink()
+
+
 __all__ = [
     "BY_HAND",
     "DESKTOP_NAME",
@@ -95,6 +113,7 @@ __all__ = [
     "on_desktop",
     "pin",
     "put",
+    "rename",
     "set_in_menu",
     "set_on_desktop",
     "start_command",

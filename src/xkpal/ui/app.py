@@ -11,7 +11,7 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import SIGNAL, QFile, QObject, QTimer
+from PySide6.QtCore import SIGNAL, QFile, QObject, QStandardPaths, QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -250,7 +250,7 @@ def run(objOptions: argparse.Namespace) -> int:
         QTimer.singleShot(4000, lambda: objEngine.background(lambda: unpack.tidy(objPaths.downloads), "tidy"))
         # After this long without trouble, the launcher may trust this version and its packages.
         QTimer.singleShot(PROVEN, pieces.prove)
-        QTimer.singleShot(PROVEN, lambda: objEngine.background(lambda: autostart.refresh(objPaths.strProfile), "autostart"))
+        QTimer.singleShot(PROVEN, lambda: objEngine.background(lambda: _tidy_entries(objPaths), "autostart"))
     intCode = objApp.exec()
     if pieces.is_finished():
         objLook = objEngine.settings.objInterface
@@ -264,6 +264,12 @@ def run(objOptions: argparse.Namespace) -> int:
     if frmWindow.objLeaving is not None:
         _leave(frmWindow.objLeaving)
     return intCode
+
+
+def _tidy_entries(objPaths: AppPaths) -> None:
+    """Brings up to date what opens the app, after an update or a new name."""
+    autostart.refresh(objPaths.strProfile)
+    desktop.rename(Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DesktopLocation)), objPaths)
 
 
 def _leave(objWay: uninstall.Way) -> None:

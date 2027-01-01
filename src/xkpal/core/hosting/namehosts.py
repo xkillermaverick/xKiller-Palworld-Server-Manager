@@ -21,7 +21,7 @@ from ..packages import Package
 
 _LARGEST = 1024 * 1024
 # No-IP wants to know who asks, and turns away programs that do not say it in this form.
-_AGENT = f"xKiller PalworldServerManager/{__version__} support@xkillerclan.com"
+_AGENT = f"xKiller Outpost/{__version__} support@xkillerclan.com"
 
 FREE, OWN, OTHER = "Free names", "Your own domain", "Others"
 

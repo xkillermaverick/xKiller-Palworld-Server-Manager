@@ -1,6 +1,6 @@
 """What the installer was told, for a computer that is set up without anybody in front of it.
 
-    xKiller-Palworld-Manager-3.7.0-windows-x64-setup.exe /VERYSILENT /AGREE=yes /DEFAULTS="interface.theme=dark;piece_update.python=own"
+    xKiller-Outpost-3.7.0-windows-x64-setup.exe /VERYSILENT /AGREE=yes /DEFAULTS="interface.theme=dark;piece_update.python=own"
 
 ``/AGREE=yes``: whoever installs the app accepts the agreement for everybody who uses this computer, so the app does not
 ask. ``/DEFAULTS``: the settings a person starts with, under the names they have in settings.json. They count once, while
@@ -19,7 +19,7 @@ from typing import Any
 
 from .paths import finished_folder
 
-NAME, AGREED = "xKiller Palworld Server Manager:", "agree palworld:"
+NAME, AGREED = "xKiller Outpost:", "agree palworld:"
 
 
 def _read(pthFile: Path) -> str:

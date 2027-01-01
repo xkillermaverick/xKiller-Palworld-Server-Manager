@@ -25,7 +25,7 @@ from .tasks import Cancelled, Task
 CHUNK = 256 * 1024
 TRIES = 5  # How often in a row nothing may arrive before a download is given up.
 PAUSE = 1.0  # Seconds before the first new try. Each next one waits twice as long.
-USER_AGENT = f"xKiller-Palworld-Server-Manager/{__version__}"
+USER_AGENT = f"xKiller-Outpost/{__version__}"
 
 
 # Hosts this app stays away from, each with the reason. Offline mode puts the website here, and so does ``Website`` when it

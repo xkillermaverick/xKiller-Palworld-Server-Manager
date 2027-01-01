@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title xKiller Palworld Server Manager
+title xKiller Outpost
 if "%~1"=="--new-python" goto new_python
 
 :open

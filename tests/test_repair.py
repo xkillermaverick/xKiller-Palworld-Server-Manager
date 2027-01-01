@@ -40,11 +40,11 @@ def packed(pthApp: Path) -> bytes:
     """The package of that app on GitHub."""
     filData = io.BytesIO()
     with zipfile.ZipFile(filData, "w") as filArchive:
-        filArchive.writestr("xKiller Palworld Server Manager/launch.py", "start\n")
+        filArchive.writestr("xKiller Outpost/launch.py", "start\n")
         for pthFile in pthApp.rglob("*"):
             if pthFile.is_file():
                 strName = pthFile.relative_to(pthApp).as_posix()
-                filArchive.write(pthFile, f"xKiller Palworld Server Manager/src/xkpal/{strName}")
+                filArchive.write(pthFile, f"xKiller Outpost/src/xkpal/{strName}")
     return filData.getvalue()
 
 

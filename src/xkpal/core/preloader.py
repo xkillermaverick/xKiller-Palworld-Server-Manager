@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 import sys
 
-from .paths import FOLDER_NAME
+from .paths import PROGRAM
 
 
 def showing() -> bool:
@@ -25,7 +25,7 @@ def remember(blnWanted: bool, strTheme: str) -> None:
 
     with (
         contextlib.suppress(OSError),
-        winreg.CreateKey(winreg.HKEY_CURRENT_USER, rf"Software\xKiller Clan\{FOLDER_NAME}") as objKey,
+        winreg.CreateKey(winreg.HKEY_CURRENT_USER, rf"Software\xKiller Clan\{PROGRAM}") as objKey,
     ):
         winreg.SetValueEx(objKey, "preloader", 0, winreg.REG_DWORD, int(blnWanted))
         if strTheme in ("dark", "light"):

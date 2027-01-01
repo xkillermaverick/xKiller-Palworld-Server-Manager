@@ -7,10 +7,11 @@ import subprocess
 from pathlib import Path
 
 from .layout import MAC, WINDOWS
+from .paths import BEFORE, PROGRAM
 from .pieces import start_command
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-NAME = "xKiller Palworld Server Manager"
+NAME = PROGRAM
 
 
 def command(strProfile: str = "") -> list[str]:
@@ -18,17 +19,17 @@ def command(strProfile: str = "") -> list[str]:
     return start_command("--minimized", *(["--profile", strProfile] if strProfile else []))
 
 
-def _name(strProfile: str) -> str:
+def _name(strProfile: str, strApp: str = NAME) -> str:
     """The name of the start entry, different for each server."""
-    return f"{NAME} ({strProfile})" if strProfile else NAME
+    return f"{strApp} ({strProfile})" if strProfile else strApp
 
 
-def _file(strProfile: str) -> Path:
+def _file(strProfile: str, strApp: str = NAME) -> Path:
     """Where Linux and macOS keep the start entry."""
     if MAC:
         strTail = "".join(strLetter if strLetter.isalnum() else "-" for strLetter in strProfile)
         return Path.home() / "Library" / "LaunchAgents" / f"com.xkillerclan.palworld{f'.{strTail}' if strTail else ''}.plist"
-    return Path.home() / ".config" / "autostart" / f"{_name(strProfile)}.desktop"
+    return Path.home() / ".config" / "autostart" / f"{_name(strProfile, strApp)}.desktop"
 
 
 def _quoted(strWord: str) -> str:
@@ -44,23 +45,23 @@ def desktop_entry(strName: str, lstCommand: list[str]) -> str:
     return f"[Desktop Entry]\nType=Application\nName={strName}\nExec={strRun}\n"
 
 
-def is_on(strProfile: str = "") -> bool:
+def is_on(strProfile: str = "", strApp: str = NAME) -> bool:
     """Says if the app starts when you sign in."""
     if not WINDOWS:
-        return _file(strProfile).is_file()
+        return _file(strProfile, strApp).is_file()
     import winreg
 
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as objKey:
-            return bool(winreg.QueryValueEx(objKey, _name(strProfile))[0])
+            return bool(winreg.QueryValueEx(objKey, _name(strProfile, strApp))[0])
     except OSError:
         return False
 
 
-def set_on(blnWanted: bool, strProfile: str = "") -> None:
+def set_on(blnWanted: bool, strProfile: str = "", strApp: str = NAME) -> None:
     """Turns starting at sign-in on or off."""
     if not WINDOWS:
-        _set_file(blnWanted, strProfile)
+        _set_file(blnWanted, strProfile, strApp)
         return
     import winreg
 
@@ -69,20 +70,25 @@ def set_on(blnWanted: bool, strProfile: str = "") -> None:
             winreg.SetValueEx(objKey, _name(strProfile), 0, winreg.REG_SZ, subprocess.list2cmdline(command(strProfile)))
         else:
             try:
-                winreg.DeleteValue(objKey, _name(strProfile))
+                winreg.DeleteValue(objKey, _name(strProfile, strApp))
             except FileNotFoundError:
                 return
 
 
 def refresh(strProfile: str = "") -> None:
-    """Writes the start entry again. After a Python update, the program it points to can be in another place."""
-    if is_on(strProfile):
+    """Writes the start entry again. After an update, the program it points to can be in another place.
+
+    An entry that still has the name the app had before gets the newer one.
+    """
+    if blnBefore := is_on(strProfile, BEFORE):
+        set_on(False, strProfile, BEFORE)
+    if blnBefore or is_on(strProfile):
         set_on(True, strProfile)
 
 
-def _set_file(blnWanted: bool, strProfile: str) -> None:
+def _set_file(blnWanted: bool, strProfile: str, strApp: str) -> None:
     """Writes or deletes the start entry on Linux and macOS."""
-    pthPlace = _file(strProfile)
+    pthPlace = _file(strProfile, strApp)
     if not blnWanted:
         pthPlace.unlink(missing_ok=True)
         return

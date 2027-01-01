@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 logApp = logging.getLogger(__name__)
 
-WORDS = "xKiller Palworld Server Manager is not intended for commercial use without activation."
+WORDS = "xKiller Outpost is not intended for commercial use without activation."
 DAY = commercial.DAY
 _GAPS = (30, 20, 10, 1)  # Days until the next time. The last one repeats.
 IGNORED = 5  # So many daily ones in a row are closed before the website is asked to block this install.

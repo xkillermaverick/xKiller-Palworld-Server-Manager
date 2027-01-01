@@ -8,7 +8,7 @@ import sys
 
 def _options(lstArguments: list[str]) -> argparse.Namespace:
     """Reads the words the app was started with."""
-    objParser = argparse.ArgumentParser(prog="xKiller Palworld Server Manager")
+    objParser = argparse.ArgumentParser(prog="xKiller Outpost")
     objParser.add_argument("--version", action="store_true", help="show the version")
     objParser.add_argument("--minimized", action="store_true", help="open without showing the window")
     objParser.add_argument("--profile", default="", metavar="NAME", help="open the settings of another server")

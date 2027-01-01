@@ -15,12 +15,12 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "xKiller Clan"
-            VALUE "FileDescription", "xKiller Palworld Server Manager"
+            VALUE "FileDescription", "xKiller Outpost"
             VALUE "FileVersion", "@VERSION@"
-            VALUE "InternalName", "xKiller Palworld Server Manager"
+            VALUE "InternalName", "xKiller Outpost"
             VALUE "LegalCopyright", "xKiller Clan. PolyForm Noncommercial 1.0.0"
-            VALUE "OriginalFilename", "xKiller Palworld Server Manager.exe"
-            VALUE "ProductName", "xKiller Palworld Server Manager"
+            VALUE "OriginalFilename", "xKiller Outpost.exe"
+            VALUE "ProductName", "xKiller Outpost"
             VALUE "ProductVersion", "@VERSION@"
         END
     END

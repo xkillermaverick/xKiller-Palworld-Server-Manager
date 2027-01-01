@@ -4,7 +4,9 @@
 ; Without anybody in front of it:   ...-setup.exe /VERYSILENT /ALLUSERS /AGREE=yes /TASKS=desktop /DEFAULTS="interface.theme=dark;piece_update.python=own"
 ; AGREE=yes accepts the agreement for everybody who uses the computer. The installer with every program of the clan showed the same words already and says their number instead. More in src\xkpal\core\installed.py
 
-#define Name "xKiller Palworld Server Manager"
+#define Name "xKiller Outpost"
+; The name until version 3.6.
+#define Before "xKiller Palworld Server Manager"
 #define Program Name + ".exe"
 #define Home "https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager"
 #define Identity "xKillerClan.PalworldServerManager"
@@ -58,9 +60,14 @@ Name: desktop; Description: "Put a shortcut on the desktop"; Flags: unchecked
 Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\licenses"
+; The shortcuts with the name from before. The same ones with the new name come instead.
+Type: files; Name: "{autoprograms}\{#Before}.lnk"
+Type: files; Name: "{autodesktop}\{#Before}.lnk"; Tasks: desktop
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+; A service, the taskbar and the start together with Windows can still point at the program under its name from before.
+Source: "{#Source}\{#Program}"; DestDir: "{app}"; DestName: "{#Before}.exe"; Check: HadName; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Program}"; AppUserModelID: "{#Identity}"
@@ -78,8 +85,10 @@ Type: filesandordirs; Name: "{app}\python"
 [Registry]
 ; The app itself writes this when it is asked to open together with Windows. It must not stay behind.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "{#Name}"; ValueType: none; Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "{#Before}"; ValueType: none; Flags: uninsdeletevalue dontcreatekey
 ; What the preloader has to know before the app is there: whether it is wanted, and its colors.
 Root: HKCU; Subkey: "Software\xKiller Clan\{#Name}"; ValueType: none; Flags: uninsdeletekey dontcreatekey
+Root: HKCU; Subkey: "Software\xKiller Clan\{#Before}"; ValueType: none; Flags: deletekey uninsdeletekey dontcreatekey
 Root: HKCU; Subkey: "Software\xKiller Clan"; ValueType: none; Flags: uninsdeletekeyifempty dontcreatekey
 
 [Messages]
@@ -92,6 +101,12 @@ const
 
 var
   Paused: TArrayOfString;
+
+// Was the app here before it got its new name?
+function HadName(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\{#Before}.exe'));
+end;
 
 // The services that run the app from the folder of this installation.
 function OwnServices(): TArrayOfString;

@@ -27,13 +27,13 @@ These are not built yet, because they cannot be tried without the name that Nexu
 
 Nexus Mods asks for a name, a short description, a logo and a build to test. Send this from the address of your Nexus Mods account to support@nexusmods.com, and add the logo as a file. They may say no: they ask for open source, and our license keeps businesses out, so the mail says it openly.
 
-> Subject: Registering an app: xKiller Palworld Server Manager
+> Subject: Registering an app: xKiller Outpost
 >
 > Hello,
 >
 > I would like to register my app, so that people can sign in with their Nexus Mods account.
 >
-> Name: xKiller Palworld Server Manager
+> Name: xKiller Outpost
 >
 > What it is: a free desktop app for Windows, Linux and Mac that installs and looks after a Palworld dedicated server. It has a page where server owners find mods, see which ones work on a server and what they need, and it puts a downloaded mod in the right folder. It can also take a mod out again and go back to the version from before.
 >

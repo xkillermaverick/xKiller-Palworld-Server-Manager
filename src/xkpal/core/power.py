@@ -261,7 +261,7 @@ class Awake:
         strProgram, strWait = shutil.which("systemd-inhibit"), shutil.which("cat")
         if not strProgram or not strWait:
             return
-        lstWords = ["--what=sleep:idle", "--who=xKiller Palworld Server Manager", f"--why={self._strWhy}", "--mode=block"]
+        lstWords = ["--what=sleep:idle", "--who=xKiller Outpost", f"--why={self._strWhy}", "--mode=block"]
         self._prcHolder = subprocess.Popen(
             [strProgram, *lstWords, strWait],
             stdin=subprocess.PIPE,

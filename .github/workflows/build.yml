@@ -11,7 +11,10 @@ permissions:
   contents: read
 
 env:
-  NAME: xKiller Palworld Server Manager
+  NAME: xKiller Outpost
+  # The app had another name in this version. Whoever has it must not lose anything by the next one.
+  BEFORE: xKiller Palworld Server Manager
+  OLD: https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/releases/download/v3.6.0/xKiller-Palworld-Manager-3.6.0
   FORCE_COLOR: ""
 
 jobs:
@@ -82,6 +85,27 @@ jobs:
             if (Get-Service xkiller-palworld*) { throw "The service stayed behind." }
             if (Test-Path (Split-Path $strPlace)) { Get-Content "$env:RUNNER_TEMP\gone.log" | Select-Object -Last 40; Get-ChildItem -Recurse $strPlace | Select-Object -First 20; throw "Something stayed behind." }
           }
+      - name: Renew the version that had another name
+        shell: pwsh
+        run: |
+          $strMachine = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x64" }
+          Invoke-WebRequest "$env:OLD-windows-$strMachine-setup.exe" -OutFile "$env:RUNNER_TEMP\old.exe"
+          Start-Process -Wait "$env:RUNNER_TEMP\old.exe" "/VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS"
+          $strPlace, $strMenu = "$env:ProgramFiles\$env:BEFORE", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
+          Start-Process -Wait "$strPlace\$env:BEFORE.exe" "--at-boot on"
+          if ((Get-Service xkiller-palworld*).Status -ne "Running") { throw "The old version set up no service." }
+          $objDone = Start-Process -Wait -PassThru (Get-Item dist\*-setup.exe).FullName "/VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS /LOG=$env:RUNNER_TEMP\setup.log"
+          if ($objDone.ExitCode) { Get-Content "$env:RUNNER_TEMP\setup.log" | Select-Object -Last 40; throw "The installer ended with $($objDone.ExitCode)." }
+          if (-not (Test-Path "$strMenu\$env:NAME.lnk") -or (Test-Path "$strMenu\$env:BEFORE.lnk")) { throw "The Start menu still has the old name." }
+          for ($intTry = 0; $intTry -lt 40 -and (Get-Service xkiller-palworld*).Status -ne "Running"; $intTry++) { Start-Sleep -Milliseconds 500 }
+          if ((Get-Service xkiller-palworld*).Status -ne "Running") { throw "The service of the old version did not come back." }
+          foreach ($strName in $env:NAME, $env:BEFORE) {
+            $objDone = Start-Process -Wait -PassThru "$strPlace\$strName.exe" "--self-test `"$env:RUNNER_TEMP\renewed test`""
+            if ($objDone.ExitCode) { throw "$strName ended with $($objDone.ExitCode)." }
+          }
+          Start-Process -Wait (Get-Item "$strPlace\unins*.exe").FullName "/VERYSILENT /SUPPRESSMSGBOXES"
+          for ($intTry = 0; $intTry -lt 40 -and (Test-Path $strPlace); $intTry++) { Start-Sleep -Milliseconds 500 }
+          if ((Test-Path $strPlace) -or (Get-Service xkiller-palworld*)) { throw "Something stayed behind." }
       - name: Open the portable copy from another folder
         shell: pwsh
         run: |
@@ -123,6 +147,15 @@ jobs:
           sudo apt-get install -y ./dist/*.deb
           xvfb-run -a xkiller-palworld --self-test "$RUNNER_TEMP/installed test"
           "/opt/xkiller-palworld-manager/python/bin/python3" tools/try_app.py
+          sudo apt-get remove -y xkiller-palworld-manager
+          test ! -e /opt/xkiller-palworld-manager
+      - name: Renew the version that had another name
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/old.deb" "$OLD-linux-$([ "$(uname -m)" = x86_64 ] && echo x64 || echo arm64).deb"
+          sudo apt-get install -y "$RUNNER_TEMP/old.deb"
+          sudo apt-get install -y ./dist/*.deb
+          # A service from before still starts it with the old name.
+          xvfb-run -a "/opt/xkiller-palworld-manager/$BEFORE" --self-test "$RUNNER_TEMP/renewed test"
           sudo apt-get remove -y xkiller-palworld-manager
           test ! -e /opt/xkiller-palworld-manager
       - name: Open the portable copy from another folder

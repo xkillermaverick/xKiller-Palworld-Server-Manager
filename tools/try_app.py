@@ -77,15 +77,15 @@ def main() -> None:
             raise
         expect(start.usable(start.read_choice(start.USE)) == Choice("", "parts-a"), "newer packages are ready to be used")
         strOwn = ".".join(map(str, start.version_in(start.own_app())))
-        expect(f"{paths.FOLDER_NAME} {strOwn}" in open_app(pthWork / "one"), "it opens with the newer packages")
+        expect(f"{paths.PROGRAM} {strOwn}" in open_app(pthWork / "one"), "it opens with the newer packages")
         pthApp = bundle.take_in(copy_as(pthWork / "new"), Task("Update"))
         bundle.switch(pthApp)
-        expect(f"{paths.FOLDER_NAME} {VERSION}" in open_app(pthWork / "two"), "it opens as the new version")
+        expect(f"{paths.PROGRAM} {VERSION}" in open_app(pthWork / "two"), "it opens as the new version")
         # Something breaks it after it was tried: a full disk, or a program that deletes files.
         (pthApp / "src" / "xkpal" / "__main__.py").unlink()
         subprocess.run([str(paths.starter()), "--self-test", str(pthWork / "three")], timeout=120, check=False)
         expect(start.read_choice(start.USE) == Choice(), "a broken version is left alone after one try")
-        expect(f"{paths.FOLDER_NAME} {strOwn}" in open_app(pthWork / "four"), "it opens as what was installed")
+        expect(f"{paths.PROGRAM} {strOwn}" in open_app(pthWork / "four"), "it opens as what was installed")
         try:
             bundle.take_in(copy_as(pthWork / "bad", "\nraise ValueError('broken on purpose')\n"), Task("Update"))
         except DownloadError as excError:

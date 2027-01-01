@@ -1,5 +1,11 @@
 # Still to do
 
+## The name
+
+Since January 1, 2027 the app is **xKiller Outpost**. What people see has the new name. What only programs see keeps the old one, because a change would lose something: the folder with the settings of everybody who had the app before (`paths.BEFORE`), the password store (`vault.SERVICE`), the key of the hidden passwords (`secrets._ENTROPY`), the mark of the computer (`identity._APP`), the identity for Windows and its installer, the package names of Linux, the names of services, and `xKiller-Palworld-Manager-<version>.zip`, which every older version looks for when it updates itself. `.github/workflows/build.yml` installs 3.6.0 and renews it, with its service.
+
+Only the owner can rename the repository (GitHub, Settings). GitHub leads the old address to the new one, as long as nobody makes another repository with the old name. Afterwards change `REPOSITORY`, and the address in `packaging/setup.iss`, `tools/pack_linux.py`, `pyproject.toml` and the texts.
+
 ## Where the work stopped
 
 December 30, 2026. The open jobs are in [todo.md](todo.md); this is the order for the next days.

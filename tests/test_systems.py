@@ -2,11 +2,12 @@
 
 import plistlib
 import sys
+from pathlib import Path
 
 import pytest
 
 from conftest import Bench, until
-from xkpal.core import autostart, vault
+from xkpal.core import autostart, desktop, paths, vault
 from xkpal.core.engine import Link, State
 from xkpal.core.rest import RestError, WrongPassword
 
@@ -84,6 +85,41 @@ def test_opening_at_sign_in(tmp_path, monkeypatch, mac: bool) -> None:
         assert '"--profile" "Second"' in autostart._file("Second").read_text()
     autostart.set_on(False)
     assert not autostart.is_on() and autostart.is_on("Second")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows keeps this in the registry")
+def test_what_the_app_made_before_gets_its_new_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The start at sign-in and a shortcut from the time when the app had another name."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(autostart, "MAC", False)
+    autostart.set_on(True, strApp=paths.BEFORE)
+    assert not autostart.is_on()
+    autostart.refresh()
+    assert autostart.is_on()
+    assert not autostart.is_on(strApp=paths.BEFORE)
+
+    # As on Windows, where the shortcut has the name of the app.
+    monkeypatch.setattr(desktop, "menu_entry", lambda strProfile: tmp_path / f"menu/{paths.PROGRAM} ({strProfile}).lnk")
+    monkeypatch.setattr(
+        desktop, "set_in_menu", lambda _blnOn, _objPaths: (tmp_path / f"menu/{paths.PROGRAM} (B).lnk").touch()
+    )
+    monkeypatch.setattr(desktop, "put", lambda pthEntry, _objPaths: pthEntry.touch())
+    for strFolder in ("menu", "desk"):
+        (tmp_path / strFolder).mkdir()
+        (tmp_path / strFolder / f"{paths.BEFORE} (B).lnk").touch()
+    desktop.rename(tmp_path / "desk", paths.AppPaths(tmp_path, "B"))
+    for strFolder in ("menu", "desk"):
+        assert [pthFile.name for pthFile in (tmp_path / strFolder).iterdir()] == [f"{paths.PROGRAM} (B).lnk"]
+
+
+def test_the_folder_from_before_is_kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nobody loses settings because the app is called something else now."""
+    monkeypatch.delenv("XKPAL_DATA", raising=False)
+    for strName in ("XDG_DATA_HOME", "LOCALAPPDATA", "HOME"):
+        monkeypatch.setenv(strName, str(tmp_path))
+    assert paths.default_data_folder().name == paths.PROGRAM
+    (paths.default_data_folder().parent / paths.BEFORE).mkdir(parents=True)
+    assert paths.default_data_folder().name == paths.BEFORE
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Only for Windows")

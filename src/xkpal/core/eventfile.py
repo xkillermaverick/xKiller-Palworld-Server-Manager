@@ -25,7 +25,7 @@ from .files import write_atomic
 
 logApp = logging.getLogger(__name__)
 
-PROGRAM = "xKiller Palworld Server Manager"
+PROGRAM = "xKiller Outpost"
 _MONTHS = "[0-9][0-9][0-9][0-9]-[0-9][0-9]"
 # So many signs of a seal are enough to find it again, and short enough for a message.
 WITNESS = 16

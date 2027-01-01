@@ -23,6 +23,7 @@ from .files import read_json, write_json
 
 logApp = logging.getLogger(__name__)
 
+# The name the app had first. With another one, nobody could read their passwords any more.
 _ENTROPY = b"xKiller Palworld Server Manager"
 # Written in the file in place of a value that is in the password store. Never valid base64.
 _ELSEWHERE = "@"

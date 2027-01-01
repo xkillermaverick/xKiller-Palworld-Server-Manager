@@ -1,6 +1,6 @@
 <?php
 /**
- * WHMCS module for xKiller Palworld Server Manager.
+ * WHMCS module for xKiller Outpost.
  *
  * A paid order becomes a customer on the control panel, an unpaid one is paused, and an ended one is removed. All of the
  * work happens in the manager. This file only tells it what WHMCS wants, in messages signed with the key from the

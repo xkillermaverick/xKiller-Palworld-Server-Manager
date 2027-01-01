@@ -1,4 +1,4 @@
-# To-do: xKiller Palworld Server Manager
+# To-do: xKiller Outpost
 
 Everything xKillerMaverick asked for and that is still open, taken from the whole conversation. One line per job, in working order. The Windows Manager has its own list in its own repository. What has not been proven on a real server, and the notes for the website, are in [pending.md](pending.md).
 

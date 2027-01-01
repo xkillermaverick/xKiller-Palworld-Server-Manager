@@ -1,12 +1,12 @@
 /*
- * The small program people open: "xKiller Palworld Server Manager".
+ * The small program people open: "xKiller Outpost".
  *
  * It has one job. It loads the Python that lies beside it, and lets that Python run the app. The app then runs inside
  * this program, so the computer shows it under its own name and icon.
  *
  * The folder looks like this. On a Mac all of it, except for this program, is in Contents/Resources of the app.
  *
- *     xKiller Palworld Server Manager(.exe)   this program
+ *     xKiller Outpost(.exe)   this program
  *     python                                  Python with its packages, as its makers built it
  *     app/src                                 the app, as readable text
  *
@@ -45,7 +45,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define TITLE "xKiller Palworld Server Manager"
+#define TITLE "xKiller Outpost"
 #define LONGEST 4096   /* The longest path, in bytes. */
 #define MOST 16        /* How many libraries are looked at. */
 

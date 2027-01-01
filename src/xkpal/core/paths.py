@@ -11,7 +11,10 @@ from pathlib import Path
 
 from . import ownwork
 
-FOLDER_NAME = "xKiller Palworld Server Manager"
+PROGRAM = "xKiller Outpost"
+# The name until version 3.6. An app that only got the newer code still has the program with this name, and whoever had
+# the app before keeps the folder with the settings.
+BEFORE = "xKiller Palworld Server Manager"
 PORTABLE_MARKER = "portable.txt"
 
 
@@ -44,9 +47,11 @@ def starter() -> Path:
     assert pthTop is not None
     if (pthFile := appimage()) is not None:
         return pthFile
-    if sys.platform == "darwin":
-        return pthTop.parent / "MacOS" / FOLDER_NAME
-    return pthTop / (f"{FOLDER_NAME}.exe" if sys.platform == "win32" else FOLDER_NAME)
+    pthFolder = pthTop.parent / "MacOS" if sys.platform == "darwin" else pthTop
+    pthNow, pthBefore = (
+        pthFolder / (f"{strName}.exe" if sys.platform == "win32" else strName) for strName in (PROGRAM, BEFORE)
+    )
+    return pthBefore if pthBefore.is_file() and not pthNow.is_file() else pthNow
 
 
 def builtin_python() -> Path:
@@ -99,7 +104,8 @@ def default_data_folder() -> Path:
         strBase = str(Path.home() / "Library" / "Application Support")
     else:
         strBase = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
-    return Path(strBase) / FOLDER_NAME
+    pthBefore = Path(strBase) / BEFORE
+    return pthBefore if pthBefore.is_dir() else Path(strBase) / PROGRAM
 
 
 def clean_profile(strName: str) -> str:

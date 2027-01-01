@@ -1996,7 +1996,7 @@
 "The server did not accept the admin password.": "サーバーが管理者パスワードを受け付けませんでした。",
 "The console connection is closed. Turn on RCON in World settings, then restart the server.": "コンソール接続が閉じています。「ワールド設定」でRCONをオンにし、サーバーを再起動してください。",
 "The server did not answer the command.": "サーバーがコマンドに応答しませんでした。",
-"xKiller Palworld Server Manager is not intended for commercial use without activation.": "xKiller Palworld Server Managerは、アクティベーションなしの商用利用を想定していません。",
+"xKiller Outpost is not intended for commercial use without activation.": "xKiller Outpostは、アクティベーションなしの商用利用を想定していません。",
 "xKiller Clan looked at your report. This is commercial use.": "xKiller Clanがあなたの報告を確認しました。これは商用利用です。",
 "Without a license, this install can be blocked.": "ライセンスがない場合、このインストールはブロックされることがあります。",
 "Players were reminded that one is missing.": "ライセンスがないことがプレイヤーに知らされます。",

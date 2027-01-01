@@ -25,7 +25,7 @@ OLDEST = (3, 13)
 HERE = Path(__file__).resolve().parent
 HOME = HERE / ".venv"
 WINDOWS = sys.platform == "win32"
-NAME = "xKiller Palworld Server Manager"
+NAME = "xKiller Outpost"
 DOWNLOADS = "https://www.python.org/downloads/"
 SETS = ("a", "b")
 

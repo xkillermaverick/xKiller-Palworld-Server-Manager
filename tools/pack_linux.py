@@ -20,9 +20,9 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-from building import ARM, FILE, HERE, IDENTITY, MACHINE, NAME, OUT, PORTABLE, VERSION, WORK, fetch, run
+from building import ARM, BEFORE, FILE, HERE, IDENTITY, MACHINE, NAME, OUT, PACKAGE, PORTABLE, VERSION, WORK, fetch, run
 
-SHORT = FILE.lower()
+SHORT = PACKAGE.lower()  # The package has to keep its name, or the newer one would be another program beside it.
 COMMAND = "xkiller-palworld"
 ABOUT = "Runs and looks after a Palworld server"
 PAGE = "https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager"
@@ -173,6 +173,8 @@ def _tree(pthShown: Path, strName: str, strPlace: str) -> Path:
         (pthTree / strFolder).mkdir(parents=True)
     strProgram = f"/{strPlace}/{SHORT}/{NAME}"
     (pthTree / "usr/bin" / COMMAND).symlink_to(strProgram)
+    # A service and the start at sign-in can still point at the program under its name from before.
+    (pthTree / strPlace / SHORT / BEFORE).symlink_to(NAME)
     shutil.copy2(HERE / "packaging/app.png", pthTree / f"usr/share/icons/hicolor/256x256/apps/{IDENTITY}.png")
     (pthTree / f"usr/share/applications/{IDENTITY}.desktop").write_text(_entry(f'"{strProgram}"'), encoding="utf-8")
     return pthTree

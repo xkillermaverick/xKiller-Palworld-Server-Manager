@@ -14,8 +14,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE / "src"))
 OUT, WORK = HERE / "dist", HERE / "build"
-NAME = "xKiller Palworld Server Manager"
-FILE = "xKiller-Palworld-Manager"
+NAME, BEFORE = "xKiller Outpost", "xKiller Palworld Server Manager"  # now, and until version 3.6
+FILE = "xKiller-Outpost"
+# The package with only the app itself. Every older version looks for this name when it updates itself, so it stays.
+PACKAGE = "xKiller-Palworld-Manager"
 IDENTITY = "com.xkillerclan.palworld"
 VERSION = re.search(r'^__version__ = "(.+)"', (HERE / "src/xkpal/__init__.py").read_text(encoding="utf-8"), re.MULTILINE)[1]
 WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"

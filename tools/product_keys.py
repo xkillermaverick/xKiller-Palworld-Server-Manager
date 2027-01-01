@@ -102,7 +102,7 @@ def ask() -> tuple[str, int]:
 
 def main() -> None:
     """Does what was asked for."""
-    objParser = argparse.ArgumentParser(description="Makes product keys for the xKiller Palworld Server Manager.")
+    objParser = argparse.ArgumentParser(description="Makes product keys for xKiller Outpost.")
     objParser.add_argument("name", nargs="?", default="", help="who the key is for")
     objParser.add_argument("--days", type=int, default=0, help="how long it counts, without an end when left out")
     objParser.add_argument("--secret", default="", help="where the secret file is")

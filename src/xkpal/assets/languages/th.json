@@ -1994,7 +1994,7 @@
 "The server did not accept the admin password.": "เซิร์ฟเวอร์ไม่ยอมรับรหัสผ่านผู้ดูแล",
 "The console connection is closed. Turn on RCON in World settings, then restart the server.": "การเชื่อมต่อคอนโซลปิดอยู่ เปิด RCON ใน “การตั้งค่าโลก” แล้วรีสตาร์ตเซิร์ฟเวอร์",
 "The server did not answer the command.": "เซิร์ฟเวอร์ไม่ตอบคำสั่งนั้น",
-"xKiller Palworld Server Manager is not intended for commercial use without activation.": "xKiller Palworld Server Manager ไม่ได้มีไว้สำหรับการใช้งานเชิงพาณิชย์หากไม่ได้เปิดใช้งาน",
+"xKiller Outpost is not intended for commercial use without activation.": "xKiller Outpost ไม่ได้มีไว้สำหรับการใช้งานเชิงพาณิชย์หากไม่ได้เปิดใช้งาน",
 "xKiller Clan looked at your report. This is commercial use.": "xKiller Clan ดูรายงานของคุณแล้ว นี่เป็นการใช้งานเชิงพาณิชย์",
 "Without a license, this install can be blocked.": "หากไม่มีสิทธิ์ใช้งาน การติดตั้งนี้อาจถูกบล็อก",
 "Players were reminded that one is missing.": "ผู้เล่นได้รับแจ้งว่าไม่มีสิทธิ์ใช้งาน",

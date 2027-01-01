@@ -1,4 +1,5 @@
 [
+    "xKiller Outpost",
     "xKiller Palworld Server Manager",
     "MIT, with GPL-3.0 parts",
     "Accept",
@@ -294,7 +295,7 @@
     "on run argv",
     "do shell script \"{installer} -pkg \" & quoted form of (item 1 of argv) & \" -target /\" with prompt (item 2 of argv) with administrator privileges",
     "end run",
-    "xKiller Palworld Server Manager: {name}",
+    "xKiller Outpost: {name}",
     "User agreement: {page}/{terms}",
     "Quick",
     "Qml",
@@ -484,7 +485,7 @@
     "PalServer 2",
     "openid email profile",
     "Google",
-    "xKiller Palworld Server Manager:",
+    "xKiller Outpost:",
     "agree palworld:",
     "Anna"
 ]

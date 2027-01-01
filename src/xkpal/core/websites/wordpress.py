@@ -48,7 +48,7 @@ $table_prefix = 'wp_';
 {keys}
 
 // The website has more than one address: on this computer, in this network, and its name. It answers under the one
-// that was used, but only when it is a number, this computer, or the name that is set in xKiller Palworld Server Manager.
+// that was used, but only when it is a number, this computer, or the name that is set in xKiller Outpost.
 if ( get_cfg_var( 'xkpal.website' ) && isset( $_SERVER['HTTP_HOST'] ) ) {
 	$xk_host = strtolower( $_SERVER['HTTP_HOST'] );
 	$xk_name = (string) get_cfg_var( 'xkpal.address' );
