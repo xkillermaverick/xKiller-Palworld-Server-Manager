@@ -14,7 +14,7 @@ Read this first, then [docs/pending.md](docs/pending.md) (where the work stopped
 - Python stays the language, always with the newest versions of everything.
 - MIT and Apache code may be used with credit in `THIRD-PARTY.md`. From GPL code and code without a license only the idea. No files of bought templates.
 - Andrew1175's credit and his link stay.
-- Never touch his other projects, Command and Warden. Another bot looks after them and the website; what it needs to know is in [docs/website-activation.md](docs/website-activation.md).
+- Never touch his other project, Command. Another bot looks after them and the website; what it needs to know is in [docs/website-activation.md](docs/website-activation.md).
 - Nexus Mods only in the way they allow: [docs/nexus.md](docs/nexus.md).
 
 ## Before every commit

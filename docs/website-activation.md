@@ -496,7 +496,7 @@ The app takes the first 32 letters of an HMAC-SHA256 in hex. The key is a fixed 
 | Linux | `/etc/machine-id`. Nothing is sent in Docker or Podman |
 | Mac | `IOPlatformUUID` in small letters |
 
-The real IDs never leave the computer. **Other apps, such as Command and Warden, need a key text of their own.** Then a block in one app does not reach the others, and nobody can follow a computer from app to app. The code is in `src/xkpal/core/identity.py`.
+The real IDs never leave the computer. **Other apps, such as Command, need a key text of their own.** Then a block in one app does not reach the others, and nobody can follow a computer from app to app. The code is in `src/xkpal/core/identity.py`.
 
 ## The IP address
 
