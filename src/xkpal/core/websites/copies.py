@@ -25,8 +25,8 @@ from .database import Database
 
 logApp = logging.getLogger(__name__)
 
-BY_HAND, BEFORE = "hand", "before"
-_NAME = re.compile(rf"(\d{{8}}-\d{{6}})(?:-({BY_HAND}|{BEFORE}))?\.zip")
+BY_HAND, BEFORE, UPDATE = "hand", "before", "update"
+_NAME = re.compile(rf"(\d{{8}}-\d{{6}})(?:-({BY_HAND}|{BEFORE}|{UPDATE}))?\.zip")
 _DETAILS, _DATA, _FILES = "website.json", "database.sql", "files/"
 # These are packed already. Doing it once more only takes time.
 _PACKED = frozenset(
@@ -60,7 +60,7 @@ _PACKED = frozenset(
 _SPARE = 256 * 1024**2
 _MOST = 500 * 1024**3
 _LAST = 7
-# What is made before a restore is only there to take it back.
+# What is made before a restore or an update is only there to take it back.
 _LAST_BEFORE = 2
 # Folders inside of the website while a copy is put back. A name with a dot in front is hidden from visitors.
 _NEW, _OLD, _GONE = ".xk-new", ".xk-old", ".xk-gone"
@@ -73,7 +73,7 @@ class Copy:
 
     pthFile: Path
     dblMadeAt: float
-    # By hand, before a restore, or nothing when the app made it by itself.
+    # By hand, before a restore, before an update, or nothing when the app made it by itself.
     strWhy: str
     intSize: int
 
@@ -210,7 +210,9 @@ def thin(pthKept: Path) -> None:
     setMonths: set[str] = set()
     lstAll = all_in(pthKept)
     lstOurs = [objCopy for objCopy in lstAll if not objCopy.strWhy]
-    lstGone = [objCopy for objCopy in lstAll if objCopy.strWhy == BEFORE][_LAST_BEFORE:]
+    lstGone = []
+    for strWhy in (BEFORE, UPDATE):
+        lstGone += [objCopy for objCopy in lstAll if objCopy.strWhy == strWhy][_LAST_BEFORE:]
     for objCopy in lstOurs[_LAST:]:
         strMonth = f"{datetime.fromtimestamp(objCopy.dblMadeAt):%Y-%m}"
         if strMonth in setMonths or len(setMonths) >= 6:

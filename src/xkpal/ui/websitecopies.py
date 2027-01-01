@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from ..core.parts.websites import Websites
     from .window import Window
 
-_WHY = {copies.BY_HAND: "Manual", copies.BEFORE: "Before a restore", "": "Scheduled"}
+_WHY = {copies.BY_HAND: "Manual", copies.BEFORE: "Before a restore", copies.UPDATE: "Before an update", "": "Scheduled"}
 
 
 class WebsiteCopies(Sheet):

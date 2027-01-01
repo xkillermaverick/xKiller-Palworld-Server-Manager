@@ -196,7 +196,7 @@ class House:
         objHelper.start(objReady.lstCommand, self.own(objSite.strId), objReady.dicMore, blnAlone=True)
         self._dicPhps[objSite.strId] = _Running(objHelper, objReady.objPlace, tupChoice)
         dblEnd = time.monotonic() + 10
-        while not self._php_open(objReady.objPlace):
+        while not self.php_open(objReady.objPlace):
             if self._evtEnding.is_set() or not objHelper.running or time.monotonic() > dblEnd:
                 strLast = objHelper.objLast[-1] if objHelper.objLast else ""
                 objHelper.stop()
@@ -214,7 +214,20 @@ class House:
         if intTimes == 2 and (strBefore := self.objKit.back(objProgram)):
             logApp.warning("Back to %s %s", objProgram.strName, strBefore)
 
-    def _php_open(self, objPlace: webserver.Place) -> bool:
+    def prepare(self, objSite: WebsiteSettings) -> php.Ready:
+        """Gets one more PHP for a website ready, beside the one for its visitors. Somebody else starts and ends it."""
+        if self._pthRun is None:
+            raise KitError("Turn the website on first.")
+        intDatabase = self.objDatabase.intPort if objSite.strDatabase and self.objDatabase.running else 0
+        pthSocket = self.objDatabase.pthSocket
+        return php.prepare(self.objKit, objSite, self.own(objSite.strId), self._pthRun, intDatabase, pthSocket)
+
+    def visit(self, strId: str) -> str:
+        """Opens a website like a visitor. Returns what is wrong, or nothing."""
+        objHave = self._dicPhps.get(strId)
+        return self._ask(objHave.objPlace) if objHave is not None else "PHP does not answer."
+
+    def php_open(self, objPlace: webserver.Place) -> bool:
         """Says if the PHP of a website can be reached."""
         return objPlace.pthSocket.exists() if objPlace.pthSocket is not None else answers(objPlace.intPhpPort)
 

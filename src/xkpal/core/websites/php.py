@@ -49,6 +49,23 @@ def errors_file(pthOwn: Path) -> Path:
     return pthOwn / "php-errors.txt"
 
 
+def _first(objSite: WebsiteSettings) -> str:
+    """What a WordPress runs before each page: what its owner does not want there. Nothing in its folder is changed."""
+    lstLines = []
+    if not objSite.blnOldApps:
+        lstLines.append(
+            "if ( 'xmlrpc.php' === basename( $_SERVER['SCRIPT_FILENAME'] ?? '' ) ) {\n\thttp_response_code( 403 );\n\texit;\n}"
+        )
+    if not objSite.blnEditsCode:
+        strOwn = ""
+        with contextlib.suppress(OSError):
+            strOwn = (Path(objSite.strFolder) / "wp-config.php").read_text("utf-8", "replace")
+        # A second time would be a mistake to PHP.
+        if "DISALLOW_FILE_EDIT" not in strOwn:
+            lstLines.append("define( 'DISALLOW_FILE_EDIT', true );")
+    return "\n".join(lstLines)
+
+
 def _certificates() -> str:
     """The list of who can be trusted, for a PHP that has none of its own."""
     if strSystem := ssl.get_default_verify_paths().cafile:
@@ -77,7 +94,12 @@ def surroundings(pthTemp: Path) -> dict[str, str]:
 def _ini(objSite: WebsiteSettings, pthProgram: Path, pthOwn: Path, intDatabase: int, pthDatabase: Path | None) -> str:
     """The settings of PHP itself."""
     pthTemp = pthOwn / "temp"
-    strAllowed = os.pathsep.join((str(root(Path(objSite.strFolder).resolve())) + os.sep, str(pthTemp.resolve()) + os.sep))
+    lstAllowed = [str(root(Path(objSite.strFolder).resolve())) + os.sep, str(pthTemp.resolve()) + os.sep]
+    pthFirst = pthOwn.resolve() / "first.php"
+    if strFirst := _first(objSite):
+        write_atomic(pthFirst, f"<?php\n// Written by the app at each start. Changes here are lost.\n{strFirst}\n".encode())
+        lstAllowed.append(str(pthFirst))
+    strAllowed = os.pathsep.join(lstAllowed)
     dicAll: dict[str, str | int] = {
         "memory_limit": f"{objSite.intMemoryMb}M",
         "upload_max_filesize": f"{objSite.intUploadMb}M",
@@ -111,6 +133,8 @@ def _ini(objSite: WebsiteSettings, pthProgram: Path, pthOwn: Path, intDatabase: 
         "xkpal.website": 1,
         "xkpal.address": f'"{front.clean_name(objSite.strAddress)}"',
     }
+    if strFirst:
+        dicAll["auto_prepend_file"] = f'"{pthFirst}"'
     if not objSite.blnStartsPrograms:
         dicAll["disable_functions"] = f'"{_STARTERS}"'
     if intDatabase:

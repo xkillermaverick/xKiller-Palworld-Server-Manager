@@ -24,7 +24,7 @@ from ..layout import LINUX, WINDOWS
 from ..settings import WebsiteSettings, WebsitesSettings
 from ..tasks import Task
 from ..text import when
-from ..websites import copies, database, house, kinds, ports, wordpress
+from ..websites import care, copies, database, house, kinds, ports, wordpress
 from ..websites.theirs import TheirDatabase
 
 logApp = logging.getLogger(__name__)
@@ -58,6 +58,14 @@ class Websites(BaseRuntime):
         self._blnOn = False
         self._dicTold: dict[str, str] = {}
         self._lckCopies = threading.Lock()
+        self.objCare = care.Care(
+            self.objHouse,
+            lambda objSite, objTask: self.copy_now(objSite, objTask, copies.UPDATE),
+            lambda objSite, objCopy, objTask: self.put_back(objSite, objCopy, objTask, blnCare=True),
+        )
+        # Who a new WordPress belongs to. Only here until it is set up, because there is a password in it.
+        self.dicOwners: dict[str, care.Owner] = {}
+        self._lckSetup = threading.Lock()
         self._dblLook = time.monotonic() + _FIRST_LOOK
         self._dblAsked = 0.0
         # When the backup of a website failed, so that it is tried again tomorrow and not every few minutes.
@@ -96,16 +104,58 @@ class Websites(BaseRuntime):
             self.objEngine.background(self.objHouse.settle, "websites-settle")
         if time.monotonic() >= self._dblLook:
             self._dblLook = time.monotonic() + _NEXT_LOOK
-            self.objEngine.background(self._copy_due, "websites-backups", blnHeavy=True)
+            self.objEngine.background(self._look_after, "websites-backups", blnHeavy=True)
         if time.monotonic() >= self._dblAsked and any(objSite.blnSetup for objSite in self.options.lstSites):
             self._dblAsked = time.monotonic() + _NEXT_ASK
             self.objEngine.background(self._open_finished, "websites-setup")
 
+    def _look_after(self) -> None:
+        """The backups and the updates that are due, one after the other."""
+        self._copy_due()
+        for objSite in list(self.options.lstSites):
+            if self._blnOn and objSite.blnOn and self.objCare.due(objSite):
+                with contextlib.suppress(KitError, OSError, programs.ProgramError):
+                    self.keep_new(objSite, Task("Updating WordPress"))
+
+    def keep_new(self, objSite: WebsiteSettings, objTask: Task) -> str:
+        """Updates a WordPress with everything in it, and tells everybody what came of it. Gives the same in words."""
+        strBad = f"The website {objSite.strName} was not updated"
+        try:
+            objResult = self.objCare.keep_new(objSite, objTask)
+        except (KitError, OSError, programs.ProgramError) as excError:
+            self.objEngine.report_problem(strBad, str(excError))
+            raise
+        if objResult.lstWell:
+            strDone = care.words_for(objResult.lstWell)
+            self.objEngine.announce_event(Kind.UPDATED, f"The website {objSite.strName} was updated", strDone, Level.GOOD)
+        for dicOne in objResult.lstBad:
+            self.objEngine.report_problem(strBad, f"{dicOne['name']} {dicOne['version']}: {dicOne['why']}")
+        if strLeft := care.words_for(objResult.lstBad):
+            raise KitError(f"Not everything could be updated: {strLeft}")
+        return "Updated" if objResult.lstWell else "Everything is up to date."
+
     def _open_finished(self) -> None:
-        """Lets everybody in as soon as a new WordPress has an owner."""
+        """Sets a new WordPress up, and lets everybody in as soon as it has an owner."""
+        # It is called again every few seconds, and setting up takes longer.
+        if self._lckSetup.acquire(blocking=False):
+            try:
+                self._set_up_new()
+            finally:
+                self._lckSetup.release()
+
+    def _set_up_new(self) -> None:
+        """Goes through every WordPress that nobody owns yet."""
         for objSite in self.options.lstSites:
             if not objSite.blnSetup or not objSite.blnOn or not self.objHouse.objDatabase.running:
                 continue
+            if self.objHouse.works(objSite.strId) and (objOwner := self.dicOwners.get(objSite.strId)):
+                try:
+                    self.objCare.install(objSite, objOwner)
+                except KitError as excError:
+                    strBad = f"The website {objSite.strName} has to be set up by hand"
+                    self.objEngine.report_problem(strBad, str(excError))
+                finally:
+                    self.dicOwners.pop(objSite.strId, None)
             with contextlib.suppress(KitError, OSError, programs.ProgramError):
                 if wordpress.has_owner(self.objHouse.objDatabase, objSite):
                     objSite.blnSetup = False
@@ -399,6 +449,7 @@ class Websites(BaseRuntime):
             self.objHouse.objDatabase.forget(objSite.strDatabase)
             self.objEngine.objSecrets.set(_secret(objSite.strId), "")
         self.objEngine.save_settings()
+        self.dicOwners.pop(objSite.strId, None)
         with contextlib.suppress(OSError):
             remove_tree(self.objHouse.own(objSite.strId))
 
@@ -424,9 +475,15 @@ class Websites(BaseRuntime):
                 self.objEngine.announce_event(Kind.BACKUP_FAILED, "Second copy failed", str(excError), Level.WARNING)
         return objCopy
 
-    def put_back(self, objSite: WebsiteSettings, objCopy: copies.Copy, objTask: Task) -> None:
-        """Makes a website as it was, after a backup of how it is now. Visitors get no answer meanwhile."""
-        self.copy_now(objSite, objTask, copies.BEFORE)
+    def put_back(self, objSite: WebsiteSettings, objCopy: copies.Copy, objTask: Task, *, blnCare: bool = False) -> None:
+        """Makes a website as it was, after a backup of how it is now. Visitors get no answer meanwhile.
+
+        ``blnCare`` says that an update broke it a moment ago, so there is nothing to keep of how it is now.
+        """
+        if not blnCare:
+            if self.objCare.strNow == objSite.strId:
+                raise KitError("This website is being updated.")
+            self.copy_now(objSite, objTask, copies.BEFORE)
         with self._lckWork, self._lckCopies:
             self.objHouse.setHeld.add(objSite.strId)
             try:
@@ -456,8 +513,9 @@ class Websites(BaseRuntime):
             """The slow part, and what the page says at the end."""
             strSaid, blnWell = "That did not work.", False
             try:
-                fncDo(objTask)
-                strSaid, blnWell = "Backup finished" if strTitle == "Backing up" else "Done", True
+                varSaid = fncDo(objTask)
+                strDone = "Backup finished" if strTitle == "Backing up" else "Done"
+                strSaid, blnWell = varSaid if isinstance(varSaid, str) else strDone, True
             except (KitError, OSError, programs.ProgramError) as excError:
                 strSaid = str(excError)
             finally:

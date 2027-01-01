@@ -129,6 +129,7 @@ CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
     (SiteSettings, "strDoor"): ("", "quick", "tunnel", "direct", "own"),
     (SiteSettings, "strWebServer"): ("caddy", "nginx", "apache"),
     (WebsitesSettings, "strWebServer"): ("caddy", "nginx", "apache"),
+    (WebsiteSettings, "strKeepNew"): ("all", "small", ""),
     (WebsitesSettings, "strWay"): ("", "direct", "tunnel", "own"),
     (SiteSettings, "strTwoStep"): ("offered", "needed"),
     **{

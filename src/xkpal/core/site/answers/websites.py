@@ -15,7 +15,7 @@ from ...hosting.makers import Program
 from ...settings import WebsiteSettings
 from ...settings.store import from_dict, to_dict
 from ...tasks import Task
-from ...websites import copies, guard, rights
+from ...websites import care, copies, guard, rights
 from ...websites.php import errors_file
 from ..people import SiteError
 from . import Asked, Route, text_of
@@ -25,8 +25,10 @@ if TYPE_CHECKING:
     from ..host import Caller, Host
 
 # What the page may change, under the names of the file with the settings.
-CHANGEABLE = frozenset({"name", "home", "php", "first_page", "upload_mb", "memory_mb", "seconds", "workers", "copy_days"})
-_WHY = {copies.BY_HAND: "Manual", copies.BEFORE: "Before a restore", "": "Scheduled"}
+CHANGEABLE = frozenset(
+    {"name", "home", "php", "first_page", "upload_mb", "memory_mb", "seconds", "workers", "copy_days", "keep_new"}
+)
+_WHY = {copies.BY_HAND: "Manual", copies.BEFORE: "Before a restore", copies.UPDATE: "Before an update", "": "Scheduled"}
 # The end of the list of errors: this many bytes, and never more than so many lines.
 _END, _LINES = 64 * 1024, 200
 
@@ -69,9 +71,11 @@ def _row(objWork: Websites, objSite: WebsiteSettings) -> dict[str, Any]:
         "runs": [
             *([objProgram.strName] if objProgram else []),
             *([objWork.objHouse.objDatabase.strName] if objSite.strDatabase else []),
+            *([f"WordPress {strPress}"] if (strPress := objWork.objCare.notes(objSite.strId).strVersion) else []),
         ],
         "saved": lstCopies[0].dblMadeAt if lstCopies else 0,
         "errors": bool(_errors(objWork, objSite)),
+        "press": care.fits(objSite),
         **{strKey: varValue for strKey, varValue in to_dict(objSite).items() if strKey in CHANGEABLE},
     }
 
@@ -165,6 +169,14 @@ def restore(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, str
     )
 
 
+def renew(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Updates a WordPress with its plug-ins and themes, without waiting for tomorrow."""
+    objWork, objSite = _find(objHost, dicAsked)
+    if not care.fits(objSite) or not objWork.objHouse.works(objSite.strId):
+        raise SiteError("There is no WordPress that runs.")
+    return _start(objHost, objWork, objSite, "Updating WordPress", lambda objTask: objWork.keep_new(objSite, objTask))
+
+
 def _which(objHost: Host, _strServer: str, dicAsked: Asked) -> str:
     """Which website would go back to what, for the second person."""
     return f"Restore {text_of(dicAsked, 'copy', 80)} of {_find(objHost, dicAsked)[1].strName}"
@@ -213,5 +225,6 @@ ROUTES = (
     Route("POST", "/api/websites/turn", turn, "sites", "websites"),
     Route("POST", "/api/websites/save", save, "sites", "websites"),
     Route("POST", "/api/websites/copy", copy, "sites", "websites"),
+    Route("POST", "/api/websites/renew", renew, "sites", "websites"),
     Route("POST", "/api/websites/restore", restore, "sites", "websites", blnProof=True, fncSecond=_which),
 )

@@ -7,6 +7,8 @@ import { ago, size, when } from "/site/words.js";
 const PILLS = { Running: "good", Starting: "info", Problem: "error" };
 const DAYS = [["0", "Never"], ["1", "Every day"], ["7", "Every week"]];
 
+const KEEP = [["all", "Everything"], ["small", "All but new main versions"], ["", "Nothing"]];
+
 /** A question about one website. */
 const about = (strWhat, dicOne) => `/api/websites/${strWhat}?id=${encodeURIComponent(dicOne.id)}`;
 
@@ -31,6 +33,7 @@ function edit(dicOne, lstPhps) {
         {},
         lists("php", "PHP", lstPhp, String),
         lists("copy_days", "Automatic backups", lstDays, Number),
+        dicOne.press ? line("Keep WordPress up to date", "Its plug-ins and themes too. A backup is made first.", choice(KEEP, dicOne.keep_new, "Keep WordPress up to date", (strValue) => void (dicNew.keep_new = strValue))) : null,
         flag("home", "Open in this network", "Phones and other computers at home can open it."),
         flag("first_page", "Short addresses", "The first page answers for every address, as WordPress wants it."),
         number("upload_mb", "Largest upload", "MB", 1, 20480),
@@ -89,6 +92,12 @@ export async function show(elmPage) {
     await read("Security", part("Files", lstFound, "Nothing suspicious was found."), part("Permissions", lstWrong, "Only you can change the files."));
   }
 
+  /** Updates a WordPress with everything in it. */
+  async function renew(dicOne) {
+    say((await post("/api/websites/renew", { id: dicOne.id })).said);
+    await fresh();
+  }
+
   /** The last errors of its PHP. */
   async function errors(dicOne) {
     const { lines: lstLines } = await get(about("errors", dicOne));
@@ -130,6 +139,7 @@ export async function show(elmPage) {
         { class: "controls" },
         picture("archive", "Backups", () => backups(dicOne)),
         picture("shield-check", "Security", () => check(dicOne)),
+        dicOne.press && dicOne.state === "Running" ? picture("refresh-cw", "Update WordPress", () => renew(dicOne)) : null,
         dicOne.errors ? picture("circle-alert", "Errors", () => errors(dicOne)) : null,
         picture("pencil", "Edit", () => change(dicOne)),
         toggle(dicOne.on, dicOne.name, turn),

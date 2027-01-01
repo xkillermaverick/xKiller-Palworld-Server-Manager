@@ -20,7 +20,7 @@ from xkpal.core.hosting.makers import APACHE, CADDY, NGINX, Program
 from xkpal.core.layout import WINDOWS
 from xkpal.core.settings import WebsiteSettings, WebsitesSettings
 from xkpal.core.tasks import Task
-from xkpal.core.websites import copies, wordpress
+from xkpal.core.websites import care, copies, wordpress
 from xkpal.core.websites.house import House
 from xkpal.core.websites.php import errors_file
 from xkpal.core.websites.ports import answers
@@ -353,3 +353,55 @@ def test_wordpress(programs: Kit, house: House, tmp_path: Path) -> None:
     copies.put_back(objSite, "aPasswordForTests123", house.objDatabase, objCopy, tmp_path / "kept", Task("Restoring"))
     house.bring(objAll)
     assert "Clan Grün" in ask(intPort, "/")[1]
+
+
+def test_wordpress_stays_new(programs: Kit, house: House, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The app sets an old one up with its owner, updates all of it, and closes what nobody needs."""
+    objPhp = backends.php(PHP if WINDOWS else "php-system")
+    assert objPhp is not None
+    have(programs, CADDY, objPhp, backends.MARIADB)
+    pthFolder = tmp_path / "press"
+    pthFolder.mkdir()
+    objSite = WebsiteSettings("press", "Press", str(pthFolder), intPort=free_port(), strPhp=objPhp.strId, blnFirstPage=True)
+    objSite.strDatabase, objSite.blnSetup, objSite.blnEditsCode, objSite.blnOldApps = "press", True, False, False
+    monkeypatch.setattr(wordpress, "_newest", lambda _strLanguage: f"{wordpress._HOME}wordpress-6.8.zip")
+    wordpress.set_up(objSite, "aPasswordForTests123", "en", Task("Setting up"))
+    objAll = WebsitesSettings(intDatabasePort=free_port(), lstSites=[objSite])
+    house.bring(objAll)
+    assert house.dicStates == {"press": ""}, heard(house)
+
+    lstCopies: list[str] = []
+    objCare = care.Care(house, lambda objOne, _objTask: lstCopies.append(objOne.strId), lambda *_tupMore: None)
+    objOwner = care.Owner("Clan", "boss", "boss@example.com", "Long-Password-7731", "Europe/Berlin")
+    objCare.install(objSite, objOwner)
+    assert wordpress.has_owner(house.objDatabase, objSite)
+    with pytest.raises(KitError, match="owner already"):
+        objCare.install(objSite, objOwner)
+    objSite.blnSetup = False
+    intPort = objSite.intPort
+    assert "<title>Clan</title>" in ask(intPort, "/")[1]
+    assert ask(intPort, "/hello-world/")[0] == 200, "addresses can be read"
+    assert ask(intPort, "/xmlrpc.php", strMethod="POST", bytBody=b"<x/>")[0] == 403
+    dicForm = {"log": "boss", "pwd": "Long-Password-7731", "testcookie": "1"}
+    bytForm = urllib.parse.urlencode(dicForm).encode()
+    objOpener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+    strHome = f"http://127.0.0.1:{intPort}"
+    objOpener.open(f"{strHome}/wp-login.php").close()
+    with objOpener.open(f"{strHome}/wp-login.php", bytForm) as objAnswer:
+        assert "wp-admin" in objAnswer.url, "the owner can sign in"
+    with pytest.raises(urllib.error.HTTPError, match="403"):
+        objOpener.open(f"{strHome}/wp-admin/plugin-editor.php")
+
+    assert objCare.due(objSite)
+    objResult = objCare.keep_new(objSite, Task("Updating"))
+    assert not objResult.lstBad, objResult.lstBad
+    assert "WordPress" in {dicOne["name"] for dicOne in objResult.lstWell}, objResult
+    assert len(objResult.lstWell) > 1, "its themes and plug-ins too"
+    assert lstCopies == ["press"]
+    assert int(objCare.notes("press").strVersion.split(".")[0]) >= 7
+    assert not objCare.due(objSite)
+    assert "<title>Clan</title>" in ask(intPort, "/")[1]
+    assert "database update" not in ask(intPort, "/wp-admin/upgrade.php")[1].lower()
+    assert objCare.keep_new(objSite, Task("Updating")) == care.Result()
+    assert lstCopies == ["press"], "nothing new needs no backup"
+    assert not [pthOne for pthOne in (tmp_path / "own data").iterdir() if pthOne.name.endswith("-care")]

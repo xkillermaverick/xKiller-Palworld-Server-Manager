@@ -30,6 +30,12 @@ class WebsiteSettings:
     # Protections somebody can turn off when a website needs it.
     blnStartsPrograms: bool = False
     blnPhpInUploads: bool = False
+    # Only for WordPress. Somebody may write PHP in its pages for the owner, and old apps may sign in (XML-RPC).
+    blnEditsCode: bool = True
+    blnOldApps: bool = True
+    # What the app updates in a WordPress: everything ("all"), only fixes of WordPress itself beside its plug-ins and
+    # themes ("small"), or nothing.
+    strKeepNew: str = "all"
     # The name of its database, and of the user who may use it. Empty means it has none.
     strDatabase: str = ""
     # A new WordPress that nobody has set up yet. Until then only this computer can open it.

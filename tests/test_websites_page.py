@@ -95,8 +95,20 @@ def test_an_empty_folder_can_get_wordpress(sites, tmp_path: Path, monkeypatch: p
     assert (objDraft.blnSetup, objDraft.strPhp) == (False, "")
     frmAsk.chkPress.setChecked(True)
     frmAsk.txtAddress.setText("www.example.com")
+    assert (objDraft.blnEditsCode, objDraft.blnOldApps, objDraft.strKeepNew) == (False, False, "all")
+    for txtOne, strBad, strGood, strPart in (
+        (frmAsk.txtUser, "jö", "boss", "user name"),
+        (frmAsk.txtEmail, "boss", "boss@example.com", "email"),
+        (frmAsk.txtPassword, "short", "Long-Password-7731", "12 characters"),
+    ):
+        assert not txtOne.parentWidget().isHidden()
+        txtOne.setText(strBad)
+        frmAsk.accept()
+        assert strPart in frmAsk.lblProblem.text() and not frmAsk.result()
+        txtOne.setText(strGood)
     frmAsk.accept()
     assert frmAsk.result()
+    assert (frmAsk.objOwner.strTitle, frmAsk.objOwner.strUser) == ("clan", "boss")
 
     sites._save(sites.objWork, objDraft)
     spin(lambda: sites.objOptions.lstSites and sites._objTask is None)

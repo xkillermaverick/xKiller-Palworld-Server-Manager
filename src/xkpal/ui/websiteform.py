@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import copy
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QDialog
+from PySide6.QtCore import QTimeZone
+from PySide6.QtWidgets import QDialog, QLineEdit
 
+from ..core.business.customers import is_email
 from ..core.hosting import backends
 from ..core.language import shown
 from ..core.settings import WebsiteSettings
-from ..core.websites import kinds, wordpress
+from ..core.websites import care, kinds, wordpress
 from ..core.websites.database import clean_name
 from .forms import Form
 from .widgets import Ask, Pane, Panes, Tabs
@@ -20,8 +23,11 @@ if TYPE_CHECKING:
     from ..core.parts.websites import Websites
     from .window import Window
 
-TABS = ("Website", "Details")
+TABS = ("Website", "Details", "WordPress")
 _COPIES = (("0", "Never"), ("1", "Every day"), ("7", "Every week"))
+_KEEP = (("all", "Everything"), ("small", "All but new main versions"), ("", "Nothing"))
+# WordPress asks for no length, but everybody on the internet can try.
+_SHORTEST = 12
 
 
 def php_choices() -> tuple[tuple[str, str], ...]:
@@ -42,12 +48,15 @@ class WebsiteForm(Ask):
         self.setMinimumWidth(580)
         self.frmWindow, self.objWork, self.blnNew = frmWindow, objWork, blnNew
         self.objBefore, self.objDraft = objSite, copy.deepcopy(objSite)
-        # Says if the chosen folder has nothing in it.
+        # Says if the chosen folder has nothing in it, and if there is a WordPress.
         self._blnEmpty = False
+        self._blnPress = not blnNew and kinds.look(Path(objSite.strFolder)).strName == kinds.WORDPRESS.strName
+        # Who a new WordPress belongs to.
+        self.strUser = self.strEmail = self.strPassword = ""
         self.wgtTabs = Tabs(TABS)
         self.layFields.addWidget(self.wgtTabs)
         self.layFields.addSpacing(6)
-        self.layFields.addWidget(Panes(self.wgtTabs, (self._usual, self._details)))
+        self.layFields.addWidget(Panes(self.wgtTabs, (self._usual, self._details, self._press_details)))
         self.wgtTabs.sigChosen.connect(lambda _intIndex: self.fit())
         self._show()
 
@@ -62,6 +71,16 @@ class WebsiteForm(Ask):
             "Set up WordPress", "The app downloads it and connects its database.", self, "blnWordPress", self._press
         )
         self.wgtPressLine = self.chkPress.parentWidget()
+        lstOwner = [
+            frmRows.text("User name", "You sign in to WordPress with it.", self, "strUser", intLimit=60),
+            frmRows.text("Email", "For a new password.", self, "strEmail", "you@example.com", intLimit=100),
+            frmRows.text("Password", f"At least {_SHORTEST} characters.", self, "strPassword", intLimit=100),
+        ]
+        lstOwner[2].setEchoMode(QLineEdit.EchoMode.Password)
+        for txtOne, strField in zip(lstOwner, ("strUser", "strEmail", "strPassword"), strict=True):
+            txtOne.textChanged.connect(lambda strText, strField=strField: self._typed(strField, strText, self))
+        self.txtUser, self.txtEmail, self.txtPassword = lstOwner
+        self.lstOwnerLines = [txtOne.parentWidget() for txtOne in lstOwner]
         self.txtName = frmRows.text("Name", "", self.objDraft, "strName", "My website", intLimit=60)
         self.txtName.textChanged.connect(lambda strText: self._typed("strName", strText))
         self.cboPhp = frmRows.choice("PHP", "", self.objDraft, "strPhp", php_choices())
@@ -101,6 +120,27 @@ class WebsiteForm(Ask):
         self.lstPhpLines = [wgtOne.parentWidget() for wgtOne in lstPhp]
         wgtPane.layColumn.addWidget(frmRows)
 
+    def _press_details(self, wgtPane: Pane) -> None:
+        """What is only for WordPress."""
+        frmRows = Form(self.frmWindow.objBridge, fncDraft=self._show)
+        frmRows.choice(
+            "Keep WordPress up to date",
+            "Its plug-ins and themes too. A backup is made first.",
+            self.objDraft,
+            "strKeepNew",
+            _KEEP,
+        )
+        self.chkCode = frmRows.switch(
+            "Edit code in WordPress",
+            "Whoever gets into an account could put their own there.",
+            self.objDraft,
+            "blnEditsCode",
+        )
+        self.chkApps = frmRows.switch(
+            "Old apps (XML-RPC)", "Few need it, and attackers try passwords there.", self.objDraft, "blnOldApps"
+        )
+        wgtPane.layColumn.addWidget(frmRows)
+
     # The database is a switch here, and a name in the settings.
 
     @property
@@ -131,6 +171,9 @@ class WebsiteForm(Ask):
         """Chooses everything WordPress needs, or takes it back."""
         objKind = kinds.WORDPRESS if blnOn else kinds.look(Path(self.objDraft.strFolder))
         self._choose_for(objKind)
+        # A new one starts with both doors closed. One that was there before may need them.
+        self.chkCode.setChecked(not blnOn)
+        self.chkApps.setChecked(not blnOn)
         self._show()
 
     def _choose_for(self, objKind: kinds.Kind) -> None:
@@ -155,6 +198,7 @@ class WebsiteForm(Ask):
         objKind = kinds.look(Path(strFolder))
         self.objDraft.strFolder = str(objKind.pthFolder)
         self.txtFolder.setText(self.objDraft.strFolder)
+        self._blnPress = objKind.strName == kinds.WORDPRESS.strName
         if not self.objDraft.strName:
             self.txtName.setText(Path(strFolder).name[:60])
             self.objDraft.strName = self.txtName.text()
@@ -165,19 +209,25 @@ class WebsiteForm(Ask):
         self.wgtFolderLine.lblHelp.setText(shown("It is empty." if self._blnEmpty else objKind.strWords))
         self._show()
 
-    def _typed(self, strField: str, strText: str) -> None:
+    def _typed(self, strField: str, strText: str, objTarget: object | None = None) -> None:
         """Every letter counts at once, so that the button right after it already knows."""
-        setattr(self.objDraft, strField, strText.strip())
+        setattr(objTarget or self.objDraft, strField, strText.strip())
         self.lblProblem.hide()
 
     def _show(self) -> None:
         """Shows only what belongs to the choices, and what each one means."""
-        if not hasattr(self, "lstPhpLines"):
+        if not hasattr(self, "chkApps"):
             return
         objProgram = backends.php(self.objDraft.strPhp)
-        for wgtLine in (*self.lstPhpLines, self.wgtDataLine):
+        for wgtLine in self.lstPhpLines:
             wgtLine.setVisible(objProgram is not None)
+        # A new WordPress has both, so there is nothing to choose.
+        self.wgtPhpLine.setVisible(not self.blnWordPress)
+        self.wgtDataLine.setVisible(objProgram is not None and not self.blnWordPress)
         self.wgtPressLine.setVisible(self.blnNew and self._blnEmpty)
+        for wgtLine in self.lstOwnerLines:
+            wgtLine.setVisible(self.blnNew and self.blnWordPress)
+        self.wgtTabs.reveal(2, self._blnPress or self.blnWordPress)
         self._explain(self.wgtPhpLine, self._about_php(objProgram))
         strData = "" if not self.objDraft.strDatabase else "Its name and password are under More, Database."
         self._explain(self.wgtDataLine, strData)
@@ -203,11 +253,32 @@ class WebsiteForm(Ask):
             return "WordPress needs the PHP of your system."
         return ""
 
+    @property
+    def objOwner(self) -> care.Owner | None:
+        """Who a new WordPress belongs to, or nothing when there is none to set up."""
+        if not (self.blnNew and self.blnWordPress):
+            return None
+        strZone = QTimeZone.systemTimeZoneId().data().decode("ascii", "replace")
+        return care.Owner(self.objDraft.strName, self.strUser, self.strEmail, self.strPassword, strZone)
+
+    def _owner_wrong(self) -> str:
+        """What is missing about the owner of a new WordPress, or nothing."""
+        if self.objOwner is None:
+            return ""
+        # What WordPress takes for a name.
+        if not re.fullmatch(r"[A-Za-z0-9 _.@-]{3,60}", self.strUser):
+            return "The user name needs at least 3 letters or numbers, without accents."
+        if not is_email(self.strEmail):
+            return "Type in an email address."
+        if len(self.strPassword) < _SHORTEST:
+            return f"The password needs at least {_SHORTEST} characters."
+        return ""
+
     def accept(self) -> None:
         """Closes only when everything fits, and asks once more about a PHP that is dangerous."""
         if not self.objDraft.strPhp:
             self.objDraft.strDatabase = ""
-        if strWrong := self.objWork.why_not(self.objDraft):
+        if strWrong := self.objWork.why_not(self.objDraft) or self._owner_wrong():
             self.lblProblem.setText(shown(strWrong))
             self.lblProblem.show()
             self.fit()
@@ -226,4 +297,8 @@ class WebsiteForm(Ask):
 def ask(frmWindow: Window, objWork: Websites, objSite: WebsiteSettings, *, blnNew: bool) -> WebsiteSettings | None:
     """Asks, and gives the changed website, or nothing when the user backed out."""
     frmAsk = WebsiteForm(frmWindow, objWork, objSite, blnNew=blnNew)
-    return frmAsk.objDraft if frmAsk.exec() == QDialog.DialogCode.Accepted else None
+    if frmAsk.exec() != QDialog.DialogCode.Accepted:
+        return None
+    if (objOwner := frmAsk.objOwner) is not None:
+        objWork.dicOwners[objSite.strId] = objOwner
+    return frmAsk.objDraft

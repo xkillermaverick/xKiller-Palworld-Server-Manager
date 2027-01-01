@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
@@ -14,6 +15,7 @@ from ..core.hosting.tunnel import NameTaken
 from ..core.language import Name, shown
 from ..core.settings import WebsiteSettings
 from ..core.tasks import Cancelled, Task
+from ..core.websites import care
 from ..core.websites.php import errors_file
 from . import names, websitecheck, websitecopies, websiteform
 from .folds import FeatureForm
@@ -170,6 +172,8 @@ class OtherSites(QWidget):
         strState, strWhy = objWork.state(objSite)
         if strWhy:
             return shown(strWhy), "warn"
+        if objSite.strId in objWork.dicOwners and objSite.blnSetup:
+            return shown("WordPress is being set up."), "soft"
         if objSite.blnSetup and strState == "Running":
             return shown("Open it to finish the setup. Until then only this computer can."), "warn"
         objProgram = backends.php(objSite.strPhp)
@@ -178,6 +182,8 @@ class OtherSites(QWidget):
             lstParts.append(shown(objProgram.strName))
         if objSite.strDatabase:
             lstParts.append(objWork.objHouse.objDatabase.strName)
+        if strPress := objWork.objCare.notes(objSite.strId).strVersion:
+            lstParts.append(f"WordPress {strPress}")
         return " · ".join(lstParts if strState == "Running" else [lstParts[0], *lstParts[2:]]), "soft"
 
     def _controls(self, objWork: Websites, objSite: WebsiteSettings) -> QWidget:
@@ -205,6 +211,8 @@ class OtherSites(QWidget):
         if pthErrors.is_file() and pthErrors.stat().st_size:
             mnuMore.addAction(shown("Errors"), lambda: show_place(pthErrors))
         mnuMore.addSeparator()
+        if care.fits(objSite) and objWork.state(objSite)[0] == "Running":
+            mnuMore.addAction(shown("Update WordPress"), lambda: self._renew(objWork, objSite))
         mnuMore.addAction(shown("Check security"), lambda: websitecheck.check(self.frmWindow, objWork, objSite))
         mnuMore.addAction(shown("Standard files"), lambda: websitecheck.show_files(self.frmWindow, objSite))
         mnuMore.addSeparator()
@@ -251,13 +259,22 @@ class OtherSites(QWidget):
         if ask_install(self.frmWindow, objWork.needed(objSite)):
             self._work(lambda objTask, blnReplace: objWork.save(objSite, objTask, blnReplace=blnReplace))
 
+    def _renew(self, objWork: Websites, objSite: WebsiteSettings) -> None:
+        """Updates a WordPress now, and says what came of it."""
+        lstSaid: list[str] = []
+        if self._objTask is None:
+            self._work(
+                lambda objTask, _blnReplace: lstSaid.append(objWork.keep_new(objSite, objTask)),
+                fncSaid=lambda: lstSaid[0] if lstSaid else "",
+            )
+
     def _start_job(self, fncWork, strSaid: str) -> None:
         """Does something with the backups of a website, unless another job is on its way."""
         if self._objTask is None:
-            self._work(lambda objTask, _blnReplace: fncWork(objTask), strSaid=strSaid)
+            self._work(lambda objTask, _blnReplace: fncWork(objTask), fncSaid=lambda: strSaid)
 
-    def _work(self, fncWork, *, blnReplace: bool = False, strSaid: str = "") -> None:
-        """Does something slow, and asks when a name leads somewhere else."""
+    def _work(self, fncWork, *, blnReplace: bool = False, fncSaid: Callable[[], str] = str) -> None:
+        """Does something slow, and asks when a name leads somewhere else. ``fncSaid`` gives the words for a good end."""
         objTask = self._objTask = Task("Getting the website ready")
         lstTaken: list[str] = []
         lstDone: list[bool] = []
@@ -276,7 +293,7 @@ class OtherSites(QWidget):
             """Shows how it went."""
             self._objTask, self._strPage = None, ""
             self.refresh()
-            if lstDone and strSaid:
+            if lstDone and (strSaid := fncSaid()):
                 self.frmWindow.say(strSaid, "good")
             if lstTaken and Ask.sure(
                 self.frmWindow,

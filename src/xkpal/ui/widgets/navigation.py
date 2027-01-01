@@ -217,6 +217,12 @@ class Tabs(QWidget):
             self._lstButtons[intIndex].setText(shown(strName))
             self._lstButtons[intIndex].updateGeometry()
 
+    def reveal(self, intIndex: int, blnOn: bool) -> None:
+        """Shows or hides a tab that only sometimes has a meaning. The first one opens when the open one goes."""
+        self._lstButtons[intIndex].setVisible(blnOn)
+        if not blnOn and self.current == intIndex:
+            self.pick(0)
+
     @property
     def current(self) -> int:
         """The tab that is open now."""

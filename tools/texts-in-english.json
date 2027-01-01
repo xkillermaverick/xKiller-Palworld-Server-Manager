@@ -487,5 +487,7 @@
     "Google",
     "xKiller Outpost:",
     "agree outpost:",
-    "Anna"
+    "Anna",
+    "WordPress {press}",
+    "define( 'DISALLOW_FILE_EDIT', true );"
 ]
