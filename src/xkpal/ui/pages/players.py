@@ -12,10 +12,11 @@ from ...core import text
 from ...core.engine import Link
 from ...core.language import Name, shown
 from ...core.parts.playerlog import save_as
+from .. import giving
 from ..folds import FeatureForm
 from ..forms import Choice
 from ..playercards import Daily, Habits, PlayerCard, at
-from ..widgets import Ask, Page, Pane, Panel, Panes, Picked, Table, button, label
+from ..widgets import Ask, Page, Pane, Panel, Panes, Picked, Table, button, label, row
 
 if TYPE_CHECKING:
     from ...core.parts.playerlog import PlayerLog
@@ -54,14 +55,19 @@ class Players(Page):
         )
         wgtPane.layColumn.addWidget(self.tblOnline)
         lstActions = [
+            button("Give", self._give),
             button("Kick", self._kick),
             button("Ban", self._ban, "danger"),
             button("Invite", self._invite_online),
             button("Copy ID", lambda: self._copy(self.tblOnline.current.strUserId)),
         ]
-        self.pnlOnline = PlayerCard(self.tblOnline, "Choose a player to kick, ban or invite them.", lstActions)
+        self.pnlOnline = PlayerCard(
+            self.tblOnline, "Choose a player to give them something, or to kick, ban or invite them.", lstActions
+        )
         self.tblOnline.sigPicked.connect(self._show_online)
         wgtPane.layColumn.addWidget(self.pnlOnline)
+        self.btnGiveAll = button("Give everybody something", self._give_all)
+        wgtPane.layColumn.addLayout(row(1, self.btnGiveAll))
 
     def _invited(self, wgtPane: Pane) -> None:
         """The players who may join."""
@@ -240,6 +246,18 @@ class Players(Page):
         """Copies a player's ID."""
         QGuiApplication.clipboard().setText(strWords)
         self.frmWindow.say(f"Copied {strWords}.")
+
+    def _give(self) -> None:
+        """Gives the chosen player something."""
+        giving.ask(self.frmWindow, [(self.tblOnline.current.strUserId, self.tblOnline.current.strName)])
+
+    def _give_all(self) -> None:
+        """Gives everybody something who plays now."""
+        lstWho = [(objOne.strUserId, objOne.strName) for objOne in self.frmWindow.objLatest.tupPlayers or ()]
+        if lstWho:
+            giving.ask(self.frmWindow, lstWho)
+        else:
+            self.frmWindow.say("Nobody is playing right now.")
 
     def _kick(self) -> None:
         """Kicks the chosen player, after asking for a reason."""

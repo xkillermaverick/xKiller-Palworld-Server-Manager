@@ -13,7 +13,7 @@ import pytest
 
 from conftest import Bench, free_port, until
 from test_engine import idle, said
-from xkpal.core import addons, catalog, duties, guard, guardlist, rcon
+from xkpal.core import addons, catalog, duties, giving, guard, guardlist, rcon
 from xkpal.core.engine import State
 from xkpal.core.layout import ServerLayout
 from xkpal.core.settings import AppSettings
@@ -131,6 +131,10 @@ def test_a_whole_day_with_paldefender(bench: Bench, monkeypatch: pytest.MonkeyPa
     assert objGuard.file()["somethingNew"] == 3
     objGuard.client().whisper("steam_1", "Only for you")
     assert '"UserID": "steam_1", "Message": "Only for you"' in said(bench)
+    giving.give(objEngine, [("steam_1", "Ana")], giving.Gift({"Wood": 2}, [("Anubis", 3)], 7))
+    assert 'guard give/items/steam_1 {"Items": [{"ItemID": "Wood", "Count": 2}]}' in said(bench)
+    assert 'guard give/pals/steam_1 {"Pals": [{"PalID": "Anubis", "Level": 3}]}' in said(bench)
+    assert 'guard give/progression/steam_1 {"EXP": 7}' in said(bench)
     # Without its line they wait until the server stops.
     objGuard.close_line()
     assert not objEngine.change_guard_settings({"MOTD": '["Later"]'})

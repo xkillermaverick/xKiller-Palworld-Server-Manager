@@ -13,7 +13,7 @@ import json
 import re
 import secrets
 import string
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -427,6 +427,10 @@ class GuardClient:
         if intStatus != 200:
             varError = dicAnswer.get("Error")
             strWhy = str(varError.get("Message") or "") if isinstance(varError, dict) else ""
+            if not strWhy and isinstance(varError, dict):
+                # What could not be given is listed by its kind, with a few words for each.
+                lstWhy = [str(varOne) for varPart in varError.values() if isinstance(varPart, list) for varOne in varPart]
+                strWhy = " ".join(lstWhy[:3])[:300]
             raise GuardError(f"PalDefender refused that ({intStatus}). {strWhy}".strip())
         return dicAnswer
 
@@ -451,6 +455,11 @@ class GuardClient:
         """Puts items in a player's bag."""
         lstItems = [{"ItemID": strItem, "Count": intCount} for strItem, intCount in dicItems.items()]
         self._ask("POST", f"give/items/{quote(strUserId, safe='')}", {"Items": lstItems})
+
+    def give_pals(self, strUserId: str, lstPals: Sequence[tuple[str, int]]) -> None:
+        """Puts Pals in a player's team or Palbox, each with its level."""
+        lstBody = [{"PalID": strPal, "Level": intLevel} for strPal, intLevel in lstPals]
+        self._ask("POST", f"give/pals/{quote(strUserId, safe='')}", {"Pals": lstBody})
 
     def give_progress(self, strUserId: str, dicAmounts: Mapping[str, int]) -> None:
         """Gives experience or technology points."""

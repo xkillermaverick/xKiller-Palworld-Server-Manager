@@ -19,9 +19,11 @@ from .engine import PROBLEMS, Busy, Engine, Link, State
 from .events import Kind
 from .features import BY_ID as FEATURES
 from .games.talking import TalkError
+from .giving import MOST_COUNT, MOST_EXP, Gift, find, give
 from .rest import MESSAGE_LIMIT, Player
 from .tasks import Task
 from .whom import asked_by
+from .worlds.game import MOST_LEVEL, objGame
 
 if TYPE_CHECKING:
     from .games.server import GameServer
@@ -317,6 +319,33 @@ def _unban(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
     return f"{strUserId} may join again."
 
 
+def _given(objEngine: Engine, strWho: str, objGift: Gift) -> str:
+    """Gives something to one player who is online, or to everybody with "all"."""
+    if strWho.strip().casefold() in ("all", "everyone", "*"):
+        lstWho = [(objItem.strUserId, objItem.strName) for objItem in objEngine.client().players()]
+    else:
+        objPlayer = find_player(objEngine, strWho)
+        lstWho = [(objPlayer.strUserId, objPlayer.strName)]
+    return give(objEngine, lstWho, objGift)
+
+
+def _give(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
+    """Gives so many of an item."""
+    strItem = find(objGame.dicAll["items"], str(dicWith["item"]))
+    return _given(objEngine, str(dicWith["player"]), Gift(dicItems={strItem: int(dicWith["count"])}))
+
+
+def _give_pal(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
+    """Gives a Pal of a level."""
+    strPal = find(objGame.dicAll["pals"], str(dicWith["pal"]))
+    return _given(objEngine, str(dicWith["player"]), Gift(lstPals=[(strPal, int(dicWith["level"]))]))
+
+
+def _give_xp(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
+    """Gives experience."""
+    return _given(objEngine, str(dicWith["player"]), Gift(intExp=int(dicWith["amount"])))
+
+
 # Settings
 
 
@@ -445,6 +474,7 @@ def _game_say(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
 
 _SERVER = Ask("server", "Name of the server")
 _MINUTES = Ask("minutes", "Warn the players for this many minutes first", "number", 1, 60)
+_WHO = Ask("player", "Name or ID. all means everybody who plays", "player")
 _REASON = Ask("reason", "Reason shown to the player", varUsual="")
 
 ACTIONS: tuple[Action, ...] = (
@@ -506,6 +536,23 @@ ACTIONS: tuple[Action, ...] = (
         ),
     ),
     Action("unban", "Unban a player", "ban", _unban, (Ask("id", "Player ID, such as steam_7656119..."),)),
+    Action(
+        "give",
+        "Give a player an item",
+        "give",
+        _give,
+        (_WHO, Ask("count", "How many", "number", 1, MOST_COUNT), Ask("item", "The item")),
+    ),
+    Action(
+        "give_pal",
+        "Give a player a Pal",
+        "give",
+        _give_pal,
+        (_WHO, Ask("level", "Its level", "number", 1, MOST_LEVEL), Ask("pal", "The Pal")),
+    ),
+    Action(
+        "give_xp", "Give a player experience", "give", _give_xp, (_WHO, Ask("amount", "How much", "number", 1000, MOST_EXP))
+    ),
     Action("presets", "List the presets", "settings", _presets),
     Action("preset", "Use a preset", "settings", _preset, (Ask("name", "Preset name"),)),
     Action(

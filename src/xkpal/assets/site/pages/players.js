@@ -20,6 +20,8 @@ export function face(strName) {
 const TIMES = [["0", "Permanent"], ["1", "1 hour"], ["24", "1 day"], ["72", "3 days"], ["168", "1 week"], ["720", "30 days"]];
 
 export async function show(elmPage, objSite) {
+  const [, strPart, strWho] = location.hash.split("/").map(decodeURIComponent);
+  if (strPart === "give" && strWho && objSite.may("give")) return (await import("/site/pages/giving.js")).show(elmPage, strWho);
   const elmBody = make("div", {});
   let strTab = "now";
   let dicKnown = { now: [], past: [] };
@@ -64,13 +66,13 @@ export async function show(elmPage, objSite) {
   const invited = (strId) => dicGuests.players.some((dicOne) => dicOne.id === strId);
 
   const who = (dicOne) => make("div", { class: "who" }, face(dicOne.name), make("div", { class: "words" }, make("span", { translate: "no" }, dicOne.name), make("small", { class: "soft", translate: "no" }, dicOne.id)));
-  const controls = (dicOne, blnNow) => make("div", { class: "controls" }, blnNow && objSite.may("kick") ? button("Kick", () => kick(dicOne)) : null, objSite.may("ban") && dicGuests?.on && !invited(dicOne.id) ? button("Invite", () => invite(dicOne)) : null, objSite.may("ban") ? button("Ban", () => ban(dicOne)) : null);
+  const controls = (dicOne, blnNow) => make("div", { class: "controls" }, blnNow && objSite.may("give") ? make("a", { class: "button", href: `#players/give/${encodeURIComponent(dicOne.id)}` }, "Give") : null, blnNow && objSite.may("kick") ? button("Kick", () => kick(dicOne)) : null, objSite.may("ban") && dicGuests?.on && !invited(dicOne.id) ? button("Invite", () => invite(dicOne)) : null, objSite.may("ban") ? button("Ban", () => ban(dicOne)) : null);
 
   /** Fills the page with the list that is chosen. */
   function fill() {
     if (strTab === "now") {
       elmBody.replaceChildren(
-        card("", "", dicKnown.now.length ? table(["Player", "Level", "Ping", "Buildings", ""], dicKnown.now.map((dicOne) => [who(dicOne), dicOne.level, `${dicOne.ping} ms`, dicOne.buildings, controls(dicOne, true)])) : empty("users", "Nobody is playing", "Players show up here the moment they join.")),
+        card("", "", dicKnown.now.length ? table(["Player", "Level", "Ping", "Buildings", ""], dicKnown.now.map((dicOne) => [who(dicOne), dicOne.level, `${dicOne.ping} ms`, dicOne.buildings, controls(dicOne, true)])) : empty("users", "Nobody is playing", "Players show up here the moment they join."), dicKnown.now.length > 1 && objSite.may("give") ? make("div", { class: "foot" }, make("a", { class: "button", href: "#players/give/all" }, "Give everybody something")) : null),
       );
     } else if (strTab === "past") {
       elmBody.replaceChildren(
