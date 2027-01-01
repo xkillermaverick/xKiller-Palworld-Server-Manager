@@ -170,6 +170,11 @@ class OnlineLog:
 
     # What is shown
 
+    @property
+    def last_break(self) -> float:
+        """When the server was last gone without being asked. 0 when that never happened."""
+        return self._lstBreaks[0].dblFrom if self._lstBreaks else 0.0
+
     def _day(self, strDay: str) -> dict[str, Any]:
         """One day, also one without anything."""
         dicDay = self._dicDays.get(strDay, {})

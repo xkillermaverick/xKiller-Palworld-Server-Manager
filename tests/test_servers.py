@@ -9,6 +9,7 @@ import json
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from http.cookies import SimpleCookie
 from pathlib import Path
 from typing import Any
@@ -148,6 +149,85 @@ def test_a_mistake_stops_the_round() -> None:
     assert "1 went wrong" in objRound.words
     objRound = _play("restart", {"a": Pretend("The port is taken."), "b": Pretend()}, blnStop=False)
     assert [objTurn.enmStep for objTurn in objRound.lstTurns] == ["failed", "done"]
+
+
+class Updated(Pretend):
+    """A server that does what the test wants after its update."""
+
+    def __init__(self, fncAfter: Callable[[dict[str, Any]], None] | None = None, *, blnRuns: bool = True) -> None:
+        """``fncAfter`` changes its state a moment after the update."""
+        super().__init__(blnRuns=blnRuns)
+        self.dicMe = {"rights": ["update"]}
+        self.dicState |= {"broke": 7.0}
+        self.lstAsked: list[str] = []
+        self.fncAfter = fncAfter
+
+    async def call(self, strWay: str, strPath: str, dicWith: dict[str, Any] | None = None) -> Any:
+        """Writes down what was asked."""
+        self.lstAsked.append((dicWith or {})["action"])
+        return await super().call(strWay, strPath, dicWith)
+
+    async def _work(self) -> None:
+        """The state after each job counts one job more."""
+        intJobs = self.dicState["ended"]["number"] + 1
+        await super()._work()
+        self.dicState = {"running": True, "link": "ready", "broke": 7.0, "ended": {"number": intJobs, "problem": ""}}
+        if self.fncAfter is not None and len(self.lstAsked) == 1:
+            asyncio.get_running_loop().call_later(0.6, self.fncAfter, self.dicState)
+
+
+def _update(objFirst: Updated, *, blnBack: bool = True) -> tuple[turns.Round, Updated]:
+    """Updates two servers, and watches the first one for a moment."""
+    objOther = Updated()
+    dicLines = {"a": objFirst, "b": objOther}
+    for objLine in dicLines.values():
+        objLine.lstBusy = []
+    lstTurns = [turns.Turn(strId, strId) for strId in dicLines]
+    objRound = turns.Round(turns.BY_ID["update"], lstTurns, {}, 0, False, 1, blnBack)
+    asyncio.run(turns.play(objRound, dicLines, lambda: None))
+    return objRound, objOther
+
+
+@pytest.fixture
+def soon(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A minute of watching takes two seconds, and a server is silent after half a second."""
+    monkeypatch.setattr(turns, "LOOKS_EVERY", 0.05)
+    monkeypatch.setattr(turns, "SILENT_FOR", 0.5)
+    monkeypatch.setattr(turns, "MINUTE", 2.0)
+
+
+@pytest.mark.usefixtures("soon")
+def test_the_others_follow_a_healthy_server() -> None:
+    """The first one is updated and watched before anybody else begins."""
+    objFirst = Updated()
+    objRound, objOther = _update(objFirst)
+    assert [objTurn.enmStep for objTurn in objRound.lstTurns] == ["done", "done"]
+    assert objFirst.lstAsked == objOther.lstAsked == ["update"]
+
+
+@pytest.mark.usefixtures("soon")
+@pytest.mark.parametrize(
+    ("dicLater", "strWords"), [({"broke": 9.0}, "It crashed."), ({"link": "waiting"}, "stopped answering")]
+)
+def test_a_sick_server_keeps_the_others_away(dicLater: dict[str, Any], strWords: str) -> None:
+    """It goes back by itself, and nobody else is updated."""
+    objFirst = Updated(lambda dicState: dicState.update(dicLater))
+    objRound, objOther = _update(objFirst)
+    assert [objTurn.enmStep for objTurn in objRound.lstTurns] == ["failed", "left out"]
+    assert strWords in objRound.lstTurns[0].strNote and "went back" in objRound.lstTurns[0].strNote
+    assert objFirst.lstAsked == ["update", "undo_update"] and not objOther.lstAsked
+    objFirst = Updated(lambda dicState: dicState.update(dicLater))
+    _update(objFirst, blnBack=False)
+    assert objFirst.lstAsked == ["update"]
+
+
+@pytest.mark.usefixtures("soon")
+def test_a_closed_server_cannot_go_first() -> None:
+    """It would say nothing about the update, so nothing is done at all."""
+    objFirst = Updated(blnRuns=False)
+    objRound, objOther = _update(objFirst)
+    assert [objTurn.enmStep for objTurn in objRound.lstTurns] == ["failed", "left out"]
+    assert not objFirst.lstAsked and not objOther.lstAsked
 
 
 def test_nothing_is_done_twice_or_without_the_right() -> None:

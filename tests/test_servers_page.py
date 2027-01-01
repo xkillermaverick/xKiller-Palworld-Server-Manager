@@ -12,6 +12,7 @@ from xkpal.core.linked.code import read_code
 from xkpal.core.linked.copying import Difference
 from xkpal.core.linked.line import Reach
 from xkpal.core.parts.servers import Server
+from xkpal.ui.forms import Choice
 
 pytest.importorskip("PySide6")
 
@@ -160,10 +161,32 @@ def test_a_job_for_those_that_are_picked(fleet: Fleet, window: Any, answers: lis
 
     answers.append(choose)
     frmPage._begin("restart", frmPage._picked())
-    assert fleet.lstAsked == [("restart", ["here:", "here:Hard", "a", "b"], {"minutes": 5}, 2, {"blnStop": True})]
+    assert fleet.lstAsked == [
+        ("restart", ["here:", "here:Hard", "a", "b"], {"minutes": 5}, 2, {"blnStop": True, "intWatch": 0, "blnBack": True})
+    ]
     answers.append(lambda _objDialog: False)
     frmPage._begin("stop", ["a"])
     assert len(fleet.lstAsked) == 1
+
+
+def test_an_update_can_be_tried_on_one_first(fleet: Fleet, window: Any, answers: list[Any]) -> None:
+    window.open("servers")
+
+    def first(frmAsk: Any) -> bool:
+        """Chooses the third server and half an hour."""
+        cboFirst, cboWatch, _cboPace = frmAsk.findChildren(Choice)
+        assert cboWatch.isHidden()
+        cboFirst.setCurrentIndex(3)
+        assert not cboWatch.isHidden()
+        cboWatch.setCurrentIndex(1)
+        return True
+
+    answers.extend([lambda _frmAsk: True, first])
+    window.page._begin("update", ["here:", "a", "b"])
+    window.page._begin("update", ["here:", "a", "b"])
+    dicUsual = {"blnStop": True, "blnBack": True}
+    assert fleet.lstAsked[0] == ("update", ["here:", "a", "b"], {}, 1, dicUsual | {"intWatch": 0})
+    assert fleet.lstAsked[1] == ("update", ["b", "here:", "a"], {}, 1, dicUsual | {"intWatch": 30})
 
 
 def test_a_round_is_shown(fleet: Fleet, window: Any) -> None:

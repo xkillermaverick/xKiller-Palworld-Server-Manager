@@ -249,6 +249,11 @@ def _update(objEngine: Engine, dicWith: dict[str, str | int]) -> Task:
     return objEngine.install_server(intSeconds=intSeconds, blnTry=not dicWith["untested"])
 
 
+def _undo_update(objEngine: Engine, _dicWith: dict[str, str | int]) -> Task:
+    """Goes back to the version from before the last update."""
+    return objEngine.undo_update()
+
+
 def _test(objEngine: Engine, _dicWith: dict[str, str | int]) -> Task:
     """Tries the newest version on a copy."""
     return objEngine.try_update()
@@ -397,6 +402,13 @@ ACTIONS: tuple[Action, ...] = (
         _update,
         (_MINUTES, Ask("untested", "1 updates even when the test failed", "number", 0, 1)),
         "Updating the server.",
+    ),
+    Action(
+        "undo_update",
+        "Undo the last update, and go back to the world before it",
+        "update",
+        _undo_update,
+        strBegun="Going back.",
     ),
     Action("test", "Test the update on a copy", "update", _test, strBegun="Testing the update."),
     Action(

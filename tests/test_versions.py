@@ -430,6 +430,12 @@ def test_the_page_offers_the_old_world(bench, window, monkeypatch, answers):
     for _ in range(3):
         btnUse.click()
     assert lstUsed == [(objKept, objMade), (objKept, None)]
+    # Undoing the update asks nothing, and takes the world that fits.
+    objEngine.undo_update()
+    assert lstUsed[2:] == [(objKept, objMade)]
+    monkeypatch.setattr(versions, "kept", lambda *_varWhat: [])
+    with pytest.raises(LaunchError, match="no older version"):
+        objEngine.undo_update()
 
 
 def test_steam_gets_the_whole_path_and_a_finished_download_without_a_server_is_explained(tmp_path, monkeypatch):

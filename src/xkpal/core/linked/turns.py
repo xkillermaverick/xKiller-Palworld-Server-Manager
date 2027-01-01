@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
+from .. import text
 from .code import LinkError
 from .line import Line, Reach
 
@@ -17,6 +19,10 @@ LONGEST = 3 * 3600.0
 GONE_FOR = 180.0
 STARTS_WITHIN = 900.0
 OPENS_WITHIN = 90.0
+# A server that is watched may be silent this long, for example while it saves a large world.
+SILENT_FOR = 120.0
+LOOKS_EVERY = 2.0
+MINUTE = 60.0
 
 
 class Step(StrEnum):
@@ -77,6 +83,10 @@ class Round:
     # How many work at the same time. 0 means all of them.
     intTogether: int = 1
     blnStopWhenWrong: bool = True
+    # The first server goes alone and is watched for so many minutes. The others follow only when it stayed healthy.
+    intWatch: int = 0
+    # It goes back to what it had before when it did not.
+    blnBack: bool = True
     dblBegan: float = field(default_factory=time.time)
     dblEnded: float = 0.0
     blnStopped: bool = False
@@ -112,7 +122,7 @@ async def play(objRound: Round, dicLines: dict[str, Line], fncChanged: Callable[
         objTurn.enmStep, objTurn.strNote = enmStep, strNote
         fncChanged()
 
-    async def one(objTurn: Turn) -> None:
+    async def one(objTurn: Turn, blnFirst: bool = False) -> None:
         """The turn of one server."""
         async with objRoom:
             if objRound.blnStopped or (objRound.blnStopWhenWrong and objRound.failed):
@@ -123,14 +133,24 @@ async def play(objRound: Round, dicLines: dict[str, Line], fncChanged: Callable[
                 objLine = dicLines.get(objTurn.strId)
                 if objLine is None:
                     raise LinkError("This server is not in the list any more.")
-                strSaid = await _work(objLine, objRound, lambda strNote: set_step(objTurn, Step.WORKING, strNote))
+
+                def note(strNote: str) -> None:
+                    """Shows what the server does now."""
+                    set_step(objTurn, Step.WORKING, strNote)
+
+                strSaid = await (_first(objLine, objRound, note) if blnFirst else _work(objLine, objRound, note))
             except LinkError as excError:
                 set_step(objTurn, Step.FAILED, str(excError))
+                objRound.blnStopped = objRound.blnStopped or blnFirst
             else:
                 set_step(objTurn, Step.DONE, strSaid)
 
     try:
-        await asyncio.gather(*(one(objTurn) for objTurn in objRound.lstTurns))
+        lstTurns = objRound.lstTurns
+        if objRound.intWatch and len(lstTurns) > 1:
+            await one(lstTurns[0], blnFirst=True)
+            lstTurns = lstTurns[1:]
+        await asyncio.gather(*(one(objTurn) for objTurn in lstTurns))
     finally:
         for objTurn in objRound.lstTurns:
             if objTurn.enmStep in (Step.WAITING, Step.WORKING):
@@ -166,6 +186,55 @@ async def _work(objLine: Line, objRound: Round, fncNote: Callable[[str], None]) 
         fncNote("Waiting until it answers")
         await _wait_until(objLine, _is_up, STARTS_WITHIN, "It was started, but does not answer.")
     return "" if dicSaid.get("job") else str(dicSaid.get("said", ""))
+
+
+async def _first(objLine: Line, objRound: Round, fncNote: Callable[[str], None]) -> str:
+    """The turn of the server that goes alone. Afterwards it has to run for some time without breaking."""
+    if objLine.enmReach is not Reach.HERE or not _is_up(objLine.dicState):
+        raise LinkError("It is not running, so it cannot show if the update is good. Choose another one.")
+    # A crash right after the update counts as well, also when the server came back by itself.
+    dblBroke = objLine.dicState.get("broke", 0.0)
+    strSaid = await _work(objLine, objRound, fncNote)
+    try:
+        fncNote("Waiting until it answers")
+        await _wait_until(objLine, _is_up, STARTS_WITHIN, "It has not answered since.")
+        await _watch(objLine, objRound, dblBroke, fncNote)
+    except LinkError as excError:
+        if not objRound.blnBack or objLine.enmReach is not Reach.HERE:
+            raise
+        raise LinkError(f"{excError} {await _undo(objLine, fncNote)}") from excError
+    return strSaid
+
+
+async def _watch(objLine: Line, objRound: Round, dblBroke: float, fncNote: Callable[[str], None]) -> None:
+    """Looks at a server for some time. Raises LinkError when it broke, or when it does not answer any more."""
+    dblSeen, intShown = time.monotonic(), 0
+    dblEnds = dblSeen + objRound.intWatch * MINUTE
+    while (dblLeft := dblEnds - time.monotonic()) > 0 and not objRound.blnStopped:
+        if objLine.enmReach is Reach.HERE:
+            if objLine.dicState.get("broke", 0.0) != dblBroke:
+                raise LinkError("It crashed.")
+            # A restart that somebody planned is no mistake, so only the time without an answer counts.
+            if _is_up(objLine.dicState) or objLine.dicState.get("job"):
+                dblSeen = time.monotonic()
+        if time.monotonic() - dblSeen > SILENT_FOR:
+            raise LinkError("It stopped answering.")
+        if (intLeft := math.ceil(dblLeft / MINUTE)) != intShown:
+            intShown = intLeft
+            fncNote(f"Watching it, {text.count(intLeft, 'minute')} left")
+        await asyncio.sleep(LOOKS_EVERY)
+
+
+async def _undo(objLine: Line, fncNote: Callable[[str], None]) -> str:
+    """Has the update undone, and says how that went."""
+    fncNote("Going back to the version before")
+    intBefore = int((objLine.dicState.get("ended") or {}).get("number", 0))
+    try:
+        await objLine.act("undo_update")
+        await _wait_for_job(objLine, intBefore, fncNote)
+    except LinkError as excError:
+        return f"It could not go back: {excError}"
+    return "It went back to the version before."
 
 
 async def _open_app(objLine: Line, fncNote: Callable[[str], None]) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QRectF, QSize, Qt
@@ -11,7 +12,7 @@ from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLineEdit, QScroll
 
 from ..core import text
 from ..core.engine import State
-from ..core.language import shown
+from ..core.language import Name, shown
 from ..core.linked.code import LinkError
 from ..core.linked.line import Reach
 from ..core.linked.turns import Job, Step, Turn
@@ -29,6 +30,8 @@ if TYPE_CHECKING:
 ROOM = (("next", 780), ("memory", 680), ("speed", 610), ("players", 500))
 NARROWEST = 400  # The line without any reading.
 WARNINGS = (0, 1, 5, 10, 15, 30)
+# Minutes a server is watched after its update, before the others follow.
+WATCHES = (10, 30, 60, 360, 1440)
 STEP_WORDS = {
     Step.WAITING: "Waiting for its turn.",
     Step.WORKING: "Working on it.",
@@ -244,7 +247,33 @@ def _field(objDialog: Ask, strTitle: str, wgtField: QWidget, strText: str = "") 
     objDialog.layFields.addSpacing(6)
 
 
-def ask_round(wgtParent: QWidget, objJob: Job, lstNames: Sequence[str]) -> tuple[dict[str, Any], int, bool] | None:
+@dataclass(slots=True)
+class How:
+    """How several servers do a job."""
+
+    dicWith: dict[str, Any] = field(default_factory=dict)
+    intTogether: int = 1
+    blnStop: bool = True
+    # Which one goes first, and for how many minutes it is watched before the others follow. 0 means not at all.
+    intFirst: int = 0
+    intWatch: int = 0
+    blnBack: bool = True
+
+
+def _switched(objDialog: Ask, strTitle: str, blnOn: bool, strText: str = "") -> Switch:
+    """Adds a line with a switch to a question."""
+    chkLine = Switch(strTitle, blnOn)
+    wgtLine = QWidget()
+    layLine = row(label(strTitle, "name"), chkLine)
+    layLine.setContentsMargins(0, 0, 0, 0)
+    wgtLine.setLayout(layLine)
+    objDialog.layFields.addWidget(wgtLine)
+    if strText:
+        objDialog.layFields.addWidget(label(strText, "soft"))
+    return chkLine
+
+
+def ask_round(wgtParent: QWidget, objJob: Job, lstNames: Sequence[str]) -> How | None:
     """Asks how several servers should do a job: what it needs, how many at once, and if a mistake ends the round."""
     strMany = lstNames[0] if len(lstNames) == 1 else f"{len(lstNames)} servers"
     if objJob.strId == "say":
@@ -266,7 +295,31 @@ def ask_round(wgtParent: QWidget, objJob: Job, lstNames: Sequence[str]) -> tuple
         for intMinutes in WARNINGS:
             cboWarn.addItem(shown(f"{text.count(intMinutes, 'minute')} before" if intMinutes else "No warning"), intMinutes)
         _field(objDialog, "Warn players", cboWarn, "Only when somebody is playing.")
-    cboPace, chkStop = Choice(), Switch("Stop on errors", True)
+    cboFirst, cboWatch, cboPace = Choice(), Choice(), Choice()
+    chkBack = chkStop = None
+    if len(lstNames) > 1 and objJob.strId == "update":
+        cboFirst.addItem(shown("No"), -1)
+        for intAt, strName in enumerate(lstNames):
+            cboFirst.addItem(Name(strName), intAt)
+        _field(objDialog, "Try it on one first", cboFirst, "The others follow only when it stays healthy.")
+        for intMinutes in WATCHES:
+            cboWatch.addItem(shown(text.duration(intMinutes * 60)), intMinutes)
+        _field(objDialog, "Watch it for", cboWatch)
+        strAlso = "To the world from before the update too. A backup is made first."
+        chkBack = _switched(objDialog, "Go back if it breaks", True, strAlso)
+        # The list with its name, the gap below it, and the switch with its words.
+        intAll = objDialog.layFields.count()
+        lstLater = [objDialog.layFields.itemAt(intAt) for intAt in range(intAll - 5, intAll)]
+
+        def chosen() -> None:
+            """Only a first server is watched."""
+            for objItem in lstLater:
+                if (wgtPart := objItem.widget()) is not None:
+                    wgtPart.setVisible(cboFirst.currentData() >= 0)
+            objDialog.fit()
+
+        cboFirst.currentIndexChanged.connect(chosen)
+        chosen()
     if len(lstNames) > 1:
         cboPace.addItem(shown("One by one"), 1)
         for intCount in (2, 3, 5):
@@ -277,11 +330,7 @@ def ask_round(wgtParent: QWidget, objJob: Job, lstNames: Sequence[str]) -> tuple
         cboPace.setCurrentIndex(cboPace.count() - 1 if objJob.strId in ("say", "save") else 0)
         strWhy = "Players can stay on the others meanwhile." if objJob.strId in ("restart", "update", "stop") else ""
         _field(objDialog, "Pace", cboPace, strWhy)
-        wgtStop = QWidget()
-        layStop = row(label("Stop on errors", "name"), chkStop)
-        layStop.setContentsMargins(0, 0, 0, 0)
-        wgtStop.setLayout(layStop)
-        objDialog.layFields.addWidget(wgtStop)
+        chkStop = _switched(objDialog, "Stop on errors", True)
     if objDialog.exec() != Ask.DialogCode.Accepted:
         return None
     dicWith: dict[str, Any] = {}
@@ -289,7 +338,13 @@ def ask_round(wgtParent: QWidget, objJob: Job, lstNames: Sequence[str]) -> tuple
         dicWith["message"] = txtMessage.text().strip()
     if objJob.blnWarns:
         dicWith["minutes"] = cboWarn.currentData()
-    return dicWith, int(cboPace.currentData() or 0) if len(lstNames) > 1 else 1, chkStop.isChecked()
+    objHow = How(dicWith, int(cboPace.currentData() or 0) if len(lstNames) > 1 else 1)
+    if chkStop is not None:
+        objHow.blnStop = chkStop.isChecked()
+    if chkBack is not None and cboFirst.currentData() >= 0:
+        objHow.intFirst, objHow.intWatch = cboFirst.currentData(), cboWatch.currentData()
+        objHow.blnBack = chkBack.isChecked()
+    return objHow
 
 
 def ask_name(wgtParent: QWidget, objServer: Server, lstGroups: Sequence[str]) -> tuple[str, str] | None:

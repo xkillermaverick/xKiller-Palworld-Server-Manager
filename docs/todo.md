@@ -110,7 +110,7 @@ Selling
 Running many
 
 - [x] Download a game update once and give it to every server on the computer. The others copy the game's files from the first one that has them, put them in place at once, and Steam still checks them. A new server starts that way too, and so does the copy for a test. What a test on a copy downloaded is used for the real update as well (`versions.set_aside`), so Steam sends it only once.
-- [ ] Try an update on one server first, and go on with the others only when it stayed healthy. Go back by itself when it did not.
+- [x] Try an update on one server first, and go on with the others only when it stayed healthy. It goes back by itself when it did not (Servers, pick several, Update; `_first` and `_watch` in `core/linked/turns.py`). Not yet: servers that update by themselves do not wait for the first one.
 - [x] Backups on S3 storage or in a WebDAV folder (`core/away.py`), with a number that stays there. One that comes back is opened first. Not over SFTP.
 - [ ] Move a server to another computer with one short stop.
 - [x] Room left: how many more servers fit on each computer, measured from what the ones there really use (Servers, Room left; `sizing.room_left`).

@@ -38,6 +38,7 @@ def state_row(objEngine: Engine, objNow: Snapshot) -> dict[str, Any]:
         "link": str(objNow.enmLink),
         "since": objNow.dblStartedAt,
         "silent": objNow.dblSilentSince,
+        "broke": objEngine.objOnline.last_break,
         "name": objInfo.strName if objInfo else "",
         "version": objInfo.strVersion if objInfo else "",
         "about": objInfo.strDescription if objInfo else "",

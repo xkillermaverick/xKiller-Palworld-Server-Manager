@@ -470,6 +470,8 @@ class Servers(BaseRuntime):
         intTogether: int = 1,
         *,
         blnStop: bool = True,
+        intWatch: int = 0,
+        blnBack: bool = True,
     ) -> Round:
         """Begins one job for these servers, in this order. Only one round goes on at a time."""
         if self.busy:
@@ -477,7 +479,7 @@ class Servers(BaseRuntime):
         if self._objLoop is None or not lstIds:
             raise LinkError("Select at least one server.")
         lstTurns = [Turn(strId, self._title(strId)) for strId in lstIds]
-        self.objRound = Round(BY_ID[strJob], lstTurns, dict(dicWith or {}), intTogether, blnStop)
+        self.objRound = Round(BY_ID[strJob], lstTurns, dict(dicWith or {}), intTogether, blnStop, intWatch, blnBack)
         # Kept here, because Python forgets a job that nobody holds on to.
         self._objPlay = asyncio.run_coroutine_threadsafe(self._begin(self.objRound), self._objLoop)
         self._changed()

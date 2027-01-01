@@ -378,10 +378,12 @@ class ServersPage(Page):
         lstNames = [objServer.strTitle for strId in lstIds if (objServer := self._server(strId))]
         if objPart is None or not lstNames:
             return
-        varHow = ask_round(self.frmWindow, BY_ID[strJob], lstNames)
-        if varHow is not None:
-            dicWith, intTogether, blnStop = varHow
-            self.objBridge.attempt(lambda: objPart.begin(strJob, lstIds, dicWith, intTogether, blnStop=blnStop))
+        objHow = ask_round(self.frmWindow, BY_ID[strJob], lstNames)
+        if objHow is not None:
+            # Whoever goes first stands first. The others keep their order.
+            lstIds = [lstIds[objHow.intFirst], *lstIds[: objHow.intFirst], *lstIds[objHow.intFirst + 1 :]]
+            dicHow = {"blnStop": objHow.blnStop, "intWatch": objHow.intWatch, "blnBack": objHow.blnBack}
+            self.objBridge.attempt(lambda: objPart.begin(strJob, lstIds, objHow.dicWith, objHow.intTogether, **dicHow))
             self.refresh()
 
     def _end_round(self) -> None:

@@ -228,6 +228,13 @@ class Installing(Trying):
 
         return self._begin("Changing the Palworld version", State.STOPPING, work)
 
+    def undo_update(self) -> Task:
+        """Goes back to the version from before the last update, and to the world of that time."""
+        lstKept = versions.kept(self._need()[0], self.objVersions)
+        if not lstKept:
+            raise LaunchError("There is no older version to go back to.")
+        return self.use_version(lstKept[0], self.world_for(lstKept[0])[1])
+
     def fetch_version(self, strManifest: str) -> Task:
         """Gets an older version from Steam, with the account that signed in. It is only put beside the others."""
         self._need_license_for("tool.versions")

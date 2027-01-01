@@ -23,6 +23,8 @@ New
 - Two people for dangerous things: on the control panel, going back to a backup, removing people or customers and emptying the bin can wait until somebody else agrees. Turn it on in Remote control, People.
 - An update that was tested on a copy first is no longer downloaded twice.
 - Several servers on one computer: a new Palworld is downloaded once. The other servers copy it from the first one, and Steam checks it.
+- Update several servers, but try it on one first: the others follow only when it ran well for as long as you choose. When it breaks, it goes back to the version before. Servers, pick several, Update.
+- Undo the last update is a command of its own, for the bots and the control panel too.
 - Your brand, for businesses: your own name, logo and links in the app, on the control panel and on its sign-in page. Customers reach your website, your Discord and your help from there.
 - The logo is a button now. In the app it opens your other servers, the control panel, your website and the server folder. On the control panel it opens your other servers and links, and on a phone every page.
 - The new blue and red logo in the app, on the control panel, on your website and on the icons.
