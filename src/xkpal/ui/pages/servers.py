@@ -89,7 +89,7 @@ class ServersPage(Page):
         self.dorCustomers = Door("crown", "orange", "Customers", "", self._customers)
         self.pnlMore.add(self.dorCustomers)
         self.add(self.pnlMore)
-        self.pnlRoom = Group("Room left", "For servers like this one, while all of them are busy.")
+        self.pnlRoom = Group("Room left", "How many more servers like this one fit in, while all of them are busy.")
         self.pnlRoom.hide()
         self.add(self.pnlRoom)
         self.finish()
@@ -173,7 +173,7 @@ class ServersPage(Page):
         """Shows a line for each computer."""
         self.pnlRoom.empty()
         for strWhere, intMore in dicRoom.items():
-            strWords = f"About {text.count(intMore, 'more server')}" if intMore else "Full"
+            strWords = f"About {intMore}" if intMore else "Full"
             self.pnlRoom.add(Line(strWhere, "", label(strWords, "good" if intMore else "warn", blnWrap=False)))
         self.pnlRoom.setVisible(bool(dicRoom))
 
