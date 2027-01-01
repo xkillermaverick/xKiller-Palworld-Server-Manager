@@ -7,6 +7,7 @@ import threading
 
 from ..access import Role
 from ..business.customers import FIRST_ROLE, ROLE, Customer, Customers
+from ..business.mail import Mail
 from ..engine import Engine
 from ..events import Kind, Level
 from ..features import BaseRuntime
@@ -30,6 +31,7 @@ class Renting(BaseRuntime):
         """Opens the book."""
         super().__init__(objEngine)
         self.objBook = Customers(objEngine.objPaths.pthRoot / FILE)
+        self.objMail = Mail(objEngine, self.objBook)
         self._dblLookedAt = 0.0
         self._dicCounted: dict[str, tuple[int, float]] = {}
         self._setTold: set[str] = set()
@@ -61,6 +63,7 @@ class Renting(BaseRuntime):
 
     def look(self, dblNow: float) -> None:
         """One round."""
+        self.objMail.look(dblNow)
         objServers: Servers | None = self.objEngine.objFeatures.get("servers")
         if objServers is None:
             return

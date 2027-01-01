@@ -51,6 +51,7 @@ def _bought(objShop: Shop, dicWhat: dict[str, Any], dblAt: float) -> None:
             strSession,
             dblAt,
             limits(dicPlan),
+            str(dicBuyer.get("email") or "").strip(),
         )
     )
 

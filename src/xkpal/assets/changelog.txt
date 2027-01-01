@@ -18,6 +18,7 @@ New
 - A starting world for events, lessons and tournaments: choose a backup under Backups, and the timetable puts it back at set times. How the world ended is backed up first.
 - A report for each month, under Console and on the control panel: how long the server was online each day, what broke it, restarts, backups and updates. Choose a time online you promised, and it says how much time you owe. The website can show the last days and planned maintenance.
 - Another server like this one: Servers, Add server, "A copy of this server". Mods, settings and limits come along, with a new world and free ports. The same page shows how many more servers fit on each computer.
+- Emails to customers, in your own words: a welcome with the link, a new password, ends soon, paused and back again. On the page Customers. They go out over the mail server of your alerts.
 - More limits for a customer: memory, processor cores, disk space and number of backups of each server. Your shop can send them too.
 - Customers who stop paying can still download their world for some days. How many is up to you. A backup is made whenever a server is paused.
 - View as: on the page Customers, see the control panel the way a customer sees it. Nothing can be changed meanwhile.

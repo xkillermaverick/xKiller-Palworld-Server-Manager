@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from ... import commercial
+from ...business.mail import LETTERS, Mail
 from ...settings import PLAN_NAMES
 from ..people import SiteError
 from . import END_LOOK, Asked, Route, number_of, shop, text_of
@@ -24,12 +25,53 @@ def _plan(dicAsked: Asked) -> dict[str, Any]:
         "intPeople": int(number_of(dicAsked, "people")),
         **{strField: int(number_of(dicAsked, strName)) for strName, strField in PLAN_NAMES.items()},
         "dblUntil": number_of(dicAsked, "until"),
+        "strEmail": text_of(dicAsked, "email", 254),
     }
 
 
 def _id(dicAsked: Asked) -> str:
     """Which customer is meant."""
     return text_of(dicAsked, "id", 40)
+
+
+def _mail(objHost: Host) -> Mail:
+    """What writes to customers."""
+    objRenting = objHost.objEngine.objFeatures.get("customers")
+    if objRenting is None:
+        raise SiteError("Turn on Customers in the app first.")
+    return objRenting.objMail
+
+
+def _letters(objHost: Host) -> dict[str, Any]:
+    """Every kind of email with its words."""
+    objMail, lstAll = _mail(objHost), []
+    for strKind, objLetter in LETTERS.items():
+        strSubject, strText, blnOwn = objMail.words(strKind)
+        lstAll.append(
+            {
+                "id": strKind,
+                "title": objLetter.strTitle,
+                "subject": strSubject,
+                "text": strText,
+                "own": blnOwn,
+                "gaps": [f"{{{strGap}}}" for strGap in objLetter.tupGaps],
+            }
+        )
+    return {"on": objHost.objDesk.book.mail().blnOn, "ready": objMail.ready, "letters": lstAll}
+
+
+def turn_mail(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Turns the emails on or off."""
+    blnOn = dicAsked.get("on") is True
+    objHost.objDesk.book.set_mail(blnOn=blnOn)
+    objHost.note(objCaller, "Emails to customers are on" if blnOn else "Emails to customers are off")
+
+
+def set_letter(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Keeps the owner's own words for a kind of email. Empty ones bring the usual words back."""
+    strKind = text_of(dicAsked, "id", 20)
+    _mail(objHost).set_words(strKind, text_of(dicAsked, "subject", 1000), text_of(dicAsked, "text", 10000))
+    objHost.note(objCaller, f"Email to customers changed: {LETTERS[strKind].strTitle}")
 
 
 def everyone(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
@@ -40,16 +82,18 @@ def everyone(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, A
         "ready": objHost.objDesk.book.rules().lstReady,
         "fetch": objHost.objDesk.book.rules().intFetchDays,
         "shops": shop.rows(objHost),
+        "mail": _letters(objHost),
         # The moment all of this stops, when there is no commercial license.
         "ends": commercial.grace_ends(objHost.objEngine) if commercial.left(objHost.objEngine) is not None else 0,
     }
 
 
-def add(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+def add(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
     """Takes a customer on, and gives the invitation, once."""
     objCustomer, strInvite = objHost.objDesk.take_on(text_of(dicAsked, "name", 80), **_plan(dicAsked))
     objHost.note(objCaller, f"New customer: {objCustomer.strName}")
-    return {"name": objCustomer.strName, "invite": strInvite}
+    blnSent = objHost.objDesk.book.mail().blnOn and bool(objCustomer.strEmail)
+    return {"name": objCustomer.strName, "invite": strInvite, "sent": blnSent}
 
 
 def change(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
@@ -68,11 +112,12 @@ def pause(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
     objHost.note(objCaller, f"Customer resumed: {objCustomer.strName}")
 
 
-def invite(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+def invite(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
     """A new invitation for a customer."""
     objCustomer, strInvite = objHost.objDesk.invite(_id(dicAsked))
     objHost.note(objCaller, f"{objCustomer.strName} was invited again")
-    return {"name": objCustomer.strName, "invite": strInvite}
+    blnSent = objHost.objDesk.write("password", objCustomer, strInvite)
+    return {"name": objCustomer.strName, "invite": strInvite, "sent": blnSent}
 
 
 def remove(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
@@ -114,6 +159,8 @@ ROUTES = (
     Route("POST", "/api/customers/pause", pause, "people", "customers", blnProof=True),
     Route("POST", "/api/customers/invite", invite, "people", "customers", blnProof=True),
     Route("POST", "/api/customers/fetch", fetching, "people", "customers"),
+    Route("POST", "/api/customers/mail", turn_mail, "people", "customers"),
+    Route("POST", "/api/customers/letter", set_letter, "people", "customers"),
     Route("POST", "/api/customers/look", look, "people", "customers"),
     Route("POST", END_LOOK, end_look),
     Route("POST", "/api/customers/remove", remove, "people", "customers", blnProof=True, fncSecond=_leaving),

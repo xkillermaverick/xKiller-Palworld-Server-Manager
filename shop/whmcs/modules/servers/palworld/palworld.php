@@ -48,7 +48,7 @@ function palworld_CreateAccount(array $dicParams): string
 {
     $dicClient = $dicParams['clientsdetails'] ?? [];
     $strName = trim(($dicClient['firstname'] ?? '') . ' ' . ($dicClient['lastname'] ?? ''));
-    return palworld_do(__FUNCTION__, $dicParams, ['do' => 'create', 'name' => $strName] + palworld_plan($dicParams));
+    return palworld_do(__FUNCTION__, $dicParams, ['do' => 'create', 'name' => $strName, 'email' => (string) ($dicClient['email'] ?? '')] + palworld_plan($dicParams));
 }
 
 /** Not paid: pauses the servers. The worlds stay. */

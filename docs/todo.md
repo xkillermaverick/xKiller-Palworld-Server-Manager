@@ -120,7 +120,7 @@ Looking professional
 
 - [x] Own name, logo and links on the control panel, its sign-in page and in the window (Your brand, with a commercial license). Colors and an address of its own were there before.
 - [x] The logo as a button: the other servers, the pages on a phone, the websites and the links behind it.
-- [ ] Own texts for the emails a shop or a customer gets.
+- [x] Emails to customers in own words: welcome, new password, ends soon, paused and back again (Customers, Emails to customers; `core/business/mail.py`). Off until somebody turns it on. Tried with a stand-in mail server only.
 - [x] A public status page with planned maintenance: the element "Time online" of the website shows a bar for each day and when the server closes for work.
 - [x] A monthly report for each server: time online, players, restarts, backups, what broke and what was done (`core/online.py`; Console, Report, and the page Report on the control panel, which can be printed). Customers see the one of their own servers. It is not sent by email.
 - [x] Sign in with the company's own accounts (OpenID Connect; `core/site/company.py`, [company-sign-in.md](company-sign-in.md)). Free for everybody. Tried with a stand-in only, never with a real company.

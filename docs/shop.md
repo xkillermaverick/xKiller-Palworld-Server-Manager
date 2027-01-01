@@ -72,13 +72,13 @@ WHMCS then makes, pauses, resumes and removes customers by its own rules. Your b
 Every other shop can send the same messages: `POST` to `/shop/order`, with a small JSON text and a signature.
 
 ```json
-{"do": "create", "order": "1007", "name": "Clan Wolf", "servers": 1, "players": 32, "people": 5, "once": "f3a9"}
+{"do": "create", "order": "1007", "name": "Clan Wolf", "servers": 1, "players": 32, "people": 5, "email": "wolf@example.com", "once": "f3a9"}
 ```
 
 | `do` | What happens |
 |---|---|
 | `test` | Nothing. The answer says that the key is right |
-| `create` | A new customer. `servers`, `players`, `people` and `until` (seconds since 1970) are the plan. Each server can also have `memory` and `disk` in GB, `cores` and `backups` |
+| `create` | A new customer. `servers`, `players`, `people` and `until` (seconds since 1970) are the plan. Each server can also have `memory` and `disk` in GB, `cores` and `backups`. `email` can stay away |
 | `change` | Another plan. What you leave out stays |
 | `pause` | The servers close. `why` is the reason the customer sees |
 | `resume` | The servers can start again |
@@ -105,6 +105,20 @@ strTime = str(int(time.time()))
 strSeal = hmac.new(strKey.encode(), f"{strTime}.{strBody}".encode(), hashlib.sha256).hexdigest()
 dicHeaders = {"X-Palworld-Signature": f"t={strTime},v1={strSeal}"}
 ```
+
+## Emails to your customers
+
+On the page **Customers**: **Emails to customers**. Off until you turn it on. Everybody whose email address is known then hears of five things, each one once:
+
+| Email | When |
+|---|---|
+| Welcome | A new customer, with the link for the password |
+| New password | You press **Reset password** |
+| Ends soon | Three days before the paid time is over |
+| Paused | The servers were paused, with the reason |
+| Back again | They can be used again |
+
+**Edit** changes the words. `{name}`, `{link}`, `{date}`, `{reason}` and `{site}` are filled in, and `{site}` is the name of your brand. The emails go out over the mail server under **Alerts**, **Email** in the app, and the alerts themselves can stay off. Stripe, WHMCS and your own shop send the address along. When WHMCS already writes to your customers, leave this off.
 
 ## Your brand
 

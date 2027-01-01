@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from ..events import Kind, Level
-from .customers import NAME_LIMIT, Customer, CustomerError, Customers
+from .customers import NAME_LIMIT, Customer, CustomerError, Customers, is_email
 from .desk import Desk
 
 if TYPE_CHECKING:
@@ -42,6 +42,7 @@ class Order:
     dblAt: float = 0.0
     # What each server may use, by the names of the settings behind it.
     dicLimits: dict[str, int] = field(default_factory=dict)
+    strEmail: str = ""
 
 
 @dataclass(slots=True)
@@ -124,6 +125,7 @@ class Shop:
                     intPlayers=objOrder.intPlayers,
                     intPeople=objOrder.intPeople,
                     **objOrder.dicLimits,
+                    strEmail=objOrder.strEmail if is_email(objOrder.strEmail) else "",
                     dblUntil=objOrder.dblUntil,
                     intWaiting=max(1, min(MOST_SERVERS, objOrder.intServers)),
                     strClaim=claim_of(objOrder.strProof),

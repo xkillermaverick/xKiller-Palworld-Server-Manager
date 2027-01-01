@@ -57,6 +57,7 @@ class Desk:
             "servers": [{"id": strId, "name": self._objShares.title(strId)} for strId in objCustomer.lstServers],
             "players": objCustomer.intPlayers,
             "people": objCustomer.intPeople,
+            "email": objCustomer.strEmail,
             "limits": objCustomer.limits,
             "until": objCustomer.dblUntil,
             "paused": objCustomer.pause,
@@ -104,7 +105,14 @@ class Desk:
             objBook.remove(objCustomer.strId)
             raise
         self.now()
+        self.write("welcome", objCustomer, strInvite)
         return objCustomer, strInvite
+
+    def write(self, strKind: str, objCustomer: Customer, strInvite: str) -> bool:
+        """Sends the customer the link. Says if an email is on its way."""
+        objRenting = self._objHost.objEngine.objFeatures.get("customers")
+        strLink = f"{self._objHost.outside}/control#invite={strInvite}"
+        return objRenting is not None and objRenting.objMail.send(strKind, objCustomer, link=strLink)
 
     def change(self, strId: str, **dicWith: Any) -> Customer:
         """Changes the plan."""

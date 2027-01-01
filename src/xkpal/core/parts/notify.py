@@ -14,9 +14,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from email.message import EmailMessage
+from email.utils import formataddr, formatdate
 
 from .. import account
 from ..business import signed
@@ -115,19 +116,29 @@ def send_discord(objEngine: Engine, objEvent: Event) -> None:
 
 
 def send_email(objEngine: Engine, objEvent: Event) -> None:
-    """Sends an alert by email, over an encrypted connection unless the user turned that off."""
-    objOptions = objEngine.settings.objNotifications.objEmail
-    strSender = objOptions.strSender or objOptions.strUsername
-    if not objOptions.strHost or not strSender or not objOptions.lstRecipients:
+    """Sends an alert by email."""
+    lstTo = objEngine.settings.objNotifications.objEmail.lstRecipients
+    if not lstTo:
         raise AlertError("Fill in the mail server, sender and at least one recipient.")
-    objMessage = EmailMessage()
-    objMessage["Subject"] = " ".join(f"Palworld server: {objEvent.strTitle}".split())
-    objMessage["From"] = strSender
-    objMessage["To"] = ", ".join(objOptions.lstRecipients)
-    objMessage.set_content(
+    strText = (
         f"{objEvent.strTitle}\n\n{objEvent.strDetail}\n\n{time.strftime('%c', time.localtime(objEvent.dblAt))}\n"
         f"{_seal(objEngine)}\n"
     )
+    post_mail(objEngine, lstTo, f"Palworld server: {objEvent.strTitle}", strText)
+
+
+def post_mail(objEngine: Engine, lstTo: Sequence[str], strSubject: str, strText: str, strFrom: str = "") -> None:
+    """Hands an email to the mail server, over an encrypted connection unless the user turned that off."""
+    objOptions = objEngine.settings.objNotifications.objEmail
+    strSender = objOptions.strSender or objOptions.strUsername
+    if not objOptions.strHost or not strSender:
+        raise AlertError("Fill in the mail server and the sender under Alerts first.")
+    objMessage = EmailMessage()
+    objMessage["Subject"] = " ".join(strSubject.split())
+    objMessage["From"] = formataddr((" ".join(strFrom.split()), strSender)) if strFrom else strSender
+    objMessage["To"] = ", ".join(lstTo)
+    objMessage["Date"] = formatdate(localtime=True)
+    objMessage.set_content(strText)
     objContext = ssl.create_default_context()
     try:
         if objOptions.strSecurity == "tls":

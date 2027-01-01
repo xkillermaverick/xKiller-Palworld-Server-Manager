@@ -43,6 +43,7 @@ def _create(objShop: Shop, dicSaid: dict[str, Any], strSite: str) -> dict[str, A
             whole(dicSaid.get("people"), 5),
             float(whole(dicSaid.get("until"), 0)),
             dicLimits=limits(dicSaid),
+            strEmail=str(dicSaid.get("email", "")).strip(),
         )
     )
     return _said(objShop, objCustomer) | {"link": _link(strSite, strInvite)}

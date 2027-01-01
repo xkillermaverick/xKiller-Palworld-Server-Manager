@@ -6,6 +6,7 @@ import { ago, count, day } from "/site/words.js";
 import { invitation } from "/site/pages/invitation.js";
 import { enter } from "/site/pages/license.js";
 import { face } from "/site/pages/players.js";
+import { letters } from "/site/pages/letters.js";
 import { shopCard } from "/site/pages/shop.js";
 
 const MONTH = 30 * 86400;
@@ -22,6 +23,7 @@ function plan(dicOne, lstServers) {
   return open(dicOne ? dicOne.name : "New customer", (close) => {
     const setChosen = new Set(dicOne?.servers.map((dicServer) => dicServer.id));
     const objName = field("Name", { maxlength: 40, value: dicOne?.name ?? "" });
+    const objEmail = field("Email address", { type: "email", maxlength: 254, value: dicOne?.email ?? "" });
     const objPlayers = field("Players per server", { type: "number", min: 0, max: 1000, value: dicOne?.players ?? 32 }, "0 means no limit.");
     const objPeople = field("People they can invite", { type: "number", min: 0, max: 100, value: dicOne?.people ?? 5 });
     const limit = (strName, strLabel, strHelp) => field(strLabel, { type: "number", min: 0, value: dicOne?.limits[strName] ?? 0 }, strHelp);
@@ -44,11 +46,11 @@ function plan(dicOne, lstServers) {
       }),
       lstFree.length ? null : make("p", { class: "soft" }, "Every server is taken."),
     );
-    const elmForm = make("form", { method: "dialog", novalidate: true }, dicOne ? null : objName.elmAll, elmServers, objUntil.elmAll, objPlayers.elmAll, objPeople.elmAll, elmLimits);
+    const elmForm = make("form", { method: "dialog", novalidate: true }, dicOne ? null : objName.elmAll, objEmail.elmAll, elmServers, objUntil.elmAll, objPlayers.elmAll, objPeople.elmAll, elmLimits);
     elmForm.append(make("div", { class: "foot" }, button("Cancel", () => close()), make("button", { type: "submit", class: "button primary" }, dicOne ? "Save" : "Create link")));
     elmForm.addEventListener("submit", (objEvent) => {
       objEvent.preventDefault();
-      close({ id: dicOne?.id, name: objName.elmInput.value.trim(), servers: [...setChosen], players: Number(objPlayers.elmInput.value), people: Number(objPeople.elmInput.value), until: asMoment(objUntil.elmInput.value), ...Object.fromEntries(Object.entries(dicLimits).map(([strName, objOne]) => [strName, Number(objOne.elmInput.value)])) });
+      close({ id: dicOne?.id, name: objName.elmInput.value.trim(), email: objEmail.elmInput.value.trim(), servers: [...setChosen], players: Number(objPlayers.elmInput.value), people: Number(objPeople.elmInput.value), until: asMoment(objUntil.elmInput.value), ...Object.fromEntries(Object.entries(dicLimits).map(([strName, objOne]) => [strName, Number(objOne.elmInput.value)])) });
     });
     return [elmForm];
   });
@@ -77,7 +79,7 @@ export async function show(elmPage, objSite) {
     const again = async () => {
       if (!(await sure(`Invite ${dicOne.name} again?`, "The old password and two-step sign-in stop working.", "Create new link"))) return;
       const dicSaid = await post("/api/customers/invite", { id: dicOne.id });
-      await invitation(dicSaid.name, dicSaid.invite);
+      await invitation(dicSaid.name, dicSaid.invite, dicSaid.sent);
       await read();
     };
     const look = async () => {
@@ -100,18 +102,18 @@ export async function show(elmPage, objSite) {
     const dicPlan = await plan(null, lstServers);
     if (!dicPlan) return;
     const dicNew = await post("/api/customers/add", dicPlan);
-    await invitation(dicNew.name, dicNew.invite);
+    await invitation(dicNew.name, dicNew.invite, dicNew.sent);
     await read();
   }
 
   async function read() {
-    const { customers: lstAll, servers: lstServers, ready: lstReady, shops: lstShops, ends: dblEnds, fetch: intFetch } = await get("/api/customers");
+    const { customers: lstAll, servers: lstServers, ready: lstReady, shops: lstShops, ends: dblEnds, fetch: intFetch, mail: dicMail } = await get("/api/customers");
     const intFree = lstServers.filter((dicServer) => !dicServer.customer).length;
     const elmFoot = make("div", { class: "foot" }, make("span", { class: "soft" }, intFree ? count(intFree, "free server") : ""), button("New customer", () => add(lstServers), "primary"));
     const enterKey = async () => (await enter()) && read();
     const elmLicense = dblEnds ? card("Commercial license", `Without one, this page stops on ${day(dblEnds)}.`, make("div", { class: "foot" }, button("Enter product key", enterKey, "primary"))) : null;
     const elmFetch = choice([0, 7, 14, 30, 90].map((intDays) => [String(intDays), intDays ? count(intDays, "day") : "Off"]), String(intFetch), "Download the world after the end", (strDays) => change("/api/customers/fetch", { days: Number(strDays) }, "Saved."));
-    elmBody.replaceChildren(...(elmLicense ? [elmLicense] : []), card("", "", lstAll.length ? table(["Name", "Servers", "Paid until", ""], lstAll.map((dicOne) => row(dicOne, lstServers))) : empty("users-round", "No customers yet", "Each customer only sees the servers they rent."), elmFoot), shopCard(lstShops, lstServers, lstReady, read), card("", "", line("Download the world after the end", "Customers who stop paying can still sign in and take their world along.", elmFetch)));
+    elmBody.replaceChildren(...(elmLicense ? [elmLicense] : []), card("", "", lstAll.length ? table(["Name", "Servers", "Paid until", ""], lstAll.map((dicOne) => row(dicOne, lstServers))) : empty("users-round", "No customers yet", "Each customer only sees the servers they rent."), elmFoot), shopCard(lstShops, lstServers, lstReady, read), letters(dicMail, read), card("", "", line("Download the world after the end", "Customers who stop paying can still sign in and take their world along.", elmFetch)));
   }
 
   elmPage.append(make("h1", {}, "Customers"), elmBody);

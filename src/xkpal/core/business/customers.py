@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import secrets
 import threading
 import time
@@ -26,6 +27,14 @@ NAME_LIMIT = 40
 ENDED_KEPT = 2000
 
 
+def is_email(strText: str) -> bool:
+    """Says if this can be the address of one person. Whether it exists, only an email can tell."""
+    return (
+        len(strText) <= 254
+        and re.fullmatch(r"[^@\s,;:<>()\[\]\"\\]+@[^@\s,;:<>()\[\]\"\\]+\.[^@\s,;:<>()\[\]\"\\]+", strText) is not None
+    )
+
+
 class CustomerError(ValueError):
     """Something about a customer that cannot be done, in words for the owner."""
 
@@ -46,6 +55,10 @@ class Customer:
     intCores: int = 0
     intDisk: int = 0
     intBackups: int = 0
+    # Where emails go, and what was said already: why it is paused, and the end somebody was told about.
+    strEmail: str = ""
+    strPauseTold: str = ""
+    dblEndTold: float = 0.0
     # Until when it is paid. 0 means there is no end.
     dblUntil: float = 0.0
     blnPaused: bool = False
@@ -100,6 +113,14 @@ class ShopRules:
 
 
 @dataclass(slots=True)
+class MailRules:
+    """The emails to customers: if there are any, and the owner's own words for each kind, as a subject and a text."""
+
+    blnOn: bool = False
+    dicTexts: dict[str, list[str]] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
 class Kept:
     """Everything in the file."""
 
@@ -109,6 +130,7 @@ class Kept:
     # The servers this manager gave limits. They lose them when nobody rents them any more.
     lstLimited: list[str] = field(default_factory=list)
     objShop: ShopRules = field(default_factory=ShopRules)
+    objMail: MailRules = field(default_factory=MailRules)
     # Orders that ended. A late copy of an old message must not bring one back.
     lstEnded: list[str] = field(default_factory=list)
 
@@ -173,6 +195,9 @@ class Customers:
             for strField in PLAN_NAMES.values():
                 dblMost = LIMITS[PlanLimits, strField][1]
                 setattr(objNew, strField, int(max(0, min(dblMost, getattr(objNew, strField)))))
+            objNew.strEmail = objNew.strEmail.strip()
+            if objNew.strEmail and not is_email(objNew.strEmail):
+                raise CustomerError("Type the email address again.")
             objNew.strWhy = " ".join(objNew.strWhy.split())[:200]
             self._take(objNew, objNew.lstServers)
             self._objKept.lstCustomers[self._objKept.lstCustomers.index(objCustomer)] = objNew
@@ -225,6 +250,26 @@ class Customers:
             if strServer in self._objKept.objShop.lstReady:
                 self._objKept.objShop.lstReady.remove(strServer)
         objCustomer.lstServers = lstServers
+
+    # Emails
+
+    def mail(self) -> MailRules:
+        """What is sent to customers now."""
+        with self._lckGuard:
+            return replace(self._objKept.objMail, dicTexts=dict(self._objKept.objMail.dicTexts))
+
+    def set_mail(self, **dicWith: object) -> None:
+        """Changes that."""
+        with self._lckGuard:
+            self._objKept.objMail = replace(self._objKept.objMail, **dicWith)  # type: ignore[arg-type]
+            self._save()
+
+    def told(self, strId: str, strPause: str, dblEnd: float) -> None:
+        """Remembers what a customer knows now."""
+        with self._lckGuard:
+            objCustomer = self.find(strId)
+            objCustomer.strPauseTold, objCustomer.dblEndTold = strPause, dblEnd
+            self._save()
 
     # The shop
 

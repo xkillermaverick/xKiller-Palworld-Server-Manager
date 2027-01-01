@@ -311,6 +311,11 @@ class Host:
         strWay = "https" if objOptions.blnSecure else "http"
         return f"{strWay}://{f'[{strWho}]' if ':' in strWho else strWho}:{objOptions.intPort}"
 
+    @property
+    def outside(self) -> str:
+        """The address for somebody who is not on this network, when there is one."""
+        return f"https://{self.strDoorName}" if self.strDoorName else self.address()
+
     def own_address(self, strPage: str) -> str:
         """The control panel for a browser on this computer, with a key that signs it in once."""
         strWay = "https" if self.options.blnSecure else "http"
