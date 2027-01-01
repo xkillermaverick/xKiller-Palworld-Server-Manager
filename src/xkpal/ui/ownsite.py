@@ -9,11 +9,11 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QCheckBox, QGridLayout, QLineEdit, QVBoxLayout, QWidget
 
-from ..core import addresses, colors, themefile
+from ..core import access, addresses, colors, themefile
 from ..core.events import Kind
 from ..core.language import shown
 from ..core.layout import LINUX
-from ..core.site import numbers
+from ..core.site import company, numbers
 from ..core.site.certificate import fingerprint
 from ..core.site.host import PAGES
 from ..core.site.people import SiteError
@@ -176,6 +176,7 @@ class OwnSite(QWidget):
         pnlStay.number("Sign out after", "", self.objOptions, "intStayDays", "days")
         pnlStay.number("Sign out when unused for", "", self.objOptions, "intIdleHours", "hours")
         wgtPane.layColumn.addWidget(pnlStay)
+        wgtPane.layColumn.addWidget(self._company())
         pnlRecall = Form(self.objBridge, "Bring back one player")
         pnlRecall.number(
             "Times a week",
@@ -193,6 +194,53 @@ class OwnSite(QWidget):
             "blnSecond",
         )
         wgtPane.layColumn.addWidget(pnlSecond)
+
+    def _company(self) -> Fold:
+        """The sign-in of a company: where it is, and who gets in by it."""
+        objOptions = self.objOptions
+
+        def turn(blnOn: bool) -> None:
+            """The button appears on the sign-in page, or goes."""
+            objOptions.blnCompany = blnOn
+
+        pnlCompany = Fold(
+            self.objBridge,
+            "Company sign-in",
+            "Google Workspace, Microsoft Entra, Okta, Keycloak and others with OpenID Connect.",
+            objOptions.blnCompany,
+            turn,
+        )
+        frmInside = pnlCompany.pnlInside
+        frmInside.text("Address", "", objOptions, "strCompany", "https://accounts.google.com", blnWide=True)
+        frmInside.text("Client ID", "", objOptions, "strCompanyId", blnWide=True)
+        frmInside.secret("Client secret", "", company.KEPT_AS)
+        frmInside.text("Name on the button", "", objOptions, "strCompanyName", "Google")
+        lstRoles = [
+            objRole for objRole in access.roles(self.objEngine.settings.objAccess.lstRoles) if objRole.strId != "owner"
+        ]
+        frmInside.choice(
+            "New people",
+            "What somebody from the company gets who has no account here.",
+            objOptions,
+            "strCompanyRole",
+            (("", "No access"), *((objRole.strId, objRole.strName) for objRole in lstRoles)),
+        )
+        wgtDomains = Lines(objOptions.lstCompanyDomains, "example.com", self._list("lstCompanyDomains"), "Add ending")
+        strText = "Only these new people. Google needs at least one."
+        frmInside.add(Line("Email addresses ending in", strText, wgtDomains, blnStacked=True))
+
+        def copy() -> None:
+            """Copies what the company's settings ask for."""
+            strAddress = self._address() or f"https://{addresses.home()}:{objOptions.intPort}"
+            self._copy(f"{strAddress}{company.PLACE}/back", "The return address was copied.")
+
+        def test() -> None:
+            """Asks the company about itself."""
+            if self.objHost is not None:
+                self.objBridge.run(self.objHost.objCompany.test, strSaid="The address is right.")
+
+        frmInside.add_row(button("Copy return address", copy), button("Test", test), 1, blnJoined=False)
+        return pnlCompany
 
     def _numbers(self) -> Fold:
         """The address for a program that collects numbers. Its key is made when this is turned on."""

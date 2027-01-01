@@ -58,6 +58,7 @@ These are asked directly by your computer, and see your IP address. Most of them
 - **Let's Encrypt or ZeroSSL:** the name of your website, for its certificate. These names are public.
 - **Cloudflare:** everything visitors send and see, when you lead the control panel or a website through Cloudflare.
 - **VirusTotal:** the fingerprint of a file, and the file itself only if you allow that.
+- **The sign-in of your company:** who comes to the control panel, when you turn that on. It tells the app their name and email address.
 - **Discord, Telegram, Slack, Pushover, ntfy, email and webhooks:** the alerts and commands you set up.
 
 ## If you do not want that

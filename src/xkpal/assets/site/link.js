@@ -55,7 +55,7 @@ export async function ask(strWay, strPath, dicWhat = null, strAt = null) {
   }
   if (objAnswer.ok) return varSaid;
   if (objAnswer.status === 401 && varSaid.prove) {
-    if (!(await proveAgain())) throw new Refused("", 401, true);
+    if (!(await proveAgain(varSaid.company))) throw new Refused("", 401, true);
     return ask(strWay, strPath, dicWhat, strAt);
   }
   if (objAnswer.status === 401) {
@@ -69,7 +69,9 @@ export const get = (strPath) => ask("GET", strPath);
 export const post = (strPath, dicWhat, strAt) => ask("POST", strPath, dicWhat, strAt);
 
 /** Asks for the password once more, before something important. */
-function proveAgain() {
+function proveAgain(blnCompany) {
+  // Whoever came through the company may have no password here. Coming through it again proves the same.
+  if (blnCompany) return open("Sign in again", (close) => [make("p", { class: "soft" }, "This needs a fresh sign-in."), make("div", { class: "foot" }, button("Cancel", () => close(false)), button("Continue", () => location.assign("/control/company"), "primary"))]);
   return open("Confirm your password", (close) => {
     const { elmInput, elmAll } = field("Password", { type: "password", autocomplete: "current-password" });
     const elmWrong = make("p", { class: "wrong", role: "alert" });

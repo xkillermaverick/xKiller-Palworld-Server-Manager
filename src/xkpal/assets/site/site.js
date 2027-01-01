@@ -109,7 +109,8 @@ function signIn(strWords = "") {
       elmGo.disabled = false;
     }
   });
-  outside(make("h1", {}, "Sign in"), dicHello.welcome ? make("p", { class: "soft" }, dicHello.welcome) : null, elmForm);
+  const elmCompany = dicHello.company ? make("a", { class: "button wide", href: "/control/company" }, dicHello.company.name ? `Sign in with ${dicHello.company.name}` : "Sign in with your company") : null;
+  outside(make("h1", {}, "Sign in"), dicHello.welcome ? make("p", { class: "soft" }, dicHello.welcome) : null, elmForm, elmCompany);
 }
 
 /** Answers an invitation with a password. The secret stands behind the # and so never reaches a log. */
@@ -350,13 +351,21 @@ async function inside() {
 
 /* Begin */
 
+// Why somebody who came back from the company's sign-in page is not in.
+const NOT_IN = {
+  failed: "The company sign-in did not work. Try again.",
+  unknown: "This account has no access here. Ask whoever looks after this site.",
+  taken: "Your name already has an account here. Sign in with its password, then connect the two under your account.",
+};
+
 async function begin() {
   const strInvite = location.hash.startsWith("#invite=") ? location.hash.slice(8) : "";
   // The app opened the browser: the key, and then the page to show.
   const [strKey, strPage] = location.hash.startsWith("#here=") ? location.hash.slice(6).split("/") : [];
   const strOrder = new URLSearchParams(location.search).get("order");
+  const strNotIn = location.hash.startsWith("#company=") ? NOT_IN[location.hash.slice(9)] ?? NOT_IN.failed : "";
   // The secret does not stay in the address or in the history.
-  if (strInvite || strKey || strOrder) history.replaceState(null, "", strPage ? `${location.pathname}#${strPage}` : location.pathname);
+  if (strInvite || strKey || strOrder || strNotIn) history.replaceState(null, "", strPage ? `${location.pathname}#${strPage}` : location.pathname);
   await learn();
   if (strKey) await post("/api/here", { key: strKey }).catch(() => {});
   if (strPage === "maker") {
@@ -371,8 +380,8 @@ async function begin() {
   }
   if (strInvite) await invitation(strInvite);
   else if (strOrder) await bought(strOrder);
-  else if (dicHello.signed) await inside().catch(() => signIn());
-  else signIn();
+  else if (dicHello.signed) await inside().then(() => strNotIn && say(strNotIn)).catch(() => signIn());
+  else signIn(strNotIn);
 }
 
 /** Says which system this is and how its lists look, so that the style sheet can follow it. */

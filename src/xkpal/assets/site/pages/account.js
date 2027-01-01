@@ -90,6 +90,13 @@ export async function show(elmPage, objSite) {
     await post("/api/sign-out", {});
     location.replace("/");
   };
+  const dicCompany = dicMe.company;
+  const connect = async () => location.assign((await post("/api/me/company", {})).address);
+  const disconnect = async () => {
+    await post("/api/me/company/end", {});
+    await objSite.renew();
+  };
+  const elmCompany = dicCompany ? line(dicCompany.name || "Company sign-in", dicCompany.on ? "Connected." : "Sign in without a password here.", dicCompany.on ? (dicCompany.only ? null : button("Disconnect", disconnect)) : button("Connect", connect)) : "";
   const strHelp = dicMe.two_step ? `On. ${dicMe.spares} spare codes are left.` : "A code from the phone after the password.";
   elmPage.append(
     make("div", { class: "top" }, make("h1", { translate: "no" }, dicMe.name), make("span", { class: "soft" }, dicMe.role), button("Sign out", leave, "", "log-out")),
@@ -97,8 +104,9 @@ export async function show(elmPage, objSite) {
     card(
       "Signing in",
       "",
-      line("Password", "", button("Change", changePassword)),
-      line("Two-step sign-in", strHelp, dicMe.two_step ? button("Turn off", endTwoStep) : button("Turn on", () => begin(objSite), "primary")),
+      dicCompany?.only ? "" : line("Password", "", button("Change", changePassword)),
+      dicCompany?.only ? "" : line("Two-step sign-in", strHelp, dicMe.two_step ? button("Turn off", endTwoStep) : button("Turn on", () => begin(objSite), "primary")),
+      elmCompany,
     ),
     card("Language", "Only for you, on this device.", objSite.languages()),
     card("Devices", "", elmVisits),

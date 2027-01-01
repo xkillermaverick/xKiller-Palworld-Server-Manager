@@ -65,7 +65,7 @@ class Accounts(_Changing):
                 objOne.blnStopped,
                 objOne.dblEnds,
                 objOne.two_step,
-                bool(objOne.strProof),
+                bool(objOne.strProof or objOne.strCompany),
                 self._seen(objOne),
             )
             for objOne in lstAll
@@ -91,7 +91,7 @@ class Accounts(_Changing):
             strNote = "Suspended."
         elif objOne.out:
             strNote = "Access has ended."
-        elif not objOne.strProof:
+        elif not (objOne.strProof or objOne.strCompany):
             strNote = "Invited."
         else:
             strNote = f"Last seen {self._seen(objOne)}." if objOne.dblSeen else "Not here yet."

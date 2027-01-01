@@ -481,5 +481,7 @@
     "Destination",
     "Overwrite",
     "MMMM yyyy",
-    "PalServer 2"
+    "PalServer 2",
+    "openid email profile",
+    "Google"
 ]

@@ -99,6 +99,9 @@ class Signing:
             "signed": await self._objServer.caller(objRequest) is not None,
             "empty": not self._objHost.objPeople.everyone(),
         }
+        if self._objHost.objCompany.on:
+            # The button for the accounts of a company, and what stands on it.
+            dicSaid["company"] = {"name": self._objHost.objCompany.name}
         if objOptions.blnPublic:
             objMetrics = objNow.objMetrics
             dicSaid["public"] = {
@@ -132,15 +135,17 @@ class Signing:
                 Kind.SIGN_IN, "Wrong sign-in on the control panel", f"{strName[:40]!r} from {objAddress}", Level.WARNING
             )
             return said(403, "The name, the password or the code is not right.")
-        return await self._signed_in(objRequest, objMember)
+        return await self.let_in(objRequest, objMember)
 
-    async def _signed_in(self, objRequest: web.Request, objMember: people.Member) -> web.Response:
+    async def let_in(self, objRequest: web.Request, objMember: people.Member, *, blnCompany: bool = False) -> web.Response:
         """Gives the browser its cookie."""
         objHost, objAddress = self._objHost, objRequest[ADDRESS]
         strBrowser = browser_name(objRequest.headers.get("User-Agent", ""))
         objHost.objShield.right(objAddress, objMember.strName)
         blnNew = objHost.objPeople.from_new_place(objMember, strBrowser, str(objAddress))
-        strSecret = await asyncio.to_thread(objHost.objPeople.sign_in, objMember, strBrowser, str(objAddress))
+        strSecret = await asyncio.to_thread(
+            functools.partial(objHost.objPeople.sign_in, objMember, strBrowser, str(objAddress), blnCompany=blnCompany)
+        )
         self._objEngine.announce_event(
             Kind.SIGN_IN, f"{objMember.strName} signed in on the control panel", f"{strBrowser}, from {objAddress}"
         )
@@ -214,7 +219,7 @@ class Signing:
         await self._whose(objRequest, strInvite)
         with self._turn(objRequest[ADDRESS]):
             objMember = await self._slow(self._objHost.objPeople.accept, strInvite, strPassword)
-        return await self._signed_in(objRequest, objMember)
+        return await self.let_in(objRequest, objMember)
 
     async def _prove(self, objRequest: web.Request) -> web.Response:
         """The password once more, before something important."""

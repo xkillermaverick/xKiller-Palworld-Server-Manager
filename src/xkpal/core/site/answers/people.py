@@ -71,7 +71,7 @@ def everyone(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, An
                 "role": objOne.strRole,
                 "role_name": objHost.role_name(objOne.strRole),
                 "two_step": objOne.two_step,
-                "invited": not objOne.strProof,
+                "invited": not (objOne.strProof or objOne.strCompany),
                 "stopped": objOne.blnStopped,
                 "seen": objOne.dblSeen,
                 "you": objOne.strId == objCaller.objMember.strId,

@@ -72,7 +72,7 @@ class Passing:
             raise web.HTTPNotFound
         objCaller = self._may(await self._objServer.caller(objRequest), strServer, objRoute)
         if objRoute.blnProof and not objCaller.proved:
-            return said(401, "Type your password again.", prove=True)
+            return said(401, "Type your password again.", prove=True, company=objCaller.objVisit.blnCompany)
         if objRoute.fncSecond is not None:
             dicAsked = await self._objServer.asked(objRequest)
             if await asyncio.to_thread(self._objServer.objHost.objSecond.waits, objCaller, objRoute, strServer, dicAsked):

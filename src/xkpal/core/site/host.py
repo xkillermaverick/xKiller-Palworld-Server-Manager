@@ -23,6 +23,7 @@ from ..settings import SiteSettings
 from ..tasks import Task
 from ..whom import asked_by
 from .acting import Acting
+from .company import Company
 from .design.kept import Kept
 from .folder import SafeFolder, check_root
 from .here import ID, Here
@@ -103,6 +104,7 @@ class Host:
         self.objManagers = Managers(self.pthKeep / "managers.json")
         self.objShares = Shares(self)
         self.objHere = Here()
+        self.objCompany = Company(self)
         self.objSecond = Second(self)
         self.objShield = Shield(self.pthKeep / "blocks.json", self.options, self._blocked)
         self.objPlugins = Plugins(self.pthKeep / "plug-ins")

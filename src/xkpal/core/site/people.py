@@ -78,6 +78,8 @@ class Member:
     dicServers: dict[str, str] = field(default_factory=dict)
     # The browsers and networks this person signed in from before.
     lstPlaces: list[str] = field(default_factory=list)
+    # Who this is at the company whose sign-in is used here: the company's address and the number it gave.
+    strCompany: str = ""
 
     @property
     def two_step(self) -> bool:
@@ -105,6 +107,8 @@ class Visit:
     dblProved: float = 0.0
     # The account of the customer whose view this browser shows, when one of the owner's people wants to help.
     strAs: str = ""
+    # The company let this person in, and asked for whatever it wants besides a password.
+    blnCompany: bool = False
 
 
 @dataclass(slots=True)
@@ -381,12 +385,31 @@ class People:
             self._save()
         return objMember, False
 
-    def sign_in(self, objMember: Member, strBrowser: str, strAddress: str) -> str:
+    def from_company(self, strWho: str) -> Member | None:
+        """The account that is connected with somebody at the company."""
+        return next((objOne for objOne in self.everyone() if strWho and objOne.strCompany == strWho), None)
+
+    def connect(self, strId: str, strWho: str) -> Member:
+        """Connects an account with somebody at the company, or ends that without a name. One of them has one account."""
+        with self._lckGuard:
+            objMember, objOther = self.find(strId), self.from_company(strWho)
+            if objOther is not None and objOther is not objMember:
+                raise SiteError(f"{objOther.strName} is already connected with this account.")
+            if not strWho and not objMember.strProof:
+                raise SiteError("This account has no password, so it needs the company sign-in.")
+            objMember.strCompany = strWho
+            if strWho:
+                objMember.strInvite, objMember.dblInviteEnds = "", 0.0
+            self._save()
+        return objMember
+
+    def sign_in(self, objMember: Member, strBrowser: str, strAddress: str, *, blnCompany: bool = False) -> str:
         """Remembers a browser. Gives the secret for its cookie, which is not kept here."""
         strSecret, dblNow = secrets.token_urlsafe(32), time.time()
         with self._lckGuard:
             objMember.dblSeen = dblNow
             objVisit = Visit(codes.mark(strSecret), objMember.strId, strBrowser, strAddress, dblNow, dblNow, dblNow)
+            objVisit.blnCompany = blnCompany
             self._objKept.lstVisits.append(objVisit)
             lstMine = [objItem for objItem in self._objKept.lstVisits if objItem.strMember == objMember.strId]
             for objOld in lstMine[:-20]:

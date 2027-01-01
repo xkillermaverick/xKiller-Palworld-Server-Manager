@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from ... import brand
-from .. import codes, people
+from .. import codes, company, people
 from ..people import SiteError
 from . import Asked, Route, for_every_server, license, text_of
 
@@ -19,6 +19,7 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
     blnMissing = (
         objHost.options.strTwoStep == "needed"
         and not objMember.two_step
+        and not objCaller.objVisit.blnCompany
         and not (objCaller.linked or objCaller.here or objCaller.looking)
     )
     lstPlugins = [
@@ -60,6 +61,10 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
         "friends": not blnMissing and not objCaller.looking and objHost.objShares.may_invite(objMember),
         "two_step": objMember.two_step,
         "needs_two_step": blnMissing,
+        # The company's own sign-in: what it is called, and if this account is connected with it.
+        "company": {"name": objHost.objCompany.name, "on": bool(objMember.strCompany), "only": not objMember.strProof}
+        if objHost.objCompany.on and not (objMember.strCustomer or objCaller.linked or objCaller.here)
+        else None,
         "spares": len(objMember.lstSpares),
         "upload": objHost.options.blnUpload,
         "remove": objHost.options.blnRemove,
@@ -129,6 +134,19 @@ def end_two_step(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> None:
     objHost.note(objCaller, f"{objCaller.objMember.strName} turned two-step sign-in off")
 
 
+def connect(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, str]:
+    """Gives the address where this account is connected with the one at the company."""
+    if objCaller.objMember.strCustomer or not objHost.objCompany.on:
+        raise SiteError("There is no company sign-in here.")
+    return {"address": f"{company.PLACE}?connect={objHost.objCompany.connecting(objCaller.objMember.strId)}"}
+
+
+def disconnect(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> None:
+    """Ends that. The password still works."""
+    objHost.objPeople.connect(objCaller.objMember.strId, "")
+    objHost.note(objCaller, f"{objCaller.objMember.strName} signs in with the password only")
+
+
 ROUTES = (
     Route("GET", "/api/me", me),
     Route("GET", "/api/me/visits", visits),
@@ -137,4 +155,6 @@ ROUTES = (
     Route("POST", "/api/me/two-step/begin", begin_two_step, blnProof=True),
     Route("POST", "/api/me/two-step/confirm", confirm_two_step, blnProof=True),
     Route("POST", "/api/me/two-step/end", end_two_step, blnProof=True),
+    Route("POST", "/api/me/company", connect, blnProof=True),
+    Route("POST", "/api/me/company/end", disconnect, blnProof=True),
 )

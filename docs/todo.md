@@ -123,7 +123,7 @@ Looking professional
 - [ ] Own texts for the emails a shop or a customer gets.
 - [x] A public status page with planned maintenance: the element "Time online" of the website shows a bar for each day and when the server closes for work.
 - [x] A monthly report for each server: time online, players, restarts, backups, what broke and what was done (`core/online.py`; Console, Report, and the page Report on the control panel, which can be printed). Customers see the one of their own servers. It is not sent by email.
-- [ ] Sign in with the company's own accounts (OpenID Connect).
+- [x] Sign in with the company's own accounts (OpenID Connect; `core/site/company.py`, [company-sign-in.md](company-sign-in.md)). Free for everybody. Tried with a stand-in only, never with a real company.
 - [x] The event log as a file for an accountant or a dispute: a file for each month, drawn with a design that the website can renew, and as text or table from the page.
 
 Events and schools
