@@ -52,3 +52,16 @@ def test_it_can_be_turned_off(tmp_path: Path, dicSaved: dict[str, bool], blnMini
     assert (wgtOpening is not None) == blnThere
     if wgtOpening is not None:
         wgtOpening.end()
+
+
+def test_a_mac_is_not_asked_for_the_icon_of_the_app(_program: QApplication, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever Qt itself does when a window comes to the front is taken away on a Mac, and only there."""
+    lstTold: list[object] = []
+    _program.focusWindowChanged.connect(lstTold.append)
+    app.leave_icon_alone(_program)
+    _program.focusWindowChanged.emit(None)
+    assert lstTold == [None]
+    monkeypatch.setattr(app.sys, "platform", "darwin")
+    app.leave_icon_alone(_program)
+    _program.focusWindowChanged.emit(None)
+    assert lstTold == [None]

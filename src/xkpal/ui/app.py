@@ -11,7 +11,7 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QTimer
+from PySide6.QtCore import SIGNAL, QFile, QObject, QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -103,6 +103,16 @@ def _show_installer() -> None:
         ctypes.windll.kernel32.CreateMutexW(None, False, APP_ID)
 
 
+def leave_icon_alone(objApp: QApplication) -> None:
+    """Keeps Qt from asking macOS for the icon of the app whenever a window comes to the front.
+
+    Qt only wants to know if the app has an icon of its own, and it has one. On an Intel Mac with macOS 26 the icon
+    service may never answer, and the app then stood still for ever with its first window.
+    """
+    if sys.platform == "darwin":
+        QObject.disconnect(objApp, SIGNAL("focusWindowChanged(QWindow*)"), None, None)
+
+
 def show_logo(objApp: QApplication, objPaths: AppPaths, pthBrand: Path | None = None) -> None:
     """Puts the logo on every window and in the places the desktop looks for it."""
     logo.use(objPaths.pthRoot, pthBrand)
@@ -140,6 +150,7 @@ def run(objOptions: argparse.Namespace) -> int:
         objPaths = AppPaths.default(clean_profile(objOptions.profile))
     _use_scale(objPaths)
     objApp = QApplication(sys.argv[:1])
+    leave_icon_alone(objApp)
     objApp.setApplicationName(APP_NAME)
     objApp.setApplicationVersion(__version__)
     objApp.setDesktopFileName(desktop.menu_entry(objPaths.strProfile).stem if LINUX else APP_ID)

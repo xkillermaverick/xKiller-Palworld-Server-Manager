@@ -273,14 +273,6 @@ def check(pthProgram: Path) -> None:
     if not WINDOWS and not MAC and "DISPLAY" not in os.environ:
         dicMore["QT_QPA_PLATFORM"] = "offscreen"
     dicSurroundings = {**os.environ, **dicMore}
-    if MAC:
-        # When the first window of a new app comes to the front, Qt asks the system for the app's icon. On an Intel Mac
-        # with macOS 26 the icon service then never answers, and the app waits forever. The next start gets its answer.
-        try:
-            run(pthProgram, "--self-test", pthData / "first", env=dicSurroundings, timeout=100)
-            return
-        except subprocess.TimeoutExpired:
-            print("The icon service of macOS did not answer. Once more.", flush=True)
     run(pthProgram, "--self-test", pthData / "test", env=dicSurroundings, timeout=300)
 
 
