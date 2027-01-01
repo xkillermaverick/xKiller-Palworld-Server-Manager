@@ -28,6 +28,16 @@ class NoAnswer(RuntimeError):
 
 
 @dataclass(slots=True)
+class Player:
+    """Somebody who plays, with what the game tells about them. Nothing means that it does not."""
+
+    strName: str = ""
+    intPoints: int | None = None
+    intPing: int | None = None
+    strTeam: str = ""
+
+
+@dataclass(slots=True)
 class Now:
     """How a game is right now."""
 
@@ -37,7 +47,17 @@ class Now:
     intMost: int = 0
     strVersion: str = ""
     # As far as the game tells them.
-    lstNames: list[str] = field(default_factory=list)
+    lstHere: list[Player] = field(default_factory=list)
+
+    @property
+    def lstNames(self) -> list[str]:
+        """Only their names."""
+        return [objOne.strName for objOne in self.lstHere]
+
+
+def whole(strIs: str) -> int | None:
+    """A whole number in a text, or nothing."""
+    return int(strIs) if re.fullmatch(r"-?\d{1,9}", strIs.strip()) else None
 
 
 def clean(strText: str, intMost: int = 80) -> str:
@@ -118,7 +138,7 @@ def _steam(intPort: int) -> Now:
                 bytIs = ask(sckLine, _ALL + b"U" + _ALL)
                 if len(bytIs) == 9 and bytIs[4:5] == b"A":
                     bytIs = ask(sckLine, _ALL + b"U" + bytIs[5:])
-                objNow.lstNames = read_names(bytIs)
+                objNow.lstHere = read_names(bytIs)
     return objNow
 
 
@@ -135,21 +155,24 @@ def read_steam(bytIs: bytes) -> Now:
     return Now(strTitle, strMap, intPlayers, intMost, "" if objIs.empty else objIs.text())
 
 
-def read_names(bytIs: bytes) -> list[str]:
-    """The answer to who plays: a number, the name, points and time for each."""
+def read_names(bytIs: bytes) -> list[Player]:
+    """The answer to who plays: a number, the name, points and time for each.
+
+    Many games that have no points send 0 for everybody, which is the same as telling none.
+    """
     objIs = _Reader(bytIs)
     if objIs.take(5)[4:] != b"D":
         raise NoAnswer("another answer")
-    lstNames: list[str] = []
+    lstHere: list[Player] = []
     for _intOne in range(objIs.one()):
-        if objIs.empty or len(lstNames) >= _MOST:
+        if objIs.empty or len(lstHere) >= _MOST:
             break
         objIs.one()
         strName = objIs.text()
-        objIs.take(8)
+        (intPoints, _dblSince) = struct.unpack("<if", objIs.take(8))
         if strName:
-            lstNames.append(strName)
-    return lstNames
+            lstHere.append(Player(strName, intPoints))
+    return lstHere
 
 
 def _quake(intPort: int) -> Now:
@@ -167,12 +190,16 @@ def read_quake(bytIs: bytes) -> Now:
     dicIs = {
         strKey.casefold(): clean(_PAINT.sub("", strIs)) for strKey, strIs in zip(lstPairs[::2], lstPairs[1::2], strict=False)
     }
-    lstNames = [
-        clean(_PAINT.sub("", strOne.partition('"')[2].rstrip().rstrip('"'))) for strOne in lstLines[2:] if '"' in strOne
-    ]
+    lstHere = []
+    for strOne in lstLines[2:]:
+        # Points, ping, and the name between quotation marks.
+        strNumbers, strMark, strName = strOne.partition('"')
+        if strMark:
+            lstNumbers = [whole(strIs) for strIs in [*strNumbers.split(), "", ""][:2]]
+            lstHere.append(Player(clean(_PAINT.sub("", strName.rstrip().rstrip('"'))), *lstNumbers))
     strMost, strVersion = dicIs.get("sv_maxclients", ""), dicIs.get("shortversion") or dicIs.get("version", "")
     intMost = int(strMost) if strMost.isdecimal() else 0
-    return Now(dicIs.get("sv_hostname", ""), dicIs.get("mapname", ""), len(lstNames), intMost, strVersion, lstNames[:_MOST])
+    return Now(dicIs.get("sv_hostname", ""), dicIs.get("mapname", ""), len(lstHere), intMost, strVersion, lstHere[:_MOST])
 
 
 def _packed(intIs: int) -> bytes:
@@ -217,7 +244,7 @@ def read_java(bytIs: bytes) -> Now:
         int(dicPlayers.get("online") or 0),
         int(dicPlayers.get("max") or 0),
         clean(str((dicIs.get("version") or {}).get("name", ""))),
-        [strOne for strOne in lstNames if strOne][:_MOST],
+        [Player(strOne) for strOne in lstNames if strOne][:_MOST],
     )
 
 
@@ -244,21 +271,38 @@ def _halo(intPort: int) -> Now:
     return read_halo(bytIs)
 
 
+def _points(strIs: str) -> int | None:
+    """Points, or the seconds somebody held the ball or the hill, which it writes as 1:23."""
+    mchTime = re.fullmatch(r"(\d{1,4}):(\d\d)", strIs.strip())
+    return int(mchTime[1]) * 60 + int(mchTime[2]) if mchTime else whole(strIs)
+
+
 def read_halo(bytIs: bytes) -> Now:
     """Its answer: names and values, all between strokes."""
     lstIs = bytIs.decode("latin-1").split("\\")[1:]
     dicIs = {strKey.casefold(): strIs for strKey, strIs in zip(lstIs[::2], lstIs[1::2], strict=False)}
     if "hostname" not in dicIs:
         raise NoAnswer("another answer")
-    lstNames = [clean(dicIs[f"player_{intWho}"]) for intWho in range(64) if f"player_{intWho}" in dicIs]
+    # Everybody has a team in the answer, also when nobody plays in teams.
+    dicTeams = {"0": "Red", "1": "Blue"} if dicIs.get("teamplay", "0") not in ("", "0") else {}
+    lstHere = [
+        Player(
+            clean(dicIs[f"player_{intWho}"]),
+            _points(dicIs.get(f"score_{intWho}", "")),
+            whole(dicIs.get(f"ping_{intWho}", "")),
+            dicTeams.get(dicIs.get(f"team_{intWho}", ""), ""),
+        )
+        for intWho in range(64)
+        if f"player_{intWho}" in dicIs
+    ]
     strPlayers, strMost = dicIs.get("numplayers", ""), dicIs.get("maxplayers", "")
     return Now(
         clean(dicIs["hostname"]),
         clean(dicIs.get("mapname", "")),
-        int(strPlayers) if strPlayers.isdecimal() else len(lstNames),
+        int(strPlayers) if strPlayers.isdecimal() else len(lstHere),
         int(strMost) if strMost.isdecimal() else 0,
         clean(dicIs.get("gamever", "")),
-        lstNames,
+        lstHere,
     )
 
 

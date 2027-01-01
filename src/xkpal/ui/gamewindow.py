@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit, QStackedWi
 from ..core import text
 from ..core.catalog import Setting
 from ..core.games import fence, form
+from ..core.games.asking import Player
 from ..core.games.console import fresh
 from ..core.games.server import OFF, ON, GameServer
 from ..core.language import Name, shown
@@ -20,6 +21,7 @@ from ..core.schedule import parse_time
 from ..core.websites import copies
 from .forms import Form, Lines
 from .gamemods import GameMods
+from .gameranking import GameRanking
 from .links import show_place
 from .settings_page import SettingsPage
 from .widgets import Ask, Group, Icon, Line, Page, Tabs, button, label, set_role
@@ -28,13 +30,14 @@ if TYPE_CHECKING:
     from .window import Window
 
 WARD = (("stop", "Stop it at once"), ("tell", "Only tell me"), ("", "Nothing"))
+MANNERS = (("tell", "Only tell me"), ("warn", "Warn"), ("kick", "Warn, then kick"))
 CHEATERS = (("tell", "Only tell me"), ("kick", "Kick"), ("ban", "Ban when it is certain"), ("", "Nothing"))
 _WHY = {copies.BY_HAND: "Manual", copies.BEFORE: "Before a restore", "": "Scheduled"}
 
 
 def tabs(objServer: GameServer) -> tuple[str, ...]:
     """The tabs of its window."""
-    return ("Console", "Settings", *(("Mods",) if objServer.mods.possible else ()), "Backups", "Details")
+    return ("Console", "Settings", *(("Mods",) if objServer.mods.possible else ()), "Ranking", "Backups", "Details")
 
 
 def about(objServer: GameServer) -> tuple[str, str]:
@@ -51,6 +54,16 @@ def about(objServer: GameServer) -> tuple[str, str]:
     if objServer.port:
         lstParts.append(shown(f"Port {objServer.port}"))
     return " · ".join(lstParts), "soft"
+
+
+def doing(objOne: Player) -> str:
+    """The team, the points and the ping of somebody, as far as the game tells them."""
+    lstParts = [shown(objOne.strTeam)]
+    if objOne.intPoints is not None:
+        lstParts.append(shown(text.count(objOne.intPoints, "point")))
+    if objOne.intPing is not None:
+        lstParts.append(shown(f"{objOne.intPing} ms"))
+    return " · ".join(filter(None, lstParts))
 
 
 class GameSettings(SettingsPage):
@@ -106,10 +119,12 @@ class GameWindow(Ask):
         self.layFields.addSpacing(6)
         self.wgtStack = QStackedWidget()
         self.pnlMods = GameMods(frmWindow, objServer, self._begin)
+        self.pnlRanking = GameRanking(frmWindow, objServer)
         dicPages = {
             "Console": self._console(),
             "Settings": GameSettings(frmWindow, objServer),
             "Mods": self.pnlMods,
+            "Ranking": self.pnlRanking,
             "Backups": self._backups(),
             "Details": self._details(),
         }
@@ -151,6 +166,8 @@ class GameWindow(Ask):
         match tabs(self.objServer)[intTab]:
             case "Mods":
                 self.pnlMods.show_mods()
+            case "Ranking":
+                self.pnlRanking.show_ranking()
             case "Backups":
                 self._show_copies()
 
@@ -260,10 +277,20 @@ class GameWindow(Ask):
     def _show_players(self) -> None:
         """Who is there, with what can be done about somebody."""
         tupNames = (str(self.objServer.players), *self.objServer.names)
-        if tupNames == self._tupNames:
-            return
-        self._tupNames = tupNames
+        if tupNames != self._tupNames:
+            self._tupNames = tupNames
+            self._list_players()
+        objNow = self.objServer.objNow
+        for objOne in objNow.lstHere if objNow else ():
+            if (wgtLine := self._dicLines.get(objOne.strName)) is not None:
+                strDoing = doing(objOne)
+                wgtLine.lblHelp.setText(strDoing)
+                wgtLine.lblHelp.setVisible(bool(strDoing))
+
+    def _list_players(self) -> None:
+        """Draws the list again."""
         self.pnlPlayers.empty()
+        self._dicLines: dict[str, Line] = {}
         for strName in self.objServer.names:
             wgtButtons = QWidget()
             layButtons = QHBoxLayout(wgtButtons)
@@ -275,7 +302,7 @@ class GameWindow(Ask):
                     btnOne.setAutoDefault(False)
                     btnOne.setAccessibleDescription(strName)
                     layButtons.addWidget(btnOne)
-            self.pnlPlayers.add(Line(Name(strName), "", wgtButtons))
+            self._dicLines[strName] = self.pnlPlayers.add(Line(Name(strName), "", wgtButtons))
         if not self.objServer.names:
             strNone = "Nobody is playing." if not self.objServer.players else "The game does not say who plays."
             self.pnlPlayers.add(label(strNone, "soft"))
@@ -415,10 +442,32 @@ class GameWindow(Ask):
             )
             frmMore.add_row(button("Sign in to Steam", self._sign_in), 1)
         pnlInside.add(frmMore)
+        pnlInside.add(self._manners())
         if self.objServer.objEngine.settings.dicFeatures.get("discord_bot"):
             pnlInside.add(self._channel())
         pnlInside.finish()
         return pnlInside
+
+    def _manners(self) -> QWidget:
+        """The house rules for those who play."""
+        objOwn = self.objServer.objOwn
+        frmRules = Form(self.objBridge, "Players")
+        frmRules.number("Highest ping", "For games that tell it.", objOwn, "intPing", "ms", strZero="Any")
+        frmRules.choice("If it stays higher", "", objOwn, "strPingThen", MANNERS)
+        frmRules.number(
+            "Idle for", "So long without a point while others make some.", objOwn, "intIdle", "minutes", strZero="Never"
+        )
+        frmRules.choice("If somebody stands idle", "", objOwn, "strIdleThen", MANNERS)
+        frmRules.number("Largest difference between teams", "", objOwn, "intUneven", "players", strZero="Any")
+        frmRules.choice("If somebody makes it larger", "", objOwn, "strUnevenThen", MANNERS)
+        wgtWatched = Lines(objOwn.lstWatched, "Name", self._watch, "Add name")
+        frmRules.add(Line("Tell me when they join", "", wgtWatched, blnStacked=True))
+        return frmRules
+
+    def _watch(self, lstNames: list[str]) -> None:
+        """Takes the names of those whose coming is told."""
+        self.objServer.objOwn.lstWatched = lstNames[:200]
+        self.objBridge.save_soon()
 
     def _channel(self) -> QWidget:
         """A channel on Discord only for this server."""

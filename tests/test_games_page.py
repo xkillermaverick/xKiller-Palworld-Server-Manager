@@ -9,11 +9,11 @@ from PySide6.QtWidgets import QMenu, QPushButton
 
 from conftest import spin
 from test_games_server import add_standin, games  # noqa: F401 - the fixture is used by its name
-from xkpal.core.games import catalog
+from xkpal.core.games import asking, catalog
 from xkpal.core.games.server import OFF, ON
 from xkpal.core.websites import copies
 from xkpal.ui.addgame import AddGame, from_where
-from xkpal.ui.gamewindow import GameWindow
+from xkpal.ui.gamewindow import GameWindow, tabs
 
 
 def _page(frmWindow: Any) -> Any:
@@ -90,6 +90,17 @@ def test_the_window_of_one(games: Any, window: Any, answers: list, tmp_path: Pat
     assert "Mia joined the game" in frmOne.txtLog.toPlainText()
     lstTexts = [btnOne.text() for btnOne in frmOne.pnlPlayers.findChildren(QPushButton)]
     assert lstTexts == ["Kick", "Ban"]
+
+    # What the game tells about somebody stands below the name, and the ranking has everybody who was here.
+    spin(lambda: [objOne.strName for objOne in objServer.objLadder.best()] == ["Mia"])
+    objServer.objNow = asking.Now(intPlayers=1, lstHere=[asking.Player("Mia", 12, 45, "Red")])
+    frmOne._show_players()
+    assert frmOne._dicLines["Mia"].lblHelp.text() == "Red · 12 points · 45 ms"
+    frmOne._open(tabs(objServer).index("Ranking"))
+    assert frmOne.pnlRanking.tblAll.objModel.lstItems[0].strName == "Mia"
+    answers.append(lambda _frmAsk: True)
+    frmOne.pnlRanking._anew()
+    assert not frmOne.pnlRanking.btnSave.isEnabled()
 
     frmSettings = frmOne.wgtStack.widget(1)
     objSetting = frmSettings.dicByKey["motd"]

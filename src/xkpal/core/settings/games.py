@@ -45,6 +45,19 @@ class GameServerSettings:
     # What happens to somebody who probably cheats: "tell", "kick", "ban" or nothing. And whom that never touches.
     strCheaters: str = "tell"
     lstTrusted: list[str] = field(default_factory=list)
+    # House rules, see ``games.manners``: the highest ping, minutes without a point, and how uneven somebody may make the
+    # teams. 0 means no rule. What follows is "tell", "warn" or "kick", and a kick always comes after a warning.
+    intPing: int = 0
+    strPingThen: str = "kick"
+    intIdle: int = 0
+    strIdleThen: str = "kick"
+    intUneven: int = 0
+    strUnevenThen: str = "warn"
+    # Counts who plays how much and how well, see ``games.ladder``, and tells everybody in the game of a new level.
+    blnLadder: bool = True
+    blnLevels: bool = False
+    # Whose coming is told.
+    lstWatched: list[str] = field(default_factory=list)
     # A channel on Discord only for this server, by its ID: what happens, the chat of the game, and back into the game.
     strChannel: str = ""
     blnChannelNews: bool = True

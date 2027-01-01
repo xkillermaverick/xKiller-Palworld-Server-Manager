@@ -51,6 +51,7 @@ def test_the_page_starts_speaks_and_stops(shown: tuple[Open, GameServer]) -> Non
     _idle(objServer, ON)
     assert send(objBrowser, "tell", objServer, text="join Mia")[0] == 200
     until(lambda: objBrowser.ask("GET", "/api/games")[1]["servers"][0]["names"] == ["Mia"], 20)
+    until(lambda: [dicOne["name"] for dicOne in read(objBrowser, "ranking", objServer)["ranking"]] == ["Mia"], 20)
     assert any("Mia joined" in strLine for strLine in read(objBrowser, "console", objServer)["lines"])
     assert send(objBrowser, "act", objServer, what="say", text="Hello")[0] == 200
     until(lambda: any("[Server] Hello" in strLine for strLine in objServer.lstLines))

@@ -61,6 +61,10 @@ def _row(objServer: GameServer) -> dict[str, Any]:
         "players": objServer.players,
         "most": objServer.most,
         "names": objServer.names,
+        "about": {
+            objOne.strName: [objOne.strTeam, objOne.intPoints, objOne.intPing]
+            for objOne in (objServer.objNow.lstHere if objServer.objNow else ())
+        },
         "saved": lstCopies[0].dblMadeAt if lstCopies else 0,
         "can": [strWhat for strWhat in ("say", "kick", "ban") if objGame.text(strWhat)],
         "installs": objGame.installs,
@@ -258,6 +262,24 @@ def restore(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]
     return dicSaid
 
 
+def ranked(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
+    """Who plays how much and how well, the best ones first."""
+    return {
+        "ranking": [
+            {
+                "name": objOne.strName,
+                "level": objOne.level,
+                "played": objOne.dblPlayed,
+                "wins": objOne.intWins,
+                "rounds": objOne.intRounds,
+                "points": objOne.intPoints,
+                "last": objOne.dblLast,
+            }
+            for objOne in _find(objHost, dicAsked).objLadder.best()
+        ]
+    }
+
+
 def _mods(objMods: Mods) -> list[Mod]:
     """The mods, and before them what loads them."""
     return [*((objMods.loader,) if objMods.loader else ()), *objMods.here()]
@@ -296,6 +318,7 @@ ROUTES = (
     Route("GET", "/api/games/form", form, "games", "games"),
     Route("GET", "/api/games/copies", copied, "games", "games"),
     Route("GET", "/api/games/mods", modded, "games", "games"),
+    Route("GET", "/api/games/ranking", ranked, "games", "games"),
     Route("POST", "/api/games/mod", turn_mod, "games", "games"),
     Route("POST", "/api/games/add", add, "games", "games"),
     Route("POST", "/api/games/turn", turn, "games", "games"),

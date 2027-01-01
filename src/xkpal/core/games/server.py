@@ -32,7 +32,23 @@ from ..steamcmd import SteamError
 from ..tasks import Cancelled, Task
 from ..text import count, size, when
 from ..websites import copies, ports
-from . import asking, fence, fetch, listening, loaders, mining, neighbours, sheets, signs, talking, warding, words, worlds
+from . import (
+    asking,
+    fence,
+    fetch,
+    ladder,
+    listening,
+    loaders,
+    manners,
+    mining,
+    neighbours,
+    sheets,
+    signs,
+    talking,
+    warding,
+    words,
+    worlds,
+)
 from .catalog import MOST, PASSWORD, Field, Game
 from .mods import Mods
 from .runner import Runner
@@ -110,6 +126,8 @@ class GameServer:
         # What a job waits for in the log.
         self._lstHeard: list[str] = []
         self.objNow: asking.Now | None = None
+        self.objLadder = ladder.Ladder(self.own / "ladder.json")
+        self._objManners = manners.Manners(objOwn, self._mind)
         # Who is there as far as the log says, and since when.
         self.dicHere: dict[str, tuple[str, float]] = {}
         self._dblAsked = self._dblStarted = 0.0
@@ -482,6 +500,7 @@ class GameServer:
             self.announce(Kind.STOPPED, f"{self.objOwn.strName} stopped")
         self.strState, self.objNow, self.objUse = OFF, None, None
         self._hang_up()
+        self.objLadder.close()
         self.dicHere.clear()
         with contextlib.suppress(OSError):
             (self.own / "up").unlink(missing_ok=True)
@@ -824,6 +843,8 @@ class GameServer:
         if self.strState not in (STARTING, ON):
             return
         self.objNow = objNow
+        if self.strState == ON:
+            self._look_at_players()
         self.objUse = self.objRunner.usage()
         self.objRunner.keep_to(self.objOwn.intCores)
         self._mind_memory()
@@ -833,6 +854,32 @@ class GameServer:
             dblSince = time.time() - self._dblStarted
             if (objNow is not None and not blnSays) or dblSince > _SURELY_ON * (10 if blnSays else 1):
                 self._is_on()
+
+    def _look_at_players(self) -> None:
+        """Counts what they did, and looks after the house rules. A game that tells no points still tells who is there."""
+        objNow, dblNow = self.objNow, time.time()
+        lstNow = objNow.lstHere if objNow and objNow.lstHere else [asking.Player(strName) for strName in self.names]
+        strMap = objNow.strMap if objNow else ""
+        if self.objOwn.blnLadder:
+            for objOne in self.objLadder.look(lstNow, strMap, dblNow):
+                if self.objOwn.blnLevels:
+                    with contextlib.suppress(talking.TalkError):
+                        self.say(f"{objOne.strName} reached level {objOne.level}")
+        self._objManners.look(lstNow, strMap, dblNow)
+
+    def _mind(self, objOrder: manners.Order) -> None:
+        """Warns somebody or sends them off, and tells the owner."""
+        strName, strDone = objOrder.strWho, ""
+        try:
+            if objOrder.strDo == manners.WARN:
+                self.say(objOrder.strWords)
+                strDone = f"{strName} was warned."
+            elif objOrder.strDo == manners.KICK:
+                self.act("kick", strName)
+                strDone = f"{strName} was removed."
+        except talking.TalkError as excError:
+            strDone = str(excError)
+        self.announce(Kind.PLAYER_RULE, objOrder.strTitle, strDone, Level.WARNING)
 
     def _mind_memory(self) -> None:
         """Starts it again when it uses more memory than somebody allows. Many games only ever take more."""
@@ -864,6 +911,7 @@ class GameServer:
                 self.objOwn.blnOn = False
                 self.strState, self.objNow, self.objUse = OFF, None, None
                 self.strProblem = f"It opened {objChild.strName}, which no game server does, so it was stopped."
+                self.objLadder.close()
                 self.dicHere.clear()
                 self.objRunner.end(blnAtOnce=True)
                 self.objEngine.save_settings()
@@ -912,6 +960,7 @@ class GameServer:
         self.hear()
         self.strState, self.objNow, self.objUse = OFF, None, None
         self._hang_up()
+        self.objLadder.close()
         self.dicHere.clear()
         strName, intCode = self.objOwn.strName, self.objRunner.exit_code
         if self._blnEnded:

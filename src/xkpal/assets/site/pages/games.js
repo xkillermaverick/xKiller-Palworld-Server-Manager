@@ -3,12 +3,19 @@
 import { button, card, choice, empty, field, line, make, open, picture, say, sure, table, toggle } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { unit } from "/site/speech.js";
-import { ago, size, when } from "/site/words.js";
+import { ago, count, lasting, number, size, when } from "/site/words.js";
 
 const PILLS = { Running: "good", Starting: "info", Stopping: "info" };
 
 /** A question about one server. */
 const about = (strWhat, dicOne) => `/api/games/${strWhat}?id=${encodeURIComponent(dicOne.id)}`;
+
+/** The team, the points and the ping of somebody, as far as the game tells them. */
+function doing(lstAbout) {
+  const [strTeam, intPoints, intPing] = lstAbout || [];
+  const lstParts = [strTeam, intPoints == null ? "" : count(intPoints, "point"), intPing == null ? "" : `${intPing} ms`].filter(Boolean);
+  return lstParts.length ? make("small", { class: "soft" }, ...lstParts.flatMap((strPart, intAt) => (intAt ? [" · ", make("span", {}, strPart)] : [make("span", {}, strPart)]))) : null;
+}
 
 /** The control for one setting. What is changed goes into `dicNew`. */
 function control(dicField, dicNew) {
@@ -84,10 +91,25 @@ export async function show(elmPage) {
     };
     await open("Players", (close) => [
       dicOne.names.length
-        ? make("div", {}, ...dicOne.names.map((strName) => make("div", { class: "line" }, make("div", { class: "words" }, make("span", { translate: "no" }, strName)), make("div", { class: "controls" }, ...["kick", "ban"].filter((strWhat) => dicOne.can.includes(strWhat)).map((strWhat) => button(strWhat === "kick" ? "Kick" : "Ban", () => act(strWhat, strName, close)))))))
+        ? make("div", {}, ...dicOne.names.map((strName) => make("div", { class: "line" }, make("div", { class: "words" }, make("span", { translate: "no" }, strName), doing(dicOne.about[strName])), make("div", { class: "controls" }, ...["kick", "ban"].filter((strWhat) => dicOne.can.includes(strWhat)).map((strWhat) => button(strWhat === "kick" ? "Kick" : "Ban", () => act(strWhat, strName, close)))))))
         : empty("users", dicOne.players ? "The game does not say who plays." : "Nobody is playing."),
       make("div", { class: "foot" }, button("Done", () => close(), "primary")),
     ]);
+  }
+
+  /** Who plays how much and how well. */
+  async function ranking(dicOne) {
+    const { ranking: lstAll } = await get(about("ranking", dicOne));
+    await open(
+      "Ranking",
+      (close) => [
+        lstAll.length
+          ? table(["Player", "Level", "Played", "Wins", "Rounds", "Points", "Last seen"], lstAll.map((dicHis) => [make("span", { translate: "no" }, dicHis.name), dicHis.level, lasting(dicHis.played), number(dicHis.wins), number(dicHis.rounds), number(dicHis.points), ago(dicHis.last)]))
+          : empty("trophy", "Nobody has played yet."),
+        make("div", { class: "foot" }, button("Done", () => close(), "primary")),
+      ],
+      "wide",
+    );
   }
 
   /** The settings of the game, group by group, with a search over all of them. */
@@ -226,6 +248,7 @@ export async function show(elmPage) {
         { class: "controls" },
         picture("square-terminal", "Console", () => terminal(dicOne)),
         picture("users", "Players", () => players(dicOne)),
+        picture("trophy", "Ranking", () => ranking(dicOne)),
         picture("sliders-horizontal", "Settings", () => settings(dicOne)),
         dicOne.mods ? picture("puzzle", "Mods", () => mods(dicOne)) : null,
         picture("archive", "Backups", () => backups(dicOne)),
