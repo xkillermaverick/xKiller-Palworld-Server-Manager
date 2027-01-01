@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from conftest import Bench, Pair, spin, until, words
-from xkpal.core.linked import neighbours, turns
+from xkpal.core.linked import moving, neighbours, turns
 from xkpal.core.linked.code import read_code
 from xkpal.core.linked.copying import Difference, Part
 from xkpal.core.linked.line import Reach
