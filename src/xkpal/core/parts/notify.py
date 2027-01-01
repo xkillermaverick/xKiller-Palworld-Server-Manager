@@ -316,6 +316,10 @@ class Alerts(BaseRuntime):
             self._fncUnsubscribe()
         self._objStopping.set()
 
+    def pass_on(self, objEvent: Event) -> None:
+        """Sends an event of another server the same way. It does not become an event of this one."""
+        self._heard(objEvent)
+
     def _heard(self, varMessage: object) -> None:
         """Puts a chosen event in the queue. The thread only starts at the first one."""
         if not isinstance(varMessage, Event) or varMessage.strKind not in self.objEngine.settings.objNotifications.lstKinds:

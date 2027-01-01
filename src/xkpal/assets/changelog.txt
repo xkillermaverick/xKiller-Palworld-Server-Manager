@@ -10,6 +10,7 @@ New
 - A Discord channel for each game server: what happens there, and its chat in both directions.
 - Two more signs of cheating: too many diamonds for what somebody dug in Minecraft, and the address of a banned player.
 - Mods for more games: Thunderstore for Valheim, V Rising and others, uMod for Rust. The app gets BepInEx, Carbon or Oxide itself.
+- The events of all your servers in one list, and their alerts from one place. Servers, Events of all servers.
 - A spare server: another computer always has a fresh copy of a world, and can open it when the first one goes silent. Servers, Spare server.
 - WordPress stays up to date by itself: WordPress, its plug-ins, its themes and its languages, once a day. A backup is made first. If the website does not work afterwards, the app goes back, and leaves out only the one that broke it. Each website can choose: everything, all but new main versions, or nothing. More, Update WordPress does it at once, on the control panel too.
 - A new WordPress is set up completely: type in your user name, email and password, and it is ready, with addresses people can read and the clock of your computer. Two doors attackers like are closed: old apps (XML-RPC) and editing code in WordPress. Open them again in the tab WordPress if you need them.

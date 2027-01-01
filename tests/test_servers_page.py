@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from conftest import Bench, Pair, spin, until, words
+from xkpal.core.events import Event
 from xkpal.core.linked import moving, neighbours, turns
 from xkpal.core.linked.code import read_code
 from xkpal.core.linked.copying import Difference, Part
@@ -55,6 +56,7 @@ class Fleet:
         """Four servers, each in another condition."""
         self.objRound: turns.Round | None = None
         self.objSpare: Spare | None = None
+        self.blnAlerts = False
         self.lstAsked: list[tuple[Any, ...]] = []
         self.lstServers = [
             made_up("here:", "Clan", blnThis=True, blnHere=True, strWhere="This window"),
@@ -100,6 +102,19 @@ class Fleet:
     def objBook(self) -> Fleet:
         """It is its own book."""
         return self
+
+    def events(self, strFind: str = "") -> list[tuple[str, Event]]:
+        """What happened on both of them."""
+        lstAll = [("Home", Event("note", "A backup is done")), ("Attic", Event("server.crashed", "It fell over", "Why"))]
+        return [tupOne for tupOne in lstAll if strFind in tupOne[1].strTitle]
+
+    def alerts(self) -> bool:
+        """Says if they are sent from here."""
+        return self.blnAlerts
+
+    def set_alerts(self, blnOn: bool) -> None:
+        """Turns that on or off."""
+        self.blnAlerts = blnOn
 
     def spare_of(self, _strId: str) -> Spare | None:
         """What was chosen before."""
@@ -282,6 +297,21 @@ def test_moving_and_a_spare_server(fleet: Fleet, window: Any, answers: list[Any]
     window.page._spare("here:")
     window.page._spare("here:")
     assert fleet.lstAsked == [("move", "here:", "c", 5), ("spare", "here:", ("c", 1, 10)), ("spare", "here:", None)]
+
+
+def test_the_events_of_all_servers(fleet: Fleet, window: Any) -> None:
+    """One list with a search, and the switch for their alerts."""
+    from xkpal.ui.allevents import AllEvents
+
+    frmAll = AllEvents(window, fleet)
+    spin(lambda: frmAll.tblEvents.objSorted.rowCount() == 2)
+    frmAll.tblEvents.tblView.selectRow(1)
+    assert "It fell over: Why" in words(frmAll)
+    frmAll.txtFind.setText("backup")
+    spin(lambda: frmAll.tblEvents.objSorted.rowCount() == 1)
+    frmAll.chkAlerts.setChecked(True)
+    assert fleet.blnAlerts
+    frmAll.close()
 
 
 def test_names_bans_and_settings(fleet: Fleet, window: Any, answers: list[Any]) -> None:

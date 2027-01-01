@@ -17,7 +17,7 @@ import threading
 import time
 from collections.abc import Callable, Collection, Coroutine
 from concurrent.futures import Future
-from dataclasses import astuple, dataclass
+from dataclasses import astuple, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +26,7 @@ import aiohttp
 from ... import __version__
 from .. import addresses
 from ..engine import Engine
-from ..events import Kind, Level
+from ..events import Event, Kind, Level
 from ..features import BaseRuntime
 from ..linked import ServersChanged, moving, neighbours, spare
 from ..linked.book import Book, Known
@@ -37,6 +37,7 @@ from ..linked.line import SITE_MARK, Line, Pin, Place, Reach, Refused, fetch, pi
 from ..linked.sharing import SharedGuests, Sharing
 from ..linked.spare import Spare
 from ..linked.turns import BY_ID, Round, Step, Turn, play
+from .notify import Alerts
 
 logApp = logging.getLogger(__name__)
 
@@ -71,6 +72,20 @@ class Server:
     def may(self, strRight: str) -> bool:
         """Says if this manager may do something there."""
         return strRight in self.setRights
+
+
+def _event(dicRow: dict[str, Any]) -> Event:
+    """An event as another server tells it."""
+    varAt = dicRow.get("at")
+    strLevel = str(dicRow.get("level", ""))
+    return Event(
+        strKind=str(dicRow.get("kind", ""))[:60],
+        strTitle=str(dicRow.get("title", ""))[:300],
+        strDetail=str(dicRow.get("detail", ""))[:2000],
+        strLevel=strLevel if strLevel in set(Level) else Level.INFO,
+        dblAt=float(varAt) if isinstance(varAt, int | float) else time.time(),
+        strBy=str(dicRow.get("by", ""))[:120],
+    )
 
 
 class Servers(BaseRuntime):
@@ -221,10 +236,45 @@ class Servers(BaseRuntime):
 
         return Line(find, heard)
 
-    def _heard(self, _objLine: Line, strKind: str, _varWhat: Any) -> None:
+    def _heard(self, objLine: Line, strKind: str, varWhat: Any) -> None:
         """Something about a server is new."""
         if strKind in _NEWS:
             self._changed()
+        elif strKind == "event" and isinstance(varWhat, dict) and self.objBook.alerts():
+            self._pass_on(objLine, varWhat)
+
+    def _pass_on(self, objLine: Line, dicRow: dict[str, Any]) -> None:
+        """Gives an event of another server to the alerts of this one. Its own are there already."""
+        strId = next((strOne for strOne, objOne in self._dicLines.items() if objOne is objLine), "")
+        objAlerts = self.objEngine.objFeatures.get("notifications")
+        if not strId or strId == HERE + self.objEngine.objPaths.strProfile or not isinstance(objAlerts, Alerts):
+            return
+        objEvent = _event(dicRow)
+        objAlerts.pass_on(replace(objEvent, strTitle=f"{self._title(strId)}: {objEvent.strTitle}"))
+
+    def events(self, strFind: str = "") -> list[tuple[str, Event]]:
+        """What happened on all of them, the newest first, with the name of each server."""
+        return self._wait(self._events(strFind.strip()[:80]))
+
+    async def _events(self, strFind: str) -> list[tuple[str, Event]]:
+        """Asks each one that is there and lets this one see them."""
+        dicLines = {
+            strId: objLine
+            for strId, objLine in self._dicLines.items()
+            if objLine.enmReach is Reach.HERE and objLine.may("events")
+        }
+        lstSaid = await asyncio.gather(
+            *(objLine.call("GET", "/api/events", {"find": strFind}) for objLine in dicLines.values()),
+            return_exceptions=True,
+        )
+        lstAll = [
+            (self._title(strId), _event(dicRow))
+            for strId, varSaid in zip(dicLines, lstSaid, strict=True)
+            if isinstance(varSaid, list)
+            for dicRow in varSaid
+            if isinstance(dicRow, dict)
+        ]
+        return sorted(lstAll, key=lambda tupOne: -tupOne[1].dblAt)
 
     async def _tidy(self, dblNow: float) -> None:
         """Everything that is done from time to time."""

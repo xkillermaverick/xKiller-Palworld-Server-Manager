@@ -312,6 +312,30 @@ def test_shared_bans(pair: Pair, monkeypatch: pytest.MonkeyPatch) -> None:
     assert not banned(pair.objNear) | banned(pair.objFar)
 
 
+def test_the_events_and_alerts_of_both(pair: Pair) -> None:
+    """One log for both, and the alerts of the other one from here. Nothing goes round in circles."""
+    objFar, objNear = pair.link(), pair.objNear.objEngine
+    pair.objFar.objEngine.announce_event(Kind.CRASHED, "Something far fell over", "With a reason", "error")
+    objNear.announce_event(Kind.NOTE, "Something near")
+    until(lambda: len({strTitle for strTitle, _objEvent in pair.part.events()}) == 2)
+    lstAll = pair.part.events("fell")
+    assert [(strTitle, objEvent.strTitle, objEvent.strLevel) for strTitle, objEvent in lstAll] == [
+        (objFar.strTitle, "Something far fell over", "error")
+    ]
+    pair.objNear.enable("notifications")
+    until(lambda: objNear.objFeatures.get("notifications"))
+    lstSent: list[str] = []
+    objNear.objFeatures.get("notifications")._heard = lambda objEvent: lstSent.append(objEvent.strTitle)
+    pair.objFar.objEngine.announce_event(Kind.CRASHED, "Too early")
+    time.sleep(0.8)
+    assert not lstSent
+    pair.part.objBook.set_alerts(True)
+    pair.objFar.objEngine.announce_event(Kind.CRASHED, "It fell again")
+    until(lambda: lstSent)
+    assert lstSent == [f"{objFar.strTitle}: It fell again"]
+    assert not any("again" in objEvent.strTitle for objEvent in objNear.objHistory.recent())
+
+
 def test_shared_invited_players(pair: Pair, monkeypatch: pytest.MonkeyPatch) -> None:
     """An invitation counts on both, also while the servers are closed, and so does taking it back."""
     monkeypatch.setattr(servers, "_SHARE", 0.5)

@@ -38,6 +38,8 @@ class Kept:
     # Those with the same invited players.
     lstInviting: list[str] = field(default_factory=list)
     lstSpares: list[Spare] = field(default_factory=list)
+    # The alerts of the others are sent from here too.
+    blnAlerts: bool = False
 
 
 class Book:
@@ -149,6 +151,16 @@ class Book:
             self._save()
 
     # Sharing
+
+    def alerts(self) -> bool:
+        """Says if the alerts of the other servers are sent from here too."""
+        return self._objKept.blnAlerts
+
+    def set_alerts(self, blnOn: bool) -> None:
+        """Turns that on or off."""
+        with self._lckGuard:
+            self._objKept.blnAlerts = blnOn
+            self._save()
 
     def shares(self, strId: str) -> bool:
         """Says if a server has the same bans as the others that share."""

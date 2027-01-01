@@ -17,6 +17,7 @@ from ...core.linked.copying import RIGHTS
 from ...core.linked.line import Reach
 from ...core.linked.turns import BY_ID, JOBS
 from .. import branding, theme
+from ..allevents import AllEvents
 from ..folds import FeatureForm
 from ..links import go
 from ..serverlist import (
@@ -100,6 +101,10 @@ class ServersPage(Page):
         self.dorGuests = Door("users", "green", "Shared invited players", "", self._share_guests)
         self.pnlMore.add(self.dorBans)
         self.pnlMore.add(self.dorGuests)
+        self.dorEvents = Door(
+            "clock", "blue", "Events of all servers", "With the alerts of all of them from here.", self._events
+        )
+        self.pnlMore.add(self.dorEvents)
         self.dorCustomers = Door("crown", "orange", "Customers", "", self._customers)
         self.pnlMore.add(self.dorCustomers)
         self.pnlMore.add(
@@ -209,6 +214,7 @@ class ServersPage(Page):
         self.dorLink.setVisible(objPart is not None)
         self.dorBans.setVisible(len(lstServers) > 1)
         self.dorGuests.setVisible(len(lstServers) > 1)
+        self.dorEvents.setVisible(len(lstServers) > 1)
         objRenting = self.objEngine.objFeatures.get("customers")
         lstCustomers = objRenting.objBook.everyone() if objRenting is not None else []
         self.dorCustomers.tell(
@@ -556,6 +562,11 @@ class ServersPage(Page):
             if (blnOn := objServer.strId in lstShared) != objServer.blnShares:
                 self.objBridge.attempt(lambda strId=objServer.strId, blnOn=blnOn: objPart.share(strId, blnOn))
         self.refresh()
+
+    def _events(self) -> None:
+        """What happened on all of them."""
+        if self.part is not None:
+            AllEvents(self.frmWindow, self.part).exec()
 
     def _share_guests(self) -> None:
         """Which servers share their invited players."""

@@ -84,7 +84,7 @@ Free for everybody, also for somebody with ten servers of their own. Each server
 - [x] Keep backups on another linked computer: that is what a spare server does.
 - [x] When a computer goes silent, the others say so.
 - [x] Start the world of a silent computer somewhere else from the newest copy (Servers, Spare server; `core/linked/spare.py`). Off until somebody chooses after how many minutes. It only happens when the first server was open when it was last seen, and when this computer reaches the internet itself. The first one is closed when it comes back, and its world is moved back by hand. Tried between two copies of the app with stand-in servers.
-- [ ] One place for the alerts and the event log of all of them.
+- [x] One place for the alerts and the event log of all of them (Servers, Events of all servers; `ui/allevents.py`). An alert of another server goes out from here and does not become an event of this one, so two managers that do this for each other never go round in circles.
 - [x] People with their own servers: an account can be kept to the ones you choose.
 
 ## 5d. Servers of other games
