@@ -103,7 +103,7 @@ What Command learned about them, brought here (`core/games`, `core/parts/games.p
 - [x] Signs of cheating out of the log and the anti-cheats of a server (`core/games/signs.py`): told, and with a kick or a ban when somebody wants that. The rules come signed from the website, never from this public code.
 - [x] How many stones somebody mined for each diamond (`core/games/mining.py`, the limits come with the signed rules), and the same address as somebody who is banned (`core/games/neighbours.py`; 23 games write addresses into their log).
 - [ ] The shared list of cheaters on the website. It is for people with an account there, and this app has no sign-in to the website.
-- [ ] What two kinds of Halo servers tell over their remote control by themselves.
+- [x] What two kinds of Halo servers tell over their remote control by themselves: OpenCE and Project Reclaimer (`core/games/listening.py`). Tried with a stand-in, never with a real one.
 - [x] The timetable, with messages and commands again and again. An entry says for which server it is.
 - [x] The bots: `games`, `game` and `game_say`, on Discord, Telegram and in the chat of Palworld.
 - [x] A channel on Discord for each server: what happens there, the chat of the game (79 games tell it in their log), and back into the game (81 games have a command for that). It needs the Discord bot.

@@ -1261,6 +1261,7 @@
 "an attack on the server": "sunucuya saldırı",
 "a cheat": "hile",
 "{diamonds} diamonds in only {stones} stones": "Yalnızca {stones} taşta {diamonds} elmas",
+"The server": "Sunucu",
 "Start the server once, so that it is clear which Minecraft it is.": "Hangi Minecraft olduğu belli olsun diye sunucuyu bir kez başlat.",
 "That mod is not there any more.": "Bu mod artık yok.",
 "There is no version of it for Minecraft {version}.": "Minecraft {version} için sürümü yok.",

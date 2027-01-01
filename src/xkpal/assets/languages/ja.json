@@ -1263,6 +1263,7 @@
 "an attack on the server": "サーバーへの攻撃",
 "a cheat": "チート",
 "{diamonds} diamonds in only {stones} stones": "石{stones}個でダイヤモンド{diamonds}個",
+"The server": "サーバー",
 "Start the server once, so that it is clear which Minecraft it is.": "どのMinecraftか分かるように、サーバーを一度起動してください。",
 "That mod is not there any more.": "そのMODはもうありません。",
 "There is no version of it for Minecraft {version}.": "Minecraft {version}用のバージョンはありません。",

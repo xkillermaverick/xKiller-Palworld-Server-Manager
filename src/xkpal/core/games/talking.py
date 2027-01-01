@@ -31,7 +31,7 @@ _ALL = b"\xff\xff\xff\xff"
 _WAIT = 8.0
 _LONGEST = 4000
 WRONG = "The password is not right."
-_HALO = {
+HALO = {
     # Name: address, way of speaking, and the word a command stands under.
     "reclaimer": ("/", "reclaimer-rcon", "command"),
     "opence": ("/ws", "opence-rcon-1", "line"),
@@ -132,7 +132,7 @@ async def _web(strTalk: str, intPort: int, strPassword: str, strCommand: str) ->
     # Loaded only now, because nobody else needs it at the start.
     import aiohttp
 
-    strPath, strWay, strKey = _HALO.get(strTalk, ("/", "dew-rcon", ""))
+    strPath, strWay, strKey = HALO.get(strTalk, ("/", "dew-rcon", ""))
     if strTalk == "rust":
         strPath = f"/{quote(strPassword, safe='')}"
     async with (
@@ -203,7 +203,7 @@ _WAYS: dict[str, Callable[[int, str, str], str]] = {
     "quake": _quake,
     "telnet": _telnet,
     "battleye": _battleye,
-    **{strTalk: _over_web(strTalk) for strTalk in ("rust", "dewrito", *_HALO)},
+    **{strTalk: _over_web(strTalk) for strTalk in ("rust", "dewrito", *HALO)},
 }
 
 

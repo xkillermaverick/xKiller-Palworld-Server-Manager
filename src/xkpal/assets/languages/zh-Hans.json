@@ -1263,6 +1263,7 @@
 "an attack on the server": "对服务器的攻击",
 "a cheat": "作弊工具",
 "{diamonds} diamonds in only {stones} stones": "仅 {stones} 块石头就有 {diamonds} 颗钻石",
+"The server": "服务器",
 "Start the server once, so that it is clear which Minecraft it is.": "请先启动一次服务器，以确定是哪个 Minecraft。",
 "That mod is not there any more.": "该模组已经不在了。",
 "There is no version of it for Minecraft {version}.": "没有适用于 Minecraft {version} 的版本。",

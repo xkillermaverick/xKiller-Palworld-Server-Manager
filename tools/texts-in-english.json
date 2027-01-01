@@ -526,5 +526,6 @@
     "Minecraft",
     "~/Palworld server",
     "Palworld {computer}",
-    "Node"
+    "Node",
+    "speed x{get}{after}"
 ]

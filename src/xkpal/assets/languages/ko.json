@@ -1261,6 +1261,7 @@
 "an attack on the server": "서버 공격",
 "a cheat": "치트",
 "{diamonds} diamonds in only {stones} stones": "돌 {stones}개에서 다이아몬드 {diamonds}개",
+"The server": "서버",
 "Start the server once, so that it is clear which Minecraft it is.": "어떤 Minecraft인지 알 수 있도록 서버를 한 번 시작하세요.",
 "That mod is not there any more.": "그 모드는 더 이상 없습니다.",
 "There is no version of it for Minecraft {version}.": "Minecraft {version}용 버전이 없습니다.",

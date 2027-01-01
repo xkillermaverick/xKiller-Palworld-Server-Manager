@@ -1261,6 +1261,7 @@
 "an attack on the server": "атаку на сервер",
 "a cheat": "чит",
 "{diamonds} diamonds in only {stones} stones": "Алмазов: {diamonds}, а камней всего {stones}",
+"The server": "Сервер",
 "Start the server once, so that it is clear which Minecraft it is.": "Запустите сервер один раз, чтобы было ясно, какой это Minecraft.",
 "That mod is not there any more.": "Этого мода больше нет.",
 "There is no version of it for Minecraft {version}.": "Для Minecraft {version} его версии нет.",

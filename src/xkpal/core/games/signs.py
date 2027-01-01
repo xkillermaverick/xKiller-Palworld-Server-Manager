@@ -141,6 +141,10 @@ class Rules:
         """The sign for that. It is a hint and no proof."""
         return Sign(strWho, dblNow, CHEATS["xray"], "Minecraft", strText, self._dblOre)
 
+    def told(self, strWho: str, strSeen: str, blnSure: bool, dblNow: float) -> Sign:
+        """The sign for what a server tells by itself. It is certain only when it threw somebody out."""
+        return Sign(strWho, dblNow, self._kind(strSeen), "The server", strSeen, self._dblSure if blnSure else self._dblNear)
+
     def judge(self, lstSigns: Sequence[Sign], dblNow: float) -> Advice:
         """What to do about somebody with these signs."""
         dicCheats: dict[str, float] = {}

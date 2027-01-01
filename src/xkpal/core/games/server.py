@@ -32,7 +32,7 @@ from ..steamcmd import SteamError
 from ..tasks import Cancelled, Task
 from ..text import count, size, when
 from ..websites import copies, ports
-from . import asking, fence, fetch, loaders, mining, neighbours, sheets, signs, talking, warding, words, worlds
+from . import asking, fence, fetch, listening, loaders, mining, neighbours, sheets, signs, talking, warding, words, worlds
 from .catalog import MOST, PASSWORD, Field, Game
 from .mods import Mods
 from .runner import Runner
@@ -105,6 +105,7 @@ class GameServer:
         self._objNeighbours = neighbours.Neighbours(self.own / "addresses.json")
         self._dicMined: dict[str, tuple[int, int]] = {}
         self._dblDug = 0.0
+        self._objEar: listening.Ear | None = None
         self.lstLines: deque[str] = deque(self.objRunner.last(_LINES), maxlen=_LINES)
         # What a job waits for in the log.
         self._lstHeard: list[str] = []
@@ -480,6 +481,7 @@ class GameServer:
             self.hear()
             self.announce(Kind.STOPPED, f"{self.objOwn.strName} stopped")
         self.strState, self.objNow, self.objUse = OFF, None, None
+        self._hang_up()
         self.dicHere.clear()
         with contextlib.suppress(OSError):
             (self.own / "up").unlink(missing_ok=True)
@@ -705,6 +707,23 @@ class GameServer:
         self._dicAdvised[objSign.strWho] = objAdvice.strDo
         self._do_about(objSign, objAdvice)
 
+    def _overhear(self) -> None:
+        """Keeps the line open to a server that tells of cheats by itself."""
+        if self._objEar is None or not self._objEar.open:
+            self._objEar = listening.Ear(self.objGame.talk, self.talk_port, self.password(), self._told)
+
+    def _told(self, strWho: str, strSeen: str, blnSure: bool) -> None:
+        """It told of somebody."""
+        objRules, dblNow = self.objEngine.objWebsite.objSigns, time.time()
+        if objRules is not None and self.objOwn.strCheaters:
+            self._sign(objRules.told(strWho, strSeen, blnSure, dblNow), objRules, dblNow)
+
+    def _hang_up(self) -> None:
+        """Ends that line."""
+        if self._objEar is not None:
+            self._objEar.close()
+            self._objEar = None
+
     def _dig(self, dblNow: float) -> None:
         """Looks at what those who play mined since the last look."""
         objRules, pthWorld = self.objEngine.objWebsite.objSigns, self.worlds
@@ -874,6 +893,8 @@ class GameServer:
         if dblNow >= self._dblAsked + _ASK_EVERY:
             self._dblAsked = dblNow
             self.objEngine.background(self._ask, "game-ask")
+            if self.strState == ON and self.objGame.talk in talking.HALO and self.objOwn.strCheaters:
+                self._overhear()
         if self.strState == ON:
             if self.objGame.strId in mining.GAMES and dblNow >= self._dblDug + _DIG_EVERY:
                 self._dblDug = dblNow
@@ -890,6 +911,7 @@ class GameServer:
         """It ended, and the app did not do that."""
         self.hear()
         self.strState, self.objNow, self.objUse = OFF, None, None
+        self._hang_up()
         self.dicHere.clear()
         strName, intCode = self.objOwn.strName, self.objRunner.exit_code
         if self._blnEnded:
