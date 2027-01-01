@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import secrets
 import shutil
@@ -17,7 +18,10 @@ from ..games import catalog, fetch, finding, sheets, words, worlds
 from ..games.server import OFF, RULES, GameError, GameServer
 from ..settings import GameServerSettings, GameServersSettings
 
+logApp = logging.getLogger(__name__)
+
 _STEP, _TRIES = 10, 200
+_LOOK_EVERY = 0.5
 
 
 class Games(BaseRuntime):
@@ -29,6 +33,7 @@ class Games(BaseRuntime):
         self.pthOwn = objEngine.objPaths.pthRoot / "games"
         self.dicServers: dict[str, GameServer] = {}
         self.lckSteam = threading.Lock()
+        self._evtEnd = threading.Event()
         self._read()
 
     @property
@@ -51,9 +56,24 @@ class Games(BaseRuntime):
 
     def start(self) -> None:
         """Brings back those that somebody wants to run."""
+        self._evtEnd.clear()
+        threading.Thread(target=self._ward, name="games-ward", daemon=True).start()
         for objServer in self.dicServers.values():
             if objServer.objOwn.blnOn and objServer.strState == OFF:
                 objServer.want(True)
+
+    def stop(self) -> None:
+        """Nobody looks any more. The servers go on, like the one of Palworld does."""
+        self._evtEnd.set()
+
+    def _ward(self) -> None:
+        """Looks twice a second if somebody got in. That is too often for the turns that everything else gets."""
+        while not self._evtEnd.wait(_LOOK_EVERY):
+            for objServer in list(self.dicServers.values()):
+                try:
+                    objServer.ward()
+                except Exception:
+                    logApp.exception("The watch over %s failed", objServer.objOwn.strName)
 
     def reload(self) -> None:
         """Takes over what changed."""
@@ -63,8 +83,6 @@ class Games(BaseRuntime):
         """Every one gets its turn."""
         for objServer in list(self.dicServers.values()):
             objServer.tick(dblNow)
-
-    # shortcut: the servers go on when the app closes, like the Palworld server does. Turning the part off leaves them too.
 
     def new_password(self) -> str:
         """A password that every game takes: letters and numbers only."""

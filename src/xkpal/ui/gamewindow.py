@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from .window import Window
 
 TABS = ("Console", "Settings", "Backups", "Details")
+WARD = (("stop", "Stop it at once"), ("tell", "Only tell me"), ("", "Nothing"))
 _WHY = {copies.BY_HAND: "Manual", copies.BEFORE: "Before a restore", "": "Scheduled"}
 
 
@@ -89,7 +90,8 @@ class GameWindow(Ask):
         layHead = QHBoxLayout()
         layHead.setSpacing(8)
         layHead.addWidget(self.lblState, 1)
-        for btnOne in (self.btnAnyway, self.btnAgain, self.btnPower, self.btnStart):
+        self.btnBelongs = button("It belongs to the server", self._belongs)
+        for btnOne in (self.btnBelongs, self.btnAnyway, self.btnAgain, self.btnPower, self.btnStart):
             btnOne.setAutoDefault(False)
             layHead.addWidget(btnOne)
         self.layFields.addLayout(layHead)
@@ -149,6 +151,7 @@ class GameWindow(Ask):
         self.btnPower.setEnabled(not blnBusy or self.objServer.objTask.blnCanCancel)
         self.btnAgain.setVisible(blnOn and not blnBusy)
         self.btnAnyway.setVisible(self.objServer.blnHurt and not blnBusy)
+        self.btnBelongs.setVisible(bool(self.objServer.strStrange))
         self.txtLine.setEnabled(blnOn)
         self.btnSend.setEnabled(blnOn)
         self._read()
@@ -160,6 +163,11 @@ class GameWindow(Ask):
             self.objServer.objTask.cancel()
         else:
             self._begin(self.objServer.want(not self.objServer.objRunner.running))
+
+    def _belongs(self) -> None:
+        """What looked like a stranger is known here."""
+        self.objServer.belongs()
+        self.refresh()
 
     def _begin(self, blnBegun: bool) -> None:
         """Shows that something began, or says why not."""
@@ -362,6 +370,7 @@ class GameWindow(Ask):
         frmMore.folder("World", self._about_world(), str(self.objServer.worlds or ""), self._world, "Choose")
         frmMore.number("Memory limit", "It restarts when it uses more.", objOwn, "intMemory", "GB", strZero="None")
         frmMore.number("Processor cores", "", objOwn, "intCores", strZero="All")
+        frmMore.choice("If it opens a command line", "Only somebody who got in does that.", objOwn, "strWard", WARD)
         frmMore.text("More words for its start", "", objOwn, "strMore", blnWide=True, intLimit=2000)
         if objGame.number("shop"):
             wgtItems = Lines(objOwn.lstItems, "3625223587", self._items, "Add mod")

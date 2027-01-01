@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import signal
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -44,6 +45,9 @@ def _do(strLine: str) -> None:
     elif strWord == "crash":
         _say("Something broke")
         signal.raise_signal(signal.SIGKILL)
+    elif strWord == "open":
+        # As somebody would who got in.
+        subprocess.Popen(["/bin/sh", "-c", f"{strRest}; true"])
     elif strWord == "say":
         _say(f"[Server] {strRest}")
     elif strWord == "list":

@@ -31,7 +31,7 @@ from ..steamcmd import SteamError
 from ..tasks import Cancelled, Task
 from ..text import count, size, when
 from ..websites import copies, ports
-from . import asking, fetch, sheets, talking, words, worlds
+from . import asking, fetch, sheets, talking, warding, words, worlds
 from .catalog import MOST, PASSWORD, Field, Game
 from .runner import Runner
 
@@ -80,6 +80,9 @@ class GameServer:
         self.objRunner = Runner(objGame, self.root, self.own)
         self.strState = ON if self.objRunner.running else OFF
         self.strProblem = ""
+        # What it started that no server starts.
+        self.strStrange = ""
+        self._objWatch = warding.Watch()
         # Its world was damaged, so somebody has to decide.
         self.blnHurt = False
         self.objTask: Task | None = None
@@ -674,6 +677,39 @@ class GameServer:
         )
         self.restart()
 
+    # Has somebody got in?
+
+    def ward(self) -> None:
+        """Looks at what it starts, twice a second. A command line ends it at once, without saving."""
+        prcServer = self.objRunner.process if self.objOwn.strWard else None
+        if prcServer is None:
+            return
+        for objAlarm in self._objWatch.look(prcServer, self.objGame.program, self.root, self.objOwn.lstUsual):
+            strName, objChild = self.objOwn.strName, objAlarm.objChild
+            strDetail = " ".join(filter(None, (objChild.strPath or objChild.strName, objChild.strLine[:300])))
+            if objAlarm.strHow == warding.ODD:
+                strTitle = f"{strName} started {objChild.strName}"
+                self.objEngine.announce_event(Kind.WATCH, strTitle, strDetail, Level.WARNING)
+                continue
+            self.strStrange = objChild.strName
+            strTitle = f"Somebody may have got in through {strName}"
+            if self.objOwn.strWard == "stop":
+                # Off first, so that nobody takes its end for a crash and starts it again.
+                self.objOwn.blnOn = False
+                self.strState, self.objNow, self.objUse = OFF, None, None
+                self.strProblem = f"It opened {objChild.strName}, which no game server does, so it was stopped."
+                self.dicHere.clear()
+                self.objRunner.end(blnAtOnce=True)
+                self.objEngine.save_settings()
+            self.objEngine.announce_event(Kind.THREAT, strTitle, strDetail, Level.ERROR)
+
+    def belongs(self) -> None:
+        """Somebody says that the strange program belongs to it."""
+        if self.strStrange and self.strStrange not in self.objOwn.lstUsual:
+            self.objOwn.lstUsual.append(self.strStrange)
+            self.objEngine.save_settings()
+        self.strStrange = self.strProblem = ""
+
     # Every few seconds
 
     def tick(self, dblNow: float) -> None:
@@ -685,7 +721,8 @@ class GameServer:
         if self.strState not in (STARTING, ON) or self.objTask is not None:
             return
         if not self.objRunner.running:
-            self._gone(dblNow)
+            if self.objOwn.blnOn or self._blnEnded:
+                self._gone(dblNow)
             return
         if dblNow >= self._dblAsked + _ASK_EVERY:
             self._dblAsked = dblNow

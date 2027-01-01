@@ -67,6 +67,11 @@ class Runner:
         return False
 
     @property
+    def process(self) -> psutil.Process | None:
+        """The program, while it runs."""
+        return self._prcSeen if self.running else None
+
+    @property
     def started_at(self) -> float:
         """When it was started, or 0."""
         with contextlib.suppress(psutil.Error):
@@ -242,14 +247,14 @@ class Runner:
             return
         signals.ask_to_close(self._prcSeen.pid, blnBreak=False)
 
-    def end(self) -> None:
+    def end(self, blnAtOnce: bool = False) -> None:
         """Ends it for sure, with everything it started: first with a strong word, then at once."""
         if self._prcSeen is None or not self.running:
             return
         lstAll = [self._prcSeen]
         with contextlib.suppress(psutil.Error):
             lstAll += self._prcSeen.children(recursive=True)
-        if not WINDOWS:
+        if not WINDOWS and not blnAtOnce:
             with contextlib.suppress(psutil.Error):
                 self._prcSeen.terminate()
             psutil.wait_procs(lstAll, timeout=_FORCED)

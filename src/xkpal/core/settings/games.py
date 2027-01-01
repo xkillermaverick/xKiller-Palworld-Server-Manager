@@ -38,6 +38,10 @@ class GameServerSettings:
     # The most memory in GB before it starts again, and the processor cores it may use. 0 means no limit.
     intMemory: int = 0
     intCores: int = 0
+    # What happens when it opens a command line, as somebody would who got in: "stop", "tell" or nothing.
+    strWard: str = "stop"
+    # Programs that somebody said belong to it.
+    lstUsual: list[str] = field(default_factory=list)
     # When it starts again each day, such as 05:00. Empty means never.
     strRestartAt: str = ""
 

@@ -14,20 +14,24 @@ from xkpal.core.games.console import fresh
 from xkpal.core.games.runner import Runner
 from xkpal.core.layout import WINDOWS
 
-# Says what it hears, and writes its world down when somebody presses Ctrl+C. It stays when nobody can type any more.
+# Says what it hears, and writes its world down when somebody presses Ctrl+C. It reads beside its main work, as servers
+# do: on Windows a program that only waits for a line hears Ctrl+C no sooner than with the next line.
 _SCRIPT = """
-import sys, time
+import os, sys, threading, time
 from pathlib import Path
-print("ready", sys.argv[1], flush=True)
-try:
+def read():
     for strLine in sys.stdin:
         print("heard", strLine.strip(), flush=True)
         if strLine.strip() == "go":
-            sys.exit(7)
+            os._exit(7)
+threading.Thread(target=read, daemon=True).start()
+print("ready", sys.argv[1], flush=True)
+try:
     while True:
         time.sleep(0.1)
 except KeyboardInterrupt:
     Path(sys.argv[1]).write_text("saved", "utf-8")
+    os._exit(0)
 """
 
 
