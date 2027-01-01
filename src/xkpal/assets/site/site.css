@@ -222,6 +222,8 @@ select.field { width: auto; max-width: 100%; }
 .question .noted summary { justify-content: flex-start; color: var(--ink); }
 .question .noted p { margin: 0 0 8px; }
 .question .noted small { display: block; }
+.about-mod summary { min-height: 44px; display: flex; align-items: center; color: var(--ink); cursor: pointer; }
+.about-mod p { overflow-wrap: anywhere; white-space: pre-line; }
 .trouble > .icon { flex: none; color: var(--warn); }
 .trouble > .words { flex: 1; }
 .said-in { margin: 10px 48px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--raised); overflow-wrap: anywhere; }

@@ -232,9 +232,9 @@ The website on rented web space, for 3.3.0. Asked for on December 28, 2026.
 
 Programs that a website of your own needs. Asked for on December 28, 2026.
 
-- [ ] The app downloads, installs and updates them, always the newest version straight from their makers: PHP, a web server (Caddy, which also gets certificates by itself), MariaDB, and Cloudflare's tunnel. Nothing is bundled.
-- [ ] Each download is checked with the checksum or signature its maker publishes, and looked at by the virus scanner.
-- [ ] Their settings are safe from the start: PHP without its dangerous functions, a database that only this computer reaches, and no folder where an upload could run.
+- [x] The app downloads, installs and updates them (`core/hosting/backends.py`, `core/websites/`), always the newest version straight from their makers: PHP, a web server (Caddy, which also gets certificates by itself), MariaDB, and Cloudflare's tunnel. Nothing is bundled.
+- [x] Each download is checked with the checksum or signature its maker publishes, and looked at by the virus scanner.
+- [x] Their settings are safe from the start: PHP without its dangerous functions, a database that only this computer reaches, and no folder where an upload could run.
 - [ ] They show up on the Updates page like every other add-on: a new version is tried first, and the old one comes back when it fails.
 
 Accounts, for 3.3.0. Asked for on December 28, 2026.
@@ -248,10 +248,10 @@ Accounts, for 3.3.0. Asked for on December 28, 2026.
 - [ ] More of your own: what the dashboard of the control panel shows, and the wording of every message.
 - [x] Plug-ins that add pages to the site, with a guide and an example.
 - [x] Mods from the site: pak files, and Lua mods for UE4SS.
-- [ ] Install UE4SS and PalDefender themselves from the site.
+- [x] Install UE4SS, PalSchema and PalDefender themselves from the site (Mods, Loaders; `core/site/answers/modfind.py`).
 
 - [x] A mod browser inside the app: search, pictures, what each mod needs, and whether it works on a server. Nexus Mods within its rules for apps, and Thunderstore, which allows direct downloads. Every source is off until you turn it on.
-- [ ] The same mod browser on the control panel.
+- [x] The same mod browser on the control panel (Mods, Find), without pictures, because a visitor's browser only talks to the site itself. Files of Nexus Mods are downloaded in the browser and sent with Add mod.
 - [x] New versions of mods are found, installed when nobody plays if that is wanted, and can be undone.
 - [ ] Sign in with Nexus Mods in the browser. Premium accounts then download inside the app. Free accounts press "Mod Manager Download" on the mod's page, and the link comes back to the app. Needs a registration email from xKillerMaverick to Nexus Mods, which is ready in nexus.md. Until then everybody downloads with the browser and the app takes the file from there.
 - [x] A download manager: one list of every transfer (mods, updates, add-ons, worlds, files to and from a distant server), with progress, speed, pause, carry on after a lost connection, try again, cancel, a limit on speed and on how many run at once, and a history. Checksums are checked. Uploads join the same list with the control panel.

@@ -20,6 +20,7 @@ from ..business.shop import Heard
 from ..colors import Palette
 from ..events import Kind, Level
 from ..helpdesk import HelpBook
+from ..modstore.goods import Found
 from ..settings import SiteSettings
 from ..tasks import Task
 from ..whom import asked_by
@@ -117,6 +118,8 @@ class Host:
         self.objValues: Values | None = None
         # The last message of each kind of shop.
         self.dicHeard: dict[str, Heard] = {}
+        # What somebody found on the websites with mods, to open and to get it.
+        self.dicFoundMods: dict[tuple[str, str], Found] = {}
         self._lckFolder = threading.Lock()
         self._objFolder: SafeFolder | None = None
         self._strFolder = ""
