@@ -109,7 +109,7 @@ Selling
 
 Running many
 
-- [x] Download a game update once and give it to every server on the computer. The others copy the game's files from the first one that has them, put them in place at once, and Steam still checks them. A new server starts that way too, and so does the copy for a test. Not yet: what the test downloaded is not used again for the real update when there is only one server.
+- [x] Download a game update once and give it to every server on the computer. The others copy the game's files from the first one that has them, put them in place at once, and Steam still checks them. A new server starts that way too, and so does the copy for a test. What a test on a copy downloaded is used for the real update as well (`versions.set_aside`), so Steam sends it only once.
 - [ ] Try an update on one server first, and go on with the others only when it stayed healthy. Go back by itself when it did not.
 - [x] Backups on S3 storage or in a WebDAV folder (`core/away.py`), with a number that stays there. One that comes back is opened first. Not over SFTP.
 - [ ] Move a server to another computer with one short stop.

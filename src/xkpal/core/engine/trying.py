@@ -104,7 +104,12 @@ class Trying(Steps):
         Steam still looks at every file afterwards, and then has nothing to send. When this does not work, everything is
         done the usual way, so nobody has to know about it.
         """
-        if not self.settings.objServerUpdate.blnFromHere or self.settings.objServer.objWay.strWay == "kept":
+        if self.settings.objServer.objWay.strWay == "kept":
+            return False
+        objTested = versions.tested(objTarget) if objTarget.installed else None
+        if objTested is not None and self._put_in_place(objTask, objTarget, objTested):
+            return True
+        if not self.settings.objServerUpdate.blnFromHere:
             return False
         lstOthers = [objOne for objOne in _others(objTarget) if versions.whole(objOne)]
         if not lstOthers:
@@ -119,6 +124,24 @@ class Trying(Steps):
         except (VersionError, OSError) as excError:
             logApp.info("The new version was not copied from %s: %s", objFrom.pthRoot, excError)
             return False
+        return True
+
+    def _put_in_place(self, objTask: Task, objTarget: ServerLayout, objTested: versions.Kept) -> bool:
+        """Uses the version that was downloaded for the test, as long as Steam has no newer one."""
+        strNewest = self._newest(objTask)
+        if not strNewest or objTested.objVersion.strBuild != strNewest:
+            versions.forget_tested(objTarget)
+            return False
+        objTask.update("Changing the version", blnCanCancel=False)
+        try:
+            versions.swap(objTarget, objTested)
+            versions.thin(objTarget, self.objVersions, self.settings.objServerUpdate.intKeepVersions)
+        except (VersionError, OSError) as excError:
+            logApp.info("The tested version was not used: %s", excError)
+            versions.forget_tested(objTarget)
+            return False
+        finally:
+            objTask.update(blnCanCancel=True)
         return True
 
     def _try_first(self, objTask: Task) -> None:
@@ -175,7 +198,12 @@ class Trying(Steps):
                         self._need_runtime(objTask, objCopy.objLayout)
                         self._renew_guard_of(objCopy, Path(strFolder), objTask)
 
-                objVerdict = Flight(objDouble, objWorld, objTask, look).run(update)
+                def keep(objCopy: Double) -> None:
+                    """Saves the download for the real update."""
+                    if objCopy.objLayout.installed_build() != objLayout.installed_build():
+                        versions.set_aside(objCopy.objLayout, objLayout)
+
+                objVerdict = Flight(objDouble, objWorld, objTask, look).run(update, keep)
             except (TrialError, BackupError, SteamError) as excError:
                 raise LaunchError(str(excError)) from excError
         objVerdict.keep(self.objPaths.pthRoot / "test-run.json")

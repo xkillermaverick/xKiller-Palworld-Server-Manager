@@ -89,8 +89,8 @@ class Flight:
         """
         self._objDouble, self._objWorld, self._objTask, self._fncLook = objDouble, objWorld, objTask, fncLook
 
-    def run(self, fncUpdate: Callable[[Double], None]) -> Verdict:
-        """Everything. ``fncUpdate`` puts the new version into the copy.
+    def run(self, fncUpdate: Callable[[Double], None], fncGood: Callable[[Double], None]) -> Verdict:
+        """Everything. ``fncUpdate`` puts the new version into the copy, ``fncGood`` can take something out of a good one.
 
         Raises TrialError when the test itself was not possible.
         """
@@ -112,6 +112,8 @@ class Flight:
             )
             if objRun.strProblem:
                 objVerdict.strCulprit = self._culprit()
+            else:
+                fncGood(objDouble)
             return objVerdict
         except (OSError, LaunchError, ValueError) as excError:
             raise TrialError(f"The test was not possible: {excError}") from excError

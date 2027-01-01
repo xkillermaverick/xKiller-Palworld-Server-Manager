@@ -29,6 +29,7 @@ RECORD = Path("steamapps", f"appmanifest_{SERVER_APP}.acf")
 _SPARE = 10 * 1024**3
 _STEP = 8 * 1024**2
 _PLAN, _AWAY = "swap.json", ".leaving"
+_TESTED = ".tested"  # A newer version that passed its test and waits for the update.
 # Files beside the server that are the game's own. Everything else there is somebody's.
 _TOP = ("palserver", "manifest_", "defaultpalworldsettings.ini", "steam_appid.txt")
 # Libraries of the game among its programs. Loaders of mods sit in the same folder and must stay.
@@ -385,6 +386,33 @@ def bring(objFrom: ServerLayout, objTo: ServerLayout, objTask: Task) -> None:
         raise VersionError(f"The files could not be put in place: {excError.strerror or excError}") from excError
     finally:
         shutil.rmtree(pthReady, ignore_errors=True)
+
+
+def set_aside(objCopy: ServerLayout, objOwner: ServerLayout) -> None:
+    """Keeps the version in the copy of a server that is about to be deleted. Its files are moved, so this takes no time."""
+    pthReady = folder(objOwner) / _TESTED
+    pthRecord = objCopy.manifest()
+    shutil.rmtree(pthReady, ignore_errors=True)
+    if pthRecord is None or not whole(objCopy):
+        return
+    try:
+        for pthFile in {*game_files(objCopy), *_steam_files(objCopy)}:
+            move_file(objCopy.pthRoot / pthFile, pthReady / pthFile)
+        move_file(pthRecord, pthReady / RECORD)
+    except OSError:
+        shutil.rmtree(pthReady, ignore_errors=True)
+
+
+def tested(objLayout: ServerLayout) -> Kept | None:
+    """The version that passed its test and waits for the update."""
+    pthReady = folder(objLayout) / _TESTED
+    objReady = ServerLayout(pthReady, objLayout.blnWindows)
+    return Kept(pthReady, identify(objReady), 0) if (pthReady / RECORD).is_file() and objReady.installed else None
+
+
+def forget_tested(objLayout: ServerLayout) -> None:
+    """Deletes it, because there is a newer one."""
+    shutil.rmtree(folder(objLayout) / _TESTED, ignore_errors=True)
 
 
 def thin(objLayout: ServerLayout, objLog: VersionLog, intKeep: int) -> None:

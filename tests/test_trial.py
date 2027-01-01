@@ -46,12 +46,13 @@ def tried(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> Bench:
     monkeypatch.setattr(flight, "WATCHED", 1.0)
     monkeypatch.setattr(flight, "PATIENCE", 20.0)
     record(bench.pthRoot, "100")
-    bench.lstInstalled = []
+    bench.lstInstalled, bench.lstHad = [], []
 
     def install(objWorker, _objSteam, _objTask, _fncLine) -> None:
         """What Steam would do in that folder. The new version cannot run with some mods."""
         pthRoot = objWorker.objLayout.pthRoot
         bench.lstInstalled.append(pthRoot)
+        bench.lstHad.append(objWorker.objLayout.installed_build())
         record(pthRoot, "101")
         pthMain = pthRoot / "Pal" / "__main__.py"
         strText = pthMain.read_text()
@@ -111,6 +112,8 @@ def test_a_good_version_is_tried_and_installed(tried: Bench, tmp_path: Path) -> 
     tried.ready()
     assert objEngine.objLayout.installed_build() == "101"
     assert tried.lstInstalled == [tried.pthRoot / COPY_FOLDER, tried.pthRoot]
+    # What the test downloaded was put in place first, so Steam had nothing to send a second time.
+    assert tried.lstHad == ["100", "101"] and versions.tested(objEngine.objLayout) is None
 
 
 def test_the_mod_to_blame_is_found(tried: Bench) -> None:
@@ -206,3 +209,23 @@ def test_a_damaged_verdict_counts_as_none(tmp_path: Path) -> None:
     objVerdict = Verdict(time.time(), "101", "abc", True, "v1", 3.5, 60)
     objVerdict.keep(pthFile)
     assert Verdict.read(pthFile) == objVerdict
+
+
+def test_a_tested_version_that_is_not_the_newest_any_more_goes(tried: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Otherwise it would lie there for good, and an update would bring an old version."""
+    objEngine = tried.objEngine
+    objEngine.try_update()
+    wait(tried)
+    assert versions.tested(objEngine.objLayout).objVersion.strBuild == "101"
+    monkeypatch.setattr(SteamCmd, "latest_build", lambda _objSteam, _objTask: "102")
+    objEngine.install_server()
+    tried.ready()
+    assert tried.lstHad == ["100", "100"] and versions.tested(objEngine.objLayout) is None
+
+
+def test_a_version_that_failed_is_not_kept(tried: Bench) -> None:
+    """Nobody will install it."""
+    (tried.pthRoot / "breaks.txt").write_text("")
+    tried.objEngine.try_update()
+    wait(tried)
+    assert not tried.objEngine.verdict.blnGood and versions.tested(tried.objEngine.objLayout) is None
