@@ -7,14 +7,18 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import pytest
 
 from conftest import Bench, until
 from site_standin import CODE, KEY, KEY_TOKEN, TICKET, TOKEN, Site
+from test_games_server import add_standin, games  # noqa: F401 - the fixture is used by its name
 from xkpal import services
 from xkpal.core import account, doorbell, download, free, vault
 from xkpal.core import remote as talk
+from xkpal.core.games import server as gameserver
+from xkpal.core.games.asking import Player
 from xkpal.core.parts import remote
 from xkpal.core.settings import StandingSettings
 
@@ -439,6 +443,41 @@ def test_orders_are_done_once_and_answered(bench: Bench, site: Site) -> None:
     assert lstAgain == lstSaid
     assert all(len(strLine) <= 200 for strLine in lstSaid)
     assert bench.titles().count("Website: backed up") == 1
+
+
+def test_a_server_of_another_game_is_told_when_somebody_wants_that(bench: Bench, site: Site, games, tmp_path: Path) -> None:  # noqa: F811
+    """It and its ranking go there after one switch. The ranking is only sent again when it changed."""
+    objServer = add_standin(games, tmp_path / "mine")
+    connect(bench, site)
+    assert [dicOne["id"] for dicOne in site.named("report")[0]["servers"]] == ["main"]
+    objServer.objOwn.blnWebsite = True
+    objServer.objLadder.look([Player("Ann", 5), Player("Bob", 3)], "one", time.time())
+    strId = f"game:{objServer.objOwn.strId}"
+
+    def told() -> list[dict]:
+        """What was told about it."""
+        return [dicOne for dicBody in site.named("report") for dicOne in dicBody["servers"] if dicOne["id"] == strId]
+
+    until(lambda: len(told()) >= 2, 30)
+    lstTold = told()
+    assert (lstTold[0]["state"], lstTold[0]["game"], lstTold[0]["name"]) == ("down", "minecraft-java", "My world")
+    assert [dicOne["name"] for dicOne in lstTold[0]["ranks"]] == ["Ann", "Bob"] and "ranks" not in lstTold[1]
+    site.lstOrders = [
+        {"id": 31, "server": strId, "do": "start", "text": ""},
+        {"id": 32, "server": strId, "do": "save", "text": ""},
+        {"id": 33, "server": "game:other", "do": "stop", "text": ""},
+    ]
+    until(lambda: len(results(site)) == 3, 60)
+    assert [results(site)[intNumber]["ok"] for intNumber in (31, 32, 33)] == [True, False, False]
+    until(lambda: objServer.strState == gameserver.ON, 30)
+    site.lstOrders = [{"id": 34, "server": strId, "do": "stop", "text": ""}]
+    until(lambda: objServer.strState == gameserver.OFF and 34 in results(site), 60)
+    intBefore = len(told())
+    objServer.objOwn.blnWebsite = False
+    time.sleep(1)
+    intCount = len(site.named("report"))
+    until(lambda: len(site.named("report")) > intCount + 1, 30)
+    assert len(told()) <= intBefore + 2, "it is told no more"
 
 
 def test_a_hacked_website_controls_nothing(bench: Bench, site: Site) -> None:

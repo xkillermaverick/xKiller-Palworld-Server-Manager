@@ -106,7 +106,7 @@ export async function show(elmPage) {
       "Ranking",
       (close) => [
         lstAll.length
-          ? make("div", {}, ...lstAll.map((dicHis) => make("div", { class: "line" }, make("div", { class: "words" }, make("span", { translate: "no" }, dicHis.name), quiet(dicHis.rank ? `Level ${dicHis.level}` : "", lasting(dicHis.played), dicHis.rounds ? count(dicHis.rounds, "round") : "", dicHis.wins ? count(dicHis.wins, "win") : "")), dicHis.rank ? make("span", { class: "pill" }, make("span", {}, "Rank"), ` ${dicHis.rank}`) : make("span", { class: "pill" }, `Level ${dicHis.level}`))))
+          ? make("div", {}, ...lstAll.map((dicHis) => make("div", { class: "line" }, make("div", { class: "words" }, make("span", { translate: "no" }, dicHis.name), quiet(dicHis.rank ? `Level ${dicHis.level}` : lasting(dicHis.played), dicHis.rounds ? count(dicHis.rounds, "round") : "", dicHis.wins ? count(dicHis.wins, "win") : "")), dicHis.rank ? make("span", { class: "pill" }, make("span", {}, "Rank"), ` ${dicHis.rank}`) : make("span", { class: "pill" }, `Level ${dicHis.level}`))))
           : empty("trophy", "Nobody has played yet."),
         make("div", { class: "foot" }, button("Done", () => close(), "primary")),
       ],

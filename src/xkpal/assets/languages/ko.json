@@ -4168,6 +4168,7 @@
 "Update before each start": "시작할 때마다 업데이트",
 "Daily restart": "매일 다시 시작",
 "Players are told before.": "플레이어에게 미리 알립니다.",
+"With its ranking. You can control it there too.": "순위도 함께 표시됩니다. 그곳에서 제어할 수도 있습니다.",
 "Hours between backups": "백업 간격(시간)",
 "Backups to keep": "보관할 백업 수",
 "Your own always stay.": "직접 만든 백업은 항상 남습니다.",

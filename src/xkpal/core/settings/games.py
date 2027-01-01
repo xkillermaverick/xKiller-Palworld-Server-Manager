@@ -56,6 +56,8 @@ class GameServerSettings:
     # Counts who plays how much and how well, see ``games.ladder``, and tells everybody in the game of a new level.
     blnLadder: bool = True
     blnLevels: bool = False
+    # xkillerclan.com shows it beside the Palworld server, with its ranking, and can control it.
+    blnWebsite: bool = False
     # Whose coming is told.
     lstWatched: list[str] = field(default_factory=list)
     # A channel on Discord only for this server, by its ID: what happens, the chat of the game, and back into the game.

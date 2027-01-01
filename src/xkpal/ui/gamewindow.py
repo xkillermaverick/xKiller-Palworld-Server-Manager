@@ -412,6 +412,10 @@ class GameWindow(Ask):
             frmRows.switch("Update before each start", "", objOwn, "blnUpdate")
         txtAt = frmRows.text("Daily restart", "Players are told before.", objOwn, "strRestartAt", "05:00", intLimit=5)
         txtAt.editingFinished.connect(self._replan)
+        if self.objServer.objEngine.settings.objRemote.objAccount.strAccount:
+            frmRows.switch(
+                "Show on xkillerclan.com", "With its ranking. You can control it there too.", objOwn, "blnWebsite"
+            )
         frmRows.number("Hours between backups", "", objOwn, "intCopyHours", strZero="Never")
         frmRows.number("Backups to keep", "Your own always stay.", objOwn, "intKeep")
         pnlInside.add(frmRows)

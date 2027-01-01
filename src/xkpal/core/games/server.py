@@ -338,7 +338,7 @@ class GameServer:
             except Cancelled:
                 logApp.info("%s: %s was cancelled", self.objOwn.strName, strTitle)
             except PROBLEMS as excError:
-                self.strProblem = str(excError)
+                self.strProblem = objTask.strProblem = str(excError)
                 self.objEngine.report_problem(f"{self.objOwn.strName}: {strTitle}", str(excError))
             finally:
                 # One that was started and has ended already is still "starting" for tick(), which says that it crashed.
@@ -346,6 +346,7 @@ class GameServer:
                 if self.strState in (STARTING, STOPPING) and not self.objRunner.running and not blnFell:
                     self.strState = OFF
                 self.objTask = None
+                objTask.objFinished.set()
 
         self.objEngine.background(work, f"game-{self.objOwn.strGame}", blnHeavy=True)
         return True

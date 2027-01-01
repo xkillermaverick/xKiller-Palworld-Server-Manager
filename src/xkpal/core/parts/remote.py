@@ -1,7 +1,11 @@
-"""Reports to the website and carries out the seven things it may ask for."""
+"""Reports to the website and carries out the seven things it may ask for.
+
+Servers of other games are told only when somebody turned that on for each of them.
+"""
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import threading
@@ -9,11 +13,13 @@ import time
 from collections import deque
 from typing import Any
 
-from .. import account, ini, remote
+from .. import account, actions, ini, remote
 from ..engine import PROBLEMS, Busy, Engine, State
 from ..events import Kind
 from ..features import BaseRuntime
 from ..files import read_json, write_json
+from ..games import server as gameserver
+from ..games.talking import TalkError
 from ..remote import Order, RemoteError
 from ..tasks import Task
 from ..whom import asked_by
@@ -27,6 +33,14 @@ STATES = {
     State.STOPPING: "stopping",
     State.INSTALLING: "updating",
 }
+GAME_STATES = {
+    gameserver.ON: "up",
+    gameserver.OFF: "down",
+    gameserver.STARTING: "starting",
+    gameserver.STOPPING: "stopping",
+}
+# Before the number of a server of another game, so that it is never taken for one of Palworld.
+GAME = "game:"
 DONE = {
     "start": "Started",
     "stop": "Stopped",
@@ -39,6 +53,20 @@ DONE = {
 REMEMBERED = 500
 _ADDRESS = re.compile(r"\d{1,3}(\.\d{1,3}){3}")
 _FOLDER = re.compile(r"[A-Za-z]:[\\/]|\\\\|(^|\s)/\w")
+
+
+def ranking(objServer: gameserver.GameServer) -> list[dict[str, Any]]:
+    """The best ones on a server, for the website."""
+    return [
+        {
+            "name": objOne.strName[:80],
+            "rank": objOne.intRank,
+            "level": objOne.level,
+            "rounds": objOne.intRounds,
+            "wins": objOne.intWins,
+        }
+        for objOne in objServer.objLadder.best(100)
+    ]
 
 
 def _memory(objEngine: Engine):
@@ -60,6 +88,8 @@ class Remote(BaseRuntime):
         self._strToken = ""
         self._lstWaiting: deque[Order] = deque()
         self._tupCurrent: tuple[Order, Task] | None = None
+        # The ranking of each server as the website has it. It is only sent again when it changed.
+        self._dicRanks: dict[str, str] = {}
         varSaved = read_json(_memory(objEngine))
         # Results by order number, kept so an order that arrives twice is done once.
         self._dicResults: dict[str, dict[str, Any]] = varSaved if isinstance(varSaved, dict) else {}
@@ -157,7 +187,9 @@ class Remote(BaseRuntime):
             }
             for intNumber in lstSending
         ]
+        dicRanks = {objServer.objOwn.strId: json.dumps(ranking(objServer)) for objServer in self._games()}
         dblEvery, lstOrders, dblSettings = remote.report(self._strToken, self.servers(), lstDone)
+        self._dicRanks = dicRanks
         self.objEngine.objWebsite.hear(dblSettings)
         self._lstUnsent = [intNumber for intNumber in self._lstUnsent if intNumber not in lstSending]
         for intNumber in lstSending:
@@ -177,7 +209,34 @@ class Remote(BaseRuntime):
         return dblEvery
 
     def servers(self) -> list[dict[str, Any]]:
-        """Everything that is ever told about this server."""
+        """Everything that is ever told about the servers here."""
+        return [*self._palworld(), *map(self._told, self._games())]
+
+    def _games(self) -> list[gameserver.GameServer]:
+        """The servers of other games that the website may show. It takes twenty servers in all."""
+        objPart = self.objEngine.objFeatures.get("games")
+        lstAll = list(objPart.dicServers.values()) if objPart is not None else []
+        return [objServer for objServer in lstAll if objServer.objOwn.blnWebsite][:19]
+
+    def _told(self, objServer: gameserver.GameServer) -> dict[str, Any]:
+        """What is told about one of them: how it is, and its ranking when that changed."""
+        dicSaid = {
+            "id": GAME + objServer.objOwn.strId,
+            "name": objServer.objOwn.strName[:100] or objServer.objGame.strName,
+            "state": GAME_STATES.get(objServer.strState, "down"),
+            "players": objServer.players if objServer.strState == gameserver.ON else 0,
+            "players_max": objServer.most,
+            "build": "",
+            "game": objServer.objGame.strId,
+            "game_name": objServer.objGame.strName,
+        }
+        lstRanks = ranking(objServer)
+        if self._dicRanks.get(objServer.objOwn.strId) != json.dumps(lstRanks):
+            dicSaid["ranks"] = lstRanks
+        return dicSaid
+
+    def _palworld(self) -> list[dict[str, Any]]:
+        """The Palworld server, when there is one."""
         objEngine, objNow = self.objEngine, self.objEngine.objSnapshot
         if objEngine.objLayout is None or objNow.enmState is State.NO_SERVER:
             return []
@@ -237,6 +296,8 @@ class Remote(BaseRuntime):
             raise RemoteError("This app does not do that.")
         if objOrder.strOrder in objEngine.settings.objRemote.lstRefused:
             raise RemoteError("That was switched off in the app on the server's computer.")
+        if objOrder.strServer.startswith(GAME):
+            return self._do_game(objOrder)
         if objOrder.strServer != self.server_id:
             raise RemoteError("There is no server with that name here.")
         intOnline = objEngine.objSnapshot.objMetrics.intPlayers if objEngine.objSnapshot.objMetrics else 0
@@ -262,6 +323,22 @@ class Remote(BaseRuntime):
             case "update":
                 return objEngine.install_server(intSeconds=intWarn)
         return None
+
+    def _do_game(self, objOrder: Order) -> Task | None:
+        """The same for a server of another game."""
+        objServer = next((objOne for objOne in self._games() if GAME + objOne.objOwn.strId == objOrder.strServer), None)
+        if objServer is None:
+            raise RemoteError("There is no server with that name here.")
+        if objOrder.strOrder == "save":
+            raise RemoteError("This app does not do that.")
+        try:
+            if objOrder.strOrder == "announce":
+                objServer.say(" ".join(objOrder.strText.split())[:200])
+            else:
+                actions.do_with(objServer, objOrder.strOrder)
+        except (TalkError, actions.ActionError) as excError:
+            raise RemoteError(str(excError)) from excError
+        return objServer.objTask
 
     def _finish(self, objOrder: Order, blnOk: bool, strMessage: str) -> None:
         """Writes down how an order ended, for the website."""

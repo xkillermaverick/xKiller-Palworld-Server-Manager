@@ -4168,6 +4168,7 @@
 "Update before each start": "อัปเดตก่อนเริ่มทุกครั้ง",
 "Daily restart": "เริ่มใหม่ทุกวัน",
 "Players are told before.": "ผู้เล่นจะได้รับแจ้งก่อน",
+"With its ranking. You can control it there too.": "พร้อมอันดับ และควบคุมจากที่นั่นได้ด้วย",
 "Hours between backups": "ชั่วโมงระหว่างการสำรอง",
 "Backups to keep": "จำนวนข้อมูลสำรองที่เก็บ",
 "Your own always stay.": "ที่คุณทำเองจะอยู่เสมอ",

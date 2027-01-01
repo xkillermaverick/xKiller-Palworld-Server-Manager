@@ -4170,6 +4170,7 @@
 "Update before each start": "每次啟動前更新",
 "Daily restart": "每日重新啟動",
 "Players are told before.": "會提前通知玩家。",
+"With its ranking. You can control it there too.": "連同它的排名。你也可以在那裡控制它。",
 "Hours between backups": "備份間隔（小時）",
 "Backups to keep": "保留的備份數",
 "Your own always stay.": "你自己做的備份一律保留。",

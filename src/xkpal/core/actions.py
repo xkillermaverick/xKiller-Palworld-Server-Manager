@@ -457,8 +457,12 @@ def find_game(objEngine: Engine, strName: str) -> GameServer:
 
 
 def _game(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
+    """Starts, stops, restarts, updates or backs up the one that is named."""
+    return do_with(find_game(objEngine, str(dicWith["server"])), str(dicWith["do"]).casefold())
+
+
+def do_with(objServer: GameServer, strDo: str) -> str:
     """Starts, stops, restarts, updates or backs up one of them. Players get a minute."""
-    objServer, strDo = find_game(objEngine, str(dicWith["server"])), str(dicWith["do"]).casefold()
     blnRuns = objServer.objRunner.running
     if strDo not in GAME_DO:
         raise ActionError(f"Choose one of these: {', '.join(GAME_DO)}.")

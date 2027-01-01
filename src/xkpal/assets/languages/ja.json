@@ -4170,6 +4170,7 @@
 "Update before each start": "起動のたびに更新",
 "Daily restart": "毎日の再起動",
 "Players are told before.": "プレイヤーに前もって知らせます。",
+"With its ranking. You can control it there too.": "ランキングも表示されます。そこから操作もできます。",
 "Hours between backups": "バックアップの間隔（時間）",
 "Backups to keep": "残すバックアップの数",
 "Your own always stay.": "自分で作ったものは常に残ります。",
