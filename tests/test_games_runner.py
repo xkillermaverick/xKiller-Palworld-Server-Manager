@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
@@ -108,6 +109,9 @@ def test_a_server_that_only_knows_its_console(tmp_path: Path) -> None:
         assert _wait(lambda: lstAll.extend(objRunner.hear()) or any("ready" in strLine for strLine in lstAll))
         assert objRunner.press("sv_status")
         assert _wait(lambda: lstAll.extend(objRunner.hear()) or any("heard sv_status" in strLine for strLine in lstAll))
+        # Other programs still start, with and without an answer.
+        assert subprocess.run([sys.executable, "-c", "print(1)"], capture_output=True, check=True).stdout.strip() == b"1"
+        assert subprocess.run([sys.executable, "-c", "print(1)"], stdout=subprocess.PIPE, check=True).stdout.strip() == b"1"
         objRunner.ask_to_end()
         assert objRunner.wait_gone(20)
     finally:

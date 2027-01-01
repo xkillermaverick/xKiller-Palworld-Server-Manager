@@ -331,6 +331,7 @@ def test_too_much_memory(bench, mine, monkeypatch: pytest.MonkeyPatch) -> None:
     assert f"{Kind.MEMORY_HIGH} My world uses too much memory" in _events(bench)
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="No server here has a program for a Mac")
 def test_servers_that_are_here_already(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """One with a program of its own, one that only Steam's note tells apart, one of Minecraft, and nothing else."""
     from xkpal.core.games import finding

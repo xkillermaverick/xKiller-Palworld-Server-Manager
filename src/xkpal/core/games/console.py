@@ -16,6 +16,7 @@ from typing import Any
 _lckTurn = threading.Lock()
 _READ_WRITE, _SHARED, _EXISTING = 0xC0000000, 3, 3
 _KEY, _ENTER = 1, 13
+_STANDARD = (-10, -11, -12)  # Where a program reads from, writes to, and writes its errors to.
 _MOST_LINES = 2000
 _SIGNS = re.compile(r"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07|[@-Z\\-_])|[\x00-\x08\x0B-\x1F]")
 
@@ -57,10 +58,12 @@ def clean(strText: str) -> str:
 def _there[T](intPid: int, strName: str, fncDo: Callable[[Any, int], T | None]) -> T | None:
     """Does something at the console of another program, for a moment. This app has none of its own."""
     objSystem = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
-    objSystem.CreateFileW.restype = ctypes.c_void_p
+    objSystem.CreateFileW.restype = objSystem.GetStdHandle.restype = ctypes.c_void_p
     with _lckTurn:
+        lstOwn = [objSystem.GetStdHandle(intOne) for intOne in _STANDARD]
         objSystem.FreeConsole()
         if not objSystem.AttachConsole(intPid):
+            _take_back(objSystem, lstOwn)
             return None
         # Ctrl+C there must not reach this app while it is there too.
         objSystem.SetConsoleCtrlHandler(None, True)
@@ -75,6 +78,18 @@ def _there[T](intPid: int, strName: str, fncDo: Callable[[Any, int], T | None]) 
         finally:
             objSystem.FreeConsole()
             objSystem.SetConsoleCtrlHandler(None, False)
+            _take_back(objSystem, lstOwn)
+
+
+def _take_back(objSystem: Any, lstOwn: list[int | None]) -> None:
+    """Puts back where this app reads from and writes to. Windows points that at the other console, which is gone again.
+
+    Every program that the app starts later would inherit it, and would not start.
+    """
+    intFlags = ctypes.c_uint32()
+    for intOne, intHandle in zip(_STANDARD, lstOwn, strict=True):
+        blnThere = bool(intHandle) and objSystem.GetHandleInformation(ctypes.c_void_p(intHandle), ctypes.byref(intFlags))
+        objSystem.SetStdHandle(intOne, ctypes.c_void_p(intHandle if blnThere else None))
 
 
 @contextlib.contextmanager
