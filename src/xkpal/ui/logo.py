@@ -26,10 +26,10 @@ PARTS = ((ARROW, "#62C4FF", "#1583F0"), (LETTER, "#FF6F61", "#E51E33"))
 _pthSaved: Path | None = None
 
 
-def use(pthRoot: Path) -> None:
-    """Uses the logo saved in this folder, if there is a good one, for everything from now on."""
+def use(pthRoot: Path, pthBrand: Path | None = None) -> None:
+    """Uses the logo of a business, or the one saved in this folder, if there is a good one, for everything from now on."""
     global _pthSaved
-    pthLogo = pthRoot / logo.NAME
+    pthLogo = pthBrand or pthRoot / logo.NAME
     _pthSaved = pthLogo if webpicture.usable(pthLogo) and not empty(QImage(str(pthLogo))) else None
     _drawn.cache_clear()
 

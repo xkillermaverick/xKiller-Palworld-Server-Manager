@@ -52,6 +52,8 @@ What happens later:
 | Paid after all | The customer can start the servers again |
 | The subscription ends | Paused. You decide when to remove the customer |
 
+## When somebody stops paying
+
 Whoever stops paying can still sign in and download the world for 14 days. Another number, or none at all, is on the page **Customers**.
 
 ## WHMCS
@@ -101,6 +103,10 @@ strTime = str(int(time.time()))
 strSeal = hmac.new(strKey.encode(), f"{strTime}.{strBody}".encode(), hashlib.sha256).hexdigest()
 dicHeaders = {"X-Palworld-Signature": f"t={strTime},v1={strSeal}"}
 ```
+
+## Your brand
+
+**Servers**, **Your brand** in the app, or a click on the logo in the control panel. Your name and logo then stand on the control panel, on its sign-in page, in the browser's tab and in the app. Your website, your Discord and your help are behind the logo for every customer. The logo can be any picture, and a square one fits best. Colors and the picture behind the sign-in are under **Remote control**, **Your website**, **Appearance**.
 
 ## Messages to your own system
 

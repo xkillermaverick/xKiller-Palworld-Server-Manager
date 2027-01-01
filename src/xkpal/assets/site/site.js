@@ -1,5 +1,6 @@
 /* The frame of the site: signing in, the list of pages, and which one is open. */
 
+import { menu } from "/site/menu.js";
 import { button, choice, field, icon, make, say, sure } from "/site/dom.js";
 import { News, get, post, use, whenSignedOut } from "/site/link.js";
 import { Backdrop, mood, sky } from "/site/sky.js";
@@ -35,9 +36,10 @@ let dicServer = null; // The row of the chosen server.
 let fncLeave = null;
 let objBackdrop = null; // The landscape behind every page, unless it only stands on the overview.
 
-/** A mark and a name, as it stands on every screen. */
-function brand() {
-  return make("div", { class: "brand" }, make("img", { src: "/images/mark.png", alt: "", width: 36, height: 36 }), make("strong", { translate: "no" }, dicHello.title));
+/** A mark and a name, as it stands on every screen. With several servers, the chosen one stands below. */
+function brand(strBelow = "") {
+  const elmWords = make("span", { class: "words", translate: "no" }, make("strong", { translate: "no" }, dicHello.title), strBelow ? make("small", { class: "soft", translate: "no" }, strBelow) : null);
+  return make("span", { class: "brand" }, make("img", { src: "/images/mark.png", alt: "", width: 36, height: 36 }), elmWords);
 }
 
 /** The list of languages. The page is loaded again after a choice, so that every word of it changes. */
@@ -195,26 +197,30 @@ async function meet() {
   dicMe.pages = [...(dicServer?.pages ?? dicMe.pages), ...(dicMe.friends ? ["friends"] : [])];
 }
 
-/** The list of servers. There is nothing to choose with only one. */
-function servers() {
-  if (dicMe.servers.length < 2) return null;
-  const elmList = choice(dicMe.servers.map((dicOne) => [dicOne.id, dicOne.name, "no"]), dicServer.id, "Server", async (strId) => {
-    if (objSite.unsaved?.() && !(await sure("Leave without saving?", "What you changed on this page is lost.", "Leave", true))) {
-      elmList.value = dicServer.id;
-      return;
-    }
-    try {
-      localStorage.setItem("palworld-server", strId);
-    } catch {
-      /* Then it counts until the page is loaded again. */
-    }
-    objSite.unsaved = null;
-    await meet();
-    frame();
-    objNews.turn();
-    await show();
-  });
-  return elmList;
+/** Goes on with another server. */
+async function turnTo(strId) {
+  if (strId === dicServer.id || (objSite.unsaved?.() && !(await sure("Leave without saving?", "What you changed on this page is lost.", "Leave", true)))) return;
+  try {
+    localStorage.setItem("palworld-server", strId);
+  } catch {
+    /* Then it counts until the page is loaded again. */
+  }
+  objSite.unsaved = null;
+  await meet();
+  frame();
+  objNews.turn();
+  await show();
+}
+
+/** The mark as a button. Behind it are the other servers, every page on a phone, and the links of whoever runs this. */
+function home(blnPhone = false) {
+  const strServer = dicMe.servers.length > 1 ? dicServer.name : "";
+  const elmBrand = brand(strServer);
+  // Without anything behind it, it is no button. On a phone the pages are always there.
+  if (!blnPhone && !strServer && !dicMe.home && !dicMe.links.length && !dicMe.brand) return elmBrand;
+  const elmButton = make("button", { type: "button", class: "mark", "aria-haspopup": "dialog", "aria-label": "Menu" }, elmBrand, icon("chevron-down"));
+  elmButton.addEventListener("click", () => menu(elmButton, objSite, { title: dicHello.title, server: dicServer, pages: dicMe.pages.map((strId) => entry(strId, ...PAGES[strId])), turnTo }));
+  return elmButton;
 }
 
 /** What a customer has to know about the chosen server: that it is paused, or until when it is paid. */
@@ -248,13 +254,12 @@ function frame() {
   if (dicServer?.until && !dicMe.looking) elmMe.querySelector(".label").append(make("small", { class: "soft" }, `Paid until ${date(dicServer.until)}`));
   else if (!dicMe.looking) elmMe.append(make("small", { class: "soft" }, dicMe.role));
   const elmLost = make("div", { class: "lost", role: "status", hidden: true }, icon("wifi"), "The connection is gone. Trying again.");
-  const elmChooser = servers();
   const lstBottom = [...dicMe.pages.slice(0, ON_PHONE).map((strId) => entry(strId, ...PAGES[strId], true)), entry("more", "More", "ellipsis", true)];
   document.documentElement.dataset.whole = dicMe.whole;
   document.body.replaceChildren(
     make("a", { class: "skip", href: "#page", onclick: (objEvent) => (objEvent.preventDefault(), document.querySelector("main").focus()) }, "Skip to content"),
-    make("nav", { class: "side", "aria-label": "Pages" }, brand(), servers(), make("div", { class: "pages" }, ...lstPages, lstPlugins.length ? make("h3", {}, "Plug-ins") : null, ...lstPlugins), elmMe),
-    make("main", { tabindex: "-1" }, looking(), elmChooser && make("div", { class: "chooser" }, elmChooser), plan(), elmLost, make("div", { class: "page" })),
+    make("nav", { class: "side", "aria-label": "Pages" }, home(), make("div", { class: "pages" }, ...lstPages, lstPlugins.length ? make("h3", {}, "Plug-ins") : null, ...lstPlugins), elmMe),
+    make("main", { tabindex: "-1" }, make("div", { class: "chooser" }, home(true)), looking(), plan(), elmLost, make("div", { class: "page" })),
     make("nav", { class: "bottom", "aria-label": "Pages" }, ...lstBottom),
   );
   if (dicMe.whole) (objBackdrop ??= new Backdrop(dicMe)).place();

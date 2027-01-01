@@ -178,10 +178,10 @@ export function say(strText, blnBad = false) {
   intSaidFor = setTimeout(() => elmSaid.classList.remove("shown"), Math.max(3500, strText.length * 70));
 }
 
-/** A window over the page. `fncFill` gets a function that closes it with an answer. */
-export function open(strTitle, fncFill) {
+/** A window over the page. `fncFill` gets a function that closes it with an answer. `strLook` is for one with a shape of its own. */
+export function open(strTitle, fncFill, strLook = "") {
   return new Promise((fncDone) => {
-    const elmDialog = make("dialog", { "aria-label": strTitle });
+    const elmDialog = make("dialog", { "aria-label": strTitle, class: strLook });
     let varAnswer = null;
     const close = (varWith = null) => {
       varAnswer = varWith;

@@ -102,9 +102,9 @@ def _show_installer() -> None:
         ctypes.windll.kernel32.CreateMutexW(None, False, APP_ID)
 
 
-def show_logo(objApp: QApplication, objPaths: AppPaths) -> None:
+def show_logo(objApp: QApplication, objPaths: AppPaths, pthBrand: Path | None = None) -> None:
     """Puts the logo on every window and in the places the desktop looks for it."""
-    logo.use(objPaths.pthRoot)
+    logo.use(objPaths.pthRoot, pthBrand)
     objApp.setWindowIcon(logo.icon())
     if not logo.write_icon(desktop.icon_file(objPaths)):
         logApp.warning("The logo could not be written for the taskbar")

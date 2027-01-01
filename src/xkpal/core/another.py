@@ -36,7 +36,7 @@ PARTS = (
 ALONE = frozenset(
     {
         *("notifications", "discord_bot", "telegram_bot", "chat_commands", "remote", "site", "websites", "home_name"),
-        *("servers", "customers", "guests"),
+        *("servers", "customers", "brand", "guests"),
     }
 )
 # What this app wrote down about the add-ons and mods in the server's folder.

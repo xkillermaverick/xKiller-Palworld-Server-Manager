@@ -260,6 +260,7 @@ Names and first values are also in `palworld-manager.json` of each release: `fre
 | `part.home_name` | Dynamic DNS | free | Names stop following a changed address |
 | `part.servers` | Multiple servers | free |  |
 | `business.customers` | Customers | **license** |  |
+| `business.brand` | Your brand | **license** | The app shows its own name and logo |
 | `part.addon_updates` | Add-on updates | free |  |
 | `part.piece_updates` | Python and package updates | free | Security updates are missing |
 | `page.players` | Players | free |  |

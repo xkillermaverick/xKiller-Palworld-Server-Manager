@@ -228,12 +228,15 @@ def test_a_license_says_which_kind_it_is(bench: Bench, maker: Maker) -> None:
 # The parts that need it
 
 
-def test_only_renting_out_needs_a_license(bench: Bench, maker: Maker) -> None:
+def test_only_what_is_for_businesses_needs_a_license(bench: Bench, maker: Maker) -> None:
     from xkpal.core.features import FEATURES
 
     objFeatures = bench.objEngine.objFeatures
-    assert [objOne.strId for objOne in FEATURES if objOne.blnCommercial] == ["customers"]
-    assert [objOne.strId for objOne in FEATURES if not objFeatures.may_use(objOne.strId)] == ["customers"]
+    assert [objOne.strId for objOne in FEATURES if objOne.blnCommercial] == ["customers", "brand"]
+    assert [objOne.strId for objOne in FEATURES if not objFeatures.may_use(objOne.strId)] == [
+        "customers",
+        "brand",
+    ]
     assert commercial.left(bench.objEngine) is None and not bench.objEngine.objLicense.notice
     account.use_key(bench.objEngine, maker.key())
     assert objFeatures.may_use("customers")

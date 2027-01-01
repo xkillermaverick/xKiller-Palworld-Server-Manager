@@ -33,6 +33,7 @@
   "part.home_name": true,
   "part.servers": true,
   "business.customers": false,
+  "business.brand": false,
   "part.addon_updates": true,
   "part.piece_updates": true,
   "page.players": true,

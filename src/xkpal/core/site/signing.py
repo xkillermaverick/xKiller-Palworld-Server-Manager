@@ -92,7 +92,7 @@ class Signing:
         """What the first page needs before anybody is signed in. It says as little as it can."""
         objOptions, objNow = self._objHost.options, self._objEngine.objSnapshot
         dicSaid: dict[str, Any] = {
-            "title": self._objHost.title,
+            "title": self._objHost.sign,
             "welcome": objOptions.strWelcome,
             **await asyncio.to_thread(self._objHost.scenery),
             "picture": bool(objOptions.strPicture.strip()),

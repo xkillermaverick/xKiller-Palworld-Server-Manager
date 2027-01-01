@@ -176,15 +176,20 @@ def report(frmWindow: Window) -> bool:
     return True
 
 
+RENTING = (
+    "Customers and the shop are for renting out servers. Sharing yours with friends is free, and so is everything else."
+)
+
+
 class NeedsLicense(Ask):
     """Says that a part needs a commercial license, and takes the key right there."""
 
-    def __init__(self, frmWindow: Window) -> None:
+    def __init__(self, frmWindow: Window, strText: str = RENTING) -> None:
         """Only a key that counts answers this with yes."""
         super().__init__(
             frmWindow,
             "This needs a commercial license",
-            "Customers and the shop are for renting out servers. Sharing yours with friends is free, and so is everything else.",
+            strText,
             "Activate",
         )
         self.objEngine, self.objBridge = frmWindow.objEngine, frmWindow.objBridge

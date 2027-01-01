@@ -196,7 +196,7 @@ class Usage:
         if commercial.licensed(self._objEngine) or self.options.strVerdict == remote.OPEN:
             return []
         lstAll = [SAID] if self.options.strUse == BUSINESS else []
-        if commercial.used(self._objEngine) and not commercial.covered(self._objEngine):
+        if "customers" in commercial.wanted(self._objEngine):
             lstAll.append(CUSTOMERS)
         setQuiet = {*self.options.lstReported, *self.options.lstCleared}
         return [objSign for objSign in (*lstAll, *self._tupFound) if objSign.strId not in setQuiet]

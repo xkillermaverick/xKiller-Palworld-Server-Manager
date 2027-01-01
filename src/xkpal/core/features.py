@@ -67,7 +67,7 @@ class Feature:
     blnRecommended: bool = False
     # Needs the server's files or its process, so it cannot work on a server somewhere else.
     blnHere: bool = False
-    # Made for people who rent out servers, so it needs a commercial license.
+    # Made for businesses, so it needs a commercial license.
     blnCommercial: bool = False
 
     @property
@@ -230,6 +230,13 @@ FEATURES: tuple[Feature, ...] = (
         "Customers",
         "Rent out servers. Each customer only sees their own.",
         "customers",
+        blnCommercial=True,
+    ),
+    Feature(
+        "brand",
+        "Your brand",
+        "Your own name, logo and links, in the app and on the control panel.",
+        "brand",
         blnCommercial=True,
     ),
     Feature(

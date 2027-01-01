@@ -118,7 +118,9 @@ Running many
 
 Looking professional
 
-- [ ] Own name, logo, colors, address and email texts on the control panel.
+- [x] Own name, logo and links on the control panel, its sign-in page and in the window (Your brand, with a commercial license). Colors and an address of its own were there before.
+- [x] The logo as a button: the other servers, the pages on a phone, the websites and the links behind it.
+- [ ] Own texts for the emails a shop or a customer gets.
 - [x] A public status page with planned maintenance: the element "Time online" of the website shows a bar for each day and when the server closes for work.
 - [x] A monthly report for each server: time online, players, restarts, backups, what broke and what was done (`core/online.py`; Console, Report, and the page Report on the control panel, which can be printed). Customers see the one of their own servers. It is not sent by email.
 - [ ] Sign in with the company's own accounts (OpenID Connect).
@@ -338,7 +340,7 @@ Everywhere, for 3.3.0. Asked for on December 28, 2026.
 - [ ] Before activation is turned on: a lawyer reads the agreement, xKillerMaverick decides whose law counts and which name stands in it, and the website gets a private way to write about data.
 - [ ] A message to one person or one install only, as an answer to a request.
 - [ ] The website's side of that: the switches, the signature, the address the app asks, and a page for the administrator. [What it needs](website-activation.md).
-- [ ] More that only a business needs: own name and logo on the control panel of customers, reports about availability, invoices, more than one shop.
+- [ ] More that only a business needs: invoices, more than one shop.
 - [x] A product key is a commercial license. Customers and the shop are locked without one, everything else is free. Keys are signed and work without the internet. [How to make them](product-keys.md). In 3.2.0.
 - [ ] The website makes the keys after a payment and sends them by email. It needs a page of its own and a list of who has which key.
 

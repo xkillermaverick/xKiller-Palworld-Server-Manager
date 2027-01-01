@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ... import brand
 from .. import codes, people
 from ..people import SiteError
 from . import Asked, Route, for_every_server, license, text_of
@@ -51,6 +52,11 @@ def me(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
         "customer": bool(objMember.strCustomer),
         # One of the owner's people sees what this customer sees.
         "looking": objCaller.looking,
+        "links": [] if blnMissing else brand.links(objHost.objEngine),
+        "home": objHost.options.blnWebsite,
+        # Who looks after this app can give it another name and logo.
+        "brand": not (blnMissing or objCaller.linked or objCaller.looking or objMember.strCustomer)
+        and objCaller.objPerson.may("people"),
         "friends": not blnMissing and not objCaller.looking and objHost.objShares.may_invite(objMember),
         "two_step": objMember.two_step,
         "needs_two_step": blnMissing,
@@ -104,7 +110,7 @@ def change_password(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
 def begin_two_step(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, str]:
     """A new key for an authenticator app."""
     strKey = objHost.objPeople.begin_two_step(objCaller.objMember.strId)
-    strAddress = codes.address(strKey, objCaller.objMember.strName, objHost.title)
+    strAddress = codes.address(strKey, objCaller.objMember.strName, objHost.sign)
     return {"key": strKey, "address": strAddress, "picture": codes.square(strAddress)}
 
 

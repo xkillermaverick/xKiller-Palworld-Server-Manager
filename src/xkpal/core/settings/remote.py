@@ -84,6 +84,16 @@ class HomeNameSettings:
 
 
 @dataclass(slots=True)
+class BrandSettings:
+    """What a business calls itself, and where its links lead. The logo is a file beside the settings."""
+
+    strName: str = ""
+    strWebsite: str = ""
+    strDiscord: str = ""
+    strHelp: str = ""
+
+
+@dataclass(slots=True)
 class SiteSettings:
     """The app's own website, for a browser or a phone. The accounts are in a file of their own."""
 

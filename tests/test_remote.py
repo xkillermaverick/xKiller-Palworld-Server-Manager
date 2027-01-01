@@ -346,7 +346,10 @@ def test_the_owner_can_limit_any_part_or_none(bench: Bench, site: Site) -> None:
     bench.objEngine.objWebsite.ask_soon()
     until(lambda: objFeatures.get("player_log") is not None and site.named("settings"))
     # Nothing is limited as long as the owner limits nothing, activated or not.
-    assert [strName for strName in free.FREE if not account.works(bench.objEngine, strName)] == ["business.customers"]
+    assert [strName for strName in free.FREE if not account.works(bench.objEngine, strName)] == [
+        "business.customers",
+        "business.brand",
+    ]
     site.dicSettings["free"] = dict.fromkeys(free.FREE, False)
     bench.objEngine.objWebsite.ask_soon()
     until(lambda: objFeatures.get("player_log") is None)

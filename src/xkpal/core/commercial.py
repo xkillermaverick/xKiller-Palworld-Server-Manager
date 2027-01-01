@@ -1,4 +1,4 @@
-"""The parts of the app that need a commercial license: renting out servers to customers, and the shop that belongs to it.
+"""The parts of the app that need a commercial license: renting out servers with the shop that belongs to it, and an own brand.
 
 The website's owner can make them free for everybody, with the same switches as the rest (``free.py``). A license is a product key, or an account the website gave one to. When a license
 ends, these parts go on for a while, so that nobody's customers are surprised. After that they rest: no server stops,
@@ -34,15 +34,26 @@ def licensed(objEngine: Engine) -> bool:
 
 
 def covered(objEngine: Engine) -> bool:
-    """Says if nothing is missing for the commercial parts: there is a license, or they are free for everybody now."""
-    return licensed(objEngine) or all(
-        free.is_free(objEngine, objOne.strSwitch) for objOne in FEATURES if objOne.blnCommercial
-    )
+    """Says if nothing is missing for the commercial parts in use: there is a license, or they are free for everybody now."""
+    dicOn = objEngine.settings.dicFeatures
+    blnAny = any(dicOn.get(objFeature.strId) for objFeature in FEATURES if objFeature.blnCommercial)
+    return licensed(objEngine) or (blnAny and not wanted(objEngine))
 
 
 def used(objEngine: Engine) -> bool:
-    """Says if one of the commercial parts is turned on."""
-    return any(objEngine.settings.dicFeatures.get(objFeature.strId) for objFeature in FEATURES if objFeature.blnCommercial)
+    """Says if a commercial part is turned on that is not free for everybody."""
+    return bool(wanted(objEngine))
+
+
+def wanted(objEngine: Engine) -> list[str]:
+    """The commercial parts that are turned on and need a license."""
+    return [
+        objFeature.strId
+        for objFeature in FEATURES
+        if objFeature.blnCommercial
+        and objEngine.settings.dicFeatures.get(objFeature.strId)
+        and not free.is_free(objEngine, objFeature.strSwitch)
+    ]
 
 
 def grace_ends(objEngine: Engine, dblNow: float | None = None) -> float:
@@ -148,9 +159,18 @@ class License:
         intLeft = left(self._objEngine)
         if intLeft is None:
             return f"Your commercial license ends on {text.date(self._ends())}."
+        blnRenting = "customers" in wanted(self._objEngine)
         if not intLeft:
-            return "Customers is paused until you enter a commercial license. The servers keep running."
-        return f"Customers needs a commercial license. Without one it stops on {text.date(grace_ends(self._objEngine))}."
+            return (
+                "Customers is paused until you enter a commercial license. The servers keep running."
+                if blnRenting
+                else "Your brand is hidden until you enter a commercial license."
+            )
+        return (
+            f"Customers needs a commercial license. Without one it stops on {text.date(grace_ends(self._objEngine))}."
+            if blnRenting
+            else f"Your brand needs a commercial license. Without one it is hidden on {text.date(grace_ends(self._objEngine))}."
+        )
 
     @property
     def notice(self) -> str:

@@ -35,6 +35,7 @@ BADGES = {
     "home_name": ("link", "teal"),
     "servers": ("server", "purple"),
     "customers": ("users", "brown"),
+    "brand": ("gem", "pink"),
     "app_updates": ("app-window", "blue"),
     "addon_updates": ("puzzle", "orange"),
     "piece_updates": ("layers", "gray"),

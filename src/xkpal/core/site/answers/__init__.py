@@ -54,6 +54,7 @@ def routes() -> list[Route]:
     """Every route of every module."""
     from . import (
         account,
+        brand,
         customers,
         design,
         files,
@@ -87,6 +88,7 @@ def routes() -> list[Route]:
         shop,
         managers,
         license,
+        brand,
         second,
     )
     return [objRoute for objPart in lstParts for objRoute in objPart.ROUTES]

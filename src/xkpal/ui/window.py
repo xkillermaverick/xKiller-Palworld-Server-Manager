@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME
-from ..core import account, agreement, arrangement, desktop, free, text
+from ..core import account, agreement, arrangement, brand, desktop, free, text
 from ..core.engine import Engine, Snapshot
 from ..core.events import Event, Kind, Level
 from ..core.language import shown
@@ -575,7 +575,7 @@ class Window(TabKey, QMainWindow):
         """Shows the logo everywhere it is used, after another one was saved."""
         from .app import show_logo
 
-        show_logo(QApplication.instance(), self.objEngine.objPaths)
+        show_logo(QApplication.instance(), self.objEngine.objPaths, brand.logo(self.objEngine))
         self.wgtTray.setIcon(logo.icon())
         self.forget_pages("about")
         self.update()

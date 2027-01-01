@@ -31,6 +31,7 @@ HOMES = {
     "websites": "remote",
     "home_name": "server",
     "servers": "servers",
+    "brand": "servers",
     "app_updates": "updates",
     "server_updates": "updates",
     "addon_updates": "updates",

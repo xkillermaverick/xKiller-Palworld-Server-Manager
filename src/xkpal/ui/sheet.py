@@ -113,6 +113,7 @@ QMenu { background: %(panel)s; border: 1px solid %(line)s; padding: 5px; }
 QMenu::item { padding: %(menu)spx 26px %(menu)spx 12px; border-radius: %(small)spx; }
 QMenu::item:selected { background: %(accent)s; color: %(on_accent)s; }
 QMenu::item:disabled { color: %(faint)s; }
+QMenu::icon { padding-left: 9px; }
 QMenu::separator { height: 1px; background: %(hair)s; margin: 5px 10px; }
 
 QTableView {

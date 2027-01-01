@@ -15,7 +15,7 @@ from ...core.language import shown
 from ...core.linked import neighbours
 from ...core.linked.line import Reach
 from ...core.linked.turns import BY_ID, JOBS
-from .. import theme
+from .. import branding, theme
 from ..folds import FeatureForm
 from ..links import go
 from ..serverlist import ServerLine, ask_another, ask_differences, ask_link, ask_name, ask_round, ask_which
@@ -88,6 +88,15 @@ class ServersPage(Page):
         self.pnlMore.add(self.dorBans)
         self.dorCustomers = Door("crown", "orange", "Customers", "", self._customers)
         self.pnlMore.add(self.dorCustomers)
+        self.pnlMore.add(
+            Door(
+                "gem",
+                "pink",
+                "Your brand",
+                "Your own name, logo and links, in the app and on the control panel.",
+                self._brand,
+            )
+        )
         self.add(self.pnlMore)
         self.pnlRoom = Group("Room left", "How many more servers like this one fit in, while all of them are busy.")
         self.pnlRoom.hide()
@@ -191,7 +200,7 @@ class ServersPage(Page):
             f"{text.count(len(lstCustomers), 'customer')}. Managed on your website."
             if lstCustomers
             else "Rent out servers. Each customer only sees their own."
-            if commercial.covered(self.objEngine)
+            if commercial.may_use(self.objEngine, "customers")
             else "Rent out servers. Needs a commercial license."
         )
         self._show_round(objPart)
@@ -214,6 +223,10 @@ class ServersPage(Page):
             else "Whoever is banned on one server is banned on the others too."
         )
         self._show_picked()
+
+    def _brand(self) -> None:
+        """Opens the question for the brand."""
+        branding.change(self.frmWindow)
 
     def _customers(self) -> None:
         """Opens the customers in the browser. What they need is turned on first, when the user agrees."""

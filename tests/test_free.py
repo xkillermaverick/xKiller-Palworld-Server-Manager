@@ -39,8 +39,8 @@ def test_the_file_names_every_part_once() -> None:
     dicListed = json.loads(asset("free.json").read_text(encoding="utf-8"))
     assert list(dicListed) == list(free.FREE)
     assert all(isinstance(blnFree, bool) for blnFree in dicListed.values())
-    # Whoever installs the app today gets all of it, except what is for renting out servers.
-    assert [strName for strName, blnFree in dicListed.items() if not blnFree] == ["business.customers"]
+    # Whoever installs the app today gets all of it, except what is for businesses.
+    assert [strName for strName, blnFree in dicListed.items() if not blnFree] == ["business.customers", "business.brand"]
     assert all(
         re.fullmatch(r"[a-z0-9._-]{2,41}", strName) and len(strTitle) <= 80 for strName, strTitle in free.FREE.items()
     )

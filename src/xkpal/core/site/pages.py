@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from aiohttp import ETag, web
 
-from .. import greetings, language
+from .. import brand, greetings, language
 from ..paths import asset
 from .people import SiteError
 from .plugins import TYPES
@@ -122,10 +122,11 @@ class Pages:
         return objAnswer
 
     async def _shared(self, objRequest: web.Request) -> web.StreamResponse:
-        """Icons and pictures, which the app itself uses too."""
-        return self._file(
-            objRequest, _inside(asset(objRequest.path.split("/")[1]), objRequest.match_info["name"]), blnKeep=True
-        )
+        """Icons and pictures, which the app itself uses too. The logo can be the one of a business, or change with an update."""
+        pthFile = _inside(asset(objRequest.path.split("/")[1]), objRequest.match_info["name"])
+        if pthFile.name == "mark.png":
+            return self._file(objRequest, brand.logo(self._objEngine) or pthFile, blnKeep=False)
+        return self._file(objRequest, pthFile, blnKeep=True)
 
     async def _words(self, objRequest: web.Request) -> web.StreamResponse:
         """The words of one language. What somebody on this computer put right by hand counts first."""
@@ -161,8 +162,8 @@ class Pages:
         objLight, objDark, strOnly = await asyncio.to_thread(self._objHost.colors)
         strWindow = (objLight if strOnly == "light" else objDark).window
         dicAbout = {
-            "name": self._objHost.title,
-            "short_name": self._objHost.title[:12],
+            "name": self._objHost.sign,
+            "short_name": self._objHost.sign[:12],
             "start_url": "/control",
             "scope": "/",
             "display": "standalone",

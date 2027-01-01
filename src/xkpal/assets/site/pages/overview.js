@@ -105,7 +105,7 @@ export async function show(elmPage, objSite) {
         "div",
         { class: "about" },
         make("p", { class: `pill ${strGood}` }, strUp),
-        make("h1", { translate: "no" }, dicNow.name || objSite.title),
+        make("h1", { translate: "no" }, dicNow.name || objSite.me.server),
         make("p", {}, lstAbout.filter(Boolean).join(", ")),
         lstButtons.length ? make("div", { class: "controls" }, ...lstButtons) : null,
       ),

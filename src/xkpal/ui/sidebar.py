@@ -9,14 +9,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPoint, QRectF, Qt
-from PySide6.QtGui import QFontMetrics, QKeySequence, QMouseEvent, QPainter, QPaintEvent, QShortcut
+from PySide6.QtGui import QFontMetrics, QKeySequence, QMouseEvent, QPainter, QPaintEvent, QPen, QShortcut
 from PySide6.QtWidgets import QAbstractButton, QMenu, QVBoxLayout, QWidget
 
-from .. import APP_NAME
-from ..core import arrangement
+from ..core import arrangement, brand
 from ..core.language import Name, shown
 from ..core.layout import WINDOWS
-from . import logo, pages, search, theme
+from . import branding, logo, pages, search, theme
 from .focus import framed
 from .widgets import Ask, Nav, Search, paint_card
 
@@ -30,28 +29,45 @@ NARROW, LEAST, MOST = 62, 204, 252
 CLAN = Name("xKiller Clan")
 
 
-class Logo(QWidget):
-    """The clan's logo with its name, or only the logo where there is little room."""
+class Logo(QAbstractButton):
+    """The logo with its name, or only the logo where there is little room. A click opens a menu."""
 
-    def __init__(self) -> None:
+    def __init__(self, frmWindow: Window) -> None:
         """Leaves room for both."""
         super().__init__()
-        self.blnNarrow = False
+        self.frmWindow, self.blnNarrow = frmWindow, False
         self.setFixedHeight(56)
-        self.setAccessibleName(APP_NAME)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self.setAccessibleName(shown("Menu"))
+        self.mnuHome = QMenu(self)
+        self.clicked.connect(self.unfold)
+
+    def unfold(self) -> None:
+        """Opens the menu below the logo."""
+        self.mnuHome.clear()
+        branding.fill(self.mnuHome, self.frmWindow)
+        self.mnuHome.popup(self.mapToGlobal(QPoint(0, self.height() + 2)))
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
-        """Paints the logo and the name of the app."""
+        """Paints the logo, the name and a small arrow."""
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self.underMouse() or framed(self):
+            pntCanvas.setPen(QPen(theme.color("ink"), 2) if framed(self) else Qt.PenStyle.NoPen)
+            pntCanvas.setBrush(theme.color("raised", 120))
+            dblCorner = min(float(theme.objSkin.intRows), 14.0)
+            pntCanvas.drawRoundedRect(QRectF(self.rect()).adjusted(1, 5, -1, -4), dblCorner, dblCorner)
         intSize = 34
         intLeft = (self.width() - intSize) // 2 if self.blnNarrow else 6
         pntCanvas.drawPixmap(intLeft, 11, logo.picture(intSize, self.devicePixelRatioF()))
         if self.blnNarrow:
             return
-        recName = QRectF(50, 11, self.width() - 52, 18)
+        pntCanvas.drawPixmap(self.width() - 22, 21, theme.icon("chevron-down", "soft", 14, self.devicePixelRatioF()))
+        recName = QRectF(50, 11, self.width() - 76, 18)
         for strWords, fntText, strShade in (
-            (CLAN, theme.display_font(15), "side_text"),
+            (Name(brand.name(self.frmWindow.objEngine)) or CLAN, theme.display_font(15), "side_text"),
             (shown("Palworld servers"), theme.body_font(12), "soft"),
         ):
             pntCanvas.setPen(theme.color(strShade))
@@ -97,7 +113,7 @@ class Sidebar(QWidget):
         self._layDown = QVBoxLayout(self)
         self._layDown.setContentsMargins(9, 2, 9, 9)
         self._layDown.setSpacing(6)
-        self._wgtLogo = Logo()
+        self._wgtLogo = Logo(frmWindow)
         self._layDown.addWidget(self._wgtLogo)
         self.txtFind = Search("Search")
         self.txtFind.setObjectName("find")

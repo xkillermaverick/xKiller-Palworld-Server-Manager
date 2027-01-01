@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .. import access, account, addresses, colors, free, skin, themefile
+from .. import access, account, addresses, brand, colors, free, skin, themefile
 from ..access import Person
 from ..business.customers import SWITCH
 from ..business.desk import Desk
@@ -127,6 +127,11 @@ class Host:
         """What the site is called."""
         objInfo = self.objEngine.objSnapshot.objInfo
         return self.options.strTitle.strip() or (objInfo.strName if objInfo else "") or "Palworld server"
+
+    @property
+    def sign(self) -> str:
+        """What stands beside the logo: the brand of a business, or else the name of the site."""
+        return brand.name(self.objEngine) or self.title
 
     def colors(self, dicLook: Mapping[str, Any] | None = None) -> tuple[Palette, Palette, str]:
         """The colors for a device in light and in dark, and "light" or "dark" when the theme has only that one.

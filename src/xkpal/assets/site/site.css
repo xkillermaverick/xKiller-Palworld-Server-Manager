@@ -33,6 +33,7 @@ small { font-size: var(--small); }
 [hidden] { display: none !important; }
 .soft { color: var(--soft); }
 .wrong { color: var(--bad); min-height: calc(var(--high) * 1em); }
+dialog .wrong:empty { display: none; }
 .number { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 main:focus { outline: none; }
@@ -51,7 +52,36 @@ main:focus { outline: none; }
 }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 6px; min-width: 0; }
 .brand img { border-radius: 9px; object-fit: cover; }
-.brand strong { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand strong, .brand small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand strong { font-size: 16px; font-weight: 600; }
+/* The mark is a button: behind it are the other servers, the pages and the links of whoever runs this. */
+.mark {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 6px 8px 6px 2px; border: 0; border-radius: var(--corner-in);
+  background: none; color: var(--side-text, var(--text)); font: inherit; text-align: start; cursor: pointer;
+}
+.mark .brand { flex: 1; gap: 10px; padding: 0 0 0 4px; }
+.mark > .icon { width: 16px; height: 16px; color: var(--soft); transition: rotate 0.18s; }
+.mark[aria-expanded="true"] > .icon { rotate: 180deg; }
+@media (hover: hover) { .mark:hover { background: color-mix(in srgb, var(--raised) 55%, transparent); } }
+.menu { width: 300px; margin: 78px auto auto 16px; padding: 8px; gap: 2px; }
+.menu::backdrop { background: rgb(0 0 0 / 0.18); }
+.menu[open] { animation: unfold 0.16s ease-out; transform-origin: 40px 0; }
+.menu h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.menu h3 { font-size: var(--small); color: var(--soft); padding: 8px 10px 4px; }
+.menu hr { border: 0; border-top: 1px solid var(--hair); margin: 6px 10px; }
+.menu .pages { display: none; }
+.menu .choice {
+  display: flex; align-items: center; gap: 11px; width: 100%; min-height: 40px; padding: 6px 10px; border: 0; border-radius: min(var(--corner-row), 18px);
+  background: none; color: var(--text); font: inherit; font-weight: 500; text-align: start; text-decoration: none; cursor: pointer;
+}
+.menu .choice .label { flex: 1; }
+.menu .choice > .icon { color: var(--soft); }
+.menu .choice[aria-current] { font-weight: 600; }
+.menu .choice[aria-current] > .icon:last-child { color: var(--ink); }
+@media (hover: hover) { .menu .choice:hover { background: var(--glass-box); } }
+@keyframes unfold { from { opacity: 0; scale: 0.96; } }
+.logo { display: flex; align-items: center; gap: 14px; }
+.logo img { width: 64px; height: 64px; border-radius: 15px; object-fit: contain; }
 .pages { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .pages h3 { font-size: var(--small); color: var(--soft); padding: 14px 8px 4px; }
 .side a, .pages a {
@@ -471,7 +501,19 @@ dialog:has(.sheet) > .foot { position: sticky; bottom: -22px; margin: 0 -22px -2
 @media (max-width: 760px) {
   body { flex-direction: column; }
   .side { display: none; }
-  .chooser { display: grid; margin-bottom: 6px; }
+  .chooser { display: flex; margin-bottom: 2px; }
+  .chooser .mark { width: auto; max-width: 100%; }
+  .chooser .brand img { width: 32px; height: 32px; }
+  /* On a phone the menu comes from below, with every page as a tile. */
+  .menu { width: 100%; max-width: none; margin: auto 0 0; padding: 18px 14px calc(18px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; border-bottom: 0; }
+  .menu[open] { animation: rise 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  @keyframes rise { from { translate: 0 60%; } }
+  .menu .pages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 6px; padding-bottom: 6px; }
+  .menu .pages a { flex-direction: column; justify-content: flex-start; gap: 6px; min-height: 0; padding: 6px 2px; font-size: 12px; text-align: center; }
+  .menu .pages .label { white-space: normal; line-height: 1.25; }
+  .menu .pages .tile { width: 48px; height: 48px; border-radius: 13px; }
+  .menu .pages .tile .icon { width: 26px; height: 26px; }
+  .menu .choice { min-height: 48px; }
   main { padding: 6px 12px 24px; }
   .field { font-size: 16px; } /* Smaller text makes an iPhone zoom in when it is touched. */
   .bottom {
