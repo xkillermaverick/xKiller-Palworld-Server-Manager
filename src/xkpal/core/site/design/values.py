@@ -13,7 +13,7 @@ from collections import Counter
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from ... import actions, catalog, mods, online, schedule
+from ... import actions, catalog, online, schedule
 from ...download import DownloadError, fetch_json
 from ...engine import Link
 from ...rest import Actor, RestError, map_position
@@ -253,11 +253,18 @@ class Values:
         return lstRows
 
     def _mods(self, _dicWith: With) -> list[dict[str, str]] | None:
-        """The mods that are on."""
-        if (objLayout := self._objEngine.objLayout) is None:
+        """The mods that are on, each with the page where a player gets it. The files themselves belong to their authors."""
+        if self._objEngine.objLayout is None:
             return None
-        lstOn = [objOne for objOne in mods.list_mods(objLayout) if objOne.blnEnabled and objOne.can_switch]
-        return [{"name": objOne.strName, "version": objOne.strVersion, "by": objOne.strAuthor} for objOne in lstOn[:200]]
+        lstOn = [objOne for objOne in self._objEngine.shown_mods() if objOne.on and objOne.can_switch]
+        return [
+            {
+                "name": objOne.strName,
+                "version": objOne.strVersion,
+                "page": objOne.objKept.strPage if objOne.objKept and objOne.objKept.strPage.startswith("https://") else "",
+            }
+            for objOne in lstOn[:200]
+        ]
 
     # Discord
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -80,3 +81,17 @@ def test_loaders_are_installed_and_problems_are_said(opened: Open, monkeypatch: 
     objEngine.save_settings()
     until(lambda: objEngine.objFeatures.get("mod_store") is None)
     assert objBrowser.ask("GET", "/api/mods/find")[1]["sources"] == []
+
+
+def test_the_website_leads_players_to_the_mods(opened: Open, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only those that are on, and only to a real address. The files themselves stay with their authors."""
+
+    def shown(strName: str, strPage: str = "", *, blnOn: bool = True) -> SimpleNamespace:
+        """One mod of the server."""
+        objKept = SimpleNamespace(strPage=strPage) if strPage else None
+        return SimpleNamespace(strName=strName, strVersion="1", on=blnOn, can_switch=True, objKept=objKept)
+
+    lstAll = [shown("A", "https://example.com/a"), shown("B"), shown("C", "javascript:x"), shown("D", blnOn=False)]
+    monkeypatch.setattr(opened.objEngine, "shown_mods", lambda: lstAll)
+    lstSaid = opened.host.objValues._mods({})
+    assert [(dicOne["name"], dicOne["page"]) for dicOne in lstSaid] == [("A", "https://example.com/a"), ("B", ""), ("C", "")]

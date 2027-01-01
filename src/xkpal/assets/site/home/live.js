@@ -131,8 +131,17 @@ export const LIVE = {
   },
 
   mods(dicWith, objView, varValue) {
-    const lstRows = (varValue || []).map((dicOne) => [dicOne.name, ...(dicOne.version ? [dicOne.version] : [])]);
-    return [objView.title(dicWith), objView.text(dicWith.text, "text"), lstRows.length ? names(lstRows) : missing("No mods. The normal game is enough.")];
+    const elmList = names((varValue || []).map((dicOne) => [dicOne.name, ...(dicOne.version ? [dicOne.version] : [])]));
+    [...elmList.children].forEach((elmRow, intAt) => {
+      if (varValue[intAt].page) elmRow.firstChild.replaceWith(objView.follow(make("a", { translate: "no" }, varValue[intAt].name), varValue[intAt].page));
+    });
+    const blnPages = (varValue || []).some((dicOne) => dicOne.page);
+    return [
+      objView.title(dicWith),
+      objView.text(dicWith.text, "text"),
+      varValue?.length ? elmList : missing("No mods. The normal game is enough."),
+      blnPages ? make("p", { class: "soft" }, "To play with these, get them on their pages, in the same version.") : null,
+    ];
   },
 
   discord(dicWith, objView, varValue) {
