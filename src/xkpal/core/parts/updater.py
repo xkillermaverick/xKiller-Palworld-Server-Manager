@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from ... import HOMEPAGE, REPOSITORY, __version__
+from ... import HOMEPAGE, NAMES, REPOSITORY, __version__
 from ...services import UPDATE_CHECK, UPDATE_FILES
 from .. import account, bundle, pieces, proof
 from ..download import DownloadError, download, fetch_json
@@ -29,6 +29,7 @@ GITHUB = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 RELEASES = f"{HOMEPAGE}/releases/latest"
 ABOUT = "palworld-manager.json"  # Comes with every release and describes it.
 LARGEST = 512 * 1024**2
+OURS = tuple(f"https://github.com/{strName}/releases/download/" for strName in NAMES)
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,7 +108,7 @@ def from_github(varRaw: Any) -> Release | None:
         strName, strDigest, strUrl = (
             str(varItem.get(strKey) or "") for strKey in ("name", "digest", "browser_download_url")
         )
-        if _fits(strName) and strDigest.startswith("sha256:") and strUrl.startswith(f"{HOMEPAGE}/releases/download/"):
+        if _fits(strName) and strDigest.startswith("sha256:") and strUrl.startswith(OURS):
             return _package(strVersion, strNotes, strUrl, varItem.get("size"), strDigest[7:])
     # Without a checked package it can still be announced, with a link to the download page.
     return Release(strVersion, strNotes)

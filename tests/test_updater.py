@@ -9,7 +9,7 @@ import zipfile
 
 import pytest
 
-from xkpal import HOMEPAGE, services
+from xkpal import HOMEPAGE, NAMES, services
 from xkpal.core import download as net
 from xkpal.core import proof
 from xkpal.core.download import DownloadError
@@ -122,6 +122,16 @@ def test_every_kind_of_copy_gets_the_same_package(web, monkeypatch, finished):
     monkeypatch.setattr(updater, "is_finished", lambda: finished)
     web[updater.GITHUB] = github(package())
     assert updater.latest_release(None).strUrl.endswith("/a.zip")
+
+
+def test_the_repository_may_get_its_new_name(web):
+    """GitHub answers the old address with files at the new one. Somebody else's repository still does not count."""
+    bytOld = HOMEPAGE.encode()
+    for strName in NAMES:
+        web[updater.GITHUB] = github(package()).replace(bytOld, f"https://github.com/{strName}".encode())
+        assert updater.latest_release(None).strUrl.startswith(f"https://github.com/{strName}/")
+    web[updater.GITHUB] = github(package()).replace(bytOld, b"https://github.com/somebody/xKiller-Outpost")
+    assert updater.latest_release(None).strUrl == ""
 
 
 @pytest.mark.parametrize("reply", [None, b"<html>Coming soon</html>", b"[]", b'{"version": "soon"}'])

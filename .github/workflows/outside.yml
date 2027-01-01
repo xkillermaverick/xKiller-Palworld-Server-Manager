@@ -16,7 +16,7 @@ concurrency: outside
 
 jobs:
   look:
-    if: github.repository == 'xkillermaverick/xKiller-Palworld-Server-Manager'
+    if: github.repository_owner == 'xkillermaverick'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
