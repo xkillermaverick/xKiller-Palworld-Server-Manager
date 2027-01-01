@@ -87,7 +87,7 @@ def may_see(objEvent: Event, objPerson: Person) -> bool:
 
 def event_row(objEvent: Event, objPerson: Person) -> dict[str, Any]:
     """One line of the event log. What a setting was changed to is only for people who may change settings."""
-    blnShown = objEvent.strKind != Kind.SETTING or objPerson.may("settings")
+    blnShown = objEvent.strKind not in (Kind.SETTING, Kind.PAUSED) or objPerson.may("settings")
     return {
         "at": objEvent.dblAt,
         "kind": objEvent.strKind,

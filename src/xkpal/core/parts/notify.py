@@ -19,6 +19,7 @@ from dataclasses import replace
 from email.message import EmailMessage
 
 from .. import account
+from ..business import signed
 from ..download import USER_AGENT
 from ..engine import Engine
 from ..events import Event, Level
@@ -235,8 +236,10 @@ def send_webhook(objEngine: Engine, objEvent: Event) -> None:
 
     A program reads the JSON, so its words stay English.
     """
-    strUrl = objEngine.objSecrets.get("webhook_url").strip()
+    strUrl, strKey = objEngine.objSecrets.get("webhook_url").strip(), objEngine.objSecrets.get("webhook_key").strip()
+    dicHeaders = {"Content-Type": "application/json"}
     dicBody = _known(strUrl, _told(objEngine, objEvent)) or {
+        "server": objEngine.server_name,
         "kind": objEvent.strKind,
         "title": objEvent.strTitle,
         "detail": objEvent.strDetail,
@@ -244,7 +247,12 @@ def send_webhook(objEngine: Engine, objEvent: Event) -> None:
         "at": objEvent.dblAt,
         "by": objEvent.strBy,
     }
-    strSaid = _post(strUrl, json.dumps(dicBody).encode(), {"Content-Type": "application/json"})
+    bytBody = json.dumps(dicBody).encode()
+    if strKey:
+        if not signed.fits(strKey):
+            raise AlertError("The signing key needs at least 16 letters or numbers, without spaces.")
+        dicHeaders[signed.HEADER] = signed.sign(strKey, bytBody)
+    strSaid = _post(strUrl, bytBody, dicHeaders)
     # WeCom and DingTalk always answer that all is well, and write the problem into the text.
     with contextlib.suppress(ValueError, AttributeError):
         dicSaid = json.loads(strSaid)

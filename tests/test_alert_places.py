@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from xkpal.core.business import signed
 from xkpal.core.events import Event, Level
 from xkpal.core.parts import notify
 
@@ -74,3 +75,27 @@ def test_messages_have_a_language_of_their_own(bench, monkeypatch) -> None:
     assert bench.objEngine.told("The server crashed") == "The server crashed"
     objOptions.strLanguage = "ja"
     assert bench.objEngine.told("The server crashed") == "サーバーがクラッシュしました"
+
+
+def test_a_message_can_be_signed(bench, monkeypatch) -> None:
+    """The other side checks it the same way as this app checks a shop. A key that is too short is refused in words."""
+    lstSent = []
+    monkeypatch.setattr(notify, "_post", lambda *tupMore: lstSent.append(tupMore) or "ok")
+    bench.objEngine.objSecrets.set("webhook_url", "https://example.com/pal")
+    notify.send_webhook(bench.objEngine, TOLD)
+    assert signed.HEADER not in lstSent[0][2] and json.loads(lstSent[0][1])["server"] == bench.objEngine.server_name
+    strKey = "a-key-that-is-long-enough"
+    bench.objEngine.objSecrets.set("webhook_key", strKey)
+    notify.send_webhook(bench.objEngine, TOLD)
+    signed.Checker().check(strKey, lstSent[1][2][signed.HEADER], lstSent[1][1])
+    bench.objEngine.objSecrets.set("webhook_key", "short")
+    with pytest.raises(notify.AlertError, match="at least 16"):
+        notify.send_webhook(bench.objEngine, TOLD)
+
+
+def test_a_pause_is_an_event_of_its_own(bench) -> None:
+    """Both directions, with the reason."""
+    bench.objEngine.hold("Not paid.")
+    bench.objEngine.hold("", blnStart=False)
+    lstTold = [(objOne.strKind, objOne.strTitle, objOne.strDetail) for objOne in bench.objEngine.objHistory.recent()]
+    assert ("server.paused", "Server paused", "Not paid.") in lstTold and ("server.paused", "Server resumed", "") in lstTold

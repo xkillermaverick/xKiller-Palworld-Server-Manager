@@ -28,6 +28,7 @@ KINDS = (
     (Kind.STARTED, "The server started"),
     (Kind.STOPPED, "The server stopped"),
     (Kind.RESTARTING, "The server is restarting"),
+    (Kind.PAUSED, "The server was paused or resumed"),
     (Kind.UPDATE_AVAILABLE, "A Palworld update is out"),
     (Kind.UPDATED, "The server was updated"),
     (Kind.BACKUP_DONE, "A backup was made"),
@@ -218,6 +219,7 @@ class Alerts(Page):
             "Other service", "Home Assistant, Gotify, Bark, WeCom, DingTalk, or JSON to your own address.", objTarget
         )
         pnlInside.secret("Address", "", "webhook_url", "https://example.com/alerts")
+        pnlInside.secret("Signing key", "Optional. Your program can then check that a message is real.", "webhook_key")
         self._test(pnlInside, "webhook")
         self.lblProblem = label("", "bad")
         self.layPlaces.addWidget(self.lblProblem)

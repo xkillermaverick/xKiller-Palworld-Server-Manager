@@ -102,7 +102,7 @@ Customers
 Selling
 
 - [x] An interface for shops with its own keys: create, pause, resume, change and remove. The same order never gets two servers. Also Stripe directly. Not tried with a real shop. See [shop.md](shop.md).
-- [ ] Signed messages to other systems when a server is ready, paused, down, or has a new backup.
+- [x] Signed messages to other systems when a server starts, is paused, goes down, or has a new backup: Alerts, Other service, with a signing key. See [shop.md](shop.md#messages-to-your-own-system).
 - [x] A module for WHMCS. Not tried inside a real WHMCS.
 - [ ] Modules for Paymenter, Blesta and WemX, which can use the same interface.
 - [x] Templates: every server is one. Servers, Add server, "A copy of this server" makes another one with the same mods, settings and limits, a new world and free ports (`core/another.py`). Not yet: on another computer, and by itself when the shop has no server left.

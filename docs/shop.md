@@ -100,6 +100,22 @@ strSeal = hmac.new(strKey.encode(), f"{strTime}.{strBody}".encode(), hashlib.sha
 dicHeaders = {"X-Palworld-Signature": f"t={strTime},v1={strSeal}"}
 ```
 
+## Messages to your own system
+
+The other way round works too: the app tells your system what happens to a server. In the app: **Alerts**, **Other service**, with the address of your system and a **Signing key** of your own, at least 16 letters long. Choose above it which events are sent, such as **The server started**, **The server crashed**, **The server was paused or resumed** and **A backup was made**.
+
+```json
+{"server": "Clan Wolf", "kind": "server.crashed", "title": "Server crashed", "detail": "Exit code 3.", "level": "error", "at": 1798761600.5, "by": ""}
+```
+
+Each message has the header `X-Palworld-Signature`, made the same way as above. Make the signature of the text you got and compare:
+
+```php
+[$strTime, $strSeal] = sscanf($_SERVER['HTTP_X_PALWORLD_SIGNATURE'], 't=%[0-9],v1=%s');
+$strBody = file_get_contents('php://input');
+$blnReal = hash_equals(hash_hmac('sha256', "$strTime.$strBody", $strKey), $strSeal) && abs(time() - (int) $strTime) < 300;
+```
+
 ## When it does not work
 
 **Customers** shows for each shop when the last message came and what was wrong with it.

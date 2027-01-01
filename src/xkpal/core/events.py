@@ -37,6 +37,7 @@ class Kind(StrEnum):
     CRASHED = "server.crashed"
     CRASH_REASON = "server.crash_reason"
     GAVE_UP = "server.gave_up"
+    PAUSED = "server.paused"
     UPDATED = "server.updated"
     UPDATE_AVAILABLE = "server.update_available"
     BACKUP_DONE = "backup.done"

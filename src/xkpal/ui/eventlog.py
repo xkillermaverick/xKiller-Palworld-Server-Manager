@@ -28,7 +28,10 @@ GROUPS: tuple[tuple[str, frozenset[str] | None], ...] = (
     (
         "Server",
         frozenset(
-            {Kind.STARTED, Kind.STOPPED, Kind.RESTARTING, Kind.CRASHED, Kind.CRASH_REASON, Kind.GAVE_UP, Kind.MEMORY_HIGH}
+            {
+                *(Kind.STARTED, Kind.STOPPED, Kind.RESTARTING, Kind.PAUSED, Kind.CRASHED, Kind.CRASH_REASON),
+                *(Kind.GAVE_UP, Kind.MEMORY_HIGH),
+            }
         ),
     ),
     ("Updates", frozenset({Kind.UPDATED, Kind.UPDATE_AVAILABLE, Kind.APP_UPDATE})),

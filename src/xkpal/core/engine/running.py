@@ -61,7 +61,7 @@ class Running(Steps):
         self.settings.objServer.strHeld = strWhy
         if strBefore != strWhy:
             self.objStore.save()
-            self.announce_event(Kind.SETTING, "Server paused" if strWhy else "Server resumed", strWhy)
+            self.announce_event(Kind.PAUSED, "Server paused" if strWhy else "Server resumed", strWhy)
         if strWhy:
             # The players hear that it stops. Why is between the owner and whoever rents it.
             return self.stop_server(HOLD_SECONDS, strReason="Server pausing") if self.objSnapshot.running else None
