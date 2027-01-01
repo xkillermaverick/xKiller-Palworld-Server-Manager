@@ -272,7 +272,15 @@ def check(pthProgram: Path) -> None:
     dicMore = {"XKPAL_DATA": str(pthData / "data")}
     if not WINDOWS and not MAC and "DISPLAY" not in os.environ:
         dicMore["QT_QPA_PLATFORM"] = "offscreen"
-    run(pthProgram, "--self-test", pthData / "test", env={**os.environ, **dicMore}, timeout=300)
+    objTest = subprocess.Popen([pthProgram, "--self-test", pthData / "test"], env={**os.environ, **dicMore})
+    try:
+        objTest.wait(100)
+    except subprocess.TimeoutExpired:
+        # On an Intel Mac with macOS 26 the window sometimes never does anything. This says where the system is then.
+        if MAC:
+            subprocess.run(["/usr/bin/sample", str(objTest.pid), "3", "-mayDie"], check=False)
+    if objTest.wait(300):
+        raise SystemExit(f"The self-test ended with {objTest.returncode}")
 
 
 # What people download
