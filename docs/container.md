@@ -36,6 +36,16 @@ Docker 29.4.2 keeps SteamCMD offline, so the server does not install there. Upda
 
 The image is for processors from Intel and AMD, because Palworld has no server for ARM.
 
+## Pelican and Pterodactyl
+
+The egg is [packaging/panels/pterodactyl.json](../packaging/panels/pterodactyl.json). Import it, make a server with it and give that server two ports: one for the game, one for the control panel. Type the second one into **Port of the control panel**, and `yes` into **Agreement**. About 10 GB of disk and 8 GB of memory are a good start. The console shows the link for the first account.
+
+**Reinstall** gets the newest version. The world, the server and the settings stay. Needs version 3.7.0 or newer.
+
+## AMP
+
+AMP runs Palworld by itself, and this app works beside it: Servers, and then how the server is started. Only if you want the app in an instance of its own there is a template in [packaging/panels/amp](../packaging/panels/amp): put the files into a repository and add it under **Configuration**, **Instance Deployment**, **Configuration Repositories**. For Linux. It was never tried in a real AMP.
+
 ## Choices
 
 Words in the environment count at every start. Everything else is changed in the control panel.

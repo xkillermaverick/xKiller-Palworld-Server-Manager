@@ -1,0 +1,29 @@
+[
+    {
+        "DisplayName": "Agreement",
+        "Category": "xKiller Outpost:dns",
+        "Subcategory": "Start:play_arrow:1",
+        "Description": "Turn on when you accept the agreement: https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/blob/main/src/xkpal/assets/agreement.md",
+        "Keywords": "agreement,license",
+        "FieldName": "Agreement",
+        "InputType": "checkbox",
+        "ParamFieldName": "Agreement",
+        "DefaultValue": "no",
+        "EnumValues": {
+            "no": "no",
+            "yes": "yes"
+        }
+    },
+    {
+        "DisplayName": "Name of the control panel",
+        "Category": "xKiller Outpost:dns",
+        "Subcategory": "Start:play_arrow:1",
+        "Description": "The name or the address you type to open it",
+        "Keywords": "address,name",
+        "FieldName": "PanelName",
+        "InputType": "text",
+        "ParamFieldName": "PanelName",
+        "DefaultValue": "",
+        "EnumValues": {}
+    }
+]

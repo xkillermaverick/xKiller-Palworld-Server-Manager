@@ -1,11 +1,13 @@
 name: Container
 
-# Builds the image and tries it with the real server. Nothing is published.
+# Builds the image and tries it with the real server, and the egg for Pelican and Pterodactyl as well, with the program
+# of the newest build. Nothing is published.
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   try:
@@ -25,3 +27,22 @@ jobs:
         run: python -m pip install --quiet --editable .
       - name: Try
         run: python tools/try_container.py
+
+  egg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Room on the disk
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - name: The newest build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$(gh run list --workflow build.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')" --name ubuntu-22.04 --dir dist
+      - name: Install
+        run: python -m pip install --quiet --editable .
+      - name: Try
+        run: python tools/try_container.py egg dist/*-portable.tar.gz

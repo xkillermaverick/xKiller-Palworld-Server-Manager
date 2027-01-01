@@ -301,7 +301,7 @@ Everywhere, for 3.3.0. Asked for on December 28, 2026.
 
 - [x] A rented server without a screen: one line sets everything up, and the first account is made in the terminal or with a code in the browser.
 - [x] An image of this app for Docker and Podman, with a ready Compose file. For Intel and AMD only, because Palworld has no server for ARM. Tried at GitHub with the real server: install, start, stop, start again.
-- [ ] An egg for Pelican and Pterodactyl and a template for AMP, so that a hosting company can offer this app beside the server.
+- [x] An egg for Pelican and Pterodactyl (`packaging/panels/pterodactyl.json`) and a template for AMP (`packaging/panels/amp`), so that a hosting company can offer this app beside the server. The egg is tried at GitHub the way Wings runs it ([container.md](container.md)), the template was never in a real AMP.
 - [x] Settings from the environment (address, port, folder), which is how hosting companies set things.
 - [ ] Behind another web server: a path of its own such as /palworld, and the right address of each visitor.
 - [ ] Hosts where nothing may be installed and only one folder is writable. What is not possible there is hidden, with the reason.

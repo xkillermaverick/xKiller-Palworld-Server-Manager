@@ -1,0 +1,16 @@
+[
+    {
+        "Protocol": "UDP",
+        "Port": 8211,
+        "Ref": "GamePort",
+        "Name": "Game Port",
+        "Description": "Port of the Palworld server"
+    },
+    {
+        "Protocol": "TCP",
+        "Port": 8480,
+        "Ref": "PanelPort",
+        "Name": "Control Panel Port",
+        "Description": "Port of the control panel, with https"
+    }
+]

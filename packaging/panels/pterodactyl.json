@@ -1,0 +1,64 @@
+{
+    "_comment": "An egg for Pelican and Pterodactyl. How to use it: docs/container.md",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2027-01-01T00:00:00+00:00",
+    "name": "xKiller Outpost",
+    "author": "noreply@xkillerclan.com",
+    "description": "Palworld servers and more, with a control panel in the browser. Give the server a second port for it. The console shows the link for the first account.",
+    "features": [
+        "steam_disk_space"
+    ],
+    "docker_images": {
+        "Debian with SteamCMD": "ghcr.io/ptero-eggs/steamcmd:debian"
+    },
+    "file_denylist": [],
+    "startup": "XKPAL_DATA=/home/container/app XKPAL_SERVER_FOLDER=/home/container/server XKPAL_SERVER_PORT={{SERVER_PORT}} XKPAL_PANEL=on ./program/outpost --no-window",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": \"Control panel: \"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# Gets the newest portable copy of xKiller Outpost. The world, the server and the settings stand in folders of their own\n# beside it, so installing again renews the program and nothing else.\nset -e\ncd /mnt/server\nLINK=${OUTPOST_FILE:-$(curl -sSfL https://api.github.com/repos/xkillermaverick/xKiller-Palworld-Server-Manager/releases/latest | grep -o 'https://[^\"]*linux-x64-portable.tar.gz' | head -n 1)}\necho \"Getting $LINK\"\ncurl -sSfL -o outpost.tar.gz \"$LINK\"\nrm -rf program && mkdir -p program app server\ntar xzf outpost.tar.gz --strip-components=1 -C program && rm outpost.tar.gz\n# The program has the name of its version. This one stays the same.\nln -s \"$(cd program && find . -maxdepth 1 -type f -perm -u+x -iname 'xkiller*' | head -n 1)\" program/outpost\ntest -x program/outpost\necho \"Done.\"\n",
+            "container": "ghcr.io/ptero-eggs/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Agreement",
+            "description": "Write yes when you accept the agreement: https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/blob/main/src/xkpal/assets/agreement.md",
+            "env_variable": "XKPAL_ACCEPT_AGREEMENT",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:3",
+            "field_type": "text"
+        },
+        {
+            "name": "Port of the control panel",
+            "description": "The second port of this server",
+            "env_variable": "XKPAL_PANEL_PORT",
+            "default_value": "8480",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:1024,65535",
+            "field_type": "text"
+        },
+        {
+            "name": "Name of the control panel",
+            "description": "The name or the address you type to open it",
+            "env_variable": "XKPAL_PANEL_NAME",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:200",
+            "field_type": "text"
+        }
+    ]
+}
