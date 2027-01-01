@@ -23,6 +23,7 @@ AREAS = {
     "size": "Tune-up",
     "messages": "Automation",
     "guests": "Players",
+    "rewards": "Players",
     "server_update": "Updates",
     "addon_update": "Updates",
     "piece_update": "Updates",

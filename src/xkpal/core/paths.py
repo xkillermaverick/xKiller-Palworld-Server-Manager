@@ -179,6 +179,11 @@ class AppPaths:
         return self.pthRoot / "players.json"
 
     @property
+    def rewards(self) -> Path:
+        """The points of the players, and what they got for them."""
+        return self.pthRoot / "rewards.json"
+
+    @property
     def busy_hours(self) -> Path:
         """How many players there usually are at each hour of the week."""
         return self.pthRoot / "busy-hours.json"

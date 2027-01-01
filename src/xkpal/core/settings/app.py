@@ -8,6 +8,7 @@ from typing import Any
 from .games import GameServersSettings
 from .notices import AccessSettings, BotSettings, ChatSettings, NotificationSettings, TelegramSettings
 from .remote import BrandSettings, HomeNameSettings, RemoteSettings, SiteSettings
+from .rewards import RewardSettings
 from .server import (
     BackupSettings,
     CrashSettings,
@@ -138,6 +139,7 @@ class AppSettings:
     objSize: SizeSettings = field(default_factory=SizeSettings)
     objMessages: MessageSettings = field(default_factory=MessageSettings)
     objGuests: GuestSettings = field(default_factory=GuestSettings)
+    objRewards: RewardSettings = field(default_factory=RewardSettings)
     objServerUpdate: ServerUpdateSettings = field(default_factory=ServerUpdateSettings)
     objAddonUpdate: AddonUpdateSettings = field(default_factory=AddonUpdateSettings)
     objModStore: ModStoreSettings = field(default_factory=ModStoreSettings)

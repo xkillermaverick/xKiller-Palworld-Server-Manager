@@ -25,6 +25,10 @@ MOST_POINTS = 9999
 NEEDED = "Giving needs PalDefender in the server, with its private line open. Both are on the page PalDefender."
 
 
+class Partly(GuardError):
+    """Somebody got a part of it, and the rest was refused."""
+
+
 @dataclass(slots=True)
 class Gift:
     """What somebody gets."""
@@ -111,6 +115,7 @@ def give(objEngine: Engine, itrWho: Iterable[tuple[str, str]], objGift: Gift) ->
         if intMany
     }
     lstDone, lstProblems = [], []
+    typProblem: type[GuardError] = GuardError
     for strUserId, strName in itrWho:
         objHas = Gift()
         try:
@@ -128,12 +133,13 @@ def give(objEngine: Engine, itrWho: Iterable[tuple[str, str]], objGift: Gift) ->
             lstSaid = [f"{strName or strUserId}: {excError}"]
             if strWords := objHas.words:
                 lstSaid.append(f"Already given: {strWords}.")
+                typProblem = Partly
             lstProblems.append(" ".join(lstSaid))
     if lstDone:
         strWho = lstDone[0] if len(lstDone) == 1 else text.count(len(lstDone), "player")
         objEngine.announce_event(Kind.NOTE, f"{strWho} got something", objGift.words, Level.INFO)
     if lstProblems:
-        raise GuardError("\n".join(lstProblems[:5]))
+        raise typProblem("\n".join(lstProblems[:5]))
     if not lstDone:
         raise ValueError("Nobody is playing right now.")
     return f"{', '.join(lstDone[:5])}: {objGift.words}."

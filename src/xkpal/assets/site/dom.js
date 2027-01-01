@@ -147,6 +147,8 @@ export function tabs(lstChoices, strChosen, fncChanged) {
     });
     elmTabs.append(elmTab);
   }
+  // On a phone the chosen one can lie outside of what fits.
+  requestAnimationFrame(() => elmTabs.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }));
   return elmTabs;
 }
 

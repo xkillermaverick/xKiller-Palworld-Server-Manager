@@ -10,6 +10,7 @@ New
 - A page Help in the control panel: the app says what is wrong with the server and repairs it with one press. What is left becomes a question, and you get an alert.
 - The map shows where players came from, where somebody who left was last, and your own pins: double-click.
 - Give a player, or everybody online, items, Pals, experience and technology points: Players, Give. The control panel and the bots can too (give, give_pal, give_xp), for whoever has the right "Give items and XP". It needs PalDefender.
+- Points and shop: players collect points for their time here and get items, Pals or experience for them, by typing !shop and !buy in the game. A pack can be a present, only once for each player, or again after some hours. Players, Points and shop. It needs PalDefender.
 - Send a player to another one: Players, Teleport. It needs PalDefender and RCON.
 - Your own words for each kind of alert, and which ones make no sound: Alerts, Message.
 - The control panel can live below a path of another web server, such as example.com/palworld.

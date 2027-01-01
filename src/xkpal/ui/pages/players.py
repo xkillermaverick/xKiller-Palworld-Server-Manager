@@ -16,6 +16,7 @@ from .. import giving
 from ..folds import FeatureForm
 from ..forms import Choice
 from ..playercards import Daily, Habits, PlayerCard, at
+from ..rewards import RewardsTab
 from ..widgets import Ask, Line, Page, Pane, Panel, Panes, Picked, Table, button, label, row
 
 if TYPE_CHECKING:
@@ -32,8 +33,8 @@ class Players(Page):
         """Builds the page."""
         super().__init__("Players")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
-        self.wgtTabs = self.add_tabs(["Playing now", "Invited", "Banned", "History"])
-        self.add(Panes(self.wgtTabs, (self._now, self._invited, self._banned, self._history)))
+        self.wgtTabs = self.add_tabs(["Playing now", "Invited", "Banned", "History", "Points and shop"])
+        self.add(Panes(self.wgtTabs, (self._now, self._invited, self._banned, self._history, self._rewards)))
         self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
         self.finish()
 
@@ -162,6 +163,10 @@ class Players(Page):
         self.pnlDaily = Daily()
         wgtPane.layColumn.addWidget(self.pnlDaily)
 
+    def _rewards(self, wgtPane: Pane) -> None:
+        """The points of the players, and what they get for them."""
+        self.objRewards = RewardsTab(self.frmWindow, wgtPane)
+
     # Showing
 
     def shown(self) -> None:
@@ -211,6 +216,8 @@ class Players(Page):
                 self.btnSave.setEnabled(bool(objLog and objLog.dicVisitors))
                 self.pnlHabits.refresh(objLog)
                 self.pnlDaily.refresh(objLog)
+            case 4:
+                self.objRewards.refresh()
 
     @property
     def _log(self) -> PlayerLog | None:

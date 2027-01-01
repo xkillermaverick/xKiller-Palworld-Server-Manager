@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 HOMES = {
     "guests": "players",
     "player_log": "players",
+    "rewards": "players",
     "world_map": "map",
     "mods": "mods",
     "mod_store": "mods",

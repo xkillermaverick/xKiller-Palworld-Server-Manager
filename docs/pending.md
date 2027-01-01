@@ -133,7 +133,7 @@ Read on December 28, 2026: more than 40 managers, bots and panels out of 307 pro
 
 **Players and map**
 
-- [ ] Points for time online, a shop, kits, and a Pal catching game ([palbot](https://github.com/dkoz/palworld-palbot), [Sphere](https://github.com/projectsphere/sphere)).
+- [x] Points for time online, a shop and kits: Players, Points and shop (`core/parts/rewards.py`), also on the control panel. Players type `!points`, `!shop` and `!buy`. A Pal catching game is not built: that belongs to the Discord bot of the website ([palbot](https://github.com/dkoz/palworld-palbot), [Sphere](https://github.com/projectsphere/sphere)).
 - [x] The game's chat in Discord and back: Bots, Discord, Channel for the game's chat. The way back needs Discord's Message Content Intent. Tried with stand-ins only. Between servers is not built ([Sphere](https://github.com/projectsphere/sphere)).
 - [ ] Link a Discord account with a player, and a role for whoever is linked or invited ([Ahhh-Bot](https://github.com/zensi-dev/Ahhh-Bot)).
 - [x] The player list as a file for a spreadsheet, and ban somebody who is not online ([PalworldServerTools](https://github.com/shupershuff/PalworldServerTools)).

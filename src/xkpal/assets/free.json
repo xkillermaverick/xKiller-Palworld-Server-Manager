@@ -18,6 +18,7 @@
   "part.guests": true,
   "part.player_rules": true,
   "part.player_log": true,
+  "part.rewards": true,
   "part.world_map": true,
   "part.mods": true,
   "part.mod_store": true,

@@ -15,34 +15,36 @@ if TYPE_CHECKING:
     from ..host import Caller, Host
 
 
+MOST = {
+    "count": giving.MOST_COUNT,
+    "level": MOST_LEVEL,
+    "exp": giving.MOST_EXP,
+    "points": giving.MOST_POINTS,
+}
+
+
 def about(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
     """If something can be given now, and how much."""
-    return {
-        "ready": giving.ready(objHost.objEngine),
-        "why": giving.NEEDED,
-        "most": {
-            "count": giving.MOST_COUNT,
-            "level": MOST_LEVEL,
-            "things": giving.MOST_THINGS,
-            "exp": giving.MOST_EXP,
-            "points": giving.MOST_POINTS,
-        },
-    }
+    return {"ready": giving.ready(objHost.objEngine), "why": giving.NEEDED, "most": MOST}
 
 
-def give(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Any:
-    """Gives it to one player who is online, or to everybody."""
-    varItems, varPals, strWho = dicAsked.get("items"), dicAsked.get("pals"), text_of(dicAsked, "who", 100)
+def gift_of(dicAsked: Asked) -> giving.Gift:
+    """What somebody put together in the browser. What the game does not know is refused later, when it is checked."""
     try:
-        objGift = giving.Gift(
-            dicItems={str(strId)[:100]: int(varMany) for strId, varMany in dict(varItems or {}).items()},
-            lstPals=[(str(varPal["id"])[:100], int(varPal["level"])) for varPal in list(varPals or [])],
+        return giving.Gift(
+            dicItems={str(strId)[:100]: int(varMany) for strId, varMany in dict(dicAsked.get("items") or {}).items()},
+            lstPals=[(str(varPal["id"])[:100], int(varPal["level"])) for varPal in list(dicAsked.get("pals") or [])[:200]],
             intExp=int(number_of(dicAsked, "exp")),
             intPoints=int(number_of(dicAsked, "points")),
             intAncient=int(number_of(dicAsked, "ancient")),
         )
     except (TypeError, ValueError, KeyError, AttributeError) as excError:
         raise SiteError("That is not something to give.") from excError
+
+
+def give(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Any:
+    """Gives it to one player who is online, or to everybody."""
+    strWho, objGift = text_of(dicAsked, "who", 100), gift_of(dicAsked)
 
     def work() -> dict[str, str]:
         """Gives it in the name of the caller."""

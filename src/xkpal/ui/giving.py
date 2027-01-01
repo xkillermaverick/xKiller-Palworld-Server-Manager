@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from .window import Window
 
 
-def _number(intMost: int, intValue: int = 0, intLeast: int = 0) -> Number:
+def amount(intMost: int, intValue: int = 0, intLeast: int = 0) -> Number:
     """A field for so many of something."""
     numMany = Number()
     numMany.setRange(intLeast, intMost)
@@ -27,15 +27,13 @@ def _number(intMost: int, intValue: int = 0, intLeast: int = 0) -> Number:
     return numMany
 
 
-class Give(Ask):
-    """Everything somebody gets, in one window."""
+class Goods(Ask):
+    """A window in which somebody puts items, Pals, experience and points together."""
 
-    def __init__(self, frmWindow: Window, lstWho: Sequence[tuple[str, str]]) -> None:
-        """Starts with nothing chosen. ``lstWho`` holds the ID and the name of each player."""
-        strName = lstWho[0][1]
-        strTitle = f"Give {strName} something" if len(lstWho) == 1 else "Give everybody something"
-        super().__init__(frmWindow, strTitle, "", "Give")
-        self.frmWindow, self.lstWho = frmWindow, list(lstWho)
+    def __init__(self, frmWindow: Window, strTitle: str, strAction: str) -> None:
+        """Starts with nothing chosen."""
+        super().__init__(frmWindow, strTitle, "", strAction)
+        self.frmWindow = frmWindow
         self.lstItems: list[tuple[str, Number]] = []
         self.lstPals: list[tuple[str, Number]] = []
         self.layChosen = QVBoxLayout()
@@ -43,8 +41,8 @@ class Give(Ask):
         self.layFields.addLayout(self.layChosen)
         self.layFields.addLayout(row(button("Add an item", self._add_item), button("Add a Pal", self._add_pal), 1))
         self.layFields.addSpacing(8)
-        self.numExp = _number(giving.MOST_EXP)
-        self.numPoints, self.numAncient = _number(giving.MOST_POINTS), _number(giving.MOST_POINTS)
+        self.numExp = amount(giving.MOST_EXP)
+        self.numPoints, self.numAncient = amount(giving.MOST_POINTS), amount(giving.MOST_POINTS)
         for strWords, numMany in (
             ("Experience", self.numExp),
             ("Technology points", self.numPoints),
@@ -54,12 +52,12 @@ class Give(Ask):
 
     def add_item(self, strItem: str, intCount: int) -> None:
         """Puts an item on the list."""
-        self.lstItems.append((strItem, _number(giving.MOST_COUNT, intCount, 1)))
+        self.lstItems.append((strItem, amount(giving.MOST_COUNT, intCount, 1)))
         self._draw()
 
     def add_pal(self, strPal: str, intLevel: int = 1) -> None:
         """Puts a Pal on the list."""
-        self.lstPals.append((strPal, _number(MOST_LEVEL, intLevel, 1)))
+        self.lstPals.append((strPal, amount(MOST_LEVEL, intLevel, 1)))
         self._draw()
 
     def _add_item(self) -> None:
@@ -107,13 +105,29 @@ class Give(Ask):
             self.numAncient.value(),
         )
 
+    def problem(self, strWords: str) -> None:
+        """Says what is wrong, right here."""
+        self.lblProblem.setText(shown(strWords))
+        self.lblProblem.show()
+        self.fit()
+
+
+class Give(Goods):
+    """Everything somebody gets, in one window."""
+
+    def __init__(self, frmWindow: Window, lstWho: Sequence[tuple[str, str]]) -> None:
+        """``lstWho`` holds the ID and the name of each player."""
+        strName = lstWho[0][1]
+        super().__init__(frmWindow, f"Give {strName} something" if len(lstWho) == 1 else "Give everybody something", "Give")
+        self.lstWho = list(lstWho)
+
     def accept(self) -> None:
         """Gives it. What cannot be given is said right here."""
         objGift, objEngine = self.gift, self.frmWindow.objEngine
         try:
             objGift.check()
         except ValueError as excError:
-            self._say(str(excError))
+            self.problem(str(excError))
             return
         self.setEnabled(False)
 
@@ -130,12 +144,6 @@ class Give(Ask):
         """Nobody leaves while it is being given, so that what was chosen is still there when it is refused."""
         if self.isEnabled():
             super().reject()
-
-    def _say(self, strWords: str) -> None:
-        """Says what is wrong."""
-        self.lblProblem.setText(shown(strWords))
-        self.lblProblem.show()
-        self.fit()
 
 
 def ask(frmWindow: Window, lstWho: Sequence[tuple[str, str]]) -> None:

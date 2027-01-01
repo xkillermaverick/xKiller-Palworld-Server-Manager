@@ -7,6 +7,7 @@ from .app import InterfaceSettings, UseSettings
 from .games import GameServerSettings
 from .notices import EmailSettings
 from .remote import RemoteSettings, SiteSettings
+from .rewards import RewardSettings
 from .server import (
     BackupSettings,
     CrashSettings,
@@ -48,6 +49,8 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (PlanSettings, "intWarnMinutes"): (0, 60),
     (PlanSettings, "intHours"): (0, 744),
     (CrashSettings, "intMaxRestarts"): (1, 50),
+    (RewardSettings, "intHour"): (0, 10_000),
+    (RewardSettings, "intDay"): (0, 10_000),
     (CrashSettings, "intWindowMinutes"): (5, 1440),
     (CrashSettings, "intFrozenMinutes"): (0, 120),
     (BackupSettings, "intEveryMinutes"): (5, 10080),

@@ -156,6 +156,7 @@ FEATURES: tuple[Feature, ...] = (
         "rules",
     ),
     Feature("player_log", "Player history", "Remembers who has played, and for how long.", "playerlog"),
+    Feature("rewards", "Points and shop", "Players collect points for their time here and get things for them.", "rewards"),
     Feature("world_map", "Live map", "Shows where players and bases are.", ""),
     Feature("mods", "Mods", "Add, turn off and remove mods.", "", blnHere=True),
     Feature(

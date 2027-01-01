@@ -355,6 +355,16 @@ def _give_xp(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
     return _given(objEngine, str(dicWith["player"]), Gift(intExp=int(dicWith["amount"])))
 
 
+def _reward(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
+    """Adds points that a player can spend in the shop."""
+    objRewards = objEngine.objFeatures.get("rewards")
+    if objRewards is None:
+        raise ActionError(f"This needs {FEATURES['rewards'].strTitle}, which is off.")
+    objPlayer = find_player(objEngine, str(dicWith["player"]))
+    intPoints = objRewards.add_points(objPlayer.strUserId, objPlayer.strName, int(dicWith["points"]))
+    return f"{objPlayer.strName} has {text.count(intPoints, 'point')}."
+
+
 # Settings
 
 
@@ -568,6 +578,13 @@ ACTIONS: tuple[Action, ...] = (
     ),
     Action(
         "give_xp", "Give a player experience", "give", _give_xp, (_WHO, Ask("amount", "How much", "number", 1000, MOST_EXP))
+    ),
+    Action(
+        "reward",
+        "Give a player points for the shop",
+        "give",
+        _reward,
+        (Ask("player", "Name or ID of a player", "player"), Ask("points", "How much", "number", 1, 1_000_000)),
     ),
     Action("presets", "List the presets", "settings", _presets),
     Action("preset", "Use a preset", "settings", _preset, (Ask("name", "Preset name"),)),

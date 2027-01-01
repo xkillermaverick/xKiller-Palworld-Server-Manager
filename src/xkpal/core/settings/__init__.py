@@ -20,6 +20,7 @@ from .notices import (
     WebhookSettings,
 )
 from .remote import BrandSettings, DisabledSettings, HomeNameSettings, RemoteSettings, SiteSettings, StandingSettings
+from .rewards import Pack, RewardSettings
 from .server import (
     PLAN_NAMES,
     WEEKDAYS,
@@ -74,12 +75,14 @@ __all__ = [
     "ModStoreSettings",
     "NotificationSettings",
     "NtfySettings",
+    "Pack",
     "PieceUpdateSettings",
     "PlanLimits",
     "PlanSettings",
     "PushoverSettings",
     "RemoteSettings",
     "RestartSettings",
+    "RewardSettings",
     "RuleSettings",
     "SaveWatchSettings",
     "ScannerSettings",

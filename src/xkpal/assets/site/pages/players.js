@@ -22,8 +22,9 @@ const TIMES = [["0", "Permanent"], ["1", "1 hour"], ["24", "1 day"], ["72", "3 d
 export async function show(elmPage, objSite) {
   const [, strPart, strWho] = location.hash.split("/").map(decodeURIComponent);
   if (strPart === "give" && strWho && objSite.may("give")) return (await import("/site/pages/giving.js")).show(elmPage, strWho);
-  const elmBody = make("div", {});
-  let strTab = "now";
+  if (strPart === "pack" && strWho && objSite.may("give")) return (await import("/site/pages/rewards.js")).pack(elmPage, strWho);
+  const elmBody = make("div", { class: "page" });
+  let strTab = strPart === "shop" && objSite.may("give") ? "shop" : "now";
   let dicKnown = { now: [], past: [] };
   let lstBans = [];
   let dicGuests = { on: false, players: [] };
@@ -85,6 +86,8 @@ export async function show(elmPage, objSite) {
       elmBody.replaceChildren(
         card("", "", dicKnown.past.length ? table(["Player", "Level", "Played", "Last seen", ""], dicKnown.past.map((dicOne) => [who(dicOne), dicOne.level, lasting(dicOne.seconds), ago(dicOne.last), controls(dicOne, false)])) : empty("clock", "No players yet", "Turn on the player log in the app to see who played.")),
       );
+    } else if (strTab === "shop") {
+      import("/site/pages/rewards.js").then((objShop) => objShop.tab(elmBody, who)).catch((objError) => say(objError.message, true));
     } else if (strTab === "guests") {
       const turn = async (blnOn) => {
         await post("/api/guests/on", { on: blnOn });
@@ -108,7 +111,7 @@ export async function show(elmPage, objSite) {
 
   elmPage.append(elmBody);
   await read();
-  const lstTabs = [["now", "Playing now"], ["past", "History"], ...(objSite.may("ban") && dicGuests ? [["guests", "Invited"]] : []), ...(objSite.may("ban") ? [["bans", "Banned"]] : [])];
+  const lstTabs = [["now", "Playing now"], ["past", "History"], ...(objSite.may("ban") && dicGuests ? [["guests", "Invited"]] : []), ...(objSite.may("ban") ? [["bans", "Banned"]] : []), ...(objSite.may("give") ? [["shop", "Points and shop"]] : [])];
   elmPage.prepend(make("div", { class: "top" }, make("h1", {}, "Players"), tabs(lstTabs, strTab, (strChosen) => ((strTab = strChosen), fill()))));
   return objSite.news.on("players", (lstNow) => {
     // The list is only drawn again when it changed, so a button never moves away below a finger.

@@ -195,6 +195,8 @@ class WorldJobs(Steps):
                 objOver = self.objSeasons.turn(strWorldId, *tupTable, strNext)
                 if (objLog := self.objFeatures.get("player_log")) is not None:
                     objLog.forget_levels()
+                if (objRewards := self.objFeatures.get("rewards")) is not None:
+                    objRewards.new_world()
                 strBest = (
                     f"{tupTable[0][0]['name']} came first, with level {tupTable[0][0]['level']}." if tupTable[0] else ""
                 )

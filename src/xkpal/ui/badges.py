@@ -20,6 +20,7 @@ BADGES = {
     "guests": ("key-round", "orange"),
     "player_rules": ("hand", "red"),
     "player_log": ("history", "blue"),
+    "rewards": ("gift", "pink"),
     "world_map": ("map", "teal"),
     "mods": ("puzzle", "pink"),
     "mod_store": ("package", "purple"),
