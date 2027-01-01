@@ -15,7 +15,7 @@ from xkpal.core.download import DownloadError
 from xkpal.core.games import catalog, loaders
 from xkpal.core.games.mods import Mods
 from xkpal.core.games.stores import thunder, umod
-from xkpal.core.layout import WINDOWS
+from xkpal.core.layout import LINUX, WINDOWS
 from xkpal.core.settings import GameServerSettings
 from xkpal.core.tasks import Task
 
@@ -120,7 +120,7 @@ def test_the_loader_comes_and_can_be_turned_off(web: Web, tmp_path: Path) -> Non
     assert sorted(pthOne.name for pthOne in pthRoot.iterdir()) == ["BepInEx", "doorstop_libs", "winhttp.dll"]
     assert (objMods.loader.strName, objMods.loader.strVersion, objMods.loader.blnOn) == ("BepInEx", "5.4.1", True)
     dicMore = loaders.surroundings(pthRoot, {"LD_LIBRARY_PATH": "/game/linux64"})
-    if WINDOWS:
+    if not LINUX:
         assert dicMore == {}
     else:
         assert dicMore["LD_PRELOAD"] == str(pthRoot / DOOR)
