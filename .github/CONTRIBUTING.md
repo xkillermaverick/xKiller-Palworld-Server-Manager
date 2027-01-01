@@ -2,9 +2,9 @@
 
 Thank you. Bugs, ideas, translations and code are all welcome.
 
-- **A bug or an idea:** [open an issue](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/issues/new/choose).
-- **A question:** ask in [Discussions](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/discussions).
-- **A security problem:** [tell us in private](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/security/advisories/new).
+- **A bug or an idea:** [open an issue](https://github.com/xkillermaverick/xKillerOutpost/issues/new/choose).
+- **A question:** ask in [Discussions](https://github.com/xkillermaverick/xKillerOutpost/discussions).
+- **A security problem:** [tell us in private](https://github.com/xkillermaverick/xKillerOutpost/security/advisories/new).
 - **A translation:** in the app, choose Settings, App settings, Improve a translation. [languages.md](../docs/languages.md) says how it works.
 - **A theme or a plug-in:** see [themes.md](../docs/themes.md) and [plug-ins.md](../docs/plug-ins.md).
 

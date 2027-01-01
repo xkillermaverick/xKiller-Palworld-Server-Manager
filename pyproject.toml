@@ -33,7 +33,7 @@ dependencies = [
 xkiller-palworld = "xkpal.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager"
+Homepage = "https://github.com/xkillermaverick/xKillerOutpost"
 
 [dependency-groups]
 dev = ["pytest>=9", "ruff>=0.17"]

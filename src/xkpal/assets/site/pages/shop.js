@@ -4,7 +4,7 @@ import { button, card, copy, field, line, make, open, say, toggle } from "/site/
 import { post } from "/site/link.js";
 import { ago, count } from "/site/words.js";
 
-const GUIDE = "https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/blob/main/docs/shop.md";
+const GUIDE = "https://github.com/xkillermaverick/xKillerOutpost/blob/main/docs/shop.md";
 
 /** A text for another program, with a button that copies it. */
 const toCopy = (strLabel, strText) =>

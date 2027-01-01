@@ -70,7 +70,7 @@ These are asked directly by your computer, and see your IP address. Most of them
 
 You can ask what the website knows about your install, have it corrected or deleted, and object. Depending on where you live, you can also complain to an authority. Name your install ID, which is under Settings, About.
 
-Ask at https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/discussions. Everybody can read what you write there, so leave out anything private.
+Ask at https://github.com/xkillermaverick/xKillerOutpost/discussions. Everybody can read what you write there, so leave out anything private.
 
 ## Your own players
 

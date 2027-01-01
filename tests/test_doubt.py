@@ -48,7 +48,7 @@ GOOD = (
     "It is back. Sorry for the wait.",
     "Servers are 20% faster now.",
     "See https://xkillerclan.com/news for more.",
-    "The code is at https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager.",
+    "The code is at https://github.com/xkillermaverick/xKillerOutpost.",
     "Enter your product key on the About page.",
     "Never send anyone your product key.",
     "Frohe Weihnachten und ein gutes neues Jahr",

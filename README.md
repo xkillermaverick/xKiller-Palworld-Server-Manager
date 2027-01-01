@@ -6,7 +6,7 @@ The manager for Palworld servers and those of more than 300 other games, called 
 
 ## Get it
 
-Take the file for your computer from [the newest release](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/releases/latest). Everything it needs is inside, also Python.
+Take the file for your computer from [the newest release](https://github.com/xkillermaverick/xKillerOutpost/releases/latest). Everything it needs is inside, also Python.
 
 | | Installed | Portable, for a folder or a USB stick |
 |---|---|---|
@@ -158,7 +158,7 @@ A sign-in for good is only asked about when the app checks for updates. One with
 
 ## Problems
 
-Under Settings, App, choose Save report. It leaves out passwords, addresses and player IDs. Then [open an issue](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/issues).
+Under Settings, App, choose Save report. It leaves out passwords, addresses and player IDs. Then [open an issue](https://github.com/xkillermaverick/xKillerOutpost/issues).
 
 [What changed](src/xkpal/assets/changelog.txt) and [what is still to do](docs/todo.md) are listed separately. To change the code by hand, start with the [code guide](docs/code-guide.md).
 

@@ -41,10 +41,10 @@ Nexus Mods asks for a name, a short description, a logo and a build to test. Sen
 >
 > What I ask for: a name for the single sign-on, and permission to handle nxm:// links for Palworld. Each person's key would stay in the password store of their own computer. It would never be sent to me or to any server of mine. Free accounts would go through "Mod Manager Download" on your website, as your rules ask. Adult content is left out, nothing is collected in bulk, and no files are passed on.
 >
-> The code is public: https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager
+> The code is public: https://github.com/xkillermaverick/xKillerOutpost
 > It is under the PolyForm Noncommercial license. Everybody may read, change and share it for free, but a business may not use it without asking. I know that this is not open source in the strict sense, so please tell me if it is a problem.
 >
-> A build to test: https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/releases/latest
+> A build to test: https://github.com/xkillermaverick/xKillerOutpost/releases/latest
 >
 > Thank you,
 > xKiller Clan

@@ -17,8 +17,8 @@ You have 30 days from that day, and again after each later version that you shar
 
 One of these is enough:
 
-- a [pull request](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/pulls),
-- an [issue](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/issues/new/choose) with a link to your code, where everybody can read it, or
+- a [pull request](https://github.com/xkillermaverick/xKillerOutpost/pulls),
+- an [issue](https://github.com/xkillermaverick/xKillerOutpost/issues/new/choose) with a link to your code, where everybody can read it, or
 - a changed version on GitHub that is a fork of this project and public.
 
 Send the source code as you work with it, and a sentence about what is different. Leave out passwords, keys, and anything about your players.
@@ -37,4 +37,4 @@ What you send stays yours. You give xKiller Clan permission, for good and for fr
 
 Say that it is a changed version, and give it another name and logo. A changed copy does not carry our signature, so the original can always be told apart.
 
-Questions? [Ask in Discussions](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/discussions).
+Questions? [Ask in Discussions](https://github.com/xkillermaverick/xKillerOutpost/discussions).

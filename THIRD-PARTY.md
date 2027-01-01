@@ -4,7 +4,7 @@ What this app is built with, what it can fetch for you, and who it learned from.
 
 Our own [license](LICENSE) covers our own code only. Everything below stays under the license its makers chose, and no rule of ours limits what theirs allow.
 
-Is your work here and something is wrong or missing? [Write to us](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/issues) and it will be put right.
+Is your work here and something is wrong or missing? [Write to us](https://github.com/xkillermaverick/xKillerOutpost/issues) and it will be put right.
 
 ## Where it started
 

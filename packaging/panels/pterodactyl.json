@@ -24,7 +24,7 @@
     },
     "scripts": {
         "installation": {
-            "script": "#!/bin/bash\n# Gets the newest portable copy of xKiller Outpost. The world, the server and the settings stand in folders of their own\n# beside it, so installing again renews the program and nothing else.\nset -e\ncd /mnt/server\nLINK=${OUTPOST_FILE:-$(curl -sSfL https://api.github.com/repos/xkillermaverick/xKiller-Palworld-Server-Manager/releases/latest | grep -o 'https://[^\"]*linux-x64-portable.tar.gz' | head -n 1)}\necho \"Getting $LINK\"\ncurl -sSfL -o outpost.tar.gz \"$LINK\"\nrm -rf program && mkdir -p program app server\ntar xzf outpost.tar.gz --strip-components=1 -C program && rm outpost.tar.gz\n# The program has the name of its version. This one stays the same.\nln -s \"$(cd program && find . -maxdepth 1 -type f -perm -u+x -iname 'xkiller*' | head -n 1)\" program/outpost\ntest -x program/outpost\necho \"Done.\"\n",
+            "script": "#!/bin/bash\n# Gets the newest portable copy of xKiller Outpost. The world, the server and the settings stand in folders of their own\n# beside it, so installing again renews the program and nothing else.\nset -e\ncd /mnt/server\nLINK=${OUTPOST_FILE:-$(curl -sSfL https://api.github.com/repos/xkillermaverick/xKillerOutpost/releases/latest | grep -o 'https://[^\"]*linux-x64-portable.tar.gz' | head -n 1)}\necho \"Getting $LINK\"\ncurl -sSfL -o outpost.tar.gz \"$LINK\"\nrm -rf program && mkdir -p program app server\ntar xzf outpost.tar.gz --strip-components=1 -C program && rm outpost.tar.gz\n# The program has the name of its version. This one stays the same.\nln -s \"$(cd program && find . -maxdepth 1 -type f -perm -u+x -iname 'xkiller*' | head -n 1)\" program/outpost\ntest -x program/outpost\necho \"Done.\"\n",
             "container": "ghcr.io/ptero-eggs/installers:debian",
             "entrypoint": "bash"
         }
@@ -32,7 +32,7 @@
     "variables": [
         {
             "name": "Agreement",
-            "description": "Write yes when you accept the agreement: https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/blob/main/src/xkpal/assets/agreement.md",
+            "description": "Write yes when you accept the agreement: https://github.com/xkillermaverick/xKillerOutpost/blob/main/src/xkpal/assets/agreement.md",
             "env_variable": "XKPAL_ACCEPT_AGREEMENT",
             "default_value": "",
             "user_viewable": true,

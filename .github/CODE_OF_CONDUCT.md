@@ -8,4 +8,4 @@ This is a place for people who like to play together. Everyone is welcome.
 
 This counts for issues, pull requests, discussions and the wiki.
 
-If somebody breaks these rules, [report it to GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam) or [tell us in private](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/security/advisories/new). We may hide or delete what was written, and block people who do it again.
+If somebody breaks these rules, [report it to GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam) or [tell us in private](https://github.com/xkillermaverick/xKillerOutpost/security/advisories/new). We may hide or delete what was written, and block people who do it again.

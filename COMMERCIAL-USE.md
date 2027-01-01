@@ -24,7 +24,7 @@ The size of your server never matters. Two friends or two thousand members, one 
 
 Costs are what you pay for the server and the community around it: hosting, hardware, electricity, a website, plug-ins. Money that is left over and goes into next month's bills is not profit.
 
-To get a license, or when you are not sure, [write on GitHub](https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/discussions). Most things people ask about turn out to be free.
+To get a license, or when you are not sure, [write on GitHub](https://github.com/xkillermaverick/xKillerOutpost/discussions). Most things people ask about turn out to be free.
 
 ## What a product key does
 

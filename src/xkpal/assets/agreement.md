@@ -89,4 +89,4 @@ A new version is shown in the app, and counts only once you accept it. Without t
 - Translations only help to understand it. The English text counts, unless the law where you live says otherwise.
 - The app is not affiliated with or endorsed by Pocketpair, Valve, or any other maker named in it. Their names and trademarks are theirs.
 
-Questions? Write at https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/discussions. Everybody can read what you write there.
+Questions? Write at https://github.com/xkillermaverick/xKillerOutpost/discussions. Everybody can read what you write there.

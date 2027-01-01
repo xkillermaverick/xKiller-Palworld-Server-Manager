@@ -5,7 +5,7 @@
         "UpdateSourceArch": "x86_64",
         "UpdateSource": "Executable",
         "UpdateSourceData": "/bin/bash",
-        "UpdateSourceArgs": "-c \"set -e; cd {{$FullRootDir}}; curl -sSfL https://api.github.com/repos/xkillermaverick/xKiller-Palworld-Server-Manager/releases/latest | grep -o 'https://[^ ]*linux-x64-portable.tar.gz' | head -n 1 | xargs curl -sSfL -o outpost.tar.gz; rm -rf program; mkdir -p program app server; tar xzf outpost.tar.gz --strip-components=1 -C program; rm outpost.tar.gz; cd program; ln -s $(find . -maxdepth 1 -type f -perm -u+x -iname 'xkiller*' -printf '%f' | sed 's/ /?/g') outpost\"",
+        "UpdateSourceArgs": "-c \"set -e; cd {{$FullRootDir}}; curl -sSfL https://api.github.com/repos/xkillermaverick/xKillerOutpost/releases/latest | grep -o 'https://[^ ]*linux-x64-portable.tar.gz' | head -n 1 | xargs curl -sSfL -o outpost.tar.gz; rm -rf program; mkdir -p program app server; tar xzf outpost.tar.gz --strip-components=1 -C program; rm outpost.tar.gz; cd program; ln -s $(find . -maxdepth 1 -type f -perm -u+x -iname 'xkiller*' -printf '%f' | sed 's/ /?/g') outpost\"",
         "SkipOnFailure": false
     }
 ]

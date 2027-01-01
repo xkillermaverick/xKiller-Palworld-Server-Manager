@@ -25,7 +25,7 @@ from building import ARM, BEFORE, FILE, HERE, IDENTITY, MACHINE, NAME, OUT, PACK
 SHORT = PACKAGE.lower()  # The package has to keep its name, or the newer one would be another program beside it.
 COMMAND = "xkiller-palworld"
 ABOUT = "Runs and looks after a Palworld server"
-PAGE = "https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager"
+PAGE = "https://github.com/xkillermaverick/xKillerOutpost"
 KEEPER = "xKiller Clan <xkillermaverick@users.noreply.github.com>"
 # What each family calls this kind of processor.
 DEBIAN, OTHERS = ("arm64", "aarch64") if ARM else ("amd64", "x86_64")

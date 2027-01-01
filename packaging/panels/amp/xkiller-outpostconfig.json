@@ -3,7 +3,7 @@
         "DisplayName": "Agreement",
         "Category": "xKiller Outpost:dns",
         "Subcategory": "Start:play_arrow:1",
-        "Description": "Turn on when you accept the agreement: https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/blob/main/src/xkpal/assets/agreement.md",
+        "Description": "Turn on when you accept the agreement: https://github.com/xkillermaverick/xKillerOutpost/blob/main/src/xkpal/assets/agreement.md",
         "Keywords": "agreement,license",
         "FieldName": "Agreement",
         "InputType": "checkbox",

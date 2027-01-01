@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 logApp = logging.getLogger(__name__)
 
 TERMS, PRIVACY = "agreement.md", "privacy.md"
-PAGE = "https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/blob/main/src/xkpal/assets"
+PAGE = "https://github.com/xkillermaverick/xKillerOutpost/blob/main/src/xkpal/assets"
 _VERSION = re.compile(r"^Version (\d+), ", re.MULTILINE)
 
 

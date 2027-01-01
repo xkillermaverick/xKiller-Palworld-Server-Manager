@@ -8,7 +8,7 @@
 ; The name until version 3.6.
 #define Before "xKiller Palworld Server Manager"
 #define Program Name + ".exe"
-#define Home "https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager"
+#define Home "https://github.com/xkillermaverick/xKillerOutpost"
 #define Identity "xKillerClan.PalworldServerManager"
 ; What newest.iss asks the website about.
 #define NewestOf "outpost"

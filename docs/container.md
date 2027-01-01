@@ -5,7 +5,7 @@ For a rented server, a small computer in a cupboard, or a container. The control
 ## On a rented computer
 
 ```
-python3 -m pip install git+https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager
+python3 -m pip install git+https://github.com/xkillermaverick/xKillerOutpost
 XKPAL_SERVER_FOLDER=~/palworld python3 -m xkpal --no-window --control-panel
 ```
 
