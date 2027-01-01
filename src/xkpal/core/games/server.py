@@ -34,6 +34,7 @@ from ..text import count, size, when
 from ..websites import copies, ports
 from . import asking, fence, fetch, sheets, talking, warding, words, worlds
 from .catalog import MOST, PASSWORD, Field, Game
+from .mods import Mods
 from .runner import Runner
 
 if TYPE_CHECKING:
@@ -132,6 +133,11 @@ class GameServer:
     def worlds(self) -> Path | None:
         """The folder with its worlds."""
         return worlds.folder(self.objGame, self.root, self.objOwn.strWorld)
+
+    @property
+    def mods(self) -> Mods:
+        """What lies in the folder for its mods."""
+        return Mods(self.objGame, self.root, self.own, self.choices)
 
     # What was chosen
 

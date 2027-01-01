@@ -128,6 +128,18 @@ export async function show(elmPage) {
     say((await post("/api/games/save", { id: dicOne.id, settings: dicNew })).said);
   }
 
+  /** Its mods, which can be turned on and off here. New ones are programs, so they only come from the app. */
+  async function mods(dicOne) {
+    const { mods: lstMods, missing: strMissing } = await get(about("mods", dicOne));
+    const turnMod = (dicMod) => async (blnOn) => say((await post("/api/games/mod", { id: dicOne.id, mod: dicMod.name, on: blnOn })).said);
+    await open(dicOne.name, (close) => [
+      lstMods.length
+        ? make("div", {}, ...lstMods.map((dicMod) => make("div", { class: "line plan bare" }, make("div", { class: "words" }, make("strong", { translate: "no" }, dicMod.name), make("small", { class: "soft" }, size(dicMod.size))), make("div", { class: "controls" }, toggle(dicMod.on, dicMod.name, turnMod(dicMod))))))
+        : empty("puzzle", "No mods yet", strMissing),
+      make("div", { class: "foot" }, button("Done", () => close(), "primary")),
+    ]);
+  }
+
   /** Its backups, and the way back to one. */
   async function backups(dicOne) {
     const { copies: lstCopies } = await get(about("copies", dicOne));
@@ -215,6 +227,7 @@ export async function show(elmPage) {
         picture("square-terminal", "Console", () => terminal(dicOne)),
         picture("users", "Players", () => players(dicOne)),
         picture("sliders-horizontal", "Settings", () => settings(dicOne)),
+        dicOne.mods ? picture("puzzle", "Mods", () => mods(dicOne)) : null,
         picture("archive", "Backups", () => backups(dicOne)),
         dicOne.installs && !dicOne.busy ? picture("download", "Update now", () => turn(dicOne, "update")) : null,
         dicOne.on && !dicOne.busy ? picture("refresh-cw", "Restart", () => turn(dicOne, "restart")) : null,

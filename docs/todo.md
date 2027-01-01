@@ -102,7 +102,8 @@ What Command learned about them, brought here (`core/games`, `core/parts/games.p
 - [x] The timetable, with messages and commands again and again. An entry says for which server it is.
 - [x] The bots: `games`, `game` and `game_say`, on Discord, Telegram and in the chat of Palworld.
 - [ ] Alerts for one server only, and the bridge between the chat of a game and Discord.
-- [ ] Mods for Minecraft (Modrinth), plugins for Rust (Oxide, Carbon), and one look for a mod store of every game.
+- [x] Mods (`core/games/mods.py`): Minecraft from Modrinth, with what they need and with updates. For Rust, Valheim, V Rising and Factorio the files in their folder.
+- [ ] Getting the mod loaders themselves (Oxide, Carbon, BepInEx), Thunderstore for more games than Palworld, and Modrinth tried for real: here only a stand-in answered.
 - [x] A memory limit and processor cores for each, and servers that are on this computer already are found (`core/games/finding.py`).
 - [x] A sandbox: on Linux it sees only its own folder, on Windows it can start no other program (`core/games/fence.py`).
 - [ ] On Windows, a fence for files too. The one of Palworld (`ways/lowrights.py`) has no way to type into the server.

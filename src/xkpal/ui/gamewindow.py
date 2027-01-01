@@ -19,6 +19,7 @@ from ..core.language import Name, shown
 from ..core.schedule import parse_time
 from ..core.websites import copies
 from .forms import Form, Lines
+from .gamemods import GameMods
 from .links import show_place
 from .settings_page import SettingsPage
 from .widgets import Ask, Group, Icon, Line, Page, Tabs, button, label, set_role
@@ -26,9 +27,13 @@ from .widgets import Ask, Group, Icon, Line, Page, Tabs, button, label, set_role
 if TYPE_CHECKING:
     from .window import Window
 
-TABS = ("Console", "Settings", "Backups", "Details")
 WARD = (("stop", "Stop it at once"), ("tell", "Only tell me"), ("", "Nothing"))
 _WHY = {copies.BY_HAND: "Manual", copies.BEFORE: "Before a restore", "": "Scheduled"}
+
+
+def tabs(objServer: GameServer) -> tuple[str, ...]:
+    """The tabs of its window."""
+    return ("Console", "Settings", *(("Mods",) if objServer.mods.possible else ()), "Backups", "Details")
 
 
 def about(objServer: GameServer) -> tuple[str, str]:
@@ -95,12 +100,20 @@ class GameWindow(Ask):
             btnOne.setAutoDefault(False)
             layHead.addWidget(btnOne)
         self.layFields.addLayout(layHead)
-        self.wgtTabs = Tabs(TABS)
+        self.wgtTabs = Tabs(tabs(objServer))
         self.layFields.addWidget(self.wgtTabs)
         self.layFields.addSpacing(6)
         self.wgtStack = QStackedWidget()
-        for wgtOne in (self._console(), GameSettings(frmWindow, objServer), self._backups(), self._details()):
-            self.wgtStack.addWidget(wgtOne)
+        self.pnlMods = GameMods(frmWindow, objServer, self._begin)
+        dicPages = {
+            "Console": self._console(),
+            "Settings": GameSettings(frmWindow, objServer),
+            "Mods": self.pnlMods,
+            "Backups": self._backups(),
+            "Details": self._details(),
+        }
+        for strTab in tabs(objServer):
+            self.wgtStack.addWidget(dicPages[strTab])
         self.layFields.addWidget(self.wgtStack, 1)
         self.layBody.setStretch(self.layBody.indexOf(self.lblProblem) - 1, 1)
         self.wgtTabs.sigChosen.connect(self._open)
@@ -134,8 +147,11 @@ class GameWindow(Ask):
     def _open(self, intTab: int) -> None:
         """Shows a tab, with what is new on it."""
         self.wgtStack.setCurrentIndex(intTab)
-        if intTab == 2:
-            self._show_copies()
+        match tabs(self.objServer)[intTab]:
+            case "Mods":
+                self.pnlMods.show_mods()
+            case "Backups":
+                self._show_copies()
 
     # At the top
 

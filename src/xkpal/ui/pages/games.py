@@ -117,7 +117,7 @@ class GamesPage(Page):
     def _menu(self, objServer: GameServer, btnMore: QWidget) -> QMenu:
         """What is not needed every day."""
         mnuMore = QMenu(btnMore)
-        for intTab, strTab in enumerate(gamewindow.TABS):
+        for intTab, strTab in enumerate(gamewindow.tabs(objServer)):
             mnuMore.addAction(shown(strTab), lambda intTab=intTab: self._open(objServer, intTab))
         mnuMore.addSeparator()
         mnuMore.addAction(shown("Open folder"), lambda: show_place(objServer.root))

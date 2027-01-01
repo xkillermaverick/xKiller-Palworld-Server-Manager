@@ -71,6 +71,7 @@ All of them are off until you turn them on.
 | [VirusTotal](https://docs.virustotal.com/reference/public-vs-premium-api) | A free key is for private use only. A business needs a premium key. |
 | [Discord](https://discord.com/developers/docs/policies-and-agreements/developer-terms-of-service), email, [ntfy](https://ntfy.sh) | You use your own bot, account or topic, under their terms. |
 | [Nexus Mods](https://help.nexusmods.com/article/114-api-acceptable-use-policy) | Mods are listed here and downloaded on their website, with your own account. Each mod has its own author and terms. |
+| [Modrinth](https://docs.modrinth.com/api/) | Mods for Minecraft. Open to everybody. Each mod has its own author and license. |
 | [Thunderstore](https://thunderstore.io/api/docs/) | Open to everybody. Each mod has its own author and license. |
 | [SteamCMD API](https://github.com/steamcmd/api) | Run by volunteers. It is only asked for the newest version of the server. |
 

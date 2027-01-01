@@ -62,6 +62,7 @@ def _row(objServer: GameServer) -> dict[str, Any]:
         "saved": lstCopies[0].dblMadeAt if lstCopies else 0,
         "can": [strWhat for strWhat in ("say", "kick", "ban") if objGame.text(strWhat)],
         "installs": objGame.installs,
+        "mods": objServer.mods.possible,
     }
 
 
@@ -255,6 +256,27 @@ def restore(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]
     return dicSaid
 
 
+def modded(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
+    """Its mods. A mod is a program, so new ones only come from the app."""
+    objMods = _find(objHost, dicAsked).mods
+    lstMods = [{"name": objMod.strName, "on": objMod.blnOn, "size": objMod.intSize} for objMod in objMods.here()]
+    return {"mods": lstMods, "missing": objMods.missing}
+
+
+def turn_mod(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Turns one on or off for the next start."""
+    objServer, strName, blnOn = _find(objHost, dicAsked), text_of(dicAsked, "mod", 200), dicAsked.get("on") is True
+    objMod = next((objOne for objOne in objServer.mods.here() if objOne.strName == strName), None)
+    if objMod is None:
+        raise SiteError("That is not there any more.")
+    try:
+        objServer.mods.turn(objMod, blnOn)
+    except OSError as excError:
+        raise SiteError("Stop the server first.") from excError
+    objHost.note(objCaller, f"{strName} turned {'on' if blnOn else 'off'}", objServer.objOwn.strName)
+    return {"said": "It counts after the next start." if objServer.objRunner.running else "Saved."}
+
+
 def _which(objHost: Host, _strServer: str, dicAsked: Asked) -> str:
     """Which server would go back to what, for the second person."""
     return f"Restore {text_of(dicAsked, 'copy', 80)} of {_find(objHost, dicAsked).objOwn.strName}"
@@ -266,6 +288,8 @@ ROUTES = (
     Route("GET", "/api/games/console", console, "games", "games"),
     Route("GET", "/api/games/form", form, "games", "games"),
     Route("GET", "/api/games/copies", copied, "games", "games"),
+    Route("GET", "/api/games/mods", modded, "games", "games"),
+    Route("POST", "/api/games/mod", turn_mod, "games", "games"),
     Route("POST", "/api/games/add", add, "games", "games"),
     Route("POST", "/api/games/turn", turn, "games", "games"),
     Route("POST", "/api/games/cancel", cancel, "games", "games"),

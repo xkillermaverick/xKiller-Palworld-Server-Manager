@@ -116,3 +116,17 @@ def test_only_people_with_the_right_get_in(shown: tuple[Open, GameServer]) -> No
     objOpen.objEngine.settings.objAccess.lstRoles.append(Role("play", "Games", ["view", "games"]))
     objOpen.host.objPeople.add("The play", "play", PASSWORD)
     assert read(objOpen.browser("play"), "console", objServer)["lines"] == []
+
+
+def test_mods_can_only_be_turned_on_and_off(shown: tuple[Open, GameServer]) -> None:
+    """New ones come from the app, because a mod is a program."""
+    objOpen, objServer = shown
+    objServer.objOwn.dicChosen["Maker"] = "paper"
+    objBrowser = objOpen.browser("owner")
+    assert read(objBrowser, "mods", objServer) == {"mods": [], "missing": ""}
+    (objServer.root / "plugins").mkdir()
+    (objServer.root / "plugins" / "Kits.jar").write_bytes(b"1")
+    assert send(objBrowser, "mod", objServer, mod="Kits", on=False) == (200, {"said": "Saved."})
+    assert read(objBrowser, "mods", objServer)["mods"] == [{"name": "Kits", "on": False, "size": 1}]
+    assert (objServer.root / "plugins" / "Kits.jar.disabled").exists()
+    assert send(objBrowser, "mod", objServer, mod="../server", on=False)[0] == 400
