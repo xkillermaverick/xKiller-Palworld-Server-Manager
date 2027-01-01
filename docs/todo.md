@@ -283,7 +283,7 @@ Everywhere, for 3.3.0. Asked for on December 28, 2026.
 - [x] Notices mouse, touch or keyboard and changes size by itself.
 - [x] Theme files: five themes, and one small file for own colors, for the app and the control panel. Words stay readable whatever a file asks for. [themes.md](themes.md) says how.
 - [ ] Check every page and pop-up in light mode, with touch sizes and in a small window.
-- [x] The logo in the window and on the taskbar: the saved one from the website, else the built-in one, and never an empty picture.
+- [x] The logo in the window and on the taskbar: the saved one from the website, else the clan's blue and red one, which the app draws itself, and never an empty picture.
 - [x] New pictures for the README.
 
 ### The new look, 3.3.0

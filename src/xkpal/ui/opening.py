@@ -13,8 +13,8 @@ from . import logo, theme
 SIZE = 96
 # How far each half stands from its place at first.
 APART = 74
-# Where the logo is cut: between the two letters.
-CUT = 0.47
+# Where the logo is cut: between the arrow and the K.
+CUT = 0.436
 
 
 class Opening(QWidget):
@@ -74,7 +74,7 @@ class Opening(QWidget):
         pntCanvas.setPen(Qt.PenStyle.NoPen)
         pntCanvas.setBrush(QColor("#1C1C1E" if self.blnDark else "#F5F5F7"))
         pntCanvas.drawRoundedRect(QRectF(self.rect()), 24, 24)
-        pixLogo = logo.plain(SIZE, self.devicePixelRatioF())
+        pixLogo = logo.picture(SIZE, self.devicePixelRatioF())
         dblLeft, dblAway = (self.width() - SIZE) / 2, APART * (1 - self.dblDone)
         pntCanvas.setOpacity(min(1, 0.25 + self.dblDone * 1.5))
         for dblFrom, dblTo, dblAside in ((0.0, CUT, -dblAway), (CUT, 1.0, dblAway)):

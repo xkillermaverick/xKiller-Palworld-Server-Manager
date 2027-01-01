@@ -1,4 +1,4 @@
-"""The sidebar: the clan's crest, the search and the list of pages.
+"""The sidebar: the clan's logo, the search and the list of pages.
 
 It is a card with names on a normal window, and a narrow strip of icons on a small one. Its order, its names and what is
 left out of it are the user's own, see `core/arrangement.py`.
@@ -30,8 +30,8 @@ NARROW, LEAST, MOST = 62, 204, 252
 CLAN = Name("xKiller Clan")
 
 
-class Crest(QWidget):
-    """The clan's crest with its name, or only the crest where there is little room."""
+class Logo(QWidget):
+    """The clan's logo with its name, or only the logo where there is little room."""
 
     def __init__(self) -> None:
         """Leaves room for both."""
@@ -41,7 +41,7 @@ class Crest(QWidget):
         self.setAccessibleName(APP_NAME)
 
     def paintEvent(self, _evtQt: QPaintEvent) -> None:
-        """Paints the crest and the name of the app."""
+        """Paints the logo and the name of the app."""
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         intSize = 34
@@ -90,15 +90,15 @@ class Sidebar(QWidget):
     """The card or the strip at the side of the window."""
 
     def __init__(self, frmWindow: Window) -> None:
-        """Puts the crest, the search and the list under each other."""
+        """Puts the logo, the search and the list under each other."""
         super().__init__()
         self.frmWindow = frmWindow
         self._blnSmall, self._blnPeek = False, False
         self._layDown = QVBoxLayout(self)
         self._layDown.setContentsMargins(9, 2, 9, 9)
         self._layDown.setSpacing(6)
-        self._wgtCrest = Crest()
-        self._layDown.addWidget(self._wgtCrest)
+        self._wgtLogo = Logo()
+        self._layDown.addWidget(self._wgtLogo)
         self.txtFind = Search("Search")
         self.txtFind.setObjectName("find")
         self.txtFind.setToolTip(shown("Finds pages, features and world settings"))
@@ -187,7 +187,7 @@ class Sidebar(QWidget):
         blnNarrow = self._narrow
         # The names are longer in some languages. A little more room is better than names that are cut off.
         self.setFixedWidth(NARROW if blnNarrow else min(max(LEAST, self.tblNav.room(lstListed) + 24), MOST))
-        self._wgtCrest.blnNarrow = self.tblNav.blnNarrow = blnNarrow
+        self._wgtLogo.blnNarrow = self.tblNav.blnNarrow = blnNarrow
         self.txtFind.setVisible(not blnNarrow)
         self._btnLens.setVisible(blnNarrow)
         if strWords:

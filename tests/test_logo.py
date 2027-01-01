@@ -3,6 +3,7 @@
 import hashlib
 import os
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -47,14 +48,32 @@ def green(intSize=64):
 @pytest.mark.parametrize("size", logo.SIZES)
 def test_no_size_is_empty(size):
     assert not logo.empty(logo.icon().pixmap(size, size).toImage())
-    assert not logo.empty(logo.picture(size, 1.5, blnCrest=True).toImage())
+    assert not logo.empty(logo.picture(size, 1.5).toImage())
 
 
-def test_letters_are_painted_when_every_picture_is_gone(monkeypatch, tmp_path):
-    monkeypatch.setattr(logo, "asset", lambda *_: tmp_path / "gone.png")
-    logo.use(tmp_path)
-    for intSize in logo.SIZES:
-        assert not logo.empty(logo.icon().pixmap(intSize, intSize).toImage())
+@pytest.mark.parametrize("size", logo.SIZES)
+def test_our_own_logo_is_a_blue_arrow_and_a_red_letter(size):
+    imgLogo = logo.painted(size)
+    lstLeft, lstRight = (
+        [imgLogo.pixelColor(intLeft, intTop) for intLeft in lstAcross for intTop in range(size)]
+        for lstAcross in (range(size * 2 // 5), range(size // 2, size))
+    )
+    assert any(clrDot.blue() > 200 > 120 > clrDot.red() for clrDot in lstLeft)
+    assert any(clrDot.red() > 200 > 130 > clrDot.blue() for clrDot in lstRight)
+    assert imgLogo.pixelColor(0, 0).alpha() < 128
+
+
+@pytest.mark.parametrize(
+    "name", ["src/xkpal/assets/images/mark.png", "src/xkpal/assets/images/app.ico", "packaging/app.png"]
+)
+def test_the_files_show_the_same_logo(name):
+    """The website, the setup and the packages take the logo from files."""
+    imgFile = QImage(str(Path(__file__).parents[1] / name)).convertToFormat(QImage.Format.Format_ARGB32)
+    imgOwn = logo.painted(imgFile.width())
+    for dblAt in (0.1, 0.4, 0.5, 0.75):
+        intAt = round(imgFile.width() * dblAt)
+        clrFile, clrOwn = imgFile.pixelColor(intAt, imgFile.width() // 2), imgOwn.pixelColor(intAt, imgFile.width() // 2)
+        assert all(abs(intFile - intOwn) < 8 for intFile, intOwn in zip(clrFile.getRgb(), clrOwn.getRgb(), strict=True))
 
 
 def test_saved_logo_is_used(tmp_path):
@@ -144,7 +163,7 @@ def test_a_bad_picture_does_not_replace_the_old_one(monkeypatch, tmp_path):
 
 
 def test_built_in_logo_passes_the_same_check():
-    assert webpicture.usable(asset("images", "crest.png")) and webpicture.usable(asset("images", "mark.png"))
+    assert webpicture.usable(asset("images", "mark.png"))
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="only Linux has these files")

@@ -179,8 +179,8 @@ class About(Page):
         """Builds the page."""
         super().__init__("About")
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
-        lblCrest = QLabel()
-        lblCrest.setPixmap(logo.picture(120, self.devicePixelRatioF(), blnCrest=True))
+        lblLogo = QLabel()
+        lblLogo.setPixmap(logo.picture(120, self.devicePixelRatioF()))
         wgtApp = Section(APP_NAME)
         wgtApp.add(label(f"Version {__version__}, by xKillerMaverick"))
         wgtApp.add(label("Free for everyone who plays for fun, however many friends you have.", "soft"))
@@ -205,7 +205,7 @@ class About(Page):
             1,
         )
         pnlTop = Card()
-        layLine = pnlTop.add_row(lblCrest, wgtApp, intSpacing=24)
+        layLine = pnlTop.add_row(lblLogo, wgtApp, intSpacing=24)
         layLine.setStretch(1, 1)
         wgtApp.add_row(
             *(button(strName, partial(self._read, strFile), "link") for strFile, strName in NAMES.items()),
