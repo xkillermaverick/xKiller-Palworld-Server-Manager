@@ -12,6 +12,7 @@ from ..events import Kind, Level
 from ..features import BaseRuntime
 from ..linked.code import LinkError
 from ..linked.line import Reach
+from ..settings import PLAN_NAMES
 from .servers import Servers
 
 logApp = logging.getLogger(__name__)
@@ -65,18 +66,20 @@ class Renting(BaseRuntime):
             return
         with self._lckRound:
             dicRented = {strId: objOne for objOne in self.objBook.everyone() for strId in objOne.lstServers}
-            for strId in {**dicRented, **self.objBook.held()}:
+            for strId in dict.fromkeys([*dicRented, *self.objBook.held(), *self.objBook.limited()]):
                 objLine = objServers.line(strId)
                 if objLine is None:
                     # Nobody can be asked any more. When it is linked again, everything begins anew.
                     if strId not in dicRented:
                         self.objBook.mark(strId, "")
+                        self.objBook.mark_limited(strId, False)
                     continue
                 if objLine.enmReach is not Reach.HERE:
                     continue
                 try:
                     self._pause(objServers, strId, dicRented.get(strId))
                     self._count(objServers, strId, dicRented.get(strId), dblNow)
+                    self._limit(objServers, strId, dicRented.get(strId), objLine.dicState.get("plan") or {})
                     self._setTold.discard(strId)
                 except LinkError as excError:
                     self._failed(objServers.title(strId), strId, str(excError))
@@ -89,6 +92,16 @@ class Renting(BaseRuntime):
         # Without a customer it stays off. The next one should not find the world of the last one running.
         objServers.ask(strId, "POST", "/api/hold", {"why": strWhy, "start": objCustomer is not None})
         self.objBook.mark(strId, strWhy)
+
+    def _limit(self, objServers: Servers, strId: str, objCustomer: Customer | None, dicNow: dict[str, int]) -> None:
+        """Tells a server what it may use. It keeps to that by itself, also while this manager is away."""
+        dicWant = objCustomer.limits if objCustomer is not None else dict.fromkeys(PLAN_NAMES, 0)
+        blnAny, blnBefore = any(dicWant.values()), strId in self.objBook.limited()
+        # A server of an older version says nothing about this. Without limits there is nothing to tell it. What it said
+        # last can be older than what it was told, so the end of its limits never depends on that.
+        if blnAny != blnBefore or any(dicWant[strName] != dicNow.get(strName, 0) for strName in PLAN_NAMES):
+            objServers.ask(strId, "POST", "/api/allow", dicWant)
+        self.objBook.mark_limited(strId, blnAny)
 
     def _count(self, objServers: Servers, strId: str, objCustomer: Customer | None, dblNow: float) -> None:
         """Lowers the number of players when it is above the plan."""

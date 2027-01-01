@@ -17,6 +17,7 @@ from xkpal.core.access import Person
 from xkpal.core.business.customers import CustomerError, Customers
 from xkpal.core.engine import Held, running
 from xkpal.core.parts import customers
+from xkpal.core.settings import PlanLimits
 from xkpal.core.site import acting
 from xkpal.core.site.managers import Manager
 
@@ -80,6 +81,23 @@ def rented(pair: Pair, monkeypatch: pytest.MonkeyPatch) -> Iterator[Rented]:
     monkeypatch.setattr(running, "HOLD_SECONDS", 1)
     monkeypatch.setattr(customers, "_EVERY", 1.0)
     yield Rented(pair)
+
+
+def test_the_server_keeps_to_the_limits_of_the_plan(rented: Rented) -> None:
+    """The far server learns them, shows them, and loses them when nobody rents it. Its customer cannot change them."""
+    strId, objBrowser = rented.customer(rented.strFar, intMemory=8, intCores=4, intDisk=20, intBackups=5000000)
+
+    def far_plan() -> PlanLimits:
+        """What the far server keeps to now."""
+        return rented.objPair.objFar.objEngine.settings.objServer.objPlan
+
+    until(lambda: far_plan() == PlanLimits(8, 4, 20, 5000))
+    until(lambda: objBrowser.ask("GET", rented.at(rented.strFar, "/api/state"))[1].get("plan", {}).get("memory") == 8)
+    assert objBrowser.ask("POST", rented.at(rented.strFar, "/api/allow"), {})[0] == 404
+    assert rented.host.objDesk.rows()[0]["limits"] == {"memory": 8, "cores": 4, "disk": 20, "backups": 5000}
+    rented.host.objDesk.change(strId, lstServers=[])
+    until(lambda: far_plan() == PlanLimits())
+    until(lambda: not rented.host.objDesk.book.limited())
 
 
 def test_a_customer_only_sees_their_own_server(rented: Rented) -> None:

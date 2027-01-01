@@ -93,6 +93,7 @@ class Watching(Jobs):
                     self._blnStartRequested = False
                     self._start_with_app()
                 self.objFeatures.tick(time.time())
+                self.objAllowance.tick(time.time())
                 self.objWebsite.tick(time.time())
                 self.objGreetings.tick(time.time())
                 self.objUsage.tick(time.time())
@@ -265,11 +266,12 @@ class Watching(Jobs):
     def _apply_limits(self) -> None:
         """Applies the chosen cores and priority again every half minute, because the game can reset them."""
         objLaunch, dblNow = self.settings.objServer.objLaunch, time.monotonic()
-        blnWanted = bool(objLaunch.intCores) or objLaunch.strPriority != "normal"
+        intCores = self.objAllowance.cores(objLaunch.intCores)
+        blnWanted = bool(intCores) or objLaunch.strPriority != "normal"
         if self.objProcess is not None and dblNow >= self._dblLimitsAt and (blnWanted or self._blnLimited):
             self._dblLimitsAt = dblNow + 30
             self._blnLimited = blnWanted
-            self.objProcess.apply_limits(objLaunch)
+            self.objProcess.apply_limits(replace(objLaunch, intCores=intCores))
 
     def _keep_fast(self) -> None:
         """Tells the system once for each start that the server is not to be slowed down."""

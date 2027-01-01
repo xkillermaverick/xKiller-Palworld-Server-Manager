@@ -29,13 +29,17 @@ function palworld_MetaData(): array
     ];
 }
 
-/** The plan of a product. WHMCS hands these back as configoption1 to configoption3, in this order. */
+/** The plan of a product. WHMCS hands these back as configoption1 to configoption7, in this order. */
 function palworld_ConfigOptions(): array
 {
     return [
         'Servers' => ['Type' => 'text', 'Size' => '5', 'Default' => '1', 'Description' => 'How many servers'],
         'Players' => ['Type' => 'text', 'Size' => '5', 'Default' => '32', 'Description' => 'Most players on each'],
         'People' => ['Type' => 'text', 'Size' => '5', 'Default' => '5', 'Description' => 'How many people they can invite'],
+        'Memory' => ['Type' => 'text', 'Size' => '5', 'Default' => '0', 'Description' => 'GB for each server, 0 for no limit'],
+        'Cores' => ['Type' => 'text', 'Size' => '5', 'Default' => '0', 'Description' => 'Processor cores for each server, 0 for all'],
+        'Disk' => ['Type' => 'text', 'Size' => '5', 'Default' => '0', 'Description' => 'GB for the world and its backups, 0 for no limit'],
+        'Backups' => ['Type' => 'text', 'Size' => '5', 'Default' => '0', 'Description' => 'How many are kept, 0 for no limit'],
     ];
 }
 
@@ -103,6 +107,10 @@ function palworld_plan(array $dicParams): array
         'servers' => (int) ($dicParams['configoption1'] ?: 1),
         'players' => (int) $dicParams['configoption2'],
         'people' => (int) $dicParams['configoption3'],
+        'memory' => (int) ($dicParams['configoption4'] ?? 0),
+        'cores' => (int) ($dicParams['configoption5'] ?? 0),
+        'disk' => (int) ($dicParams['configoption6'] ?? 0),
+        'backups' => (int) ($dicParams['configoption7'] ?? 0),
     ];
 }
 

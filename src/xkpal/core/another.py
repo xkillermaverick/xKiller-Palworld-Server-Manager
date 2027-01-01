@@ -18,7 +18,7 @@ from .guard import Guard
 from .linked import neighbours
 from .paths import AppPaths, clean_profile, profiles
 from .process import LaunchError
-from .settings import AppSettings, ServerSettings, SettingsStore, from_dict
+from .settings import AppSettings, PlanLimits, ServerSettings, SettingsStore, from_dict
 from .trial.double import TrialError, copy_files, server_files
 from .worldconfig import WorldConfig, make_password
 
@@ -103,7 +103,7 @@ def settings_for(objFrom: AppSettings, pthFolder: Path, intPort: int) -> AppSett
         setattr(objNew, strPart, copy.deepcopy(getattr(objFrom, strPart)))
     objNew.dicFeatures = {strName: blnOn for strName, blnOn in objFrom.dicFeatures.items() if strName not in ALONE}
     objServer = objNew.objServer = copy.deepcopy(objFrom.objServer)
-    objServer.strFolder, objServer.strHeld = str(pthFolder), ""
+    objServer.strFolder, objServer.strHeld, objServer.objPlan = str(pthFolder), "", PlanLimits()
     objServer.objLaunch.intPort, objServer.objLaunch.intPublicPort = intPort, 0
     # A container with a name of its own belongs to the first server.
     objServer.objWay.strContainer = ""

@@ -102,7 +102,7 @@ def for_every_server() -> list[Route]:
         objRoute
         for objPart in (server, world, worldedit, timetable)
         for objRoute in objPart.ROUTES
-        if objRoute.fncAnswer is not server.hold
+        if objRoute.fncAnswer not in (server.hold, server.allow)
     ]
     # These two are answered piece by piece, so they do not stand in a list of routes.
     lstAll.append(Route("GET", "/api/live", lambda *_: None, "view"))

@@ -9,13 +9,15 @@ from datetime import datetime, timedelta
 import pytest
 
 from conftest import Bench, spin, until, words
-from xkpal.core import backup, catalog, presets, schedule, settingnames
+from xkpal.core import backup, catalog, presets, saves, schedule, settingnames
 from xkpal.core.engine import Busy
 from xkpal.core.layout import WINDOWS
 from xkpal.core.parts.timetable import Timetable
+from xkpal.core.process import LaunchError
 from xkpal.core.settings import WEEKDAYS, PlanSettings
 from xkpal.core.settings.store import SettingsStore
 from xkpal.core.steamcmd import SteamError
+from xkpal.core.tasks import Task
 
 # A Monday, half past one in the afternoon.
 MONDAY = datetime(2026, 12, 28, 13, 30)
@@ -207,6 +209,34 @@ def test_an_update_disturbs_nobody_without_a_newer_version(bench: Bench, monkeyp
     due(objPart)
     until(lambda: objPart.dicMarks["one"].dblDone)
     assert objPart.dicMarks["one"].strNote == "The server stays on the version it has."
+
+
+def test_the_world_starts_over(bench: Bench):
+    """A lesson or an event begins with the same world each time, and how the last one ended is kept."""
+    objEngine = bench.objEngine
+    with pytest.raises(LaunchError, match="starting world"):
+        objEngine.start_over()
+    bench.up()
+    objEngine.stop_server()
+    until(lambda: not objEngine.busy)
+    pthLevel = saves.list_worlds(objEngine.objLayout)[0].pthFolder / "Level.sav"
+    bytStart = pthLevel.read_bytes()
+    for _ in range(2):
+        backup.create(objEngine.objLayout, objEngine.backup_folder, "auto", Task("Backup"))
+    objNew, objOld = backup.list_backups(objEngine.backup_folder)
+    for objChosen in (objNew, objOld):
+        backup.set_starting_world(objEngine.backup_folder, objChosen)
+    # There is one at a time. It is not deleted to make room, and neither is the one before.
+    assert sorted(objOne.strReason for objOne in backup.list_backups(objEngine.backup_folder)) == ["manual", "start"]
+    assert backup.starting_world(objEngine.backup_folder).dblMadeAt == objOld.dblMadeAt
+    pthLevel.write_bytes(bytStart + b"played")
+    objPart = put(bench, plan("reset"))
+    due(objPart)
+    until(lambda: "The world started over" in bench.titles())
+    until(lambda: not objEngine.busy)
+    assert pthLevel.read_bytes() == bytStart
+    assert objPart.dicMarks["one"].strNote == ""
+    assert "restore" in {objOne.strReason for objOne in backup.list_backups(objEngine.backup_folder)}
 
 
 # Events

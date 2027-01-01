@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from ...settings import PLAN_NAMES
 from ..shop import Shop
 
 
@@ -31,3 +32,8 @@ def whole(varValue: object, intElse: int) -> int:
         return int(str(varValue).strip())
     except ValueError:
         return intElse
+
+
+def limits(dicSaid: dict[str, Any]) -> dict[str, int]:
+    """What each server may use, from what a shop sent. What it does not name has no limit."""
+    return {strField: whole(dicSaid.get(strName), 0) for strName, strField in PLAN_NAMES.items()}

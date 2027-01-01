@@ -23,9 +23,10 @@ TITLES = {
     "command": "Run a command",
     "program": "Run a program",
     "season": "Begin a new season",
+    "reset": "Put the starting world back",
 }
 # These close the server, so the players are warned.
-CLOSING = frozenset({"restart", "stop", "update", "files", "preset", "season"})
+CLOSING = frozenset({"restart", "stop", "update", "files", "preset", "season", "reset"})
 # What to say when the words that a kind needs are not there.
 MISSING = {
     "say": "Write the message first.",
@@ -33,6 +34,7 @@ MISSING = {
     "preset": "Choose a preset.",
     "program": "Choose a program first.",
 }
+NO_START = "Choose a starting world under Backups first."
 LONGEST = 300  # So many letters fit into a message or a command.
 
 
@@ -129,8 +131,10 @@ def tidy(objPlan: PlanSettings) -> None:
         objPlan.strWho = "always"
 
 
-def problem_in(objPlan: PlanSettings, dblNow: float) -> str:
-    """What is still missing in an entry, or nothing."""
+def problem_in(objPlan: PlanSettings, dblNow: float, *, blnStart: bool = False) -> str:
+    """What is still missing in an entry, or nothing. ``blnStart`` says if there is a starting world."""
+    if objPlan.strDo == "reset" and not blnStart:
+        return NO_START
     if not objPlan.strText and objPlan.strDo in MISSING:
         return MISSING[objPlan.strDo]
     # Every new season leaves a whole world behind, so nobody gets one each night by accident.

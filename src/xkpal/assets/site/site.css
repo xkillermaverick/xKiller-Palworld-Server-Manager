@@ -208,6 +208,11 @@ textarea.field { resize: vertical; min-height: 84px; }
 select.field { width: auto; max-width: 100%; }
 .named { display: flex; flex-direction: column; gap: 5px; font-weight: 500; }
 .named small { font-weight: 400; }
+.limits summary { display: flex; align-items: center; gap: 6px; min-height: 32px; font-weight: 500; cursor: pointer; list-style: none; }
+.limits summary::-webkit-details-marker { display: none; }
+.limits summary .icon { width: 16px; height: 16px; color: var(--soft); transition: transform 0.15s; }
+.limits[open] summary .icon { transform: rotate(90deg); }
+.limits .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
 .servers { border: 0; padding: 0; margin: 0; min-width: 0; font-weight: 500; }
 .copied { display: flex; align-items: center; gap: 10px; }
 .copied .key { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; letter-spacing: 0; background: var(--glass-box); border-radius: var(--corner-box); padding: 7px 11px; }

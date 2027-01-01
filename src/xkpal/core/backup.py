@@ -28,7 +28,7 @@ FROM_GAME = "game"
 # What could still be read of a damaged backup.
 MENDED = "mended"
 _NAME = re.compile(
-    r"palworld-(\d{8}-\d{6})(?:-(\d+))?-(auto|manual|restart|update|restore|edit|import|tools|version|season|pause|game|mended)\.zip"
+    r"palworld-(\d{8}-\d{6})(?:-(\d+))?-(auto|manual|restart|update|restore|edit|import|tools|version|season|pause|start|game|mended)\.zip"
 )
 REASONS = {
     "auto": "Scheduled",
@@ -42,11 +42,12 @@ REASONS = {
     "version": "Before a version change",
     "season": "The end of a season",
     "pause": "When the server was paused",
+    "start": "Starting world",
     FROM_GAME: "Made by Palworld",
     MENDED: "The rest of a damaged backup",
 }
 # What somebody asked for. It is never deleted to make room.
-WANTED = {"manual", "season", "pause", FROM_GAME, MENDED}
+WANTED = {"manual", "season", "pause", "start", FROM_GAME, MENDED}
 MAX_RESTORE = 200 * 1024**3
 
 
@@ -236,6 +237,20 @@ def remove(pthBackup: Path) -> None:
     pthBackup.unlink()
 
 
+def starting_world(pthFolder: Path) -> Backup | None:
+    """The backup a server begins with again and again, for events and lessons."""
+    return next((objBackup for objBackup in list_backups(pthFolder) if objBackup.strReason == "start"), None)
+
+
+def set_starting_world(pthFolder: Path, objChosen: Backup) -> None:
+    """Makes a backup the starting world. There is one at a time, and the one before becomes a normal backup again."""
+    for objBackup in list_backups(pthFolder):
+        strReason = "start" if objBackup.pthLocation == objChosen.pthLocation else "manual"
+        if strReason != objBackup.strReason and "start" in (strReason, objBackup.strReason):
+            strName = objBackup.pthLocation.name.removesuffix(f"{objBackup.strReason}.zip")
+            replace_with_retry(objBackup.pthLocation, pthFolder / f"{strName}{strReason}.zip")
+
+
 def thin(pthFolder: Path, intKeepCount: int, intKeepDays: int) -> list[Path]:
     """Delete old backups by count and age. The newest one always stays, and so do yours."""
     lstBackups = [objBackup for objBackup in list_backups(pthFolder) if objBackup.strReason not in WANTED]
@@ -250,6 +265,25 @@ def thin(pthFolder: Path, intKeepCount: int, intKeepDays: int) -> list[Path]:
         except OSError:
             logApp.warning("Could not delete the old backup %s", objBackup.pthLocation, exc_info=True)
     return lstRemoved
+
+
+def count_wanted(pthFolder: Path) -> int:
+    """How many backups somebody asked for. They stay until somebody deletes them."""
+    return sum(objBackup.strReason in WANTED for objBackup in list_backups(pthFolder))
+
+
+def make_room(pthFolder: Path, intWanted: int) -> int:
+    """Deletes the oldest backups until so many bytes are free. The newest one always stays, and so do yours."""
+    intFreed = 0
+    for objBackup in [objOne for objOne in list_backups(pthFolder) if objOne.strReason not in WANTED][:0:-1]:
+        if intFreed >= intWanted:
+            break
+        try:
+            remove(objBackup.pthLocation)
+            intFreed += objBackup.intSize
+        except OSError:
+            logApp.warning("Could not delete the old backup %s", objBackup.pthLocation, exc_info=True)
+    return intFreed
 
 
 def spread(pthFolder: Path) -> list[Path]:

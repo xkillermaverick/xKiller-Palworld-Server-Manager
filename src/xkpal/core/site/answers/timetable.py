@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from ... import actions, presets, schedule
+from ... import actions, backup, presets, schedule
 from ...settings import PlanSettings
 from ...settings.store import from_dict
 from ..people import SiteError
@@ -35,6 +35,7 @@ NEEDS: Mapping[str, str] = {
     "preset": "settings",
     "command": "command",
     "season": "world",
+    "reset": "world",
 }
 # More than anybody plans by hand, and few enough to look at every few seconds.
 MOST = 100
@@ -42,7 +43,9 @@ MOST = 100
 
 def _may(objHost: Host, objCaller: Caller, strDo: str) -> bool:
     """Says if somebody may plan this. A page that is hidden is closed for the timetable too."""
-    strPage = {"preset": "world", "command": "console", "backup": "backups", "season": "backups"}.get(strDo, "")
+    strPage = {"preset": "world", "command": "console", "backup": "backups", "season": "backups", "reset": "backups"}.get(
+        strDo, ""
+    )
     return strDo in NEEDS and objCaller.objPerson.may(NEEDS[strDo]) and strPage not in {*objHost.options.lstHidden} - {""}
 
 
@@ -113,6 +116,11 @@ def look(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
     }
 
 
+def _has_start(objHost: Host) -> bool:
+    """Says if there is a world that can be put back."""
+    return backup.starting_world(objHost.objEngine.backup_folder) is not None
+
+
 def save(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
     """Adds an entry, or changes one."""
     lstPlans = objHost.objEngine.settings.objTimetable.lstPlans
@@ -128,7 +136,7 @@ def save(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
         raise SiteError(f"The timetable has room for {MOST} entries.")
     objNew.strId, objNew.blnOn = (objOld.strId, objOld.blnOn) if objOld else (uuid4().hex, True)
     schedule.tidy(objNew)
-    if strProblem := schedule.problem_in(objNew, time.time()):
+    if strProblem := schedule.problem_in(objNew, time.time(), blnStart=_has_start(objHost)):
         raise SiteError(strProblem)
     if objNew.strDo == "preset":
         dicPresets = _presets(objHost)

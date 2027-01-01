@@ -103,6 +103,8 @@ class Backups(Page):
         self.btnBack = button("Restore", self._restore, "primary")
         self.btnKeep = button("Keep", self._keep)
         self.btnKeep.setToolTip(shown("Makes it a backup of this app. Palworld deletes its own after a while."))
+        self.btnStart = button("Starting world", self._begin_with)
+        self.btnStart.setToolTip(shown("The timetable can put it back at set times, for events and lessons."))
         self.btnDelete = button("Delete", self._delete, "danger")
         pnlKept.add(
             Picked(
@@ -111,6 +113,7 @@ class Backups(Page):
                 self.btnBack,
                 button("Check", self._check),
                 self.btnKeep,
+                self.btnStart,
                 self.btnDelete,
                 lstAlways=[self.lblTotal, button("Open folder", self._open_backups)],
             )
@@ -315,6 +318,7 @@ class Backups(Page):
         blnChosen, blnGame = self.tblList.current is not None, self._game_shown()
         self.btnKeep.setVisible(blnChosen and blnGame)
         self.btnDelete.setVisible(blnChosen and not blnGame)
+        self.btnStart.setVisible(blnChosen and not blnGame and self.tblList.current.strReason != "start")
 
     def _fill(self, objSeen: Seen) -> None:
         """Shows the backups and worlds that were found."""
@@ -368,6 +372,11 @@ class Backups(Page):
         """Turns one of Palworld's copies into a backup of this app."""
         varItem = self.tblList.current
         self.objBridge.attempt(lambda: self.objEngine.keep_copy(varItem))
+
+    def _begin_with(self) -> None:
+        """Makes the chosen backup the starting world."""
+        backup.set_starting_world(self.objEngine.backup_folder, self.tblList.current)
+        self.refresh()
 
     def _restore(self) -> None:
         """Puts the chosen backup back, after asking."""

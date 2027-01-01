@@ -252,6 +252,7 @@ class Steps(RuntimeJobs):
         objMade = backup.create(objLayout, self.backup_folder, strReason, objTask)
         objOptions = self.settings.objBackup
         backup.tidy(self.backup_folder, objOptions)
+        self.objAllowance.tidy()
         if strElsewhere := objOptions.strCopyTo.strip():
             objTask.update("Copying the backup to the second folder")
             try:

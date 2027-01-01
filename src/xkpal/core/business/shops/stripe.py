@@ -12,7 +12,7 @@ from ...events import Level
 from ..customers import CustomerError
 from ..shop import ENDED, NOT_PAID, Order, Shop
 from ..signed import STRIPE_HEADER
-from .kind import ShopKind, whole
+from .kind import ShopKind, limits, whole
 
 _DAY = 86400.0
 _PAID = ("paid", "no_payment_required")
@@ -50,6 +50,7 @@ def _bought(objShop: Shop, dicWhat: dict[str, Any], dblAt: float) -> None:
             dblAt + intDays * _DAY if intDays > 0 else 0.0,
             strSession,
             dblAt,
+            limits(dicPlan),
         )
     )
 

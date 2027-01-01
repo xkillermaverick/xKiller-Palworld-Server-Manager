@@ -57,6 +57,7 @@ class Desk:
             "servers": [{"id": strId, "name": self._objShares.title(strId)} for strId in objCustomer.lstServers],
             "players": objCustomer.intPlayers,
             "people": objCustomer.intPeople,
+            "limits": objCustomer.limits,
             "until": objCustomer.dblUntil,
             "paused": objCustomer.pause,
             "stopped": objCustomer.blnPaused or bool(objCustomer.strOwed),

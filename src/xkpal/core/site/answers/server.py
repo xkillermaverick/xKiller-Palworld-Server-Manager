@@ -13,6 +13,7 @@ from ...engine import Engine, Snapshot
 from ...events import Event, Kind
 from ...metrics import pieces
 from ...rest import Player
+from ...settings import PlanLimits, from_dict
 from ...tasks import Task
 from ..acting import Acting
 from ..people import SiteError
@@ -58,6 +59,7 @@ def state_row(objEngine: Engine, objNow: Snapshot) -> dict[str, Any]:
         "ended": {"number": objEngine.objEnded.intNumber, "problem": objEngine.objEnded.strProblem},
         "app": __version__,
         "paused": objEngine.settings.objServer.strHeld,
+        "plan": objEngine.objAllowance.row(),
         "edit": objEngine.edit_mark,
         "job": {
             "name": objTask.strName,
@@ -200,10 +202,21 @@ def events_text(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, 
     return {"text": eventfile.written(lstEvents, objHost.objEngine.server_name, objHost.objEngine.event_design)}
 
 
-def hold(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
-    """Pauses the server, or ends that. Only the owner and the owner's managers can do this, never one of their people."""
+def _only_owner(objCaller: Caller) -> None:
+    """Stops here when somebody asks who is not the owner or one of the owner's managers."""
     if isinstance(objCaller.objMember, Acting) or objCaller.objMember.strCustomer:
         raise SiteError("Only the owner can do this.")
+
+
+def allow(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Sets what the plan of this server allows."""
+    _only_owner(objCaller)
+    objHost.objEngine.objAllowance.change(from_dict(PlanLimits, dicAsked))
+
+
+def hold(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Pauses the server, or ends that. Only the owner and the owner's managers can do this, never one of their people."""
+    _only_owner(objCaller)
     strWhy = " ".join(text_of(dicAsked, "why", 200).split())
     blnStart = dicAsked.get("start") is not False
     objHost.do(objCaller, lambda: objHost.objEngine.hold(strWhy, blnStart=blnStart) and None)
@@ -218,6 +231,7 @@ def room(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, int |
 ROUTES = (
     Route("GET", "/api/room", room, "update"),
     Route("POST", "/api/hold", hold, "power", blnProof=True),
+    Route("POST", "/api/allow", allow, "power", blnProof=True),
     Route("GET", "/api/state", state, "view"),
     Route("GET", "/api/graph", graph, "view", "overview"),
     # What each action needs is checked by the action itself.

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from .. import text
-from ..engine import Busy, Engine
-from ..events import Kind, Level
+from ..allowance import MemoryWatch
+from ..engine import Engine
 from ..features import BaseRuntime
 
 
@@ -14,33 +13,12 @@ class MemoryGuard(BaseRuntime):
     def __init__(self, objEngine: Engine) -> None:
         """Starts without a high reading."""
         super().__init__(objEngine)
-        self._dblOverSince: float | None = None
+        self._objWatch = MemoryWatch(objEngine)
 
     def tick(self, dblNow: float) -> None:
-        """Watches the memory and restarts after a warning."""
-        objSnapshot = self.objEngine.objSnapshot
+        """Watches the memory."""
         objOptions = self.objEngine.settings.objMemory
-        if objSnapshot.dblStartedAt is None or objSnapshot.intMemory < objOptions.dblLimitGb * 1024**3:
-            self._dblOverSince = None
-            return
-        if self._dblOverSince is None:
-            self._dblOverSince = dblNow
-        if dblNow - self._dblOverSince < objOptions.intMinutes * 60 or self.objEngine.busy:
-            return
-        intOnline = objSnapshot.objMetrics.intPlayers if objSnapshot.objMetrics else 0
-        try:
-            self.objEngine.restart_server(
-                objOptions.intWarnMinutes * 60 if intOnline else 0, strReason="Memory limit reached"
-            )
-        except Busy:
-            return
-        self._dblOverSince = None
-        self.objEngine.announce_event(
-            Kind.MEMORY_HIGH,
-            "Memory limit reached",
-            f"The server is using {text.size(objSnapshot.intMemory)}, so it is being restarted.",
-            Level.WARNING,
-        )
+        self._objWatch.look(dblNow, objOptions.dblLimitGb, objOptions.intMinutes, objOptions.intWarnMinutes)
 
 
 def create(objEngine: Engine) -> MemoryGuard:

@@ -78,6 +78,7 @@ def test_an_entry_is_added_changed_turned_off_and_deleted(table: Open) -> None:
     [
         ({"days": []}, "Choose at least one day."),
         ({"do": "say", "text": " "}, schedule.MISSING["say"]),
+        ({"do": "reset"}, schedule.NO_START),
         ({"do": "preset", "text": "Nobody knows it"}, "That preset is not there any more."),
         ({"when": "once", "date": "2020-01-01"}, "That moment is over. Choose a later one."),
         ({"do": "format the disk"}, "Nothing was changed."),

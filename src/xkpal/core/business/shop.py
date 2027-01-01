@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from ..events import Kind, Level
@@ -40,6 +40,8 @@ class Order:
     # A secret only the shop and the buyer know, such as the number of the checkout.
     strProof: str = ""
     dblAt: float = 0.0
+    # What each server may use, by the names of the settings behind it.
+    dicLimits: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -121,6 +123,7 @@ class Shop:
                     strOrder=objOrder.strOrder,
                     intPlayers=objOrder.intPlayers,
                     intPeople=objOrder.intPeople,
+                    **objOrder.dicLimits,
                     dblUntil=objOrder.dblUntil,
                     intWaiting=max(1, min(MOST_SERVERS, objOrder.intServers)),
                     strClaim=claim_of(objOrder.strProof),

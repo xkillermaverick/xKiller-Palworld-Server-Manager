@@ -13,7 +13,7 @@ from PySide6.QtCore import QDate, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QCheckBox, QDateEdit, QHBoxLayout, QToolButton, QWidget
 
-from ..core import presets, schedule, text
+from ..core import backup, presets, schedule, text
 from ..core.language import shown
 from ..core.layout import WINDOWS
 from ..core.settings import WEEKDAYS, PlanSettings
@@ -194,7 +194,8 @@ class PlanDialog(Ask):
         elif self.objDraft.strDo == "program":
             self.objDraft.strText = self.objProgram.strText
         schedule.tidy(self.objDraft)
-        if strProblem := schedule.problem_in(self.objDraft, time.time()):
+        blnStart = backup.starting_world(self.objEngine.backup_folder) is not None
+        if strProblem := schedule.problem_in(self.objDraft, time.time(), blnStart=blnStart):
             self.lblProblem.setText(shown(strProblem))
             self.lblProblem.show()
             self.fit()

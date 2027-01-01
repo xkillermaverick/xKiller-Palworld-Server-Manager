@@ -94,7 +94,7 @@ Customers
 
 - [x] Each customer signs in to the control panel and sees only their own servers. They can invite friends and choose what those may do. In 3.0.0.
 - [x] Limits for each customer: players, people they can invite, and a last day.
-- [ ] More limits for each server: memory, processor, disk space and number of backups.
+- [x] More limits for each server: memory, processor, disk space and number of backups (Customers, Edit, More limits; `core/allowance.py`). The server keeps to them by itself. Backups somebody asked for are never deleted for it: then no more can be made by hand, and it is said. Shops send them too.
 - [x] Pause a customer in one step and bring everything back in one step.
 - [x] After a cancellation the customer can still sign in and download the world for a number of days (Customers, Download the world after the end). A backup is made when the server is paused. It is not deleted afterwards; the owner removes the customer.
 - [x] Staff can look at the site the way a customer sees it, to help them: Customers, View as. Nothing can be changed meanwhile, and the event log says so.
@@ -128,7 +128,7 @@ Looking professional
 
 Events and schools
 
-- [ ] Sessions: open a fresh world at a set time, close it when the time is up, and put the starting world back. Not for cafés: Palworld's own agreement rules them out.
+- [x] Sessions: Backups, "Starting world" on any backup, then the timetable: Start the server, Stop the server, and Put the starting world back. How each session ended is backed up first. Not for cafés: Palworld's own agreement rules them out.
 - [ ] Set up many computers from one file, without a window.
 
 Next level: things no other panel does

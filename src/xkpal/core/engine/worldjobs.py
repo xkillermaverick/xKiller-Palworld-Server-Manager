@@ -13,6 +13,7 @@ from ..backup import Backup, BackupError
 from ..catalog import SECRET_KEYS
 from ..events import Kind, Level
 from ..process import LaunchError
+from ..schedule import NO_START
 from ..tasks import Task
 from ..websites import copies
 from .states import Busy, State
@@ -30,6 +31,8 @@ class WorldJobs(Steps):
 
     def back_up(self, strReason: str = "manual") -> Task:
         """Backs up the world."""
+        if strReason == "manual":
+            self.objAllowance.check_backup()
         return self._begin("Backing up the world", None, lambda objTask: self._backup(objTask, strReason), blnAlways=True)
 
     def restore(self, objItem: Backup) -> Task:
@@ -51,6 +54,25 @@ class WorldJobs(Steps):
 
         return self._begin("Restoring the world", State.STOPPING, work)
 
+    def start_over(self, intSeconds: int = 0) -> Task:
+        """Puts the starting world back. How the world ended is backed up first."""
+        objStart = backup.starting_world(self.backup_folder)
+        if objStart is None:
+            raise LaunchError(NO_START)
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            objLayout = self._need()[0]
+            objTask.update("Checking the backup")
+            backup.check(objStart.pthLocation)
+            with self._pause(objTask, "The world starts over", intSeconds):
+                if saves.list_worlds(objLayout):
+                    backup.create(objLayout, self.backup_folder, "restore", objTask)
+                backup.restore(objLayout, objStart.pthLocation, objTask)
+                self.announce_event(Kind.RESTORED, "The world started over", "With the starting world.", Level.GOOD)
+
+        return self._begin("Putting the starting world back", State.STOPPING, work)
+
     def _keep_copy(self, objCopy: Backup, objTask: Task) -> Backup:
         """Turns one of Palworld's own copies into a backup of this app. It is opened first."""
         if not objCopy.pthLocation.is_dir():
@@ -64,6 +86,7 @@ class WorldJobs(Steps):
 
     def keep_copy(self, objCopy: Backup) -> Task:
         """Keeps one of Palworld's own copies as a backup of this app, before Palworld deletes it."""
+        self.objAllowance.check_backup()
 
         def work(objTask: Task) -> None:
             """The job itself."""

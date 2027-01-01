@@ -135,7 +135,7 @@ def test_an_order_from_beginning_to_end(selling: Selling) -> None:
     """Paid, not paid, paid again, another plan, over."""
     objRented = selling.objRented
     selling.ready(objRented.strFar)
-    dicAsked = {"name": "Clan  Wolf", "players": 16, "people": 2}
+    dicAsked = {"name": "Clan  Wolf", "players": 16, "people": 2, "memory": 8}
     intStatus, dicSaid = selling.order("create", **dicAsked)
     assert (intStatus, dicSaid["servers"], dicSaid["waiting"], dicSaid["joined"]) == (200, 1, 0, False)
     strInvite = dicSaid["link"].partition("#invite=")[2]
@@ -160,6 +160,8 @@ def test_an_order_from_beginning_to_end(selling: Selling) -> None:
 
     assert selling.order("change", players=8, servers=2)[1]["waiting"] == 1
     assert (selling.row()["players"], selling.row()["people"]) == (8, 2)
+    assert selling.order("change", disk="20")[0] == 200
+    assert selling.row()["limits"] == {"memory": 8, "cores": 0, "disk": 20, "backups": 0}
     assert selling.order("remove")[0] == 200
     assert selling.order("remove")[0] == 200
     assert objWolf.ask("GET", "/api/me")[0] == 401
@@ -194,7 +196,7 @@ def test_stripe(selling: Selling) -> None:
         "object": "checkout.session",
         "payment_status": "unpaid",
         "subscription": "sub_1",
-        "metadata": {"servers": "1", "players": "10"},
+        "metadata": {"servers": "1", "players": "10", "backups": "7"},
         "customer_details": {"name": None, "email": "wolf@example.com"},
     }
     objBuyer = Browser(selling.objRented.server)
@@ -206,6 +208,7 @@ def test_stripe(selling: Selling) -> None:
     assert selling.event("checkout.session.async_payment_succeeded", dicPaid, dblStart) == 200
     assert selling.event("checkout.session.completed", dicPaid, dblStart) == 200
     assert (selling.row()["name"], selling.row()["players"], selling.row()["order"]) == ("wolf", 10, "sub_1")
+    assert selling.row()["limits"]["backups"] == 7
     assert objBuyer.ask("POST", "/api/claim", {"order": "sub_1"})[1] == {"wait": True}
     dicClaim = objBuyer.ask("POST", "/api/claim", {"order": SESSION})[1]
     assert objBuyer.ask("POST", "/api/accept", {"invite": dicClaim["invite"], "password": PASSWORD})[0] == 200
@@ -319,7 +322,7 @@ def test_the_whmcs_module(selling: Selling, tmp_path: Path) -> None:
     assert play("SuspendAccount", suspendreason="Overdue") == "success"
     assert selling.row()["paused"] == "Overdue"
     assert play("UnsuspendAccount") == "success"
-    assert play("ChangePackage", configoption2="8") == "success"
-    assert selling.row()["players"] == 8
+    assert play("ChangePackage", configoption2="8", configoption5="4") == "success"
+    assert (selling.row()["players"], selling.row()["limits"]["cores"]) == (8, 4)
     assert play("TerminateAccount") == "success"
     assert play("SuspendAccount") == "There is no such order."

@@ -3,7 +3,7 @@
 import { button, card, choice, empty, line, make, open, say, sure, table, tabs } from "/site/dom.js";
 import { get, post, save } from "/site/link.js";
 import { askWhatReturns } from "/site/pages/recalling.js";
-import { ago, size, when } from "/site/words.js";
+import { ago, count, size, when } from "/site/words.js";
 
 export async function show(elmPage, objSite) {
   const elmBody = make("div", {});
@@ -22,6 +22,14 @@ export async function show(elmPage, objSite) {
   async function restore(dicOne) {
     const strText = `The world goes back to ${when(dicOne.at)}. The server stops for it, and the world as it is now is backed up first.`;
     if (await sure("Restore this backup?", strText, "Restore", true)) begun(await post("/api/backups/restore", { id: dicOne.id }));
+  }
+
+  /** Makes a backup the world that events and lessons begin with. */
+  async function begin(dicOne) {
+    if (!(await sure("Use it as the starting world?", "The timetable can put it back at set times, for events and lessons. It is never deleted by itself.", "Use"))) return;
+    await post("/api/backups/start", { id: dicOne.id });
+    say("Saved.");
+    await read();
   }
 
   /** Reads a backup to its end. Of a damaged one, what is left can be saved as a new one. */
@@ -58,6 +66,7 @@ export async function show(elmPage, objSite) {
   }
 
   let lstAll = [];
+  let dicPlan = {}; // What the plan of a rented server allows.
   let strTab = "app";
 
   /** What can be done with a copy. Palworld's own have to be kept first, because they are deleted after a while. */
@@ -67,6 +76,7 @@ export async function show(elmPage, objSite) {
     if (dicOne.game) lstButtons.push(button("Keep", async () => begun(await post("/api/backups/keep", { id: dicOne.id }))));
     else lstButtons.push(button("Check", () => check(dicOne)));
     if (!dicOne.game && blnWorld) lstButtons.push(button("Download", () => save(`/api/backups/file?id=${encodeURIComponent(dicOne.id)}`)));
+    if (!dicOne.game && blnWorld && !dicOne.start) lstButtons.push(button("Starting world", () => begin(dicOne)));
     if (blnWorld) lstButtons.push(button("Restore", () => restore(dicOne)));
     return make("div", { class: "controls" }, ...lstButtons);
   }
@@ -84,11 +94,14 @@ export async function show(elmPage, objSite) {
       ]);
     const elmNone = blnGame ? empty("archive", "No copies yet", "Palworld makes them while the server runs.") : empty("archive", "No backups yet", "Make the first one now. It takes a few seconds.");
     const lstTitles = blnGame ? ["Made", "Size", ""] : ["Made", "Why", "Size", ""];
-    elmBody.replaceChildren(card("", "", lstRows.length ? table(lstTitles, lstRows) : elmNone));
+    const lstRoom = blnGame ? [] : [dicPlan.backups && `${lstAll.filter((dicOne) => !dicOne.game).length} of ${count(dicPlan.backups, "backup")}`, dicPlan.disk && `${size(dicPlan.used)} of ${dicPlan.disk} GB`].filter(Boolean);
+    const elmRoom = lstRoom.length ? make("div", { class: "foot" }, ...lstRoom.map((strRoom) => make("span", { class: "soft" }, strRoom))) : null;
+    elmBody.replaceChildren(card("", "", lstRows.length ? table(lstTitles, lstRows) : elmNone, elmRoom));
   }
 
   const read = async () => {
-    lstAll = await get("/api/backups");
+    const [lstNew, dicState] = await Promise.all([get("/api/backups"), get("/api/state")]);
+    [lstAll, dicPlan] = [lstNew, dicState.plan ?? {}];
     fill();
   };
   const elmTabs = tabs([["app", "This app"], ["game", "Palworld"]], strTab, (strChosen) => ((strTab = strChosen), fill()));

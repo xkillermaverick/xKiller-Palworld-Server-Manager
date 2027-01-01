@@ -1,6 +1,6 @@
 /* The page where the owner manages customers: who rents which server, with how many players, and until when. */
 
-import { button, card, choice, empty, field, line, make, open, say, sure, table, toggle } from "/site/dom.js";
+import { button, card, choice, empty, field, icon, line, make, open, say, sure, table, toggle } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { ago, count, day } from "/site/words.js";
 import { invitation } from "/site/pages/invitation.js";
@@ -24,6 +24,14 @@ function plan(dicOne, lstServers) {
     const objName = field("Name", { maxlength: 40, value: dicOne?.name ?? "" });
     const objPlayers = field("Players per server", { type: "number", min: 0, max: 1000, value: dicOne?.players ?? 32 }, "0 means no limit.");
     const objPeople = field("People they can invite", { type: "number", min: 0, max: 100, value: dicOne?.people ?? 5 });
+    const limit = (strName, strLabel, strHelp) => field(strLabel, { type: "number", min: 0, value: dicOne?.limits[strName] ?? 0 }, strHelp);
+    const dicLimits = {
+      memory: limit("memory", "Memory, GB", "Above it for ten minutes, the server restarts after a warning."),
+      cores: limit("cores", "Processor cores"),
+      disk: limit("disk", "Disk space, GB", "For the world and its backups."),
+      backups: limit("backups", "Backups"),
+    };
+    const elmLimits = make("details", { class: "limits", open: Object.values(dicOne?.limits ?? {}).some(Boolean) }, make("summary", {}, icon("chevron-right"), "More limits"), make("p", { class: "soft" }, "For each server. 0 means no limit."), make("div", { class: "pair" }, ...Object.values(dicLimits).map((objOne) => objOne.elmAll)));
     const objUntil = field("Paid until", { type: "date", value: dicOne ? (dicOne.until ? asDay(dicOne.until) : "") : asDay(Date.now() / 1000 + MONTH) }, "Leave empty for no end.");
     const lstFree = lstServers.filter((dicServer) => !dicServer.customer || dicServer.customer === dicOne?.id);
     const elmServers = make(
@@ -36,11 +44,11 @@ function plan(dicOne, lstServers) {
       }),
       lstFree.length ? null : make("p", { class: "soft" }, "Every server is taken."),
     );
-    const elmForm = make("form", { method: "dialog", novalidate: true }, dicOne ? null : objName.elmAll, elmServers, objUntil.elmAll, objPlayers.elmAll, objPeople.elmAll);
+    const elmForm = make("form", { method: "dialog", novalidate: true }, dicOne ? null : objName.elmAll, elmServers, objUntil.elmAll, objPlayers.elmAll, objPeople.elmAll, elmLimits);
     elmForm.append(make("div", { class: "foot" }, button("Cancel", () => close()), make("button", { type: "submit", class: "button primary" }, dicOne ? "Save" : "Create link")));
     elmForm.addEventListener("submit", (objEvent) => {
       objEvent.preventDefault();
-      close({ id: dicOne?.id, name: objName.elmInput.value.trim(), servers: [...setChosen], players: Number(objPlayers.elmInput.value), people: Number(objPeople.elmInput.value), until: asMoment(objUntil.elmInput.value) });
+      close({ id: dicOne?.id, name: objName.elmInput.value.trim(), servers: [...setChosen], players: Number(objPlayers.elmInput.value), people: Number(objPeople.elmInput.value), until: asMoment(objUntil.elmInput.value), ...Object.fromEntries(Object.entries(dicLimits).map(([strName, objOne]) => [strName, Number(objOne.elmInput.value)])) });
     });
     return [elmForm];
   });

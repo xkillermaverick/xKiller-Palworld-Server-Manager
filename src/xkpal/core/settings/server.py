@@ -45,6 +45,20 @@ class WaySettings:
     strUser: str = ""
 
 
+# What a plan can limit: its name in messages, and the setting behind it.
+PLAN_NAMES = {"memory": "intMemory", "cores": "intCores", "disk": "intDisk", "backups": "intBackups"}
+
+
+@dataclass(slots=True)
+class PlanLimits:
+    """What the plan of a rented server allows. Memory and disk space in GB, and 0 means no limit."""
+
+    intMemory: int = 0
+    intCores: int = 0
+    intDisk: int = 0
+    intBackups: int = 0
+
+
 @dataclass(slots=True)
 class ServerSettings:
     """Which server to look after and how."""
@@ -58,6 +72,7 @@ class ServerSettings:
     intStopTimeout: int = 90
     # Why the server is paused. Nothing can start it while there is something here.
     strHeld: str = ""
+    objPlan: PlanLimits = field(default_factory=PlanLimits)
     # The time online somebody was promised, in percent. Empty for none.
     strPromise: str = ""
     # On Linux: a group of people who look after the server's files together.

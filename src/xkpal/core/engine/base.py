@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import account, download, eventlook, ini, language, themefile, versions, ways
 from ..addons import Addons
+from ..allowance import Allowance
 from ..commercial import License
 from ..door import Door
 from ..eventfile import EventFile
@@ -79,6 +80,7 @@ class Base:
         self.objReminder = Reminder(self)
         self.objLicense = License(self)
         self.objDoor = Door(self)
+        self.objAllowance = Allowance(self)
         self.objSnapshot = Snapshot()
         self.lckSteamLock = threading.Lock()
         self.objAddons = Addons(objPaths.pthRoot / "addons.json", objPaths.tools)

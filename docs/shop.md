@@ -39,6 +39,8 @@ You need no website for this, only a [payment link](https://docs.stripe.com/paym
 | `servers` | How many servers. Needed, because links without it are left alone | |
 | `players` | Most players on each server | 32 |
 | `people` | How many people the customer can invite | 5 |
+| `memory`, `disk` | GB for each server, 0 for no limit | 0 |
+| `cores`, `backups` | Processor cores and number of backups for each server, 0 for no limit | 0 |
 | `days` | For a single payment: how long it lasts | No end |
 
 5. Under **After payment**, choose to send people to your own page and paste the second address from the dialog. Buyers then make their password right after paying.
@@ -61,7 +63,7 @@ Whoever stops paying can still sign in and download the world for 14 days. Anoth
 1. Copy the folder `modules` from `shop/whmcs` into the folder of WHMCS. It adds the module **Palworld (xKiller)**.
 2. In the control panel: **Customers**, **WHMCS and others**, **Set up**, **Create key**. The key is shown once.
 3. In WHMCS, add a server: the name of your control panel's address as **Hostname**, the type **Palworld (xKiller)**, the key as **Access Hash**, and **Secure** turned on. **Test connection** has to say that it worked.
-4. Make a product with this module and fill in **Servers**, **Players** and **People**.
+4. Make a product with this module and fill in **Servers**, **Players** and **People**. **Memory**, **Cores**, **Disk** and **Backups** can stay 0, which means no limit.
 
 WHMCS then makes, pauses, resumes and removes customers by its own rules. Your buyers get a button **Open control panel** on their product page. The first time it leads them to their password, later to the sign-in.
 
@@ -76,7 +78,7 @@ Every other shop can send the same messages: `POST` to `/shop/order`, with a sma
 | `do` | What happens |
 |---|---|
 | `test` | Nothing. The answer says that the key is right |
-| `create` | A new customer. `servers`, `players`, `people` and `until` (seconds since 1970) are the plan |
+| `create` | A new customer. `servers`, `players`, `people` and `until` (seconds since 1970) are the plan. Each server can also have `memory` and `disk` in GB, `cores` and `backups` |
 | `change` | Another plan. What you leave out stays |
 | `pause` | The servers close. `why` is the reason the customer sees |
 | `resume` | The servers can start again |

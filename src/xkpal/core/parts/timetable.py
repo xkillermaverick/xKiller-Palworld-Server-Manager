@@ -241,6 +241,8 @@ class Timetable(BaseRuntime):
                 objEngine.install_server(intSeconds=intSeconds)
             case "season":
                 objEngine.next_season(intSeconds=intSeconds)
+            case "reset":
+                objEngine.start_over(intSeconds)
             case "preset":
                 self._start_event(objPlan, intSeconds, dblStart)
         return ""

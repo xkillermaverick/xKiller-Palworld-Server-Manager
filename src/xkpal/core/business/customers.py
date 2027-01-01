@@ -11,7 +11,8 @@ from pathlib import Path
 
 from ..access import Role
 from ..files import read_json, write_json
-from ..settings import from_dict, to_dict
+from ..settings import PLAN_NAMES, PlanLimits, from_dict, to_dict
+from ..settings.limits import LIMITS
 
 SWITCH = "customers"  # What this part is called in the features and in the switches of the website.
 ROLE = "customer"
@@ -40,6 +41,11 @@ class Customer:
     # How many players each server may have, and how many people the customer may invite. 0 players means no limit.
     intPlayers: int = 0
     intPeople: int = 5
+    # What each server may use: memory and disk space in GB, cores, and how many backups are kept. 0 means no limit.
+    intMemory: int = 0
+    intCores: int = 0
+    intDisk: int = 0
+    intBackups: int = 0
     # Until when it is paid. 0 means there is no end.
     dblUntil: float = 0.0
     blnPaused: bool = False
@@ -70,6 +76,11 @@ class Customer:
             return self.strOwed
         return NOT_PAID if self.over else ""
 
+    @property
+    def limits(self) -> dict[str, int]:
+        """What each server may use."""
+        return {strName: getattr(self, strField) for strName, strField in PLAN_NAMES.items()}
+
     def may_fetch(self, intDays: int) -> bool:
         """Says if somebody who did not go on paying can still download the world. Who was paused by hand cannot."""
         dblEnded = self.dblUntil if self.over else self.dblHeard if self.strOwed else 0.0
@@ -95,6 +106,8 @@ class Kept:
     lstCustomers: list[Customer] = field(default_factory=list)
     # The servers this manager paused, and why. Only these are started again when the reason is gone.
     dicHeld: dict[str, str] = field(default_factory=dict)
+    # The servers this manager gave limits. They lose them when nobody rents them any more.
+    lstLimited: list[str] = field(default_factory=list)
     objShop: ShopRules = field(default_factory=ShopRules)
     # Orders that ended. A late copy of an old message must not bring one back.
     lstEnded: list[str] = field(default_factory=list)
@@ -157,6 +170,9 @@ class Customers:
                 objNew.strName = self._free_name(objNew.strName, strId)
             objNew.intPlayers = max(0, min(MOST_PLAYERS, int(objNew.intPlayers)))
             objNew.intPeople = max(0, min(100, int(objNew.intPeople)))
+            for strField in PLAN_NAMES.values():
+                dblMost = LIMITS[PlanLimits, strField][1]
+                setattr(objNew, strField, int(max(0, min(dblMost, getattr(objNew, strField)))))
             objNew.strWhy = " ".join(objNew.strWhy.split())[:200]
             self._take(objNew, objNew.lstServers)
             self._objKept.lstCustomers[self._objKept.lstCustomers.index(objCustomer)] = objNew
@@ -186,6 +202,18 @@ class Customers:
             else:
                 self._objKept.dicHeld.pop(strServer, None)
             self._save()
+
+    def limited(self) -> list[str]:
+        """The servers this manager gave limits."""
+        with self._lckGuard:
+            return list(self._objKept.lstLimited)
+
+    def mark_limited(self, strServer: str, blnNow: bool) -> None:
+        """Remembers that a server has limits now, or that it has none any more."""
+        with self._lckGuard:
+            if (strServer in self._objKept.lstLimited) != blnNow:
+                (self._objKept.lstLimited.append if blnNow else self._objKept.lstLimited.remove)(strServer)
+                self._save()
 
     def _take(self, objCustomer: Customer, itrServers: Iterable[str]) -> None:
         """Gives servers to a customer. One that another customer rents cannot be given away."""

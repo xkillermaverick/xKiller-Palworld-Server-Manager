@@ -21,6 +21,7 @@ const LOOKS = {
   command: ["square-terminal", "gray"],
   program: ["app-window", "gray"],
   season: ["trophy", "yellow"],
+  reset: ["history", "purple"],
 };
 
 /** The colored picture of a kind. */

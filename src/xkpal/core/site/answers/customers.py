@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from ... import commercial
+from ...settings import PLAN_NAMES
 from ..people import SiteError
 from . import END_LOOK, Asked, Route, number_of, shop, text_of
 
@@ -21,6 +22,7 @@ def _plan(dicAsked: Asked) -> dict[str, Any]:
         "lstServers": [str(varOne)[:120] for varOne in varServers],
         "intPlayers": int(number_of(dicAsked, "players")),
         "intPeople": int(number_of(dicAsked, "people")),
+        **{strField: int(number_of(dicAsked, strName)) for strName, strField in PLAN_NAMES.items()},
         "dblUntil": number_of(dicAsked, "until"),
     }
 

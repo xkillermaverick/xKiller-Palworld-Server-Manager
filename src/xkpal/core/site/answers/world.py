@@ -6,7 +6,7 @@ import time
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from ... import actions, catalog, gamecopies, mods, presets
+from ... import actions, backup, catalog, gamecopies, mods, presets
 from ...backup import FROM_GAME, Backup, BackupError, check, list_backups
 from ...catalog import Setting
 from ...events import Kind
@@ -166,6 +166,7 @@ def backups(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> list[dict[st
             "why": objOne.label,
             "size": objOne.intSize,
             "game": _of_palworld(objOne),
+            "start": objOne.strReason == "start",
         }
         for objOne in _all_copies(objHost)
     ]
@@ -200,6 +201,15 @@ def restore(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]
     objBackup = _backup(objHost, text_of(dicAsked, "id"))
     objHost.do(objCaller, lambda: objHost.objEngine.restore(objBackup))
     return {"said": "Restoring the backup."}
+
+
+def begin_with(objHost: Host, objCaller: Caller, dicAsked: Asked) -> None:
+    """Makes a backup the starting world, which the timetable can put back."""
+    objBackup = _backup(objHost, text_of(dicAsked, "id"))
+    if _of_palworld(objBackup):
+        raise SiteError("Keep this copy first.")
+    backup.set_starting_world(objHost.objEngine.backup_folder, objBackup)
+    objHost.note(objCaller, "Starting world chosen", f"From the backup made {when(objBackup.dblMadeAt, blnInside=True)}")
 
 
 def _which(objHost: Host, strServer: str, dicAsked: Asked) -> str:
@@ -372,6 +382,7 @@ ROUTES = (
     Route("GET", "/api/backups", backups, "save", "backups"),
     Route("POST", "/api/backups/restore", restore, "world", "backups", blnProof=True, fncSecond=_which),
     Route("POST", "/api/backups/keep", keep, "save", "backups"),
+    Route("POST", "/api/backups/start", begin_with, "world", "backups"),
     Route("POST", "/api/backups/check", whole, "save", "backups"),
     Route("POST", "/api/backups/mend", rest, "save", "backups"),
     Route("GET", "/api/backups/file", backup_file, "world", "backups"),

@@ -8,10 +8,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from ...settings import PLAN_NAMES
 from ..customers import Customer, CustomerError
 from ..shop import Order, Shop
 from ..signed import HEADER
-from .kind import ShopKind, whole
+from .kind import ShopKind, limits, whole
 
 
 def _said(objShop: Shop, objCustomer: Customer) -> dict[str, Any]:
@@ -41,6 +42,7 @@ def _create(objShop: Shop, dicSaid: dict[str, Any], strSite: str) -> dict[str, A
             whole(dicSaid.get("players"), 32),
             whole(dicSaid.get("people"), 5),
             float(whole(dicSaid.get("until"), 0)),
+            dicLimits=limits(dicSaid),
         )
     )
     return _said(objShop, objCustomer) | {"link": _link(strSite, strInvite)}
@@ -54,7 +56,7 @@ def _open(objShop: Shop, dicSaid: dict[str, Any], strSite: str) -> dict[str, Any
 
 def _change(objShop: Shop, dicSaid: dict[str, Any], _strSite: str) -> dict[str, Any]:
     """Another plan. What the message leaves out stays as it is."""
-    dicNames = {"servers": "intServers", "players": "intPlayers", "people": "intPeople"}
+    dicNames = {"servers": "intServers", "players": "intPlayers", "people": "intPeople"} | PLAN_NAMES
     dicWith: dict[str, Any] = {}
     for strName, strField in dicNames.items():
         if strName in dicSaid:

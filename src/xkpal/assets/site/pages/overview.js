@@ -119,7 +119,7 @@ export async function show(elmPage, objSite) {
     const lstValues = [
       [number(dicNow.players), dicNow.most ? `of ${dicNow.most}` : ""],
       [blnUp ? number(dicNow.frames) : "0", "fps"],
-      [strMemory, blnUp ? strUnit : "GB"],
+      [strMemory, dicNow.plan?.memory ? `${strUnit} of ${dicNow.plan.memory} GB` : blnUp ? strUnit : "GB"],
       [`${Math.round(dicNow.cpu)}%`, ""],
     ];
     READINGS.forEach((dicOne, intAt) => {
