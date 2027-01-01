@@ -11,15 +11,20 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from . import catalog, presets, text
 from .access import Person
 from .engine import PROBLEMS, Busy, Engine, Link, State
 from .events import Kind
 from .features import BY_ID as FEATURES
+from .games.talking import TalkError
 from .rest import MESSAGE_LIMIT, Player
 from .tasks import Task
 from .whom import asked_by
+
+if TYPE_CHECKING:
+    from .games.server import GameServer
 
 LABELS = {
     State.RUNNING: "Online",
@@ -369,6 +374,76 @@ def _setting(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
     return f"{objSetting.strLabel} is now {strValue}. {_in_place(blnNow)}"
 
 
+# Servers of other games
+
+GAME_DO = ("start", "stop", "restart", "update", "backup")
+
+
+def _games(objEngine: Engine, _dicWith: dict[str, str | int]) -> str:
+    """How the servers of other games are doing, a line for each."""
+    lstLines = [
+        f"{objServer.objOwn.strName}: {objServer.strState}"
+        + (f", {text.count(objServer.players, 'player')}" if objServer.objRunner.running else "")
+        for objServer in _all_games(objEngine)
+    ]
+    return "\n".join(lstLines) or "There is no server of another game."
+
+
+def _all_games(objEngine: Engine) -> list[GameServer]:
+    """Every server of another game."""
+    objPart = objEngine.objFeatures.get("games")
+    return list(objPart.dicServers.values()) if objPart is not None else []
+
+
+def find_game(objEngine: Engine, strName: str) -> GameServer:
+    """The one server with this name, or with this in its name."""
+    strWanted, lstAll = strName.strip().casefold(), _all_games(objEngine)
+    lstFound = [objOne for objOne in lstAll if objOne.objOwn.strName.casefold() == strWanted] or [
+        objOne for objOne in lstAll if strWanted in objOne.objOwn.strName.casefold()
+    ]
+    if not lstFound:
+        raise ActionError(f"There is no server called {strName}.")
+    if len(lstFound) > 1:
+        raise ActionError(f"More than one server is called {strName}. Write the whole name.")
+    return lstFound[0]
+
+
+def _game(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
+    """Starts, stops, restarts, updates or backs up one of them. Players get a minute."""
+    objServer, strDo = find_game(objEngine, str(dicWith["server"])), str(dicWith["do"]).casefold()
+    blnRuns = objServer.objRunner.running
+    if strDo not in GAME_DO:
+        raise ActionError(f"Choose one of these: {', '.join(GAME_DO)}.")
+    if objServer.objTask is not None:
+        raise ActionError("Something else is being done.")
+    if strDo == "start" and blnRuns:
+        return "The server is already running."
+    if strDo in ("stop", "restart") and not blnRuns:
+        return "The server is not running."
+    if strDo == "start":
+        objServer.want(True)
+    elif strDo == "backup":
+        objServer.begin("Backing up", lambda objTask: objServer.copy_now(objTask))
+    elif blnRuns:
+        objServer.close_at(time.time() + (60 if objServer.players else 0), strDo)
+    else:
+        objServer.update()
+    return "Started."
+
+
+def _game_say(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
+    """Says something to everybody on one of them."""
+    objServer = find_game(objEngine, str(dicWith["server"]))
+    if not objServer.objRunner.running:
+        return "The server is not running."
+    try:
+        objServer.say(str(dicWith["message"]))
+    except TalkError as excError:
+        raise ActionError(str(excError)) from excError
+    return "Message sent."
+
+
+_SERVER = Ask("server", "Name of the server")
 _MINUTES = Ask("minutes", "Warn the players for this many minutes first", "number", 1, 60)
 _REASON = Ask("reason", "Reason shown to the player", varUsual="")
 
@@ -441,6 +516,21 @@ ACTIONS: tuple[Action, ...] = (
         (Ask("name", "The setting"), Ask("value", "The new value. Leave it out to see the current one", varUsual="")),
     ),
     Action("check", "Look for mistakes in the settings", "settings", _check),
+    Action("games", "Show the servers of other games", "view", _games, strSwitch="discord.status"),
+    Action(
+        "game",
+        "Start, stop, restart, update or back up a server of another game",
+        "games",
+        _game,
+        (_SERVER, Ask("do", "start, stop, restart, update or backup")),
+    ),
+    Action(
+        "game_say",
+        "Send a message to everyone on a server of another game",
+        "games",
+        _game_say,
+        (_SERVER, Ask("message", "The message", intMost=MESSAGE_LIMIT)),
+    ),
     Action("command", "Type a server command", "command", _command, (Ask("text", "The command"),)),
 )
 BY_ID = {objAction.strId: objAction for objAction in ACTIONS}

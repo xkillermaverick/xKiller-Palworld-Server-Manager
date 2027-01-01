@@ -9,6 +9,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Coroutine
+from functools import partial
 from typing import Any
 
 import discord
@@ -202,6 +203,10 @@ class _Client(discord.Client):
             fncWords = self._presets
         elif objAction.strId == "setting" and objAsk.strName == "name":
             fncWords = self._settings
+        elif objAsk.strName == "server":
+            fncWords = self._games
+        elif objAction.strId == "game":
+            fncWords = partial(list, actions.GAME_DO)
         else:
             return None
 
@@ -222,6 +227,10 @@ class _Client(discord.Client):
     def _presets(self) -> list[str]:
         """The names of the sets of settings."""
         return [objItem.strName for objItem in (*presets.BUILT_IN, *presets.saved(self.objEngine.objPaths.presets))]
+
+    def _games(self) -> list[str]:
+        """The names of the servers of other games."""
+        return [objOne.strName for objOne in self.objEngine.settings.objGames.lstServers]
 
     @staticmethod
     def _settings() -> list[str]:
