@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -312,6 +313,24 @@ def test_the_events_of_all_servers(fleet: Fleet, window: Any) -> None:
     frmAll.chkAlerts.setChecked(True)
     assert fleet.blnAlerts
     frmAll.close()
+
+
+def test_a_setup_file(fleet: Fleet, window: Any, tmp_path: Any, answers: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """It is only written for somebody who accepts the agreement for these computers."""
+    from PySide6.QtWidgets import QCheckBox, QFileDialog
+
+    def accept(objDialog: Any) -> bool:
+        """Ticks the last box."""
+        assert not objDialog.btnGo.isEnabled()
+        objDialog.findChildren(QCheckBox)[-1].setChecked(True)
+        return objDialog.btnGo.isEnabled()
+
+    answers.extend((accept, lambda _objDialog: True))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_lstMore: (str(tmp_path / "class.json"), ""))
+    window.page._setup_file()
+    spin(lambda: not answers)
+    dicFile = json.loads((tmp_path / "class.json").read_text("utf-8"))
+    assert dicFile["install"] and dicFile["name"] == "Palworld {computer}" and dicFile["world"]
 
 
 def test_names_bans_and_settings(fleet: Fleet, window: Any, answers: list[Any]) -> None:

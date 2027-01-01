@@ -598,6 +598,48 @@ def ask_another(frmWindow: Window) -> tuple[str, str] | None:
     return txtName.text().strip(), txtFolder.text().strip() if cboStart.currentIndex() == 1 else ""
 
 
+def ask_setup(wgtParent: QWidget, strPort: str) -> dict[str, Any] | None:
+    """Asks what a setup file for other computers does there."""
+    objDialog = Ask(wgtParent, "Setup file", "Other computers get this server's settings, with a new world.", "Save")
+    txtFolder, txtName = QLineEdit("~/Palworld server"), QLineEdit("Palworld {computer}")
+    for txtOne, strName in ((txtFolder, "Folder of the server"), (txtName, "Name of the server")):
+        objDialog.layFields.addWidget(label(strName, "name"))
+        txtOne.setAccessibleName(shown(strName))
+        objDialog.layFields.addWidget(txtOne)
+    objDialog.layFields.addWidget(label("{computer} is the name of each computer, {number} the number at its end.", "soft"))
+    chkInstall, chkStart, chkPanel, chkAgree = (
+        QCheckBox(shown(strWords))
+        for strWords in (
+            "Install the server",
+            "Start it with the app",
+            f"Open the control panel on port {strPort}",
+            "I accept the user agreement for these computers",
+        )
+    )
+    for chkOne in (chkInstall, chkStart):
+        chkOne.setChecked(True)
+    for chkOne in (chkInstall, chkStart, chkPanel, chkAgree):
+        objDialog.layFields.addWidget(chkOne)
+
+    def look() -> None:
+        """Without a folder, a name and the agreement the file would stop there."""
+        objDialog.btnGo.setEnabled(bool(txtFolder.text().strip() and txtName.text().strip()) and chkAgree.isChecked())
+
+    for txtOne in (txtFolder, txtName):
+        txtOne.textChanged.connect(lambda _strText: look())
+    chkAgree.toggled.connect(lambda _blnOn: look())
+    look()
+    if objDialog.exec() != Ask.DialogCode.Accepted:
+        return None
+    return {
+        "strFolder": txtFolder.text().strip(),
+        "strName": txtName.text().strip(),
+        "blnInstall": chkInstall.isChecked(),
+        "blnStart": chkStart.isChecked(),
+        "blnPanel": chkPanel.isChecked(),
+    }
+
+
 def ask_link(frmWindow: Window, objPart: Servers) -> None:
     """Asks for the code another manager shows, and stays open until it worked."""
     objDialog = Ask(

@@ -24,6 +24,7 @@ def _options(lstArguments: list[str]) -> argparse.Namespace:
         metavar="{on,off,show}",
         help="look after the server from the moment the computer starts, also when nobody is signed in",
     )
+    objParser.add_argument("--setup", metavar="FILE", help="set up this computer with a setup file from another one")
     objParser.add_argument("--service", action="store_true", help=argparse.SUPPRESS)
     objParser.add_argument("--service-setup", metavar="PLAN", help=argparse.SUPPRESS)
     objParser.add_argument("--asked", action="store_true", help=argparse.SUPPRESS)
@@ -56,11 +57,29 @@ def main() -> int:
         from .core.service.onwindows import set_up
 
         return set_up(objOptions.service_setup)
+    if objOptions.setup and not _set_up(objOptions):
+        return 1
     if objOptions.no_window or objOptions.service or objOptions.at_boot:
         return _without_window(objOptions)
+    if objOptions.setup:
+        return 0
     from .ui.app import run
 
     return run(objOptions)
+
+
+def _set_up(objOptions: argparse.Namespace) -> bool:
+    """Uses a setup file. Says if the app can go on, and why not in the terminal."""
+    from pathlib import Path
+
+    from .core.paths import AppPaths, clean_profile
+    from .core.service import setupfile
+
+    try:
+        return setupfile.use(Path(objOptions.setup), AppPaths.default(clean_profile(objOptions.profile)))
+    except setupfile.SetupError as excError:
+        print(excError)
+        return False
 
 
 def _without_window(objOptions: argparse.Namespace) -> int:

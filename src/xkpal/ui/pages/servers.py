@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtGui import QResizeEvent
-from PySide6.QtWidgets import QBoxLayout, QCheckBox, QHBoxLayout, QMenu, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QBoxLayout, QCheckBox, QFileDialog, QHBoxLayout, QLineEdit, QMenu, QVBoxLayout, QWidget
 
 from ...core import account, commercial, free, sizing, skin, text
 from ...core.language import shown
@@ -16,6 +16,7 @@ from ...core.linked import moving, neighbours
 from ...core.linked.copying import RIGHTS
 from ...core.linked.line import Reach
 from ...core.linked.turns import BY_ID, JOBS
+from ...core.service import setupfile
 from .. import branding, theme
 from ..allevents import AllEvents
 from ..folds import FeatureForm
@@ -29,6 +30,7 @@ from ..serverlist import (
     ask_move,
     ask_name,
     ask_round,
+    ask_setup,
     ask_spare,
     ask_which,
 )
@@ -97,6 +99,9 @@ class ServersPage(Page):
             "link", "blue", "A server on another computer", "Links this manager to the one that runs there.", self._link
         )
         self.pnlMore.add(self.dorLink)
+        self.pnlMore.add(
+            Door("file-text", "orange", "Setup file", "Sets up many other computers like this one.", self._setup_file)
+        )
         self.dorBans = Door("shield", "red", "Shared bans", "", self._share)
         self.dorGuests = Door("users", "green", "Shared invited players", "", self._share_guests)
         self.pnlMore.add(self.dorBans)
@@ -536,6 +541,30 @@ class ServersPage(Page):
             self.refresh()
         else:
             self.frmWindow.say("Use letters and numbers in the name.", "bad")
+
+    def _setup_file(self) -> None:
+        """Writes a file that sets up other computers without a window."""
+        if self.objEngine.objWorld is None:
+            self.frmWindow.say("Install a server here first.", "warn")
+            return
+        dicWanted = ask_setup(self.frmWindow, str(self.objEngine.settings.objSite.intPort))
+        if dicWanted is None:
+            return
+        strFile, _ = QFileDialog.getSaveFileName(self.frmWindow, shown("Setup file"), "outpost-setup.json", "JSON (*.json)")
+        if strFile:
+            dicFile = setupfile.written(self.objEngine, **dicWanted)
+            self.objBridge.run(lambda: setupfile.save(dicFile, Path(strFile)), lambda _varNone: self._file_saved())
+
+    def _file_saved(self) -> None:
+        """Says what to do with it on the other computers."""
+        strText = "On each computer, install the app and run it once with these words and the place of the file."
+        objDialog = Ask(self.frmWindow, "The setup file is saved", strText, "Done")
+        objDialog.btnBack.hide()
+        txtWords = QLineEdit("--setup outpost-setup.json --at-boot on")
+        txtWords.setReadOnly(True)
+        txtWords.setAccessibleName(shown("Words for the start"))
+        objDialog.layFields.addWidget(txtWords)
+        objDialog.exec()
 
     def _link(self) -> None:
         """Links a manager on another computer."""

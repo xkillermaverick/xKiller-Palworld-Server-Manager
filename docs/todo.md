@@ -157,7 +157,7 @@ Looking professional
 Events and schools
 
 - [x] Sessions: Backups, "Starting world" on any backup, then the timetable: Start the server, Stop the server, and Put the starting world back. How each session ended is backed up first. Not for cafés: Palworld's own agreement rules them out.
-- [ ] Set up many computers from one file, without a window.
+- [x] Set up many computers from one file, without a window (Servers, Setup file, and `--setup FILE`; `core/service/setupfile.py`, [container.md](container.md)). Tried with a stand-in for Steam, never on many real computers.
 
 Next level: things no other panel does
 

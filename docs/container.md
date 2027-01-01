@@ -13,6 +13,16 @@ It asks for your agreement, and then shows a link. Open it and choose a password
 
 The browser warns once, because the certificate is the app's own. To start it with the computer, use `--at-boot on`.
 
+## Many computers from one file
+
+Servers, Setup file writes one from the server you look after: its settings, the rules of the world and the password players type. Each computer gets a new world and its own admin password. Then, on each of them:
+
+```
+python3 -m xkpal --setup outpost-setup.json --at-boot on
+```
+
+With the installed app on Windows it is `"xKiller Outpost.exe" --setup outpost-setup.json --at-boot on`, and the code of the program says if it worked: 0 or 1. `{computer}` and `{number}` in the folder and the name become the name of each computer and the number at its end. A computer that has a server already is left alone, and the same file counts only once, so a script may run it at every start.
+
 ## In Docker or Podman
 
 ```
