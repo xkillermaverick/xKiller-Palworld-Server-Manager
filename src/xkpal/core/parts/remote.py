@@ -19,6 +19,7 @@ from ..events import Kind
 from ..features import BaseRuntime
 from ..files import read_json, write_json
 from ..games import server as gameserver
+from ..games.ranks import group
 from ..games.talking import TalkError
 from ..remote import Order, RemoteError
 from ..tasks import Task
@@ -61,6 +62,7 @@ def ranking(objServer: gameserver.GameServer) -> list[dict[str, Any]]:
         {
             "name": objOne.strName[:80],
             "rank": objOne.intRank,
+            "mmr": objOne.intXp,
             "level": objOne.level,
             "rounds": objOne.intRounds,
             "wins": objOne.intWins,
@@ -188,8 +190,16 @@ class Remote(BaseRuntime):
             for intNumber in lstSending
         ]
         dicRanks = {objServer.objOwn.strId: json.dumps(ranking(objServer)) for objServer in self._games()}
-        dblEvery, lstOrders, dblSettings = remote.report(self._strToken, self.servers(), lstDone)
+        dicShared, dicParcels = self._shared(), dict[str, dict[str, Any]]()
+        for strGroup, lstServers in dicShared.items():
+            itrHere = (strName for objServer in lstServers for strName in objServer.names)
+            objRanks = lstServers[0].shared_ranks()
+            dicParcels[strGroup] = objRanks.parcel(itrHere) | {"name": lstServers[0].objGame.strName}
+        dblEvery, lstOrders, dblSettings, dicSaid = remote.report(self._strToken, self.servers(), lstDone, dicParcels)
         self._dicRanks = dicRanks
+        for strGroup, lstServers in dicShared.items():
+            if isinstance(dicAnswer := dicSaid.get(strGroup), dict):
+                lstServers[0].shared_ranks().heard(dicParcels[strGroup], dicAnswer)
         self.objEngine.objWebsite.hear(dblSettings)
         self._lstUnsent = [intNumber for intNumber in self._lstUnsent if intNumber not in lstSending]
         for intNumber in lstSending:
@@ -218,6 +228,14 @@ class Remote(BaseRuntime):
         lstAll = list(objPart.dicServers.values()) if objPart is not None else []
         return [objServer for objServer in lstAll if objServer.objOwn.blnWebsite][:19]
 
+    def _shared(self) -> dict[str, list[gameserver.GameServer]]:
+        """Those that share the rank of their players, by the name of the group."""
+        dicAll: dict[str, list[gameserver.GameServer]] = {}
+        for objServer in self._games():
+            if objServer.objOwn.blnOneRank and objServer.objOwn.blnLadder:
+                dicAll.setdefault(group(objServer.objGame.strId), []).append(objServer)
+        return dicAll
+
     def _told(self, objServer: gameserver.GameServer) -> dict[str, Any]:
         """What is told about one of them: how it is, and its ranking when that changed."""
         dicSaid = {
@@ -229,6 +247,9 @@ class Remote(BaseRuntime):
             "build": "",
             "game": objServer.objGame.strId,
             "game_name": objServer.objGame.strName,
+            "group": group(objServer.objGame.strId),
+            "rank_low": objServer.objOwn.intRankLow,
+            "rank_high": objServer.objOwn.intRankHigh,
         }
         lstRanks = ranking(objServer)
         if self._dicRanks.get(objServer.objOwn.strId) != json.dumps(lstRanks):

@@ -7,7 +7,7 @@ Nobody has an account here, so somebody is known by name, and whoever takes anot
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -15,6 +15,7 @@ from ..files import from_row, read_json, to_row, write_json
 from ..sheet import moment, write_sheet
 from . import rating
 from .asking import Player
+from .ranks import Ranks
 
 TOP = 50
 _MOST = 2000
@@ -42,6 +43,8 @@ class Standing:
     # No rank before the first round in which somebody was better than somebody else.
     intRank: int = 0
     intXp: int = 0
+    # The rounds that counted for the rank, which can be fewer than all.
+    intRated: int = 0
 
     @property
     def worth(self) -> int:
@@ -57,9 +60,9 @@ class Standing:
 class Ladder:
     """The standings of one server."""
 
-    def __init__(self, pthFile: Path) -> None:
-        """Takes them over from ``pthFile``, which also keeps them."""
-        self._pthFile = pthFile
+    def __init__(self, pthFile: Path, fncRanks: Callable[[], Ranks | None] = lambda: None) -> None:
+        """Takes them over from ``pthFile``, which also keeps them. ``fncRanks`` gives the ranks it shares with others."""
+        self._pthFile, self._fncRanks = pthFile, fncRanks
         self._dicAll: dict[str, Standing] = {}
         varRows = read_json(pthFile)
         for varRow in varRows if isinstance(varRows, list) else ():
@@ -68,6 +71,7 @@ class Ladder:
                 # Somebody may have changed the file by hand.
                 objOne.strName.casefold(), objOne.level, objOne.dblLast + objOne.dblFirst + objOne.intPoints
                 objOne.intRank, objOne.intXp = min(max(int(objOne.intRank), 0), rating.TOP), max(int(objOne.intXp), 0)
+                objOne.intRated = max(int(objOne.intRated), 0)
             except (AttributeError, TypeError, ValueError):
                 continue
             if objOne.strName:
@@ -88,7 +92,13 @@ class Ladder:
             """Smaller is better."""
             return -objOne.intRank, -objOne.intXp, -objOne.worth, -objOne.intPoints, objOne.strName
 
+        for objOne in list(self._dicAll.values()):
+            self._take_over(objOne)
         return sorted(self._dicAll.values(), key=place)[:intMost]
+
+    def of(self, strName: str) -> Standing | None:
+        """What somebody did here so far."""
+        return self._dicAll.get(strName.casefold())
 
     def look(self, lstNow: Sequence[Player], strMap: str, dblNow: float) -> list[Standing]:
         """Adds what happened since the last look. Gives those who reached another level."""
@@ -106,6 +116,7 @@ class Ladder:
             objHis.intVisits += blnBack
             objHis.dblPlayed += 0.0 if blnBack else dblStep
             objHis.strName, objHis.dblLast = objOne.strName, dblNow
+            self._take_over(objHis)
             self._dicSince.setdefault(strKey, dblNow)
             objBefore = self._dicRound.get(strKey)
             if objBefore is not None and (objBefore.intPoints or 0) > (objOne.intPoints or 0) and blnBack:
@@ -188,11 +199,22 @@ class Ladder:
                 for strOther, (strOtherTeam, intOther) in dicSure.items()
                 if strOther != strKey and not (dicTeams and strOtherTeam == strTeam)
             ]
-            objHis = self._dicAll[strKey]
-            objHis.intXp = max(objHis.intXp + rating.change(dicBefore[strKey], lstAgainst), 0)
-            objHis.intRank = rating.rank(objHis.intXp, dicBefore[strKey])
+            objHis, intChange = self._dicAll[strKey], rating.change(dicBefore[strKey], lstAgainst)
+            if objRanks := self._fncRanks():
+                objRanks.play(objHis.strName, intChange, objHis.intXp)
+                self._take_over(objHis)
+            else:
+                objHis.intXp = max(objHis.intXp + intChange, 0)
+                objHis.intRank = rating.rank(objHis.intXp, dicBefore[strKey])
+                objHis.intRated += 1
             if objHis.intRank > dicBefore[strKey]:
                 self.lstRose.append(objHis)
+
+    def _take_over(self, objHis: Standing) -> None:
+        """A rank that is shared counts here too, also one that was won on another server."""
+        objRanks = self._fncRanks()
+        if objRanks is not None and (objRated := objRanks.of(objHis.strName)) is not None:
+            objHis.intXp, objHis.intRank, objHis.intRated = objRated.intXp, objRated.intRank, objRated.intRounds
 
     def close(self) -> None:
         """The server ends. What was played counts, but nobody wins a round that was broken off."""
@@ -215,7 +237,9 @@ class Ladder:
         write_json(self._pthFile, [to_row(objOne) for objOne in self._dicAll.values()])
 
     def forget(self) -> None:
-        """Begins anew, for example for a new season."""
+        """Begins anew, for example for a new season. Ranks that are shared begin anew on all servers that share them."""
+        if objRanks := self._fncRanks():
+            objRanks.forget()
         self._dicAll.clear()
         self._dicRound.clear()
         self._dicSince.clear()
@@ -227,11 +251,25 @@ def write_standings(objLadder: Ladder, pthTarget: Path) -> None:
     """Writes everybody into a table for a spreadsheet."""
     write_sheet(
         pthTarget,
-        ("Player", "Rank", "Level", "Hours", "Visits", "Rounds", "Wins", "Points", "Best round", "First seen", "Last seen"),
+        (
+            "Player",
+            "Rank",
+            "MMR",
+            "Level",
+            "Hours",
+            "Visits",
+            "Rounds",
+            "Wins",
+            "Points",
+            "Best round",
+            "First seen",
+            "Last seen",
+        ),
         (
             (
                 objOne.strName,
                 objOne.intRank or "",
+                objOne.intXp if objOne.intRank else "",
                 objOne.level,
                 round(objOne.dblPlayed / 3600, 1),
                 objOne.intVisits,

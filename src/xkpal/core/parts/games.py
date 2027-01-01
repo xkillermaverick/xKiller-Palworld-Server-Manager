@@ -15,6 +15,7 @@ from ..engine import Engine
 from ..features import BaseRuntime
 from ..files import remove_tree
 from ..games import catalog, fetch, finding, sheets, words, worlds
+from ..games.ranks import Ranks, group
 from ..games.server import OFF, RULES, GameError, GameServer
 from ..settings import GameServerSettings, GameServersSettings
 
@@ -32,6 +33,8 @@ class Games(BaseRuntime):
         super().__init__(objEngine)
         self.pthOwn = objEngine.objPaths.pthRoot / "games"
         self.dicServers: dict[str, GameServer] = {}
+        self._dicRanks: dict[str, Ranks] = {}
+        self._lckRanks = threading.Lock()
         self.lckSteam = threading.Lock()
         self._evtEnd = threading.Event()
         self._read()
@@ -40,6 +43,14 @@ class Games(BaseRuntime):
     def options(self) -> GameServersSettings:
         """What the user chose."""
         return self.objEngine.settings.objGames
+
+    def ranks(self, objGame: catalog.Game) -> Ranks:
+        """The ranks that the servers of a game share."""
+        strGroup = group(objGame.strId)
+        with self._lckRanks:
+            if strGroup not in self._dicRanks:
+                self._dicRanks[strGroup] = Ranks(self.pthOwn / f"ranks-{strGroup}.json")
+            return self._dicRanks[strGroup]
 
     def _read(self) -> None:
         """Takes over the list from the settings."""

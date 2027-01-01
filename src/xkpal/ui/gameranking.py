@@ -29,6 +29,7 @@ class GameRanking(Page):
             [
                 ("Player", lambda objOne: objOne.strName, lambda objOne: objOne.strName.casefold()),
                 ("Rank", lambda objOne: objOne.intRank or "", lambda objOne: (objOne.intRank, objOne.intXp)),
+                ("MMR", lambda objOne: objOne.intXp if objOne.intRank else "", lambda objOne: objOne.intXp),
                 ("Level", lambda objOne: objOne.level, lambda objOne: objOne.worth),
                 ("Played", lambda objOne: text.duration(objOne.dblPlayed), lambda objOne: objOne.dblPlayed),
                 ("Wins", lambda objOne: objOne.intWins, lambda objOne: objOne.intWins),
@@ -53,6 +54,7 @@ class GameRanking(Page):
         frmHow = Form(frmWindow.objBridge)
         strHow = "A level for time and rounds, and a rank for playing well, where the game tells points."
         frmHow.switch("Ranking", strHow, objServer.objOwn, "blnLadder")
+        frmHow.switch("One rank on all your servers of this game", "", objServer.objOwn, "blnOneRank")
         if objServer.objGame.text("say"):
             frmHow.switch("Say new levels and ranks in the game", "", objServer.objOwn, "blnLevels")
         self.add(frmHow)
@@ -76,6 +78,12 @@ class GameRanking(Page):
 
     def _anew(self) -> None:
         """Everybody begins anew, after asking."""
-        if Ask.sure(self, "Start the ranking over?", "Everybody begins anew.", "Start over", blnDanger=True):
+        if Ask.sure(
+            self,
+            "Start the ranking over?",
+            "Everybody begins anew, also on servers that share the ranks.",
+            "Start over",
+            blnDanger=True,
+        ):
             self.objServer.objLadder.forget()
             self.show_ranking()

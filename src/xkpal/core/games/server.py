@@ -43,6 +43,7 @@ from . import (
     manners,
     mining,
     neighbours,
+    ranks,
     sheets,
     signs,
     talking,
@@ -79,6 +80,7 @@ _ROOM = 500 * 1024**2  # No server is started with less than this on the disk.
 _DIG_EVERY = 300  # Seconds between two looks at what was mined. The server writes it down that often.
 _LONGEST_SAID = 200  # Letters of a line from Discord.
 _ASK_EVERY = 15
+_ASKS_AGAIN = 30.0  # Seconds before the same player hears their rank once more.
 _SURELY_ON = 45  # Seconds after which one that says nothing counts as running.
 _TRIES, _TRY_TIME = 3, 15 * 60
 _FORCED = 15
@@ -127,8 +129,9 @@ class GameServer:
         # What a job waits for in the log.
         self._lstHeard: list[str] = []
         self.objNow: asking.Now | None = None
-        self.objLadder = ladder.Ladder(self.own / "ladder.json")
-        self._objManners = manners.Manners(objOwn, self._mind)
+        self.objLadder = ladder.Ladder(self.own / "ladder.json", self.shared_ranks)
+        self._dicAsked: dict[str, float] = {}
+        self._objManners = manners.Manners(objOwn, self._mind, self.objLadder.of)
         # Who is there as far as the log says, and since when.
         self.dicHere: dict[str, tuple[str, float]] = {}
         self._dblAsked = self._dblStarted = 0.0
@@ -660,13 +663,34 @@ class GameServer:
     def _chatted(self, strLine: str) -> bool:
         """Is it something that a player wrote? Then the channel gets it. What came from there does not go back."""
         strHow = self.objGame.says("chat")
-        if not strHow or not self.objOwn.strChannel or not (mchLine := re.search(strHow, strLine)):
+        if not strHow or not (mchLine := re.search(strHow, strLine)):
             return False
         dicSaid = {strKey.rstrip("0123456789"): strIs for strKey, strIs in mchLine.groupdict().items() if strIs}
         strName, strText = asking.clean(dicSaid.get("username", "")), asking.clean(dicSaid.get("message", ""))
+        self._asked(strName, strText)
+        if not self.objOwn.strChannel:
+            return False
         if strName and strText and self.objOwn.blnChannelChat and not any(strOne in strText for strOne in self._lstPassed):
             self.lstNews.append((strName, strText))
         return True
+
+    def _asked(self, strName: str, strText: str) -> None:
+        """Somebody wrote !rank. Everybody in the game reads the answer, but not again and again."""
+        if strText.strip().casefold() not in ("!rank", "!mmr") or not self.objOwn.blnLadder:
+            return
+        strKey, dblNow = strName.casefold(), time.time()
+        if dblNow - self._dicAsked.get(strKey, 0.0) < _ASKS_AGAIN:
+            return
+        self._dicAsked = {strOne: dblAt for strOne, dblAt in self._dicAsked.items() if dblNow - dblAt < _ASKS_AGAIN}
+        self._dicAsked[strKey] = dblNow
+        objHis = self.objLadder.of(strName)
+        strIs = f"rank {objHis.intRank}, MMR {objHis.intXp}" if objHis and objHis.intRank else "no rank yet"
+        self.objEngine.background(lambda: self._say_quietly(f"{strName}: {strIs}"), "game-rank")
+
+    def _say_quietly(self, strText: str) -> None:
+        """Says something in the game, and lets it be when that does not work."""
+        with contextlib.suppress(talking.TalkError):
+            self.say(strText)
 
     # Hearing
 
@@ -735,7 +759,7 @@ class GameServer:
     def _overhear(self) -> None:
         """Keeps the line open to a server that tells of cheats by itself."""
         if self._objEar is None or not self._objEar.open:
-            self._objEar = listening.Ear(self.objGame.talk, self.talk_port, self.password(), self._told)
+            self._objEar = listening.Ear(self.objGame.talk, self.talk_port, self.password(), self._told, self._asked)
 
     def _told(self, strWho: str, strSeen: str, blnSure: bool) -> None:
         """It told of somebody."""
@@ -837,6 +861,10 @@ class GameServer:
         strMost = self.objOwn.dicChosen.get(MOST, "")
         return int(strMost) if strMost.isdecimal() else self.objGame.most
 
+    def shared_ranks(self) -> ranks.Ranks | None:
+        """The ranks it shares with other servers of the same game, unless it keeps its own."""
+        return self.objPart.ranks(self.objGame) if self.objOwn.blnOneRank else None
+
     @property
     def names(self) -> list[str]:
         """Who plays, as far as the game tells."""
@@ -879,8 +907,7 @@ class GameServer:
             ]
             lstSay += [f"{objOne.strName} reached rank {objOne.intRank}" for objOne in self.objLadder.lstRose]
             for strLine in lstSay if self.objOwn.blnLevels else ():
-                with contextlib.suppress(talking.TalkError):
-                    self.say(strLine)
+                self._say_quietly(strLine)
         self._objManners.look(lstNow, strMap, dblNow)
 
     def _mind(self, objOrder: manners.Order) -> None:
@@ -957,7 +984,11 @@ class GameServer:
         if dblNow >= self._dblAsked + _ASK_EVERY:
             self._dblAsked = dblNow
             self.objEngine.background(self._ask, "game-ask")
-            if self.strState == ON and self.objGame.talk in talking.HALO and self.objOwn.strCheaters:
+            if (
+                self.strState == ON
+                and self.objGame.talk in talking.HALO
+                and (self.objOwn.strCheaters or self.objOwn.blnLadder)
+            ):
                 self._overhear()
         if self.strState == ON:
             if self.objGame.strId in mining.GAMES and dblNow >= self._dblDug + _DIG_EVERY:

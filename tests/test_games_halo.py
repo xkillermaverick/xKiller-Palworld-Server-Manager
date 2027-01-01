@@ -17,6 +17,7 @@ from test_games_listening import Halo
 from xkpal.core.games import asking, catalog, halo2, rating, talking
 from xkpal.core.games.asking import Player
 from xkpal.core.games.ladder import Ladder
+from xkpal.core.games.ranks import Ranks
 
 
 def test_what_a_round_is_worth() -> None:
@@ -191,3 +192,93 @@ def test_the_memory_of_a_program() -> None:
         assert objMemory.read(0, 2) == b"MZ"
         with pytest.raises(OSError):
             objMemory.read(-4096 * 1024 * 1024, 4)
+
+
+def _pair(pthRoot: Path, strWhere: str) -> tuple[Ranks, Ladder, Ladder]:
+    """Two servers of one owner that share their ranks."""
+    objRanks = Ranks(pthRoot / strWhere / "ranks.json")
+    return objRanks, *(Ladder(pthRoot / strWhere / f"{strOne}.json", lambda: objRanks) for strOne in ("one", "two"))
+
+
+def test_a_rank_goes_along_to_the_next_server(tmp_path: Path) -> None:
+    """What was won on one server counts on the other, and both begin anew together."""
+    objRanks, objOne, objTwo = _pair(tmp_path, "here")
+    dblAt = 1000.0
+    for _intAt in range(12):
+        dblAt = _play(objOne, dblAt, Player("Ann", 25), Player("Bob", 10))
+    intRank = objOne.best()[0].intRank
+    assert intRank > 8 and objTwo.best() == []
+    objTwo.look([Player("ANN", 0), Player("Cat", 0)], "one", dblAt)
+    assert {objHis.strName: objHis.intRank for objHis in objTwo.best()} == {"ANN": intRank, "Cat": 0}
+    _play(objTwo, dblAt + 15, Player("Cat", 9), Player("Ann", 1))
+    objCat = next(objHis for objHis in objTwo.best() if objHis.strName == "Cat")
+    assert objCat.intXp > 140, "a win over somebody far above brings more"
+    assert objOne.best()[0].intXp == objTwo.best()[0].intXp == objRanks.of("ann").intXp < 1200
+    objOne.forget()
+    assert objRanks.of("Ann") is None and objRanks.parcel([])["anew"] is True
+
+
+class _Website:
+    """Adds up what the computers tell, as the website does it."""
+
+    def __init__(self) -> None:
+        """Knows nobody."""
+        self.dicXp: dict[str, list[int]] = {}
+        self.dicParcel: dict[int, int] = {}
+        self.strMark = "7:1"
+
+    def ask(self, intWho: int, objRanks: Ranks, *tupHere: str, blnLost: bool = False) -> None:
+        """One report. When it is lost, the website has it but the computer never hears that."""
+        dicParcel = json.loads(json.dumps(objRanks.parcel(tupHere)))
+        blnNew = dicParcel["no"] > self.dicParcel.get(intWho, 0)
+        for strName, intXp, intRounds, intChange, intMore in dicParcel["gains"] if blnNew else ():
+            lstHis = self.dicXp.get(strName.casefold())
+            lstNow = [intXp, intRounds] if lstHis is None else [max(lstHis[0] + intChange, 0), lstHis[1] + intMore]
+            self.dicXp[strName.casefold()] = lstNow
+        self.dicParcel[intWho] = max(dicParcel["no"], self.dicParcel.get(intWho, 0))
+        for strName, intXp, intRounds in dicParcel["here"]:
+            self.dicXp.setdefault(strName.casefold(), [intXp, intRounds])
+        setNames = {lstOne[0] for lstOne in dicParcel["gains"] + dicParcel["here"]}
+        if not blnLost:
+            dicXp = {strName: self.dicXp[strName.casefold()] for strName in setNames}
+            objRanks.heard(dicParcel, {"mark": self.strMark, "anew": False, "xp": dicXp})
+
+
+def test_a_rank_goes_along_to_another_computer(tmp_path: Path) -> None:
+    """Nothing is counted twice or lost, also when an answer never came and when both play at once."""
+    objSite = _Website()
+    (objHere, objOne, _objOther), (objThere, objTwo, _objNone) = _pair(tmp_path, "here"), _pair(tmp_path, "there")
+    dblAt = 1000.0
+    for _intAt in range(5):
+        dblAt = _play(objOne, dblAt, Player("Ann", 25), Player("Bob", 10))
+    objHere.parcel([])
+    # This round belongs to the next parcel: the first one is packed already.
+    dblAt = _play(objOne, dblAt, Player("Ann", 25), Player("Bob", 10))
+    objSite.ask(1, objHere, blnLost=True)
+    objSite.ask(1, objHere)
+    assert objSite.dicXp["ann"][0] < objHere.of("Ann").intXp
+    objSite.ask(1, objHere)
+    intXp = objHere.of("Ann").intXp
+    assert objSite.dicXp["ann"] == [intXp, 6] and intXp > 400 and objHere.parcel([])["gains"] == []
+    objTwo.look([Player("Ann", 0), Player("Cat", 0)], "one", 1000.0)
+    objSite.ask(2, objThere, "Ann", "Cat")
+    assert objThere.of("Ann").intXp == intXp and objSite.dicXp["cat"] == [0, 0]
+    # Both computers play before the website hears of it.
+    _play(objOne, dblAt, Player("Ann", 25), Player("Bob", 10))
+    _play(objTwo, 1100.0, Player("Ann", 25), Player("Cat", 10))
+    intFirst, intSecond = objHere.of("Ann").intXp - intXp, objThere.of("Ann").intXp - intXp
+    objSite.ask(1, objHere)
+    objSite.ask(2, objThere)
+    objSite.ask(1, Ranks(tmp_path / "here" / "ranks.json"), "Ann")
+    assert objSite.dicXp["ann"] == [objThere.of("Ann").intXp, 8] == [intXp + intFirst + intSecond, 8]
+    # Somebody presses "Start over" on the website.
+    objThere.heard(objThere.parcel([]), {"mark": "7:2", "anew": True, "xp": {}})
+    assert objThere.of("Ann") is None
+
+
+def test_a_broken_file_of_ranks_is_no_trouble(tmp_path: Path) -> None:
+    """What can be read counts."""
+    strBad = '{"players": [{"name": "Ann", "xp": 500, "rank": 99}, {"name": 5}, 7], "new": [], "parcel": "x"}'
+    (tmp_path / "ranks.json").write_text(strBad, "utf-8")
+    objRanks = Ranks(tmp_path / "ranks.json")
+    assert objRanks.of("ann").intRank == 50 and objRanks.parcel(["Ann"])["here"] == [["Ann", 500, 0]]

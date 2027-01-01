@@ -270,6 +270,7 @@ def ranked(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]
                 "name": objOne.strName,
                 "level": objOne.level,
                 "rank": objOne.intRank,
+                "mmr": objOne.intXp,
                 "played": objOne.dblPlayed,
                 "wins": objOne.intWins,
                 "rounds": objOne.intRounds,

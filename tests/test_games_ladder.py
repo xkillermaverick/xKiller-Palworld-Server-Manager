@@ -9,7 +9,7 @@ from conftest import until
 from test_games_server import _events, add_standin, games  # noqa: F401 - the fixture is used by its name
 from xkpal.core.games import asking, manners
 from xkpal.core.games.asking import Player
-from xkpal.core.games.ladder import Ladder, write_standings
+from xkpal.core.games.ladder import Ladder, Standing, write_standings
 from xkpal.core.games.server import ON
 from xkpal.core.settings import GameServerSettings
 
@@ -89,7 +89,7 @@ def test_levels_and_the_file(tmp_path: Path) -> None:
     objAgain = _ladder(tmp_path)
     assert [(objOne.strName, objOne.level, objOne.intRounds) for objOne in objAgain.best()] == [("Ann", 2, 0)]
     write_standings(objAgain, tmp_path / "all.csv")
-    assert "Ann,,2,0.2,1," in (tmp_path / "all.csv").read_text("utf-8-sig")
+    assert "Ann,,,2,0.2,1," in (tmp_path / "all.csv").read_text("utf-8-sig")
     objAgain.forget()
     assert not _ladder(tmp_path).best()
     (tmp_path / "ladder.json").write_text(
@@ -105,7 +105,10 @@ class _Rules:
         """With these settings."""
         self.lstDone: list[tuple[str, str]] = []
         objOwn = GameServerSettings(strName="Here", **dicOwn)
-        self.objManners = manners.Manners(objOwn, lambda objOrder: self.lstDone.append((objOrder.strDo, objOrder.strWho)))
+        self.dicAll: dict[str, Standing] = {}
+        self.objManners = manners.Manners(
+            objOwn, lambda objOrder: self.lstDone.append((objOrder.strDo, objOrder.strWho)), self.dicAll.get
+        )
         self.dblNow = 1000.0
 
     def look(self, *lstNow: Player, strMap: str = "one") -> None:
@@ -164,3 +167,44 @@ def test_uneven_teams_and_people_to_watch() -> None:
     assert objRules.lstDone[1:] == [("warn", "Bob")]
     objRules.look(objAnn, objBob, objCat, Player("Dan", 0, strTeam="Red"), strMap="two")
     assert len(objRules.lstDone) == 2
+
+
+def test_ranks_that_may_play_here() -> None:
+    """Too low or too high is warned and then removed. Somebody new may stay, unless the host does not want that."""
+    objRules = _Rules(intRankLow=10, intRankHigh=30)
+    objRules.dicAll |= {
+        "Ann": Standing("Ann", intRank=20, intRated=90),
+        "Low": Standing("Low", intRank=4, intRated=90),
+        "High": Standing("High", intRank=31, intRated=3),
+        "New": Standing("New", intRank=2, intRated=9),
+    }
+    lstAll = [Player(strOne) for strOne in ("Ann", "Low", "High", "New", "Nobody")]
+    for _intAt in range(5):
+        objRules.look(*lstAll)
+    assert objRules.lstDone == [("warn", "Low"), ("warn", "High"), ("kick", "Low"), ("kick", "High")]
+    # Whoever rises while playing may go on.
+    objRules.lstDone.clear()
+    for _intAt in range(12):
+        objRules.look(Player("Ann"))
+    objRules.dicAll["Ann"].intRank = 40
+    for _intAt in range(6):
+        objRules.look(Player("Ann"))
+    assert not objRules.lstDone
+    objRules = _Rules(intRankLow=10, blnNewcomers=False, strRankThen="tell")
+    objRules.look(Player("Nobody"))
+    objRules.look(Player("Nobody"))
+    assert objRules.lstDone == [("tell", "Nobody")]
+
+
+def test_somebody_asks_for_their_rank(games, bench, tmp_path: Path) -> None:  # noqa: F811
+    """!rank in the chat is answered for everybody to read, once in a while."""
+    objServer = add_standin(games, tmp_path / "mine")
+    objServer.want(True)
+    until(lambda: objServer.strState == ON and objServer.objTask is None, 20)
+    objServer.objLadder.look([Player("Mia", 1)], "one", 1000.0)
+    objServer.objLadder.of("Mia").intRank, objServer.objLadder.of("Mia").intXp = 12, 1150
+    for strSaid in ("<Mia> !rank", "<Mia> !RANK", "<Ben> !mmr", "<Ben> what is !rank"):
+        objServer.objRunner.press(f"raw {strSaid}")
+    until(lambda: any("Mia: rank 12, MMR 1150" in strLine for strLine in objServer.lstLines))
+    until(lambda: any("Ben: no rank yet" in strLine for strLine in objServer.lstLines))
+    assert sum("Mia: rank" in strLine for strLine in objServer.lstLines) == 1

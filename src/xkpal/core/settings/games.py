@@ -53,9 +53,16 @@ class GameServerSettings:
     strIdleThen: str = "kick"
     intUneven: int = 0
     strUnevenThen: str = "warn"
+    # The ranks that may play here, and if somebody new may, whose rank says nothing yet.
+    intRankLow: int = 0
+    intRankHigh: int = 0
+    strRankThen: str = "kick"
+    blnNewcomers: bool = True
     # Counts who plays how much and how well, see ``games.ladder``, and tells everybody in the game of a new level.
     blnLadder: bool = True
     blnLevels: bool = False
+    # The rank of a player is the same on all servers of this game, see ``games.ranks``.
+    blnOneRank: bool = True
     # xkillerclan.com shows it beside the Palworld server, with its ranking, and can control it.
     blnWebsite: bool = False
     # Whose coming is told.

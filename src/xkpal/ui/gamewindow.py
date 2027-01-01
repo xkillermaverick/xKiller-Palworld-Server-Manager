@@ -464,6 +464,10 @@ class GameWindow(Ask):
         frmRules.choice("If somebody stands idle", "", objOwn, "strIdleThen", MANNERS)
         frmRules.number("Largest difference between teams", "", objOwn, "intUneven", "players", strZero="Any")
         frmRules.choice("If somebody makes it larger", "", objOwn, "strUnevenThen", MANNERS)
+        frmRules.number("Lowest rank", "", objOwn, "intRankLow", strZero="Any")
+        frmRules.number("Highest rank", "", objOwn, "intRankHigh", strZero="Any")
+        frmRules.choice("If somebody has another rank", "", objOwn, "strRankThen", MANNERS)
+        frmRules.switch("Let new players in", "Until ten rounds say something about them.", objOwn, "blnNewcomers")
         wgtWatched = Lines(objOwn.lstWatched, "Name", self._watch, "Add name")
         frmRules.add(Line("Tell me when they join", "", wgtWatched, blnStacked=True))
         return frmRules

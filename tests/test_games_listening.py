@@ -83,16 +83,20 @@ def halo(request: pytest.FixtureRequest) -> Iterator[Halo]:
 def test_what_it_tells(halo: Halo) -> None:
     """Only what happens now, and only names. Nonsense in between does not end the line."""
     lstTold: list[tuple[str, str, bool]] = []
-    objEar = listening.Ear(halo.strTalk, halo.intPort, "secret", lambda *tupOne: lstTold.append(tupOne))
+    lstChat: list[tuple[str, str]] = []
+    objEar = listening.Ear(
+        halo.strTalk, halo.intPort, "secret", lambda *tupOne: lstTold.append(tupOne), lambda *tupOne: lstChat.append(tupOne)
+    )
     until(lambda: len(halo.lstHeard) == (2 if halo.strTalk == "opence" else 1))
     dicCheat = {"type": "event", "event": "cheat", "name": "Ben", "category": "aim", "detail": "snap", "action": "kicked"}
     halo.tell(dicCheat | {"replay": True})
     halo.tell("{")
     halo.tell([1])
-    halo.tell({"type": "event", "event": "chat", "name": "Mia"})
+    halo.tell({"type": "event", "event": "chat", "name": "Mia", "text": "!rank"})
     halo.tell(dicCheat)
     halo.tell({"type": "event", "event": "speed_hack", "names": ["Max", ""], "rate": 1.4, "action": "logged"})
     until(lambda: len(lstTold) == 2)
+    assert lstChat == [("Mia", "!rank")]
     assert lstTold == [("Ben", "aim snap (kicked)", True), ("Max", "speed x1.4 (logged)", False)]
     assert objEar.open
     objEar.close()

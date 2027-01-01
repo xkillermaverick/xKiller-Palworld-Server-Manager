@@ -35,6 +35,8 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (GameServerSettings, "intMemory"): (0, 1024),
     (GameServerSettings, "intCores"): (0, 256),
     (GameServerSettings, "intPing"): (0, 5000),
+    (GameServerSettings, "intRankLow"): (0, 50),
+    (GameServerSettings, "intRankHigh"): (0, 50),
     (GameServerSettings, "intIdle"): (0, 240),
     (GameServerSettings, "intUneven"): (0, 32),
     (LaunchSettings, "intPort"): (1, 65535),

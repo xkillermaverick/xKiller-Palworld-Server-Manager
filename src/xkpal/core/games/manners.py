@@ -1,4 +1,4 @@
-"""House rules for the servers of every game: a slow line, standing idle, teams that are made uneven, and people to watch.
+"""House rules for the servers of every game: a slow line, standing idle, uneven teams, the rank, and people to watch.
 
 These are the rules the old server tools of Halo 2 had. Each one counts only where the game tells what it needs: the ping,
 the points or the team of a player. Somebody is warned first and removed only when it goes on. The team is left alone.
@@ -13,12 +13,18 @@ from dataclasses import dataclass, field
 from ..settings import GameServerSettings
 from ..text import count
 from .asking import Player
+from .ladder import Standing
+from .rating import TOP
 
 TELL, WARN, KICK = "tell", "warn", "kick"
 # So many looks in a row must show a slow line. Everybody has a bad moment.
 _SLOW_LOOKS = 3
 # Seconds between a warning and what follows, and how long somebody is not told the same again.
 _PATIENCE, _QUIET = 45.0, 600.0
+# Seconds after somebody came in which the rank matters. Whoever rises in the middle of a game may finish it.
+_COMES = 150.0
+# The rounds after which the rank of somebody new says something.
+_NEW_ROUNDS = 10
 
 
 @dataclass(slots=True)
@@ -29,6 +35,7 @@ class _Trail:
     intPoints: int | None = None
     dblMoved: float = 0.0
     strTeam: str = ""
+    dblCame: float = 0.0
     dicSaid: dict[str, float] = field(default_factory=dict)
 
 
@@ -45,9 +52,14 @@ class Order:
 class Manners:
     """Watches over the rules of one server."""
 
-    def __init__(self, objOwn: GameServerSettings, fncDo: Callable[[Order], None]) -> None:
-        """``fncDo`` carries out what is decided."""
-        self._objOwn, self._fncDo = objOwn, fncDo
+    def __init__(
+        self,
+        objOwn: GameServerSettings,
+        fncDo: Callable[[Order], None],
+        fncStanding: Callable[[str], Standing | None] = lambda _strName: None,
+    ) -> None:
+        """``fncDo`` carries out what is decided, and ``fncStanding`` knows the rank of somebody."""
+        self._objOwn, self._fncDo, self._fncStanding = objOwn, fncDo, fncStanding
         self._dicHere: dict[str, _Trail] = {}
         self._strMap = ""
         self._dblLooked = 0.0
@@ -65,7 +77,7 @@ class Manners:
         for strKey, objOne in dicNow.items():
             objTrail = self._dicHere.get(strKey)
             if objTrail is None:
-                self._dicHere[strKey] = _Trail(0, objOne.intPoints, dblNow, objOne.strTeam)
+                self._dicHere[strKey] = _Trail(0, objOne.intPoints, dblNow, objOne.strTeam, dblNow)
                 if strKey in setWatched:
                     self._fncDo(Order(TELL, objOne.strName, f"{objOne.strName}, whom you watch, joined {objOwn.strName}"))
                 continue
@@ -73,6 +85,7 @@ class Manners:
                 objTrail.strTeam = objOne.strTeam
                 continue
             self._slow(objTrail, objOne, dblNow)
+            self._rank(objTrail, objOne, dblNow)
             if blnSame and objOne.strTeam != objTrail.strTeam and objTrail.strTeam:
                 self._uneven(objTrail, objOne, dicTeams, dblNow)
             objTrail.strTeam = objOne.strTeam
@@ -100,6 +113,26 @@ class Manners:
                 f"{objOne.strName}, your ping is {objOne.intPing}. At most {intMost} is allowed here.",
                 dblNow,
             )
+
+    def _rank(self, objTrail: _Trail, objOne: Player, dblNow: float) -> None:
+        """Somebody came whose rank is not among those that may play here."""
+        intLow, intHigh = sorted((self._objOwn.intRankLow or 1, self._objOwn.intRankHigh or TOP))
+        if (intLow, intHigh) == (1, TOP) or not self._objOwn.blnLadder or dblNow - objTrail.dblCame > _COMES:
+            return
+        objHis = self._fncStanding(objOne.strName)
+        intRank = max(objHis.intRank, 1) if objHis else 1
+        blnNew = objHis is None or objHis.intRated < _NEW_ROUNDS
+        if intLow <= intRank <= intHigh or (intRank < intLow and blnNew and self._objOwn.blnNewcomers):
+            return
+        self._act(
+            objTrail,
+            "rank",
+            self._objOwn.strRankThen,
+            objOne.strName,
+            f"{objOne.strName} came to {self._objOwn.strName} with rank {intRank}",
+            f"{objOne.strName}, your rank is {intRank}. This server is for ranks {intLow} to {intHigh}.",
+            dblNow,
+        )
 
     def _uneven(self, objTrail: _Trail, objOne: Player, dicTeams: Counter[str], dblNow: float) -> None:
         """Somebody left the smaller team for the larger one."""

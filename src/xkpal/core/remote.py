@@ -366,19 +366,26 @@ def check_use(strInstall: str, strTicket: str, strComputer: str, dicMore: dict[s
 
 
 def report(
-    strToken: str, lstServers: list[dict[str, Any]], lstDone: list[dict[str, Any]]
-) -> tuple[float, list[Order], float]:
-    """Returns how long to wait before the next report, what the website asks for, and from when its settings are."""
-    dicAnswer = _post(
-        services.REPORT, {"token": strToken, "version": __version__, "servers": lstServers, "done": lstDone}
-    ).dicSaid
+    strToken: str, lstServers: list[dict[str, Any]], lstDone: list[dict[str, Any]], dicRanks: dict[str, Any] | None = None
+) -> tuple[float, list[Order], float, dict[str, Any]]:
+    """Returns how long to wait before the next report, what the website asks for, from when its settings are, and the
+    ranks it has for the players in ``dicRanks``.
+    """
+    dicBody = {"token": strToken, "version": __version__, "servers": lstServers, "done": lstDone}
+    dicAnswer = _post(services.REPORT, dicBody | ({"mmr": dicRanks} if dicRanks else {})).dicSaid
+    varRanks = dicAnswer.get("mmr")
     lstOrders = []
     varAsked = dicAnswer.get("orders")
     for varRaw in varAsked[:50] if isinstance(varAsked, list) else []:
         if isinstance(varRaw, dict) and isinstance(varRaw.get("id"), int) and not isinstance(varRaw["id"], bool):
             itrWords = (str(varRaw.get(strName) or "") for strName in ("server", "do", "text"))
             lstOrders.append(Order(varRaw["id"], *itrWords))
-    return _number(dicAnswer.get("every"), 5, 300, 20), lstOrders, _number(dicAnswer.get("settings"), 0, 1e11, 0)
+    return (
+        _number(dicAnswer.get("every"), 5, 300, 20),
+        lstOrders,
+        _number(dicAnswer.get("settings"), 0, 1e11, 0),
+        (varRanks if isinstance(varRanks, dict) else {}),
+    )
 
 
 def leave(strToken: str) -> None:

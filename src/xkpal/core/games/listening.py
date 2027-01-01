@@ -38,8 +38,18 @@ def told(dicSaid: dict[str, Any]) -> list[tuple[str, str, bool]]:
 class Ear:
     """The open line to one server."""
 
-    def __init__(self, strTalk: str, intPort: int, strPassword: str, fncHeard: Callable[[str, str, bool], None]) -> None:
-        """Opens it in a thread of its own. ``fncHeard`` gets each name, what was seen, and if it is sure."""
+    def __init__(
+        self,
+        strTalk: str,
+        intPort: int,
+        strPassword: str,
+        fncHeard: Callable[[str, str, bool], None],
+        fncChat: Callable[[str, str], None] = lambda _strName, _strText: None,
+    ) -> None:
+        """Opens it in a thread of its own. ``fncHeard`` gets each name, what was seen, and if it is sure. ``fncChat``
+        gets what somebody wrote.
+        """
+        self._fncChat = fncChat
         self._strTalk, self._intPort, self._strPassword, self._fncHeard = strTalk, intPort, strPassword, fncHeard
         self._objLoop: asyncio.AbstractEventLoop | None = None
         self._objTask: asyncio.Task[None] | None = None
@@ -98,7 +108,10 @@ class Ear:
                     if dicSaid.get("ok") is not True:
                         return
                     if self._strTalk == "opence":
-                        await objLine.send_json({"type": "subscribe", "events": ["moderation"]})
+                        await objLine.send_json({"type": "subscribe", "events": ["moderation", "chat"]})
                 elif dicSaid.get("type") == "event" and not dicSaid.get("replay"):
                     for tupOne in told(dicSaid):
                         self._fncHeard(*tupOne)
+                    if dicSaid.get("event") == "chat":
+                        varText = dicSaid.get("text") or dicSaid.get("message")
+                        self._fncChat(str(dicSaid.get("name") or dicSaid.get("player") or ""), str(varText or ""))
