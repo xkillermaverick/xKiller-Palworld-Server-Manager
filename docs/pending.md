@@ -8,6 +8,20 @@ The repository is called **xKillerOutpost** since January 1, 2027 (the owner ren
 
 ## Where the work stopped
 
+January 1, 2027, afternoon. Everything is on `main` as 3.7.0 and **nothing of it is released**: that needs the owner's word, a tag and a second look at the notes.
+
+Added last, after that morning's build:
+
+- **Give** items, Pals, experience and technology points, and send one player to another (`core/giving.py`), both through PalDefender.
+- **Points and shop**: players collect points for their time and get things for them.
+- **The map** shows ways, last places and your own pins. A mod has a full page and installs by itself.
+- **The account card** shows rank, picture and badges of whoever is signed in with an xKiller account.
+- **The installer asks** when a newer version is out (`packaging/newest.iss`).
+- **Caddy** starts without HTTP/3 when another program holds its port for UDP (`front._udp_taken`).
+- **The name of the repository** is xKillerOutpost everywhere.
+
+Giving, sending and the shop were only tried with a stand-in of PalDefender. A real server with PalDefender has to come next, before the release.
+
 January 1, 2027: servers of other games are in (section 5d of [todo.md](todo.md) says what is left). He wants one tool for every server, so 5d goes before the list below, and Command keeps what belongs to a PC.
 
 December 30, 2026. The open jobs are in [todo.md](todo.md); this is the order for the next days.
