@@ -18,7 +18,8 @@ import pytest
 import panel_standin
 import standin
 from conftest import Bench, until
-from xkpal.core import process, ways
+from xkpal.core import presets, process, ways
+from xkpal.core.ampsettings import AmpSettings
 from xkpal.core.layout import LINUX, WINDOWS, ServerLayout, carry_settings
 from xkpal.core.process import LaunchError
 from xkpal.core.settings import LaunchSettings, WaySettings
@@ -396,6 +397,32 @@ def test_amp_answers(panel: panel_standin.PanelStandin) -> None:
     assert panel.lstOrders == ["Start", "Stop", "Kill", "UpdateApplication"]
 
 
+def test_settings_go_to_amp(panel: panel_standin.PanelStandin, tmp_path: Path) -> None:
+    """Under AMP's own names and in its own way of writing. What it has no place for is named."""
+    objAmp = panels.Amp(panel.strUrl, panel_standin.USER, panel_standin.PASSWORD, panel_standin.PALWORLD)
+    objThere = AmpSettings(tmp_path / "waiting-amp.json", objAmp)
+    dicTheirs = objThere.theirs()
+    assert (dicTheirs["ExpRate"], dicTheirs["ServerPlayerMaxNum"]) == ("1", "20") and "PublicPort" not in dicTheirs
+    assert presets.sort_out(dicTheirs).dicValues["CrossplayPlatforms"] == "(Steam,Xbox)"
+    objThere.note({"ExpRate": "2.500000", "ServerDescription": '"Hello, all"', "CrossplayPlatforms": "(Steam,PS5)"})
+    objThere.note({"AdminPassword": '"secret"', "ServerPlayerMaxNum": "32", "DayTimeSpeedRate": "2.000000"})
+    # It goes on waiting when the app was closed meanwhile.
+    objAgain = AmpSettings(tmp_path / "waiting-amp.json", objAmp)
+    assert objAgain.send() == ["DayTimeSpeedRate"] and not objAgain.dicWaiting
+    assert not (tmp_path / "waiting-amp.json").exists()
+    assert panel.dicOptions["Meta.GenericModule.ExpRate"] == "2.500000"
+    assert panel.dicOptions["Meta.GenericModule.ServerDescription"] == "Hello, all"
+    assert panel.dicOptions["Meta.GenericModule.CrossplayPlatforms"] == "Steam,PS5"
+    assert panel.dicOptions["GenericModule.App.RemoteAdminPassword"] == "secret"
+    assert panel.dicOptions["GenericModule.App.MaxUsers"] == "32"
+    objAgain.note({"ExpRate": "3.000000"})
+    objAmp._strPassword = "wrong"
+    objAmp._dicSessions.clear()
+    with pytest.raises(ways.WayError):
+        objAgain.send()
+    assert objAgain.dicWaiting == {"ExpRate": "3.000000"}
+
+
 def test_amp_refuses(panel: panel_standin.PanelStandin) -> None:
     """A wrong password is explained, and is not part of what the user reads."""
     with pytest.raises(ways.WayError, match="did not let this user in") as excFound:
@@ -434,7 +461,16 @@ def test_a_day_with_amp(bench: Bench, panel: panel_standin.PanelStandin) -> None
     objWay = WaySettings(strWay="kept", strKeeper="amp", strUrl=panel.strUrl, strUser=panel_standin.USER)
     objWay.strKept = panel_standin.PALWORLD
     objEngine.use_way(objWay, panel_standin.PASSWORD)
+    # AMP writes the file from its own settings at the start, so a change has to be there before that.
+    panel.fncOrder = lambda strOrder: (lstThen.append(panel.dicOptions["Meta.GenericModule.ExpRate"]), follow(strOrder))
+    lstThen: list[str] = []
+    assert objEngine.change_world_settings({"ExpRate": "4.000000"})
+    assert objEngine.settings_in_amp().dicValues["bIsPvP"] == "False"
     bench.up()
+    assert lstThen == ["4.000000"]
+    panel.fncOrder = follow
+    objEngine.give_amp_everything()
+    assert panel.dicOptions["GenericModule.App.MaxUsers"] != "20"
     objEngine.restart_server()
     until(lambda: "Server restarted" in bench.titles())
     bench.ready()

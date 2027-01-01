@@ -14,10 +14,11 @@ from typing import TYPE_CHECKING, Any
 from .. import account, download, eventlook, ini, language, themefile, versions, ways
 from ..addons import Addons
 from ..allowance import Allowance
+from ..ampsettings import AmpSettings
 from ..commercial import License
 from ..door import Door
 from ..eventfile import EventFile
-from ..events import EventBus, History, Kind
+from ..events import EventBus, History, Kind, Level
 from ..features import FeatureHost
 from ..greetings import Greetings
 from ..guard import Guard
@@ -41,6 +42,7 @@ from ..transfers import Transfers
 from ..tuning import NORMAL, EngineConfig, SpeedLog
 from ..usage import Usage
 from ..versions import VersionLog
+from ..ways.panels import Amp
 from ..website import Website
 from ..worldconfig import WorldConfig
 from .states import Busy, Ended, Held, SettingsChanged, Snapshot, State
@@ -207,6 +209,7 @@ class Base:
             )
             self.objProcess.objDeputy = self.objDeputy
             self.objWorld: WorldConfig | None = WorldConfig(self.objLayout, self.objPaths.pthRoot / "waiting-settings.json")
+            self._join_amp()
             self.objTuning: EngineConfig | None = EngineConfig(self.objLayout, self.objPaths.pthRoot / "waiting-engine.json")
             self.objGuard: Guard | None = Guard(self.objLayout, self.objPaths.pthRoot / "waiting-paldefender.json")
             # The power can go while the version changes.
@@ -214,7 +217,31 @@ class Base:
                 if versions.put_right(self.objLayout):
                     logApp.warning("A change of the Palworld version was not finished, so it was undone")
         else:
-            self.objLayout = self.objProcess = self.objWorld = self.objTuning = self.objGuard = None
+            self.objLayout = self.objProcess = self.objWorld = self.objTuning = self.objGuard = self.objAmp = None
+
+    def _join_amp(self) -> None:
+        """Lets AMP hear of every change, when it is AMP that runs the server."""
+        self.objAmp: AmpSettings | None = None
+        objKeeper = getattr(self.objProcess, "objKeeper", None)
+        if isinstance(objKeeper, Amp) and self.objWorld is not None:
+            self.objAmp = AmpSettings(self.objPaths.pthRoot / "waiting-amp.json", objKeeper)
+            self.objWorld.fncChanged = self.objAmp.note
+            objKeeper.fncBefore = self.tell_amp
+
+    def tell_amp(self) -> None:
+        """Gives AMP the changes that wait for it. They go on waiting when it does not take them."""
+        if self.objAmp is None:
+            return
+        try:
+            lstMissing = self.objAmp.send()
+        except ways.WayError as excError:
+            self.announce_event(
+                Kind.NOTE, "AMP does not have the newest settings yet", f"{excError} They are sent again.", Level.WARNING
+            )
+            return
+        if lstMissing:
+            strNames = ", ".join(lstMissing)
+            self.announce_event(Kind.NOTE, "AMP has no place for some settings", f"Change them in AMP: {strNames}.")
 
     def use_deputy(self, objDeputy: Deputy) -> None:
         """Lets the service start and end the server while it rests."""

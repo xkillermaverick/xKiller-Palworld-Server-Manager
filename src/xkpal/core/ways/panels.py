@@ -12,7 +12,7 @@ import socket
 import threading
 import urllib.error
 import urllib.request
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.parse import quote, urlsplit
 
@@ -119,6 +119,8 @@ class Amp(Keeper):
         self._strUrl, self._strUser, self._strPassword = strUrl, strUser.strip(), strPassword
         self._dicSessions: dict[str, str] = {}
         self._lckSession = threading.Lock()
+        # Called when its part of AMP answers and before the server starts, because AMP writes the settings file then.
+        self.fncBefore: Callable[[], object] = lambda: None
 
     def _sign_in(self, strBase: str) -> str:
         """Signs in once and remembers the session."""
@@ -208,7 +210,28 @@ class Amp(Keeper):
                     lambda: bool(self._instance().get("Running")), 90, "AMP did not start this server's part in time."
                 )
                 self.wait_for(self._answers, 60, "This server's part of AMP does not answer yet. Try again in a minute.")
+        self.fncBefore()
         self._ask(self._server, "Core/Start")
+
+    def options(self) -> dict[str, str]:
+        """Every setting AMP has for this server, by the name AMP gives it."""
+        varAll = self._ask(self._server, "Core/GetSettingsSpec")
+        dicAll: dict[str, str] = {}
+        for varGroup in varAll.values() if isinstance(varAll, dict) else ():
+            for dicOne in varGroup if isinstance(varGroup, list) else ():
+                if isinstance(dicOne, dict) and dicOne.get("Node") and not dicOne.get("ReadOnly"):
+                    varIs = dicOne.get("CurrentValue")
+                    if isinstance(varIs, list):
+                        varIs = ",".join(map(str, varIs))
+                    dicAll[str(dicOne["Node"])] = "" if varIs is None else str(varIs)
+        if not dicAll:
+            raise WayError("AMP does not show this user the settings of the server.")
+        return dicAll
+
+    def set_options(self, dicNew: Mapping[str, str]) -> None:
+        """Changes some of them. They count from the next start of the server."""
+        if self._ask(self._server, "Core/SetConfigs", data=dict(dicNew)) is False:
+            raise WayError("AMP did not take the settings. Its user needs the right to change them.")
 
     def _answers(self) -> bool:
         """Says if the server's part of AMP lets this app in."""

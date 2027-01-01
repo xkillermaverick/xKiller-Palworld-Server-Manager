@@ -165,6 +165,9 @@ class World(SettingsPage):
         self.mnuChoices.addSeparator()
         self.mnuChoices.addAction(shown("Save as preset"), self._keep)
         self.mnuChoices.addAction(shown("Import from file"), self._import)
+        if self.objEngine.objAmp is not None:
+            self.mnuChoices.addAction(shown("Fill in what AMP has"), self._from_amp)
+            self.mnuChoices.addAction(shown("Send everything to AMP"), self._to_amp)
         if lstMine:
             mnuExport, mnuRemove = (
                 self.mnuChoices.addMenu(shown("Export preset")),
@@ -198,6 +201,20 @@ class World(SettingsPage):
         )
         if strPath:
             self.objBridge.attempt(lambda: self._fill_in(Path(strPath).stem, presets.bring(Path(strPath))))
+
+    def _from_amp(self) -> None:
+        """Fills in the settings as they are in AMP."""
+        self.objBridge.run(self.objEngine.settings_in_amp, lambda objFound: self._fill_in("AMP", objFound))
+
+    def _to_amp(self) -> None:
+        """Makes the settings in AMP the same as the saved ones here."""
+        if Ask.sure(
+            self.frmWindow,
+            "Send everything to AMP?",
+            "The settings here replace the ones in AMP, with the name and the passwords. They count from the next start.",
+            "Send",
+        ):
+            self.objBridge.run(self.objEngine.give_amp_everything, strSaid="AMP has every world setting now")
 
     def _fill_in(self, strName: str, objFound: presets.Found) -> None:
         """Fills in what was found. When there is more to say than that, it is said first."""

@@ -170,7 +170,7 @@ class Found:
     lstWrong: list[str] = field(default_factory=list)
 
 
-def _sort_out(dicRaw: Mapping[str, object]) -> Found:
+def sort_out(dicRaw: Mapping[str, object]) -> Found:
     """Checks every value, and gives old names their new ones. A setting under its right name always counts more."""
     objFound, dicKnown = Found(), {strKey.lower(): strKey for strKey in catalog.BY_KEY}
     for strKey, varRaw in sorted(dicRaw.items(), key=lambda tupOne: tupOne[0] not in catalog.BY_KEY):
@@ -227,7 +227,7 @@ def bring(pthLocation: Path) -> Found:
     else:
         strText, _ = ini.read_text(pthLocation)
         dicRaw = _from_amp(strText) if strKind == ".kvp" else ini.understand(strText, catalog.BY_KEY).dicValues
-    objFound = _sort_out(dicRaw)
+    objFound = sort_out(dicRaw)
     if not objFound.dicValues and not objFound.dicPersonal:
         raise ValueError("No Palworld settings were found in that file.")
     return objFound

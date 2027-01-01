@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .. import account, away, backup, doctor, gamecopies, mending, saves, seasons, text
+from .. import account, away, backup, doctor, gamecopies, mending, presets, saves, seasons, text
 from ..addons import SAVE_TOOLS
 from ..backup import Backup, BackupError
 from ..catalog import SECRET_KEYS
@@ -251,13 +251,27 @@ class WorldJobs(Steps):
         if self._objTask is not None and self._enmTaskState is not None:
             raise Busy(f"Wait for this to finish first: {self._objTask.strName}.")
         self._note_values("World setting", dicChanges, objWorld.raw(), SECRET_KEYS)
-        if objProcess.running():
-            objWorld.hold(dicChanges)
-            self._objWake.set()
-            return False
-        objWorld.write(dicChanges)
+        blnRunning = objProcess.running()
+        (objWorld.hold if blnRunning else objWorld.write)(dicChanges)
         self._objWake.set()
-        return True
+        if self.objAmp is not None:
+            self.background(self.tell_amp, "amp-settings")
+        return not blnRunning
+
+    def settings_in_amp(self) -> presets.Found:
+        """The world settings as AMP has them, which are the ones that count at the next start."""
+        if self.objAmp is None:
+            raise LaunchError("AMP does not run this server.")
+        return presets.sort_out(self.objAmp.theirs())
+
+    def give_amp_everything(self) -> None:
+        """Makes the settings in AMP the same as here."""
+        if self.objAmp is None:
+            raise LaunchError("AMP does not run this server.")
+        self.objAmp.note(self._need()[2].raw())
+        lstMissing = self.objAmp.send()
+        strDetail = f"Without a place there: {', '.join(lstMissing)}" if lstMissing else ""
+        self.announce_event(Kind.NOTE, "AMP has every world setting now", strDetail, Level.GOOD)
 
     def change_tuning(self, dicChanges: Mapping[str, object]) -> bool:
         """The server's speed, in Engine.ini. The answer means the same as for the world settings."""

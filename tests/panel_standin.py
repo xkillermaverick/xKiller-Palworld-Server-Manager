@@ -21,6 +21,16 @@ class PanelStandin:
         self.blnUp, self.blnInstanceUp = False, False
         self.intLogins = 0
         self.setSessions: set[str] = set()
+        # What AMP keeps of the world settings, by its own names.
+        self.dicOptions = {
+            "Meta.GenericModule.ExpRate": "1",
+            "Meta.GenericModule.bIsPvP": "False",
+            "Meta.GenericModule.ServerDescription": "From AMP",
+            "Meta.GenericModule.CrossplayPlatforms": "Steam,Xbox",
+            "Meta.GenericModule.PublicPort": "{{$ServerPort}}",
+            "GenericModule.App.MaxUsers": "20",
+            "GenericModule.App.RemoteAdminPassword": "",
+        }
         self.fncOrder: Callable[[str], None] = lambda _strOrder: None
         objPanel = self
 
@@ -94,6 +104,12 @@ class PanelStandin:
             case "Core/GetStatus":
                 dicNumbers = {"CPU Usage": {"Percent": 12}, "Memory Usage": {"RawValue": 5000}}
                 return {"State": 20 if self.blnUp else 0, "Metrics": dicNumbers}
+            case "Core/GetSettingsSpec":
+                lstAll = [{"Node": strNode, "CurrentValue": strIs} for strNode, strIs in self.dicOptions.items()]
+                return {"Palworld": lstAll[:4], "Limits": [*lstAll[4:], {"Node": "Core.Version", "ReadOnly": True}]}
+            case "Core/SetConfigs":
+                self.dicOptions |= dicBody["data"]
+                return True
             case "Core/GetUpdates":
                 return {"ConsoleEntries": [{"Contents": "The server says hello"}]}
         self._order(strWhat.removeprefix("Core/"))

@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 import secrets
 import string
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -66,6 +66,8 @@ class WorldConfig:
                 self.dicWaiting = {str(strKey): str(varValue) for strKey, varValue in varChanges.items()}
                 self.blnWhole = varStored.get("whole") is True
         self._tupCache: tuple[tuple[int, int], Connection] | None = None
+        # Hears of every change that is made here, for a program that has settings of its own.
+        self.fncChanged: Callable[[Mapping[str, str]], None] = lambda _dicChanges: None
 
     def raw(self, *, blnIncludeWaiting: bool = True) -> dict[str, str]:
         """Current values. Settings the file leaves out use the server's own defaults."""
@@ -137,6 +139,7 @@ class WorldConfig:
 
     def hold(self, dicChanges: Mapping[str, str]) -> None:
         """Keep changes for the next start."""
+        self.fncChanged(dicChanges)
         self.dicWaiting.update(dicChanges)
         if self.blnWhole:
             self._store_waiting()
@@ -149,6 +152,7 @@ class WorldConfig:
 
     def write(self, dicChanges: Mapping[str, str]) -> None:
         """Write now. Only call this while the server is stopped."""
+        self.fncChanged(dicChanges)
         pthLocation = self.objLayout.world_settings
         objFound = self.found()
         dicCurrent = {} if self.blnWhole else objFound.dicValues or self.defaults()
