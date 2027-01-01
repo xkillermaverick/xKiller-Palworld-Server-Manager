@@ -85,6 +85,18 @@ class WorldConfig:
         except (ini.IniError, OSError):
             return {}
 
+    def settings(self) -> list[catalog.Setting]:
+        """What the installed version of the server understands, and what it has that this app does not know yet.
+
+        An older version has no use for a newer setting. What stands in the file is always shown, whoever wrote it.
+        """
+        dicUsual = self.defaults()
+        setThere = {*dicUsual, *self.found().dicValues, *self.dicWaiting}
+        # An example file that lists only a few settings is not a list of all of them.
+        blnWhole = len(dicUsual) >= len(catalog.SETTINGS) // 2
+        lstKnown = [objOne for objOne in catalog.SETTINGS if not blnWhole or objOne.strKey in setThere]
+        return [*lstKnown, *catalog.unknown(self.raw())]
+
     def found(self) -> ini.Rescue:
         """What the file itself says, even when the server would not be able to read it."""
         try:

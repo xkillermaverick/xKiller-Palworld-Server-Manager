@@ -57,9 +57,8 @@ class World(SettingsPage):
             self.read()
 
     def load(self) -> tuple[Sequence[Setting], dict[str, str]]:
-        """Every setting this app knows, and what a newer server added."""
-        dicSaved = self.objEngine.objWorld.raw()
-        return [*catalog.SETTINGS, *catalog.unknown(dicSaved)], dicSaved
+        """Every setting the installed version of the server understands."""
+        return self.objEngine.objWorld.settings(), self.objEngine.objWorld.raw()
 
     def store(self, dicChanges: dict[str, str]) -> bool:
         """Saves the changes, or keeps them for the next restart."""

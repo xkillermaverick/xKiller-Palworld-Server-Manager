@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import shutil
 import time
-from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -58,9 +57,9 @@ def _layout(objHost: Host) -> ServerLayout:
 # Settings
 
 
-def _known(dicValues: Mapping[str, str]) -> list[Setting]:
+def _known(objWorld: WorldConfig) -> list[Setting]:
     """Every setting that can be shown, also those of a newer server."""
-    return [objOne for objOne in (*catalog.SETTINGS, *catalog.unknown(dicValues)) if objOne.strKey not in CLOSED]
+    return [objOne for objOne in objWorld.settings() if objOne.strKey not in CLOSED]
 
 
 def _shown(objSetting: Setting, strRaw: str) -> Any:
@@ -76,7 +75,7 @@ def settings(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, A
     dicValues, dicUsual = objWorld.raw(), objWorld.defaults()
     setWaiting = set(objWorld.pending())
     dicRows: dict[str, list[dict[str, Any]]] = {strGroup: [] for strGroup, _strTitle in catalog.GROUPS}
-    for objOne in _known(dicValues):
+    for objOne in _known(objWorld):
         strUsual = dicUsual.get(objOne.strKey, objOne.strDefault)
         dicRows.setdefault(objOne.strGroup, []).append(
             {
@@ -108,7 +107,7 @@ def change_settings(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[s
     varValues = dicAsked.get("values")
     if not isinstance(varValues, dict) or not varValues or len(varValues) > 300:
         raise SiteError("Nothing was changed.")
-    dicKnown = {objOne.strKey: objOne for objOne in _known(_world(objHost).raw())}
+    dicKnown = {objOne.strKey: objOne for objOne in _known(_world(objHost))}
     dicChanges: dict[str, str] = {}
     for strKey, varValue in varValues.items():
         objSetting = dicKnown.get(strKey)

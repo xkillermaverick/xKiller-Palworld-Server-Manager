@@ -32,7 +32,7 @@ Settings from elsewhere, for 3.2.0. Asked for on December 28, 2026.
 ## 3. Palworld versions
 
 - [x] Detect the version of the installed server and the one a world was last played with, and show both.
-- [ ] Offer only the settings that version understands.
+- [x] Offer only the settings that version understands (`WorldConfig.settings`): what neither the server's own example file nor the world's file has is left out, in the app and on the control panel.
 - [x] Stay on a version: no updates until you say so.
 - [x] Keep the version before each update, and go back to it, with a backup first and the world of that time when you want it. A change that breaks off is undone.
 - [x] Older versions from Steam, which only gives them to an account that owns Palworld. The password is typed at Steam's own program. Not tried with a real account.

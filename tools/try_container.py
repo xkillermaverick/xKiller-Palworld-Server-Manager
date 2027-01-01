@@ -92,6 +92,12 @@ def main() -> int:
         assert ask("/api/state")["state"] == "no_server"
         ask("/api/act", {"action": "update"})
         wait("The server from Steam", lambda: ask("/api/state")["state"] == "stopped", 1500)
+        from xkpal.core import catalog
+        from xkpal.core.site.answers.world import CLOSED
+
+        setShown = {dicOne["key"] for dicGroup in ask("/api/settings")["groups"] for dicOne in dicGroup["settings"]}
+        setKnown = {objOne.strKey for objOne in catalog.SETTINGS} - CLOSED
+        print(f"Not in this version: {sorted(setKnown - setShown)}. New in it: {sorted(setShown - setKnown)}.")
         ask("/api/act", {"action": "start"})
         wait("The server runs", lambda: ask("/api/state")["link"] == "ready", 300)
         docker("stop", NAME)
