@@ -54,7 +54,17 @@ function edit(dicOne, dicAll) {
   const blnNew = !dicOne.id;
   return open(blnNew ? "New entry" : "Edit entry", (close) => {
     let [strWhen, setDays] = [dicOne.when, new Set(dicOne.days)];
-    const elmDo = choice(dicAll.kinds, dicOne.do, "What", () => fit());
+    // Each server can do its own things. What was chosen stays where it can.
+    const kinds = (strServer) => (strServer ? dicAll.gameKinds : dicAll.kinds);
+    const lstServers = [...(dicAll.kinds.length ? [["", "Palworld"]] : []), ...dicAll.games.map(([strId, strName]) => [strId, strName, "no"])];
+    const elmServer = choice(lstServers, dicOne.server, "Server", () => {
+      const strWas = elmDo.value;
+      elmDo.replaceChildren(...kinds(elmServer.value).map(([strDo, strTitle]) => make("option", { value: strDo }, strTitle)));
+      elmDo.value = strWas;
+      if (elmDo.selectedIndex < 0) elmDo.selectedIndex = 0;
+      fit();
+    });
+    const elmDo = choice(kinds(dicOne.server), dicOne.do, "What", () => fit());
     const { elmInput: elmText, elmAll: elmWords } = field("Message", { maxlength: 300, value: ["say", "command"].includes(dicOne.do) ? dicOne.text : "" });
     // A preset that was deleted stays in the list, so nothing else is chosen by accident.
     const lstSets = dicOne.do === "preset" && dicOne.text && !dicAll.presets.includes(dicOne.text) ? [[dicOne.text, `${dicOne.text} (deleted)`]] : [];
@@ -104,6 +114,7 @@ function edit(dicOne, dicAll) {
 
     /** Everything as the server wants it. */
     const chosen = () => ({
+      server: elmServer.value,
       do: elmDo.value,
       text: elmDo.value === "preset" ? elmPreset.value : elmText.value,
       hours: Number(elmHours.value) || 0,
@@ -122,6 +133,7 @@ function edit(dicOne, dicAll) {
       if (await sure("Delete this entry?", "", "Delete", true)) close((await post("/api/timetable/remove", { id: dicOne.id })).said);
     };
     return [
+      ...(dicAll.games.length || dicOne.server ? [row("Server", elmServer)] : []),
       row("What", elmDo),
       elmWords,
       elmSet,
@@ -153,7 +165,7 @@ export async function show(elmPage) {
     say(strSaid);
     await read();
   }
-  const fresh = () => ({ do: dicAll.kinds[0][0], text: "", when: "days", time: "04:00", days: WEEKDAYS.map(([strDay]) => strDay), every: 360, date: "", warn: 10, who: "always", late: false, hours: 0 });
+  const fresh = () => ({ server: dicAll.kinds.length ? "" : dicAll.games[0][0], do: (dicAll.kinds[0] || dicAll.gameKinds[0])[0], text: "", when: "days", time: "04:00", days: WEEKDAYS.map(([strDay]) => strDay), every: 360, date: "", warn: 10, who: "always", late: false, hours: 0 });
 
   /** One of the next seven days, with what happens on it. */
   function column(lstDay, intDay) {
@@ -185,7 +197,7 @@ export async function show(elmPage) {
   /** Draws the whole page. */
   function draw() {
     const blnAny = dicAll.plans.length > 0;
-    elmTop.replaceChildren(...[blnAny || !dicAll.on ? toggle(dicAll.on, "Timetable", (blnOn) => post("/api/timetable/switch", { on: blnOn }).then(read)) : null, dicAll.on && dicAll.kinds.length ? button("Add", () => change(fresh()), "primary", "plus") : null].filter(Boolean));
+    elmTop.replaceChildren(...[blnAny || !dicAll.on ? toggle(dicAll.on, "Timetable", (blnOn) => post("/api/timetable/switch", { on: blnOn }).then(read)) : null, dicAll.on && dicAll.kinds.length + dicAll.games.length ? button("Add", () => change(fresh()), "primary", "plus") : null].filter(Boolean));
     // Everybody plans in the time of the server's computer. Somebody far away has to know that.
     const blnFar = dicAll.ahead !== -new Date().getTimezoneOffset();
     elmZone.hidden = !blnFar || !blnAny;

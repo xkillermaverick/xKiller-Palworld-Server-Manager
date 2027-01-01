@@ -41,6 +41,20 @@ NEEDS: Mapping[str, str] = {
 MOST = 100
 
 
+def _games(objHost: Host, objCaller: Caller) -> list[list[str]]:
+    """The servers of other games that somebody may plan for, each with its name."""
+    if not objCaller.objPerson.may("games") or "games" in objHost.options.lstHidden:
+        return []
+    return [[objOne.strId, objOne.strName] for objOne in objHost.objEngine.settings.objGames.lstServers]
+
+
+def _may_plan(objHost: Host, objCaller: Caller, objPlan: PlanSettings) -> bool:
+    """Says if somebody may change this entry."""
+    if objPlan.strServer:
+        return objPlan.strServer in [strId for strId, _strName in _games(objHost, objCaller)]
+    return _may(objHost, objCaller, objPlan.strDo)
+
+
 def _may(objHost: Host, objCaller: Caller, strDo: str) -> bool:
     """Says if somebody may plan this. A page that is hidden is closed for the timetable too."""
     strPage = {"preset": "world", "command": "console", "backup": "backups", "season": "backups", "reset": "backups"}.get(
@@ -54,7 +68,7 @@ def _find(objHost: Host, objCaller: Caller, dicAsked: Asked) -> PlanSettings:
     strId = text_of(dicAsked, "id", 60)
     for objPlan in objHost.objEngine.settings.objTimetable.lstPlans:
         if objPlan.strId == strId:
-            if not _may(objHost, objCaller, objPlan.strDo):
+            if not _may_plan(objHost, objCaller, objPlan):
                 raise SiteError("You do not have permission to do that.")
             return objPlan
     raise SiteError("That entry is not there any more.")
@@ -71,16 +85,17 @@ def _row(objHost: Host, objCaller: Caller, objPlan: PlanSettings) -> dict[str, A
     objPart = objHost.objEngine.objFeatures.get("timetable")
     objMark = objPart.dicMarks.get(objPlan.strId) if objPart and objPlan.blnOn else None
     dblNext = objPart.dicDue.get(objPlan.strId) if objPart and objPlan.blnOn else None
-    blnMine = _may(objHost, objCaller, objPlan.strDo)
+    blnMine = _may_plan(objHost, objCaller, objPlan)
     # A command can hold what only those should read who may type one. Where a program lies is nobody's business.
     blnTold = blnMine or objPlan.strDo not in ("command", "program")
     return {
         "id": objPlan.strId,
         "on": objPlan.blnOn,
         "mine": blnMine,
+        "server": objPlan.strServer,
         "do": objPlan.strDo,
         "text": objPlan.strText if blnTold else "",
-        "title": schedule.title_of(objPlan) if blnTold else schedule.TITLES[objPlan.strDo],
+        "title": schedule.title_for(objHost.objEngine.settings, objPlan) if blnTold else schedule.TITLES[objPlan.strDo],
         "words": schedule.plan_words(objPlan),
         "when": objPlan.strWhen,
         "time": objPlan.strTime,
@@ -107,6 +122,8 @@ def look(objHost: Host, objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
         "on": objEngine.objFeatures.is_on("timetable"),
         "plans": [_row(objHost, objCaller, objPlan) for objPlan in objEngine.settings.objTimetable.lstPlans],
         "kinds": [[strDo, strTitle] for strDo, strTitle in schedule.TITLES.items() if _may(objHost, objCaller, strDo)],
+        "games": _games(objHost, objCaller),
+        "gameKinds": [[strDo, strTitle] for strDo, strTitle in schedule.GAME_TITLES.items()],
         "closing": sorted(schedule.CLOSING),
         "presets": list(_presets(objHost)) if _may(objHost, objCaller, "preset") else [],
         # The times are those of the server's computer, which can be in another part of the world than the reader.
@@ -130,7 +147,7 @@ def save(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
     objNew = from_dict(PlanSettings, varWanted)
     if not isinstance(varWanted, dict) or varWanted.get("do") != objNew.strDo:
         raise SiteError("Nothing was changed.")
-    if not _may(objHost, objCaller, objNew.strDo):
+    if not _may_plan(objHost, objCaller, objNew):
         raise SiteError("You do not have permission to do that.")
     if objOld is None and len(lstPlans) >= MOST:
         raise SiteError(f"The timetable has room for {MOST} entries.")

@@ -187,6 +187,8 @@ class Games(BaseRuntime):
         if blnFiles and not self._ours(objServer.root):
             raise GameError("The app did not make this folder, so it does not delete it.")
         self.options.lstServers = [objOne for objOne in self.options.lstServers if objOne.strId != objOwn.strId]
+        objTimes = self.objEngine.settings.objTimetable
+        objTimes.lstPlans = [objPlan for objPlan in objTimes.lstPlans if objPlan.strServer != objOwn.strId]
         self._read()
         self.objEngine.save_settings()
         for strId in (

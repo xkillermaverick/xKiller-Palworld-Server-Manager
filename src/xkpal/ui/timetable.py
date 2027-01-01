@@ -93,7 +93,12 @@ class PlanDialog(Ask):
             self.objDraft.strDate = QDate.currentDate().addDays(1).toString("yyyy-MM-dd")
         frmRows = self.frmRows = Form(frmWindow.objBridge, blnPlain=True, fncDraft=self._show)
         self.layFields.addWidget(frmRows)
-        frmRows.choice("What", "", self.objDraft, "strDo", tuple(schedule.TITLES.items()))
+        lstGames = [(objOne.strId, objOne.strName) for objOne in self.objEngine.settings.objGames.lstServers]
+        if lstGames or self.objDraft.strServer:
+            frmRows.choice(
+                "Server", "", self.objDraft, "strServer", (("", "Palworld"), *lstGames), lambda _strId: self._kinds()
+            )
+        self.cboDo = frmRows.choice("What", "", self.objDraft, "strDo", self._may_do())
 
         self.txtWords = frmRows.text("Message", "", self.objDraft, "strText", blnWide=True, intLimit=schedule.LONGEST)
         # Every letter counts at once, so that the button right after it already knows.
@@ -136,6 +141,22 @@ class PlanDialog(Ask):
             btnDelete = button("Delete", self._delete, "danger")
             btnDelete.setAutoDefault(False)
             self.layButtons.insertWidget(0, btnDelete)
+        self._show()
+
+    def _may_do(self) -> tuple[tuple[str, str], ...]:
+        """What can be planned for the chosen server."""
+        return tuple((schedule.GAME_TITLES if self.objDraft.strServer else schedule.TITLES).items())
+
+    def _kinds(self) -> None:
+        """Another server was chosen, which can do other things. What was chosen stays where it can."""
+        strDo = self.objDraft.strDo
+        self.cboDo.blockSignals(True)
+        self.cboDo.clear()
+        for strValue, strWords in self._may_do():
+            self.cboDo.addItem(shown(strWords), strValue)
+        self.cboDo.setCurrentIndex(max(0, self.cboDo.findData(strDo)))
+        self.cboDo.blockSignals(False)
+        self.objDraft.strDo = str(self.cboDo.currentData())
         self._show()
 
     @staticmethod
@@ -239,7 +260,7 @@ class Entries(Panel):
 
     def _title(self, objPlan: PlanSettings) -> str:
         """What an entry does."""
-        strTitle = schedule.title_of(objPlan)
+        strTitle = schedule.title_for(self.objEngine.settings, objPlan)
         return f"{strTitle}, for {text.duration(objPlan.intHours * 3600)}" if self._is_event(objPlan) else strTitle
 
     @staticmethod

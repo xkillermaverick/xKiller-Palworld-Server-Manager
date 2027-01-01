@@ -8,19 +8,24 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .. import presets, schedule
 from ..engine import PROBLEMS, Busy, Engine, Held, Link
 from ..events import Kind
 from ..features import BaseRuntime
 from ..files import from_row, read_json, to_row, write_json
+from ..games.talking import TalkError
 from ..process import LaunchError
 from ..programs import ProgramError, own_command, run_long
-from ..schedule import CLOSING, TITLES, title_of
+from ..schedule import CLOSING, TITLES, title_for
 from ..settings import PlanSettings
 from ..steamcmd import SteamError
 from ..tasks import Cancelled, Task
 from ..whom import asked_by
+
+if TYPE_CHECKING:
+    from ..games.server import GameServer
 
 NAME = "Timetable"
 MISSED = 300  # So many seconds late counts as missed, for example because the app was closed.
@@ -77,7 +82,12 @@ class Timetable(BaseRuntime):
         """What comes next: when, what it does and its words. An event that is on ends at some time too."""
         dicPlans = {objPlan.strId: objPlan for objPlan in self._plans()}
         lstNext = [
-            (dblDue, dicPlans[strId].strDo, title_of(dicPlans[strId]))
+            # What another game does is nothing that closes the server of Palworld.
+            (
+                dblDue,
+                f"{'game.' if dicPlans[strId].strServer else ''}{dicPlans[strId].strDo}",
+                title_for(self.objEngine.settings, dicPlans[strId]),
+            )
             for strId, dblDue in self.dicDue.items()
             if strId in dicPlans
         ]
@@ -92,6 +102,18 @@ class Timetable(BaseRuntime):
         """The entries that are turned on."""
         return [objPlan for objPlan in self.objEngine.settings.objTimetable.lstPlans if objPlan.blnOn and objPlan.strId]
 
+    def _game(self, objPlan: PlanSettings) -> GameServer | None:
+        """The server of another game that an entry is for."""
+        objGames = self.objEngine.objFeatures.get("games") if objPlan.strServer else None
+        return objGames.dicServers.get(objPlan.strServer) if objGames is not None else None
+
+    def _online_for(self, objPlan: PlanSettings) -> int:
+        """How many people are playing where an entry does something."""
+        if objPlan.strServer:
+            objServer = self._game(objPlan)
+            return objServer.players if objServer is not None and objServer.objRunner.running else 0
+        return self._online
+
     @property
     def _online(self) -> int:
         """How many people are playing."""
@@ -102,12 +124,12 @@ class Timetable(BaseRuntime):
 
     def tick(self, dblNow: float) -> None:
         """Does what is due. Only one thing can be done at a time, so the others wait for their turn."""
-        if self.objEngine.objWorld is None:
-            return
+        blnWorld = self.objEngine.objWorld is not None
+        lstPlans = [objPlan for objPlan in self._plans() if blnWorld or objPlan.strServer]
         with asked_by(NAME):
-            self._restart_owed()
-            lstPlans = self._plans()
-            self._end_events(dblNow, {objPlan.strId: objPlan for objPlan in lstPlans})
+            if blnWorld:
+                self._restart_owed()
+                self._end_events(dblNow, {objPlan.strId: objPlan for objPlan in lstPlans})
             for objPlan in lstPlans:
                 self._look(objPlan, dblNow)
         setKnown = {objPlan.strId for objPlan in lstPlans}
@@ -143,7 +165,7 @@ class Timetable(BaseRuntime):
             self.dicDue.pop(strId, None)
             return
         self.dicDue[strId] = dblDue
-        intOnline = self._online
+        intOnline = self._online_for(objPlan)
         blnWarn = bool(intOnline) and objPlan.strDo in CLOSING and objPlan.strWho in ("always", "players")
         intWarn = objPlan.intWarnMinutes * 60 if blnWarn else 0
         if dblNow < dblDue - intWarn:
@@ -169,7 +191,11 @@ class Timetable(BaseRuntime):
         # Whoever is online when it is already late still gets the whole warning.
         intSeconds = intWarn if dblNow > dblDue + 60 else max(0, round(dblDue - dblNow)) if intWarn else 0
         try:
-            strNote = self._do(objPlan, intSeconds, max(dblNow, dblDue))
+            strNote = (
+                self._do_for_game(objPlan, dblNow, intSeconds)
+                if objPlan.strServer
+                else self._do(objPlan, intSeconds, max(dblNow, dblDue))
+            )
         except Held as excError:
             strNote = str(excError)
         except Busy:
@@ -246,6 +272,38 @@ class Timetable(BaseRuntime):
             case "preset":
                 self._start_event(objPlan, intSeconds, dblStart)
         return ""
+
+    def _do_for_game(self, objPlan: PlanSettings, dblNow: float, intSeconds: int) -> str | None:
+        """The same for a server of another game."""
+        objServer = self._game(objPlan)
+        if objServer is None:
+            return "The server is not in the list any more, or other games are turned off."
+        if objServer.objTask is not None:
+            return None
+        blnRunning = objServer.objRunner.running
+        match objPlan.strDo:
+            case "restart" | "stop" | "say" | "command" if not blnRunning:
+                return "The server was off."
+            case "restart" | "stop" | "update" if blnRunning:
+                objServer.close_at(dblNow + intSeconds, objPlan.strDo)
+            case "update":
+                objServer.update()
+            case "start":
+                if not blnRunning:
+                    objServer.want(True)
+            case "backup":
+                objServer.begin("Backing up", lambda objTask: objServer.copy_now(objTask, ""))
+            case "say" | "command":
+                self.objEngine.background(lambda: self._tell_game(objPlan, objServer), "timetable")
+        return ""
+
+    def _tell_game(self, objPlan: PlanSettings, objServer: GameServer) -> None:
+        """What only takes a word to the running server."""
+        try:
+            (objServer.say if objPlan.strDo == "say" else objServer.tell)(objPlan.strText)
+        except TalkError as excError:
+            strName = objServer.objOwn.strName
+            self.objEngine.report_problem(f"{strName}: {TITLES[objPlan.strDo]} was not done", str(excError))
 
     def _tell_server(self, objPlan: PlanSettings) -> None:
         """What only takes a word to the running server."""

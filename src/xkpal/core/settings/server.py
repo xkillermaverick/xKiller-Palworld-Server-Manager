@@ -100,6 +100,8 @@ class PlanSettings:
     # Made once, so that what was done stays known when anything else about it changes.
     strId: str = ""
     blnOn: bool = True
+    # A server of another game, or nothing for Palworld.
+    strServer: str = ""
     # What to do. The text is the message, the command, the program or the name of the preset. Something this version does not know
     # becomes a harmless save.
     strDo: str = "save"

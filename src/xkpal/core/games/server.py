@@ -83,6 +83,8 @@ class GameServer:
         # What it started that no server starts.
         self.strStrange = ""
         self._objWatch = warding.Watch()
+        # When the timetable closes it, and for what.
+        self._tupClosing: tuple[float, str] | None = None
         # Its world was damaged, so somebody has to decide.
         self.blnHurt = False
         self.objTask: Task | None = None
@@ -398,7 +400,7 @@ class GameServer:
         )
         (self.own / "up").touch()
         self._dblStarted = time.time()
-        self._dblRestart, self._intWarned = self._next_restart(), 0
+        self._dblRestart, self._intWarned, self._tupClosing = self._next_restart(), 0, None
 
     def _look_at_ports(self) -> None:
         """Says which port is taken. The game itself would only end, or play where nobody finds it."""
@@ -773,19 +775,40 @@ class GameServer:
         """Another time was chosen."""
         self._dblRestart, self._intWarned = self._next_restart(), 0
 
+    def close_at(self, dblAt: float, strDo: str) -> None:
+        """It restarts, stops or updates itself then: restart, stop or update. Players hear of it from now on."""
+        self._tupClosing = dblAt, strDo
+        self._intWarned = max(1, round((dblAt - time.time()) / 60))
+        if dblAt - time.time() > 30:
+            self._warn(self._intWarned, strDo)
+
+    def _warn(self, intMinutes: int, strDo: str) -> None:
+        """Tells the players how long it still runs."""
+        if self.players and self.objGame.text("say"):
+            strText = (
+                f"The server closes in {count(intMinutes, 'minute')}."
+                if strDo == "stop"
+                else f"Restart in {count(intMinutes, 'minute')}."
+            )
+            with contextlib.suppress(talking.TalkError):
+                self.say(shown(strText))
+
     def _restart_due(self, dblNow: float) -> None:
         """Tells the players before, and restarts when it is time."""
-        if not self._dblRestart:
+        if self._tupClosing is None and not self._dblRestart:
             return
-        dblLeft = self._dblRestart - dblNow
+        dblAt, strDo = self._tupClosing or (self._dblRestart, "restart")
+        dblLeft = dblAt - dblNow
         if dblLeft <= 0:
-            self._dblRestart, self._intWarned = self._next_restart(), 0
+            self._dblRestart, self._intWarned, self._tupClosing = self._next_restart(), 0, None
+            if strDo == "stop":
+                self.want(False)
+                return
             self.objEngine.announce_event(Kind.RESTARTING, f"{self.objOwn.strName} restarts", "Scheduled restart")
-            self.restart()
+            (self.update if strDo == "update" else self.restart)()
             return
         for intMinutes in _WARN:
             if dblLeft <= intMinutes * 60 and (not self._intWarned or intMinutes < self._intWarned):
                 self._intWarned = intMinutes
-                if self.players and self.objGame.text("say") and dblLeft > (intMinutes - 1) * 60:
-                    with contextlib.suppress(talking.TalkError):
-                        self.say(shown(f"Restart in {count(intMinutes, 'minute')}."))
+                if dblLeft > (intMinutes - 1) * 60:
+                    self._warn(intMinutes, strDo)

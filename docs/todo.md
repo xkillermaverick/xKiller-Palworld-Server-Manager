@@ -99,7 +99,8 @@ What Command learned about them, brought here (`core/games`, `core/parts/games.p
 - [ ] The old servers of Halo on Windows: their console is read and typed into (`core/games/console.py`), which was never tried on a real one.
 - [x] A server that opens a command line or a program somebody brought is ended at once (`core/games/warding.py`). For Palworld the protection watch only tells it until now.
 - [ ] The other protection that Command has: flooding, names and messages that crash a game, cheaters. What tells a cheater apart comes signed from the website, never from this public code.
-- [ ] The timetable, alerts for one server only, messages on a timer and the bots for these servers too.
+- [x] The timetable, with messages and commands again and again. An entry says for which server it is.
+- [ ] Alerts for one server only, and the bots for these servers too.
 - [ ] Mods for Minecraft (Modrinth), plugins for Rust (Oxide, Carbon), and one look for a mod store of every game.
 - [x] A memory limit and processor cores for each, and servers that are on this computer already are found (`core/games/finding.py`).
 - [ ] Priority, and a fence around each server as Palworld has it.

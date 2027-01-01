@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 
 from . import text
-from .settings import WEEKDAYS, PlanSettings, RestartSettings
+from .settings import WEEKDAYS, AppSettings, PlanSettings, RestartSettings
 
 # What each thing is called. The page and the event log use the same words.
 TITLES = {
@@ -24,6 +24,11 @@ TITLES = {
     "program": "Run a program",
     "season": "Begin a new season",
     "reset": "Put the starting world back",
+}
+# What can be planned for a server of another game.
+GAME_TITLES = {strDo: TITLES[strDo] for strDo in ("restart", "start", "stop")} | {
+    "update": "Update the server",
+    **{strDo: TITLES[strDo] for strDo in ("backup", "say", "command")},
 }
 # These close the server, so the players are warned.
 CLOSING = frozenset({"restart", "stop", "update", "files", "preset", "season", "reset"})
@@ -108,9 +113,15 @@ def coming_week(lstPlans: Iterable[PlanSettings], dtmNow: datetime) -> list[list
     return [sorted(lstDay) for lstDay in lstDays]
 
 
+def title_for(objSettings: AppSettings, objPlan: PlanSettings) -> str:
+    """What an entry does, after the name of its server when that is one of another game."""
+    strName = next((objOne.strName for objOne in objSettings.objGames.lstServers if objOne.strId == objPlan.strServer), "")
+    return f"{strName}: {title_of(objPlan)}" if strName else title_of(objPlan)
+
+
 def title_of(objPlan: PlanSettings) -> str:
     """What an entry does, with its message, command or preset."""
-    strTitle = TITLES[objPlan.strDo]
+    strTitle = (objPlan.strServer and GAME_TITLES.get(objPlan.strDo)) or TITLES[objPlan.strDo]
     if objPlan.strDo == "program":
         return f"{strTitle}: {re.split(r'[\\/]', objPlan.strText)[-1]}"
     return (
@@ -133,6 +144,8 @@ def tidy(objPlan: PlanSettings) -> None:
 
 def problem_in(objPlan: PlanSettings, dblNow: float, *, blnStart: bool = False) -> str:
     """What is still missing in an entry, or nothing. ``blnStart`` says if there is a starting world."""
+    if objPlan.strServer and objPlan.strDo not in GAME_TITLES:
+        return "Choose what to do."
     if objPlan.strDo == "reset" and not blnStart:
         return NO_START
     if not objPlan.strText and objPlan.strDo in MISSING:
