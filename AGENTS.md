@@ -7,6 +7,7 @@ Read this first, then [docs/pending.md](docs/pending.md) (where the work stopped
 ## What xKillerMaverick wants
 
 - Work directly on `main`. No branches. Say in plain words what you did, also when you broke something.
+- Every product is built and tested on GitHub. Look at the run after a push that matters, and repair what it finds.
 - Call him xKillerMaverick. Short, plain answers. Tell him at once when something needs him.
 - His words are ideas, not finished texts: understand them, put them well, and build all of it. No half measures.
 - Everything he asks for goes on the list in `docs/pending.md` or `docs/todo.md`, so nothing is forgotten.

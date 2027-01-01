@@ -20,6 +20,8 @@ Added last, after that morning's build:
 - **Caddy** starts without HTTP/3 when another program holds its port for UDP (`front._udp_taken`).
 - **The name of the repository** is xKillerOutpost everywhere.
 
+Before the release, `KEY_MAKERS` and `WEBSITE_KEYS` in `src/xkpal/services.py` get new public halves, and `UPDATE_KEYS` a second one beside the first. The owner makes the keys on his own computer, as [product-keys.md](product-keys.md) says.
+
 Giving, sending and the shop were only tried with a stand-in of PalDefender. A real server with PalDefender has to come next, before the release.
 
 January 1, 2027: servers of other games are in (section 5d of [todo.md](todo.md) says what is left). He wants one tool for every server, so 5d goes before the list below, and Command keeps what belongs to a PC.
