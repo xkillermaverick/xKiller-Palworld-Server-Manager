@@ -99,3 +99,53 @@ def test_a_pause_is_an_event_of_its_own(bench) -> None:
     bench.objEngine.hold("", blnStart=False)
     lstTold = [(objOne.strKind, objOne.strTitle, objOne.strDetail) for objOne in bench.objEngine.objHistory.recent()]
     assert ("server.paused", "Server paused", "Not paid.") in lstTold and ("server.paused", "Server resumed", "") in lstTold
+
+
+def test_own_words_and_no_sound(bench, monkeypatch) -> None:
+    """Only for the kind that was chosen, and each service says "no sound" in its own way."""
+    lstSent = []
+    monkeypatch.setattr(notify, "_post", lambda *tupMore: lstSent.append(json.loads(tupMore[1])) or "{}")
+    monkeypatch.setattr(
+        notify.telegram, "ask", lambda _strToken, _strWhat, dicMessage: lstSent.append(dicMessage) or {"ok": True}
+    )
+    objOptions = bench.objEngine.settings.objNotifications
+    objOptions.dicWords, objOptions.lstSilent = {"server.crashed": "Uh oh, {server}: {message}"}, ["server.crashed"]
+    objOptions.objTelegram.strChat = "5"
+    for strName, strValue in (
+        ("discord_webhook", "https://discord.com/api/webhooks/1/x"),
+        ("webhook_url", "http://192.168.1.5:8070/message?token=A1"),
+        ("ntfy_topic", "topic"),
+        ("pushover_token", "a"),
+        ("pushover_user", "b"),
+        ("telegram_token", "1:a"),
+    ):
+        bench.objEngine.objSecrets.set(strName, strValue)
+    strWanted = f"Uh oh, {bench.objEngine.server_name}: The server crashed"
+    for strPlace in ("discord", "webhook", "ntfy", "pushover", "telegram"):
+        notify._send(bench.objEngine, strPlace, TOLD)
+    dicDiscord, dicGotify, dicNtfy, dicPush, dicTelegram = lstSent
+    assert dicDiscord["embeds"][0]["title"] == dicGotify["title"] == dicNtfy["title"] == dicPush["title"] == strWanted
+    assert (dicDiscord["flags"], dicGotify["priority"], dicNtfy["priority"], dicPush["priority"]) == (4096, 1, 2, -1)
+    assert dicTelegram["text"].startswith(strWanted) and dicTelegram["disable_notification"] is True
+    lstSent.clear()
+    notify._send(bench.objEngine, "discord", Event("server.started", "The server started"))
+    assert lstSent[0]["embeds"][0]["title"] == "The server started" and "flags" not in lstSent[0]
+
+
+def test_the_words_are_typed_on_the_page(window) -> None:
+    """One kind at a time. An empty line brings the usual words back."""
+    window.open("alerts")
+    frmPage, objOptions = window.page, window.objEngine.settings.objNotifications
+    frmPage.cboKind.setCurrentIndex(frmPage.cboKind.findData("server.started"))
+    frmPage.txtWords.setText("  We are back  ")
+    frmPage.txtWords.editingFinished.emit()
+    frmPage.chkSound.setChecked(False)
+    frmPage.cboKind.setCurrentIndex(0)
+    assert frmPage.txtWords.text() == "" and frmPage.chkSound.isChecked()
+    assert objOptions.dicWords == {"server.started": "We are back"} and objOptions.lstSilent == ["server.started"]
+    frmPage.cboKind.setCurrentIndex(frmPage.cboKind.findData("server.started"))
+    assert frmPage.txtWords.text() == "We are back" and not frmPage.chkSound.isChecked()
+    frmPage.txtWords.setText("")
+    frmPage.txtWords.editingFinished.emit()
+    frmPage.chkSound.setChecked(True)
+    assert objOptions.dicWords == {} and objOptions.lstSilent == []

@@ -4,15 +4,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QCheckBox, QVBoxLayout, QWidget
+from PySide6.QtCore import QSignalBlocker
+from PySide6.QtWidgets import QCheckBox, QLineEdit, QVBoxLayout, QWidget
 
 from ...core.events import Kind
 from ...core.language import shown
 from ..closed import Closed
 from ..flow import Columns
 from ..folds import FeatureForm, Fold
-from ..forms import Form
-from ..widgets import EDGE, Line, Page, Section, button, label
+from ..forms import Choice, Form
+from ..widgets import EDGE, Line, Page, Section, Switch, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -89,6 +90,54 @@ class Alerts(Page):
             layGrid.addWidget(chkBox)
         self.pnlForm.add(wgtHolder, blnJoined=True)
         self.pnlForm.add(label("Joining, leaving and milestones need Player history.", "soft"), blnJoined=True)
+        self._words()
+
+    def _words(self) -> None:
+        """One kind at a time: the owner's own words for it, and if it makes a sound."""
+        objOptions = self.objEngine.settings.objNotifications
+        cboKind, txtWords, chkSound = Choice(), QLineEdit(), Switch("Sound", True)
+        for enmKind, strWords in KINDS:
+            cboKind.addItem(shown(strWords), str(enmKind))
+        cboKind.setAccessibleName(shown("Message"))
+        txtWords.setMaxLength(200)
+        txtWords.setMinimumWidth(260)
+        txtWords.setPlaceholderText(shown("As it is"))
+
+        def read() -> None:
+            """Shows what is saved for the chosen kind."""
+            strKind = cboKind.currentData()
+            txtWords.setText(objOptions.dicWords.get(strKind, ""))
+            with QSignalBlocker(chkSound):
+                chkSound.setChecked(strKind not in objOptions.lstSilent)
+
+        def keep() -> None:
+            """Keeps the words. Without any, the message is as it always was."""
+            strKind, strOwn = cboKind.currentData(), " ".join(txtWords.text().split())
+            if strOwn != objOptions.dicWords.get(strKind, ""):
+                objOptions.dicWords = (
+                    {**objOptions.dicWords, strKind: strOwn}
+                    if strOwn
+                    else {strOne: strHave for strOne, strHave in objOptions.dicWords.items() if strOne != strKind}
+                )
+                self.objBridge.save_soon()
+
+        def sound(blnOn: bool) -> None:
+            """Keeps if it makes a sound."""
+            strKind = cboKind.currentData()
+            lstOther = [strOne for strOne in objOptions.lstSilent if strOne != strKind]
+            objOptions.lstSilent = lstOther if blnOn else [*lstOther, strKind]
+            self.objBridge.save_soon()
+
+        cboKind.currentIndexChanged.connect(read)
+        txtWords.editingFinished.connect(keep)
+        chkSound.toggled.connect(sound)
+        read()
+        self.pnlForm.add(Line("Message", "", cboKind))
+        strHelp = "{message} stands for the usual sentence, {server} for the name of the server."
+        self.pnlForm.add(Line("Your own words", strHelp, txtWords), blnJoined=True)
+        strHelp = "Discord, Telegram, ntfy, Pushover, Bark and Gotify can do without."
+        self.pnlForm.add(Line("Sound", strHelp, chkSound), blnJoined=True)
+        self.cboKind, self.txtWords, self.chkSound = cboKind, txtWords, chkSound
 
     def _kind(self, strKind: str, blnOn: bool) -> None:
         """Adds or removes one kind of event."""
@@ -152,8 +201,6 @@ class Alerts(Page):
         pnlInside.text("User name", "", objTarget, "strUsername")
         pnlInside.secret("Password", "", "email_password")
         pnlInside.text("Sender", "Leave it empty to use the user name.", objTarget, "strSender")
-        from PySide6.QtWidgets import QLineEdit
-
         txtTo = QLineEdit(", ".join(objTarget.lstRecipients))
         txtTo.setPlaceholderText(shown("you@example.com, friend@example.com"))
 

@@ -86,6 +86,9 @@ class NotificationSettings:
             "player.rule",
         ]
     )
+    # The owner's own words for a kind of event, and the kinds that make no sound.
+    dicWords: dict[str, str] = field(default_factory=dict)
+    lstSilent: list[str] = field(default_factory=list)
     objDiscord: DiscordWebhookSettings = field(default_factory=DiscordWebhookSettings)
     objEmail: EmailSettings = field(default_factory=EmailSettings)
     objNtfy: NtfySettings = field(default_factory=NtfySettings)

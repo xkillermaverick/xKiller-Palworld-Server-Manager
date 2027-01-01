@@ -9,6 +9,7 @@ New
 - A world moves to another computer with one short stop: Servers, Move the world. Settings and mods go first. If something goes wrong on the way, the old server opens again.
 - A page Help in the control panel: the app says what is wrong with the server and repairs it with one press. What is left becomes a question, and you get an alert.
 - The map shows where players came from, where somebody who left was last, and your own pins: double-click.
+- Your own words for each kind of alert, and which ones make no sound: Alerts, Message.
 - The control panel can live below a path of another web server, such as example.com/palworld.
 - The control panel finds mods on the websites you turned on: Mods, Find. Each mod has a page of its own with one button that installs it, together with UE4SS or PalSchema when it needs them. The page also says how to do it by hand, and takes the mod out again. The app has the same.
 - The shop modules for Paymenter, Blesta and WemX, beside the one for WHMCS. An egg for Pelican and Pterodactyl, and a template for AMP.

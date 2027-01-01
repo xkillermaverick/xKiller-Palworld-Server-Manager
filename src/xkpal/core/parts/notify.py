@@ -74,8 +74,16 @@ def _post(strUrl: str, bytData: bytes, dicHeaders: dict[str, str]) -> str:
 
 
 def _told(objEngine: Engine, objEvent: Event) -> Event:
-    """The same event in the language that was chosen for messages."""
-    return replace(objEvent, strTitle=objEngine.told(objEvent.strTitle), strDetail=objEngine.told(objEvent.strDetail))
+    """The same event in the language that was chosen for messages, or in the owner's own words."""
+    strTitle = objEngine.told(objEvent.strTitle)
+    if strOwn := objEngine.settings.objNotifications.dicWords.get(objEvent.strKind, "").strip():
+        strTitle = strOwn.replace("{server}", objEngine.server_name).replace("{message}", strTitle)
+    return replace(objEvent, strTitle=strTitle, strDetail=objEngine.told(objEvent.strDetail))
+
+
+def _silent(objEngine: Engine, objEvent: Event) -> bool:
+    """Says if this kind of event comes without a sound, where a service can do that."""
+    return objEvent.strKind in objEngine.settings.objNotifications.lstSilent
 
 
 def _seal(objEngine: Engine) -> str:
@@ -111,6 +119,7 @@ def send_discord(objEngine: Engine, objEvent: Event) -> None:
         "embeds": [dicEmbed],
         # Player names can contain @everyone. Nothing in an alert may ping anyone.
         "allowed_mentions": {"parse": []},
+        **({"flags": 4096} if _silent(objEngine, objEvent) else {}),
     }
     _post(strUrl, json.dumps(dicBody).encode(), {"Content-Type": "application/json"})
 
@@ -166,6 +175,7 @@ def send_ntfy(objEngine: Engine, objEvent: Event) -> None:
     if not strTopic:
         raise AlertError("Enter an ntfy topic first.")
     intPriority = {Level.ERROR: 5, Level.WARNING: 4}.get(Level(objEvent.strLevel), 3)
+    intPriority = 2 if _silent(objEngine, objEvent) else intPriority
     dicBody = {
         "topic": strTopic,
         "title": objEvent.strTitle,
@@ -189,7 +199,7 @@ def send_pushover(objEngine: Engine, objEvent: Event) -> None:
         "user": strUser,
         "title": objEvent.strTitle[:250],
         "message": (objEvent.strDetail or objEvent.strTitle)[:1024],
-        "priority": 1 if objOptions.blnLoud and objEvent.strLevel == Level.ERROR else 0,
+        "priority": -1 if _silent(objEngine, objEvent) else int(objOptions.blnLoud and objEvent.strLevel == Level.ERROR),
         "timestamp": round(objEvent.dblAt),
     }
     if objOptions.strDevice:
@@ -204,10 +214,10 @@ def send_telegram(objEngine: Engine, objEvent: Event) -> None:
     lstChats = [strChat] if strChat else list(objEngine.settings.objTelegram.dicPeople)
     if not strToken or not lstChats:
         raise AlertError("Set up the Telegram bot under Bots and commands first, and allow yourself there.")
-    lstProblems = []
+    lstProblems, blnSilent = [], _silent(objEngine, objEvent)
     for strOne in lstChats:
         try:
-            telegram.write(strToken, strOne, f"{objEvent.strTitle}\n{objEvent.strDetail}".strip())
+            telegram.write(strToken, strOne, f"{objEvent.strTitle}\n{objEvent.strDetail}".strip(), blnSilent=blnSilent)
         except telegram.TelegramError as excError:
             lstProblems.append(str(excError))
     # Somebody who blocked the bot must not stop the alerts of the others.
@@ -228,7 +238,7 @@ def send_slack(objEngine: Engine, objEvent: Event) -> None:
     _post(strUrl, json.dumps({"text": f"*{strTitle}*\n{strDetail}"}).encode(), {"Content-Type": "application/json"})
 
 
-def _known(strUrl: str, objEvent: Event) -> dict[str, object] | None:
+def _known(strUrl: str, objEvent: Event, blnSilent: bool) -> dict[str, object] | None:
     """The alert the way a known service wants it, told by its address. Nothing for every other place."""
     objParts = urllib.parse.urlsplit(strUrl)
     strDetail, blnBad = objEvent.strDetail or objEvent.strTitle, objEvent.strLevel in (Level.ERROR, Level.WARNING)
@@ -236,9 +246,10 @@ def _known(strUrl: str, objEvent: Event) -> dict[str, object] | None:
         # WeCom takes 2048 bytes, and a sign can have three.
         return {"msgtype": "text", "text": {"content": f"{objEvent.strTitle}\n{objEvent.strDetail}".strip()[:650]}}
     if objParts.hostname == "api.day.app":
-        return {"title": objEvent.strTitle, "body": strDetail, "level": "timeSensitive" if blnBad else "active"}
+        strHow = "passive" if blnSilent else "timeSensitive" if blnBad else "active"
+        return {"title": objEvent.strTitle, "body": strDetail, "level": strHow}
     if objParts.path.endswith("/message") and "token" in urllib.parse.parse_qs(objParts.query):
-        return {"title": objEvent.strTitle, "message": strDetail, "priority": 8 if blnBad else 4}
+        return {"title": objEvent.strTitle, "message": strDetail, "priority": 1 if blnSilent else 8 if blnBad else 4}
     return None
 
 
@@ -249,7 +260,7 @@ def send_webhook(objEngine: Engine, objEvent: Event) -> None:
     """
     strUrl, strKey = objEngine.objSecrets.get("webhook_url").strip(), objEngine.objSecrets.get("webhook_key").strip()
     dicHeaders = {"Content-Type": "application/json"}
-    dicBody = _known(strUrl, _told(objEngine, objEvent)) or {
+    dicBody = _known(strUrl, _told(objEngine, objEvent), _silent(objEngine, objEvent)) or {
         "server": objEngine.server_name,
         "kind": objEvent.strKind,
         "title": objEvent.strTitle,

@@ -59,9 +59,10 @@ def ask(strToken: str, strMethod: str, dicWith: dict[str, Any], *, dblWait: floa
         raise TelegramError("Could not reach Telegram.") from None
 
 
-def write(strToken: str, strChat: str, strText: str) -> None:
+def write(strToken: str, strChat: str, strText: str, *, blnSilent: bool = False) -> None:
     """Sends one message."""
-    ask(strToken, "sendMessage", {"chat_id": strChat, "text": strText[:LONGEST], "disable_web_page_preview": True})
+    dicMessage = {"chat_id": strChat, "text": strText[:LONGEST], "disable_web_page_preview": True}
+    ask(strToken, "sendMessage", dicMessage | ({"disable_notification": True} if blnSilent else {}))
 
 
 class TelegramBot(BaseRuntime):
