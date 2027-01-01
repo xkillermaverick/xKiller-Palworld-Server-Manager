@@ -18,9 +18,9 @@ import psutil
 
 from .. import signals
 from ..files import read_json, write_json
-from ..layout import WINDOWS
+from ..layout import LINUX, WINDOWS
 from ..process import LaunchError, Usage
-from . import console
+from . import console, fence
 from .catalog import Game
 
 logApp = logging.getLogger(__name__)
@@ -68,8 +68,17 @@ class Runner:
 
     @property
     def process(self) -> psutil.Process | None:
-        """The program, while it runs."""
-        return self._prcSeen if self.running else None
+        """The program, while it runs. In the sandbox it is the one behind the fence."""
+        if not self.running or self._prcSeen is None:
+            return None
+        prcIs = self._prcSeen
+        with contextlib.suppress(psutil.Error):
+            while prcIs.name() == "bwrap":
+                lstInside = prcIs.children()
+                if not lstInside:
+                    break
+                prcIs = lstInside[0]
+        return prcIs
 
     @property
     def started_at(self) -> float:
@@ -99,14 +108,15 @@ class Runner:
         """Lets it use only so many processor cores, or all of them again with 0. A Mac has no way to do that."""
         intTotal = psutil.cpu_count() or 1
         lstCores = list(range(intTotal))[-intCores:] if 0 < intCores < intTotal else list(range(intTotal))
-        if self._prcSeen is not None and hasattr(self._prcSeen, "cpu_affinity"):
+        prcIs = self.process
+        if prcIs is not None and hasattr(prcIs, "cpu_affinity"):
             with contextlib.suppress(psutil.Error, OSError):
-                if self._prcSeen.cpu_affinity() != lstCores:
-                    self._prcSeen.cpu_affinity(lstCores)
+                if prcIs.cpu_affinity() != lstCores:
+                    prcIs.cpu_affinity(lstCores)
 
     # Starting
 
-    def start(self, lstWords: Sequence[str], dicMore: Mapping[str, str]) -> None:
+    def start(self, lstWords: Sequence[str], dicMore: Mapping[str, str], blnSandbox: bool = False) -> None:
         """Starts it with these words behind its program."""
         pthProgram = self.pthRoot / self.objGame.program
         if not pthProgram.is_file():
@@ -130,6 +140,9 @@ class Runner:
                 dicOptions["startupinfo"] = objLook
         else:
             dicOptions["start_new_session"] = True
+        lstCommand = [str(pthProgram), *lstWords]
+        if blnSandbox and LINUX:
+            lstCommand = fence.wrap(lstCommand, self.pthRoot, dicMore)
         intIn: int = subprocess.PIPE
         try:
             if not WINDOWS:
@@ -141,8 +154,11 @@ class Runner:
                 if not blnScreen:
                     dicOptions |= {"stdin": intIn, "stdout": filLog, "stderr": subprocess.STDOUT}
                 with console.heard() if WINDOWS else contextlib.nullcontext():
-                    self._prcOwn = subprocess.Popen([str(pthProgram), *lstWords], **dicOptions)  # type: ignore[call-overload]
+                    self._prcOwn = subprocess.Popen(lstCommand, **dicOptions)  # type: ignore[call-overload]
             self._prcSeen = psutil.Process(self._prcOwn.pid)
+            if blnSandbox and WINDOWS and not fence.hold(self._prcOwn.pid):
+                self.end()
+                raise LaunchError("Windows did not allow the sandbox.")
             write_json(self._pthOwn / "running.json", {"pid": self._prcOwn.pid, "started": self._prcSeen.create_time()})
         except psutil.Error as excError:
             raise LaunchError("It ended right after its start. Its log says more.") from excError
@@ -243,9 +259,8 @@ class Runner:
 
     def ask_to_end(self) -> None:
         """What a person at its window would do: Ctrl+C."""
-        if self._prcSeen is None:
-            return
-        signals.ask_to_close(self._prcSeen.pid, blnBreak=False)
+        if (prcIs := self.process) is not None:
+            signals.ask_to_close(prcIs.pid, blnBreak=False)
 
     def end(self, blnAtOnce: bool = False) -> None:
         """Ends it for sure, with everything it started: first with a strong word, then at once."""

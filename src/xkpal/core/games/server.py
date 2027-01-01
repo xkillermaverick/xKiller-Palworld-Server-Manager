@@ -24,6 +24,7 @@ from ..events import Kind, Level
 from ..files import remove_tree
 from ..hosting.kit import KitError
 from ..language import shown
+from ..layout import WINDOWS
 from ..process import LaunchError, Usage
 from ..schedule import WEEKDAYS, next_daily
 from ..settings import GameServerSettings
@@ -31,7 +32,7 @@ from ..steamcmd import SteamError
 from ..tasks import Cancelled, Task
 from ..text import count, size, when
 from ..websites import copies, ports
-from . import asking, fetch, sheets, talking, warding, words, worlds
+from . import asking, fence, fetch, sheets, talking, warding, words, worlds
 from .catalog import MOST, PASSWORD, Field, Game
 from .runner import Runner
 
@@ -390,6 +391,8 @@ class GameServer:
             self._write(dicWait | sheets.own_values(self.objGame, dicChosen, strPassword))
         except sheets.TROUBLE as excError:
             raise GameError(f"A file with its settings cannot be read: {excError}") from excError
+        if self.objOwn.blnSandbox and (strWhy := self.no_fence()):
+            raise GameError(strWhy)
         self.dicHere.clear()
         self.objNow, self._blnEnded = None, False
         with self._lckHear:
@@ -397,10 +400,18 @@ class GameServer:
         self.objRunner.start(
             words.arguments(self.objGame, self.root, dicChosen, strPassword, self.objOwn.strMore),
             words.surroundings(self.objGame, self.root, dicChosen, strPassword),
+            self.objOwn.blnSandbox,
         )
         (self.own / "up").touch()
         self._dblStarted = time.time()
         self._dblRestart, self._intWarned, self._tupClosing = self._next_restart(), 0, None
+
+    def no_fence(self) -> str:
+        """Why it cannot run in the sandbox, or nothing."""
+        if not WINDOWS and self.worlds is None and self.objRunner.pthLog.exists():
+            # It may lie in the home of the user, which it would not see any more.
+            return "Nobody knows yet where its world is. Start it once, or choose the folder."
+        return fence.problem(self.objGame.program, self.root, self.worlds)
 
     def _look_at_ports(self) -> None:
         """Says which port is taken. The game itself would only end, or play where nobody finds it."""

@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit, QStackedWi
 
 from ..core import text
 from ..core.catalog import Setting
-from ..core.games import form
+from ..core.games import fence, form
 from ..core.games.console import fresh
 from ..core.games.server import OFF, ON, GameServer
 from ..core.language import Name, shown
@@ -163,6 +163,12 @@ class GameWindow(Ask):
             self.objServer.objTask.cancel()
         else:
             self._begin(self.objServer.want(not self.objServer.objRunner.running))
+
+    def _fence(self, blnOn: bool) -> None:
+        """Says at once what the sandbox lacks, and not at the next start."""
+        if blnOn and (strWhy := self.objServer.no_fence()):
+            self.chkFence.setChecked(False)
+            self.frmWindow.say(strWhy, "warn")
 
     def _belongs(self) -> None:
         """What looked like a stranger is known here."""
@@ -370,6 +376,8 @@ class GameWindow(Ask):
         frmMore.folder("World", self._about_world(), str(self.objServer.worlds or ""), self._world, "Choose")
         frmMore.number("Memory limit", "It restarts when it uses more.", objOwn, "intMemory", "GB", strZero="None")
         frmMore.number("Processor cores", "", objOwn, "intCores", strZero="All")
+        if fence.possible():
+            self.chkFence = frmMore.switch("Sandbox", fence.HELP, objOwn, "blnSandbox", self._fence)
         frmMore.choice("If it opens a command line", "Only somebody who got in does that.", objOwn, "strWard", WARD)
         frmMore.text("More words for its start", "", objOwn, "strMore", blnWide=True, intLimit=2000)
         if objGame.number("shop"):

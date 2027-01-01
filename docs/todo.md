@@ -104,7 +104,8 @@ What Command learned about them, brought here (`core/games`, `core/parts/games.p
 - [ ] Alerts for one server only, and the bridge between the chat of a game and Discord.
 - [ ] Mods for Minecraft (Modrinth), plugins for Rust (Oxide, Carbon), and one look for a mod store of every game.
 - [x] A memory limit and processor cores for each, and servers that are on this computer already are found (`core/games/finding.py`).
-- [ ] Priority, and a fence around each server as Palworld has it.
+- [x] A sandbox: on Linux it sees only its own folder, on Windows it can start no other program (`core/games/fence.py`).
+- [ ] On Windows, a fence for files too. The one of Palworld (`ways/lowrights.py`) has no way to type into the server.
 - [ ] On Windows, typing to a server that started before the app was opened again. Games with a port for commands can do that already.
 
 ## 5c. Made for a business
