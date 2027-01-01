@@ -58,6 +58,7 @@ def test_a_mac_is_not_asked_for_the_icon_of_the_app(_program: QApplication, monk
     """Whatever Qt itself does when a window comes to the front is taken away on a Mac, and only there."""
     lstTold: list[object] = []
     _program.focusWindowChanged.connect(lstTold.append)
+    monkeypatch.setattr(app.sys, "platform", "linux")
     app.leave_icon_alone(_program)
     _program.focusWindowChanged.emit(None)
     assert lstTold == [None]

@@ -37,15 +37,15 @@ _FAR = {"nfs", "nfs4", "cifs", "smb3", "smbfs", "sshfs", "fuse.sshfs", "fuse.rcl
 _UNREAL = {"squashfs", "tmpfs", "devtmpfs", "overlay", "iso9660", "udf", "autofs", "proc", "sysfs", "nsfs", "ramfs"}
 
 
-def usual() -> Iterator[Path]:
-    """The folders that are usual, in a few seconds at most."""
+def usual(*, blnAll: bool = False) -> Iterator[Path]:
+    """The folders that are usual, in a few seconds at most. ``blnAll`` also gives those without Palworld or SteamCMD."""
     dblEnd = time.monotonic() + _LONGEST
 
     def seen(intFolders: int, _pthNow: Path) -> bool:
         """Ends the search when it takes too long."""
         return intFolders < _MOST and time.monotonic() < dblEnd
 
-    yield from _walk(_starts(), seen, blnAll=False)
+    yield from _walk(_starts(), seen, blnAll=False, blnEach=blnAll)
 
 
 def everywhere(fncSeen: Callable[[int, Path], None]) -> Iterator[Path]:
@@ -89,8 +89,10 @@ def _starts() -> list[Path]:
     return [*lstStarts, *(pthDrive for pthDrive in drives() if pthDrive != Path("/"))]
 
 
-def _walk(lstStarts: Iterable[Path], fncGoOn: Callable[[int, Path], bool], *, blnAll: bool) -> Iterator[Path]:
-    """Looks into folders, the nearest ones first, and gives those with a server or SteamCMD in them.
+def _walk(
+    lstStarts: Iterable[Path], fncGoOn: Callable[[int, Path], bool], *, blnAll: bool, blnEach: bool = False
+) -> Iterator[Path]:
+    """Looks into folders, the nearest ones first, and gives those with a server or SteamCMD in them, or each one.
 
     Without ``blnAll`` only the first level is looked at in full. Below that, a folder needs a name that gives hope.
     """
@@ -105,7 +107,7 @@ def _walk(lstStarts: Iterable[Path], fncGoOn: Callable[[int, Path], bool], *, bl
         if not fncGoOn(len(setSeen), pthNow):
             return
         lstInside, blnMarked, blnServer = _inside(pthNow)
-        if blnMarked:
+        if blnMarked or blnEach:
             yield pthNow
         # A server has nothing more to find in it, but SteamCMD keeps servers below itself.
         if blnServer or (not blnAll and intDeep >= _DEEPEST):

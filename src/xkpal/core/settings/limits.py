@@ -31,6 +31,8 @@ from .websites import WebsiteSettings, WebsitesSettings
 LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (GameServerSettings, "intCopyHours"): (0, 720),
     (GameServerSettings, "intKeep"): (1, 200),
+    (GameServerSettings, "intMemory"): (0, 1024),
+    (GameServerSettings, "intCores"): (0, 256),
     (LaunchSettings, "intPort"): (1, 65535),
     (LaunchSettings, "intPublicPort"): (0, 65535),
     (LaunchSettings, "intWorkerThreads"): (0, 256),

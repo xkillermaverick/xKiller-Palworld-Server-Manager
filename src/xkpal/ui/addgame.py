@@ -6,9 +6,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLineEdit, QWidget
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLineEdit, QMenu, QWidget
 
 from ..core.games import catalog, fetch
+from ..core.games.finding import Place
 from ..core.games.server import RULES, RULES_PAGE
 from ..core.language import shown
 from .links import go
@@ -35,7 +36,7 @@ class AddGame(Ask):
         """Lists every game that has a server for this system."""
         super().__init__(frmWindow, "Add server", "", "Add")
         self.setMinimumWidth(640)
-        self.objPart, self.strFolder = objPart, ""
+        self.frmWindow, self.objPart, self.strFolder = frmWindow, objPart, ""
         self.txtSearch = Search("Search games")
         self.layFields.addWidget(self.txtSearch)
         self.tblGames = Table(
@@ -77,6 +78,9 @@ class AddGame(Ask):
         self.wgtRules = Line("I agree to the rules of Minecraft", "Its server does not start without that.", wgtRules)
         self.pnlMore.add(self.wgtRules)
         self.layFields.addWidget(self.pnlMore)
+        btnFind = button("Find on this computer", self._find)
+        btnFind.setAutoDefault(False)
+        self.layButtons.insertWidget(0, btnFind)
         self.tblGames.sigPicked.connect(self._picked)
         self._picked()
         self.txtSearch.setFocus()
@@ -109,6 +113,40 @@ class AddGame(Ask):
         else:
             self.btnGo.setEnabled(False)
         self.fit()
+
+    def _find(self) -> None:
+        """Looks for servers that are here already, and lets somebody pick one."""
+        btnFind = self.layButtons.itemAt(0).widget()
+        btnFind.setEnabled(False)
+        btnFind.setText(shown("Searching"))
+
+        def done(lstFound: list[Place]) -> None:
+            """Offers what was found."""
+            if not lstFound:
+                self.frmWindow.say("No other server was found.", "")
+                return
+            mnuFound = QMenu(btnFind)
+            for objPlace in lstFound[:40]:
+                mnuFound.addAction(
+                    f"{objPlace.objGame.strName} · {objPlace.pthFolder}", lambda objPlace=objPlace: self._take(objPlace)
+                )
+            mnuFound.popup(btnFind.mapToGlobal(btnFind.rect().topLeft()))
+
+        def ended() -> None:
+            """The button can be pressed again."""
+            btnFind.setEnabled(True)
+            btnFind.setText(shown("Find on this computer"))
+
+        self.frmWindow.objBridge.run(self.objPart.find, done, fncEnded=ended)
+
+    def _take(self, objPlace: Place) -> None:
+        """Fills in a server that was found."""
+        self.txtSearch.setText(objPlace.objGame.strName)
+        objRows = self.tblGames.objModel.lstItems
+        objAt = self.tblGames.objModel.index(objRows.index(objPlace.objGame), 0)
+        self.tblGames.tblView.selectRow(self.tblGames.objSorted.mapFromSource(objAt).row())
+        self.strFolder = str(objPlace.pthFolder)
+        self._show()
 
     def _folder(self) -> None:
         """Takes another folder: an empty one, or one with a server in it."""

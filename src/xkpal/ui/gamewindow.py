@@ -360,6 +360,8 @@ class GameWindow(Ask):
         frmMore = Form(self.objBridge, "More")
         frmMore.add(Line("Folder", Name(objOwn.strFolder), button("Open", lambda: show_place(objOwn.strFolder))))
         frmMore.folder("World", self._about_world(), str(self.objServer.worlds or ""), self._world, "Choose")
+        frmMore.number("Memory limit", "It restarts when it uses more.", objOwn, "intMemory", "GB", strZero="None")
+        frmMore.number("Processor cores", "", objOwn, "intCores", strZero="All")
         frmMore.text("More words for its start", "", objOwn, "strMore", blnWide=True, intLimit=2000)
         if objGame.number("shop"):
             wgtItems = Lines(objOwn.lstItems, "3625223587", self._items, "Add mod")

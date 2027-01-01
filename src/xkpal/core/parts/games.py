@@ -13,7 +13,7 @@ from uuid import uuid4
 from ..engine import Engine
 from ..features import BaseRuntime
 from ..files import remove_tree
-from ..games import catalog, fetch, sheets, words, worlds
+from ..games import catalog, fetch, finding, sheets, words, worlds
 from ..games.server import OFF, RULES, GameError, GameServer
 from ..settings import GameServerSettings, GameServersSettings
 
@@ -187,6 +187,10 @@ class Games(BaseRuntime):
     def may_delete(self, objServer: GameServer) -> bool:
         """Says if its folder can be deleted with it."""
         return self._ours(objServer.root) and objServer.root.is_dir()
+
+    def find(self) -> list[finding.Place]:
+        """Servers on this computer that are not on the list yet."""
+        return finding.look([objServer.root for objServer in self.dicServers.values()])
 
     def folders(self) -> list[Path]:
         """Every folder that a service has to be able to write to."""

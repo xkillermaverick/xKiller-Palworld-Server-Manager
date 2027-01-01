@@ -6,10 +6,11 @@ log. Only one program can be at a console at a time, so everything here waits fo
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import re
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from typing import Any
 
 _lckTurn = threading.Lock()
@@ -74,6 +75,18 @@ def _there[T](intPid: int, strName: str, fncDo: Callable[[Any, int], T | None]) 
         finally:
             objSystem.FreeConsole()
             objSystem.SetConsoleCtrlHandler(None, False)
+
+
+@contextlib.contextmanager
+def heard() -> Iterator[None]:
+    """A program that is started in here hears Ctrl+C, which is how it is asked to close.
+
+    Windows hands the wish not to hear it down to every program that is started. This app has it for a moment whenever
+    it is at a console, and may have got it from whatever started the app.
+    """
+    with _lckTurn:
+        ctypes.WinDLL("kernel32").SetConsoleCtrlHandler(None, False)  # type: ignore[attr-defined]
+        yield
 
 
 def press(intPid: int, strLine: str) -> bool:

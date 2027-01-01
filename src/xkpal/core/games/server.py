@@ -29,7 +29,7 @@ from ..schedule import WEEKDAYS, next_daily
 from ..settings import GameServerSettings
 from ..steamcmd import SteamError
 from ..tasks import Cancelled, Task
-from ..text import count, when
+from ..text import count, size, when
 from ..websites import copies, ports
 from . import asking, fetch, sheets, talking, words, worlds
 from .catalog import MOST, PASSWORD, Field, Game
@@ -654,12 +654,25 @@ class GameServer:
             return
         self.objNow = objNow
         self.objUse = self.objRunner.usage()
+        self.objRunner.keep_to(self.objOwn.intCores)
+        self._mind_memory()
         if self.strState == STARTING:
             # One that says when it is ready is believed first, but not for ever.
             blnSays = bool(self.objGame.says("ready"))
             dblSince = time.time() - self._dblStarted
             if (objNow is not None and not blnSays) or dblSince > _SURELY_ON * (10 if blnSays else 1):
                 self._is_on()
+
+    def _mind_memory(self) -> None:
+        """Starts it again when it uses more memory than somebody allows. Many games only ever take more."""
+        intMost = self.objOwn.intMemory * 1024**3
+        if not intMost or self.strState != ON or self.objUse is None or self.objUse.intMemory <= intMost:
+            return
+        strDetail = size(self.objUse.intMemory)
+        self.objEngine.announce_event(
+            Kind.MEMORY_HIGH, f"{self.objOwn.strName} uses too much memory", strDetail, Level.WARNING
+        )
+        self.restart()
 
     # Every few seconds
 

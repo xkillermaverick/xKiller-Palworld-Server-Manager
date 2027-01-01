@@ -104,6 +104,7 @@ def test_what_the_app_made_before_gets_its_new_name(tmp_path: Path, monkeypatch:
         desktop, "set_in_menu", lambda _blnOn, _objPaths: (tmp_path / f"menu/{paths.PROGRAM} (B).lnk").touch()
     )
     monkeypatch.setattr(desktop, "put", lambda pthEntry, _objPaths: pthEntry.touch())
+    monkeypatch.setattr(desktop, "take", lambda pthEntry: pthEntry.unlink())
     for strFolder in ("menu", "desk"):
         (tmp_path / strFolder).mkdir()
         (tmp_path / strFolder / f"{paths.BEFORE} (B).lnk").touch()

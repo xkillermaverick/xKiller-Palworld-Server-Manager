@@ -313,3 +313,46 @@ def test_the_folder_of_the_worlds_is_found(tmp_path: Path) -> None:
     (tmp_path / "profiles" / "a.txt").write_text("x", "utf-8")
     assert worlds.learn(tmp_path, dblSince) == "", "two of them are none"
     shutil.rmtree(tmp_path / "profiles")
+
+
+def test_too_much_memory(bench, mine, monkeypatch: pytest.MonkeyPatch) -> None:
+    """More than somebody allows, and it starts again. Without a limit nobody looks."""
+    from xkpal.core.process import Usage
+
+    _run(mine)
+    lstAgain: list[str] = []
+    monkeypatch.setattr(mine, "restart", lambda: lstAgain.append("again"))
+    mine.objUse = Usage(1.0, 3 * 1024**3)
+    mine._mind_memory()
+    assert not lstAgain
+    mine.objOwn.intMemory = 2
+    mine._mind_memory()
+    assert lstAgain == ["again"]
+    assert f"{Kind.MEMORY_HIGH} My world uses too much memory" in _events(bench)
+
+
+def test_servers_that_are_here_already(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """One with a program of its own, one that only Steam's note tells apart, one of Minecraft, and nothing else."""
+    from xkpal.core.games import finding
+
+    def put(strFolder: str, *tupFiles: str) -> Path:
+        """A folder with files in it."""
+        for strFile in tupFiles:
+            (tmp_path / strFolder / strFile).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / strFolder / strFile).touch()
+        return tmp_path / strFolder
+
+    objValve = catalog.of("counter-strike-source")
+    lstAll = [
+        put("valheim", catalog.of("valheim").program),
+        put("css", objValve.program, f"steamapps/appmanifest_{objValve.steam}.acf"),
+        put("unclear", objValve.program),
+        put("mine", "server.properties", "server.jar"),
+        put("plugins", "server.jar"),
+        put("valheim/inside", "nothing.txt"),
+    ]
+    monkeypatch.setattr(finding, "steam_libraries", list)
+    monkeypatch.setattr(finding.folders, "usual", lambda **_dicMore: iter([*lstAll, lstAll[0]]))
+    lstFound = [(objPlace.objGame.strId, objPlace.pthFolder.name) for objPlace in finding.look([])]
+    assert lstFound == [("counter-strike-source", "css"), ("minecraft-java", "mine"), ("valheim", "valheim")]
+    assert [objPlace.pthFolder.name for objPlace in finding.look([lstAll[0]])] == ["css", "mine"]

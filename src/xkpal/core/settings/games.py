@@ -35,6 +35,9 @@ class GameServerSettings:
     # Hours between two backups. 0 means never.
     intCopyHours: int = 24
     intKeep: int = 7
+    # The most memory in GB before it starts again, and the processor cores it may use. 0 means no limit.
+    intMemory: int = 0
+    intCores: int = 0
     # When it starts again each day, such as 05:00. Empty means never.
     strRestartAt: str = ""
 

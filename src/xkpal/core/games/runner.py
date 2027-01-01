@@ -90,6 +90,15 @@ class Runner:
                     intMemory += prcOne.memory_info().rss
         return Usage(dblProcessor / (psutil.cpu_count() or 1), intMemory)
 
+    def keep_to(self, intCores: int) -> None:
+        """Lets it use only so many processor cores, or all of them again with 0. A Mac has no way to do that."""
+        intTotal = psutil.cpu_count() or 1
+        lstCores = list(range(intTotal))[-intCores:] if 0 < intCores < intTotal else list(range(intTotal))
+        if self._prcSeen is not None and hasattr(self._prcSeen, "cpu_affinity"):
+            with contextlib.suppress(psutil.Error, OSError):
+                if self._prcSeen.cpu_affinity() != lstCores:
+                    self._prcSeen.cpu_affinity(lstCores)
+
     # Starting
 
     def start(self, lstWords: Sequence[str], dicMore: Mapping[str, str]) -> None:
@@ -126,7 +135,8 @@ class Runner:
             with self.pthLog.open("ab") as filLog:
                 if not blnScreen:
                     dicOptions |= {"stdin": intIn, "stdout": filLog, "stderr": subprocess.STDOUT}
-                self._prcOwn = subprocess.Popen([str(pthProgram), *lstWords], **dicOptions)  # type: ignore[call-overload]
+                with console.heard() if WINDOWS else contextlib.nullcontext():
+                    self._prcOwn = subprocess.Popen([str(pthProgram), *lstWords], **dicOptions)  # type: ignore[call-overload]
             self._prcSeen = psutil.Process(self._prcOwn.pid)
             write_json(self._pthOwn / "running.json", {"pid": self._prcOwn.pid, "started": self._prcSeen.create_time()})
         except psutil.Error as excError:

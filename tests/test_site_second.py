@@ -147,6 +147,7 @@ def test_every_dangerous_route_asks_for_the_password_too() -> None:
         "/api/backups/restore",
         "/api/customers/remove",
         "/api/files/empty",
+        "/api/games/restore",
         "/api/people/remove",
         "/api/websites/restore",
     }
