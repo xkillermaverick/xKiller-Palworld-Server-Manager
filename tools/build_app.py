@@ -272,15 +272,16 @@ def check(pthProgram: Path) -> None:
     dicMore = {"XKPAL_DATA": str(pthData / "data")}
     if not WINDOWS and not MAC and "DISPLAY" not in os.environ:
         dicMore["QT_QPA_PLATFORM"] = "offscreen"
-    objTest = subprocess.Popen([pthProgram, "--self-test", pthData / "test"], env={**os.environ, **dicMore})
-    try:
-        objTest.wait(100)
-    except subprocess.TimeoutExpired:
-        # On an Intel Mac with macOS 26 the window sometimes never does anything. This says where the system is then.
-        if MAC:
-            subprocess.run(["/usr/bin/sample", str(objTest.pid), "3", "-mayDie"], check=False)
-    if objTest.wait(300):
-        raise SystemExit(f"The self-test ended with {objTest.returncode}")
+    dicSurroundings = {**os.environ, **dicMore}
+    if MAC:
+        # When the first window of a new app comes to the front, Qt asks the system for the app's icon. On an Intel Mac
+        # with macOS 26 the icon service then never answers, and the app waits forever. The next start gets its answer.
+        try:
+            run(pthProgram, "--self-test", pthData / "first", env=dicSurroundings, timeout=100)
+            return
+        except subprocess.TimeoutExpired:
+            print("The icon service of macOS did not answer. Once more.", flush=True)
+    run(pthProgram, "--self-test", pthData / "test", env=dicSurroundings, timeout=300)
 
 
 # What people download

@@ -39,7 +39,7 @@ Small things left over:
 - [x] A hint for Xbox and PlayStation under "How players join".
 - [x] At some widths of the window the last Pals or items of a box were out of sight, because Qt put one tile less in a line than there was room for. Repaired after 3.6.0 in `ui/worldedit/tiles.py`, part of the next release.
 - [x] The self-test of a finished build does not say that the version runs well, so a slow computer could take a new version for a broken one. Repaired after 3.6.0 in `core/bundle.py`, part of the next release.
-- [ ] An Intel Mac stopped answering in the self-test of 3.5.0 and once more in 3.6.0 (job 161997761339): the window was open, the main thread waited in `ui/app.py` line 215, and the time limit of 200 seconds ended it. It happened again with 3.7.0 (run 53093960330), always in the very first start after the build. The second try passed every time. The cause is not known.
+- [x] An Intel Mac stopped answering in the self-test of 3.5.0, 3.6.0 and 3.7.0, always in the very first start after the build, and always on macOS 26 (every second try at GitHub asks macOS 15, so the second try passed). Found on January 1 with `sample` (job 164439447541): when its first window comes to the front, Qt compares the icon of the app with the usual one, and the icon service of macOS never answers (`QCocoaIntegration::focusWindowChanged`, `ISConcreteIcon generateImageWithDescriptor`). It is not in the code of the app. The build opens the app a second time then.
 
 **GitHub.** Every finding of the code scan is fixed or closed with a reason, and no warning is open. Still to do: a public board with the plans, a page of its own through GitHub Pages, and the picture for shared links, which only the owner can upload (Settings, General, Social preview).
 
