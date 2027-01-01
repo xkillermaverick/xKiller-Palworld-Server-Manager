@@ -37,7 +37,7 @@ export async function upload(elmPlace, lstFiles, fncWhere, fncDone) {
 }
 
 /** A button that asks for files, and lets files be dropped on the page. */
-export function picker(elmPage, strWords, strKinds, fncFiles) {
+export function picker(elmPage, strWords, strKinds, fncFiles, strLook = "primary") {
   const elmInput = make("input", { type: "file", multiple: true, accept: strKinds || null, hidden: true });
   elmInput.addEventListener("change", () => {
     const lstFiles = [...elmInput.files];
@@ -54,5 +54,5 @@ export function picker(elmPage, strWords, strKinds, fncFiles) {
     elmPage.classList.remove("drop");
     if (objEvent.dataTransfer.files.length) fncFiles([...objEvent.dataTransfer.files]);
   });
-  return [button(strWords, () => elmInput.click(), "primary", "upload"), elmInput];
+  return [button(strWords, () => elmInput.click(), strLook, "upload"), elmInput];
 }

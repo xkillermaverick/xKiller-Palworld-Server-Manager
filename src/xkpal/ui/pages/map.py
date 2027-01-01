@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import colorsys
 import math
+import time
 import zlib
+from collections import deque
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -19,7 +21,7 @@ from ...core.rest import Actor, map_position
 from .. import theme
 from ..folds import FeatureForm
 from ..look.controls import Glyph
-from ..widgets import Card, Line, Page, Table, button, corner, label, row
+from ..widgets import Ask, Card, Line, Page, Table, button, corner, label, row
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -29,6 +31,8 @@ LEFT, BOTTOM = (round(intValue) for intValue in map_position(-1099400, -724400))
 RIGHT, TOP = (round(intValue) for intValue in map_position(349400, 724400))
 # How wide the list of bases is beside the map, and from which width of the page on it has a place there.
 BESIDE, WIDE = 300, 860
+TRAIL = 60  # Places of each player that stay as a line: five minutes.
+MOST_LEFT = 50
 
 
 def guild_color(strGuildId: str) -> QColor:
@@ -38,10 +42,20 @@ def guild_color(strGuildId: str) -> QColor:
     return QColor.fromRgbF(dblRed, dblGreen, dblBlue)
 
 
+def spot(strAt: str) -> tuple[int, int]:
+    """The place of a pin. One that cannot be read lies in the middle, where it can be seen and removed."""
+    try:
+        intX, intY = (int(strPart) for strPart in strAt.split(","))
+    except ValueError:
+        return 0, 0
+    return intX, intY
+
+
 class Chart(QWidget):
     """The map itself, which can be moved and enlarged."""
 
     sigPicked = Signal(str)
+    sigPin = Signal(int, int)
 
     def __init__(self) -> None:
         """Starts with the whole world in view."""
@@ -50,6 +64,10 @@ class Chart(QWidget):
         self.setMouseTracking(True)
         self.setAccessibleName(shown("Map"))
         self.lstActors: list[Actor] = []
+        # Where each player went lately, and where those who left were seen last.
+        self.dicTrails: dict[str, deque[tuple[float, float]]] = {}
+        self.dicLeft: dict[str, tuple[Actor, float]] = {}
+        self.dicPins: dict[str, str] = {}
         self.pixPicture: QPixmap | None = None
         self._dblZoom = 1.0
         self._posMiddle = QPointF((LEFT + RIGHT) / 2, (BOTTOM + TOP) / 2)
@@ -130,6 +148,33 @@ class Chart(QWidget):
             self._posDrag = evtQt.position()
         self.update()
 
+    def mouseDoubleClickEvent(self, evtQt) -> None:
+        """Places a pin, or opens the one that is there."""
+        self._posDrag = None
+        for strAt in self.dicPins:
+            posPin = self._place(*spot(strAt))
+            if math.dist((posPin.x(), posPin.y()), (evtQt.position().x(), evtQt.position().y())) < 12:
+                self.sigPin.emit(*spot(strAt))
+                return
+        posAt = self._read(evtQt.position())
+        self.sigPin.emit(round(posAt.x()), round(posAt.y()))
+
+    def take(self, lstActors: list[Actor], dblNow: float) -> None:
+        """Shows who is where now, and remembers the way there."""
+        dicNow = {objActor.strName: objActor for objActor in lstActors if objActor.strKind == "Player"}
+        for objActor in self.lstActors:
+            if objActor.strKind == "Player" and objActor.strName not in dicNow:
+                self.dicLeft[objActor.strName] = objActor, dblNow
+                self.dicTrails.pop(objActor.strName, None)
+        for strName, objActor in dicNow.items():
+            self.dicLeft.pop(strName, None)
+            lstTrail = self.dicTrails.setdefault(strName, deque(maxlen=TRAIL))
+            lstTrail.append(map_position(objActor.dblX, objActor.dblY))
+        while len(self.dicLeft) > MOST_LEFT:
+            self.dicLeft.pop(next(iter(self.dicLeft)))
+        self.lstActors = lstActors
+        self.update()
+
     def leaveEvent(self, _evtQt) -> None:
         """The mouse left the map."""
         self._posMouse = None
@@ -149,11 +194,38 @@ class Chart(QWidget):
                 QRectF(self._place(LEFT, TOP), self._place(RIGHT, BOTTOM)), self.pixPicture, QRectF(self.pixPicture.rect())
             )
         self._grid(pntCanvas)
+        self._pins(pntCanvas)
+        self._ways(pntCanvas)
         self._people(pntCanvas)
         pntCanvas.setClipping(False)
         pntCanvas.setPen(QPen(theme.color("hair"), 1))
         pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
         pntCanvas.drawPath(shpOutline)
+
+    def _pins(self, pntCanvas: QPainter) -> None:
+        """Paints the user's own pins with their names."""
+        pntCanvas.setFont(theme.body_font(13))
+        for strAt, strName in self.dicPins.items():
+            posSpot = self._place(*spot(strAt))
+            pntCanvas.setPen(QPen(theme.color("side"), 1.5))
+            pntCanvas.setBrush(theme.color("warn"))
+            pntCanvas.drawPolygon([posSpot, posSpot + QPointF(-5, -11), posSpot + QPointF(5, -11)])
+            self._words(pntCanvas, posSpot + QPointF(0, -6), strName, blnOwn=True)
+
+    def _ways(self, pntCanvas: QPainter) -> None:
+        """Paints where the players came from, and where those who left were last."""
+        pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
+        pntCanvas.setPen(QPen(theme.color("accent", 120), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        for lstTrail in self.dicTrails.values():
+            if len(lstTrail) > 1:
+                pntCanvas.drawPolyline([self._place(*tupSpot) for tupSpot in lstTrail])
+        pntCanvas.setFont(theme.body_font(13))
+        for strName, (objActor, dblAt) in self.dicLeft.items():
+            posSpot = self._place(*map_position(objActor.dblX, objActor.dblY))
+            pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
+            pntCanvas.setPen(QPen(theme.color("soft"), 2))
+            pntCanvas.drawEllipse(posSpot, 5, 5)
+            self._words(pntCanvas, posSpot, f"{strName}, {time.strftime('%H:%M', time.localtime(dblAt))}", blnOwn=True)
 
     def _people(self, pntCanvas: QPainter) -> None:
         """Paints the players and the bases, and the words of what is under the mouse."""
@@ -184,8 +256,9 @@ class Chart(QWidget):
             posAt = self._read(self._posMouse)
             self._words(pntCanvas, QPointF(-2, self.height() - 14), f"{posAt.x():.0f}, {posAt.y():.0f}")
 
-    def _words(self, pntCanvas: QPainter, posSpot: QPointF, strWords: str) -> None:
-        """Paints words beside a place, on the side where there is room."""
+    def _words(self, pntCanvas: QPainter, posSpot: QPointF, strWords: str, *, blnOwn: bool = False) -> None:
+        """Paints words beside a place, on the side where there is room. ``blnOwn`` is for names, which stay as they are."""
+        strWords = strWords if blnOwn else shown(strWords)
         intRoom = pntCanvas.fontMetrics().horizontalAdvance(strWords) + 12
         dblLeft = posSpot.x() + 10 if posSpot.x() + 10 + intRoom < self.width() else posSpot.x() - 10 - intRoom
         recBox = QRectF(dblLeft, posSpot.y() - 11, intRoom, 22)
@@ -193,7 +266,7 @@ class Chart(QWidget):
         pntCanvas.setBrush(theme.color("side", 215))
         pntCanvas.drawRoundedRect(recBox, 3, 3)
         pntCanvas.setPen(theme.color("text"))
-        pntCanvas.drawText(recBox, Qt.AlignmentFlag.AlignCenter, shown(strWords))
+        pntCanvas.drawText(recBox, Qt.AlignmentFlag.AlignCenter, strWords)
 
     def _grid(self, pntCanvas: QPainter) -> None:
         """Paints lines and numbers, as many as can be read."""
@@ -227,6 +300,9 @@ class Map(Page):
         self.lblWords = label("", "soft")
         self.lblWords.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.wgtChart = Chart()
+        self.wgtChart.dicPins = self.objEngine.settings.objInterface.dicMapPins
+        self.wgtChart.sigPin.connect(self._pin)
+        self.wgtChart.setToolTip(shown("Double-click to place a pin"))
         self._laySides = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         self._laySides.setSpacing(12)
         layChart = QVBoxLayout()
@@ -309,6 +385,20 @@ class Map(Page):
             self.objBridge.save_soon()
         self.wgtChart.update()
 
+    def _pin(self, intX: int, intY: int) -> None:
+        """Names a pin. One without a name goes away."""
+        dicPins, strAt = self.objEngine.settings.objInterface.dicMapPins, f"{intX}, {intY}"
+        strOld = dicPins.get(strAt, "")
+        strHelp = f"At {strAt}. Without a name it is removed." if strOld else f"At {strAt}."
+        strName = Ask.words(self.frmWindow, "Your pin", strHelp, "Save", strOld, "Name")
+        if strName is None:
+            return
+        dicPins.pop(strAt, None)
+        if strName:
+            dicPins[strAt] = strName[:40]
+        self.objBridge.save_soon()
+        self.wgtChart.update()
+
     def _ask(self) -> None:
         """Asks the server where everyone is."""
         if (
@@ -342,8 +432,7 @@ class Map(Page):
             self.lblWords.show()
             return
         self.lblWords.hide()
-        self.wgtChart.lstActors = lstActors
-        self.wgtChart.update()
+        self.wgtChart.take(lstActors, time.time())
         self.tblBases.fill([objActor for objActor in lstActors if objActor.strKind == "PalBox"])
 
     def refresh(self) -> None:

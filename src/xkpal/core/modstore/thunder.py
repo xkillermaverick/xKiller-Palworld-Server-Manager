@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import io
 import re
 import time
+import zipfile
+from dataclasses import replace
 from typing import Any
 from urllib.parse import quote
 
-from ..download import DownloadError, fetch_json
+from ..download import DownloadError, fetch_bytes, fetch_json
 from .goods import PAGE, Details, Found, Have, ModFile, Need, Source, Wish, plain_text
 from .judge import judge
 from .nexus import moment
@@ -16,6 +19,7 @@ SITE = "https://thunderstore.io/c/palworld/"
 LIST = "https://thunderstore.io/c/palworld/api/v1/package/"
 README = "https://thunderstore.io/api/experimental/package/{}/{}/{}/readme/"
 FRESH = 600  # Seconds for which the list is used again.
+_TAIL = 256 * 1024  # How much of the end of a file is read, which is where a ZIP file says what is in it.
 
 
 class Thunder(Source):
@@ -30,6 +34,7 @@ class Thunder(Source):
         """Starts without a list."""
         self._lstAll: list[dict[str, Any]] = []
         self._dblRead = 0.0
+        self._dicInside: dict[str, tuple[str, ...]] = {}  # The names inside each file that somebody looked at.
 
     def _packages(self) -> list[dict[str, Any]]:
         """The whole list, without what its authors gave up, what is for adults, and mod managers for players."""
@@ -123,9 +128,21 @@ class Thunder(Source):
         except DownloadError:
             strText = ""
         lstFiles = [self._file(dicOne, intIndex) for intIndex in range(min(3, len(dicOne["versions"])))]
+        lstFiles[0] = replace(lstFiles[0], tupInside=self._inside(lstFiles[0]))
         lstNeeds = [self._need(str(strNeed)) for strNeed in dicNew.get("dependencies") or []]
         objFresh = self._found(dicOne, strText)
         return Details(objFresh, strText or objFresh.strSummary, lstFiles, lstNeeds)
+
+    def _inside(self, objFile: ModFile) -> tuple[str, ...]:
+        """The names inside a file. Only its end is fetched. A page is fine without them."""
+        if objFile.strId not in self._dicInside and objFile.strAddress:
+            try:
+                bytEnd = fetch_bytes(objFile.strAddress, dicHeaders={"Range": f"bytes=-{_TAIL}"}, dblTimeout=15)
+                with zipfile.ZipFile(io.BytesIO(bytEnd)) as filEnd:
+                    self._dicInside[objFile.strId] = tuple(filEnd.namelist()[:5000])
+            except (DownloadError, zipfile.BadZipFile, ValueError, OSError):
+                return ()
+        return self._dicInside.get(objFile.strId, ())
 
     @staticmethod
     def _name(dicOne: dict[str, Any]) -> tuple[str, str, str]:

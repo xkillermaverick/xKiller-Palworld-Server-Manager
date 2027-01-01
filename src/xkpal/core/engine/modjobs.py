@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import shutil
 import tempfile
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from .. import mods, text
-from ..addons import SAVE_TOOLS, Addon
+from ..addons import LOADERS, SAVE_TOOLS, Addon
 from ..download import DownloadError, download
 from ..events import Kind, Level
+from ..modstore import ArrivalChanged
 from ..modstore.archive import ENDINGS
 from ..modstore.goods import ModFile
-from ..modstore.keeper import Kept, Origin
+from ..modstore.keeper import Kept, Lacking, Origin
 from ..modstore.shown import Shown, gather
 from ..process import LaunchError
 from ..tasks import Task
@@ -59,34 +62,37 @@ class ModJobs(Trying):
     def install_addon(self, *tupAddons: Addon) -> Task:
         """Downloads and installs add-ons, in the order they are given. A running server restarts once to load them."""
         strNames = " and ".join(objAddon.strName for objAddon in tupAddons)
+        return self._begin(f"Installing {strNames}", None, lambda objTask: self._put_addons(objTask, tupAddons))
 
-        def put(objTask: Task, objAddon: Addon, objPause: contextlib.AbstractContextManager[None] | None = None) -> None:
+    def _put_addons(self, objTask: Task, tupAddons: tuple[Addon, ...], fncAlso: Callable[[], object] | None = None) -> None:
+        """Installs add-ons inside a job. ``fncAlso`` is done in the same pause, so that one restart is enough for both."""
+        dicVersions: dict[Addon, str] = {}
+
+        def put(objAddon: Addon, objPause: contextlib.AbstractContextManager[None] | None = None) -> None:
             """Installs one of them."""
             objLayout = None if objAddon is SAVE_TOOLS else self._need()[0]
             dicVersions[objAddon] = self.objAddons.install(objAddon, objLayout, objTask, objPause)
 
-        def work(objTask: Task) -> None:
-            """The job itself."""
-            if tupAddons == (SAVE_TOOLS,):
-                put(objTask, SAVE_TOOLS)
+        if tupAddons == (SAVE_TOOLS,):
+            put(SAVE_TOOLS)
+        else:
+            self._need()
+            strNames = " and ".join(objAddon.strName for objAddon in tupAddons)
+            objPause = self._pause(objTask, f"Server restarting for {strNames}", blnStartAnyway=True)
+            self._blnTrial = True
+            if len(tupAddons) == 1 and fncAlso is None:
+                put(tupAddons[0], objPause)
             else:
-                self._need()
-                objPause = self._pause(objTask, f"Server restarting for {strNames}", blnStartAnyway=True)
-                self._blnTrial = True
-                if len(tupAddons) == 1:
-                    put(objTask, tupAddons[0], objPause)
-                else:
-                    with objPause:
-                        for objAddon in tupAddons:
-                            put(objTask, objAddon)
-            for objAddon, strVersion in dicVersions.items():
-                if self.objAddons.version(objAddon, self.objLayout) != strVersion:
-                    raise LaunchError(f"The server does not run with {objAddon.strName} {strVersion}, so it was undone.")
-                self.announce_event(Kind.UPDATED, f"{objAddon.strName} {strVersion} installed", "", Level.GOOD)
-            self.objBus.publish(SettingsChanged())
-
-        dicVersions: dict[Addon, str] = {}
-        return self._begin(f"Installing {strNames}", None, work)
+                with objPause:
+                    for objAddon in tupAddons:
+                        put(objAddon)
+                    if fncAlso is not None:
+                        fncAlso()
+        for objAddon, strVersion in dicVersions.items():
+            if self.objAddons.version(objAddon, self.objLayout) != strVersion:
+                raise LaunchError(f"The server does not run with {objAddon.strName} {strVersion}, so it was undone.")
+            self.announce_event(Kind.UPDATED, f"{objAddon.strName} {strVersion} installed", "", Level.GOOD)
+        self.objBus.publish(SettingsChanged())
 
     def add_mod(self, pthFile: Path, objFrom: Origin | None = None, *, strReplaces: str = "") -> str:
         """Puts a mod from a file in the server, or a new version in the place of the old one. Says what happened.
@@ -122,6 +128,7 @@ class ModJobs(Trying):
         strTitle = f"Updated {strName}" if objKept.dicBefore else f"Added {strName}"
         self.announce_event(Kind.UPDATED if objKept.dicBefore else Kind.NOTE, strTitle, strWhen, Level.GOOD)
         self.objBus.publish(SettingsChanged())
+        self.objBus.publish(ArrivalChanged())
         return f"{strTitle}. {strWhen}".strip()
 
     def _mod_arrived(self, pthFile: Path) -> None:
@@ -133,8 +140,10 @@ class ModJobs(Trying):
         except ValueError as excError:
             raise DownloadError(f"{excError} The file is kept.") from excError
 
-    def fetch_mod(self, objFile: ModFile, objFrom: Origin, *, strReplaces: str = "") -> Task:
-        """Downloads a mod and puts it in the server."""
+    def fetch_mod(
+        self, objFile: ModFile, objFrom: Origin, *, strReplaces: str = "", tupNeeds: tuple[Addon, ...] = ()
+    ) -> Task:
+        """Downloads a mod and puts it in the server, together with the loaders it needs."""
 
         def work(objTask: Task) -> None:
             """The job itself."""
@@ -149,30 +158,54 @@ class ModJobs(Trying):
                     intLimit=2 * 1024**3,
                     strName=objFrom.strName,
                 )
-                self._renew(pthFile, objFrom, strReplaces, objTask)
+                self._renew(pthFile, objFrom, strReplaces, objTask, tupNeeds)
 
         return self._begin(f"Getting {objFrom.strName}", None, work)
 
-    def renew_mod(self, pthFile: Path, objFrom: Origin, strReplaces: str) -> Task:
-        """Puts a new version, which is on this computer already, in the place of the old one."""
+    def renew_mod(
+        self, pthFile: Path, objFrom: Origin, strReplaces: str, tupNeeds: tuple[Addon, ...] = (), *, blnOurs: bool = False
+    ) -> Task:
+        """Puts a file that is on this computer already in the server, or in the place of the old version.
+
+        ``blnOurs`` is for a file that only lies there for this. It is deleted afterwards, with the folder around it.
+        """
 
         def work(objTask: Task) -> None:
             """The job itself."""
-            if self.fncCheckOwn is not None:
-                self.fncCheckOwn(pthFile)
-            self._renew(pthFile, objFrom, strReplaces, objTask)
+            try:
+                if self.fncCheckOwn is not None:
+                    self.fncCheckOwn(pthFile)
+                self._renew(pthFile, objFrom, strReplaces, objTask, tupNeeds)
+            finally:
+                if blnOurs:
+                    shutil.rmtree(pthFile.parent, ignore_errors=True)
 
-        return self._begin(f"Updating {objFrom.strName}", None, work)
+        strDoing = "Updating" if strReplaces else "Installing"
+        return self._begin(f"{strDoing} {objFrom.strName}", None, work)
 
-    def _renew(self, pthFile: Path, objFrom: Origin, strReplaces: str, objTask: Task) -> None:
-        """Puts a mod in place inside a job. For a new version the server restarts."""
+    def _renew(
+        self, pthFile: Path, objFrom: Origin, strReplaces: str, objTask: Task, tupNeeds: tuple[Addon, ...] = ()
+    ) -> None:
+        """Puts a mod in place inside a job. For a new version, or with a new loader, the server restarts once."""
+        if tupNeeds and not strReplaces:
+            self._put_addons(objTask, tupNeeds, lambda: self._put_mod(pthFile, objFrom))
+            return
         if strReplaces:
             self._try_mod(pthFile, objFrom, strReplaces, objTask)
         objTask.update(f"Installing {objFrom.strName}", blnCanCancel=False)
         objPause = None
         if strReplaces and self._uses_files():
             objPause = self._pause(objTask, f"Server restarting to update {objFrom.strName}", blnStartAnyway=True)
-        self._put_mod(pthFile, objFrom, strReplaces, objPause)
+        try:
+            self._put_mod(pthFile, objFrom, strReplaces, objPause)
+        except Lacking as excLacking:
+            # Its page did not tell that it needs a loader. That one comes along now, unless somebody would be thrown out.
+            lstNeeds = [objAddon for objAddon in LOADERS if objAddon.strId in excLacking.tupNeeds]
+            objMetrics = self.objSnapshot.objMetrics
+            blnFits = all(objAddon.fits(self._need()[0].blnWindows) for objAddon in lstNeeds)
+            if strReplaces or not blnFits or (self._uses_files() and objMetrics is not None and objMetrics.intPlayers):
+                raise
+            self._put_addons(objTask, tuple(lstNeeds), lambda: self._put_mod(pthFile, objFrom))
 
     def shown_mods(self) -> list[Shown]:
         """The mods as people think of them: everything that came in one file is one mod."""
@@ -220,9 +253,25 @@ class ModJobs(Trying):
 
     def remove_mod(self, objMod: mods.Mod) -> str:
         """Takes a mod out of the server, with everything that came with it. Returns the name of what went."""
-        objLayout = self._need()[0]
         if self._uses_files():
             raise ValueError("Stop the server first. It is using its mods.")
+        return self._take_out(objMod)
+
+    def uninstall_mod(self, objMod: mods.Mod) -> Task:
+        """Takes a mod out as a job. A running server restarts without it."""
+        objKept = self.objMods.holder(self._need()[0], objMod.pthLocation)
+        strName = objKept.strName if objKept is not None else objMod.strName
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            with self._pause(objTask, f"Server restarting without {strName}", blnStartAnyway=True):
+                self._take_out(objMod)
+
+        return self._begin(f"Uninstalling {strName}", None, work)
+
+    def _take_out(self, objMod: mods.Mod) -> str:
+        """Deletes the files of a mod that nothing uses now."""
+        objLayout = self._need()[0]
         objKept = self.objMods.holder(objLayout, objMod.pthLocation)
         if objKept is not None:
             self.objMods.take_out(objLayout, objKept)
@@ -231,6 +280,7 @@ class ModJobs(Trying):
         strName = objKept.strName if objKept is not None else objMod.strName
         self.announce_event(Kind.NOTE, f"{strName} was removed")
         self.objBus.publish(SettingsChanged())
+        self.objBus.publish(ArrivalChanged())
         return strName
 
     def remove_addon(self, objAddon: Addon) -> Task:

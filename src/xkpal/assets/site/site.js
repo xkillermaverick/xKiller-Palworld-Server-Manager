@@ -170,6 +170,10 @@ const objSite = {
   get title() {
     return dicHello.title;
   },
+  /** Which server was chosen. */
+  get server() {
+    return dicServer?.id || "";
+  },
   /** Why the chosen server is paused for this customer, or nothing. */
   get paused() {
     return dicServer?.paused || "";

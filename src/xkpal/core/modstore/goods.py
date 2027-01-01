@@ -7,6 +7,7 @@ import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
+from . import placing
 from .judge import Fit
 
 PAGE = 24  # Mods that are shown at once.
@@ -78,6 +79,26 @@ class Details:
     strText: str = ""
     lstFiles: list[ModFile] = field(default_factory=list)
     lstNeeds: list[Need] = field(default_factory=list)
+
+    @property
+    def best(self) -> ModFile | None:
+        """The file to offer first. Nothing when there are several to choose from."""
+        lstMain = [
+            objFile
+            for objFile in self.lstFiles
+            if objFile.strGroup in ("Main", "") and what_it_is(objFile, self.objFound.strName)[1]
+        ]
+        return lstMain[0] if len(lstMain) == 1 or (lstMain and lstMain[0].strAddress) else None
+
+
+def what_it_is(objFile: ModFile, strMod: str) -> tuple[str, bool]:
+    """Says what kind of mod a file holds, and whether it can go in a server."""
+    if not objFile.tupInside:
+        return "The website does not say what is in it", True
+    objPlan = placing.sort_out(list(objFile.tupInside), strMod)
+    if not objPlan.dicMoves:
+        return placing.refuse(objFile.tupInside), False
+    return objPlan.kinds, True
 
 
 @dataclass(frozen=True, slots=True)

@@ -12,6 +12,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..addons import Addon
 from .archive import ENDINGS
 from .goods import Found, ModFile
 
@@ -28,6 +29,8 @@ class Awaited:
     objFile: ModFile
     pthFolder: Path
     strReplaces: str = ""
+    # The loaders that go in with it.
+    tupNeeds: tuple[Addon, ...] = ()
     dblSince: float = field(default_factory=time.time)
     # How large a file was at the last look, because one that still grows is not complete.
     dicSizes: dict[Path, int] = field(default_factory=dict)

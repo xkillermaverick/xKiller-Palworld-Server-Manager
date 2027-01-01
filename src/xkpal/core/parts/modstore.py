@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -12,11 +13,13 @@ from ..download import DownloadError
 from ..engine import Busy, Engine
 from ..events import Kind, Level
 from ..features import BaseRuntime
-from ..modstore import ArrivalChanged, placing
+from ..modstore import ArrivalChanged, byhand, placing
 from ..modstore.arrivals import Awaited, md5_of
 from ..modstore.goods import Details, Found, Have, ModFile, Source, Wish
+from ..modstore.judge import Fit
 from ..modstore.keeper import FILE, Kept, Origin
 from ..modstore.nexus import Nexus
+from ..modstore.shown import SOURCES
 from ..modstore.thunder import Thunder
 from ..tasks import Task
 
@@ -35,6 +38,7 @@ class ModStore(BaseRuntime):
         self.strProblem = ""
         self.objAwaited: Awaited | None = None
         self.strArrival = ""  # What the page says about the download somebody went for.
+        self.dicTasks: dict[tuple[str, str], Task] = {}  # The last job for each mod, so that its page can follow it.
         self._dblNext = time.time() + 60
         self._setSaid: set[tuple[str, str]] = set()
         self._setTried: set[tuple[str, str]] = set()
@@ -69,18 +73,37 @@ class ModStore(BaseRuntime):
         return self.source(objFound.strSource).details(objFound)
 
     def missing(self, objDetails: Details, objFile: ModFile | None = None) -> list[Addon]:
-        """The loaders that a mod needs and this server does not have, told by its files and by its page."""
+        """The loaders that a mod needs and this server does not have."""
         objLayout = self.objEngine.objLayout
         if objLayout is None:
             return []
+        dicThere = {placing.UE4SS: placing.script_folder(objLayout), placing.SCHEMA: placing.schema_folder(objLayout)}
+        return [objAddon for objAddon in self.loaders(objDetails, objFile) if dicThere.get(objAddon.strId) is None]
+
+    @staticmethod
+    def loaders(objDetails: Details, objFile: ModFile | None = None) -> list[Addon]:
+        """The loaders that a mod needs, told by its files and by its page."""
         setWanted = {placing.loader_of(objNeed.strName) for objNeed in objDetails.lstNeeds}
         lstFiles = [objFile] if objFile is not None else objDetails.lstFiles[:1]
         for objOne in lstFiles:
             setWanted.update(placing.sort_out(list(objOne.tupInside), objDetails.objFound.strName).needs)
         if placing.SCHEMA in setWanted:
             setWanted.add(placing.UE4SS)
-        dicThere = {placing.UE4SS: placing.script_folder(objLayout), placing.SCHEMA: placing.schema_folder(objLayout)}
-        return [objAddon for objAddon in LOADERS if objAddon.strId in setWanted and dicThere.get(objAddon.strId) is None]
+        return [objAddon for objAddon in LOADERS if objAddon.strId in setWanted]
+
+    def by_hand(self, objDetails: Details) -> list[byhand.Step]:
+        """What to do for whoever wants to install a mod without this app. Nothing when it cannot work here."""
+        objFound, objFile = objDetails.objFound, objDetails.best or next(iter(objDetails.lstFiles), None)
+        blnPlayer, objLayout = objFound.enmFit is Fit.PLAYER, self.objEngine.objLayout
+        lstLoaders = self.loaders(objDetails, objFile) if blnPlayer else self.missing(objDetails, objFile)
+        if blnPlayer:
+            objLayout = byhand.players_own()
+        if objLayout is None or objFound.enmFit is Fit.OTHER:
+            return []
+        if not all(objAddon.fits(objLayout.blnWindows) for objAddon in lstLoaders):
+            return []
+        strSite = SOURCES.get(objFound.strSource, "")
+        return byhand.steps(objLayout, objFile, objFound.strName, strSite, objFound.strPage, lstLoaders, blnPlayer=blnPlayer)
 
     def installed(self, objFound: Found) -> Kept | None:
         """The entry of this mod, when it is on the server."""
@@ -107,17 +130,26 @@ class ModStore(BaseRuntime):
             strPage=objFound.strPage,
         )
 
-    def fetch(self, objFound: Found, objFile: ModFile) -> Task:
-        """Downloads a file that the website gives to everybody, and puts it in the server."""
-        objKept = self.installed(objFound)
-        return self.objEngine.fetch_mod(
-            objFile, self.origin(objFound, objFile), strReplaces=objKept.strId if objKept else ""
+    def fetch(self, objFound: Found, objFile: ModFile, lstNeeds: Sequence[Addon] = ()) -> Task:
+        """Downloads a file that the website gives to everybody, and puts it in the server with the loaders it needs."""
+        objKept, objFrom = self.installed(objFound), self.origin(objFound, objFile)
+        return self._noted(
+            objFrom,
+            self.objEngine.fetch_mod(
+                objFile, objFrom, strReplaces=objKept.strId if objKept else "", tupNeeds=tuple(lstNeeds)
+            ),
         )
 
-    def await_file(self, objFound: Found, objFile: ModFile, pthFolder: Path) -> None:
+    def _noted(self, objFrom: Origin, objTask: Task) -> Task:
+        """Remembers the job for a mod."""
+        self.dicTasks[objFrom.strSource, objFrom.strMod] = objTask
+        return objTask
+
+    def await_file(self, objFound: Found, objFile: ModFile, pthFolder: Path, lstNeeds: Sequence[Addon] = ()) -> None:
         """Waits for a file that somebody downloads with their browser."""
         objKept = self.installed(objFound)
-        self.objAwaited = Awaited(objFound, objFile, pthFolder, objKept.strId if objKept else "")
+        self.dicTasks.pop((objFound.strSource, objFound.strId), None)
+        self.objAwaited = Awaited(objFound, objFile, pthFolder, objKept.strId if objKept else "", tuple(lstNeeds))
         self._tell(f"Waiting for {objFile.strName or objFound.strName} in your downloads folder.")
 
     def stop_waiting(self) -> None:
@@ -151,7 +183,7 @@ class ModStore(BaseRuntime):
         try:
             objFrom = self._recognize(objAwaited, pthFile)
             self._tell("")
-            self.take_in(pthFile, objFrom, objAwaited.strReplaces)
+            self.take_in(pthFile, objFrom, objAwaited.strReplaces, objAwaited.tupNeeds)
         except (Busy, OSError, ValueError) as excError:
             self._tell(str(excError))
             self.objEngine.report_problem(f"{objAwaited.objFound.strName} could not be added", str(excError))
@@ -175,13 +207,25 @@ class ModStore(BaseRuntime):
         objAwaited = self.objAwaited
         if objAwaited is None:
             raise ValueError("Nothing is waiting for a file any more. Get the mod again.")
-        objTask = self.take_in(pthFile, self._recognize(objAwaited, pthFile), objAwaited.strReplaces)
+        objTask = self.take_in(pthFile, self._recognize(objAwaited, pthFile), objAwaited.strReplaces, objAwaited.tupNeeds)
         self.stop_waiting()
         return objTask
 
-    def take_in(self, pthFile: Path, objFrom: Origin, strReplaces: str = "") -> Task:
+    def take_in(self, pthFile: Path, objFrom: Origin, strReplaces: str = "", tupNeeds: tuple[Addon, ...] = ()) -> Task:
         """Puts a file that is on this computer in the server. The file itself stays where it is."""
-        return self.objEngine.renew_mod(pthFile, objFrom, strReplaces)
+        return self._noted(objFrom, self.objEngine.renew_mod(pthFile, objFrom, strReplaces, tupNeeds))
+
+    def sent(self, objFound: Found, objFile: ModFile, pthFile: Path, lstNeeds: Sequence[Addon] = ()) -> Task:
+        """Installs a file that came through the control panel, and deletes it there. The website says which one it is."""
+        objKept = self.installed(objFound)
+        objAwaited = Awaited(objFound, objFile, pthFile.parent, objKept.strId if objKept else "", tuple(lstNeeds))
+        objFrom = self._recognize(objAwaited, pthFile)
+        objTask = self.objEngine.renew_mod(pthFile, objFrom, objAwaited.strReplaces, objAwaited.tupNeeds, blnOurs=True)
+        if self.objAwaited is not None and self.objAwaited.objFound.strId == objFound.strId:
+            self.stop_waiting()
+        # The page that is open follows the mod it is about, even when the file was another one.
+        self.dicTasks[objFound.strSource, objFound.strId] = objTask
+        return self._noted(objFrom, objTask)
 
     # New versions
 

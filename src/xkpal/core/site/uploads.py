@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import functools
 import secrets
+import shutil
 import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -16,7 +17,7 @@ from ..download import Arrival, HeldBack
 from ..files import PRIVATE
 from ..modstore import archive
 from ..tasks import Task
-from .answers import Route, design, files, linked, text_of, world
+from .answers import Route, design, files, linked, modfind, text_of, world
 from .folder import check_room
 from .host import Caller
 from .people import SiteError
@@ -151,6 +152,8 @@ class Uploads:
         pthFolder = pthPart.with_name(f"{secrets.token_hex(8)}-mod")
         pthNamed = pthFolder / Path(strName).name
         pthFolder.mkdir()
+        if text_of(dicAsked, "id", 200):
+            return self._for_a_page(objCaller, dicAsked, pthPart, pthNamed)
         try:
             pthPart.rename(pthNamed)
             objFrom = linked.origin(objCaller, dicAsked, pthNamed.stem)
@@ -159,3 +162,12 @@ class Uploads:
         finally:
             pthNamed.unlink(missing_ok=True)
             pthFolder.rmdir()
+
+    def _for_a_page(self, objCaller: Caller, dicAsked: dict[str, Any], pthPart: Path, pthNamed: Path) -> dict[str, Any]:
+        """Hands over a file for the mod whose page is open. The job deletes it, and here it is only deleted without one."""
+        try:
+            pthPart.rename(pthNamed)
+            return modfind.bring(self._objHost, objCaller, dicAsked, pthNamed)
+        except BaseException:
+            shutil.rmtree(pthNamed.parent, ignore_errors=True)
+            raise

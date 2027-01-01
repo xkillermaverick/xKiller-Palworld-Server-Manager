@@ -222,8 +222,6 @@ select.field { width: auto; max-width: 100%; }
 .question .noted summary { justify-content: flex-start; color: var(--ink); }
 .question .noted p { margin: 0 0 8px; }
 .question .noted small { display: block; }
-.about-mod summary { min-height: 44px; display: flex; align-items: center; color: var(--ink); cursor: pointer; }
-.about-mod p { overflow-wrap: anywhere; white-space: pre-line; }
 .trouble > .icon { flex: none; color: var(--warn); }
 .trouble > .words { flex: 1; }
 .said-in { margin: 10px 48px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--raised); overflow-wrap: anywhere; }
@@ -252,6 +250,65 @@ input.number { width: 120px; text-align: right; }
 .tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .bar { height: 6px; margin: 12px 0; border-radius: 3px; background: var(--field); overflow: hidden; }
 .bar > div { height: 100%; width: 100%; transform-origin: left; background: var(--accent); transition: transform 0.3s; }
+
+.bar.waiting > div { width: 35%; animation: along 1.3s ease-in-out infinite; }
+@keyframes along { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { .bar.waiting > div { width: 100%; animation: none; opacity: 0.5; } }
+
+/* Mods: the results, and the page of one */
+
+.mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: var(--gap); }
+.mods > .empty { grid-column: 1 / -1; }
+.mod {
+  display: flex; align-items: flex-start; gap: 14px; min-width: 0; padding: 14px; border: 1px solid var(--hair); border-radius: var(--round);
+  background: var(--glass); color: inherit; text-decoration: none;
+}
+@media (hover: hover) { .mod:hover { border-color: var(--faint); } }
+.mod strong { font-weight: 600; }
+.mod .about { margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mod .pill { margin-top: 4px; }
+.mod-cover { width: 76px; height: 76px; flex: none; border-radius: 17px; overflow: hidden; background: var(--raised); color: var(--faint); display: grid; place-items: center; }
+.mod-cover img { width: 100%; height: 100%; object-fit: cover; }
+.mod-cover .icon { width: 30px; height: 30px; }
+.back { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; min-height: 44px; padding: 0 10px 0 2px; font-weight: 500; text-decoration: none; }
+.mod-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px 22px; padding: 22px; }
+.mod-top .mod-cover { width: 128px; height: 128px; border-radius: 28px; }
+.mod-top h1 { overflow-wrap: anywhere; }
+.mod-doing { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; }
+.mod-doing:not(:has(> :not(:empty))) { display: none; }
+.mod-doing > .controls { justify-content: flex-start; }
+.mod-doing .button { min-height: 44px; padding-inline: 22px; }
+.mod-state:empty, .mod-doing.working > :is(.controls, .soft) { display: none; }
+.mod-state .bar { margin: 8px 0 0; }
+.mod-trouble { display: flex; align-items: flex-start; gap: 10px; }
+.mod-trouble .icon { margin-top: 3px; color: var(--warn); }
+.mod-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px 18px; margin: 0; }
+.mod-facts dt { font-size: var(--small); }
+.mod-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.prose { display: flex; flex-direction: column; gap: 10px; max-width: 72ch; overflow-wrap: anywhere; }
+.prose ul { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 4px; }
+.prose.short { max-height: 13.5em; overflow: hidden; mask-image: linear-gradient(#000 70%, transparent); -webkit-mask-image: linear-gradient(#000 70%, transparent); }
+.prose + .button { padding-inline: 0; }
+.fold > summary { display: flex; align-items: center; justify-content: space-between; min-height: 28px; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary .icon { color: var(--soft); transition: rotate 0.15s; }
+.fold[open] > summary .icon { rotate: 90deg; }
+.fold[open] > summary { margin-bottom: 8px; }
+.steps { margin: 0; padding-inline-start: 24px; display: flex; flex-direction: column; gap: 12px; }
+.steps li::marker { color: var(--soft); font-weight: 600; }
+.steps code { display: block; margin-top: 6px; padding: 8px 12px; border-radius: var(--corner-box); background: var(--glass-box); font: 13.5px/1.5 ui-monospace, "SF Mono", Consolas, Menlo, monospace; overflow-wrap: anywhere; user-select: all; }
+.steps .button { min-height: 0; padding: 0 6px; }
+.page > .tabs { align-self: flex-start; }
+.finder { margin-top: 0; }
+.said-by select.field { min-width: 0; }
+.mod-foot { text-align: center; }
+@media (max-width: 700px) {
+  .mod-top { padding: 16px; gap: 16px; }
+  .mod-top .mod-cover { width: 92px; height: 92px; border-radius: 21px; }
+  .mod-top h1 { font-size: 22px; }
+  .mod-doing .button { width: 100%; }
+  .mod-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 
 /* Tables */
 

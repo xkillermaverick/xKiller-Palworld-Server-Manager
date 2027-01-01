@@ -1,129 +1,123 @@
-/* The mods of the server: what is there, and more of them from the websites the owner turned on. */
+/* The mods of the server: what is there, more of them from the websites the owner turned on, and a page for each.
+ *
+ * The address says which of the three is open: #mods, #mods/find, or #mods/nexus/1204. So the way back of the browser works.
+ */
 
-import { button, card, choice, empty, line, make, open, picture, say, sure, table, tabs, toggle } from "/site/dom.js";
+import { button, card, choice, empty, line, make, picture, say, sure, table, tabs, toggle } from "/site/dom.js";
 import { get, post } from "/site/link.js";
+import { cover, show as showMod } from "/site/pages/modpage.js";
 import { picker, upload } from "/site/pages/sending.js";
-import { ago, date, number, size } from "/site/words.js";
+import { number } from "/site/words.js";
 
 const RESTARTS = "A running server restarts once to load it. It comes from its authors' GitHub page.";
+// The last search, so that the way back from the page of a mod leads to the same place in it.
+let dicLast = { server: null, source: "", sort: "likes", words: "", pages: 0, total: 0, mods: [], top: 0 };
 
-export async function show(elmPage) {
-  const [elmBody, elmFind] = [make("div", { class: "page" }), make("div", { class: "page", hidden: true })];
+const where = (strSource, strId) => `#mods/${encodeURIComponent(strSource)}/${encodeURIComponent(strId)}`;
+
+/** What is on the server. */
+async function installed(elmPage, elmBody) {
   const elmSending = make("div", { class: "page" });
+  const elmAll = make("div", { class: "page" });
+  elmBody.append(elmSending, elmAll);
 
   const change = async (strPath, dicWhat) => {
     say((await post(strPath, dicWhat)).said);
     await read();
   };
 
-  /** One mod with what can be done to it. */
+  /** One mod with what can be done to it. One from a website leads to its page. */
   function row(dicOne) {
-    const remove = async () => (await sure(`Remove ${dicOne.name}?`, "Its files are deleted from the server.", "Remove", true)) && change("/api/mods/remove", { id: dicOne.id });
+    const uninstall = async () => (await sure(`Uninstall ${dicOne.name}?`, "Its files are deleted from the server. A running server restarts once.", "Uninstall", true)) && change("/api/mods/remove", { id: dicOne.id });
+    const elmName = dicOne.at ? make("a", { href: where(...dicOne.at), translate: "no" }, dicOne.name) : make("span", { translate: "no" }, dicOne.name);
     return [
-      make("div", { class: "words" }, make("span", { translate: "no" }, dicOne.name), make("small", { class: "soft" }, [dicOne.version, dicOne.author && `by ${dicOne.author}`].filter(Boolean).join(" "))),
+      make("div", { class: "words" }, elmName, make("small", { class: "soft" }, [dicOne.version, dicOne.author && `by ${dicOne.author}`].filter(Boolean).join(" ")), dicOne.newer !== null && dicOne.newer !== undefined ? make("small", { class: "pill info" }, dicOne.newer ? `Version ${dicOne.newer} is out.` : "A newer version is out.") : null),
       dicOne.kind,
       dicOne.ready ? "" : "Not made for servers",
-      make("div", { class: "controls" }, dicOne.switch ? toggle(dicOne.on, dicOne.name, (blnOn) => change("/api/mods/switch", { id: dicOne.id, on: blnOn })) : null, dicOne.fixed ? null : picture("trash-2", `Remove ${dicOne.name}`, remove, "bad")),
+      make("div", { class: "controls" }, dicOne.switch ? toggle(dicOne.on, dicOne.name, (blnOn) => change("/api/mods/switch", { id: dicOne.id, on: blnOn })) : null, dicOne.fixed ? null : picture("trash-2", `Uninstall ${dicOne.name}`, uninstall, "bad")),
     ];
   }
 
-  /** Installs loaders after asking. */
-  async function load(lstAddons) {
-    const strNames = lstAddons.map((dicOne) => dicOne.name).join(", ");
-    if (!(await sure(`Install ${strNames}?`, RESTARTS, "Install"))) return false;
-    say((await post("/api/mods/addons", { ids: lstAddons.map((dicOne) => dicOne.id) })).said);
-    return true;
+  /** Installs a loader after asking. */
+  async function load(dicOne) {
+    if (!(await sure(`Install ${dicOne.name}?`, RESTARTS, "Install"))) return;
+    say((await post("/api/mods/addons", { ids: [dicOne.id] })).said);
   }
 
   async function read() {
     const [dicAll, lstAddons] = await Promise.all([get("/api/mods"), get("/api/mods/addons")]);
-    elmBody.replaceChildren(
+    elmAll.replaceChildren(
       card("", "", line("Load mods", "After the next restart.", toggle(dicAll.allowed, "Load mods", (blnOn) => change("/api/mods/switch", { on: blnOn })))),
       card("", "", dicAll.mods.length ? table(["Mod", "Type", "Note", ""], dicAll.mods.map(row)) : empty("puzzle", "No mods yet")),
-      card("Loaders", "", ...lstAddons.filter((dicOne) => dicOne.fits || dicOne.version).map((dicOne) => line(dicOne.name, dicOne.text, dicOne.version ? make("span", { class: "soft" }, dicOne.version) : button("Install", () => load([dicOne]))))),
+      card("Loaders", "", ...lstAddons.filter((dicOne) => dicOne.fits || dicOne.version).map((dicOne) => line(dicOne.name, dicOne.text, dicOne.version ? make("span", { class: "soft" }, dicOne.version) : button("Install", () => load(dicOne))))),
     );
   }
 
-  /* Finding more */
-
-  /** The page of one mod, in a window of its own. */
-  async function look(strSource, dicMod) {
-    const dicAll = await get(`/api/mods/page?source=${encodeURIComponent(strSource)}&id=${encodeURIComponent(dicMod.id)}`);
-    await open(dicAll.name, (close) => {
-      const blnLoaders = dicAll.missing.length > 0;
-      const files = dicAll.files.map((dicFile) => {
-        const take = async () => {
-          if (dicAll.here && !(await sure(`Update ${dicAll.name}?`, "The server restarts. The old version is kept.", "Update"))) return;
-          say((await post("/api/mods/get", { source: strSource, id: dicMod.id, file: dicFile.id })).said);
-          close();
-        };
-        const elmGet = dicFile.here
-          ? make("span", { class: "soft" }, "Installed")
-          : dicFile.no
-            ? null
-            : dicFile.direct
-              ? button("Get", take)
-              : make("a", { class: "button", href: dicFile.page, target: "_blank", rel: "noopener noreferrer" }, "Open website");
-        if (elmGet?.tagName === "BUTTON") elmGet.disabled = blnLoaders;
-        const strFacts = [dicFile.version, dicFile.size ? size(dicFile.size) : "", dicFile.at ? date(dicFile.at) : ""].filter(Boolean).join(", ");
-        return line(dicFile.name, dicFile.no || strFacts, elmGet);
-      });
-      const lstCan = dicAll.missing.filter((dicOne) => dicOne.fits);
-      return [
-        make("p", { class: "soft" }, dicAll.author ? `by ${dicAll.author}` : ""),
-        make("p", { class: `pill ${dicAll.good ? "good" : dicAll.bad ? "warning" : ""}` }, dicAll.fit),
-        blnLoaders ? line(`It needs ${dicAll.missing.map((dicOne) => dicOne.name).join(", ")}.`, "", lstCan.length === dicAll.missing.length ? button("Install", async () => (await load(lstCan)) && close()) : null) : null,
-        ...files,
-        dicAll.files.some((dicFile) => !dicFile.direct && !dicFile.no) ? make("p", { class: "soft" }, "This website only gives its files to people who are signed in there. Download it, then press Add mod.") : null,
-        ...dicAll.needs.map(([strName, strNote]) => line(strName, strNote || "It needs this as well.")),
-        dicAll.text ? make("details", { class: "about-mod" }, make("summary", {}, "Description"), make("p", { class: "soft", translate: "no" }, dicAll.text)) : null,
-        make("div", { class: "foot" }, dicAll.page ? make("a", { class: "button", href: dicAll.page, target: "_blank", rel: "noopener noreferrer" }, "Open page") : null, button("Close", () => close())),
-      ].filter(Boolean);
-    });
-    await read();
-  }
-
-  /** The search. */
-  function finder(dicFirst) {
-    const elmWords = make("input", { class: "field", type: "search", maxlength: 100, placeholder: "Search mods", "aria-label": "Search mods" });
-    const elmList = make("div", { class: "page" });
-    let [strSource, strSort, intPage] = [dicFirst.sources[0].id, "likes", 0];
-    async function search(blnMore = false) {
-      intPage = blnMore ? intPage + 1 : 0;
-      const strAsk = new URLSearchParams({ source: strSource, sort: strSort, words: elmWords.value.trim(), page: intPage });
-      const dicAll = await get(`/api/mods/find?${strAsk}`);
-      const lstRows = dicAll.mods.map((dicOne) =>
-        line(
-          dicOne.name,
-          [dicOne.text, [dicOne.author && `by ${dicOne.author}`, dicOne.downloads ? `${number(dicOne.downloads)} downloads` : "", dicOne.updated ? ago(dicOne.updated) : ""].filter(Boolean).join(", ")].filter(Boolean).join(" · "),
-          dicOne.here ? make("span", { class: "pill good" }, "Installed") : null,
-          button("Open", () => look(strSource, dicOne)),
-        ),
-      );
-      if (!blnMore) elmList.replaceChildren(card("", "", ...(lstRows.length ? lstRows : [empty("puzzle", "Nothing found")])));
-      else elmList.querySelector(".card").append(...lstRows);
-      elmList.querySelector(".foot")?.remove();
-      if ((intPage + 1) * 24 < dicAll.total && lstRows.length) elmList.querySelector(".card").append(make("div", { class: "foot" }, button("Show more", () => search(true))));
-    }
-    elmWords.addEventListener("keydown", (objEvent) => objEvent.key === "Enter" && !objEvent.isComposing && elmGo.click());
-    const elmGo = button("Search", () => search(), "primary");
-    const elmSource = choice(dicFirst.sources.map((dicOne) => [dicOne.id, dicOne.name, "no"]), strSource, "Website", (strNew) => ((strSource = strNew), search()));
-    elmSource.hidden = dicFirst.sources.length < 2;
-    elmFind.replaceChildren(card("", "", make("div", { class: "said-by" }, elmWords, elmGo), make("div", { class: "said-by" }, elmSource, choice(dicFirst.sorts, strSort, "Sort", (strNew) => ((strSort = strNew), search())))), elmList);
-    return search();
-  }
-
   const lstPicker = picker(elmPage, "Add mod", ".zip,.7z,.rar,.pak", (lstFiles) => upload(elmSending, lstFiles, (strName) => `/api/mods/upload?name=${encodeURIComponent(strName)}`, read));
-  elmPage.append(make("div", { class: "top" }, make("h1", {}, "Mods"), ...lstPicker), elmSending, elmBody, elmFind);
-  const [dicFirst] = await Promise.all([get("/api/mods/find"), read()]);
-  if (!dicFirst.sources.length) return;
-  let blnSearched = false;
-  const elmTabs = tabs([["here", "Installed"], ["find", "Find"]], "here", async (strTab) => {
-    [elmBody.hidden, elmFind.hidden] = [strTab !== "here", strTab !== "find"];
-    if (strTab === "find" && !blnSearched) {
-      blnSearched = true;
-      await finder(dicFirst);
-    }
-  });
-  elmSending.before(elmTabs);
+  elmPage.querySelector(".top").append(...lstPicker);
+  await read();
+}
+
+/** One mod in the results. All of it leads to its page. */
+function result(strSource, dicOne) {
+  const strFacts = [dicOne.author && `by ${dicOne.author}`, dicOne.downloads ? `${number(dicOne.downloads)} downloads` : ""].filter(Boolean).join(", ");
+  return make(
+    "a",
+    { class: "mod", href: where(strSource, dicOne.id) },
+    cover(strSource, dicOne.id, dicOne.picture),
+    make("span", { class: "words" }, make("strong", { translate: "no" }, dicOne.name), make("small", { class: "soft" }, strFacts), make("span", { class: "about", translate: "no" }, dicOne.text), dicOne.here ? make("small", { class: "pill good" }, "Installed") : null),
+  );
+}
+
+/** Looking for more. */
+async function finding(elmBody, dicFirst) {
+  const elmWords = make("input", { class: "field", type: "search", maxlength: 100, placeholder: "Search mods", "aria-label": "Search mods", value: dicLast.words });
+  const elmList = make("div", { class: "mods" });
+  const elmMore = make("div", { class: "foot" });
+  if (!dicFirst.sources.some((dicOne) => dicOne.id === dicLast.source)) dicLast = { ...dicLast, source: dicFirst.sources[0].id, pages: 0, mods: [] };
+
+  const draw = (lstMods) => {
+    elmList.append(...lstMods.map((dicOne) => result(dicLast.source, dicOne)));
+    elmMore.replaceChildren(...(dicLast.pages * 24 < dicLast.total ? [button("Show more", () => search(true))] : []));
+  };
+
+  async function search(blnMore = false) {
+    if (!blnMore) Object.assign(dicLast, { words: elmWords.value.trim(), pages: 0, mods: [] });
+    const dicAll = await get(`/api/mods/find?${new URLSearchParams({ source: dicLast.source, sort: dicLast.sort, words: dicLast.words, page: dicLast.pages })}`);
+    dicLast.pages += 1;
+    dicLast.total = dicAll.mods.length ? dicAll.total : 0;
+    dicLast.mods.push(...dicAll.mods);
+    if (!blnMore) elmList.replaceChildren(...(dicAll.mods.length ? [] : [empty("puzzle", "Nothing found")]));
+    draw(dicAll.mods);
+  }
+
+  const elmGo = button("Search", () => search(), "primary");
+  elmWords.addEventListener("keydown", (objEvent) => objEvent.key === "Enter" && !objEvent.isComposing && elmGo.click());
+  const elmSource = choice(dicFirst.sources.map((dicOne) => [dicOne.id, dicOne.name, "no"]), dicLast.source, "Website", (strNew) => ((dicLast.source = strNew), search()));
+  elmSource.hidden = dicFirst.sources.length < 2;
+  const elmSort = choice(dicFirst.sorts, dicLast.sort, "Sort", (strNew) => ((dicLast.sort = strNew), search()));
+  elmBody.append(card("", "", make("div", { class: "said-by finder" }, elmWords, elmGo), make("div", { class: "said-by" }, elmSource, elmSort)), elmList, elmMore);
+  if (!dicLast.mods.length) return search();
+  draw(dicLast.mods);
+  document.querySelector("main").scrollTop = dicLast.top;
+  return null;
+}
+
+export async function show(elmPage, objSite) {
+  const [, strFirst = "", strId = ""] = location.hash.slice(1).split("/").map(decodeURIComponent);
+  // Another server has other mods.
+  if (dicLast.server !== objSite.server) Object.assign(dicLast, { server: objSite.server, pages: 0, mods: [] });
+  if (strId) return showMod(elmPage, objSite, strFirst, strId, dicLast.mods.length ? "#mods/find" : "#mods");
+
+  const elmBody = make("div", { class: "page" });
+  elmPage.append(make("div", { class: "top" }, make("h1", {}, "Mods")), elmBody);
+  const dicFirst = await get("/api/mods/find");
+  const blnFind = strFirst === "find" && dicFirst.sources.length > 0;
+  if (dicFirst.sources.length) elmBody.before(tabs([["", "Installed"], ["/find", "Find"]], blnFind ? "/find" : "", (strTab) => objSite.go(`mods${strTab}`)));
+  if (!blnFind) return installed(elmPage, elmBody);
+  await finding(elmBody, dicFirst);
+  const elmMain = document.querySelector("main");
+  const keep = () => elmPage.isConnected && (dicLast.top = elmMain.scrollTop);
+  elmMain.addEventListener("scroll", keep, { passive: true });
+  return () => elmMain.removeEventListener("scroll", keep);
 }

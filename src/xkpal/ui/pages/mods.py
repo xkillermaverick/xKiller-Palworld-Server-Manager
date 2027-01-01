@@ -12,7 +12,7 @@ from ...core.language import Name, shown
 from ...core.modstore.goods import ModFile
 from ...core.modstore.placing import schema_folder, script_folder
 from ...core.modstore.shown import Shown
-from ..findmods import MOD_FILES, Arriving, FindMods, get_file
+from ..findmods import MOD_FILES, Arriving, FindMods, get_file, uninstall
 from ..folds import FeatureForm
 from ..forms import Choice
 from ..links import go, show_place
@@ -145,11 +145,11 @@ class Mods(Page):
         self.btnUpdate = button("Update", self._update, "primary")
         self.btnFlip = button("Turn on", self._flip)
         self.btnBefore = button("Go back", self._go_back)
-        self.btnRemove = button("Remove", self._remove, "danger")
+        self.btnRemove = button("Uninstall", self._remove, "danger")
         pnlForm.pnlInside.add(
             Picked(
                 self.tblList,
-                "Choose a mod to turn it on or off, or to remove it.",
+                "Choose a mod to turn it on or off, or to uninstall it.",
                 self.btnUpdate,
                 self.btnFlip,
                 self.btnBefore,
@@ -367,11 +367,7 @@ class Mods(Page):
 
     def _remove(self) -> None:
         """Deletes the chosen mod, after asking."""
-        objShown = self.tblList.current
-        if Ask.sure(
-            self.frmWindow, f"Remove {objShown.strName}?", "Its files are deleted from the server.", "Remove", blnDanger=True
-        ):
-            self.objBridge.run(lambda: self.objEngine.remove_mod(objShown.tupMods[0]), lambda _: self.again())
+        uninstall(self.frmWindow, self.tblList.current)
 
 
 create = Mods

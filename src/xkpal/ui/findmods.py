@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -13,9 +13,10 @@ from ..core import text
 from ..core.download import DownloadError
 from ..core.language import Name, shown
 from ..core.modstore import placing
-from ..core.modstore.goods import PAGE, SORTS, Details, Found, ModFile, Wish
+from ..core.modstore.goods import PAGE, SORTS, Details, Found, ModFile, Wish, what_it_is
 from ..core.modstore.judge import Fit
 from ..core.modstore.keeper import Kept
+from ..core.modstore.shown import Shown
 from .closed import Closed
 from .folds import FeatureForm
 from .forms import Choice
@@ -39,27 +40,25 @@ def downloads_folder() -> Path:
     return Path(strFolder) if strFolder else Path.home() / "Downloads"
 
 
-def get_file(frmWindow: Window, objPart: ModStore, objFound: Found, objFile: ModFile, objKept: Kept | None) -> bool:
-    """Gets a file: right here when the website gives it to everybody, and otherwise with the browser."""
-    if objKept is not None and frmWindow.objLatest.running:
-        strText = "The server restarts. The old version is kept."
-        if not Ask.sure(frmWindow, f"Update {objFound.strName}?", strText, "Update"):
+def get_file(
+    frmWindow: Window,
+    objPart: ModStore,
+    objFound: Found,
+    objFile: ModFile,
+    objKept: Kept | None,
+    lstNeeds: Sequence[Addon] = (),
+) -> bool:
+    """Gets a file with the loaders it needs: right here when the website gives it to everybody, or with the browser."""
+    if (objKept is not None or lstNeeds) and frmWindow.objLatest.running:
+        strText = "The server restarts. The old version is kept." if objKept is not None else "The server restarts once."
+        strTitle = f"Update {objFound.strName}?" if objKept is not None else f"Install {objFound.strName}?"
+        if not Ask.sure(frmWindow, strTitle, strText, "Update" if objKept is not None else "Install"):
             return False
     if objFile.strAddress:
-        return frmWindow.objBridge.attempt(lambda: objPart.fetch(objFound, objFile))
-    objPart.await_file(objFound, objFile, downloads_folder())
+        return frmWindow.objBridge.attempt(lambda: objPart.fetch(objFound, objFile, lstNeeds))
+    objPart.await_file(objFound, objFile, downloads_folder(), lstNeeds)
     go(objFile.strPage)
     return True
-
-
-def what_it_is(objFile: ModFile, strMod: str) -> tuple[str, bool]:
-    """Says what kind of mod a file holds, and whether it can go in a server."""
-    if not objFile.tupInside:
-        return "The website does not say what is in it", True
-    objPlan = placing.sort_out(list(objFile.tupInside), strMod)
-    if not objPlan.dicMoves:
-        return placing.refuse(objFile.tupInside), False
-    return objPlan.kinds, True
 
 
 class Arriving(Banner):
@@ -97,6 +96,20 @@ class Arriving(Banner):
             self.objBridge.run(lambda: objPart.hand_over(Path(strFile)))
 
 
+def uninstall(frmWindow: Window, objShown: Shown) -> bool:
+    """Asks, and then takes a mod out of the server. Says if that began."""
+    strFiles = "Its files are deleted from the server."
+    if frmWindow.objLatest.running:
+        strFiles = "Its files are deleted from the server. The server restarts once."
+    return Ask.sure(
+        frmWindow,
+        f"Uninstall {objShown.strName}?",
+        strFiles,
+        "Uninstall",
+        blnDanger=True,
+    ) and frmWindow.objBridge.attempt(lambda: frmWindow.objEngine.uninstall_mod(objShown.tupMods[0]))
+
+
 class ModView(QWidget):
     """Everything about one mod, and the button to get it."""
 
@@ -120,13 +133,14 @@ class ModView(QWidget):
         self.lblSummary, self.lblFit, self.lblState = label(), label("", "soft"), label("", "soft")
         self.btnGet = button("", self._go, "primary")
         self.btnPage = button("Open page", self._open_page)
+        self.btnOff = button("Uninstall", self._uninstall, "danger")
         layWords = QVBoxLayout()
         layWords.setSpacing(6)
         for wgtItem in (self.lblName, self.lblBy, self.lblSummary, self.lblFit, self.lblState):
             layWords.addWidget(wgtItem)
         layWords.addSpacing(8)
         layWords.addStretch(1)
-        layWords.addLayout(row(self.btnGet, self.btnPage, 1))
+        layWords.addLayout(row(self.btnGet, self.btnPage, self.btnOff, 1))
         self._layHead = QHBoxLayout()
         self._layHead.setSpacing(20)
         self._layPicture = QVBoxLayout()
@@ -160,6 +174,7 @@ class ModView(QWidget):
         set_role(self.lblFit, {Fit.SERVER: "good", Fit.UNKNOWN: "soft"}.get(objFound.enmFit, "warn"))
         self.lblState.setText(shown("Reading its page"))
         self.btnGet.hide()
+        self.btnOff.hide()
         self.ask()
 
     @property
@@ -212,6 +227,7 @@ class ModView(QWidget):
                 btnOpen.setAccessibleName(shown(f"Open {objNeed.strName}"))
                 pnlNeeds.add(Line(Name(objNeed.strName), objNeed.strNote, btnOpen if objNeed.strPage else None))
             self.layMore.addWidget(pnlNeeds)
+        self._show_steps()
         strWords = self.objDetails.strText
         if strWords:
             pnlAbout = Card("Description")
@@ -220,6 +236,17 @@ class ModView(QWidget):
             if blnLong:
                 pnlAbout.add_row(button("Read more", self._open_page), 1)
             self.layMore.addWidget(pnlAbout)
+
+    def _show_steps(self) -> None:
+        """How to do all of it without this app."""
+        lstSteps = self.part.by_hand(self.objDetails) if self.part is not None and self.objDetails is not None else []
+        if not lstSteps:
+            return
+        pnlSteps = Group("Install by hand")
+        for intStep, objStep in enumerate(lstSteps, 1):
+            btnOpen = button("Open page", lambda strPage=objStep.strPage: go(strPage)) if objStep.strPage else None
+            pnlSteps.add(Line(f"{intStep}. {shown(objStep.strWords)}", objStep.strPath, btnOpen))
+        self.layMore.addWidget(pnlSteps)
 
     def _files(self, lstFiles: list[ModFile]) -> Group:
         """The list of files. The rest of a long one appears after a click."""
@@ -265,14 +292,7 @@ class ModView(QWidget):
     @property
     def best(self) -> ModFile | None:
         """The file to offer first. Nothing when there are several to choose from."""
-        if self.objDetails is None:
-            return None
-        lstMain = [
-            objFile
-            for objFile in self.objDetails.lstFiles
-            if objFile.strGroup in ("Main", "") and what_it_is(objFile, self.objDetails.objFound.strName)[1]
-        ]
-        return lstMain[0] if len(lstMain) == 1 or (lstMain and lstMain[0].strAddress) else None
+        return self.objDetails.best if self.objDetails is not None else None
 
     def refresh(self) -> None:
         """Makes the button say what comes next."""
@@ -281,7 +301,7 @@ class ModView(QWidget):
         blnIdle = self.frmWindow.objLatest.objTask is None
         lstFiles = self.objDetails.lstFiles
         objBest = self.best
-        strGet = "Add to server" if objBest is not None and objBest.strAddress else "Get on website"
+        strGet = "Install" if objBest is not None and objBest.strAddress else "Get on website"
         strState = ""
         if self.objKept is not None:
             blnNow = any(objFile.strId == self.objKept.strFile for objFile in lstFiles)
@@ -296,25 +316,28 @@ class ModView(QWidget):
             strState = "It has no files to download."
         elif objBest is None:
             strState = "Choose one of its files below." if self._lstGet else "Nothing in it can go in a server."
-        lstFit = [objAddon for objAddon in self.lstMissing if objAddon.fits(self._windows)]
-        if self.lstMissing and self.objKept is None and (objBest is not None or self._lstGet):
-            strNames = " and ".join(objAddon.strName for objAddon in self.lstMissing)
-            strState = f"It needs {strNames}, which your server does not have yet."
-            if len(lstFit) < len(self.lstMissing):
+        blnFits = all(objAddon.fits(self._windows) for objAddon in self.needs)
+        if self.needs and (objBest is not None or self._lstGet):
+            strNames = " and ".join(objAddon.strName for objAddon in self.needs)
+            strState = f"{strNames} comes along, because it needs that."
+            if not blnFits:
                 strState = f"It needs {strNames}, which only works with the Windows version of the server."
-            strGet = f"Install {strNames}"
         self.lblState.setText(shown(strState))
         self.lblState.setVisible(bool(strState))
         self.btnGet.setText(shown(strGet))
-        blnInstall = bool(self.lstMissing) and self.objKept is None
-        self.btnGet.setVisible(
-            bool(self._lstGet) and (len(lstFit) == len(self.lstMissing) if blnInstall else objBest is not None)
-        )
+        self.btnGet.setVisible(bool(self._lstGet) and blnFits and objBest is not None)
         self.btnGet.setEnabled(blnIdle)
+        self.btnOff.setVisible(self.objKept is not None)
+        self.btnOff.setEnabled(blnIdle)
         for btnGet in self._lstGet:
             blnHere = self.objKept is not None and btnGet.property("file") == self.objKept.strFile
             btnGet.setText(shown("Installed" if blnHere else "Get"))
-            btnGet.setEnabled(blnIdle and not blnHere and not blnInstall)
+            btnGet.setEnabled(blnIdle and not blnHere and blnFits)
+
+    @property
+    def needs(self) -> list[Addon]:
+        """The loaders that go in together with the mod. One that is on the server already has what it needs."""
+        return self.lstMissing if self.objKept is None else []
 
     @property
     def _windows(self) -> bool:
@@ -323,25 +346,22 @@ class ModView(QWidget):
         return objLayout is None or objLayout.blnWindows
 
     def _go(self) -> None:
-        """Does what the button says: installs a loader, or gets the mod."""
-        if self.lstMissing and self.objKept is None:
-            lstMissing = self.lstMissing
-            strNames = " and ".join(objAddon.strName for objAddon in lstMissing)
-            strRestart = "The server restarts to load it. " if self.frmWindow.objLatest.running else ""
-            if Ask.sure(
-                self.frmWindow,
-                f"Install {strNames}?",
-                f"{strRestart}It comes from its authors' GitHub page.",
-                "Install",
-            ):
-                self.objBridge.attempt(lambda: self.frmWindow.objEngine.install_addon(*lstMissing))
-        elif (objBest := self.best) is not None:
+        """Gets the file the button stands for."""
+        if (objBest := self.best) is not None:
             self._get(objBest)
 
     def _get(self, objFile: ModFile) -> None:
         """Gets one file."""
         if self.part is not None and self.objFound is not None:
-            get_file(self.frmWindow, self.part, self.objFound, objFile, self.objKept)
+            get_file(self.frmWindow, self.part, self.objFound, objFile, self.objKept, self.needs)
+
+    def _uninstall(self) -> None:
+        """Takes the mod out of the server, after asking."""
+        objEngine, objKept = self.frmWindow.objEngine, self.objKept
+        objShown = next((objOne for objOne in objEngine.shown_mods() if objKept and objOne.strMark == objKept.strId), None)
+        if objShown is not None and uninstall(self.frmWindow, objShown):
+            self.objKept = None
+            self.refresh()
 
     def _open_page(self) -> None:
         """Opens the mod on its website."""

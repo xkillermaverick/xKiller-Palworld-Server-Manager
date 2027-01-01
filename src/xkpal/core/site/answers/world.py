@@ -12,6 +12,8 @@ from ...backup import FROM_GAME, Backup, BackupError, check, list_backups
 from ...catalog import Setting
 from ...events import Kind
 from ...files import replace_with_retry
+from ...modstore.keeper import FILE
+from ...tasks import Task
 from ...text import when
 from ...worlds import recall
 from ...worlds.savefile import SaveError
@@ -312,12 +314,12 @@ def _mod(objHost: Host, dicAsked: Asked) -> mods.Mod:
     """One mod from the list."""
     strId = text_of(dicAsked, "id")
     for objMod in mods.list_mods(_layout(objHost)):
-        if _mod_id(objHost, objMod) == strId:
+        if mod_id(objHost, objMod) == strId:
             return objMod
     raise SiteError("That mod is not there any more.")
 
 
-def _mod_id(objHost: Host, objMod: mods.Mod) -> str:
+def mod_id(objHost: Host, objMod: mods.Mod) -> str:
     """Points at a mod without giving away where the server is."""
     pthRoot = _layout(objHost).pthRoot
     pthPlace = objMod.pthLocation
@@ -325,13 +327,20 @@ def _mod_id(objHost: Host, objMod: mods.Mod) -> str:
 
 
 def list_mods(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, Any]:
-    """Every mod that is installed."""
-    objLayout = _layout(objHost)
+    """Every mod that is installed. One from a website says which it is there, and if there is a newer one."""
+    objLayout, objStore = _layout(objHost), objHost.objEngine.objFeatures.get("mod_store")
+    dicNewer = {objKept.strId: objFile.strVersion for objKept, objFile in objStore.newer()} if objStore is not None else {}
+    dicKept = {
+        objMod.pthLocation: objShown.objKept
+        for objShown in objHost.objEngine.shown_mods()
+        for objMod in objShown.tupMods
+        if objStore is not None and objShown.objKept is not None and objShown.objKept.strSource != FILE
+    }
     return {
         "allowed": mods.mods_allowed(objLayout),
         "mods": [
             {
-                "id": _mod_id(objHost, objMod),
+                "id": mod_id(objHost, objMod),
                 "name": objMod.strName,
                 "kind": objMod.strKind,
                 "version": objMod.strVersion,
@@ -340,8 +349,11 @@ def list_mods(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, 
                 "switch": objMod.can_switch,
                 "fixed": objMod.strKind in ("Mod loader", "Anti-cheat"),
                 "ready": objMod.blnServerReady,
+                "at": [objKept.strSource, objKept.strMod] if objKept is not None else None,
+                "newer": dicNewer.get(objKept.strId) if objKept is not None else None,
             }
             for objMod in mods.list_mods(objLayout)
+            for objKept in [dicKept.get(objMod.pthLocation)]
         ],
     }
 
@@ -366,20 +378,27 @@ def switch_mod(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, s
 
 
 def remove_mod(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
-    """Takes a mod out."""
-    objMod = _mod(objHost, dicAsked)
-    strName = ""
+    """Takes a mod out. A server that runs restarts without it."""
+    objMod, objEngine, objTask = _mod(objHost, dicAsked), objHost.objEngine, None
+    objStore, objKept = (
+        objEngine.objFeatures.get("mod_store"),
+        objEngine.objMods.holder(_layout(objHost), objMod.pthLocation),
+    )
 
-    def work() -> None:
+    def work() -> Task:
         """Takes it out in the name of the caller."""
-        nonlocal strName
-        strName = objHost.objEngine.remove_mod(objMod)
+        nonlocal objTask
+        objTask = objEngine.uninstall_mod(objMod)
+        if objStore is not None and objKept is not None:
+            objStore.dicTasks[objKept.strSource, objKept.strMod] = objTask
+        return objTask
 
-    try:
-        objHost.do(objCaller, work)
-    except ValueError as excError:
-        raise SiteError(str(excError)) from excError
-    return {"said": f"{strName} was removed."}
+    dicSaid = objHost.do(objCaller, work)
+    if objEngine.objSnapshot.running or objTask is None or not objTask.objFinished.wait(10):
+        return dicSaid
+    if objTask.strProblem:
+        raise SiteError(objTask.strProblem)
+    return {"said": f"{objMod.strName} was removed."}
 
 
 def take_mod(objHost: Host, objCaller: Caller, pthFile: Path, objFrom: Origin, strReplaces: str) -> dict[str, str]:

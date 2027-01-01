@@ -108,6 +108,8 @@ class InterfaceSettings:
     # Windows only. The app asks for it when it opens.
     blnAsAdministrator: bool = False
     strMapPicture: str = ""
+    # The user's own pins on the map: "12, -340" and what is there.
+    dicMapPins: dict[str, str] = field(default_factory=dict)
     # Everything older than this was seen in the notification list.
     dblReadAt: float = 0.0
     # Wishes on holidays, and messages from the website's owner.

@@ -75,25 +75,26 @@ def test_a_mod_is_found_added_and_updated(
     spin(lambda: wgtMod.objDetails is not None)
     assert not wgtFind.wgtResults.isVisible()
 
-    # It cannot work yet, so the button brings what is missing first.
-    lstInstalled: list[tuple[str, ...]] = []
-    monkeypatch.setattr(
-        objEngine, "install_addon", lambda *tupAll: lstInstalled.append(tuple(objAddon.strId for objAddon in tupAll))
-    )
-    assert "It needs UE4SS" in words(wgtMod)
-    assert wgtMod.btnGet.text() == "Install UE4SS"
+    # It needs a loader, and one button brings both.
+    lstInstalled: list[str] = []
+
+    def install(objAddon: Any, *_varAll: object) -> str:
+        """Brings a loader without the internet."""
+        lstInstalled.append(objAddon.strId)
+        loaders(objEngine.objLayout)
+        return "3"
+
+    monkeypatch.setattr(objEngine.objAddons, "install", install)
+    monkeypatch.setattr(objEngine.objAddons, "version", lambda *_varAll: "3")
+    assert "It needs UE4SS, which only works with the Windows version" in words(wgtMod)
     assert [btnGet.isEnabled() for btnGet in wgtMod._lstGet] == [False]
     assert not wgtMod.btnGet.isVisible()  # The stand-in is a Linux server, where script mods do not work.
     monkeypatch.setattr(findmods.ModView, "_windows", True)
     wgtMod.refresh()
-    answers.append(lambda _objDialog: True)
+    assert "UE4SS comes along" in words(wgtMod)
+    assert wgtMod.btnGet.text() == "Install"
     wgtMod.btnGet.click()
-    assert lstInstalled == [("ue4ss",)]
-    loaders(objEngine.objLayout)
-    wgtMod.ask()
-    spin(lambda: not wgtMod.lstMissing)
-    assert wgtMod.btnGet.text() == "Add to server"
-    wgtMod.btnGet.click()
+    spin(lambda: lstInstalled == ["ue4ss"])
     spin(lambda: objEngine.objMods.kept(objEngine.objLayout) and not objEngine.busy)
     wgtMod.ask()
     spin(lambda: wgtMod.objKept is not None)

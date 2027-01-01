@@ -85,3 +85,38 @@ def test_a_picture_for_the_map_is_copied_clean(bench, window, tmp_path, monkeypa
     wgtMap._choose()
     spin(lambda: bool(lstSaid))
     assert objOptions.strMapPicture == strBefore
+
+
+def test_ways_last_places_and_own_pins(bench: Bench, window: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Who walks leaves a line, who leaves stays as a ring, and a pin is kept until its name is taken away."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    from xkpal.ui.pages import map as mappage
+
+    bench.enable("world_map")
+    pnlMap = _opened(window, "map")
+    wgtChart = pnlMap.wgtChart
+
+    def player(strName: str, dblX: float) -> Actor:
+        """A player somewhere."""
+        return Actor("Player", strName, "", "", 5, dblX, 0.0)
+
+    wgtChart.take([player("Mia", 0.0), player("Ben", 0.0)], 1000.0)
+    wgtChart.take([player("Mia", 90000.0)], 1005.0)
+    assert len(wgtChart.dicTrails["Mia"]) == 2 and "Ben" not in wgtChart.dicTrails
+    assert wgtChart.dicLeft["Ben"][1] == 1005.0
+    wgtChart.take([player("Mia", 0.0), player("Ben", 0.0)], 1010.0)
+    assert not wgtChart.dicLeft
+    dicPins = bench.objEngine.settings.objInterface.dicMapPins
+    monkeypatch.setattr(mappage.Ask, "words", lambda *_varAll: "Good ore")
+    QTest.mouseDClick(wgtChart, Qt.MouseButton.LeftButton, pos=QPoint(100, 100))
+    [(strAt, strName)] = dicPins.items()
+    assert strName == "Good ore"
+    wgtChart.grab()
+    # The same pin again, and without a name it goes away.
+    monkeypatch.setattr(mappage.Ask, "words", lambda *_varAll: "")
+    posPin = wgtChart._place(*mappage.spot(strAt)).toPoint()
+    QTest.mouseDClick(wgtChart, Qt.MouseButton.LeftButton, pos=posPin)
+    assert not dicPins
+    assert mappage.spot("nonsense") == (0, 0)

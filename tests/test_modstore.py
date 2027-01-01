@@ -18,7 +18,7 @@ from xkpal.core import addons, mods
 from xkpal.core import download as fetching
 from xkpal.core.engine import modjobs
 from xkpal.core.layout import ServerLayout
-from xkpal.core.modstore import archive, keeper, nexus, packing, placing
+from xkpal.core.modstore import archive, byhand, keeper, nexus, packing, placing, thunder
 from xkpal.core.modstore.goods import Found, Have, ModFile, Wish, plain_text
 from xkpal.core.modstore.judge import Fit, judge
 from xkpal.core.modstore.keeper import Keeper, Kept, Lacking, Origin
@@ -366,6 +366,17 @@ def test_a_mod_from_a_website_is_added_updated_and_put_back(
     assert objTask.objFinished.wait(20)
     assert "needs UE4SS" in objTask.strProblem
 
+    def install(_objAddon: addons.Addon, *_varAll: object) -> str:
+        """A loader that cannot be had."""
+        raise fetching.DownloadError("GitHub is away.")
+
+    # With its loader it is one job. When that one fails, nothing of it stays.
+    with monkeypatch.context() as objPatch:
+        objPatch.setattr(objEngine.objAddons, "install", install)
+        objTask = objPart.fetch(objFound, objDetails.lstFiles[0], [addons.UE4SS])
+        assert objTask.objFinished.wait(20) and objTask.strProblem == "GitHub is away."
+        assert not objPart.installed(objFound)
+
     pthScripts = loaders(objEngine.objLayout)
     assert not objPart.missing(objDetails)
     objTask = objPart.fetch(objFound, objDetails.lstFiles[0])
@@ -482,3 +493,56 @@ def test_a_newer_file_on_nexus(monkeypatch: pytest.MonkeyPatch) -> None:
     lstHave = [Have(strId, strId[0], strId[1:]) for strId in ("11", "12", "23", "24", "36", "48", "511", "599")]
     dicNewer = {strId: objFile.strId for strId, objFile in objNexus.newer(lstHave).items()}
     assert dicNewer == {"11": "2", "23": "5", "36": "7", "48": ""}
+
+
+@pytest.mark.parametrize(
+    ("tupInside", "lstSaid"),
+    [
+        (("A_P.pak", "readme.txt"), [("Put every file named A_P in this folder:", "Pal/Content/Paks/~mods")]),
+        (
+            ("Speed/Scripts/main.lua",),
+            [
+                ("Put the folder Speed in this folder:", "Pal/Binaries/Win64/ue4ss/Mods"),
+                ("Put an empty file in it that turns the mod on:", "Speed/enabled.txt"),
+            ],
+        ),
+        (
+            ("mod/dlls/main.dll",),
+            [
+                ("Rename the folder mod to Speed, and put it in this folder:", "Pal/Binaries/Win64/ue4ss/Mods"),
+                ("Put an empty file in it that turns the mod on:", "Speed/enabled.txt"),
+            ],
+        ),
+        (
+            ("Scripts/main.lua",),
+            [
+                ("Make a folder named Speed in this folder, and put everything in it:", "Pal/Binaries/Win64/ue4ss/Mods"),
+                ("Put an empty file in it that turns the mod on:", "Speed/enabled.txt"),
+            ],
+        ),
+        ((), [("Files that end with .pak go in this folder:", "Pal/Content/Paks/~mods")]),
+    ],
+)
+def test_the_steps_by_hand_lead_to_the_places_this_app_uses(
+    tmp_path: Path, tupInside: tuple[str, ...], lstSaid: list[tuple[str, str]]
+) -> None:
+    """Also before the loader is there. A mod for players is about their game."""
+    objLayout, objFile = ServerLayout(tmp_path, blnWindows=True), ModFile("1", "Speed", tupInside=tupInside)
+    lstSteps = byhand.steps(objLayout, objFile, "Speed", "Nexus Mods", "https://example.com", [addons.UE4SS])
+    assert [objStep.strWords for objStep in lstSteps][:2] == [
+        "Stop the server.",
+        "Download UE4SS and unpack it in this folder:",
+    ]
+    assert lstSteps[2].strPage == "https://example.com"
+    assert [(objStep.strWords, objStep.strPath) for objStep in lstSteps[3 : 3 + len(lstSaid)]] == lstSaid
+    lstOwn = byhand.steps(byhand.players_own(), objFile, "Speed", "Nexus Mods", "", [], blnPlayer=True)
+    assert (lstOwn[-1].strWords, lstOwn[2].strPath) == ("Start the game.", lstSaid[0][1])
+
+
+def test_the_end_of_a_file_says_what_is_in_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nothing else of it is fetched, and a page is fine without it."""
+    bytAll = zipped(tmp_path / "a.zip", {"big.bin": "x" * 400_000, "A_P.pak": "x"}).read_bytes()
+    lstAnswers = [b"no zip", bytAll[-300:]]
+    monkeypatch.setattr(thunder, "fetch_bytes", lambda _strAddress, **_varMore: lstAnswers.pop(0))
+    objFile, objSource = ModFile("1", "A", strAddress="https://thunderstore.io/a"), thunder.Thunder()
+    assert [objSource._inside(objFile) for _ in range(3)] == [(), ("big.bin", "A_P.pak"), ("big.bin", "A_P.pak")]

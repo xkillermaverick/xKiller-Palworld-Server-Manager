@@ -30,7 +30,7 @@ _FIND = (
     "{mods(filter:$filter,sort:$sort,offset:$offset,count:$count){totalCount nodes{" + _CARD + "}}}"
 )
 _ONE = (
-    "query($mod:ID!,$game:ID!){mod(modId:$mod,gameId:$game){description modRequirements{nexusRequirements{nodes"
+    "query($mod:ID!,$game:ID!){mod(modId:$mod,gameId:$game){" + _CARD + " modRequirements{nexusRequirements{nodes"
     "{modName notes url}}}} modFiles(modId:$mod,gameId:$game){fileId name version category sizeInBytes date description}}"
 )
 _KNOWN = (
@@ -119,6 +119,10 @@ class Nexus(Source):
         dicMod = dicAll.get("mod")
         if not isinstance(dicMod, dict):
             raise DownloadError("That mod is not on Nexus Mods any more.")
+        if dicMod.get("adultContent"):
+            raise DownloadError("Mods for adults are not shown here.")
+        # Somebody can come with nothing but the number of the mod, from its own address or from what is installed.
+        objFound = self._found(dicMod) if dicMod.get("name") and dicMod.get("modId") else objFound
         lstRaw = [dicFile for dicFile in dicAll.get("modFiles") or [] if dicFile.get("category") in _GROUPS]
         lstRaw.sort(key=lambda dicFile: (list(_GROUPS).index(dicFile["category"]), -int(dicFile.get("date") or 0)))
         dicInside = self._inside([int(dicFile["fileId"]) for dicFile in lstRaw[:20]])

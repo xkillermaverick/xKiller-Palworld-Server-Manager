@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import shutil
 import socket
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -120,6 +122,7 @@ class Host:
         self.dicHeard: dict[str, Heard] = {}
         # What somebody found on the websites with mods, to open and to get it.
         self.dicFoundMods: dict[tuple[str, str], Found] = {}
+        self.dicModPictures: OrderedDict[str, str] = OrderedDict()
         self._lckFolder = threading.Lock()
         self._objFolder: SafeFolder | None = None
         self._strFolder = ""
@@ -348,7 +351,11 @@ class Host:
         dblOld = time.time() - 86400
         for pthLeft in self.pthArriving.glob("*") if self.pthArriving.is_dir() else ():
             if pthLeft.stat().st_mtime < dblOld:
-                pthLeft.unlink(missing_ok=True)
+                # A mod waits in a folder of its own.
+                if pthLeft.is_dir():
+                    shutil.rmtree(pthLeft, ignore_errors=True)
+                else:
+                    pthLeft.unlink(missing_ok=True)
         if self.options.strFolder.strip():
             try:
                 self.folder().tidy()
