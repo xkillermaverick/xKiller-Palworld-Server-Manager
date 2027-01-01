@@ -38,7 +38,7 @@ def fresh(bench: Bench):
 
 def test_the_words_have_a_number_and_say_what_counts() -> None:
     """Without the number nobody could be asked about a newer one, and the most important words must not get lost."""
-    assert agreement.version() == 2
+    assert agreement.version() == 3
     strTerms, strPrivacy = agreement.read(agreement.TERMS), agreement.read(agreement.PRIVACY)
     for strWords in ("WITHOUT ANY WARRANTY", "NOT LIABLE", "By choosing Agree", "PolyForm Noncommercial License 1.0.0"):
         assert strWords in strTerms
@@ -74,14 +74,14 @@ def test_a_damaged_note_only_asks_again(tmp_path: Path, varNote: Any) -> None:
 @pytest.mark.parametrize(
     ("strMarker", "blnCounts"),
     [
-        ("2 xKiller", True),
-        ("2 XKILLER", True),
+        ("3 xKiller", True),
+        ("3 XKILLER", True),
         ("7 xKiller", True),
-        ("1 xKiller", False),
-        ("2 Annie", False),
-        ("2 *", True),
-        ("1 *", False),
-        ("2", False),
+        ("2 xKiller", False),
+        ("3 Annie", False),
+        ("3 *", True),
+        ("2 *", False),
+        ("3", False),
     ],
 )
 def test_the_installer_already_asked(
@@ -124,13 +124,13 @@ def test_one_file_for_every_program_on_linux(tmp_path: Path, monkeypatch: pytest
     """The installer with every program writes one file, with a line for each of them."""
     (tmp_path / "xkiller-clan").mkdir()
     (tmp_path / "xkiller-clan/settings.conf").write_text(
-        "agree: 1\nagree palworld: 2\nxKiller Command: look=dark\nxKiller Outpost: interface.theme=dark\n",
+        "agree: 1\nagree outpost: 3\nxKiller Command: look=dark\nxKiller Outpost: interface.theme=dark\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(installed, "finished_folder", lambda: tmp_path)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     monkeypatch.setattr(installed.sys, "platform", "linux")
-    assert installed.accepted() == "2 *" and installed.defaults() == {"interface": {"theme": "dark"}}
+    assert installed.accepted() == "3 *" and installed.defaults() == {"interface": {"theme": "dark"}}
 
 
 def test_the_window_opens_after_agree(bench: Bench, fresh: Any) -> None:

@@ -3608,6 +3608,7 @@
 "It could not be loaded.": "Yüklenemedi.",
 "Updated to version {version}.": "{version} sürümüne güncellendi.",
 "The update could not be put in place, so nothing was changed.": "Güncelleme yerine konamadı, bu yüzden hiçbir şey değişmedi.",
+"Program files of the last update were changed, so the app uses the ones it was installed with.": "Son güncellemenin program dosyaları değiştirildi, bu yüzden uygulama kurulumundaki dosyaları kullanıyor.",
 "Move it with the arrow keys.": "Ok tuşlarıyla taşıyın.",
 "Move up": "Yukarı taşı",
 "Move down": "Aşağı taşı",

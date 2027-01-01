@@ -5,22 +5,30 @@ app compares itself with it at each start, and offers to get the original. That 
 changes by hand.
 
 With activation on, the website hears of it, and blocks a copy whose program code is another one. Colors, pictures and
-words are not code. Putting the original back ends the block. This cannot find somebody who hides it: whoever can change
-the app can also change this file.
+words are not code. Putting the original back ends the block.
+
+The small program people open knows the fingerprint of the list, and only starts program code that fits it
+(packaging/checking.h). A newer version that the app got for itself has to bring ``assets/files.sig``, the signature of its
+makers for the list (``genuine``). Whoever controls the computer can change that small program as well, but then it is not
+the original any more.
 """
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from .. import services
 from .files import read_json
 from .paths import asset, is_finished
+from .signature import signed_by
 
 LIST = "files.json"
+SIGN = "files.sig"  # the signature of the makers for the list. A copy that somebody built has none
 _CODE = (".py", ".pyw", ".pyd", ".so", ".js", LIST)
 # Made while the app runs, or by the system.
 _LEFT_OUT = {"__pycache__", ".DS_Store", "Thumbs.db", "desktop.ini"}
@@ -51,13 +59,13 @@ def fingerprint(pthFile: Path) -> str:
 
 
 def fingerprints(pthApp: Path) -> dict[str, str]:
-    """Every file of the app with its fingerprint, except the list itself."""
+    """Every file of the app with its fingerprint, except the list itself and its signature."""
     return {
         strName: fingerprint(pthFile)
         for pthFile in sorted(pthApp.rglob("*"))
         if pthFile.is_file()
         and not _LEFT_OUT & set(pthFile.relative_to(pthApp).parts)
-        and (strName := pthFile.relative_to(pthApp).as_posix()) != f"assets/{LIST}"
+        and (strName := pthFile.relative_to(pthApp).as_posix()) not in (f"assets/{LIST}", f"assets/{SIGN}")
     }
 
 
@@ -90,6 +98,25 @@ def look(pthList: Path | None = None, *, strPublished: str = "") -> Look:
     if not lstChanged and strPublished not in ("", strSeal):
         lstChanged = [f"assets/{LIST}"]
     return Look(True, tuple(lstChanged), strSeal, code(dicNow))
+
+
+def sign_words(bytList: bytes) -> bytes:
+    """What is signed about a list."""
+    return b"outpost-files\n" + bytList.replace(b"\r\n", b"\n")
+
+
+def genuine(pthApp: Path, tupKeys: tuple[str, ...] = services.UPDATE_KEYS) -> bool:
+    """Says if the makers of the app signed the list in this folder, and its program code is what the list says."""
+    pthCode = pthApp / "src" / "xkpal"
+    try:
+        bytList = (pthCode / "assets" / LIST).read_bytes()
+        bytSign = base64.b64decode((pthCode / "assets" / SIGN).read_bytes().strip(), validate=True)
+        if not any(signed_by(bytes.fromhex(strKey), sign_words(bytList), bytSign) for strKey in tupKeys):
+            return False
+        dicListed = json.loads(bytList)
+        return not any(strName.endswith(_CODE) for strName in different(dicListed, fingerprints(pthCode)))
+    except (OSError, ValueError):
+        return False
 
 
 def different(dicListed: dict[str, str], dicNow: dict[str, str]) -> Iterable[str]:

@@ -9,8 +9,10 @@
  *     xKiller Outpost(.exe)   this program
  *     python                                  Python with its packages, as its makers built it
  *     app/src                                 the app, as readable text
+ *     original.zip                            the program files of the app once more, for the time when somebody changed them
  *
- * Nothing in this folder ever changes. app/src/start_app.py looks for a newer version among the user's own files.
+ * Nothing in this folder ever changes, and checking.h makes sure of that before the app runs. app/src/start_app.py looks
+ * for a newer version among the user's own files, and only takes one that the makers of the app signed.
  *
  * The app may have found a newer Python on this computer and tried everything with it. Then it opens this program once
  * more with "--use-python LIBRARY PROGRAM" in front, and the app runs on that one. When it cannot be loaded, the Python
@@ -214,6 +216,27 @@ static void tell(const char *strWords)
 
 #endif
 
+/* tools/build_app.py gives the fingerprints. Compiled without them, this program runs whatever lies beside it. */
+#ifdef LIST_PRINT
+#include "checking.h"
+#endif
+
+/* Says if the app opens its window with these words. A job in the background, or a start in the tray, asks nobody. */
+static int shows_window(int intWords, char **lstWords)
+{
+    static const char *const lstSilent[] = {
+        "--service", "--no-window", "--headless", "--at-boot", "--minimized", "--self-test", "--try", "--fixed",
+    };
+    int intItem;
+    size_t intSilent;
+
+    for (intItem = 1; intItem < intWords; intItem++)
+        for (intSilent = 0; intSilent < sizeof lstSilent / sizeof *lstSilent; intSilent++)
+            if (lstWords[intItem] != NULL && strcmp(lstWords[intItem], lstSilent[intSilent]) == 0)
+                return 0;
+    return 1;
+}
+
 
 /* ---- Finding Python ---- */
 
@@ -318,6 +341,10 @@ static int run(int intWords, char **lstWords)
     if (ptrEnd != NULL && strcmp(ptrEnd, "/MacOS") == 0)
         strcpy(ptrEnd, "/Resources");
 #endif
+#ifdef LIST_PRINT
+    if (!untouched(strTop, shows_window(intWords, lstWords)))
+        return 1;
+#endif
     snprintf(strStart, sizeof strStart, "%s" SLASH "app" SLASH "src" SLASH "start_app.py", strTop);
     lstAll[0] = lstWords[0];
     lstAll[1] = strStart;
@@ -339,22 +366,6 @@ static int run(int intWords, char **lstWords)
 }
 
 #ifdef _WIN32
-
-/* Says if the app opens its window with these words. A job in the background, or a start in the tray, has no preloader. */
-static int shows_window(int intWords, char **lstWords)
-{
-    static const char *const lstSilent[] = {
-        "--service", "--no-window", "--headless", "--at-boot", "--minimized", "--self-test", "--try", "--fixed",
-    };
-    int intItem;
-    size_t intSilent;
-
-    for (intItem = 1; intItem < intWords; intItem++)
-        for (intSilent = 0; intSilent < sizeof lstSilent / sizeof *lstSilent; intSilent++)
-            if (lstWords[intItem] != NULL && strcmp(lstWords[intItem], lstSilent[intSilent]) == 0)
-                return 0;
-    return 1;
-}
 
 /* Where Windows starts the program. The words come in Windows' form of text. */
 int WINAPI wWinMain(HINSTANCE ptrHere, HINSTANCE ptrBefore, LPWSTR strLine, int intShow)

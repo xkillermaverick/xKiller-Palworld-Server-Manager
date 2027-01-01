@@ -31,6 +31,7 @@ Take the file for your computer from [the newest release](https://github.com/xki
 - **Mac:** `.dmg`, or the portable version. Choose arm64 for a Mac with an M chip and intel for one with an Intel processor.
 - **The first time you open it:** the files are not signed with a paid certificate, so Windows may say that it does not know the app. Choose More info, then Run anyway. On a Mac, open System Settings, Privacy & Security, and choose Open Anyway. `SHA256SUMS.txt` on the release page lets you check that a file arrived as it was built.
 - **Updates:** the app updates itself and its parts from inside. A new version is tried out first, and the one you installed is always there to come back to.
+- **Nobody changes it unnoticed:** at each start the program compares its own code with the original, and puts the original back when something was changed. Updates have to be signed by us. [Your own version](SHARE-BACK.md) is welcome: run the source, or build it.
 
 ## Or run the source
 

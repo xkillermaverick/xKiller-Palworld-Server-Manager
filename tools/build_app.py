@@ -41,6 +41,7 @@ from building import (
     fingerprint,
     run,
 )
+from signing import sign
 
 # Python as its makers built it, with the fingerprints they publish. Change all of them together.
 PYTHON = "3.15.3"
@@ -52,8 +53,9 @@ WINDOWS_PRINTS = {
     "arm64": "03becc99229661c63f8b4794de7f462f1f4514be6f12ed31e38ed92dabea1bda",
 }
 
-# The list with which a copy can say if it was changed. It is made here and never kept in the source.
-OWN_LIST = "src/xkpal/assets/files.json"
+# The list with which a copy can say if it was changed, and the signature for it. Made here and never kept in the source.
+OWN_LIST, OWN_SIGN = "src/xkpal/assets/files.json", "src/xkpal/assets/files.sig"
+SPARE = "original.zip"  # the program files once more, for the small program people open
 
 # What the app never uses. Leaving it out makes the download less than half as large.
 UNUSED_PYTHON = (
@@ -169,14 +171,40 @@ def gather_licenses(pthPython: Path, pthPackages: Path, pthTo: Path) -> None:
     (pthTo / "READ ME.txt").write_text("\n".join(lstLines) + "\n", encoding="utf-8")
 
 
-def make_starter(pthProgram: Path) -> None:
-    """Compiles the small program people open."""
+def make_starter(pthProgram: Path, pthTop: Path) -> None:
+    """Compiles the small program people open. It knows the fingerprints of the program files that lie in the same folder."""
+    from xkpal.core.ownfiles import fingerprint as plain_print
+
+    dicFiles = {
+        "LIST_PRINT": pthTop / "app" / OWN_LIST,
+        "START_PRINT": pthTop / "app/src/start_app.py",
+        "SPARE_PRINT": pthTop / SPARE,
+        "SIGN_PRINT": pthTop / "app" / OWN_SIGN,
+    }
+    strPrints = "".join(
+        f'#define {strName} "{plain_print(pthFile)}"\n' for strName, pthFile in dicFiles.items() if pthFile.is_file()
+    )
+    pthPrints = WORK / "prints"
+    pthPrints.mkdir(parents=True, exist_ok=True)
+    (pthPrints / "prints.h").write_text(strPrints, encoding="utf-8")
     pthSource = HERE / "packaging" / "starter.c"
     pthProgram.parent.mkdir(parents=True, exist_ok=True)
     if not WINDOWS:
         # GCC warns about names that are cut off. That is meant: a cut-off name is not found, and is then left out.
         lstMore = ["-mmacosx-version-min=14.4"] if MAC else ["-Wno-format-truncation", "-ldl"]
-        run("cc", "-O2", "-Wall", "-Wextra", "-Werror", "-o", pthProgram, pthSource, *lstMore)
+        run(
+            "cc",
+            "-O2",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-include",
+            pthPrints / "prints.h",
+            "-o",
+            pthProgram,
+            pthSource,
+            *lstMore,
+        )
         return
     pthWork = WORK / "starter"
     shutil.rmtree(pthWork, ignore_errors=True)
@@ -192,7 +220,9 @@ def make_starter(pthProgram: Path) -> None:
         [strFinder, "-latest", "-products", "*", "-property", "installationPath"], capture_output=True, text=True, check=True
     ).stdout.strip()
     strTools = f'call "{strPlace}\\VC\\Auxiliary\\Build\\vcvarsall.bat" {"arm64" if ARM else "x64"}'
-    strBuild = f'cl /nologo /O2 /W4 /WX /MT /guard:cf /Fe:starter.exe "{pthSource}" starter.res'
+    strBuild = (
+        f'cl /nologo /O2 /W4 /WX /MT /guard:cf /FI"{pthPrints / "prints.h"}" /Fe:starter.exe "{pthSource}" starter.res'
+    )
     strBuild += " /link /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /GUARD:CF /MANIFEST:NO shell32.lib user32.lib gdi32.lib gdiplus.lib advapi32.lib"
     (pthWork / "make.cmd").write_text(
         f"@{strTools}\r\nrc /nologo starter.rc || exit /b 1\r\n{strBuild}\r\n", encoding="utf-8"
@@ -217,6 +247,7 @@ def build(pthPlace: Path) -> tuple[Path, Path]:
     pthPackages = Path(strPackages.stdout.strip())
     make_small(pthTop / "python", pthPackages)
     copy_app(pthTop / "app")
+    make_spare(pthTop)
     gather_licenses(pthTop / "python", pthPackages, pthTop / "licenses")
     # The compiled copies are found by what is in a file and not by its age, so unpacking does not make them useless.
     run(
@@ -233,7 +264,7 @@ def build(pthPlace: Path) -> tuple[Path, Path]:
     # Here changes by hand have to count, so each file is compared when it is opened.
     run(pthRun, "-m", "compileall", "-q", "-f", "--invalidation-mode", "checked-hash", pthTop / "app")
     pthProgram = pthShown / "Contents/MacOS" / NAME if MAC else pthTop / (f"{NAME}.exe" if WINDOWS else NAME)
-    make_starter(pthProgram)
+    make_starter(pthProgram, pthTop)
     if MAC:
         finish_mac_app(pthShown)
     return pthShown, pthProgram
@@ -257,6 +288,29 @@ def copy_app(pthTo: Path) -> None:
         else:
             shutil.copy2(HERE / strName, pthTo / strName)
     (pthTo / OWN_LIST).write_text(own_list(), encoding="utf-8")
+    if strSign := own_sign():
+        (pthTo / OWN_SIGN).write_text(strSign, encoding="utf-8")
+
+
+def make_spare(pthTop: Path) -> None:
+    """Keeps the program files a second time. Not packed, so the installer finds out that they are the same and stays small."""
+    with zipfile.ZipFile(pthTop / SPARE, "w", zipfile.ZIP_STORED) as filSpare:
+        filSpare.write(HERE / "packaging" / "putback.py", "__main__.py")
+        for pthFile in sorted((pthTop / "app" / "src").rglob("*")):
+            strName = pthFile.relative_to(pthTop / "app").as_posix()
+            if pthFile.suffix in (".py", ".pyw", ".js") or strName in (OWN_LIST, OWN_SIGN):
+                filSpare.write(pthFile, strName)
+
+
+def own_sign() -> str:
+    """The signature of that list. Without the secret there is none, and this copy takes every update that fits."""
+    from xkpal import services
+    from xkpal.core.ownfiles import sign_words
+
+    bytSign, bytPublic = sign(sign_words(own_list().encode()))
+    if bytSign and bytPublic.hex() not in services.UPDATE_KEYS:
+        raise SystemExit("The app does not know this secret. Its public half is missing in UPDATE_KEYS.")
+    return base64.b64encode(bytSign).decode()
 
 
 def own_list() -> str:
@@ -394,6 +448,8 @@ def make_package() -> None:
                     objItem.external_attr = 0o100755 << 16
                 filArchive.writestr(objItem, pthFile.read_bytes())
         filArchive.writestr(f"{NAME}/{OWN_LIST}", own_list())
+        if strSign := own_sign():
+            filArchive.writestr(f"{NAME}/{OWN_SIGN}", strSign)
     dicAbout = {
         "any": {
             "version": VERSION,
@@ -419,15 +475,12 @@ def signature(dicPackage: dict[str, object]) -> str:
 
     Without the secret, for example in somebody's own copy of this project, updates only come from GitHub.
     """
-    if not (strSecret := os.environ.get("UPDATE_SIGNER", "").strip()):
-        print("Not signed, because UPDATE_SIGNER is empty. The website cannot hand out this package.")
-        return ""
-    from cryptography.hazmat.primitives.serialization import load_pem_private_key
-
     from xkpal.core.proof import signed_update, update_words
 
-    objSecret = load_pem_private_key(strSecret.encode(), None)
-    strSign = base64.b64encode(objSecret.sign(update_words(dicPackage))).decode()
+    strSign = base64.b64encode(sign(update_words(dicPackage))[0]).decode()
+    if not strSign:
+        print("Not signed, because UPDATE_SIGNER is empty. The website cannot hand out this package.")
+        return ""
     if not signed_update({**dicPackage, "sign": strSign}):
         raise SystemExit("The app does not know this secret. Its public half is missing in UPDATE_KEYS.")
     return strSign

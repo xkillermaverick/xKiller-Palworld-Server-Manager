@@ -1,6 +1,6 @@
 # User agreement
 
-Version 2, December 28, 2026
+Version 3, January 1, 2027
 
 This agreement is between you and xKiller Clan, who makes xKiller Outpost ("the app", called xKiller Palworld Server Manager until version 3.6) and runs xkillerclan.com ("the website"). It covers both.
 
@@ -9,6 +9,8 @@ By choosing Agree or installing the app, you accept it. If you do not accept it,
 ## 1. The license
 
 The code of the app is under the PolyForm Noncommercial License 1.0.0, in the file LICENSE. COMMERCIAL-USE.md says what is always free, and what needs a commercial license. A product key is a commercial license, for the person or company it was made for.
+
+From version 3.7.0 on, whoever shares a changed version of the app sends the changes back to xKiller Clan. SHARE-BACK.md says when, how, and what we may do with them. Changes that only you use are yours alone.
 
 This agreement takes away no right that you already have from that license, from the MIT License on older copies of version 2, or from the licenses of the other work in the app, which THIRD-PARTY.md lists. Where they say something else about using, copying or changing code, they count.
 
@@ -28,14 +30,18 @@ When the website works for others and only your computer blocks it, the app tell
 
 ## 4. Changed copies
 
-You may change the app as far as its license allows. The website may refuse copies with changed code, and nobody has to help with them. Do not pass a changed copy off as the original, and do not use one to get something from the website that it refuses.
+You may change the app as far as its license allows, by building it from its source. Your version needs its own name and logo.
+
+The finished program that we publish checks its own program files each time it starts. When they were changed, it does not run them. It asks if it may put the originals back, and keeps a copy of what was changed. Started without a window, it puts them back without asking. An update that we did not sign is not used. Settings, colors, pictures, words, servers and backups are yours and stay as they are.
+
+The website may refuse copies with changed code, and nobody has to help with them. Do not pass a changed copy off as the original, and do not use one to get something from the website that it refuses.
 
 ## 5. What you take care of
 
 - **Backups.** Keep copies of your worlds in another place, and try now and then if they open.
 - **Your server.** You decide who gets in, which mods and programs it loads, which ports are open, and which passwords it has. You are responsible for it and for what you do with it.
 - **Your players.** Names, IP addresses and chat are their personal data. Follow the law where you and they live.
-- **The rules of others.** Palworld, Steam, Discord, your hosting company and every program you add have their own agreements. The app does not replace them, and gives you no right to anything of theirs.
+- **The rules of others.** Each game, Steam, Discord, your hosting company and every program you add have their own agreements. The app does not replace them, and gives you no right to anything of theirs.
 - **The law.** Do not use the app or the website for anything illegal, or to harm other people or their computers.
 
 The app downloads programs of others only when you ask for them. Their makers are responsible for them.
@@ -44,7 +50,7 @@ The app downloads programs of others only when you ask for them. Their makers ar
 
 AS FAR AS THE LAW ALLOWS, THE APP AND THE WEBSITE COME AS THEY ARE, WITH ALL FAULTS AND WITHOUT ANY WARRANTY, EXPRESS OR IMPLIED. THAT INCLUDES MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT.
 
-Nobody promises that they work without errors or interruptions, that they fit the next version of Palworld, or that protection, scans, repairs and backups find, stop or save everything.
+Nobody promises that they work without errors or interruptions, that they fit the next version of a game, or that protection, scans, repairs and backups find, stop or save everything.
 
 ## 7. Limit of liability
 

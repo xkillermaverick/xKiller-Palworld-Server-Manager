@@ -235,6 +235,10 @@ def run(objOptions: argparse.Namespace) -> int:
         frmWindow.say(f"Updated to version {__version__}.", "good")
     if objOptions.update_failed:
         frmWindow.say("The update could not be put in place, so nothing was changed.", "bad")
+    if objOptions.app_changed:
+        frmWindow.say(
+            "Program files of the last update were changed, so the app uses the ones it was installed with.", "bad"
+        )
     if objOptions.python_failed and (objOther := start.read_other()) is not None:
         from .pages.updates import tell_python
 

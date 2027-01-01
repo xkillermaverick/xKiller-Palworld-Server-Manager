@@ -3608,6 +3608,7 @@
 "It could not be loaded.": "Il n’a pas pu être chargé.",
 "Updated to version {version}.": "Mis à jour vers la version {version}.",
 "The update could not be put in place, so nothing was changed.": "La mise à jour n'a pas pu être mise en place, rien n'a donc été changé.",
+"Program files of the last update were changed, so the app uses the ones it was installed with.": "Des fichiers du programme de la dernière mise à jour ont été modifiés, l’application utilise donc ceux de son installation.",
 "Move it with the arrow keys.": "Déplacez-le avec les flèches du clavier.",
 "Move up": "Monter",
 "Move down": "Descendre",

@@ -3608,6 +3608,7 @@
 "It could not be loaded.": "Không nạp được nó.",
 "Updated to version {version}.": "Đã cập nhật lên phiên bản {version}.",
 "The update could not be put in place, so nothing was changed.": "Không thể áp dụng bản cập nhật nên không có gì thay đổi.",
+"Program files of the last update were changed, so the app uses the ones it was installed with.": "Các tệp chương trình của bản cập nhật gần nhất đã bị thay đổi, nên ứng dụng dùng các tệp lúc cài đặt.",
 "Move it with the arrow keys.": "Di chuyển bằng các phím mũi tên.",
 "Move up": "Chuyển lên",
 "Move down": "Chuyển xuống",

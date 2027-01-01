@@ -3608,6 +3608,7 @@
 "It could not be loaded.": "Tidak dapat dimuat.",
 "Updated to version {version}.": "Diperbarui ke versi {version}.",
 "The update could not be put in place, so nothing was changed.": "Pembaruan tidak bisa dipasang, jadi tidak ada yang diubah.",
+"Program files of the last update were changed, so the app uses the ones it was installed with.": "File program dari pembaruan terakhir diubah, jadi aplikasi memakai yang ada sejak pemasangan.",
 "Move it with the arrow keys.": "Pindahkan dengan tombol panah.",
 "Move up": "Naikkan",
 "Move down": "Turunkan",

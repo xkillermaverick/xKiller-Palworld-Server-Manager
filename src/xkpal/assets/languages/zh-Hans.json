@@ -3610,6 +3610,7 @@
 "It could not be loaded.": "无法加载它。",
 "Updated to version {version}.": "已更新到版本 {version}。",
 "The update could not be put in place, so nothing was changed.": "无法应用更新，因此没有任何更改。",
+"Program files of the last update were changed, so the app uses the ones it was installed with.": "上次更新的程序文件被更改过，因此应用使用安装时的文件。",
 "Move it with the arrow keys.": "用方向键移动。",
 "Move up": "上移",
 "Move down": "下移",

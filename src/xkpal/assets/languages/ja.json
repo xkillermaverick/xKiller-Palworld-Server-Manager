@@ -3610,6 +3610,7 @@
 "It could not be loaded.": "読み込めませんでした。",
 "Updated to version {version}.": "バージョン{version}に更新しました。",
 "The update could not be put in place, so nothing was changed.": "更新を適用できなかったため、何も変更していません。",
+"Program files of the last update were changed, so the app uses the ones it was installed with.": "前回の更新のプログラムファイルが変更されていたため、インストール時のものを使います。",
 "Move it with the arrow keys.": "矢印キーで移動できます。",
 "Move up": "上へ移動",
 "Move down": "下へ移動",

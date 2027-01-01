@@ -3608,6 +3608,7 @@
 "It could not be loaded.": "โหลดไม่ได้",
 "Updated to version {version}.": "อัปเดตเป็นเวอร์ชัน {version} แล้ว",
 "The update could not be put in place, so nothing was changed.": "ติดตั้งอัปเดตไม่ได้ จึงไม่มีอะไรเปลี่ยนแปลง",
+"Program files of the last update were changed, so the app uses the ones it was installed with.": "ไฟล์โปรแกรมของการอัปเดตล่าสุดถูกเปลี่ยน แอปจึงใช้ไฟล์ที่มากับการติดตั้ง",
 "Move it with the arrow keys.": "ย้ายด้วยปุ่มลูกศร",
 "Move up": "เลื่อนขึ้น",
 "Move down": "เลื่อนลง",

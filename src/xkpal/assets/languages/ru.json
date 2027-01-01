@@ -3608,6 +3608,7 @@
 "It could not be loaded.": "Его не удалось загрузить.",
 "Updated to version {version}.": "Обновлено до версии {version}.",
 "The update could not be put in place, so nothing was changed.": "Обновление не удалось установить, поэтому ничего не изменилось.",
+"Program files of the last update were changed, so the app uses the ones it was installed with.": "Файлы программы из последнего обновления были изменены, поэтому приложение использует те, с которыми оно было установлено.",
 "Move it with the arrow keys.": "Перемещайте стрелками на клавиатуре.",
 "Move up": "Выше",
 "Move down": "Ниже",

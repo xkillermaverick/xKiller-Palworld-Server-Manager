@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import io
 import json
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -21,6 +23,9 @@ from xkpal.core.parts import updater
 from xkpal.core.paths import AppPaths
 from xkpal.core.tasks import Task
 from xkpal.start import REPAIRED, Choice
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import signing
 
 RIGHT = {"__init__.py": "same\n", "core/a.py": "one\n", "core/b.py": "two\n", "assets/c.json": "{}\n"}
 RELEASE = f"https://api.github.com/repos/{REPOSITORY}/releases/tags/v{__version__}"
@@ -219,3 +224,54 @@ def test_somebody_can_keep_their_own_changes(bench: Bench, changed_window: Any, 
 def test_a_copy_made_with_git_is_left_to_git(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "frozen", False, raising=False)
     assert not repair.can_mend()
+
+
+def test_only_what_the_makers_signed_is_genuine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An update that somebody changed afterwards is not used. A copy that somebody built for themselves asks for nothing."""
+    # Made up for this test. The usual lines around a key are left out.
+    strPem = base64.b64encode(bytes.fromhex("302e020100300506032b657004220420") + bytes(range(32))).decode()
+    pthCode = lay_out(tmp_path / "data" / start.FOLDER / "app-9.9" / "src" / "xkpal")
+    pthUpdate, pthOwn = pthCode.parents[1], lay_out(tmp_path / "own" / "app" / "src" / "xkpal")
+    bytSign, bytPublic = signing.sign(ownfiles.sign_words((pthCode / "assets" / ownfiles.LIST).read_bytes()), strPem)
+    tupKeys = (bytPublic.hex(),)
+    monkeypatch.setattr(start.services, "UPDATE_KEYS", tupKeys)
+    monkeypatch.setattr(start, "own_app", lambda: tmp_path / "own" / "app")
+    monkeypatch.setattr(start, "default_data_folder", lambda: tmp_path / "data")
+    objChoice = Choice("app-9.9")
+
+    assert not ownfiles.genuine(pthUpdate, tupKeys)
+    assert start.untouched(objChoice), "This copy was built by somebody, so its updates are their business"
+    (pthOwn / "assets" / ownfiles.SIGN).write_text("signed")
+    assert not start.untouched(objChoice)
+    (pthCode / "assets" / ownfiles.SIGN).write_bytes(base64.b64encode(bytSign))
+    assert ownfiles.genuine(pthUpdate, tupKeys) and start.untouched(objChoice)
+    assert not ownfiles.genuine(pthUpdate), "signed by somebody else"
+    (pthCode / "assets" / "c.json").write_text("{1}")
+    assert start.untouched(objChoice), "Colors and words are no code"
+    (pthCode / "core" / "c.py").write_text("more\n")
+    assert not start.untouched(objChoice)
+    (pthCode / "core" / "c.py").unlink()
+    (pthCode / "core" / "a.py").write_text("another one\n")
+    assert not start.untouched(objChoice)
+    assert start.untouched(Choice()) and start.untouched(Choice("app-8.8"))
+
+
+def test_the_originals_come_back_out_of_the_spare(tmp_path: Path) -> None:
+    """What the small program people open starts when it found changed files. Nothing of the person is lost."""
+    pthSource = tmp_path / "app" / "src"
+    lay_out(pthSource / "xkpal")
+    pthRight = lay_out(tmp_path / "right")
+    (pthSource / "xkpal" / "core" / "a.py").write_text("mine\n")
+    (pthSource / "xkpal" / "core" / "b.py").unlink()
+    (pthSource / "json.py").write_text("in the place of another\n")
+    (pthSource / "notes.txt").write_text("no code\n")
+    pthSpare = tmp_path / "original.zip"
+    with zipfile.ZipFile(pthSpare, "w") as filSpare:
+        filSpare.write(Path(__file__).parents[1] / "packaging" / "putback.py", "__main__.py")
+        for strName in RIGHT:
+            filSpare.write(pthRight / strName, f"src/xkpal/{strName}")
+    subprocess.run([sys.executable, "-I", str(pthSpare), str(tmp_path)], check=True)
+    assert {strName: (pthSource / "xkpal" / strName).read_text() for strName in RIGHT} == RIGHT
+    assert not (pthSource / "json.py").exists() and (pthSource / "notes.txt").exists()
+    lstKept = sorted(pthFile.name for pthFile in (tmp_path / "app" / "changed files").rglob("*.py"))
+    assert lstKept == ["a.py", "json.py"]

@@ -23,7 +23,8 @@ import traceback
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from . import libraries
+from . import libraries, services
+from .core import ownfiles
 from .core.paths import appimage, builtin_python, default_data_folder, finished_folder, starter
 
 NAME = "xKiller Outpost"
@@ -43,6 +44,7 @@ MADE_FOR = "made-for.txt"  # in each set of packages: what it was made for
 
 # Words between this file and the small program people open (packaging/starter.c).
 USE_PYTHON, ON_PYTHON, NO_PYTHON = "--use-python", "--on-python", "--no-python"
+APP_CHANGED = "--app-changed"  # the newer version is not as its makers published it, so the installed one runs
 PYTHON_FAILED = "--python-failed"  # the app has to say that it went back to the Python that came along
 
 # Started with one of these, the app shows no window at all.
@@ -196,6 +198,15 @@ def usable(objChoice: Choice) -> Choice:
     return Choice(strApp, objChoice.strParts if blnFits else "", strPython)
 
 
+def untouched(objChoice: Choice) -> bool:
+    """Says if the version that was chosen is as its makers published it. A copy somebody built for themselves has no
+    signature, and asks for none.
+    """
+    pthApp = app_folder(objChoice.strApp)
+    blnSigned = (own_app() / "src" / "xkpal" / "assets" / ownfiles.SIGN).is_file()
+    return not (objChoice.strApp and blnSigned and pthApp.is_dir()) or ownfiles.genuine(pthApp, services.UPDATE_KEYS)
+
+
 def failed() -> bool:
     """Says if the last change was opened, and never got to the point where the app ran well."""
     pthTried = home() / TRIED
@@ -329,7 +340,9 @@ def _hand_over(lstWords: list[str]) -> None:
 
 def _again(lstWords: list[str], strFailed: str) -> None:
     """Opens the program once more, now that something else will be used."""
-    lstKept = [strWord for strWord in lstWords if strWord not in ("--updated", "--update-failed", PYTHON_FAILED)]
+    lstKept = [
+        strWord for strWord in lstWords if strWord not in ("--updated", "--update-failed", APP_CHANGED, PYTHON_FAILED)
+    ]
     varOptions = {"creationflags": 0x00000008 | 0x00000200} if WINDOWS else {"start_new_session": True}
     subprocess.Popen(
         [str(starter()), "--after", str(os.getpid()), *lstKept, strFailed],
@@ -374,6 +387,10 @@ def main() -> int:
     with contextlib.suppress(OSError):
         if failed() or strLoaded == NO_PYTHON:
             lstWords.append(go_back("It could not be loaded." if strLoaded == NO_PYTHON else ""))
+        if not untouched(objWanted := read_choice(USE)):
+            write_choice(USE, replace(objWanted, strApp=""))
+            settle()
+            lstWords.append(APP_CHANGED)
         objChoice = usable(read_choice(USE))
         if objChoice.strPython and strLoaded != ON_PYTHON and stays(lstWords):
             # Not a try, so a note about one would later look as if it had failed.

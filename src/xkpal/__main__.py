@@ -29,6 +29,7 @@ def _options(lstArguments: list[str]) -> argparse.Namespace:
     objParser.add_argument("--asked", action="store_true", help=argparse.SUPPRESS)
     objParser.add_argument("--updated", action="store_true", help=argparse.SUPPRESS)
     objParser.add_argument("--update-failed", action="store_true", help=argparse.SUPPRESS)
+    objParser.add_argument("--app-changed", action="store_true", help=argparse.SUPPRESS)
     objParser.add_argument("--python-failed", action="store_true", help=argparse.SUPPRESS)
     objParser.add_argument("--self-test", metavar="FOLDER", help=argparse.SUPPRESS)
     return objParser.parse_args(lstArguments)

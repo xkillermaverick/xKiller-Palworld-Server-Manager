@@ -63,7 +63,7 @@ Enter a product key, and the messages end at once. While activation is on, whoev
 
 While activation is on, xKiller Clan can block an install, a computer or an IP address on xkillerclan.com. Only we can, with one exception: we can switch on that copies with changed program code are blocked by themselves. A blocked app starts nothing new. A running server goes on, stopping and backing up still work, and nothing is deleted. From there you can ask to be unblocked, and a product key ends the block.
 
-**A changed copy** can repair itself with one click: only the changed files, or the whole app, from GitHub. Then the block ends by itself. Other colors, pictures or words are no change. You may change the app for yourself, as [the license](LICENSE) says; the block only closes xkillerclan.com for that copy.
+**A changed copy** can repair itself with one click: only the changed files, or the whole app, from GitHub. Then the block ends by itself. Other colors, pictures or words are no change. The finished program also looks at its own files at each start, and puts the originals back when its code was changed. To change the app, as [the license](LICENSE) allows, run it from its source or build your own; the block only closes xkillerclan.com for that copy.
 
 ### Activation
 

@@ -19,7 +19,7 @@ from typing import Any
 
 from .paths import finished_folder
 
-NAME, AGREED = "xKiller Outpost:", "agree palworld:"
+NAME, AGREED = "xKiller Outpost:", "agree outpost:"
 
 
 def _read(pthFile: Path) -> str:
