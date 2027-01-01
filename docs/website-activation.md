@@ -259,6 +259,7 @@ Names and first values are also in `palworld-manager.json` of each release: `fre
 | `part.websites` | Other websites | free | They close until it is allowed again |
 | `part.home_name` | Dynamic DNS | free | Names stop following a changed address |
 | `part.servers` | Multiple servers | free |  |
+| `part.games` | Other games | free | They go on, but nobody looks after them |
 | `business.customers` | Customers | **license** |  |
 | `business.brand` | Your brand | **license** | The app shows its own name and logo |
 | `part.addon_updates` | Add-on updates | free |  |
