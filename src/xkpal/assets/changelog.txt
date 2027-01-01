@@ -10,6 +10,7 @@ New
 - Seasons, under Backups: end one, and the best players and guilds are written down while a new world begins. The old world stays and can be opened again. The timetable can do it on a date, and the website shows the past seasons.
 - A starting world for events, lessons and tournaments: choose a backup under Backups, and the timetable puts it back at set times. How the world ended is backed up first.
 - A report for each month, under Console and on the control panel: how long the server was online each day, what broke it, restarts, backups and updates. Choose a time online you promised, and it says how much time you owe. The website can show the last days and planned maintenance.
+- Copy mods and the speed settings from one server to others, like the world settings: Servers, More, Copy to other servers. Everything that would change is shown first. A mod takes along where it came from, so updates are found there too.
 - Another server like this one: Servers, Add server, "A copy of this server". Mods, settings and limits come along, with a new world and free ports. The same page shows how many more servers fit on each computer.
 - Emails to customers, in your own words: a welcome with the link, a new password, ends soon, paused and back again. On the page Customers. They go out over the mail server of your alerts.
 - More limits for a customer: memory, processor cores, disk space and number of backups of each server. Your shop can send them too.

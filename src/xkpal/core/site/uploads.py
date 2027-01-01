@@ -16,7 +16,7 @@ from ..download import Arrival, HeldBack
 from ..files import PRIVATE
 from ..modstore import archive
 from ..tasks import Task
-from .answers import Route, design, files, world
+from .answers import Route, design, files, linked, text_of, world
 from .folder import check_room
 from .host import Caller
 from .people import SiteError
@@ -139,7 +139,9 @@ class Uploads:
         pthFolder.mkdir()
         try:
             pthPart.rename(pthNamed)
-            return world.take_mod(self._objHost, objCaller, pthNamed)
+            objFrom = linked.origin(objCaller, dicAsked, pthNamed.stem)
+            strReplaces = text_of(dicAsked, "replaces", 20) if objCaller.linked else ""
+            return world.take_mod(self._objHost, objCaller, pthNamed, objFrom, strReplaces)
         finally:
             pthNamed.unlink(missing_ok=True)
             pthFolder.rmdir()

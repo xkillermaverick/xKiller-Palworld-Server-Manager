@@ -79,7 +79,7 @@ Free for everybody, also for somebody with ten servers of their own. Each server
 - [x] Shared bans, for the servers you choose.
 - [x] Shared invited players, for the servers you choose (Servers, More). The control panel has the list too: Players, Invited.
 - [x] Copy world settings from one server to others, showing the differences first. Names, ports and passwords stay as they are.
-- [ ] Copy engine settings and mods the same way.
+- [x] Copy the speed settings and mods the same way (`core/linked/copying.py`, `core/modstore/packing.py`). Mods that only the other server has stay. UE4SS and PalSchema do not go along; each server installs them itself. Only for linked managers, never for customers. A mod a running server uses is only replaced after that server was stopped.
 - [ ] Keep backups on another linked computer, and move a world from one to another.
 - [x] When a computer goes silent, the others say so.
 - [ ] Start the world of a silent computer somewhere else from the newest backup. A choice for the user, because two living copies of one world would drift apart.

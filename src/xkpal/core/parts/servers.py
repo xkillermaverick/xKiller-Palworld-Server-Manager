@@ -12,11 +12,13 @@ import functools
 import logging
 import platform
 import secrets
+import tempfile
 import threading
 import time
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Collection, Coroutine
 from concurrent.futures import Future
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import aiohttp
@@ -28,7 +30,7 @@ from ..features import BaseRuntime
 from ..linked import ServersChanged, neighbours
 from ..linked.book import Book, Known
 from ..linked.code import LinkCode, LinkError, read_code
-from ..linked.copying import Difference, copy, differences
+from ..linked.copying import Difference, Part, copy, differences
 from ..linked.gateway import Gateway, close_all
 from ..linked.line import SITE_MARK, Line, Pin, Place, Reach, Refused, fetch, pin, timeouts, words_for
 from ..linked.sharing import SharedGuests, Sharing
@@ -39,6 +41,7 @@ logApp = logging.getLogger(__name__)
 HERE = "here:"  # The ID of a server on this computer begins like this. The name of its window follows.
 _LOOK = 10.0
 _SHARE = 30.0
+_COPY = 4 * 3600.0  # Large mods over a slow line to many servers.
 _SILENT = 180.0  # How long another computer may be gone before that is worth a message.
 _NEWS = frozenset({"state", "players", "reach"})
 
@@ -528,17 +531,17 @@ class Servers(BaseRuntime):
 
     # Between two of them
 
-    def differences(self, strFrom: str, strTo: str) -> list[Difference]:
-        """Which world settings are not the same."""
-        return self._wait(differences(self._need(strFrom), self._need(strTo)))
+    def differences(self, strFrom: str, strTo: str, setParts: Collection[Part]) -> list[Difference]:
+        """What is not the same."""
+        return self._wait(differences(self._need(strFrom), self._need(strTo), setParts))
 
-    def copy_settings(self, strFrom: str, lstTo: list[str]) -> str:
-        """Gives other servers the world settings of one. Says for each of them what happened."""
+    def copy(self, strFrom: str, lstTo: list[str], setParts: Collection[Part]) -> str:
+        """Gives other servers the settings or the mods of one. Says for each of them what happened."""
 
         async def one(strTo: str) -> str:
             """One of them. A failure does not keep the others from getting theirs."""
             try:
-                strSaid = await copy(self._need(strFrom), self._need(strTo))
+                strSaid = await copy(self._need(strFrom), self._need(strTo), setParts, Path(strFolder))
             except LinkError as excError:
                 strSaid = str(excError)
             return f"{self._title(strTo)}: {strSaid}"
@@ -547,7 +550,8 @@ class Servers(BaseRuntime):
             """Each after the other, so that a mistake is noticed early."""
             return [await one(strTo) for strTo in lstTo]
 
-        return "\n".join(self._wait(all_of_them()))
+        with tempfile.TemporaryDirectory(prefix="xkpal-") as strFolder:
+            return "\n".join(self._wait(all_of_them(), _COPY))
 
     # Looking inside
 

@@ -14,7 +14,8 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any
+from pathlib import Path
+from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
 import aiohttp
@@ -25,6 +26,7 @@ from .code import LinkError, key_line, mark, proof
 logApp = logging.getLogger(__name__)
 
 MOST_WAIT = 60.0
+FILE_WAIT = 900.0  # A large file is looked at by the virus scanner before the answer comes.
 NEWS_LIMIT = 4 * 1024 * 1024  # A single message is never larger than this.
 SITE_MARK = {"X-Palworld-Site": "1", "User-Agent": f"Palworld manager {VERSION}"}
 AT_HOME = ("127.0.0.1", "::1", "localhost")
@@ -127,16 +129,26 @@ async def fetch(
     async with objSession.request(
         strWay, strAddress, ssl=varPin, allow_redirects=False, timeout=timeouts(), **dicBody, **dicMore
     ) as objAnswer:
+        if objAnswer.status != 200:
+            await _refusal(objAnswer)
         try:
-            varSaid = await objAnswer.json(content_type=None)
+            return await objAnswer.json(content_type=None)
         except ValueError as excError:
             raise LinkError("What answers there is not this app.") from excError
-        if objAnswer.status == 200:
-            return varSaid
-        strProblem = str(varSaid.get("problem", "")) if isinstance(varSaid, dict) else ""
-        if objAnswer.status == 401:
-            raise Refused("The other computer removed or suspended this link.")
-        raise LinkError(strProblem or f"The other computer answered with error {objAnswer.status}.")
+
+
+async def _refusal(objAnswer: aiohttp.ClientResponse) -> NoReturn:
+    """Says why the other side did not do it, in its own words when it gave any."""
+    try:
+        varSaid = await objAnswer.json(content_type=None)
+    except ValueError as excError:
+        raise LinkError("What answers there is not this app.") from excError
+    strProblem = str(varSaid.get("problem", "")) if isinstance(varSaid, dict) else ""
+    if objAnswer.status == 401:
+        raise Refused("The other computer removed or suspended this link.")
+    if objAnswer.status == 404 and strProblem in ("", "There is nothing here."):
+        raise LinkError("The app there is too old for this. Update it first.")
+    raise LinkError(strProblem or f"The other computer answered with error {objAnswer.status}.")
 
 
 def words_for(excError: BaseException) -> str:
@@ -240,19 +252,58 @@ class Line:
 
     # Asking
 
-    async def call(self, strWay: str, strPath: str, dicWith: dict[str, Any] | None = None) -> Any:
-        """Asks something, or has something done. Raises LinkError with words for the user when that fails."""
+    def _open(self, strPath: str) -> tuple[aiohttp.ClientSession, str]:
+        """The connection as it is now, and the whole address of what is asked for."""
         objSession, objPlace = self._objSession, self.objPlace
         if objSession is None or objPlace is None or objSession.closed:
             raise LinkError(self.strProblem or "There is no connection to this server yet.")
+        return objSession, f"{objPlace.strAddress}{strPath}"
+
+    async def call(self, strWay: str, strPath: str, dicWith: dict[str, Any] | None = None) -> Any:
+        """Asks something, or has something done. Raises LinkError with words for the user when that fails."""
+        objSession, strAddress = self._open(strPath)
         try:
-            return await fetch(objSession, strWay, f"{objPlace.strAddress}{strPath}", dicWith, self.varPin)
+            return await fetch(objSession, strWay, strAddress, dicWith, self.varPin)
         except (aiohttp.ClientError, OSError, TimeoutError) as excError:
             raise LinkError(words_for(excError)) from excError
 
     async def act(self, strAction: str, dicWith: dict[str, Any] | None = None) -> dict[str, Any]:
         """Has one of the actions done."""
         return await self.call("POST", "/api/act", {"action": strAction, "with": dicWith or {}})
+
+    async def take(self, strPath: str, dicWith: dict[str, str], pthTo: Path) -> None:
+        """Brings a file from there."""
+        objSession, strAddress = self._open(strPath)
+        try:
+            async with objSession.get(
+                strAddress, params=dicWith, ssl=self.varPin, allow_redirects=False, timeout=timeouts(FILE_WAIT)
+            ) as objAnswer:
+                if objAnswer.status != 200:
+                    await _refusal(objAnswer)
+                with await asyncio.to_thread(pthTo.open, "wb") as filTo:
+                    async for bytPiece in objAnswer.content.iter_chunked(1024 * 1024):
+                        await asyncio.to_thread(filTo.write, bytPiece)
+        except (aiohttp.ClientError, OSError, TimeoutError) as excError:
+            raise LinkError(words_for(excError)) from excError
+
+    async def give(self, strPath: str, dicWith: dict[str, str], pthFrom: Path) -> Any:
+        """Sends a file there, and gives the answer."""
+        objSession, strAddress = self._open(strPath)
+        try:
+            with await asyncio.to_thread(pthFrom.open, "rb") as filFrom:
+                async with objSession.put(
+                    strAddress,
+                    params=dicWith,
+                    data=filFrom,
+                    ssl=self.varPin,
+                    allow_redirects=False,
+                    timeout=timeouts(FILE_WAIT),
+                ) as objAnswer:
+                    if objAnswer.status != 200:
+                        await _refusal(objAnswer)
+                    return await objAnswer.json(content_type=None)
+        except (aiohttp.ClientError, OSError, TimeoutError) as excError:
+            raise LinkError(words_for(excError)) from excError
 
     def may(self, strRight: str) -> bool:
         """Says if this side was given a right there."""

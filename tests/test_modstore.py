@@ -18,11 +18,12 @@ from xkpal.core import addons, mods
 from xkpal.core import download as fetching
 from xkpal.core.engine import modjobs
 from xkpal.core.layout import ServerLayout
-from xkpal.core.modstore import archive, keeper, nexus, placing
+from xkpal.core.modstore import archive, keeper, nexus, packing, placing
 from xkpal.core.modstore.goods import Found, Have, ModFile, Wish, plain_text
 from xkpal.core.modstore.judge import Fit, judge
 from xkpal.core.modstore.keeper import Keeper, Kept, Lacking, Origin
 from xkpal.core.modstore.placing import Home
+from xkpal.core.modstore.shown import gather
 
 
 @pytest.fixture
@@ -117,6 +118,38 @@ def test_all_kinds_go_in_switch_and_come_out(layout: ServerLayout, keep: Keeper,
     assert everything(layout) - {"Mods/PalModSettings.ini"} == setBefore
     assert not (pthScripts / "Speed").exists()
     assert "BigMod" not in (layout.mods / "PalModSettings.ini").read_text()
+
+
+def test_a_packed_mod_is_the_same_elsewhere(layout: ServerLayout, keep: Keeper, tmp_path: Path) -> None:
+    """Each kind is packed from one server and taken in by another, also one that is turned off there."""
+    loaders(layout)
+    dicAll = {
+        "Speed": {"Speed/Scripts/main.lua": "fast", "shared/words.lua": "words", "Speed/config.json": "{}"},
+        "Eggs": {"PalSchema/mods/Eggs/raw/eggs.json": "{}"},
+        "Thing": {"LogicMods/Thing.pak": "1", "LogicMods/Thing.json": "{}"},
+        "Cool": {"Cool_P.pak": "1", "Cool_P.ucas": "2"},
+        "Shop": {"Shop/Info.json": '{"PackageName": "Shop"}', "Shop/Paks/Shop_P.pak": "3"},
+    }
+    for strName, dicFiles in dicAll.items():
+        keep.put(layout, zipped(tmp_path / f"{strName}.zip", dicFiles), Origin(strName))
+    setBefore = everything(layout)
+    for objShown in gather(layout, mods.list_mods(layout), keep):
+        if packing.can_go(objShown) and objShown.strName == "Cool":
+            mods.switch(layout, objShown.tupMods[0], False)
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other" / "PalServer.exe").touch()
+    objOther = ServerLayout(tmp_path / "other", True)
+    loaders(objOther)
+    objThere = Keeper(tmp_path / "there.json")
+    lstAll = [objShown for objShown in gather(layout, mods.list_mods(layout), keep) if packing.can_go(objShown)]
+    assert {objShown.strName for objShown in lstAll} == set(dicAll)
+    for intNumber, objShown in enumerate(lstAll):
+        pthPackage = packing.pack(layout, objShown, tmp_path / "way" / f"{intNumber}.zip")
+        objThere.put(objOther, pthPackage, Origin(objShown.strName))
+    assert everything(objOther) == setBefore
+    lstThere = [objShown for objShown in gather(objOther, mods.list_mods(objOther), objThere) if packing.can_go(objShown)]
+    assert sorted(map(packing.parts, lstThere)) == sorted(map(packing.parts, lstAll))
+    assert [packing.size(objOther, objShown) for objShown in lstThere] == [packing.size(layout, objOne) for objOne in lstAll]
 
 
 def test_a_missing_loader_is_named(layout: ServerLayout, keep: Keeper, tmp_path: Path) -> None:

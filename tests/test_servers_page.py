@@ -9,7 +9,7 @@ import pytest
 from conftest import Bench, Pair, spin, until, words
 from xkpal.core.linked import neighbours, turns
 from xkpal.core.linked.code import read_code
-from xkpal.core.linked.copying import Difference
+from xkpal.core.linked.copying import Difference, Part
 from xkpal.core.linked.line import Reach
 from xkpal.core.parts.servers import Server
 from xkpal.ui.forms import Choice
@@ -85,11 +85,11 @@ class Fleet:
         """Shared bans."""
         self.lstAsked.append(("share", *varAsked))
 
-    def differences(self, _strFrom: str, strTo: str) -> list[Difference]:
+    def differences(self, _strFrom: str, strTo: str, _setParts: set[Part]) -> list[Difference]:
         """One setting is different."""
         return [Difference("ExpRate", "Experience", 3.0, 1.0)] if strTo == "a" else []
 
-    def copy_settings(self, *varAsked: Any) -> str:
+    def copy(self, *varAsked: Any) -> str:
         """Copies it."""
         self.lstAsked.append(("copy", *varAsked))
         return "Done"
@@ -228,7 +228,7 @@ def test_what_the_menu_offers(fleet: Fleet, window: Any) -> None:
     assert menu("here:Hard")["Start"]
     assert not menu("a")["Restart"]
     assert "Unlink" in menu("b")
-    assert not menu("b")["Copy its world settings"]
+    assert not menu("b")["Copy to other servers"]
 
 
 def test_names_bans_and_settings(fleet: Fleet, window: Any, answers: list[Any]) -> None:
@@ -257,9 +257,20 @@ def test_names_bans_and_settings(fleet: Fleet, window: Any, answers: list[Any]) 
     assert fleet.lstAsked == [("rename", "a", "Boss fights", "Attic"), ("share", "here:", True)]
     fleet.lstServers[2] = made_up("a", "Events", strGroup="Basement")
     lstSeen: list[str] = []
-    answers.extend((tick, lambda objDialog: bool(lstSeen.append(words(objDialog)) or True)))
+
+    def choose(objDialog: Any) -> bool:
+        """The mods as well, for the only server that may get them."""
+        chkWorld, chkSpeed, chkMods, chkServer = objDialog.findChildren(QCheckBox)[:4]
+        assert (chkWorld.isChecked(), chkSpeed.isChecked()) == (True, False)
+        assert not objDialog.btnGo.isEnabled()
+        chkMods.setChecked(True)
+        chkServer.setChecked(True)
+        assert objDialog.btnGo.isEnabled()
+        return True
+
+    answers.extend((choose, lambda objDialog: bool(lstSeen.append(words(objDialog)) or True)))
     window.page._copy("here:")
-    spin(lambda: ("copy", "here:", ["a"]) in fleet.lstAsked)
+    spin(lambda: ("copy", "here:", ["a"], {Part.WORLD, Part.MODS}) in fleet.lstAsked)
     assert "1 becomes 3" in lstSeen[0]
 
 

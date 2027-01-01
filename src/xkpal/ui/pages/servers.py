@@ -13,12 +13,13 @@ from PySide6.QtWidgets import QBoxLayout, QCheckBox, QHBoxLayout, QMenu, QVBoxLa
 from ...core import account, commercial, free, sizing, skin, text
 from ...core.language import shown
 from ...core.linked import neighbours
+from ...core.linked.copying import RIGHTS
 from ...core.linked.line import Reach
 from ...core.linked.turns import BY_ID, JOBS
 from .. import branding, theme
 from ..folds import FeatureForm
 from ..links import go
-from ..serverlist import ServerLine, ask_another, ask_differences, ask_link, ask_name, ask_round, ask_which
+from ..serverlist import ServerLine, ask_another, ask_copy, ask_differences, ask_link, ask_name, ask_round, ask_which
 from ..widgets import EDGE, Ask, Door, Group, Line, Page, Panel, button, clear, label
 
 if TYPE_CHECKING:
@@ -430,7 +431,7 @@ class ServersPage(Page):
             actJob.setEnabled(blnFree and (blnClosed or objServer.may(objJob.strRight)))
         mnuMore.addSeparator()
         mnuMore.addAction(shown("Name and group"), lambda: self._rename(strId))
-        actCopy = mnuMore.addAction(shown("Copy its world settings"), lambda: self._copy(strId))
+        actCopy = mnuMore.addAction(shown("Copy to other servers"), lambda: self._copy(strId))
         actCopy.setEnabled(objServer.enmReach is Reach.HERE and len(self._dicLines) > 1)
         if not objServer.blnHere:
             mnuMore.addSeparator()
@@ -449,31 +450,28 @@ class ServersPage(Page):
             self.objBridge.attempt(lambda: objPart.rename(strId, *varNew))
 
     def _copy(self, strId: str) -> None:
-        """Copies the world settings of one server. What would change is shown first."""
+        """Copies the settings or the mods of one server. What would change is shown first."""
         objPart, objServer = self.part, self._server(strId)
         if objPart is None or objServer is None:
             return
         lstOthers = [objOne for objOne in objPart.everyone() if objOne.strId != strId]
-        lstTo = ask_which(
-            self.frmWindow,
-            f"Copy the world settings of {objServer.strTitle}",
-            "Its name, description, passwords, ports and number of players are not copied.",
-            "Compare",
-            [objOne for objOne in lstOthers if objOne.enmReach is Reach.HERE and objOne.may("settings")],
-        )
-        if not lstTo:
+        setNeeded = frozenset(RIGHTS.values())
+        lstCan = [objOne for objOne in lstOthers if objOne.enmReach is Reach.HERE and setNeeded & objOne.setRights]
+        tupWanted = ask_copy(self.frmWindow, objServer, lstCan)
+        if tupWanted is None:
             return
+        lstTo, setParts = tupWanted
         dicNames = {objOne.strId: objOne.strTitle for objOne in lstOthers}
 
         def compared(dicFound: dict[str, Any]) -> None:
             """Shows what is different and copies it when that is right."""
             lstChanged = [strOne for strOne in lstTo if dicFound[strOne]]
             if not lstChanged:
-                self.frmWindow.say("They have the same settings already.", "good")
+                self.frmWindow.say("It is the same there already.", "good")
             elif ask_differences(self.frmWindow, {dicNames[strOne]: dicFound[strOne] for strOne in lstChanged}):
-                self.objBridge.run(lambda: objPart.copy_settings(strId, lstChanged), self.frmWindow.say)
+                self.objBridge.run(lambda: objPart.copy(strId, lstChanged, setParts), self.frmWindow.say)
 
-        self.objBridge.run(lambda: {strOne: objPart.differences(strId, strOne) for strOne in lstTo}, compared)
+        self.objBridge.run(lambda: {strOne: objPart.differences(strId, strOne, setParts) for strOne in lstTo}, compared)
 
     def _add(self) -> None:
         """One more server on this computer."""

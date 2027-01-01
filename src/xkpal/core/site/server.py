@@ -63,6 +63,18 @@ RULES = (
 )
 
 
+class Once(web.FileResponse):
+    """A file that was only made for this answer. It is gone as soon as it was sent."""
+
+    async def prepare(self, objRequest: web.BaseRequest) -> Any:
+        """Sends it, and deletes it also when the connection broke off."""
+        try:
+            return await super().prepare(objRequest)
+        finally:
+            with contextlib.suppress(OSError):
+                await asyncio.to_thread(self._path.unlink, True)
+
+
 class Server:
     """The site as browsers see it."""
 
@@ -460,15 +472,15 @@ class Server:
                 self.objHost.do, objCaller, lambda: objRoute.fncAnswer(self.objHost, objCaller, dicAsked)
             )
             if isinstance(varResult, Path):
-                return self._to_keep(varResult)
+                return self._to_keep(varResult, blnOnce=varResult.parent == self.objHost.pthArriving)
             return answered(varResult if varResult is not None else {})
 
         return handler
 
     @staticmethod
-    def _to_keep(pthFile: Path) -> web.FileResponse:
+    def _to_keep(pthFile: Path, *, blnOnce: bool = False) -> web.FileResponse:
         """A file that is saved, never shown. So a page that somebody uploaded cannot run here."""
-        objAnswer = web.FileResponse(pthFile, chunk_size=CHUNK)
+        objAnswer = (Once if blnOnce else web.FileResponse)(pthFile, chunk_size=CHUNK)
         objAnswer.headers["Content-Type"] = "application/octet-stream"
         strPlain = pthFile.name.encode("ascii", "replace").decode().replace("?", "_").replace('"', "_")
         strFull = quote(pthFile.name, safe="")

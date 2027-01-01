@@ -17,12 +17,15 @@ from typing import Any
 import pytest
 
 from conftest import Bench, Pair, until
+from shelf import zipped
 from xkpal.core.engine import Engine
 from xkpal.core.events import Kind
 from xkpal.core.linked import line, turns
 from xkpal.core.linked.code import LinkCode, LinkError, mark, proof, read_code, read_key_line, tidy_address
+from xkpal.core.linked.copying import Part
 from xkpal.core.linked.line import Line, Place, Reach
 from xkpal.core.linked.sharing import agree
+from xkpal.core.modstore.keeper import Origin
 from xkpal.core.parts import servers
 from xkpal.core.parts.servers import HERE
 from xkpal.core.settings import AppSettings, SiteSettings
@@ -334,13 +337,64 @@ def test_settings_are_copied(pair: Pair) -> None:
     until(lambda: pair.near.enmReach is Reach.HERE)
     objNear, objFar = pair.objNear.objEngine, pair.objFar.objEngine
     objNear.change_world_settings({"ExpRate": "3.000000", "ServerName": '"Near"'})
-    lstFound = pair.part.differences(pair.near.strId, pair.far.strId)
+    lstFound = pair.part.differences(pair.near.strId, pair.far.strId, {Part.WORLD})
     assert [objOne.strKey for objOne in lstFound] == ["ExpRate"]
-    assert "One setting changed" in pair.part.copy_settings(pair.near.strId, [pair.far.strId])
+    assert "1 setting changed" in pair.part.copy(pair.near.strId, [pair.far.strId], {Part.WORLD})
     assert objFar.objWorld
     assert float(objFar.objWorld.raw()["ExpRate"]) == 3
     assert "Near" not in objFar.objWorld.raw()["ServerName"]
-    assert "already" in pair.part.copy_settings(pair.near.strId, [pair.far.strId])
+    assert "already" in pair.part.copy(pair.near.strId, [pair.far.strId], {Part.WORLD})
+
+
+def test_speed_and_mods_are_copied(pair: Pair, tmp_path: Path) -> None:
+    """What is missing or older there is brought, with where it came from. What only the other server has stays."""
+    pair.link()
+    until(lambda: pair.near.enmReach is Reach.HERE)
+    objNear, objFar = pair.objNear.objEngine, pair.objFar.objEngine
+    setAll = {Part.SPEED, Part.MODS}
+
+    def put(objEngine: Engine, strName: str, strText: str, strVersion: str = "") -> None:
+        """One mod with one file."""
+        objFrom = Origin(strName, "nexus", "77", "9", strVersion) if strVersion else Origin(strName)
+        objEngine.add_mod(zipped(tmp_path / f"{strName}{strVersion}.zip", {f"{strName}_P.pak": strText}), objFrom)
+
+    put(objFar, "Theirs", "only there")
+    put(objFar, "Cool", "old", "1.0")
+    put(objNear, "Cool", "new and longer", "1.1")
+    put(objNear, "Sleepy", "off")
+    objNear.switch_mod(next(objOne for objOne in objNear.shown_mods() if objOne.strName == "Sleepy"), False)
+    objNear.change_tuning({"intTickRate": 90, "blnRaisedData": True})
+
+    lstFound = pair.part.differences(pair.near.strId, pair.far.strId, setAll)
+    assert [(objOne.strLabel, objOne.varHere, objOne.varThere) for objOne in lstFound] == [
+        ("Ticks each second", 90, "Normal"),
+        ("More data per player", True, False),
+        ("Cool", "1.1", "1.0"),
+        ("Sleepy", "Installed", "Missing"),
+    ]
+    strSaid = pair.part.copy(pair.near.strId, [pair.far.strId], setAll)
+    assert "2 settings changed" in strSaid
+    assert "2 mods changed" in strSaid
+    dicThere = {objOne.strName: objOne for objOne in objFar.shown_mods()}
+    assert set(dicThere) == {"Theirs", "Cool", "Sleepy"}
+    assert (dicThere["Cool"].strVersion, dicThere["Cool"].on, dicThere["Sleepy"].on) == ("1.1", True, False)
+    objKept = dicThere["Cool"].objKept
+    assert objKept
+    assert (objKept.strSource, objKept.strMod) == ("nexus", "77")
+    assert objFar.objTuning
+    assert objFar.objTuning.wanted().intTickRate == 90
+    assert not pair.part.differences(pair.near.strId, pair.far.strId, setAll)
+    assert "already" in pair.part.copy(pair.near.strId, [pair.far.strId], setAll)
+    for objEngine in (objNear, objFar):
+        assert not list((objEngine.objPaths.pthRoot).rglob("mod-*.zip"))
+
+
+def test_mods_need_their_right(pair: Pair) -> None:
+    """A link that may only look cannot bring anything."""
+    pair.link("viewer")
+    until(lambda: pair.near.enmReach is Reach.HERE and pair.far.enmReach is Reach.HERE)
+    assert not pair.part.differences(pair.near.strId, pair.far.strId, set(Part))
+    assert "right" in pair.part.copy(pair.near.strId, [pair.far.strId], set(Part))
 
 
 def _ask(strAddress: str, strCookie: str = "", **dicMore: str) -> tuple[int, Any, bytes]:

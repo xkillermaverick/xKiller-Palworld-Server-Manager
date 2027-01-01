@@ -14,6 +14,7 @@ from ..core import text
 from ..core.engine import State
 from ..core.language import Name, shown
 from ..core.linked.code import LinkError
+from ..core.linked.copying import RIGHTS, Part
 from ..core.linked.line import Reach
 from ..core.linked.turns import Job, Step, Turn
 from ..core.paths import clean_profile
@@ -32,6 +33,7 @@ NARROWEST = 400  # The line without any reading.
 WARNINGS = (0, 1, 5, 10, 15, 30)
 # Minutes a server is watched after its update, before the others follow.
 WATCHES = (10, 30, 60, 360, 1440)
+PARTS = {Part.WORLD: "World settings", Part.SPEED: "Speed", Part.MODS: "Mods"}
 STEP_WORDS = {
     Step.WAITING: "Waiting for its turn.",
     Step.WORKING: "Working on it.",
@@ -412,6 +414,39 @@ def ask_which(
     return [strId for chkOne, strId in lstBoxes if chkOne.isChecked()]
 
 
+def ask_copy(wgtParent: QWidget, objFrom: Server, lstServers: Sequence[Server]) -> tuple[list[str], set[Part]] | None:
+    """Asks what other servers get from one, and which ones."""
+    strText = "Its name, description, passwords, ports and number of players are not copied."
+    objDialog = Ask(wgtParent, f"Copy from {objFrom.strTitle}", strText, "Compare")
+    lstParts = [(QCheckBox(shown(strWords)), enmPart) for enmPart, strWords in PARTS.items()]
+    lstTo = [(QCheckBox(objServer.strTitle), objServer) for objServer in lstServers]
+
+    def look() -> None:
+        """Something has to be copied, and somebody has to get it. Mods need a right of their own."""
+        setRights = {RIGHTS[enmPart] for chkOne, enmPart in lstParts if chkOne.isChecked()}
+        for chkOne, objServer in lstTo:
+            chkOne.setEnabled(bool(setRights & objServer.setRights))
+        objDialog.btnGo.setEnabled(any(chkOne.isChecked() and chkOne.isEnabled() for chkOne, _objServer in lstTo))
+
+    objDialog.layFields.addWidget(label("What", "fold"))
+    for chkPart, enmPart in lstParts:
+        chkPart.setEnabled(objFrom.may(RIGHTS[enmPart]))
+        chkPart.setChecked(enmPart is Part.WORLD and chkPart.isEnabled())
+        chkPart.toggled.connect(lambda _blnOn: look())
+        objDialog.layFields.addWidget(chkPart)
+    objDialog.layFields.addWidget(label("To", "fold"))
+    for chkTo, _objServer in lstTo:
+        chkTo.toggled.connect(lambda _blnOn: look())
+        objDialog.layFields.addWidget(chkTo)
+    if not lstTo:
+        objDialog.layFields.addWidget(label("None of the other servers can be reached now."))
+    look()
+    if objDialog.exec() != Ask.DialogCode.Accepted:
+        return None
+    lstIds = [objServer.strId for chkOne, objServer in lstTo if chkOne.isChecked() and chkOne.isEnabled()]
+    return lstIds, {enmPart for chkOne, enmPart in lstParts if chkOne.isChecked()}
+
+
 def _value(varValue: Any) -> str:
     """A setting's value in a few words."""
     if isinstance(varValue, bool):
@@ -425,7 +460,7 @@ def _value(varValue: Any) -> str:
 def ask_differences(wgtParent: QWidget, dicFound: Mapping[str, Sequence[Difference]]) -> bool:
     """Shows for every server what it has now and what it would get, and asks if that is right."""
     intCount = sum(len(lstFound) for lstFound in dicFound.values())
-    strTitle = "Change one setting?" if intCount == 1 else f"Change {intCount} settings?"
+    strTitle = "Make one change?" if intCount == 1 else f"Make {intCount} changes?"
     objDialog = Ask(wgtParent, strTitle, "A server that is running uses them after its next restart.", "Copy")
     wgtInside = QWidget()
     layInside = QVBoxLayout(wgtInside)

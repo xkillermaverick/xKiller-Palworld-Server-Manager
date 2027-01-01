@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from ...layout import ServerLayout
+    from ...modstore.keeper import Origin
     from ...worldconfig import WorldConfig
     from ..host import Caller, Host
 
@@ -359,14 +360,14 @@ def remove_mod(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, s
     return {"said": f"{strName} was removed."}
 
 
-def take_mod(objHost: Host, objCaller: Caller, pthFile: Path) -> dict[str, str]:
+def take_mod(objHost: Host, objCaller: Caller, pthFile: Path, objFrom: Origin, strReplaces: str) -> dict[str, str]:
     """Puts an uploaded mod in the server. The scanner looked at it before."""
     strSaid = ""
 
     def work() -> None:
         """Adds it in the name of the caller."""
         nonlocal strSaid
-        strSaid = objHost.objEngine.add_mod(pthFile)
+        strSaid = objHost.objEngine.add_mod(pthFile, objFrom, strReplaces=strReplaces)
 
     try:
         objHost.do(objCaller, work)
