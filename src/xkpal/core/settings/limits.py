@@ -112,6 +112,7 @@ CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
         "program",
         "season",
     ),
+    (ServerSettings, "strPromise"): ("", "99", "99.5", "99.9", "99.95"),
     (PlanSettings, "strWhen"): ("days", "every", "once"),
     (PlanSettings, "strWho"): ("always", "empty", "wait", "players"),
     (BackupSettings, "strAway"): ("", "webdav", "s3"),

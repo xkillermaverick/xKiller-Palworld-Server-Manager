@@ -157,6 +157,7 @@ def test_signing_in_and_out(opened: Open) -> None:
         "mods",
         "files",
         "events",
+        "report",
         "website",
         "people",
     ]

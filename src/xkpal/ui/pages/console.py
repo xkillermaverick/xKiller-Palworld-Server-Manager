@@ -1,4 +1,4 @@
-"""What the server prints, commands typed to it, the app's own event log, and the crashes."""
+"""What the server prints, commands typed to it, the app's own event log, the crashes, and the report of each month."""
 
 from __future__ import annotations
 
@@ -14,12 +14,13 @@ from ...core.logs import LogTail
 from ..crashes import Crashes
 from ..eventlog import EventLog
 from ..links import show_place
+from ..onlinereport import OnlineReport
 from ..widgets import Card, Page, Pane, Panes, button, label
 
 if TYPE_CHECKING:
     from ..window import Window
 
-TABS = ("Server", "Events", "Crashes")
+TABS = ("Server", "Events", "Crashes", "Report")
 COMMANDS = ("Info", "ShowPlayers", "Broadcast ", "Save", "KickPlayer ", "BanPlayer ", "UnBanPlayer ", "Shutdown ")
 
 
@@ -34,7 +35,7 @@ class Console(Page):
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.wgtTabs = self.add_tabs(TABS)
         # Takes all the room the window has.
-        self.layBody.addWidget(Panes(self.wgtTabs, (self._server, self._events, self._crashes)), 1)
+        self.layBody.addWidget(Panes(self.wgtTabs, (self._server, self._events, self._crashes, self._report)), 1)
         self.wgtTabs.sigChosen.connect(lambda _intIndex: self.refresh())
         self._objTail = LogTail()
         self._tmrWait = QTimer(self, interval=1000)
@@ -82,6 +83,11 @@ class Console(Page):
         """Why the server crashed."""
         self.pnlCrashes = Crashes(self.frmWindow)
         wgtPane.layColumn.addWidget(self.pnlCrashes)
+
+    def _report(self, wgtPane: Pane) -> None:
+        """The time online of each month."""
+        self.pnlReport = OnlineReport(self.frmWindow)
+        wgtPane.layColumn.addWidget(self.pnlReport)
 
     def show_detail(self, strName: str) -> None:
         """Opens the tab with this name."""
@@ -145,6 +151,8 @@ class Console(Page):
             self.pnlEvents.show_events()
         elif self.wgtTabs.current == 2:
             self.pnlCrashes.show_cases()
+        elif self.wgtTabs.current == 3:
+            self.pnlReport.show_report()
         objWorld = self.objEngine.objWorld
         blnOn = objWorld is not None and objWorld.raw().get("RCONEnabled", "").strip().lower() == "true"
         blnReady = blnOn and self.frmWindow.objLatest.enmLink is Link.READY

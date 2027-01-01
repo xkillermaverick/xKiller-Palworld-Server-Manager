@@ -58,6 +58,7 @@ def routes() -> list[Route]:
         license,
         managers,
         people,
+        report,
         second,
         server,
         shop,
@@ -70,6 +71,7 @@ def routes() -> list[Route]:
     lstParts = (
         account,
         server,
+        report,
         world,
         worldedit,
         timetable,

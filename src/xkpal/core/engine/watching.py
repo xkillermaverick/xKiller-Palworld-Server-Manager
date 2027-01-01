@@ -9,7 +9,7 @@ import time
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from .. import power, saves, text
+from .. import online, power, saves, text
 from ..events import Kind, Level
 from ..layout import WINDOWS
 from ..rest import Metrics, Player, RestError, ServerInfo, WrongPassword
@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
 logApp = logging.getLogger(__name__)
 
+MUTE = 300.0  # So many seconds a running server may be silent before it counts as broken.
 TRIAL = 180  # Seconds a server has to run with a new add-on before it is trusted.
 
 
@@ -60,6 +61,7 @@ class Watching(Jobs):
         if self._thrWorker is not None:
             self._thrWorker.join(timeout=10)
         self.objMetrics.keep()
+        self.objOnline.keep()
         self.objFeatures.stop_all()
         self.objDoor.close()
 
@@ -86,6 +88,7 @@ class Watching(Jobs):
                     self._blnFeaturesDirty = False
                     self.objFeatures.sync()
                 self._observe()
+                self._note_online()
                 if self._blnStartRequested:
                     self._blnStartRequested = False
                     self._start_with_app()
@@ -234,6 +237,25 @@ class Watching(Jobs):
             )
         )
 
+    def _note_online(self) -> None:
+        """Keeps the time online: whether the server is there, closed on purpose, or gone."""
+        objNow, objLog, dblNow = self.objSnapshot, self.objOnline, time.time()
+        blnWasUp, strSeen, strWhy = objLog.strNow in (online.UP, online.PLANNED), online.DOWN, ""
+        if self.settings.objServer.strHeld:
+            strSeen = online.OFF
+        elif objNow.enmState is State.RUNNING:
+            blnMute = objNow.enmLink is Link.WAITING and 0 < objNow.dblSilentSince < dblNow - MUTE
+            strSeen = online.BROKEN if blnMute and objLog.strNow != online.OFF else online.UP
+            strWhy = "It ran, but it did not answer."
+        elif objNow.enmState in (State.STARTING, State.STOPPING, State.INSTALLING):
+            strSeen = online.BUSY
+        elif objNow.enmState is State.AWAY and blnWasUp and not self._blnExpectExit:
+            strSeen, strWhy = online.BROKEN, "The server stopped answering"
+        elif objNow.enmState is State.STOPPED and objLog.strNow == online.PLANNED and self.objEnded.strProblem:
+            # It was closed for a job that went wrong, so nobody wanted it to stay closed.
+            strSeen, strWhy = online.BROKEN, self.objEnded.strProblem
+        objLog.note(dblNow, strSeen, dblStarted=objNow.dblStartedAt or 0.0, strWhy=strWhy)
+
     def _count_waiting(self) -> int:
         """Counts the changes that wait for the server to stop."""
         if self.objWorld is None or self.objTuning is None or self.objGuard is None:
@@ -301,6 +323,7 @@ class Watching(Jobs):
             strDetail += (
                 f" Exit code {intCode & 0xFFFFFFFF:#x}." if intCode < 0 or intCode > 255 else f" Exit code {intCode}."
             )
+        self.objOnline.note(time.time(), online.BROKEN, strWhy=strDetail)
         if self._undo_addons():
             with contextlib.suppress(Busy):
                 self.start_server(blnLook=False)

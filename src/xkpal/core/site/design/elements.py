@@ -280,6 +280,19 @@ ELEMENTS: tuple[Element, ...] = (
         6,
         "card",
     ),
+    Element(
+        "uptime",
+        "Time online",
+        "activity",
+        SERVER,
+        (
+            TITLE,
+            Field("most", "Days", NUMBER, 30, tupRange=(7, 90)),
+            Field("plans", "Planned maintenance", SWITCH, True),
+        ),
+        12,
+        "card",
+    ),
     Element("guilds", "Guilds", "flag", SERVER, (TITLE, Field("most", "Show", NUMBER, 10, tupRange=(3, 100))), 6, "card"),
     Element(
         "map",

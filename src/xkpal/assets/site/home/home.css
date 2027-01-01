@@ -268,6 +268,15 @@ hr.space { border-top-color: var(--edge); }
 .names li:first-child { border-top: 0; }
 .names li > span { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .names small { color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* The time online, one bar for each day. */
+.bars { display: flex; gap: 3px; height: 38px; }
+.bars i { flex: 1; min-width: 0; border-radius: 3px; background: color-mix(in srgb, var(--soft) 25%, transparent); }
+.bars .good { background: var(--good); }
+.bars .warning { background: var(--warn); }
+.bars .bad { background: var(--bad); }
+.bars .planned { background: var(--accent); }
+.ends { display: flex; justify-content: space-between; margin-top: 6px; color: var(--soft); }
+.plans { margin-top: 14px; }
 .season + .season { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--hair); }
 .season h3 { margin: 0; }
 .places { counter-reset: place; }

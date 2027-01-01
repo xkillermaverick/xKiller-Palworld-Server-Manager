@@ -119,8 +119,8 @@ Running many
 Looking professional
 
 - [ ] Own name, logo, colors, address and email texts on the control panel.
-- [ ] A public status page with planned maintenance.
-- [ ] A monthly report for each customer: time online, players, restarts, backups and what was done.
+- [x] A public status page with planned maintenance: the element "Time online" of the website shows a bar for each day and when the server closes for work.
+- [x] A monthly report for each server: time online, players, restarts, backups, what broke and what was done (`core/online.py`; Console, Report, and the page Report on the control panel, which can be printed). Customers see the one of their own servers. It is not sent by email.
 - [ ] Sign in with the company's own accounts (OpenID Connect).
 - [x] The event log as a file for an accountant or a dispute: a file for each month, drawn with a design that the website can renew, and as text or table from the page.
 
@@ -141,7 +141,7 @@ This app already reads saved worlds, explains crashes and measures what a server
 - [ ] A spare computer: it always has a fresh copy of the worlds. When the first computer goes silent, the servers start there, and the first one is kept from starting them too.
 - [ ] Servers move by themselves to a computer with more room, at night and while nobody plays.
 - [ ] What each server costs and earns: electricity, memory and processor it really used, beside its price.
-- [ ] A promise that can be proven: time online for each customer, what broke it, and the credit you owe for it.
+- [x] A promise that can be proven: choose the time online you promised under Console, Report. The report says what broke it and how much time is owed. There is no amount of money, because the app does not know prices.
 - [x] Two people for dangerous things, off until the owner wants it (Remote control, People): going back to a backup of a world or a website, removing people or customers, and emptying the bin wait on the overview until somebody with the same right agrees. A new account can only agree a day later. The save editor and what is done in the app itself do not wait.
 - [x] An event log where every change shows (`core/eventfile.py`). Each line of the files has a seal that holds everything before it, and the app says when one is broken.
 - [x] Whoever writes all later seals again as well is found too: alerts on Discord and by email carry the newest seal, and Console, Events compares one (`eventfile.witnessed`).
@@ -173,7 +173,7 @@ This app already reads saved worlds, explains crashes and measures what a server
 
 - [x] A control panel served by the app itself, for people who do not want to use xkillerclan.com. Off until you turn it on.
 - [x] The site's pages: state, players, console, messages, saves, updates, world settings, mods, backups, files, events and graphs. They fit a phone.
-- [ ] Schedules on the site: when it restarts, backs up and sends its messages. Today the site shows the next restart and backup, and can move the restart.
+- [x] Schedules on the site: when it restarts, backs up and sends its messages (page Timetable).
 - [x] Sign-in with accounts, permissions for each person, two-step codes, and a list of who is signed in.
 - [x] Protections: slow-down after wrong passwords, strict browser rules, HTTPS, this network only at first, and a record of every action.
 - [x] Protection engine for the site: blocks password guessing and floods, traps that only bots fall into, allow or refuse by address, by country behind Cloudflare, and a clear record of what was stopped.

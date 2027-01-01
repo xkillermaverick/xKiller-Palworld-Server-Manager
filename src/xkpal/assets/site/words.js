@@ -17,6 +17,7 @@ const longTool = () => tool("long", (strCode) => new Intl.DateTimeFormat(strCode
 const yearTool = () => tool("year", (strCode) => new Intl.DateTimeFormat(strCode, { dateStyle: "long" }));
 const weekTool = () => tool("week", (strCode) => new Intl.DateTimeFormat(strCode, { weekday: "long" }));
 const shortTool = () => tool("short", (strCode) => new Intl.DateTimeFormat(strCode, { weekday: "short" }));
+const monthTool = () => tool("month", (strCode) => new Intl.DateTimeFormat(strCode, { month: "long", year: "numeric" }));
 const numberTool = () => tool("number", (strCode) => new Intl.NumberFormat(strCode));
 const tenthTool = () => tool("tenth", (strCode) => new Intl.NumberFormat(strCode, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 const agoTool = () => tool("ago", (strCode) => new Intl.RelativeTimeFormat(strCode, { numeric: "auto" }));
@@ -49,6 +50,9 @@ export function soon(dblAt) {
   const strDay = intFar < 2 ? agoTool().format(intFar, "day") : weekTool().format(dtmThen);
   return `${strDay[0].toUpperCase()}${strDay.slice(1)}, ${hour(dblAt)}`;
 }
+
+/** A month such as "2026-12" in words. */
+export const month = (strMonth) => monthTool().format(new Date(`${strMonth}-02T12:00:00`));
 
 /** The name of a day, short enough for the edge of a graph. */
 export const weekday = (dblAt) => shortTool().format(dblAt * 1000);

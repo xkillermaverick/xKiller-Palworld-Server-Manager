@@ -25,6 +25,7 @@ from ..layout import ServerLayout, carry_settings
 from ..metrics import MetricHistory
 from ..modstore.keeper import Keeper
 from ..needs import NeedLog
+from ..online import OnlineLog
 from ..paths import AppPaths
 from ..process import LaunchError, ServerProcess
 from ..reminder import Reminder
@@ -106,6 +107,7 @@ class Base:
         self.objSpeeds = SpeedLog(objPaths.pthRoot / "speeds.json")
         self.objNeeds = NeedLog(objPaths.pthRoot / "needs.json")
         self.objVersions = VersionLog(objPaths.pthRoot / "versions.json")
+        self.objOnline = OnlineLog(objPaths.pthRoot / "online.json")
         self.objSeasons = SeasonLog(objPaths.pthRoot / "seasons.json")
         self._dblAnswered = 0.0
         self._tupSpeedSince: tuple[float, int] = (0.0, NORMAL)

@@ -18,6 +18,7 @@ const PAGES = {
   mods: ["Mods", "puzzle"],
   files: ["Files", "folder"],
   events: ["Events", "bell"],
+  report: ["Report", "activity"],
   website: ["Website", "app-window"],
   websites: ["Other websites", "panels-top-left"],
   people: ["People", "key-round"],

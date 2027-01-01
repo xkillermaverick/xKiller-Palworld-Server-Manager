@@ -58,6 +58,8 @@ class ServerSettings:
     intStopTimeout: int = 90
     # Why the server is paused. Nothing can start it while there is something here.
     strHeld: str = ""
+    # The time online somebody was promised, in percent. Empty for none.
+    strPromise: str = ""
     # On Linux: a group of people who look after the server's files together.
     strGroup: str = ""
     objLaunch: LaunchSettings = field(default_factory=LaunchSettings)

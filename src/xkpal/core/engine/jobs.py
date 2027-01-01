@@ -47,6 +47,7 @@ class Jobs(Base):
         objEvent = Event(strKind, strTitle, strDetail, strLevel, strBy=whom.who(), strPicture=strPicture)
         self.objHistory.add(objEvent)
         self.objEventFile.add(objEvent)
+        self.objOnline.hear(objEvent)
         logApp.info("%s: %s %s", strKind, strTitle, strDetail)
         self.objBus.publish(objEvent)
 

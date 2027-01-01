@@ -1,9 +1,10 @@
 /* The elements of the group Palworld. Their values come from the server and are asked for again every few seconds.
  * The values are worked out in core/site/design/values.py. */
 
+import { bars } from "/site/bars.js";
 import { draw, icon, make } from "/site/dom.js";
 import { unit } from "/site/speech.js";
-import { ago, count, date, lasting, number } from "/site/words.js";
+import { ago, count, date, lasting, number, when } from "/site/words.js";
 import { hint } from "/site/home/content.js";
 import { put } from "/site/home/format.js";
 
@@ -86,6 +87,18 @@ export const LIVE = {
   seasons(dicWith, objView, varValue) {
     const lstSeasons = (varValue || []).map((dicOne) => put("div", { class: "season" }, put("h3", { translate: "no" }, dicOne.name), make("small", { class: "soft" }, date(dicOne.ended)), dicOne.players.length ? people(dicOne.players) : null, dicOne.guild ? make("small", {}, `Best guild: ${dicOne.guild}`) : null));
     return [objView.title(dicWith), ...(lstSeasons.length ? lstSeasons : [missing(varValue ? "The first season is still on." : "Loading…")])];
+  },
+
+  uptime(dicWith, objView, varValue) {
+    if (!varValue) return [objView.title(dicWith), missing("Not available right now.")];
+    const strNow = varValue.now ? "Everything works." : varValue.broken ? "The server is not working right now." : "The server is off.";
+    return [
+      objView.title(dicWith),
+      make("p", { class: "state", "data-state": varValue.now ? "good" : "off" }, strNow),
+      bars(varValue.days),
+      varValue.share === null ? null : make("p", { class: "soft" }, `Online ${number(varValue.share)}% of the time in ${count(varValue.days.length, "day")}. Maintenance does not count.`),
+      varValue.plans.length ? make("div", { class: "plans" }, make("h3", {}, "Planned maintenance"), make("ul", { class: "names" }, ...varValue.plans.map((dicOne) => make("li", {}, make("span", {}, dicOne.what), make("small", {}, when(dicOne.at)))))) : null,
+    ];
   },
 
   guilds(dicWith, objView, varValue) {

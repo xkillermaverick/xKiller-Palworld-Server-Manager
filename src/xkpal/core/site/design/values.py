@@ -13,7 +13,7 @@ from collections import Counter
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from ... import actions, catalog, mods
+from ... import actions, catalog, mods, online, schedule
 from ...download import DownloadError, fetch_json
 from ...engine import Link
 from ...rest import Actor, RestError, map_position
@@ -163,6 +163,26 @@ class Values:
             for objOne in self._objEngine.objSeasons.lstPast[:20]
         ]
 
+    def _uptime(self, dicWith: With) -> dict[str, Any]:
+        """The time online of the last days, and when the server closes for work. Why it broke stays here."""
+        objNow = self._objEngine.objSnapshot
+        lstDays = self._objEngine.objOnline.lately(dicWith.get("most", 30))
+        dicSum = {strName: sum(dicDay[strName] for dicDay in lstDays) for strName in online.TIMES}
+        lstPlans = [
+            {"at": dblAt, "what": schedule.TITLES[strDo]}
+            for dblAt, strDo, _strWords in objNow.tupPlans
+            if strDo in schedule.CLOSING
+        ]
+        if objNow.dblRestartAt and not any(dicOne["at"] == objNow.dblRestartAt for dicOne in lstPlans):
+            lstPlans.append({"at": objNow.dblRestartAt, "what": schedule.TITLES["restart"]})
+        return {
+            "now": objNow.enmLink is Link.READY,
+            "broken": self._objEngine.objOnline.strNow == online.BROKEN,
+            "days": [{strName: dicDay[strName] for strName in ("day", *online.TIMES)} for dicDay in lstDays],
+            "share": online.share(dicSum),
+            "plans": sorted(lstPlans, key=lambda dicOne: dicOne["at"])[:5] if dicWith.get("plans", True) else [],
+        }
+
     # The map
 
     def _actors(self) -> list[Actor] | None:
@@ -267,6 +287,7 @@ MAKERS: dict[str, Callable[[Values, With], Any]] = {
     "best": Values._best,
     "guilds": Values._guilds,
     "seasons": Values._seasons,
+    "uptime": Values._uptime,
     "map": Values._map,
     "settings": Values._settings,
     "mods": Values._mods,
