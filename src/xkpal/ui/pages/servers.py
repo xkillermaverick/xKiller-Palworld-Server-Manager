@@ -12,14 +12,24 @@ from PySide6.QtWidgets import QBoxLayout, QCheckBox, QHBoxLayout, QMenu, QVBoxLa
 
 from ...core import account, commercial, free, sizing, skin, text
 from ...core.language import shown
-from ...core.linked import neighbours
+from ...core.linked import moving, neighbours
 from ...core.linked.copying import RIGHTS
 from ...core.linked.line import Reach
 from ...core.linked.turns import BY_ID, JOBS
 from .. import branding, theme
 from ..folds import FeatureForm
 from ..links import go
-from ..serverlist import ServerLine, ask_another, ask_copy, ask_differences, ask_link, ask_name, ask_round, ask_which
+from ..serverlist import (
+    ServerLine,
+    ask_another,
+    ask_copy,
+    ask_differences,
+    ask_link,
+    ask_move,
+    ask_name,
+    ask_round,
+    ask_which,
+)
 from ..widgets import EDGE, Ask, Door, Group, Line, Page, Panel, button, clear, label
 
 if TYPE_CHECKING:
@@ -433,6 +443,8 @@ class ServersPage(Page):
         mnuMore.addAction(shown("Name and group"), lambda: self._rename(strId))
         actCopy = mnuMore.addAction(shown("Copy to other servers"), lambda: self._copy(strId))
         actCopy.setEnabled(objServer.enmReach is Reach.HERE and len(self._dicLines) > 1)
+        actMove = mnuMore.addAction(shown("Move the world"), lambda: self._move(strId))
+        actMove.setEnabled(blnFree and objServer.enmReach is Reach.HERE and len(self._dicLines) > 1)
         if not objServer.blnHere:
             mnuMore.addSeparator()
             mnuMore.addAction(shown("Unlink"), lambda: self._unlink(strId))
@@ -472,6 +484,19 @@ class ServersPage(Page):
                 self.objBridge.run(lambda: objPart.copy(strId, lstChanged, setParts), self.frmWindow.say)
 
         self.objBridge.run(lambda: {strOne: objPart.differences(strId, strOne, setParts) for strOne in lstTo}, compared)
+
+    def _move(self, strId: str) -> None:
+        """Moves the world of one server to another one."""
+        objPart, objServer = self.part, self._server(strId)
+        if objPart is None or objServer is None:
+            return
+        lstCan = [
+            objOne
+            for objOne in objPart.everyone()
+            if objOne.strId != strId and objOne.enmReach is Reach.HERE and objOne.setRights >= moving.RIGHTS
+        ]
+        if (tupWanted := ask_move(self.frmWindow, objServer, lstCan)) is not None:
+            self.objBridge.attempt(lambda: objPart.move(strId, *tupWanted))
 
     def _add(self) -> None:
         """One more server on this computer."""

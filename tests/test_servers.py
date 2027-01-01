@@ -516,3 +516,68 @@ def test_the_limit_is_for_visitors_and_not_for_managers(tmp_path: Path) -> None:
         objShield.uncount(objManager)
     lstSaid = [objShield.look(objStranger, "/api/state").intStatus for _intTime in range(80)]
     assert lstSaid[:60] == [0] * 60 and lstSaid[-1] == 429
+
+
+def test_a_world_moves_with_one_short_stop(pair: Pair) -> None:
+    """The far one gets the world and opens it. The near one stays closed and keeps everything."""
+    objNear, objFar = pair.objNear, pair.objFar
+    objNear.up()
+    pair.link()
+    until(lambda: pair.near.dicState.get("link") == "ready")
+    pthWorld = next(objNear.objEngine.objLayout.worlds.iterdir())
+    (pthWorld / "Players").mkdir(exist_ok=True)
+    (pthWorld / "Players" / "moved.sav").write_bytes(b"she built a castle")
+    objRound = pair.part.move(pair.near.strId, pair.far.strId, 0)
+    with pytest.raises(LinkError):
+        pair.part.move(pair.near.strId, pair.far.strId, 0)
+    until(lambda: objRound.over, 120)
+    assert objRound.lstTurns[0].enmStep == "done", objRound.lstTurns
+    assert (
+        objFar.objEngine.objLayout.worlds / pthWorld.name / "Players" / "moved.sav"
+    ).read_bytes() == b"she built a castle"
+    until(lambda: pair.far.dicState["running"] and not pair.near.dicState["running"])
+    assert pthWorld.is_dir()
+    assert any("World moved" in strTitle for strTitle in objNear.titles())
+
+
+def test_a_move_that_fails_gives_the_players_their_server_back(pair: Pair, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The world never arrives, so the old server opens again."""
+    pair.objNear.up()
+    pair.link()
+    until(lambda: pair.near.dicState.get("link") == "ready")
+
+    async def broken(*_varAsked: Any) -> None:
+        """The line breaks in the middle of the file."""
+        raise LinkError("The connection was cut off.")
+
+    monkeypatch.setattr(Line, "give", broken)
+    objRound = pair.part.move(pair.near.strId, pair.far.strId, 0)
+    until(lambda: objRound.over, 120)
+    (objTurn,) = objRound.lstTurns
+    assert (objTurn.enmStep, objTurn.strNote) == ("failed", "The connection was cut off. The server runs where it was.")
+    until(lambda: pair.near.dicState["running"])
+
+
+def test_a_move_needs_the_right(pair: Pair) -> None:
+    """Somebody who may only look cannot put a world there."""
+    pair.link("viewer")
+    until(lambda: pair.near.enmReach is Reach.HERE)
+    with pytest.raises(LinkError, match="not given the right"):
+        pair.part.move(pair.near.strId, pair.far.strId, 0)
+
+
+def test_only_backups_come_in(pair: Pair, tmp_path: Path) -> None:
+    """Another name, or something that is no world, is refused."""
+    pair.link()
+    objLine = pair.part._need(pair.far.strId)
+    (tmp_path / "x").write_bytes(b"no world")
+
+    def give(strName: str) -> None:
+        """Sends the file under a name."""
+        pair.part._wait(objLine.give("/api/backups/upload", {"name": strName}, tmp_path / "x"))
+
+    for strName in ("holiday.zip", "../20260101-000000-manual.zip"):
+        with pytest.raises(LinkError):
+            give(strName)
+    pthFolder = pair.objFar.objEngine.backup_folder
+    assert not pthFolder.is_dir() or not any(pthFolder.iterdir())

@@ -138,7 +138,7 @@ async def play(objRound: Round, dicLines: dict[str, Line], fncChanged: Callable[
                     """Shows what the server does now."""
                     set_step(objTurn, Step.WORKING, strNote)
 
-                strSaid = await (_first(objLine, objRound, note) if blnFirst else _work(objLine, objRound, note))
+                strSaid = await (_first(objLine, objRound, note) if blnFirst else work(objLine, objRound, note))
             except LinkError as excError:
                 set_step(objTurn, Step.FAILED, str(excError))
                 objRound.blnStopped = objRound.blnStopped or blnFirst
@@ -159,12 +159,17 @@ async def play(objRound: Round, dicLines: dict[str, Line], fncChanged: Callable[
         fncChanged()
 
 
+def finished(objLine: Line) -> int:
+    """The number of the last job that ended there. Another number later means that one more is over."""
+    return int((objLine.dicState.get("ended") or {}).get("number", 0))
+
+
 def _is_up(dicState: dict[str, Any]) -> bool:
     """Says if a server runs and answers."""
     return bool(dicState.get("running")) and dicState.get("link") == "ready"
 
 
-async def _work(objLine: Line, objRound: Round, fncNote: Callable[[str], None]) -> str:
+async def work(objLine: Line, objRound: Round, fncNote: Callable[[str], None]) -> str:
     """Has the job done by one server and waits until it is over. Gives a few words about it."""
     objJob = objRound.objJob
     if objLine.enmReach is Reach.CLOSED and objLine.fncWake is not None:
@@ -178,10 +183,10 @@ async def _work(objLine: Line, objRound: Round, fncNote: Callable[[str], None]) 
         return "It was already running." if blnRuns else "It was already closed."
     if objJob.strId == "say" and not _is_up(objLine.dicState):
         return "Nobody plays, because it is closed."
-    intBefore = int((objLine.dicState.get("ended") or {}).get("number", 0))
+    intBefore = finished(objLine)
     dicSaid = await objLine.act(objJob.strId, {"minutes": 0, **objRound.dicWith} if objJob.blnWarns else objRound.dicWith)
     if dicSaid.get("job"):
-        await _wait_for_job(objLine, intBefore, fncNote)
+        await wait_for_job(objLine, intBefore, fncNote)
     if objJob.strAfter == "up":
         fncNote("Waiting until it answers")
         await _wait_until(objLine, _is_up, STARTS_WITHIN, "It was started, but does not answer.")
@@ -194,7 +199,7 @@ async def _first(objLine: Line, objRound: Round, fncNote: Callable[[str], None])
         raise LinkError("It is not running, so it cannot show if the update is good. Choose another one.")
     # A crash right after the update counts as well, also when the server came back by itself.
     dblBroke = objLine.dicState.get("broke", 0.0)
-    strSaid = await _work(objLine, objRound, fncNote)
+    strSaid = await work(objLine, objRound, fncNote)
     try:
         fncNote("Waiting until it answers")
         await _wait_until(objLine, _is_up, STARTS_WITHIN, "It has not answered since.")
@@ -228,10 +233,10 @@ async def _watch(objLine: Line, objRound: Round, dblBroke: float, fncNote: Calla
 async def _undo(objLine: Line, fncNote: Callable[[str], None]) -> str:
     """Has the update undone, and says how that went."""
     fncNote("Going back to the version before")
-    intBefore = int((objLine.dicState.get("ended") or {}).get("number", 0))
+    intBefore = finished(objLine)
     try:
         await objLine.act("undo_update")
-        await _wait_for_job(objLine, intBefore, fncNote)
+        await wait_for_job(objLine, intBefore, fncNote)
     except LinkError as excError:
         return f"It could not go back: {excError}"
     return "It went back to the version before."
@@ -248,7 +253,7 @@ async def _open_app(objLine: Line, fncNote: Callable[[str], None]) -> None:
         await asyncio.sleep(1.0)
 
 
-async def _wait_for_job(objLine: Line, intBefore: int, fncNote: Callable[[str], None]) -> None:
+async def wait_for_job(objLine: Line, intBefore: int, fncNote: Callable[[str], None]) -> None:
     """Waits until the job there is over, and says what went wrong with it."""
     dblEnds, dblSeen, strShown = time.monotonic() + LONGEST, time.monotonic(), ""
     while time.monotonic() < dblEnds:

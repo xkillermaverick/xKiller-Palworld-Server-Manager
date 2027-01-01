@@ -447,6 +447,25 @@ def ask_copy(wgtParent: QWidget, objFrom: Server, lstServers: Sequence[Server]) 
     return lstIds, {enmPart for chkOne, enmPart in lstParts if chkOne.isChecked()}
 
 
+def ask_move(wgtParent: QWidget, objFrom: Server, lstServers: Sequence[Server]) -> tuple[str, int] | None:
+    """Asks where the world of a server goes, and for how long its players are warned."""
+    strText = (
+        "Settings and mods go along. This server closes, and keeps everything it has. The world there is backed up first."
+    )
+    objDialog = Ask(wgtParent, f"Move the world of {objFrom.strTitle}", strText, "Move")
+    cboTo, cboWarn = Choice(), Choice()
+    for objServer in lstServers:
+        cboTo.addItem(Name(objServer.strTitle), objServer.strId)
+    _field(objDialog, "To", cboTo, "" if lstServers else "None of the other servers can be reached now.")
+    for intMinutes in WARNINGS:
+        cboWarn.addItem(shown(f"{text.count(intMinutes, 'minute')} before" if intMinutes else "No warning"), intMinutes)
+    _field(objDialog, "Warn players", cboWarn, "Only when somebody is playing.")
+    objDialog.btnGo.setEnabled(bool(lstServers))
+    if objDialog.exec() != Ask.DialogCode.Accepted:
+        return None
+    return str(cboTo.currentData()), int(cboWarn.currentData())
+
+
 def _value(varValue: Any) -> str:
     """A setting's value in a few words."""
     if isinstance(varValue, bool):

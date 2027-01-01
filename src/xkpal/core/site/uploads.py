@@ -26,9 +26,16 @@ if TYPE_CHECKING:
 
 CHUNK = 1024 * 1024
 MOST_FILM = 1024**3
-MOD, FILE, MEDIA, WEBSITE = "mod", "file", "media", "website"
+MOST_WORLD = 64 * 1024**3
+MOD, FILE, MEDIA, WEBSITE, BACKUP = "mod", "file", "media", "website", "backup"
 # What each kind of upload is for: the right it takes, and the page it belongs to.
-NEEDS = {MOD: ("mods", "mods"), FILE: ("files_add", "files"), MEDIA: ("design", "website"), WEBSITE: ("design", "website")}
+NEEDS = {
+    MOD: ("mods", "mods"),
+    FILE: ("files_add", "files"),
+    MEDIA: ("design", "website"),
+    WEBSITE: ("design", "website"),
+    BACKUP: ("world", "backups"),
+}
 
 
 class Uploads:
@@ -42,6 +49,7 @@ class Uploads:
         """What can be sent here."""
         objRouter.add_put("/api/files/upload", functools.partial(self._upload, strKind=FILE))
         objRouter.add_put("/api/mods/upload", functools.partial(self._upload, strKind=MOD))
+        objRouter.add_put("/api/backups/upload", functools.partial(self._upload, strKind=BACKUP))
         objRouter.add_put("/api/design/upload", functools.partial(self._upload, strKind=MEDIA))
         objRouter.add_put("/api/design/unpack", functools.partial(self._upload, strKind=WEBSITE))
 
@@ -57,6 +65,10 @@ class Uploads:
         if strKind == MOD:
             if Path(strName).suffix.lower() not in archive.ENDINGS or intSize > 4 * 1024**3:
                 raise SiteError("A mod is a .zip, .7z, .rar or .pak file of at most 4 GB.")
+        elif strKind == BACKUP:
+            world.may_bring(self._objHost, strName)
+            if intSize > MOST_WORLD:
+                raise SiteError("That is too large for a backup.")
         elif strKind != FILE:
             if intSize > MOST_FILM:
                 raise SiteError("A file for the website can be 1 GB at most.")
@@ -129,6 +141,8 @@ class Uploads:
         self._objEngine.objTransfers.inspect(
             Arrival(pthPart, strName, strFrom, str(pthTarget) if pthTarget else "", "", strFrom)
         )
+        if strKind == BACKUP:
+            return world.take_backup(self._objHost, objCaller, pthPart, strName)
         if strKind in (MEDIA, WEBSITE):
             return design.end_upload(self._objHost, objCaller, pthPart, strName, blnSite=strKind == WEBSITE)
         if pthTarget is not None:

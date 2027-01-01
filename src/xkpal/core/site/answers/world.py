@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import shutil
 import time
 from collections.abc import Mapping
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ... import actions, backup, catalog, gamecopies, mods, presets
 from ...backup import FROM_GAME, Backup, BackupError, check, list_backups
 from ...catalog import Setting
 from ...events import Kind
+from ...files import replace_with_retry
 from ...text import when
 from ...worlds import recall
 from ...worlds.savefile import SaveError
@@ -226,6 +229,26 @@ def backup_file(objHost: Host, objCaller: Caller, dicAsked: Asked) -> Path:
     objBackup = _file(objHost, dicAsked)
     objHost.note(objCaller, "A backup was downloaded", objBackup.pthLocation.name, Kind.NOTE)
     return objBackup.pthLocation
+
+
+def may_bring(objHost: Host, strName: str) -> None:
+    """Refuses a name that no backup of this app has, and one that is here already."""
+    if backup.read_name(strName) is None:
+        raise SiteError("This is no backup of this app. Its name tells when it was made, so it has to stay.")
+    if (objHost.objEngine.backup_folder / strName).exists():
+        raise SiteError("This backup is here already.")
+
+
+def take_backup(objHost: Host, objCaller: Caller, pthFile: Path, strName: str) -> dict[str, str]:
+    """Puts a backup from elsewhere beside the others. One that cannot be read never gets there."""
+    may_bring(objHost, strName)
+    check(pthFile)
+    pthFolder = objHost.objEngine.backup_folder
+    pthFolder.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(pthFile, pthFolder / f"{strName}.part")
+    replace_with_retry(pthFolder / f"{strName}.part", pthFolder / strName)
+    objHost.note(objCaller, "A backup was added", strName, Kind.NOTE)
+    return {"id": strName, "said": "The backup was added."}
 
 
 # One player

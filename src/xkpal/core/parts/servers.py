@@ -27,14 +27,14 @@ from ... import __version__
 from ..engine import Engine
 from ..events import Kind, Level
 from ..features import BaseRuntime
-from ..linked import ServersChanged, neighbours
+from ..linked import ServersChanged, moving, neighbours
 from ..linked.book import Book, Known
 from ..linked.code import LinkCode, LinkError, read_code
 from ..linked.copying import Difference, Part, copy, differences
 from ..linked.gateway import Gateway, close_all
 from ..linked.line import SITE_MARK, Line, Pin, Place, Reach, Refused, fetch, pin, timeouts, words_for
 from ..linked.sharing import SharedGuests, Sharing
-from ..linked.turns import BY_ID, Round, Turn, play
+from ..linked.turns import BY_ID, Round, Step, Turn, play
 
 logApp = logging.getLogger(__name__)
 
@@ -552,6 +552,40 @@ class Servers(BaseRuntime):
 
         with tempfile.TemporaryDirectory(prefix="xkpal-") as strFolder:
             return "\n".join(self._wait(all_of_them(), _COPY))
+
+    def move(self, strFrom: str, strTo: str, intMinutes: int) -> Round:
+        """Moves the world of one server to another one. It shows how far it is like a round does."""
+        if self.busy:
+            raise LinkError("Another round is still going on. Wait for it, or stop it first.")
+        objFrom, objTo = self._need(strFrom), self._need(strTo)
+        if self._objLoop is None or (strWhy := moving.problem(objFrom, objTo)):
+            raise LinkError(strWhy if self._objLoop else "There is no connection to this server yet.")
+        objTurn = Turn(strFrom, f"{self._title(strFrom)}, {self._title(strTo)}", Step.WORKING)
+        objRound = self.objRound = Round(moving.MOVE, [objTurn])
+
+        def note(strNote: str) -> None:
+            """Shows what is being done now."""
+            objTurn.strNote = strNote
+            self._changed()
+
+        async def all_of_it() -> None:
+            """The move, and how it ended."""
+            try:
+                with tempfile.TemporaryDirectory(prefix="xkpal-") as strFolder:
+                    strSaid = await moving.move(objFrom, objTo, intMinutes, Path(strFolder), note)
+                objTurn.enmStep, objTurn.strNote = Step.DONE, strSaid
+                self.objEngine.announce_event(Kind.NOTE, f"World moved: {objTurn.strName}", strSaid, Level.GOOD)
+            except LinkError as excError:
+                objTurn.enmStep, objTurn.strNote = Step.FAILED, str(excError)
+                strTitle = f"The world was not moved: {objTurn.strName}"
+                self.objEngine.announce_event(Kind.TASK_FAILED, strTitle, str(excError), Level.WARNING)
+            finally:
+                objRound.dblEnded = time.time()
+                self._changed()
+
+        self._objPlay = asyncio.run_coroutine_threadsafe(all_of_it(), self._objLoop)
+        self._changed()
+        return objRound
 
     # Looking inside
 

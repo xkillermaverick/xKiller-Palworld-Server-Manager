@@ -80,7 +80,8 @@ Free for everybody, also for somebody with ten servers of their own. Each server
 - [x] Shared invited players, for the servers you choose (Servers, More). The control panel has the list too: Players, Invited.
 - [x] Copy world settings from one server to others, showing the differences first. Names, ports and passwords stay as they are.
 - [x] Copy the speed settings and mods the same way (`core/linked/copying.py`, `core/modstore/packing.py`). Mods that only the other server has stay. UE4SS and PalSchema do not go along; each server installs them itself. Only for linked managers, never for customers. A mod a running server uses is only replaced after that server was stopped.
-- [ ] Keep backups on another linked computer, and move a world from one to another.
+- [x] Move a world from one linked server to another (Servers, Move the world; `core/linked/moving.py`): settings and mods first, then one short stop. When something goes wrong, the old one opens again.
+- [ ] Keep backups on another linked computer. They can be sent there already (`/api/backups/upload`).
 - [x] When a computer goes silent, the others say so.
 - [ ] Start the world of a silent computer somewhere else from the newest backup. A choice for the user, because two living copies of one world would drift apart.
 - [ ] One place for the alerts and the event log of all of them.
@@ -136,7 +137,7 @@ Running many
 - [x] Download a game update once and give it to every server on the computer. The others copy the game's files from the first one that has them, put them in place at once, and Steam still checks them. A new server starts that way too, and so does the copy for a test. What a test on a copy downloaded is used for the real update as well (`versions.set_aside`), so Steam sends it only once.
 - [x] Try an update on one server first, and go on with the others only when it stayed healthy. It goes back by itself when it did not (Servers, pick several, Update; `_first` and `_watch` in `core/linked/turns.py`). Not yet: servers that update by themselves do not wait for the first one.
 - [x] Backups on S3 storage or in a WebDAV folder (`core/away.py`), with a number that stays there. One that comes back is opened first. Not over SFTP.
-- [ ] Move a server to another computer with one short stop.
+- [x] Move a server to another computer with one short stop, see 5b. Tried between two copies of the app with stand-in servers, not yet between two real computers.
 - [x] Room left: how many more servers fit on each computer, measured from what the ones there really use (Servers, Room left; `sizing.room_left`).
 - [x] Numbers for Prometheus and Grafana (`core/site/numbers.py`): `/metrics` on the control panel, with a key that is made when it is turned on under Remote control, People. "Copy the settings" gives the lines for prometheus.yml. Never tried with a real Prometheus.
 
