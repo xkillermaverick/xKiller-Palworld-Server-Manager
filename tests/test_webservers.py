@@ -260,6 +260,15 @@ def test_a_real_web_server(objProgram, office: int, website: int, tmp_path: Path
     assert not objKit.version(objProgram), "nothing holds the files any more"
 
 
+def test_caddy_starts_when_something_else_has_the_port_for_udp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """HTTP/3 comes over UDP. When another program sits there, Caddy goes on without it."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sckOther:
+        sckOther.bind(("", 0))
+        monkeypatch.setattr(front, "PORTS", (80, sckOther.getsockname()[1]))
+        assert "protocols h1 h2\n" in front._for_caddy(tmp_path, {NAME: 8080})
+    assert "protocols" not in front._for_caddy(tmp_path, {NAME: 8080})
+
+
 def test_what_web_servers_say() -> None:
     """Their words become ones that help."""
     strLine = '{"level":"error","msg":"could not get certificate from issuer","error":"%s"}'

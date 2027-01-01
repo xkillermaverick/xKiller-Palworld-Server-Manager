@@ -13,6 +13,7 @@ New
 - Signed in with an xKiller account, you see yourself as on the website: picture, rank, since when, and your badges. Remote control, xkillerclan.com.
 - Points and shop: players collect points for their time here and get items, Pals or experience for them, by typing !shop and !buy in the game. A pack can be a present, only once for each player, or again after some hours. Players, Points and shop. It needs PalDefender.
 - Send a player to another one: Players, Teleport. It needs PalDefender and RCON.
+- The installer for Windows says when a newer version is out, and you choose if you go on.
 - Your own words for each kind of alert, and which ones make no sound: Alerts, Message.
 - The control panel can live below a path of another web server, such as example.com/palworld.
 - The control panel finds mods on the websites you turned on: Mods, Find. Each mod has a page of its own with one button that installs it, together with UE4SS or PalSchema when it needs them. The page also says how to do it by hand, and takes the mod out again. The app has the same.

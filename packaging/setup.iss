@@ -10,6 +10,8 @@
 #define Program Name + ".exe"
 #define Home "https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager"
 #define Identity "xKillerClan.PalworldServerManager"
+; What newest.iss asks the website about.
+#define NewestOf "outpost"
 
 [Setup]
 ; Never change this: it is how Windows knows that a newer version belongs to the one that is installed.
@@ -94,6 +96,8 @@ Root: HKCU; Subkey: "Software\xKiller Clan"; ValueType: none; Flags: uninsdelete
 [Messages]
 FinishedLabel=The app is installed. Your settings and backups are kept among your own files, and stay when you uninstall it.
 
+#include "newest.iss"
+
 [Code]
 const
   ServicesKey = 'SYSTEM\CurrentControlSet\Services';
@@ -101,6 +105,12 @@ const
 
 var
   Paused: TArrayOfString;
+
+// Says so first when this version is out of date. Then the user decides.
+function InitializeSetup(): Boolean;
+begin
+  Result := MayGoOn('{#Version}');
+end;
 
 // Was the app here before it got its new name?
 function HadName(): Boolean;

@@ -14,6 +14,7 @@ Passwords and keys are encrypted, or kept in the password store of your system.
 
 | When | What is sent |
 |---|---|
+| When the installer for Windows begins | The question which version is the newest, and nothing else. Not in a quiet installation, and not with /NEWEST=no |
 | At each start, every few minutes to once a day, and before a world is changed | A question for switches, messages and the logo. It says nothing about you |
 
 Only while activation is on, and only from an app without a commercial license:

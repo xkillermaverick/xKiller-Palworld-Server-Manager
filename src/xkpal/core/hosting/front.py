@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
 import re
 import shlex
@@ -71,11 +72,24 @@ def quoted(pthOne: Path) -> str:
 FIRST = "# Written by the app at each start. Changes here are lost.\n"
 
 
+def _udp_taken(intPort: int) -> bool:
+    """Whether another program has this port for UDP. Web pages come over TCP, so it is easily missed."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sckTry:
+        try:
+            sckTry.bind(("", intPort))
+        except OSError as excWhy:
+            # Windows also says "not allowed" for it. Elsewhere that only means that the app is no administrator.
+            return excWhy.errno == errno.EADDRINUSE or (WINDOWS and isinstance(excWhy, PermissionError))
+    return False
+
+
 def _for_caddy(pthData: Path, dicNames: Mapping[str, int]) -> str:
     """The settings of Caddy."""
     strPlaces = "\n".join(
         f"{strName} {{\n\treverse_proxy 127.0.0.1:{intPort}\n}}\n" for strName, intPort in dicNames.items()
     )
+    # HTTP/3 needs the port for UDP too. Without it, Caddy would not start at all, and browsers go on with HTTP/2.
+    strSpeed = "\tservers {\n\t\tprotocols h1 h2\n\t}\n" if _udp_taken(PORTS[1]) else ""
     return f"""{FIRST}{{
 \tadmin off
 \tpersist_config off
@@ -87,7 +101,7 @@ def _for_caddy(pthData: Path, dicNames: Mapping[str, int]) -> str:
 \t\toutput stderr
 \t\tformat json
 \t}}
-}}
+{strSpeed}}}
 
 {strPlaces}"""
 

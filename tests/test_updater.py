@@ -130,7 +130,7 @@ def test_the_repository_may_get_its_new_name(web):
     for strName in NAMES:
         web[updater.GITHUB] = github(package()).replace(bytOld, f"https://github.com/{strName}".encode())
         assert updater.latest_release(None).strUrl.startswith(f"https://github.com/{strName}/")
-    web[updater.GITHUB] = github(package()).replace(bytOld, b"https://github.com/somebody/xKiller-Outpost")
+    web[updater.GITHUB] = github(package()).replace(bytOld, b"https://github.com/somebody/xKillerOutpost")
     assert updater.latest_release(None).strUrl == ""
 
 
