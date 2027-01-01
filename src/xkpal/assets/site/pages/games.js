@@ -10,12 +10,14 @@ const PILLS = { Running: "good", Starting: "info", Stopping: "info" };
 /** A question about one server. */
 const about = (strWhat, dicOne) => `/api/games/${strWhat}?id=${encodeURIComponent(dicOne.id)}`;
 
-/** The team, the points and the ping of somebody, as far as the game tells them. */
-function doing(lstAbout) {
-  const [strTeam, intPoints, intPing] = lstAbout || [];
-  const lstParts = [strTeam, intPoints == null ? "" : count(intPoints, "point"), intPing == null ? "" : `${intPing} ms`].filter(Boolean);
+/** What is known about somebody, in one quiet line. Each part is a text of its own, so that it finds its translation. */
+function quiet(...lstSaid) {
+  const lstParts = lstSaid.filter(Boolean);
   return lstParts.length ? make("small", { class: "soft" }, ...lstParts.flatMap((strPart, intAt) => (intAt ? [" · ", make("span", {}, strPart)] : [make("span", {}, strPart)]))) : null;
 }
+
+/** The team, the points and the ping of somebody, as far as the game tells them. */
+const doing = ([strTeam, intPoints, intPing] = []) => quiet(strTeam, intPoints == null ? "" : count(intPoints, "point"), intPing == null ? "" : `${intPing} ms`);
 
 /** The control for one setting. What is changed goes into `dicNew`. */
 function control(dicField, dicNew) {
@@ -104,11 +106,10 @@ export async function show(elmPage) {
       "Ranking",
       (close) => [
         lstAll.length
-          ? table(["Player", "Level", "Played", "Wins", "Rounds", "Points", "Last seen"], lstAll.map((dicHis) => [make("span", { translate: "no" }, dicHis.name), dicHis.level, lasting(dicHis.played), number(dicHis.wins), number(dicHis.rounds), number(dicHis.points), ago(dicHis.last)]))
+          ? make("div", {}, ...lstAll.map((dicHis) => make("div", { class: "line" }, make("div", { class: "words" }, make("span", { translate: "no" }, dicHis.name), quiet(lasting(dicHis.played), dicHis.rounds ? count(dicHis.rounds, "round") : "", dicHis.wins ? count(dicHis.wins, "win") : "")), make("span", { class: "pill" }, `Level ${dicHis.level}`))))
           : empty("trophy", "Nobody has played yet."),
         make("div", { class: "foot" }, button("Done", () => close(), "primary")),
       ],
-      "wide",
     );
   }
 

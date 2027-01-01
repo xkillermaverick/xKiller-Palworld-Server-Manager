@@ -104,6 +104,11 @@ What Command learned about them, brought here (`core/games`, `core/parts/games.p
 - [x] How many stones somebody mined for each diamond (`core/games/mining.py`, the limits come with the signed rules), and the same address as somebody who is banned (`core/games/neighbours.py`; 23 games write addresses into their log).
 - [ ] The shared list of cheaters on the website. It is for people with an account there, and this app has no sign-in to the website.
 - [x] What two kinds of Halo servers tell over their remote control by themselves: OpenCE and Project Reclaimer (`core/games/listening.py`). Tried with a stand-in, never with a real one.
+- [x] A ranking for each server (`core/games/ladder.py`): time, rounds, wins, points and a level from 1 to 50, out of what the game answers (`core/games/asking.py`: Steam, Quake and Halo 1 tell points, the last two also the ping, Halo the team). Export, starting over, and new levels said in the game. The idea is from the old tools for Halo 2 servers.
+- [x] House rules (`core/games/manners.py`): a high ping, standing idle, making the teams uneven, and people whose coming is told. Told, warned, or warned and then removed. Tried with a stand-in, never with a real game.
+- [ ] The house rules on the control panel too. Until now they are only in the app.
+- [ ] A player asks in the chat of the game for their own rank. 79 games tell their chat in the log.
+- [ ] What else the old tools had: other names of the same player, a ban for a whole clan by the tag in the name, and different messages in the lobby and after a round.
 - [x] The timetable, with messages and commands again and again. An entry says for which server it is.
 - [x] The bots: `games`, `game` and `game_say`, on Discord, Telegram and in the chat of Palworld.
 - [x] A channel on Discord for each server: what happens there, the chat of the game (79 games tell it in their log), and back into the game (81 games have a command for that). It needs the Discord bot.

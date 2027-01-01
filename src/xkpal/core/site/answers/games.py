@@ -272,8 +272,6 @@ def ranked(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]
                 "played": objOne.dblPlayed,
                 "wins": objOne.intWins,
                 "rounds": objOne.intRounds,
-                "points": objOne.intPoints,
-                "last": objOne.dblLast,
             }
             for objOne in _find(objHost, dicAsked).objLadder.best()
         ]
