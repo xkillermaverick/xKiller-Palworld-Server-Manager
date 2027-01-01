@@ -44,6 +44,7 @@ UninstallDisplayIcon={app}\{#Program}
 UninstallDisplayName={#Name}
 WizardStyle=modern dynamic
 WizardSmallImageFile=setup.png
+WizardImageFile=side.png
 Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=yes
