@@ -19,6 +19,7 @@ Take the file for your computer from [the newest release](https://github.com/xki
 | macOS 14.4 or newer | `mac-arm64.dmg` (Apple processor) or `mac-intel.dmg` | `mac-arm64-portable.zip` or `mac-intel-portable.zip` |
 
 - **Installed:** Windows asks if the app is for you or for everybody on the computer. Settings and backups are kept in your own user folder, and stay when you uninstall it.
+- **Without anybody in front of it:** `...-setup.exe /VERYSILENT /ALLUSERS /AGREE=yes /TASKS=desktop /DEFAULTS="interface.theme=dark"`. `AGREE=yes` accepts the user agreement for everybody on that computer. `DEFAULTS` are the settings people start with, with a `;` between them, under the names they have in `settings.json`.
 - **Portable:** settings and backups are kept in the folder `data` beside the app. Unpack it anywhere and open it.
 - **Linux:** files for a normal computer have `linux-x64` in their name, files for ARM have `linux-arm64`. Double-click a package, or install it in a terminal:
   - Debian and Ubuntu: `sudo apt install ./xKiller*.deb`

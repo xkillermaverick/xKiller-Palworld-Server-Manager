@@ -1,6 +1,8 @@
 ; The installer for Windows. tools/build_app.py runs it with Inno Setup and fills in Version, Source, Out, OutName, Machine,
 ; and Agreement and AgreementVersion: the words of the user agreement and its number.
 ; It asks if the app is for you or for everybody on the computer. Only the second one needs an administrator.
+; Without anybody in front of it:   ...-setup.exe /VERYSILENT /ALLUSERS /AGREE=yes /TASKS=desktop /DEFAULTS="interface.theme=dark;piece_update.python=own"
+; AGREE=yes accepts the agreement for everybody who uses the computer. The installer with every program of the clan showed the same words already and says their number instead. More in src\xkpal\core\installed.py
 
 #define Name "xKiller Palworld Server Manager"
 #define Program Name + ".exe"
@@ -68,6 +70,7 @@ Filename: "{app}\{#Program}"; Description: "Open it now"; Flags: nowait postinst
 
 [UninstallDelete]
 Type: files; Name: "{app}\agreed.txt"
+Type: files; Name: "{app}\defaults.txt"
 Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\python"
 
@@ -148,11 +151,44 @@ begin
       Result := 'The service ' + Paused[At] + ' does not stop. Turn it off in the settings of the app, then try again.';
 end;
 
-// Tells the app that this user accepted the agreement here, so it does not ask again. Without the page nobody was asked.
-procedure CurStepChanged(Step: TSetupStep);
+// Was the agreement accepted before, with /AGREE? A number is the one that somebody accepted in the installer with every program.
+function AgreedBefore(): Boolean;
+var
+  Said: String;
 begin
-  if (Step = ssPostInstall) and not WizardSilent then
-    SaveStringToFile(ExpandConstant('{app}\agreed.txt'), '{#AgreementVersion} ' + GetUserNameString(), False);
+  Said := Lowercase(ExpandConstant('{param:AGREE|}'));
+  Result := (Said = 'yes') or (StrToIntDef(Said, 0) >= {#AgreementVersion});
+end;
+
+function ShouldSkipPage(Page: Integer): Boolean;
+begin
+  Result := (Page = wpLicense) and AgreedBefore();
+end;
+
+procedure InitializeWizard();
+begin
+  if AgreedBefore() then
+    WizardForm.LicenseAcceptedRadio.Checked := True;
+end;
+
+// Tells the app that this user accepted the agreement here, so it does not ask again. Without the page, and without /AGREE, nobody was asked.
+// An update keeps what was said at the first installation.
+procedure CurStepChanged(Step: TSetupStep);
+var
+  Who: String;
+  Wanted: TArrayOfString;
+begin
+  if Step <> ssPostInstall then
+    Exit;
+  Who := GetUserNameString();
+  if Lowercase(ExpandConstant('{param:AGREE|}')) = 'yes' then
+    Who := '*';
+  if AgreedBefore() or not WizardSilent then
+    SaveStringToFile(ExpandConstant('{app}\agreed.txt'), '{#AgreementVersion} ' + Who, False);
+  SetArrayLength(Wanted, 1);
+  Wanted[0] := ExpandConstant('{param:DEFAULTS|}');
+  if Wanted[0] <> '' then
+    SaveStringsToUTF8File(ExpandConstant('{app}\defaults.txt'), Wanted, False);
 end;
 
 // Also after a setup that was stopped halfway, so that a server is never left alone.

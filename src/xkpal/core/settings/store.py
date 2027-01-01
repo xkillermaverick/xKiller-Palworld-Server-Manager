@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
-from .. import settingnames
+from .. import installed, settingnames
 from ..files import plain_name, read_json, write_json
 from .app import SETTINGS_VERSION, AppSettings
 from .limits import CHOICES, LIMITS
@@ -141,7 +141,7 @@ class SettingsStore:
             varRaw = read_json(self._spare)
             if varRaw is None:
                 self.blnFirstRun = not self.blnRecovered
-                return AppSettings()
+                return from_dict(AppSettings, installed.defaults())
             self.blnRecovered = True
         objSettings = from_dict(AppSettings, varRaw)
         objSettings.intVersion = SETTINGS_VERSION

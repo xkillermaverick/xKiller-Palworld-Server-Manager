@@ -16,11 +16,11 @@ import re
 import sys
 from datetime import datetime
 from functools import cache
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from . import installed
 from .files import read_json, write_json
-from .paths import AppPaths, asset, finished_folder
+from .paths import AppPaths, asset
 
 if TYPE_CHECKING:
     from .engine import Engine
@@ -28,8 +28,6 @@ if TYPE_CHECKING:
 logApp = logging.getLogger(__name__)
 
 TERMS, PRIVACY = "agreement.md", "privacy.md"
-# What the installer writes beside the program after somebody accepted the agreement there.
-MARKER = "agreed.txt"
 PAGE = "https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/blob/main/src/xkpal/assets"
 _VERSION = re.compile(r"^Version (\d+), ", re.MULTILINE)
 
@@ -116,16 +114,10 @@ def _number(varValue: Any) -> int:
 def _by_installer() -> int:
     """The number of the agreement that this user accepted in the installer, or 0.
 
-    One computer can have several users. Whoever did not install the app was not asked yet.
+    One computer can have several users. Whoever did not install the app was not asked yet, unless the installer was told
+    that the agreement is accepted for everybody (``installed.py``).
     """
-    pthTop = finished_folder()
-    if pthTop is None:
+    strNumber, _, strWho = installed.accepted().partition(" ")
+    if not strNumber.isdecimal() or len(strNumber) > 5:
         return 0
-    try:
-        strText = Path(pthTop / MARKER).read_text(encoding="utf-8-sig").strip()
-    except (OSError, ValueError):
-        return 0
-    strNumber, _, strWho = strText.partition(" ")
-    if not strNumber.isdecimal() or len(strNumber) > 5 or strWho.casefold() != os.environ.get("USERNAME", "").casefold():
-        return 0
-    return int(strNumber)
+    return int(strNumber) if strWho == "*" or strWho.casefold() == os.environ.get("USERNAME", "").casefold() else 0

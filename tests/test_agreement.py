@@ -10,9 +10,10 @@ from typing import Any
 import pytest
 
 from conftest import Bench, spin, until, words
-from xkpal.core import agreement, uninstall
+from xkpal.core import agreement, installed, uninstall
 from xkpal.core.files import read_json, write_json
 from xkpal.core.paths import AppPaths
+from xkpal.core.settings import SettingsStore
 
 TOP = Path(__file__).resolve().parents[1]
 
@@ -78,6 +79,8 @@ def test_a_damaged_note_only_asks_again(tmp_path: Path, varNote: Any) -> None:
         ("7 xKiller", True),
         ("1 xKiller", False),
         ("2 Annie", False),
+        ("2 *", True),
+        ("1 *", False),
         ("2", False),
     ],
 )
@@ -85,8 +88,8 @@ def test_the_installer_already_asked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, strMarker: str, blnCounts: bool
 ) -> None:
     """Whoever accepted it there is not asked again. Another user of the computer is."""
-    (tmp_path / agreement.MARKER).write_text(strMarker, encoding="utf-8")
-    monkeypatch.setattr(agreement, "finished_folder", lambda: tmp_path)
+    (tmp_path / "agreed.txt").write_text(strMarker, encoding="utf-8")
+    monkeypatch.setattr(installed, "finished_folder", lambda: tmp_path)
     monkeypatch.setenv("USERNAME", "xKiller")
     objPaths = AppPaths(tmp_path / "data").ensure()
     assert agreement.accepted(objPaths) is blnCounts
@@ -97,7 +100,37 @@ def test_the_installer_shows_the_same_words() -> None:
     """The installer has to use the agreement, and write the note that the app looks for."""
     strSetup = (TOP / "packaging/setup.iss").read_text(encoding="utf-8")
     assert "LicenseFile={#Agreement}" in strSetup and "not WizardSilent" in strSetup
-    assert f"{{app}}\\{agreement.MARKER}'), '{{#AgreementVersion}} ' + GetUserNameString()" in strSetup
+    assert "{app}\\agreed.txt'), '{#AgreementVersion} ' + Who" in strSetup and "Who := GetUserNameString()" in strSetup
+
+
+def test_what_the_installer_was_told_counts_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The settings to start with are there for somebody new, and never for somebody who has settings."""
+    (tmp_path / "defaults.txt").write_text(
+        " interface.theme = dark ;piece_update.python=own;backup.nonsense=1;sleep=x;;interface.start_screen=off",
+        encoding="utf-8-sig",
+    )
+    monkeypatch.setattr(installed, "finished_folder", lambda: tmp_path)
+    objStore = SettingsStore(tmp_path / "data/settings.json")
+    objLook = objStore.objValue.objInterface
+    assert objStore.blnFirstRun and (objLook.strTheme, objLook.blnStartScreen) == ("dark", False)
+    assert objStore.objValue.objPieceUpdate.strPython == "own"
+    objLook.strTheme = "light"
+    (tmp_path / "data").mkdir()
+    objStore.save()
+    assert SettingsStore(tmp_path / "data/settings.json").objValue.objInterface.strTheme == "light"
+
+
+def test_one_file_for_every_program_on_linux(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The installer with every program writes one file, with a line for each of them."""
+    (tmp_path / "xkiller-clan").mkdir()
+    (tmp_path / "xkiller-clan/settings.conf").write_text(
+        "agree: 1\nagree palworld: 2\nxKiller Command: look=dark\nxKiller Palworld Server Manager: interface.theme=dark\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(installed, "finished_folder", lambda: tmp_path)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    monkeypatch.setattr(installed.sys, "platform", "linux")
+    assert installed.accepted() == "2 *" and installed.defaults() == {"interface": {"theme": "dark"}}
 
 
 def test_the_window_opens_after_agree(bench: Bench, fresh: Any) -> None:

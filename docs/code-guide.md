@@ -9,6 +9,7 @@ One page for anyone who wants to change this app by hand. Two house rules, check
 
 - `launch.py` gets the app ready and starts it. `Launcher.cmd`, `Launcher.sh` and `Launcher.command` only call it.
 - The finished program is opened by `packaging/starter.c`, a small native program with the icon. It runs the app inside itself, on the Python beside it. `src/xkpal/start.py` decides which version of the app, which packages and which Python, and goes back when a start fails. `core/bundle.py` gets new ones and tries them out of sight first, and `core/otherpython.py` looks for a newer Python on the computer. Services and administrators always get the Python that came along.
+- `src/xkpal/core/installed.py` reads what the installer was told: who accepted the agreement, and the settings a person starts with (`/AGREE`, `/DEFAULTS` in `packaging/setup.iss`).
 - `src/xkpal/core` does the work and knows nothing about the window. Start with `core/engine`: one object that holds the server, the settings and every job, written in a file for each subject. The top of `core/engine/__init__.py` says what is where.
 - `src/xkpal/core/settings` has every choice of the app, in one file for each subject. `store.py` reads and writes them.
 - `src/xkpal/core/parts` holds the optional features, one file each. A feature that is off is never loaded.
