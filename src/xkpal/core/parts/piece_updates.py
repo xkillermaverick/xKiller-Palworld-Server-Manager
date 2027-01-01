@@ -6,7 +6,7 @@ import functools
 import threading
 import time
 
-from .. import pieces, runtimes
+from .. import bundle, pieces, runtimes
 from ..download import DownloadError
 from ..engine import Engine
 from ..events import Kind, Level
@@ -67,6 +67,7 @@ class PieceUpdates(BaseRuntime):
                     self.strProblem = str(excError)
             if not self.strProblem:
                 self.dblCheckedAt = time.time()
+            self._try_python(blnAsked=not blnDaily)
 
     def _look_for_packages(self) -> None:
         """Finds newer packages."""
@@ -93,6 +94,43 @@ class PieceUpdates(BaseRuntime):
             self.objEngine.announce_event(
                 Kind.UPDATE_AVAILABLE, f"Python {self.strPython} is out", "Open Updates to get it.", Level.INFO
             )
+
+    def try_python(self) -> tuple[bool, str]:
+        """Somebody chose which Python to use. Says if that went well, and what to tell them."""
+        with self._lckWork:
+            return self._try_python(blnAsked=True)
+
+    def _try_python(self, *, blnAsked: bool = False) -> tuple[bool, str]:
+        """Tests the finished program with the Python of this computer that was chosen, and says how that ended.
+
+        One that failed is only tested again when somebody asks, or when it changed.
+        """
+        if not pieces.is_finished():
+            return True, ""
+        strHow = self.objEngine.settings.objPieceUpdate.strPython
+        objOther = None if strHow == "own" else bundle.find_python(blnAny=strHow == "computer")
+        if objOther is None:
+            blnChanged = bundle.leave_python()
+            if strHow == "computer":
+                return False, "There is no Python on this computer that the app can use. The built-in one stays."
+            return True, "The app uses its built-in Python from the next start on." if blnChanged else ""
+        objLast = bundle.tested(objOther)
+        if objLast is not None and not objLast.strWhy and bundle.start.read_choice(bundle.USE).strPython:
+            return True, ""
+        if objLast is not None and objLast.strWhy and not blnAsked:
+            return False, ""
+        objTask = Task(f"Testing Python {objOther.strVersion}", self._progress)
+        try:
+            strWhy = bundle.try_python(objOther, objTask)
+        finally:
+            self.strBusy = ""
+        if strWhy:
+            strWords = f"Python {objOther.strVersion} on this computer had an error, so the built-in one is used. {strWhy}"
+            self.objEngine.announce_event(Kind.NOTE, "The built-in Python is used", strWords, Level.WARNING)
+            return False, strWords
+        strWords = "The app uses it from the next start on."
+        self.objEngine.announce_event(Kind.APP_UPDATE, f"Python {objOther.strVersion} passed the test", strWords)
+        return True, f"Python {objOther.strVersion} passed the test. {strWords}"
 
     def get_ready(self) -> None:
         """Downloads the newest packages and tries them out beside the ones in use."""

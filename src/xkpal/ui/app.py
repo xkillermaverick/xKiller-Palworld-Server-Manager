@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import logging
 import os
+import platform
 import sys
 import threading
 from pathlib import Path
@@ -14,8 +15,8 @@ from PySide6.QtCore import QFile, QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from .. import APP_ID, APP_NAME, __version__
-from ..core import administrator, agreement, autostart, desktop, pieces, power, uninstall, unpack
+from .. import APP_ID, APP_NAME, __version__, start
+from ..core import administrator, agreement, autostart, desktop, pieces, power, preloader, uninstall, unpack
 from ..core.engine import Engine
 from ..core.files import read_json
 from ..core.language import shown
@@ -119,6 +120,9 @@ def _opening(objPaths: AppPaths, objOptions: argparse.Namespace) -> Opening | No
         return None
     if _saved_choice(objPaths, "start_screen") is False:
         return None
+    if preloader.showing():
+        # The program people open has shown its own since the first moment, and ends it when the window is there.
+        return None
     wgtOpening = Opening(APP_NAME, str(_saved_choice(objPaths, "theme") or "dark"))
     wgtOpening.start()
     return wgtOpening
@@ -176,7 +180,7 @@ def run(objOptions: argparse.Namespace) -> int:
     _show_installer()
     set_up_logging(objPaths.logs, blnShow=bool(objOptions.self_test))
     _catch_errors()
-    logApp.info("%s %s", APP_NAME, __version__)
+    logApp.info("%s %s on Python %s in %s", APP_NAME, __version__, platform.python_version(), sys.base_prefix)
     objOpening = _opening(objPaths, objOptions)
     objEngine = Engine(objPaths)
     objEngine.use_deputy(Deputy(objPaths.pthRoot))
@@ -220,6 +224,13 @@ def run(objOptions: argparse.Namespace) -> int:
         frmWindow.say(f"Updated to version {__version__}.", "good")
     if objOptions.update_failed:
         frmWindow.say("The update could not be put in place, so nothing was changed.", "bad")
+    if objOptions.python_failed and (objOther := start.read_other()) is not None:
+        from .pages.updates import tell_python
+
+        strWhy = (
+            f"Python {objOther.strVersion} on this computer had an error, so the built-in one is used. {objOther.strWhy}"
+        )
+        QTimer.singleShot(0, lambda: tell_python(frmWindow, strWhy))
     if objOptions.self_test:
         from .selftest import begin
 
@@ -230,6 +241,9 @@ def run(objOptions: argparse.Namespace) -> int:
         QTimer.singleShot(PROVEN, pieces.prove)
         QTimer.singleShot(PROVEN, lambda: objEngine.background(lambda: autostart.refresh(objPaths.strProfile), "autostart"))
     intCode = objApp.exec()
+    if pieces.is_finished():
+        objLook = objEngine.settings.objInterface
+        preloader.remember(objLook.blnStartScreen and not objLook.blnStartMinimized, objLook.strTheme)
     if not objOptions.self_test:
         pieces.prove()
     objListener.close()

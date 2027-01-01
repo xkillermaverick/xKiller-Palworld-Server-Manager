@@ -5,12 +5,13 @@ from __future__ import annotations
 import time
 
 from PySide6.QtCore import QEventLoop, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QMouseEvent, QPainter, QPaintEvent
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QMouseEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QApplication, QWidget
 
 from . import logo, theme
 
 SIZE = 96
+RING = 30
 # How far each half stands from its place at first.
 APART = 74
 # Where the logo is cut: between the arrow and the K.
@@ -67,7 +68,7 @@ class Opening(QWidget):
         evtMouse.accept()
 
     def paintEvent(self, _evtPaint: QPaintEvent) -> None:
-        """The two halves, the name, and how far it is."""
+        """The two halves, the name, and the ring that turns."""
         pntCanvas = QPainter(self)
         pntCanvas.setRenderHint(QPainter.RenderHint.Antialiasing)
         pntCanvas.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
@@ -89,7 +90,10 @@ class Opening(QWidget):
         pntCanvas.setPen(QColor("#F5F5F7" if self.blnDark else "#1C1C1E"))
         pntCanvas.drawText(QRectF(16, 166, self.width() - 32, 34), Qt.AlignmentFlag.AlignCenter, self.windowTitle())
         pntCanvas.setPen(Qt.PenStyle.NoPen)
-        for strShade, dblWide in (("#26808080", 1.0), ("#0A84FF", self.dblDone)):
-            pntCanvas.setBrush(QColor(strShade))
-            pntCanvas.drawRoundedRect(QRectF((self.width() - 112) / 2, 224, max(3.0, 112 * dblWide), 3), 1.5, 1.5)
+        # The ring turns like the one of the preloader on Windows (packaging/preloader.h). Qt counts in sixteenths, backwards.
+        pntCanvas.setBrush(Qt.BrushStyle.NoBrush)
+        recRing = QRectF((self.width() - RING) / 2, 211, RING, RING)
+        for strShade, intStart, intWide in (("#30808080", 0, 360), ("#0A84FF", -int(time.monotonic() * 400) % 360, -90)):
+            pntCanvas.setPen(QPen(QColor(strShade), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            pntCanvas.drawArc(recRing, intStart * 16, intWide * 16)
         pntCanvas.end()

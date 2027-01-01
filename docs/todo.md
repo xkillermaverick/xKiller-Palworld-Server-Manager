@@ -249,6 +249,7 @@ Asked for on December 27, 2026. No half measures.
 
 - [x] Python packages the app uses are updated from inside the app, tested first, and put back when something breaks.
 - [x] Say when a newer Python is out, and help to install it.
+- [x] The finished program brings its own Python, and uses a newer one of the computer once the whole app worked with it in a test (`core/otherpython.py`). Tried for real on Linux with 3.14 inside and 3.15 outside: used, and back again when its library was broken. Not yet on a real Windows or Mac.
 - [x] Add-ons (UE4SS, PalDefender, save tools) are updated too, with the old version kept. When the server does not start with the new one, the old one returns by itself.
 - [x] A Palworld update that changes something never stops the app. Each part fails alone, says so, and the rest goes on.
 

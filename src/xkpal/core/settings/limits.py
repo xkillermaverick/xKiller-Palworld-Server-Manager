@@ -24,7 +24,7 @@ from .server import (
     WatchSettings,
     WaySettings,
 )
-from .updates import ServerUpdateSettings, TransferSettings
+from .updates import PieceUpdateSettings, ServerUpdateSettings, TransferSettings
 from .websites import WebsiteSettings, WebsitesSettings
 
 LIMITS: dict[tuple[type, str], tuple[float, float]] = {
@@ -119,6 +119,7 @@ CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
         "reset",
     ),
     (ServerSettings, "strPromise"): ("", "99", "99.5", "99.9", "99.95"),
+    (PieceUpdateSettings, "strPython"): ("newest", "own", "computer"),
     (PlanSettings, "strWhen"): ("days", "every", "once"),
     (PlanSettings, "strWho"): ("always", "empty", "wait", "players"),
     (BackupSettings, "strAway"): ("", "webdav", "s3"),

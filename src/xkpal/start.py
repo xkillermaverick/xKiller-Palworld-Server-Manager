@@ -20,11 +20,11 @@ import sys
 import time
 import tomllib
 import traceback
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from . import libraries
-from .core.paths import default_data_folder, finished_folder, starter
+from .core.paths import appimage, builtin_python, default_data_folder, finished_folder, starter
 
 NAME = "xKiller Palworld Server Manager"
 WINDOWS = sys.platform == "win32"
@@ -37,8 +37,13 @@ USE = "use.json"  # what to open
 BEFORE = "before.json"  # what was opened before the last change, until the change has proven itself
 TRIED = "tried.txt"  # the change was opened, and has not proven itself yet
 REFUSED = "refused.txt"  # the packages that did not work, so that they are not tried again
+PYTHON = "python.json"  # another Python on this computer, and how the test with it ended
 RECORD = "start.log"  # why the last start failed
 MADE_FOR = "made-for.txt"  # in each set of packages: what it was made for
+
+# Words between this file and the small program people open (packaging/starter.c).
+USE_PYTHON, ON_PYTHON, NO_PYTHON = "--use-python", "--on-python", "--no-python"
+PYTHON_FAILED = "--python-failed"  # the app has to say that it went back to the Python that came along
 
 # Started with one of these, the app shows no window at all.
 SILENT = {"--service", "--no-window", "--headless", "--at-boot"}
@@ -52,6 +57,20 @@ class Choice:
 
     strApp: str = ""
     strParts: str = ""
+    # The version of another Python on this computer. Everything about it is in a note of its own.
+    strPython: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Other:
+    """Another Python on this computer, and how the test with it ended."""
+
+    strVersion: str
+    strProgram: str
+    strLibrary: str
+    strSeal: str  # How the library looked at the time of the test. Another look means it has to be tested again.
+    strMadeFor: str  # The app and the download it was tested with.
+    strWhy: str = ""  # Why it is not used. Nothing means that everything worked.
 
 
 def home() -> Path:
@@ -93,17 +112,49 @@ def read_choice(strNote: str) -> Choice:
     try:
         dicNote = json.loads(read(home() / strNote))
         strApp, strParts = str(dicNote["strApp"]), str(dicNote["strParts"])
+        strPython = str(dicNote.get("strPython", ""))
     except (ValueError, KeyError, TypeError):
         return Choice()
     return Choice(
         strApp if re.fullmatch(rf"{APP}[\w.]+", strApp, re.ASCII) else "",
         strParts if re.fullmatch(rf"{PARTS}[ab]", strParts) else "",
+        strPython if re.fullmatch(r"3\.\d+\.\d+", strPython, re.ASCII) else "",
     )
 
 
 def write_choice(strNote: str, objChoice: Choice) -> None:
     """Writes a choice down."""
     write(home() / strNote, json.dumps(asdict(objChoice)))
+
+
+def read_other() -> Other | None:
+    """What is known about another Python on this computer."""
+    try:
+        return Other(**json.loads(read(home() / PYTHON)))
+    except (ValueError, TypeError):
+        return None
+
+
+def write_other(objOther: Other) -> None:
+    """Writes down how the test with another Python ended."""
+    write(home() / PYTHON, json.dumps(asdict(objOther)))
+
+
+def seal(strLibrary: str) -> str:
+    """How a library looks from outside. An update of that Python changes it."""
+    try:
+        objLook = Path(strLibrary).stat()
+    except OSError:
+        return ""
+    return f"{objLook.st_size}-{objLook.st_mtime_ns}"
+
+
+def other_in_use() -> str:
+    """The version of the other Python that runs the app now. Nothing when it is the one that came along."""
+    pthTop = finished_folder()
+    if pthTop is None or Path(sys.base_prefix).parent == pthTop:
+        return ""
+    return ".".join(map(str, sys.version_info[:3]))
 
 
 # What can be used
@@ -123,9 +174,9 @@ def needs(pthApp: Path) -> list[str]:
         return []
 
 
-def fingerprint(pthApp: Path) -> str:
-    """What a set of packages is made for: this Python, this download and what the app asks for."""
-    lstAll = [sys.version, str(version_in(own_app())), *needs(pthApp)]
+def fingerprint(pthApp: Path, strPython: str = "") -> str:
+    """What a set of packages is made for: the Python, this download and what the app asks for."""
+    lstAll = [strPython or sys.version, str(version_in(own_app())), *needs(pthApp)]
     return hashlib.sha256("\n".join(lstAll).encode()).hexdigest()
 
 
@@ -134,8 +185,15 @@ def usable(objChoice: Choice) -> Choice:
     tupChosen, tupOwn = version_in(home() / objChoice.strApp), version_in(own_app())
     blnRepaired = REPAIRED in objChoice.strApp and tupChosen == tupOwn
     strApp = objChoice.strApp if tupChosen > tupOwn or blnRepaired else ""
-    blnFits = read(home() / objChoice.strParts / MADE_FOR) == fingerprint(app_folder(strApp))
-    return Choice(strApp, objChoice.strParts if objChoice.strParts and blnFits else "")
+    strPython, strFor = objChoice.strPython, fingerprint(app_folder(strApp), objChoice.strPython)
+    blnFits = not objChoice.strParts or read(home() / objChoice.strParts / MADE_FOR) == strFor
+    if strPython:
+        objOther = read_other()
+        if objOther is None or (objOther.strVersion, objOther.strMadeFor, objOther.strWhy) != (strPython, strFor, ""):
+            return Choice(strApp)
+        if not blnFits or objOther.strSeal != seal(objOther.strLibrary):
+            return Choice(strApp)
+    return Choice(strApp, objChoice.strParts if blnFits else "", strPython)
 
 
 def failed() -> bool:
@@ -147,10 +205,18 @@ def failed() -> bool:
         return False
 
 
-def go_back() -> None:
-    """Uses what was used before the last change. Without a note about that, it is what came with the download."""
+def go_back(strWhy: str = "") -> str:
+    """Uses what was used before the last change. Without a note about that, it is what came with the download.
+
+    ``strWhy`` is what went wrong. Gives the word that tells the app what happened, so that it can tell the user.
+    """
+    objOther = read_other()
+    blnPython = objOther is not None and bool(read_choice(USE).strPython)
+    if objOther is not None and blnPython and not objOther.strWhy:
+        write_other(replace(objOther, strWhy=strWhy or "It closed by itself."))
     write_choice(USE, read_choice(BEFORE))
     settle()
+    return PYTHON_FAILED if blnPython else "--update-failed"
 
 
 def settle() -> None:
@@ -214,6 +280,9 @@ def _open(objChoice: Choice, lstWords: list[str]) -> int:
     sys.path[:] = [strPath for strPath in sys.path if Path(strPath or ".") != own_app() / "src"]
     if objChoice.strParts:
         sys.path.insert(0, str(home() / objChoice.strParts))
+    elif other_in_use():
+        # A newer version of the same Python can use the packages that came with the download.
+        sys.path[:0] = [str(pthPackages) for pthPackages in _own_packages()]
     sys.path.insert(0, str(pthSource))
     if objChoice.strApp:
         for strName in [strName for strName in sys.modules if strName.partition(".")[0] == "xkpal"]:
@@ -224,12 +293,46 @@ def _open(objChoice: Choice, lstWords: list[str]) -> int:
     return run_app()
 
 
-def _again(lstWords: list[str]) -> None:
+def _own_packages() -> list[Path]:
+    """The folder with the packages that came with the download."""
+    pthPython = builtin_python().parent
+    return [pthPython / "Lib/site-packages"] if WINDOWS else list(pthPython.parent.glob("lib/python3.*/site-packages"))
+
+
+def _elevated() -> bool:
+    """Says if the app may do everything on this computer. Then it only runs on the Python that came with it."""
+    if WINDOWS:
+        import ctypes
+
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    return os.geteuid() == 0
+
+
+def stays(lstWords: list[str]) -> bool:
+    """Says if this copy only ever runs on the Python that came along: as a service, as administrator, as an AppImage."""
+    return not SILENT.isdisjoint(lstWords) or _elevated() or appimage() is not None
+
+
+def _hand_over(lstWords: list[str]) -> None:
+    """Opens the program people see once more, on the other Python. On Linux and a Mac it takes the place of this one."""
+    objOther = read_other()
+    assert objOther is not None
+    lstCommand = [str(starter()), USE_PYTHON, objOther.strLibrary, objOther.strProgram, *lstWords]
+    if not WINDOWS:
+        os.execv(lstCommand[0], lstCommand)  # noqa: S606
+    import ctypes
+
+    objNew = subprocess.Popen(lstCommand, close_fds=True)
+    # The new one takes the place of this one in front, too.
+    ctypes.windll.user32.AllowSetForegroundWindow(objNew.pid)
+
+
+def _again(lstWords: list[str], strFailed: str) -> None:
     """Opens the program once more, now that something else will be used."""
-    lstKept = [strWord for strWord in lstWords if strWord not in ("--updated", "--update-failed")]
+    lstKept = [strWord for strWord in lstWords if strWord not in ("--updated", "--update-failed", PYTHON_FAILED)]
     varOptions = {"creationflags": 0x00000008 | 0x00000200} if WINDOWS else {"start_new_session": True}
     subprocess.Popen(
-        [str(starter()), "--after", str(os.getpid()), *lstKept, "--update-failed"],
+        [str(starter()), "--after", str(os.getpid()), *lstKept, strFailed],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -251,6 +354,7 @@ def _in_words(strProblem: str) -> str:
 def main() -> int:
     """Decides what to open and opens it."""
     lstWords = sys.argv[1:]
+    strLoaded = lstWords.pop(0) if lstWords[:1] in ([ON_PYTHON], [NO_PYTHON]) else ""
     if lstWords[:1] == ["--after"] and len(lstWords) > 1:
         wait_for(int(lstWords[1]))
         del lstWords[:2]
@@ -263,25 +367,32 @@ def main() -> int:
         libraries.lend((finished_folder() or Path()) / libraries.FOLDER)
     if lstWords[:1] == ["--try"]:
         # The app tries something new with this, before it is chosen.
+        if strLoaded == NO_PYTHON:
+            return 1
         return _open(Choice(lstWords[1].strip("-") and lstWords[1], lstWords[2].strip("-") and lstWords[2]), lstWords[3:])
     objChoice = Choice()
     with contextlib.suppress(OSError):
-        if failed():
-            go_back()
-            lstWords.append("--update-failed")
+        if failed() or strLoaded == NO_PYTHON:
+            lstWords.append(go_back("It could not be loaded." if strLoaded == NO_PYTHON else ""))
         objChoice = usable(read_choice(USE))
-        if (home() / BEFORE).is_file():
+        if objChoice.strPython and strLoaded != ON_PYTHON and stays(lstWords):
+            # Not a try, so a note about one would later look as if it had failed.
+            objChoice = Choice(objChoice.strApp)
+        elif (home() / BEFORE).is_file():
             write(home() / TRIED, "")
     try:
+        if objChoice.strPython and strLoaded != ON_PYTHON:
+            _hand_over(lstWords)
+            return 0
         return _open(objChoice, lstWords)
     except Exception:
         strProblem = traceback.format_exc()
         with contextlib.suppress(OSError):
             write(home() / RECORD, strProblem)
             if objChoice != Choice():
-                go_back()
+                strFailed = go_back(strProblem.strip().splitlines()[-1][:300])
                 if not blnSilent:
-                    _again(lstWords)
+                    _again(lstWords, strFailed)
                     return 1
         tell(_in_words(strProblem), blnSilent)
         return 1

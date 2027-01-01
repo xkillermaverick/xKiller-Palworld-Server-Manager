@@ -18,7 +18,8 @@ PORTABLE_MARKER = "portable.txt"
 @functools.cache
 def finished_folder() -> Path | None:
     """The folder of the finished program, which brings its own Python. None when the app runs from its source."""
-    pthTop = Path(sys.base_prefix).parent
+    # start.py writes the folder down when the app runs on another Python than the one in there.
+    pthTop = Path(getattr(sys, "strProgramFolder", "") or Path(sys.base_prefix).parent)
     return pthTop if (pthTop / "app" / "src" / "start_app.py").is_file() else None
 
 
@@ -48,6 +49,14 @@ def starter() -> Path:
     return pthTop / (f"{FOLDER_NAME}.exe" if sys.platform == "win32" else FOLDER_NAME)
 
 
+def builtin_python() -> Path:
+    """The Python that came with the finished program. Without one it is the Python in use."""
+    pthTop = finished_folder()
+    if pthTop is None:
+        return Path(sys.executable)
+    return pthTop / "python" / ("pythonw.exe" if sys.platform == "win32" else "bin/python3")
+
+
 def program_folder() -> Path:
     """The folder people see the program in, or the project folder when it runs from its source."""
     pthTop = finished_folder()
@@ -69,7 +78,7 @@ def helper_command(*strWords: str) -> list[str]:
     pthTop = finished_folder()
     if pthTop is None:
         return [sys.executable, "-m", "xkpal", *strWords]
-    return [sys.executable, str(pthTop / "app" / "src" / "start_app.py"), "--fixed", *strWords]
+    return [str(builtin_python()), str(pthTop / "app" / "src" / "start_app.py"), "--fixed", *strWords]
 
 
 def asset(*strParts: str) -> Path:

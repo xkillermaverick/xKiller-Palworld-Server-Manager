@@ -62,4 +62,6 @@ class TransferSettings:
 class PieceUpdateSettings:
     """What to do with new versions of the packages this app uses."""
 
+    # Which Python runs the finished program: the newer one that works, the one that came along, or the computer's own.
+    strPython: str = "newest"
     blnInstall: bool = False

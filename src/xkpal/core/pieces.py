@@ -160,7 +160,11 @@ def installed() -> list[Piece]:
 def _planned(*strArguments: str) -> list[dict[str, Any]]:
     """Asks Python's own installer what it would install, without installing it."""
     pthAdded = bundle.parts_folder() if is_finished() else None
-    lstCommand = [sys.executable, "-m", "pip", "--disable-pip-version-check", "install", "--dry-run", "--quiet"]
+    lstCommand = (
+        bundle.pip("install", "--dry-run", "--quiet")
+        if is_finished()
+        else [sys.executable, "-m", "pip", "--disable-pip-version-check", "install", "--dry-run", "--quiet"]
+    )
     try:
         objAnswer = subprocess.run(
             [*lstCommand, "--report", "-", *strArguments],

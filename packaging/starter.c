@@ -12,6 +12,10 @@
  *
  * Nothing in this folder ever changes. app/src/start_app.py looks for a newer version among the user's own files.
  *
+ * The app may have found a newer Python on this computer and tried everything with it. Then it opens this program once
+ * more with "--use-python LIBRARY PROGRAM" in front, and the app runs on that one. When it cannot be loaded, the Python
+ * beside this program does it, as always.
+ *
  * It needs nothing but the system: Python is loaded while it runs, through functions that stay the same for years
  * (PEP 741). tools/build_app.py builds it for every system.
  */
@@ -24,6 +28,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
 #include <shellapi.h>
+#include "preloader.h"
 #define SLASH "\\"
 #else
 #include <dirent.h>
@@ -212,6 +217,22 @@ static void tell(const char *strWords)
 
 /* ---- Finding Python ---- */
 
+/* Finds the functions in a library that was loaded. */
+static int take_functions(void *ptrLibrary, Python *objPython)
+{
+    if (ptrLibrary == NULL)
+        return 0;
+    *(void **)&objPython->fncCreate = function_in(ptrLibrary, "PyInitConfig_Create");
+    *(void **)&objPython->fncSetInt = function_in(ptrLibrary, "PyInitConfig_SetInt");
+    *(void **)&objPython->fncSetStr = function_in(ptrLibrary, "PyInitConfig_SetStr");
+    *(void **)&objPython->fncSetStrList = function_in(ptrLibrary, "PyInitConfig_SetStrList");
+    *(void **)&objPython->fncGetError = function_in(ptrLibrary, "PyInitConfig_GetError");
+    *(void **)&objPython->fncStart = function_in(ptrLibrary, "Py_InitializeFromInitConfig");
+    *(void **)&objPython->fncRunMain = function_in(ptrLibrary, "Py_RunMain");
+    return objPython->fncCreate && objPython->fncSetInt && objPython->fncSetStr && objPython->fncSetStrList &&
+           objPython->fncGetError && objPython->fncStart && objPython->fncRunMain;
+}
+
 /* Loads the Python that lies beside this program. */
 static int load_python(const char *strTop, Python *objPython, char *strProgram)
 {
@@ -239,24 +260,17 @@ static int load_python(const char *strTop, Python *objPython, char *strProgram)
         snprintf(strLibrary, sizeof strLibrary, "%s" SLASH "%s", strFolder, strNames[intItem]);
         ptrLibrary = load(strLibrary);
     }
-    if (ptrLibrary == NULL)
-        return 0;
-    *(void **)&objPython->fncCreate = function_in(ptrLibrary, "PyInitConfig_Create");
-    *(void **)&objPython->fncSetInt = function_in(ptrLibrary, "PyInitConfig_SetInt");
-    *(void **)&objPython->fncSetStr = function_in(ptrLibrary, "PyInitConfig_SetStr");
-    *(void **)&objPython->fncSetStrList = function_in(ptrLibrary, "PyInitConfig_SetStrList");
-    *(void **)&objPython->fncGetError = function_in(ptrLibrary, "PyInitConfig_GetError");
-    *(void **)&objPython->fncStart = function_in(ptrLibrary, "Py_InitializeFromInitConfig");
-    *(void **)&objPython->fncRunMain = function_in(ptrLibrary, "Py_RunMain");
-    return objPython->fncCreate && objPython->fncSetInt && objPython->fncSetStr && objPython->fncSetStrList &&
-           objPython->fncGetError && objPython->fncStart && objPython->fncRunMain;
+    return take_functions(ptrLibrary, objPython);
 }
 
 
 /* ---- Running it ---- */
 
-/* Starts Python the way its own program would start, with the words that follow. Gives the exit code. */
-static int run_python(const Python *objPython, const char *strProgram, int intWords, char **lstWords)
+/*
+ * Starts Python the way its own program would start, with the words that follow. Gives the exit code.
+ * A Python of the computer may have packages of its own. They are left alone: the app brings what it needs.
+ */
+static int run_python(const Python *objPython, const char *strProgram, int intWords, char **lstWords, int intOwnPackages)
 {
     PyInitConfig *ptrConfig = objPython->fncCreate();
     const char *strProblem = NULL;
@@ -273,11 +287,12 @@ static int run_python(const Python *objPython, const char *strProgram, int intWo
         objPython->fncSetInt(ptrConfig, "install_signal_handlers", 1) == 0 &&
         objPython->fncSetInt(ptrConfig, "configure_locale", 1) == 0 &&
         objPython->fncSetInt(ptrConfig, "utf8_mode", 1) == 0 &&
+        objPython->fncSetInt(ptrConfig, "site_import", intOwnPackages) == 0 &&
         objPython->fncSetStrList(ptrConfig, "argv", (size_t)intWords, lstWords) == 0 &&
         objPython->fncStart(ptrConfig) == 0)
         return objPython->fncRunMain();
     objPython->fncGetError(ptrConfig, &strProblem);
-    snprintf(strWords, sizeof strWords, "The Python that comes with this app did not start.\n\n%s",
+    snprintf(strWords, sizeof strWords, "Python did not start.\n\n%s",
              strProblem != NULL ? strProblem : "It did not say why.");
     tell(strWords);
     return 1;
@@ -287,10 +302,10 @@ static int run_python(const Python *objPython, const char *strProgram, int intWo
 static int run(int intWords, char **lstWords)
 {
     char strTop[LONGEST + 16], strStart[LONGEST + 80], strProgram[LONGEST + 600];
-    char **lstAll = calloc((size_t)intWords + 2, sizeof(char *));
+    char **lstAll = calloc((size_t)intWords + 3, sizeof(char *));
     Python objPython;
     char *ptrEnd;
-    int intItem;
+    int intItem, intAll = 2, intFrom = 1, intOther;
 
     if (lstAll == NULL || !own_path(strTop) || (ptrEnd = strrchr(strTop, SLASH[0])) == NULL) {
         tell("This program could not find its own folder.");
@@ -306,15 +321,40 @@ static int run(int intWords, char **lstWords)
     snprintf(strStart, sizeof strStart, "%s" SLASH "app" SLASH "src" SLASH "start_app.py", strTop);
     lstAll[0] = lstWords[0];
     lstAll[1] = strStart;
-    for (intItem = 1; intItem < intWords; intItem++)
-        lstAll[intItem + 1] = lstWords[intItem];
+    intOther = intWords > 3 && strcmp(lstWords[1], "--use-python") == 0;
+    if (intOther) {
+        intFrom = 4;
+        intOther = strlen(lstWords[3]) < LONGEST && take_functions(load(lstWords[2]), &objPython);
+        /* The app hears which one it runs on, because one that cannot be loaded should not be tried again. */
+        lstAll[intAll++] = intOther ? "--on-python" : "--no-python";
+    }
+    for (intItem = intFrom; intItem < intWords; intItem++)
+        lstAll[intAll++] = lstWords[intItem];
+    if (intOther)
+        return run_python(&objPython, lstWords[3], intAll, lstAll, 0);
     if (load_python(strTop, &objPython, strProgram))
-        return run_python(&objPython, strProgram, intWords + 1, lstAll);
+        return run_python(&objPython, strProgram, intAll, lstAll, 1);
     tell("The app's own files are missing beside this program. Unpack the whole download, or install the app again.");
     return 1;
 }
 
 #ifdef _WIN32
+
+/* Says if the app opens its window with these words. A job in the background, or a start in the tray, has no preloader. */
+static int shows_window(int intWords, char **lstWords)
+{
+    static const char *const lstSilent[] = {
+        "--service", "--no-window", "--headless", "--at-boot", "--minimized", "--self-test", "--try", "--fixed",
+    };
+    int intItem;
+    size_t intSilent;
+
+    for (intItem = 1; intItem < intWords; intItem++)
+        for (intSilent = 0; intSilent < sizeof lstSilent / sizeof *lstSilent; intSilent++)
+            if (lstWords[intItem] != NULL && strcmp(lstWords[intItem], lstSilent[intSilent]) == 0)
+                return 0;
+    return 1;
+}
 
 /* Where Windows starts the program. The words come in Windows' form of text. */
 int WINAPI wWinMain(HINSTANCE ptrHere, HINSTANCE ptrBefore, LPWSTR strLine, int intShow)
@@ -328,6 +368,8 @@ int WINAPI wWinMain(HINSTANCE ptrHere, HINSTANCE ptrBefore, LPWSTR strLine, int 
         return 1;
     for (intItem = 0; intItem < intWords; intItem++)
         lstWords[intItem] = to_plain(lstWide[intItem]);
+    if (shows_window(intWords, lstWords))
+        preloader_begin(L"" TITLE, NULL, L"Software\\xKiller Clan\\" TITLE, intWords > 1 && strcmp(lstWords[1], "--use-python") == 0);
     return run(intWords, lstWords);
 }
 

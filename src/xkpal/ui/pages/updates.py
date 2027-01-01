@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QPlainTextEdit, QVBoxLayout, QWidget
 
-from ... import APP_NAME, __version__
+from ... import APP_NAME, __version__, start
 from ...core import addons, pieces, runtimes, text
 from ...core.hosting import backends, makers
 from ...core.language import shown
@@ -85,6 +85,13 @@ class Row(QWidget):
         """Does what the button says."""
         if self._fncAction is not None:
             self._fncAction()
+
+
+def tell_python(wgtParent: QWidget, strWords: str) -> None:
+    """Says that the app went back to its built-in Python, and why."""
+    objDialog = Ask(wgtParent, "The built-in Python is used", strWords, "OK")
+    objDialog.btnBack.hide()
+    objDialog.exec()
 
 
 class Updates(Page):
@@ -167,12 +174,22 @@ class Updates(Page):
                 "blnInstall",
             )
         self._choices("app_updates")
-        self._choices("piece_updates").switch(
+        pnlPieces = self._choices("piece_updates")
+        pnlPieces.switch(
             "Update packages automatically",
             "They are used from the next time the app opens.",
             self.objEngine.settings.objPieceUpdate,
             "blnInstall",
         )
+        if is_finished():
+            pnlPieces.choice(
+                "Python",
+                "Automatic uses a newer one from this computer. It is always tested first.",
+                self.objEngine.settings.objPieceUpdate,
+                "strPython",
+                [("newest", "Automatic"), ("computer", "Installed on this computer"), ("own", "Built-in")],
+                self._choose_python,
+            )
 
     def _choices(self, strFeatureId: str) -> Form:
         """Starts the group of one kind of update, with its switch."""
@@ -396,7 +413,7 @@ class Updates(Page):
         strHave = f"Version {platform.python_version()}."
         objUpdates = self.objEngine.objFeatures.get("piece_updates")
         if is_finished():
-            self.wgtPython.show_for(f"{strHave} It is part of this app.")
+            self.wgtPython.show_for(f"{strHave} {self._about_python()}")
         elif objUpdates is not None and objUpdates.strPython:
             strNewest = objUpdates.strPython
             strWords = f"{strHave} Version {strNewest} is out."
@@ -408,6 +425,31 @@ class Updates(Page):
                 self.wgtPython.show_for(strWords, "Get", lambda: go(pieces.PYTHON_PAGE))
         else:
             self.wgtPython.show_for(f"{strHave} {self._checked(objUpdates)}")
+
+    @staticmethod
+    def _about_python() -> str:
+        """Where the Python of the finished program comes from, and why a newer one is not used."""
+        if start.other_in_use():
+            return "It is from this computer, and passed the test."
+        objOther = start.read_other()
+        if objOther is not None and objOther.strWhy:
+            return f"It is part of this app. Version {objOther.strVersion} on this computer had an error."
+        return "It is part of this app."
+
+    def _choose_python(self, _strHow: str) -> None:
+        """Tests the chosen Python right away, and says how that went."""
+
+        def told(tupSaid: tuple[bool, str]) -> None:
+            """A good end is said in passing. A bad one waits until it was read."""
+            blnGood, strWords = tupSaid
+            if blnGood and strWords:
+                self.frmWindow.say(strWords, "good")
+            elif strWords:
+                tell_python(self.frmWindow, strWords)
+            self.refresh()
+
+        if objUpdates := self.objEngine.objFeatures.get("piece_updates"):
+            self.objBridge.run(objUpdates.try_python, told)
 
     def _show_pieces(self) -> None:
         """Shows the packages the app asks for, how many more those need, and what is new. Pointing at it lists all."""

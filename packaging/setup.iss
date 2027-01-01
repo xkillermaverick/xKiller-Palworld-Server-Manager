@@ -73,6 +73,9 @@ Type: filesandordirs; Name: "{app}\python"
 [Registry]
 ; The app itself writes this when it is asked to open together with Windows. It must not stay behind.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "{#Name}"; ValueType: none; Flags: uninsdeletevalue dontcreatekey
+; What the preloader has to know before the app is there: whether it is wanted, and its colors.
+Root: HKCU; Subkey: "Software\xKiller Clan\{#Name}"; ValueType: none; Flags: uninsdeletekey dontcreatekey
+Root: HKCU; Subkey: "Software\xKiller Clan"; ValueType: none; Flags: uninsdeletekeyifempty dontcreatekey
 
 [Messages]
 FinishedLabel=The app is installed. Your settings and backups are kept among your own files, and stay when you uninstall it.

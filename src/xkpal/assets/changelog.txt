@@ -1,14 +1,6 @@
-Version 3.6.0
+Version 3.7.0
 
 New
-- Other websites, under Remote control: run your own websites on this computer, next to the one of the server. Plain pages, web apps, PHP and WordPress. The app looks into the folder and chooses what fits.
-- PHP and MariaDB are fetched only when a website needs them, and the app asks first. Each website can have its own version of PHP and its own database.
-- Set up WordPress in an empty folder: the app downloads it and connects its database. Until you have finished its setup, only this computer can open it.
-- Backups of each website, files and database together, every day by default. Going back to one makes a backup of what is there first.
-- Check security: finds back doors, old versions, forgotten installers and files with passwords, and shows who can change the files. Repair sets the permissions right, and Undo puts them back.
-- Visitors cannot open passwords, databases, backups or hidden files of a website, and PHP does not run in upload folders.
-- robots.txt, sitemap.xml, llms.txt, security.txt and a page for wrong addresses, each made with one button.
-- Updates lists PHP, MariaDB and the web servers. When a new version does not start, the app goes back to the one before. Databases are copied before a big step.
 - Alerts, the bots and what the app says in the game speak your language, or another one you choose beside Language in the settings.
 - The Discord bot can show the game's chat in a channel, and what is written there in the game.
 - Websites on Windows reach their database at once under the name localhost. Each page waited two seconds before.
@@ -38,14 +30,31 @@ New
 - Damaged files, files with a password and files that are something else are refused in plain words everywhere.
 - Players, History: how many players came on each day, how many were new, and how much was said in the chat.
 - A proxy for downloads, under Settings, Downloads, for countries where Steam or GitHub is slow.
+- Python: the app still brings its own. Updates has three choices: Automatic uses a newer one of this computer, Installed on this computer uses yours, and Built-in never changes. The app is always tested with it out of sight first. If it has an error, the app goes back to the built-in one and says why.
+- A preloader with the logo and a turning ring. On Windows it is there right after the double click.
+- On Windows, a new installation goes into the folder xKiller Clan in Program Files, beside the other programs of the clan.
 - Mods: a new version can run on a copy of the server first, with your world. When the server does not run with it, the old version stays.
 - Milestones: when a player reaches level 10, 20 and so on, or 10, 50 or 100 hours, the event log notes it, and Discord, phones and the game can tell it.
 - Alerts on Discord and by email carry the newest seal of the event log. Paste one into the event log, and it says if the log was written anew since then.
 
 Fixed
-- The save editor in the window did not show its Pals and items in version 3.5.0. The one in the control panel was not affected.
 - Sentences with a date in the control panel stayed half English in German, Russian and Korean. Its short messages use the width of a phone.
 - What a player did is now translated for names of two words too, and countdowns are worded right in eleven more languages.
+
+Version 3.6.0
+
+New
+- Other websites, under Remote control: run your own websites on this computer, next to the one of the server. Plain pages, web apps, PHP and WordPress. The app looks into the folder and chooses what fits.
+- PHP and MariaDB are fetched only when a website needs them, and the app asks first. Each website can have its own version of PHP and its own database.
+- Set up WordPress in an empty folder: the app downloads it and connects its database. Until you have finished its setup, only this computer can open it.
+- Backups of each website, files and database together, every day by default. Going back to one makes a backup of what is there first.
+- Check security: finds back doors, old versions, forgotten installers and files with passwords, and shows who can change the files. Repair sets the permissions right, and Undo puts them back.
+- Visitors cannot open passwords, databases, backups or hidden files of a website, and PHP does not run in upload folders.
+- robots.txt, sitemap.xml, llms.txt, security.txt and a page for wrong addresses, each made with one button.
+- Updates lists PHP, MariaDB and the web servers. When a new version does not start, the app goes back to the one before. Databases are copied before a big step.
+
+Fixed
+- The save editor in the window did not show its Pals and items in version 3.5.0. The one in the control panel was not affected.
 
 Version 3.5.0
 

@@ -8,6 +8,7 @@ from pathlib import Path
 
 # The small program starts Python in its careful mode, in which it looks in no folder that it was not told about.
 strHere = str(Path(__file__).resolve().parent)
+sys.strProgramFolder = str(Path(strHere).parents[1])
 if strHere not in sys.path:
     sys.path.insert(0, strHere)
 

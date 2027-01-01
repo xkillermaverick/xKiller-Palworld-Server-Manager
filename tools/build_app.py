@@ -192,7 +192,7 @@ def make_starter(pthProgram: Path) -> None:
     ).stdout.strip()
     strTools = f'call "{strPlace}\\VC\\Auxiliary\\Build\\vcvarsall.bat" {"arm64" if ARM else "x64"}'
     strBuild = f'cl /nologo /O2 /W4 /WX /MT /guard:cf /Fe:starter.exe "{pthSource}" starter.res'
-    strBuild += " /link /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /GUARD:CF /MANIFEST:NO shell32.lib user32.lib"
+    strBuild += " /link /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /GUARD:CF /MANIFEST:NO shell32.lib user32.lib gdi32.lib gdiplus.lib advapi32.lib"
     (pthWork / "make.cmd").write_text(
         f"@{strTools}\r\nrc /nologo starter.rc || exit /b 1\r\n{strBuild}\r\n", encoding="utf-8"
     )
