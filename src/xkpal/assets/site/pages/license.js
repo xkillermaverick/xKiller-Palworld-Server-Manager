@@ -55,7 +55,7 @@ async function report(blnSent) {
     const elmForm = make(
       "form",
       { method: "dialog", novalidate: true },
-      make("p", { class: "soft" }, "xKillerMaverick looks at it himself. He gets this install's ID and what the app found. Until then you are not reminded."),
+      make("p", { class: "soft" }, "xKiller Clan looks at it. We get this install's ID and what the app found. Until then you are not reminded."),
       elmAll,
       make("div", { class: "foot" }, button("Close", () => close()), make("button", { type: "submit", class: "button primary" }, "Send")),
     );

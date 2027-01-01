@@ -53,7 +53,7 @@ When it finds one, a message says why, and that the app is not intended for comm
 
 Choose **Not a business** in the message. From then on you are not reminded.
 
-While activation is on, xKillerMaverick looks at the report himself. You see what is sent, and can add a line about your server. Only when he disagrees do the messages come back.
+While activation is on, xKiller Clan looks at the report. You see what is sent, and can add a line about your server. Only when we disagree do the messages come back.
 
 ### If you are a business
 
@@ -61,19 +61,19 @@ Enter a product key, and the messages end at once. While activation is on, whoev
 
 ### Blocking
 
-While activation is on, xKillerMaverick can block an install, a computer or an IP address on xkillerclan.com. Only he can, with one exception: he can switch on that copies with changed program code are blocked by themselves. A blocked app starts nothing new. A running server goes on, stopping and backing up still work, and nothing is deleted. From there you can ask to be unblocked, and a product key ends the block.
+While activation is on, xKiller Clan can block an install, a computer or an IP address on xkillerclan.com. Only we can, with one exception: we can switch on that copies with changed program code are blocked by themselves. A blocked app starts nothing new. A running server goes on, stopping and backing up still work, and nothing is deleted. From there you can ask to be unblocked, and a product key ends the block.
 
 **A changed copy** can repair itself with one click: only the changed files, or the whole app, from GitHub. Then the block ends by itself. Other colors, pictures or words are no change. You may change the app for yourself, as [the license](LICENSE) says; the block only closes xkillerclan.com for that copy.
 
 ### Activation
 
-xKillerMaverick turns activation on or off on xkillerclan.com, for everybody at once. While it is off, no install has an ID there and nobody can be blocked.
+xKiller Clan turns activation on or off on xkillerclan.com, for everybody at once. While it is off, no install has an ID there and nobody can be blocked.
 
 While it is on, every install activates itself, for free and without an account. Setup and About show a line about it. The app asks again at each start and once a day if it may go on. Without the internet, in offline mode or when the website is away, everything works all the same, and the app tries again later.
 
 ### What is free can change
 
-xKillerMaverick decides on xkillerclan.com which parts are free, for everybody at once and never for one person. A part that is no longer free shows a lock and says why. Your servers and your files stay as they are. Starting and stopping your server, updates of the app and getting your files back always stay free.
+xKiller Clan decides on xkillerclan.com which parts are free, for everybody at once and never for one person. A part that is no longer free shows a lock and says why. Your servers and your files stay as they are. Starting and stopping your server, updates of the app and getting your files back always stay free.
 
 A part can also be paused for everybody, for example when a new Palworld broke it. The app tells you about every change, with the reason.
 
@@ -87,7 +87,7 @@ When a message, a picture or an update looks like somebody broke into the websit
 
 ### Paid links
 
-xkillerclan.com can have a page with links that pay xKillerMaverick a commission. The app only points to it, says that the links are paid, and has a switch to hide that. Using them does not make your use commercial, and changes nothing about what is free.
+xkillerclan.com can have a page with links that pay xKiller Clan a commission. The app only points to it, says that the links are paid, and has a switch to hide that. Using them does not make your use commercial, and changes nothing about what is free.
 
 ### What the website hears
 
@@ -110,9 +110,9 @@ The website sees your IP address as well, as every website does. It never gets y
 
 ## The legal part
 
-The app is under the [PolyForm Noncommercial License 1.0.0](LICENSE). In addition, xKillerMaverick, the licensor, permits every use listed under "Always free" above.
+The app is under the [PolyForm Noncommercial License 1.0.0](LICENSE). In addition, xKiller Clan, the licensor, permits every use listed under "Always free" above.
 
-Every other use needs written permission from xKillerMaverick. An active product key that he gave out is that permission, for the person or company it was made for, on the computer where it is entered.
+Every other use needs written permission from xKiller Clan. An active product key that we gave out is that permission, for the person or company it was made for, on the computer where it is entered.
 
 Copies of version 2 published here before that license was added, on December 27, 2026, were under the MIT License and stay under it. The older versions in the history were made by Andrew Rutherford, who keeps all rights to them.
 

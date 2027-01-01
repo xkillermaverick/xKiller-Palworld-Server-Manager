@@ -164,7 +164,7 @@ Under Settings, App, choose Save report. It leaves out passwords, addresses and 
 
 **Andrew Rutherford ([Andrew1175](https://github.com/Andrew1175))** made the original [Palworld Dedicated Server Manager](https://github.com/Andrew1175/Palworld-Dedicated-Server-Manager). This project began as a fork of it and exists because of his work. If it helped you, [buy Andrew a beer](https://www.buymeacoffee.com/thewisestguy). His thanks to his supporters daisame.bsky.social and CBesty stay here too.
 
-Version 2 is made by [xKillerMaverick](https://www.buymeacoffee.com/xkillermaverick). It was written from the beginning and contains none of the original code.
+Version 2 is made by [xKiller Clan](https://www.buymeacoffee.com/xkillermaverick). It was written from the beginning and contains none of the original code.
 
 Thank you to everyone whose projects showed what server owners need: thijsvanloef, zaigie, HaitaoJin, tianyu-00, diogomartino, nomomo, SSyl, shupershuff, PrakashMandal-IV, RNZ01, Kvitekvist, Wad3M, Lukium, TRRabbit, palworldlol, shanebionic, Takaro, CubeCoders, Pterodactyl, Pelican and LinuxGSM. Their ideas helped, and none of their code is used here.
 

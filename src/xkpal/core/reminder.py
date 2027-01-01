@@ -67,7 +67,7 @@ class Reminder:
         objUsage = self._objEngine.objUsage
         if not self.needed or not self.options.blnOwnerReads or self._objEngine.objLicense.notice or objUsage.blocked:
             return ""
-        strWhy = "xKillerMaverick looked at your report. This is commercial use."
+        strWhy = "xKiller Clan looked at your report. This is commercial use."
         lstWords = [strWhy if objUsage.judged else objUsage.signs[0].strReason, WORDS]
         if self.reported:
             lstWords.append("Without a license, this install can be blocked.")

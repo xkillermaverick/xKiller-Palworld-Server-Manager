@@ -18,7 +18,7 @@ BEGIN
             VALUE "FileDescription", "xKiller Palworld Server Manager"
             VALUE "FileVersion", "@VERSION@"
             VALUE "InternalName", "xKiller Palworld Server Manager"
-            VALUE "LegalCopyright", "xKillerMaverick. PolyForm Noncommercial 1.0.0"
+            VALUE "LegalCopyright", "xKiller Clan. PolyForm Noncommercial 1.0.0"
             VALUE "OriginalFilename", "xKiller Palworld Server Manager.exe"
             VALUE "ProductName", "xKiller Palworld Server Manager"
             VALUE "ProductVersion", "@VERSION@"

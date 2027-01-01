@@ -2,11 +2,11 @@
 
 Version 2, December 28, 2026
 
-xKillerMaverick makes this app and runs xkillerclan.com. This page says what stays with you, and what leaves your computer.
+xKiller Clan makes this app and runs xkillerclan.com. This page says what stays with you, and what leaves your computer.
 
 ## What stays on your computer
 
-Worlds, backups, settings, passwords, chat, and who your players are. xKillerMaverick never gets any of it. There are no ads, no statistics about you, and nothing is sold.
+Worlds, backups, settings, passwords, chat, and who your players are. xKiller Clan never gets any of it. There are no ads, no statistics about you, and nothing is sold.
 
 Passwords and keys are encrypted, or kept in the password store of your system.
 

@@ -18,7 +18,7 @@ The smallest theme has two colors:
 {
   "format": 1,
   "name": "Night shift",
-  "by": "xKillerMaverick",
+  "by": "xKiller Clan",
   "dark": {
     "window": "#101020",
     "text": "#EEEEFF"

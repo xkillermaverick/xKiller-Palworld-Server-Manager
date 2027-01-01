@@ -161,7 +161,7 @@ def report(frmWindow: Window) -> bool:
         objEngine.objUsage.report()
         frmWindow.say("You will not be reminded again.", "good")
         return True
-    strText = "xKillerMaverick looks at it himself. He gets this install's ID and what the app found."
+    strText = "xKiller Clan looks at it. We get this install's ID and what the app found."
     if not objEngine.objUsage.blocked:
         strText = f"{shown(strText)} {shown('Until then you are not reminded.')}"
     strTitle = "Ask to be unblocked" if objEngine.objUsage.blocked else "Report a false alarm"

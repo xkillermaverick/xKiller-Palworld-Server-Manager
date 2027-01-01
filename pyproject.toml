@@ -9,7 +9,7 @@ description = "A free app for Windows, Linux and Mac that installs, runs, backs 
 readme = "README.md"
 license = "PolyForm-Noncommercial-1.0.0"
 license-files = ["LICENSE", "COMMERCIAL-USE.md", "THIRD-PARTY.md", "src/xkpal/assets/fonts/OFL.txt", "src/xkpal/assets/icons/LICENSE", "src/xkpal/assets/game-license.txt"]
-authors = [{ name = "xKillerMaverick" }]
+authors = [{ name = "xKiller Clan" }]
 requires-python = ">=3.13"
 classifiers = [
   "Operating System :: Microsoft :: Windows",

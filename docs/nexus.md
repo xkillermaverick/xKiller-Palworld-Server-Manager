@@ -47,4 +47,4 @@ Nexus Mods asks for a name, a short description, a logo and a build to test. Sen
 > A build to test: https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/releases/latest
 >
 > Thank you,
-> xKillerMaverick
+> xKiller Clan

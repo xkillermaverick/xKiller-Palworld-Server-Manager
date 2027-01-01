@@ -2,7 +2,7 @@
 
 Version 2, December 28, 2026
 
-This agreement is between you and xKillerMaverick, who makes xKiller Palworld Server Manager ("the app") and runs xkillerclan.com ("the website"). It covers both.
+This agreement is between you and xKiller Clan, who makes xKiller Palworld Server Manager ("the app") and runs xkillerclan.com ("the website"). It covers both.
 
 By choosing Agree or installing the app, you accept it. If you do not accept it, do not use the app. If you are too young to accept an agreement where you live, a parent or guardian has to do it for you. If you accept it for a company, you confirm that you may.
 
@@ -48,7 +48,7 @@ Nobody promises that they work without errors or interruptions, that they fit th
 
 ## 7. Limit of liability
 
-AS FAR AS THE LAW ALLOWS, XKILLERMAVERICK IS NOT LIABLE FOR ANY DAMAGE THAT COMES FROM THE APP, THE WEBSITE OR THIS AGREEMENT. THAT INCLUDES LOST OR DAMAGED WORLDS, FILES AND DATA, LOST MONEY, PLAYERS AND TIME, A SERVER OR COMPUTER THAT IS DOWN OR WAS BROKEN INTO, AND ANY INDIRECT DAMAGE, ALSO WHEN IT COULD HAVE BEEN EXPECTED.
+AS FAR AS THE LAW ALLOWS, XKILLER CLAN IS NOT LIABLE FOR ANY DAMAGE THAT COMES FROM THE APP, THE WEBSITE OR THIS AGREEMENT. THAT INCLUDES LOST OR DAMAGED WORLDS, FILES AND DATA, LOST MONEY, PLAYERS AND TIME, A SERVER OR COMPUTER THAT IS DOWN OR WAS BROKEN INTO, AND ANY INDIRECT DAMAGE, ALSO WHEN IT COULD HAVE BEEN EXPECTED.
 
 WHERE LIABILITY CANNOT BE RULED OUT BUT CAN BE LIMITED, IT IS LIMITED TO WHAT YOU PAID FOR THE APP IN THE 12 MONTHS BEFORE THE DAMAGE.
 
@@ -56,7 +56,7 @@ Nothing here limits liability that the law does not allow to be limited. Dependi
 
 ## 8. Claims by others
 
-As far as the law allows, if somebody makes a claim against xKillerMaverick because of how you used the app, because of your server, or because you broke this agreement, you cover the costs that you caused.
+As far as the law allows, if somebody makes a claim against xKiller Clan because of how you used the app, because of your server, or because you broke this agreement, you cover the costs that you caused.
 
 ## 9. Your data
 
@@ -64,9 +64,9 @@ The privacy page says what stays on your computer, and what the website hears.
 
 ## 10. Paid links
 
-xkillerclan.com can have links to shops that pay xKillerMaverick a commission when you buy something there. They are marked as paid links. The app itself has no such links. It can point to that page and says that it is about paid links. You can turn that hint off under Settings, App.
+xkillerclan.com can have links to shops that pay xKiller Clan a commission when you buy something there. They are marked as paid links. The app itself has no such links. It can point to that page and says that it is about paid links. You can turn that hint off under Settings, App.
 
-What you buy there is between you and that shop, under its own agreement. xKillerMaverick does not sell it and is not responsible for it, as far as the law allows. Using such a link does not make your use of the app commercial.
+What you buy there is between you and that shop, under its own agreement. xKiller Clan does not sell it and is not responsible for it, as far as the law allows. Using such a link does not make your use of the app commercial.
 
 ## 11. The end
 

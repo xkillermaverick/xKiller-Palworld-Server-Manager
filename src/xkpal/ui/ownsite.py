@@ -445,7 +445,7 @@ class OwnSite(QWidget):
         pnlLooks = Form(self.objBridge, "Appearance")
         pnlLooks.switch("Website for visitors", "", self.objOptions, "blnWebsite", lambda _blnOn: self.refresh())
         pnlLooks.text("Name", "", self.objOptions, "strTitle", "Server name", intLimit=60)
-        pnlLooks.text("Sign-in message", "", self.objOptions, "strWelcome", "Ask Maverick for an account", intLimit=200)
+        pnlLooks.text("Sign-in message", "", self.objOptions, "strWelcome", "Ask Anna for an account", intLimit=200)
         lstThemes, _dicWrong = themefile.available(self.objEngine.objPaths.themes)
         lstFiles = [("", "Same as the app"), (themefile.NONE, "Standard")]
         lstFiles += [(objTheme.strId, objTheme.strName) for objTheme in lstThemes]

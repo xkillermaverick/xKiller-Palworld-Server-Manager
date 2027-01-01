@@ -421,9 +421,7 @@ class Linked(Tool):
 
     def _link(self) -> None:
         """Links the two accounts, after asking for a name."""
-        strName = Ask.words(
-            self.frmWindow, "Name this player", "Only you see it, here in the list.", "Link", strHint="Maverick"
-        )
+        strName = Ask.words(self.frmWindow, "Name this player", "Only you see it, here in the list.", "Link", strHint="Anna")
         if not strName:
             return
         objNow, objOther = (Account(wgtItem.strId, _shown(wgtItem)) for wgtItem in (self.wgtNow, self.wgtOther))

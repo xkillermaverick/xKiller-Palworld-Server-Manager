@@ -182,7 +182,7 @@ class About(Page):
         lblLogo = QLabel()
         lblLogo.setPixmap(logo.picture(120, self.devicePixelRatioF()))
         wgtApp = Section(APP_NAME)
-        wgtApp.add(label(f"Version {__version__}, by xKillerMaverick"))
+        wgtApp.add(label(f"Version {__version__}, by xKiller Clan"))
         wgtApp.add(label("Free for everyone who plays for fun, however many friends you have.", "soft"))
         self.lblStanding = label("")
         wgtApp.add(self.lblStanding)
@@ -234,9 +234,7 @@ class About(Page):
         self.add(pnlFirst)
 
         pnlMine = Card("Support this version")
-        pnlMine.add_row(
-            button("Buy xKillerMaverick a coffee", lambda: go("https://www.buymeacoffee.com/xkillermaverick")), 1
-        )
+        pnlMine.add_row(button("Buy us a coffee", lambda: go("https://www.buymeacoffee.com/xkillermaverick")), 1)
         self.add(pnlMine)
 
         pnlIdeas = Group(
