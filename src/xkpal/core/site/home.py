@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 from aiohttp import web
 
+from .. import brand
 from ..paths import asset
 from ..reminder import WORDS
 from .answering import answered
@@ -42,10 +43,15 @@ def filled(strTemplate: str, dicParts: dict[str, str]) -> str:
     return _GAP.sub(lambda mchGap: dicParts[mchGap[1]], strTemplate)
 
 
-def loader(dicLoader: dict[str, Any], strLogo: str) -> str:
-    """The loading screen. It stands in the page itself, so it is the first thing that shows."""
+def loader(dicLoader: dict[str, Any], strLogo: str, strClan: str = "") -> str:
+    """The loading screen. It stands in the page itself, so it is the first thing that shows.
+
+    ``strClan`` is what it says without a commercial license, with the logo that belongs to it.
+    """
     if dicLoader["kind"] == "none":
         return ""
+    if strClan:
+        dicLoader, strLogo = {**dicLoader, "logo": True, "text": strClan}, "/images/loading.png"
     strPicture = f'<img src="{html.escape(strLogo)}" alt="" width="64" height="64">' if dicLoader["logo"] else ""
     strText = f"<p>{html.escape(dicLoader['text'])}</p>" if dicLoader["text"] else ""
     return (
@@ -135,7 +141,7 @@ class Home:
                 "here": html.escape(strHere + objRequest.path),
                 "stamp": dicLive["stamp"],
                 "motion": "" if dicDesign["look"]["motion"] else " data-still",
-                "loader": loader(dicDesign["loader"], strLogo),
+                "loader": loader(dicDesign["loader"], strLogo, "" if brand.works(self._objEngine) else brand.CLAN),
                 # Nothing inside can end the block that holds it.
                 "content": json.dumps(dicShown, ensure_ascii=False).replace("<", "\\u003c"),
             },

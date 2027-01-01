@@ -80,7 +80,7 @@ main:focus { outline: none; }
 .menu .choice[aria-current] > .icon:last-child { color: var(--ink); }
 @media (hover: hover) { .menu .choice:hover { background: var(--glass-box); } }
 @keyframes unfold { from { opacity: 0; scale: 0.96; } }
-.logo { display: flex; align-items: center; gap: 14px; }
+.logo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .logo img { width: 64px; height: 64px; border-radius: 15px; object-fit: contain; }
 .pages { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .pages h3 { font-size: var(--small); color: var(--soft); padding: 14px 8px 4px; }
@@ -421,6 +421,23 @@ dialog[open], dialog form { display: flex; flex-direction: column; }
 .said .icon { color: var(--good); margin-top: 2px; }
 .said.bad .icon { color: var(--bad); }
 .said.shown { opacity: 1; translate: -50% 0; }
+
+/* The loading screen: the two halves of the logo meet, and a ring turns until the page is there. The app opens the same way. */
+
+.opening {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 20px;
+  background: var(--window); color: var(--text); font: 400 var(--size)/var(--high) var(--letters), var(--others), system-ui, sans-serif;
+  text-align: center; transition: opacity 0.3s, visibility 0.3s;
+}
+.opening.gone { opacity: 0; visibility: hidden; }
+.opening p { font-size: 19px; font-weight: 600; }
+.halves { position: relative; width: 96px; height: 96px; }
+.halves img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; clip-path: inset(0 55.9% 0 0); animation: meet 0.62s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; --away: -74px; }
+.halves img + img { clip-path: inset(0 0 0 43.6%); --away: 74px; }
+.opening i { width: 30px; height: 30px; border: 3px solid rgb(128 128 128 / 0.19); border-top-color: #0a84ff; border-radius: 50%; animation: ring 0.9s linear infinite; }
+@keyframes meet { from { transform: translateX(var(--away)); opacity: 0.25; } }
+@keyframes ring { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .halves img { animation: none; } .opening i { animation-duration: 6s; } }
 
 /* Before signing in */
 

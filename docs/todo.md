@@ -147,7 +147,7 @@ Running many
 
 Looking professional
 
-- [x] Own name, logo and links on the control panel, its sign-in page and in the window (Your brand, with a commercial license). Colors and an address of its own were there before.
+- [x] Own logo, name and links on the control panel and its sign-in page, free for everybody (the logo at the top left, Logo and name). With a commercial license also in the window, on the start screen of the app and on the loading screens of both websites, which say xKiller Clan otherwise (`core/brand.py`, `core/preloader.py`). Colors and an address of its own were there before.
 - [x] The logo as a button: the other servers, the pages on a phone, the websites and the links behind it.
 - [x] Emails to customers in own words: welcome, new password, ends soon, paused and back again (Customers, Emails to customers; `core/business/mail.py`). Off until somebody turns it on. Tried with a stand-in mail server only.
 - [x] A public status page with planned maintenance: the element "Time online" of the website shows a bar for each day and when the server closes for work.

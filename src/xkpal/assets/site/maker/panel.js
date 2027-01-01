@@ -300,7 +300,7 @@ export class Panel {
         flip("Sign in", dicTop.control, frame(dicTop, "control")),
       ),
       fold("Footer", "separator-horizontal", writing("Text", own(dicFoot.text), frame(dicFoot, "text", true)), entries(this.draft, { id: "links", title: "Links", fields: [{ id: "title", title: "Text", kind: "line", usual: "" }, { id: "link", title: "Link to", kind: "link", usual: "" }] }, dicFoot.links, (fncDo = () => {}, strWhat = "", blnWords = false) => this.draft.change(`foot ${strWhat || fresh()}`, fncDo, { strTell: "frame", blnWords }), (...lstMore) => this.control(...lstMore))),
-      fold("Loading screen", "refresh-cw", pickOne("Animation", dicLoader.kind, LOADERS, load("kind")), flip("Logo", dicLoader.logo, load("logo")), typing("Text", own(dicLoader.text), load("text"), { maxlength: 80 }), button("Preview", () => this.play(), "", "play")),
+      fold("Loading screen", "refresh-cw", pickOne("Animation", dicLoader.kind, LOADERS, load("kind")), ...(dicAll.loading ? [make("p", { class: "soft" }, "It says xKiller Clan. With a commercial license, it shows your own logo and text.")] : [flip("Logo", dicLoader.logo, load("logo")), typing("Text", own(dicLoader.text), load("text"), { maxlength: 80 })]), button("Preview", () => this.play(), "", "play")),
       fold(
         "Advanced",
         "settings-2",
@@ -349,8 +349,11 @@ export class Panel {
     const { loader: dicLoader, top: dicTop, own: blnOwn } = this.draft.design;
     this.canvas.root.querySelector(".loader")?.remove();
     if (dicLoader.kind === "none") return;
-    const elmLogo = dicLoader.logo ? make("img", { src: dicTop.logo ? `/media/${dicTop.logo}` : "/images/mark.png", alt: "" }) : null;
-    const elmLoader = make("div", { class: "loader", "data-kind": dicLoader.kind }, make("div", { class: "turn" }, make("i"), make("i"), make("i"), elmLogo), dicLoader.text ? make("p", blnOwn ? { translate: "no" } : {}, dicLoader.text) : null);
+    const strClan = this.draft.all.loading;
+    const strLogo = strClan ? "/images/loading.png" : dicTop.logo ? `/media/${dicTop.logo}` : "/images/mark.png";
+    const elmLogo = strClan || dicLoader.logo ? make("img", { src: strLogo, alt: "" }) : null;
+    const strText = strClan || dicLoader.text;
+    const elmLoader = make("div", { class: "loader", "data-kind": dicLoader.kind }, make("div", { class: "turn" }, make("i"), make("i"), make("i"), elmLogo), strText ? make("p", blnOwn || strClan ? { translate: "no" } : {}, strText) : null);
     elmLoader.style.position = "absolute";
     this.canvas.root.append(elmLoader);
     this.playing = setTimeout(() => elmLoader.remove(), 2800);

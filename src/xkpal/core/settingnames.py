@@ -199,6 +199,8 @@ NAMES = {
     "brand.website": "Website",
     "brand.discord": "Discord",
     "brand.help": "Help",
+    "brand.loading": "Text while it loads",
+    "brand.panel": "On the control panel",
     "site.port": "Port",
     "site.reach": "Open for",
     "site.website": "Website for visitors",

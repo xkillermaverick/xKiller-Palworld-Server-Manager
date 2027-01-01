@@ -1,8 +1,9 @@
-"""What opens behind the logo in the sidebar, and the question for the brand of a business."""
+"""What opens behind the logo in the sidebar, and the question for an own logo and name."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -10,11 +11,10 @@ from PySide6.QtCore import QBuffer, QByteArray, Qt
 from PySide6.QtGui import QIcon, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QFileDialog, QLabel, QLineEdit, QMenu
 
-from ..core import account, brand, commercial, free
+from ..core import brand, commercial
 from ..core.airlock import AirlockError, gate
 from ..core.language import Name, shown
 from ..core.linked import neighbours
-from ..core.settings import BrandSettings
 from . import theme
 from .license import NeedsLicense
 from .links import go, show_place
@@ -30,6 +30,7 @@ FIELDS = (
     ("strDiscord", "Discord", "discord.gg/…", 300),
     ("strHelp", "Help", "help@example.com", 300),
 )
+LOADING = ("strLoading", "Text while it loads", "Wolf Hosting", brand.LONGEST)
 
 
 def fill(mnuHome: QMenu, frmWindow: Window) -> None:
@@ -60,7 +61,7 @@ def fill(mnuHome: QMenu, frmWindow: Window) -> None:
         pthServer = objEngine.objLayout.pthRoot
         add("folder", "Server folder", lambda: show_place(pthServer))
     mnuHome.addSeparator()
-    add("gem", "Your brand", lambda: change(frmWindow))
+    add("gem", "Logo and name", lambda: change(frmWindow))
     add("info", "About", lambda: frmWindow.open("about"))
 
 
@@ -100,14 +101,18 @@ class YourBrand(Ask):
 
     def __init__(self, frmWindow: Window) -> None:
         """Shows what is saved."""
-        super().__init__(frmWindow, "Your brand", "On the control panel, its sign-in page and in this window.", "Save")
-        self.objEngine, self.bytLogo = frmWindow.objEngine, None
+        blnAll = commercial.may_use(frmWindow.objEngine, brand.SWITCH)
+        strWhere = "On the control panel and its sign-in page."
+        if blnAll:
+            strWhere = "On the control panel, in this window and while something loads."
+        super().__init__(frmWindow, "Logo and name", strWhere, "Save")
+        self.frmWindow, self.objEngine, self.bytLogo = frmWindow, frmWindow.objEngine, None
         self.lblLogo = QLabel()
         self.btnNone = button("Remove", lambda: self._show(b""))
         self.layFields.addLayout(row(self.lblLogo, button("Choose a picture", self._choose), self.btnNone, 1))
         self.layFields.addSpacing(8)
         self.dicFields: dict[str, QLineEdit] = {}
-        for strPlace, strTitle, strSample, intMost in FIELDS:
+        for strPlace, strTitle, strSample, intMost in (*FIELDS, LOADING) if blnAll else FIELDS:
             txtField = self.dicFields[strPlace] = QLineEdit(getattr(self.objEngine.settings.objBrand, strPlace))
             txtField.setPlaceholderText(strSample)
             txtField.setMaxLength(intMost)
@@ -117,7 +122,12 @@ class YourBrand(Ask):
             self.layFields.addWidget(lblTitle)
             self.layFields.addWidget(txtField)
             self.layFields.addSpacing(6)
-        if brand.works(self.objEngine):
+        if not blnAll:
+            self.layFields.addWidget(
+                label("This window and the loading screens say xKiller Clan. A commercial license changes that.", "soft")
+            )
+            self.layFields.addLayout(row(button("Enter product key", self._license), 1))
+        if brand.on_panel(self.objEngine):
             self.layButtons.insertWidget(0, button("Turn off", self._turn_off))
         self._draw(brand.saved_logo(self.objEngine))
 
@@ -157,6 +167,13 @@ class YourBrand(Ask):
         self.lblProblem.setText(shown(str(excError)))
         self.lblProblem.show()
 
+    def _license(self) -> None:
+        """Asks for a product key, and opens this again with everything it allows."""
+        objAsk = NeedsLicense(self.frmWindow, "Your own logo and name in the app itself are for businesses.")
+        if objAsk.exec() == NeedsLicense.DialogCode.Accepted:
+            self.reject()
+            change(self.frmWindow)
+
     def _turn_off(self) -> None:
         """Shows the app's own name and logo again."""
         brand.turn_off(self.objEngine)
@@ -164,7 +181,11 @@ class YourBrand(Ask):
 
     def accept(self) -> None:
         """Saves it. What cannot be used is said right here."""
-        objNew = BrandSettings(**{strPlace: txtField.text() for strPlace, txtField in self.dicFields.items()})
+        # What is not asked for without a license is kept.
+        objNew = replace(
+            self.objEngine.settings.objBrand,
+            **{strPlace: txtField.text() for strPlace, txtField in self.dicFields.items()},
+        )
         try:
             brand.keep(self.objEngine, objNew, self.bytLogo)
         except (brand.BrandError, OSError) as excError:
@@ -174,14 +195,5 @@ class YourBrand(Ask):
 
 
 def change(frmWindow: Window) -> None:
-    """Opens the question for the brand. What it needs is asked first."""
-    objEngine = frmWindow.objEngine
-    strSwitch = f"business.{brand.SWITCH}"
-    if strSwitch not in free.disabled(objEngine) and not commercial.may_use(objEngine, brand.SWITCH):
-        objAsk = NeedsLicense(frmWindow, "Your own name and logo are for businesses. Everything else stays free.")
-        if objAsk.exec() != NeedsLicense.DialogCode.Accepted:
-            return
-    if not objEngine.objFeatures.may_use(brand.SWITCH):
-        frmWindow.say(account.refusal(objEngine, strSwitch) or account.NOT_FREE, "warn")
-        return
+    """Opens the question for the own logo and name."""
     YourBrand(frmWindow).exec()

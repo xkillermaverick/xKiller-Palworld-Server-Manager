@@ -142,8 +142,8 @@ class Host:
 
     @property
     def sign(self) -> str:
-        """What stands beside the logo: the brand of a business, or else the name of the site."""
-        return brand.name(self.objEngine) or self.title
+        """What stands beside the logo: the name somebody gave it, or else the name of the site."""
+        return brand.panel_name(self.objEngine) or self.title
 
     def colors(self, dicLook: Mapping[str, Any] | None = None) -> tuple[Palette, Palette, str]:
         """The colors for a device in light and in dark, and "light" or "dark" when the theme has only that one.

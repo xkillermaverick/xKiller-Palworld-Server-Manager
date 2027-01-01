@@ -102,7 +102,7 @@ class Mail:
         if not objRules.blnOn or not objCustomer.strEmail:
             return False
         strSubject, strText, _blnOwn = self.words(strKind)
-        strSite = brand.name(self._objEngine) or self._objEngine.settings.objSite.strTitle.strip() or "Palworld"
+        strSite = brand.panel_name(self._objEngine) or self._objEngine.settings.objSite.strTitle.strip() or "Palworld"
         for strGap, strValue in ({"name": objCustomer.strName, "site": strSite} | dicGaps).items():
             strSubject, strText = (strOne.replace(f"{{{strGap}}}", strValue) for strOne in (strSubject, strText))
         self._objEngine.background(lambda: self._deliver(objCustomer, strSubject, strText, strSite), "letters")

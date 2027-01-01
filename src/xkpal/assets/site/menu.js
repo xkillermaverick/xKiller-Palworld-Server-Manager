@@ -25,7 +25,7 @@ export async function menu(elmFrom, objSite, { title: strTitle, server: dicServe
     const lstServers = dicMe.servers.length > 1 ? dicMe.servers.map((dicOne) => line("server", dicOne.name, () => close(() => turnTo(dicOne.id)), { own: true, now: dicOne.id === dicServer.id })) : [];
     const blnHome = dicMe.home && !dicMe.links.some((dicOne) => dicOne.name === "Website");
     const lstLinks = [blnHome ? line("globe", "Open website", HOME) : null, ...dicMe.links.map((dicOne) => line(dicOne.icon, dicOne.name, dicOne.link))].filter(Boolean);
-    const lstMine = dicMe.brand ? [line("gem", "Your brand", () => close(() => change(objSite)))] : [];
+    const lstMine = dicMe.brand ? [line("gem", "Logo and name", () => close(() => change(objSite)))] : [];
     const lstGroups = [lstServers.length ? [make("h3", {}, "Servers"), ...lstServers] : [], lstLinks, lstMine].filter((lstOne) => lstOne.length);
     return [make("div", { class: "pages" }, ...lstPages), ...lstGroups.flatMap((lstOne, intAt) => (intAt ? [make("hr"), ...lstOne] : lstOne))];
   }, "menu");
@@ -50,15 +50,12 @@ async function square(filPicture) {
   throw new Error("The picture is not one this app can use.");
 }
 
-/** Changes the name, the logo and the links of whoever runs this. */
+/** Changes the logo, the name and the links at the top left. The app and the loading screens follow with a license. */
 async function change(objSite) {
-  let dicNow = await get("/api/brand");
-  if (!dicNow.may) {
-    if (!(await (await import("/site/pages/license.js")).enter())) return;
-    dicNow = await get("/api/brand");
-  }
+  const dicNow = await get("/api/brand");
   let strLogo = null; // null keeps the logo, "" takes it away.
-  const blnDone = await open("Your brand", (close) => {
+  const enter = async () => (await (await import("/site/pages/license.js")).enter()) && change(objSite);
+  const varDone = await open("Logo and name", (close) => {
     const elmSeen = make("img", { src: dicNow.logo && dicNow.on ? "/images/mark.png" : "", alt: "", hidden: !(dicNow.logo && dicNow.on) });
     const elmFile = make("input", { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: true });
     const btnNone = button("Remove", () => {
@@ -83,12 +80,15 @@ async function change(objSite) {
       discord: field("Discord", { maxlength: 300, value: dicNow.discord, inputmode: "url", placeholder: "discord.gg/…" }),
       help: field("Help", { maxlength: 300, value: dicNow.help, placeholder: "help@example.com" }, "A web address or an email address."),
     };
+    if (dicNow.may) dicFields.loading = field("Text while it loads", { maxlength: 40, value: dicNow.loading, placeholder: dicNow.name || "Wolf Hosting" }, "On every loading screen, with your logo.");
+    const elmMore = dicNow.may ? null : make("p", { class: "soft" }, make("span", {}, "The loading screens and the app itself say xKiller Clan. A commercial license changes that."), " ", button("Enter product key", () => close(enter), "plain"));
     const elmWrong = make("p", { class: "wrong", role: "alert" });
     const elmForm = make(
       "form",
       { method: "dialog", novalidate: true },
       make("div", { class: "logo" }, elmSeen, button("Choose a picture", () => elmFile.click()), btnNone, elmFile),
       ...Object.values(dicFields).map((objOne) => objOne.elmAll),
+      elmMore,
       elmWrong,
       make(
         "div",
@@ -111,6 +111,7 @@ async function change(objSite) {
     });
     return [elmForm];
   });
+  if (typeof varDone === "function") await varDone();
   // The name and the logo stand on the sign-in page, in the browser's tab and on every other page.
-  if (blnDone) location.reload();
+  else if (varDone) location.reload();
 }

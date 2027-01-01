@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/theme.css">
 <link rel="stylesheet" href="/site/site.css">
 <link rel="preload" href="/site/Inter-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/images/loading.png" as="image">
 <link rel="modulepreload" href="/site/dom.js">
 <link rel="modulepreload" href="/site/link.js">
 <link rel="modulepreload" href="/site/sky.js">
@@ -26,6 +27,11 @@
 <script type="module" src="/site/site.js"></script>
 </head>
 <body>
+<div class="opening" id="opening" role="status">
+<div class="halves"><img src="/images/loading.png" alt=""><img src="/images/loading.png" alt=""></div>
+<p translate="no">{{loading}}</p>
 <noscript>This site needs JavaScript. It only runs its own files.</noscript>
+<i></i>
+</div>
 </body>
 </html>

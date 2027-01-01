@@ -29,6 +29,9 @@ const PAGES = {
   customers: ["Customers", "users-round"],
   account: ["Your account", "user"],
 };
+// The loading screen stands in the page itself. It moves out of the way of everything that is drawn meanwhile.
+const elmOpening = document.getElementById("opening");
+document.documentElement.append(elmOpening);
 const ON_PHONE = 4; // Pages in the bar at the bottom of a phone. The rest is behind "More".
 
 const objNews = new News();
@@ -432,4 +435,17 @@ document.addEventListener("visibilitychange", () => {
 addEventListener("unhandledrejection", (objEvent) => {
   if (!objEvent.reason?.quiet) say(objEvent.reason?.message || "That did not work.", true);
 });
-begin();
+
+/** The loading screen goes once there is something to see. The first time, the halves of its logo may meet before. */
+function opened() {
+  let blnSeen = false;
+  try {
+    blnSeen = sessionStorage.getItem("palworld-opened") === "1";
+    sessionStorage.setItem("palworld-opened", "1");
+  } catch {
+    /* A browser that keeps nothing shows all of it each time. */
+  }
+  elmOpening.addEventListener("transitionend", () => elmOpening.remove());
+  setTimeout(() => elmOpening.classList.add("gone"), blnSeen ? 0 : Math.max(0, 900 - performance.now()));
+}
+begin().finally(opened);

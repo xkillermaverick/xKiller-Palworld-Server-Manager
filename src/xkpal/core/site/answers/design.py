@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ... import access, catalog, colors, themefile
+from ... import access, brand, catalog, colors, themefile
 from ...events import Kind
 from ...paths import asset
 from ..design import bundle, check, elements, looks, seen, starts
@@ -65,6 +65,8 @@ def everything(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str,
         "settings": [[objOne.strKey, objOne.strLabel] for objOne in catalog.SETTINGS if objOne.strKey not in CLOSED],
         "starts": [{"id": strId, "title": strTitle} for strId, strTitle, _fncMake in starts.STARTS],
         "name": objHost.title,
+        # What the loading screen says, unless it may say something else.
+        "loading": "" if brand.works(objHost.objEngine) else brand.CLAN,
         **objHost.scenery(),
     }
 

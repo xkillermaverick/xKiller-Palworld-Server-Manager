@@ -262,7 +262,7 @@ Names and first values are also in `palworld-manager.json` of each release: `fre
 | `part.servers` | Multiple servers | free |  |
 | `part.games` | Other games | free | They go on, but nobody looks after them |
 | `business.customers` | Customers | **license** |  |
-| `business.brand` | Your brand | **license** | The app shows its own name and logo |
+| `business.brand` | Your brand | **license** | The app and the loading screens show its own name and logo. On the control panel an own logo and name are free |
 | `part.addon_updates` | Add-on updates | free |  |
 | `part.piece_updates` | Python and package updates | free | Security updates are missing |
 | `page.players` | Players | free |  |

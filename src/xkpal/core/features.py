@@ -241,7 +241,7 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "brand",
         "Your brand",
-        "Your own name, logo and links, in the app and on the control panel.",
+        "Your own logo and name in the app itself and on the loading screens.",
         "brand",
         blnCommercial=True,
     ),

@@ -4,6 +4,7 @@
  * before anything larger is loaded. It draws in a thread of its own, so the ring turns evenly while the program works.
  *
  * It needs the icon of the program as resource 1, and the libraries gdiplus, gdi32, user32 and advapi32.
+ * With a commercial license it shows somebody's own logo and text, which the program wrote down in the registry.
  * A click ends it. Somebody who turned animations off in Windows, or the start screen off in the program, never sees it.
  */
 #ifndef PRELOADER_H
@@ -55,6 +56,9 @@ int WINAPI GdipDeleteFont(void *);
 int WINAPI GdipCreateStringFormat(int, WORD, void **);
 int WINAPI GdipSetStringFormatAlign(void *, int);
 int WINAPI GdipDeleteStringFormat(void *);
+int WINAPI GdipCreateBitmapFromFile(const WCHAR *, void **);
+int WINAPI GdipCreateHICONFromBitmap(void *, HICON *);
+int WINAPI GdipDisposeImage(void *);
 int WINAPI GdipDrawString(void *, const WCHAR *, int, const void *, const PreloaderBox *, const void *, const void *);
 
 /* What the thread needs to know. */
@@ -66,6 +70,8 @@ static struct {
     BOOL blnFound;
     DWORD intFrom;              /* How much of it was seen already, in milliseconds. */
     int intDots;                /* 96 for a normal screen, more for a fine one. */
+    WCHAR strText[82];          /* Somebody's own text, or nothing. */
+    WCHAR strLogo[MAX_PATH];    /* The file with somebody's own logo, or nothing. */
     HWND ptrWindow;
 } objPreloader;
 
@@ -87,6 +93,34 @@ static DWORD preloader_choice(const WCHAR *strPlace, const WCHAR *strName, DWORD
         intValue = intElse;
     RegCloseKey(ptrKey);
     return intValue;
+}
+
+/* A text in the registry of this user. It stays empty when there is none, or when it is too long. */
+static void preloader_words(const WCHAR *strPlace, const WCHAR *strName, WCHAR *strInto, DWORD intRoom)
+{
+    HKEY ptrKey;
+    DWORD intSize = (intRoom - 1) * sizeof(WCHAR), intKind = 0;
+
+    ZeroMemory(strInto, intRoom * sizeof(WCHAR));
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, strPlace, 0, KEY_QUERY_VALUE, &ptrKey) != ERROR_SUCCESS)
+        return;
+    if (RegQueryValueExW(ptrKey, strName, NULL, &intKind, (BYTE *)strInto, &intSize) != ERROR_SUCCESS || intKind != REG_SZ)
+        ZeroMemory(strInto, intRoom * sizeof(WCHAR));
+    RegCloseKey(ptrKey);
+}
+
+/* Somebody's own logo as an icon, or nothing when the file is gone or no picture. */
+static HICON preloader_own(void)
+{
+    void *ptrPicture = NULL;
+    HICON ptrIcon = NULL;
+
+    if (objPreloader.strLogo[0] == 0 || GdipCreateBitmapFromFile(objPreloader.strLogo, &ptrPicture) != 0)
+        return NULL;
+    if (GdipCreateHICONFromBitmap(ptrPicture, &ptrIcon) != 0)
+        ptrIcon = NULL;
+    GdipDisposeImage(ptrPicture);
+    return ptrIcon;
 }
 
 /* A click on it, and nothing else. */
@@ -306,7 +340,9 @@ static DWORD WINAPI preloader_runs(void *ptrUnused)
     SelectObject(ptrSheet, preloader_sheet(ptrScreen, intWide, intHigh, &lstDots));
     ptrLogo = CreateCompatibleDC(ptrScreen);
     SelectObject(ptrLogo, preloader_sheet(ptrScreen, intLogo, intLogo, &lstLogo));
-    ptrIcon = (HICON)LoadImageW(ptrHere, MAKEINTRESOURCEW(1), IMAGE_ICON, PRELOADER_ICON, PRELOADER_ICON, 0);
+    ptrIcon = preloader_own();
+    if (ptrIcon == NULL)
+        ptrIcon = (HICON)LoadImageW(ptrHere, MAKEINTRESOURCEW(1), IMAGE_ICON, PRELOADER_ICON, PRELOADER_ICON, 0);
     if (objPreloader.ptrWindow == NULL || lstDots == NULL || lstLogo == NULL || ptrIcon == NULL)
         return 0;
     preloader_icon(ptrScreen, ptrIcon, lstLogo, intLogo);
@@ -349,7 +385,9 @@ static HANDLE preloader_begin(const WCHAR *strTitle, const WCHAR *strUntil, cons
     SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &blnMoves, 0);
     if (!blnMoves || GetSystemMetrics(SM_REMOTESESSION) || preloader_choice(strPlace, L"Preloader", 1) == 0)
         return NULL;
-    objPreloader.strTitle = strTitle;
+    preloader_words(strPlace, L"Own-Text", objPreloader.strText, 82);
+    preloader_words(strPlace, L"Own-Logo", objPreloader.strLogo, MAX_PATH);
+    objPreloader.strTitle = objPreloader.strText[0] != 0 ? objPreloader.strText : strTitle;
     objPreloader.strUntil = strUntil;
     objPreloader.intFrom = blnGoesOn ? PRELOADER_MEET : 0;
     objPreloader.blnDark = preloader_choice(strPlace, L"Dark",

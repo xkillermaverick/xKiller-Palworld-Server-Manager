@@ -164,7 +164,7 @@ class License:
             return (
                 "Customers is paused until you enter a commercial license. The servers keep running."
                 if blnRenting
-                else "Your brand is hidden until you enter a commercial license."
+                else "Your brand in the app is hidden until you enter a commercial license."
             )
         return (
             f"Customers needs a commercial license. Without one it stops on {text.date(grace_ends(self._objEngine))}."

@@ -6,6 +6,7 @@ import asyncio
 import functools
 import gzip
 import hashlib
+import html
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -29,9 +30,9 @@ PLUGIN_RULES = (
 
 
 @functools.lru_cache(maxsize=300)
-def _packed(strFile: str, _intChanged: int, _intSize: int) -> tuple[str, bytes, bytes]:
+def _packed(strFile: str, _intChanged: int, _intSize: int, strLoading: str = "") -> tuple[str, bytes, bytes]:
     """A file with a mark of what is in it, once as it is and once packed. It is read again when it has changed."""
-    bytWhole = Path(strFile).read_bytes()
+    bytWhole = Path(strFile).read_bytes().replace(b"{{loading}}", html.escape(strLoading).encode())
     return hashlib.sha256(bytWhole).hexdigest()[:24], bytWhole, gzip.compress(bytWhole, 9, mtime=0)
 
 
@@ -78,14 +79,14 @@ class Pages:
         return objAnswer
 
     @staticmethod
-    def _text(objRequest: web.Request, pthFile: Path) -> web.Response:
+    def _text(objRequest: web.Request, pthFile: Path, strLoading: str = "") -> web.Response:
         """A file made of text, or only word that the browser's own copy is still the newest.
 
         This is done by hand, because aiohttp packs the empty body of a 304 as well. Those few bytes would then stand in
         front of the next answer on the same connection, and the browser would throw that one away.
         """
         objStat = pthFile.stat()
-        strMark, bytWhole, bytPacked = _packed(str(pthFile), objStat.st_mtime_ns, objStat.st_size)
+        strMark, bytWhole, bytPacked = _packed(str(pthFile), objStat.st_mtime_ns, objStat.st_size, strLoading)
         if any(objTag.value in (strMark, "*") for objTag in objRequest.if_none_match or ()):
             objAnswer = web.Response(status=304)
         elif "gzip" in objRequest.headers.get("Accept-Encoding", "").lower():
@@ -97,8 +98,11 @@ class Pages:
         return objAnswer
 
     def control(self, objRequest: web.Request) -> web.StreamResponse:
-        """The control panel is one page. Everything else happens inside it."""
-        return self._file(objRequest, self._pthPages / "index.html", blnKeep=False)
+        """The control panel is one page. Everything else happens inside it, and the loading screen stands in it already."""
+        objAnswer = self._text(objRequest, self._pthPages / "index.html", brand.loading(self._objEngine))
+        objAnswer.headers["Content-Type"] = "text/html; charset=utf-8"
+        objAnswer.headers["Cache-Control"] = "no-cache"
+        return objAnswer
 
     async def _control(self, objRequest: web.Request) -> web.StreamResponse:
         """The control panel at its own address."""
@@ -122,10 +126,13 @@ class Pages:
         return objAnswer
 
     async def _shared(self, objRequest: web.Request) -> web.StreamResponse:
-        """Icons and pictures, which the app itself uses too. The logo can be the one of a business, or change with an update."""
+        """Icons and pictures, which the app itself uses too. The logo can be somebody's own, or change with an update."""
         pthFile = _inside(asset(objRequest.path.split("/")[1]), objRequest.match_info["name"])
         if pthFile.name == "mark.png":
-            return self._file(objRequest, brand.logo(self._objEngine) or pthFile, blnKeep=False)
+            return self._file(objRequest, brand.panel_logo(self._objEngine) or pthFile, blnKeep=False)
+        if pthFile.name == "loading.png":
+            pthOwn = pthFile.with_name("mark.png")
+            return self._file(objRequest, brand.logo(self._objEngine) or pthOwn, blnKeep=False)
         return self._file(objRequest, pthFile, blnKeep=True)
 
     async def _words(self, objRequest: web.Request) -> web.StreamResponse:

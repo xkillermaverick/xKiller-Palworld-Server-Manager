@@ -85,12 +85,16 @@ class HomeNameSettings:
 
 @dataclass(slots=True)
 class BrandSettings:
-    """What a business calls itself, and where its links lead. The logo is a file beside the settings."""
+    """The name and the links on the control panel. The logo is a file beside the settings."""
 
     strName: str = ""
     strWebsite: str = ""
     strDiscord: str = ""
     strHelp: str = ""
+    # What stands below the logo while the app and the websites load. Only with a commercial license.
+    strLoading: str = ""
+    # Shown on the control panel. Anybody may have that.
+    blnPanel: bool = False
 
 
 @dataclass(slots=True)

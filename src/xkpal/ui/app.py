@@ -16,7 +16,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .. import APP_ID, APP_NAME, __version__, start
-from ..core import administrator, agreement, autostart, desktop, pieces, power, preloader, uninstall, unpack
+from ..core import administrator, agreement, autostart, brand, desktop, pieces, power, preloader, uninstall, unpack
 from ..core.engine import Engine
 from ..core.files import read_json
 from ..core.language import shown
@@ -133,7 +133,7 @@ def _opening(objPaths: AppPaths, objOptions: argparse.Namespace) -> Opening | No
     if preloader.showing():
         # The program people open has shown its own since the first moment, and ends it when the window is there.
         return None
-    wgtOpening = Opening(APP_NAME, str(_saved_choice(objPaths, "theme") or "dark"))
+    wgtOpening = Opening(preloader.own(objPaths.pthRoot)[0] or APP_NAME, str(_saved_choice(objPaths, "theme") or "dark"))
     wgtOpening.start()
     return wgtOpening
 
@@ -163,7 +163,7 @@ def run(objOptions: argparse.Namespace) -> int:
         )
         return 1
 
-    show_logo(objApp, objPaths)
+    show_logo(objApp, objPaths, preloader.own(objPaths.pthRoot)[1])
 
     strName = "xkpal-" + hashlib.sha256(str(objPaths.pthRoot).lower().encode()).hexdigest()[:24]
     objTurn = Turn(objPaths.pthRoot)
@@ -258,7 +258,9 @@ def run(objOptions: argparse.Namespace) -> int:
     intCode = objApp.exec()
     if pieces.is_finished():
         objLook = objEngine.settings.objInterface
-        preloader.remember(objLook.blnStartScreen and not objLook.blnStartMinimized, objLook.strTheme)
+        blnWanted, pthLogo = objLook.blnStartScreen and not objLook.blnStartMinimized, brand.logo(objEngine)
+        strText = brand.loading(objEngine) if brand.works(objEngine) else ""
+        preloader.remember(objPaths.pthRoot, blnWanted, objLook.strTheme, strText, pthLogo)
     if not objOptions.self_test:
         pieces.prove()
     objListener.close()

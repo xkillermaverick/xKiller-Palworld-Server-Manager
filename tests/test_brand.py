@@ -1,4 +1,4 @@
-"""The brand of a business: who may have one, what is refused, and where its name and logo stand."""
+"""An own logo and name: free on the control panel, with a license in the app and on the loading screens."""
 
 from __future__ import annotations
 
@@ -13,9 +13,10 @@ from PySide6.QtGui import QColor, QImage
 from conftest import Bench, free_port, spin, until
 from test_license import DAY, Maker, maker
 from test_site_server import PASSWORD, Browser
-from xkpal.core import account, brand, commercial
+from xkpal.core import account, brand, commercial, preloader
 from xkpal.core.logo import LogoChanged
 from xkpal.core.settings import BrandSettings
+from xkpal.core.site import home
 from xkpal.ui import branding, logo, sidebar
 
 __all__ = ["maker"]
@@ -89,6 +90,29 @@ def test_only_a_license_brings_it(bench: Bench, maker: Maker) -> None:
     assert objEngine.settings.objBrand.strName == "Wolf Hosting" and brand.saved_logo(objEngine) is not None
 
 
+def test_the_control_panel_is_free_and_the_loading_screens_are_not(bench: Bench, maker: Maker) -> None:
+    """Without a license everything that loads says xKiller Clan, whatever somebody typed."""
+    objEngine = bench.objEngine
+    brand.keep(objEngine, BrandSettings("Wolf Hosting", "wolf.example", strLoading="Howling"), painted())
+    assert brand.panel_name(objEngine) == "Wolf Hosting" and brand.panel_logo(objEngine) and brand.links(objEngine)
+    assert (brand.name(objEngine), brand.logo(objEngine), brand.loading(objEngine)) == ("", None, "xKiller Clan")
+    account.use_key(objEngine, maker.key())
+    brand.keep(objEngine, objEngine.settings.objBrand)
+    until(lambda: objEngine.objFeatures.get(brand.SWITCH))
+    assert brand.loading(objEngine) == "Howling" and brand.logo(objEngine) is not None
+    objEngine.settings.objBrand.strLoading = ""
+    assert brand.loading(objEngine) == "Wolf Hosting"
+
+
+def test_the_next_start_shows_what_was_written_down(tmp_path: Path) -> None:
+    """The settings are not there yet when the start screen is."""
+    assert preloader.own(tmp_path) == ("", None)
+    preloader.remember(tmp_path, True, "dark", "Howling", tmp_path / "brand.png")
+    assert preloader.own(tmp_path) == ("Howling", tmp_path / "brand.png")
+    preloader.remember(tmp_path, True, "dark")
+    assert preloader.own(tmp_path) == ("", None)
+
+
 def test_it_goes_on_for_a_month_without_a_license(bench: Bench) -> None:
     objEngine, objUse = bench.objEngine, bench.objEngine.settings.objUse
     objEngine.settings.objBrand = BrandSettings("Wolf Hosting")
@@ -127,16 +151,22 @@ def test_the_control_panel_wears_it(bench: Bench, boss: Browser, maker: Maker) -
     }
     bytOwn = boss.ask("GET", "/images/mark.png")[1]
     assert boss.ask("GET", "/api/brand")[1]["may"] is False
-    assert boss.ask("POST", "/api/brand", dicNew)[0] == 400
-    account.use_key(bench.objEngine, maker.key())
+    assert b'<p translate="no">xKiller Clan</p>' in boss.ask("GET", "/control")[1]
     assert boss.ask("POST", "/api/brand", dicNew | {"discord": "javascript:alert(1)"})[0] == 400
     assert boss.ask("POST", "/api/brand", dicNew | {"logo": "no base64"})[0] == 400
-    assert boss.ask("POST", "/api/brand", dicNew)[0] == 200
-    until(lambda: bench.objEngine.objFeatures.get(brand.SWITCH))
+    assert boss.ask("POST", "/api/brand", dicNew | {"loading": "Howling"})[0] == 200
     dicMe = boss.ask("GET", "/api/me")[1]
     assert dicMe["links"] == [{"name": "Discord", "icon": "message-circle", "link": "https://discord.gg/wolf"}]
     assert dicMe["brand"] is True and boss.ask("GET", "/api/hello")[1]["title"] == "Wolf Hosting"
-    assert boss.ask("GET", "/images/mark.png")[1] != bytOwn
+    bytNew = boss.ask("GET", "/images/mark.png")[1]
+    assert bytNew != bytOwn
+    # What loads stays as it is, until there is a license.
+    assert boss.ask("GET", "/images/loading.png")[1] == bytOwn and b"Howling" not in boss.ask("GET", "/control")[1]
+    account.use_key(bench.objEngine, maker.key())
+    assert boss.ask("POST", "/api/brand", dicNew | {"loading": "<b>Howling"})[0] == 200
+    until(lambda: bench.objEngine.objFeatures.get(brand.SWITCH))
+    assert boss.ask("GET", "/images/loading.png")[1] == bytNew
+    assert b"&lt;b&gt;Howling" in boss.ask("GET", "/control")[1]
     # Somebody who only looks can follow the links, and change nothing.
     objGuest = Browser(bench.objEngine.objFeatures.get("site").objServer)
     assert objGuest.sign_in("Guest")[0] == 200
@@ -162,7 +192,7 @@ def test_the_menu_behind_the_logo(window: Any, maker: Maker, monkeypatch: pytest
     branding.fill(wgtLogo.mnuHome, window)
     dicLines = {actOne.text(): actOne for actOne in wgtLogo.mnuHome.actions() if actOne.text()}
     assert list(dicLines)[:2] == ["First server", "Hard mode"]
-    assert "Website" in dicLines and "Help" not in dicLines and list(dicLines)[-2:] == ["Your brand", "About"]
+    assert "Website" in dicLines and "Help" not in dicLines and list(dicLines)[-2:] == ["Logo and name", "About"]
     dicLines["Website"].trigger()
     dicLines["First server"].trigger()
     dicLines["Hard mode"].trigger()
@@ -186,3 +216,12 @@ def test_the_window_wears_the_brand(window: Any, maker: Maker, tmp_path: Path) -
     assert logo.picture(64).toImage().pixelColor(4, 32).green() > 200
     brand.turn_off(window.objEngine)
     spin(lambda: logo._pthSaved is None)
+
+
+def test_the_loading_screen_of_the_website_says_whose_it_is() -> None:
+    """What the owner typed for it is kept, and shows with a license."""
+    dicOwn = {"kind": "ring", "logo": False, "text": "Mine"}
+    strFree = home.loader(dicOwn, "/media/a.png", brand.CLAN)
+    assert "<p>xKiller Clan</p>" in strFree and "/images/loading.png" in strFree and "Mine" not in strFree
+    assert "<p>Mine</p>" in home.loader(dicOwn, "/media/a.png") and "img" not in home.loader(dicOwn, "/media/a.png")
+    assert home.loader(dicOwn | {"kind": "none"}, "", brand.CLAN) == ""
