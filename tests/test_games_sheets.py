@@ -20,7 +20,15 @@ def _sample(objField: catalog.Field) -> str:
             return f"{objField.dblLow if objField.dblLow is not None else min(3, objField.dblHigh or 3):g}"
         case "list":
             return '["a", "b"]'
-    return "Clan & <Friends>"
+    return "Clan & Friends" if objField.blnPlace else "Clan & <Friends>"
+
+
+def test_what_names_a_folder_has_no_signs_windows_refuses() -> None:
+    """On Windows the folder could not be made, and nothing would be saved."""
+    objField = next(objGame for objGame in catalog.all_games() if objGame.strId == "avorion").field("GalaxyName")
+    assert objField.blnPlace
+    assert "folder" in objField.wrong("Clan <1>")
+    assert not objField.wrong("Clan 1")
 
 
 def _begin(objSheet: catalog.Sheet) -> str:

@@ -55,6 +55,8 @@ class Field:
     dblHigh: float | None
     strUnit: str
     blnHidden: bool
+    # It names a folder or a file of the game.
+    blnPlace: bool
 
     @property
     def ours(self) -> bool:
@@ -86,6 +88,8 @@ class Field:
             return f"{self.strName}: one line, without special signs."
         if self.blnStart and '"' in strNew:
             return f"{self.strName}: without quotes."
+        if self.blnPlace and any(strOne in '<>:"|?*' for strOne in strNew):
+            return f'{self.strName}: without < > : " | ? *, because a folder gets this name.'
         if self.strKind == "choice" and strNew not in [strValue for strValue, _strName in self.tupChoices]:
             return f"{self.strName}: choose one from the list."
         if self.strKind != "number" or not strNew:
@@ -212,10 +216,11 @@ class Game:
     @cached_property
     def fields(self) -> tuple[Field, ...]:
         """Every setting."""
-        return tuple(self._field(dicRow) for dicRow in self._dicForm.get("f") or ())
+        strPaths = " ".join(_text(dicRow, "f") for dicRow in self._dicForm.get("w") or ())
+        return tuple(self._field(dicRow, strPaths) for dicRow in self._dicForm.get("f") or ())
 
     @staticmethod
-    def _field(dicRow: Mapping[str, Any]) -> Field:
+    def _field(dicRow: Mapping[str, Any], strPaths: str) -> Field:
         """Reads one setting."""
         strKind, lstOptions = _text(dicRow, "k"), dicRow.get("o") or []
         tupChoices = tuple(
@@ -241,6 +246,7 @@ class Game:
             _number(dicRow, "hi"),
             _text(dicRow, "u"),
             bool(dicRow.get("b")) or strKind == "hidden",
+            f"{{{{{_text(dicRow, 'i')}}}}}" in strPaths,
         )
 
     @cached_property
