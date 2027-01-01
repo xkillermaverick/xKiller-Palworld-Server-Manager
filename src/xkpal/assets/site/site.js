@@ -20,6 +20,7 @@ const PAGES = {
   files: ["Files", "folder"],
   events: ["Events", "bell"],
   report: ["Report", "activity"],
+  help: ["Help", "circle-question-mark"],
   website: ["Website", "app-window"],
   games: ["Other games", "gamepad-2"],
   websites: ["Other websites", "panels-top-left"],

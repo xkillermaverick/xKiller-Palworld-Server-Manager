@@ -19,6 +19,7 @@ from ..business.desk import Desk
 from ..business.shop import Heard
 from ..colors import Palette
 from ..events import Kind, Level
+from ..helpdesk import HelpBook
 from ..settings import SiteSettings
 from ..tasks import Task
 from ..whom import asked_by
@@ -55,6 +56,7 @@ PAGES = (
     ("files", "Files"),
     ("events", "Events"),
     ("report", "Report"),
+    ("help", "Help"),
     ("website", "Website"),
     ("games", "Other games"),
     ("websites", "Other websites"),
@@ -107,6 +109,7 @@ class Host:
         self.objHere = Here()
         self.objCompany = Company(self)
         self.objSecond = Second(self)
+        self.objHelp = HelpBook(objEngine.objPaths.questions)
         self.objShield = Shield(self.pthKeep / "blocks.json", self.options, self._blocked)
         self.objPlugins = Plugins(self.pthKeep / "plug-ins")
         self.objDesign = Kept(self.pthKeep / "website", lambda: objEngine.settings.objScanner.blnRedraw)
@@ -235,6 +238,7 @@ class Host:
             "files": "files",
             "events": "events",
             "report": "view",
+            "help": "view",
             "website": "design",
             "games": "games",
             "websites": "sites",

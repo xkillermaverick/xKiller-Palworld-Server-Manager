@@ -40,6 +40,7 @@ PLACES = {
     Kind.THREAT: "protection:Virus scanners",
     Kind.WATCH: "protection",
     Kind.UNREACHABLE: "servers",
+    Kind.QUESTION: "remote",
 }
 
 

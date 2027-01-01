@@ -212,6 +212,22 @@ select.field { width: auto; max-width: 100%; }
 .limits summary::-webkit-details-marker { display: none; }
 .limits summary .icon { width: 16px; height: 16px; color: var(--soft); transition: transform 0.15s; }
 .limits[open] summary .icon { transform: rotate(90deg); }
+
+/* Help: a question that opens, with what both sides said */
+
+.question summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; }
+.question summary::-webkit-details-marker { display: none; }
+.question > summary .words { min-width: 0; overflow-wrap: anywhere; }
+.question > summary .pill { flex: none; font-size: var(--small); }
+.question .noted summary { justify-content: flex-start; color: var(--ink); }
+.question .noted p { margin: 0 0 8px; }
+.question .noted small { display: block; }
+.trouble > .icon { flex: none; color: var(--warn); }
+.trouble > .words { flex: 1; }
+.said-in { margin: 10px 48px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--raised); overflow-wrap: anywhere; }
+.said-in.mine { margin: 10px 0 0 48px; }
+.said-in p { margin: 2px 0 0; white-space: pre-wrap; }
+.question > .named { margin-top: 12px; }
 .limits .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
 .servers { border: 0; padding: 0; margin: 0; min-width: 0; font-weight: 500; }
 .copied { display: flex; align-items: center; gap: 10px; }

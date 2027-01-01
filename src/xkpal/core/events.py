@@ -60,6 +60,7 @@ class Kind(StrEnum):
     CHAT = "chat.command"
     PERSON = "people.changed"
     SIGN_IN = "site.sign_in"
+    QUESTION = "people.question"
     NOTE = "note"
     GREETING = "greeting"
 

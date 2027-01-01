@@ -41,6 +41,7 @@ KINDS = (
     (Kind.THREAT, "A virus scanner warns about a file"),
     (Kind.WATCH, "The protection watch noticed something"),
     (Kind.UNREACHABLE, "A linked server does not answer"),
+    (Kind.QUESTION, "Somebody asks for help"),
 )
 
 

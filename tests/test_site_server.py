@@ -173,6 +173,7 @@ def test_signing_in_and_out(opened: Open) -> None:
         "files",
         "events",
         "report",
+        "help",
         "website",
         "people",
     ]

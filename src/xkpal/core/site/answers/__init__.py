@@ -60,6 +60,7 @@ def routes() -> list[Route]:
         files,
         friends,
         games,
+        help,
         license,
         linked,
         managers,
@@ -78,6 +79,7 @@ def routes() -> list[Route]:
         account,
         server,
         report,
+        help,
         world,
         worldedit,
         timetable,
@@ -100,11 +102,11 @@ def routes() -> list[Route]:
 
 def for_every_server() -> list[Route]:
     """What this website also passes on to the other servers of whoever signed in."""
-    from . import server, timetable, world, worldedit
+    from . import help, report, server, timetable, world, worldedit
 
     lstAll = [
         objRoute
-        for objPart in (server, world, worldedit, timetable)
+        for objPart in (server, report, help, world, worldedit, timetable)
         for objRoute in objPart.ROUTES
         if objRoute.fncAnswer not in (server.hold, server.allow)
     ]

@@ -194,6 +194,11 @@ class AppPaths:
         return self.pthRoot / "crashes.json"
 
     @property
+    def questions(self) -> Path:
+        """What people asked on the page Help of the control panel."""
+        return self.pthRoot / "questions.json"
+
+    @property
     def watched(self) -> Path:
         """The fingerprints of the server's program files, for the protection watch."""
         return self.pthRoot / "watched.json"

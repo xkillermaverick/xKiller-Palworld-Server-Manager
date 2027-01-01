@@ -42,7 +42,7 @@ GROUPS: tuple[tuple[str, frozenset[str] | None], ...] = (
     ),
     ("Protection", frozenset({Kind.WATCH, Kind.THREAT, Kind.PLAYER_RULE, Kind.PLAYER_MODERATED})),
     ("Commands", frozenset({Kind.COMMAND, Kind.CHAT})),
-    ("Settings and people", frozenset({Kind.SETTING, Kind.PERSON, Kind.SIGN_IN})),
+    ("Settings and people", frozenset({Kind.SETTING, Kind.PERSON, Kind.SIGN_IN, Kind.QUESTION})),
 )
 DAYS = ((1, "Last 24 hours"), (7, "Last 7 days"), (30, "Last 30 days"), (0, "Any time"))
 
