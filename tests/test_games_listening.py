@@ -24,6 +24,7 @@ class Halo:
         self.intPort, self.strTalk, self.lstHeard = free_port(), strTalk, list[dict[str, Any]]()
         self._objLoop, self._evtOpen = asyncio.new_event_loop(), threading.Event()
         self._lstLines: list[Any] = []
+        self.dicSays: dict[str, dict[str, Any]] = {}
         threading.Thread(target=self._run, daemon=True).start()
         assert self._evtOpen.wait(10)
 
@@ -41,6 +42,10 @@ class Halo:
                 self.lstHeard.append(dicSaid)
                 if dicSaid["type"] == "auth":
                     await objLine.send_json({"type": "auth", "ok": dicSaid["password"] == "secret"})
+                elif dicSaid["type"] == "command":
+                    dicReply = self.dicSays.get(dicSaid[HALO[self.strTalk][2]], {"ok": False, "text": "No."})
+                    await objLine.send_json({"type": "event", "event": "chat"})
+                    await objLine.send_json({"type": "reply", "id": dicSaid["id"], "ok": True} | dicReply)
             return objLine
 
         async def begin() -> None:

@@ -28,6 +28,7 @@ class GameRanking(Page):
         self.tblAll = Table(
             [
                 ("Player", lambda objOne: objOne.strName, lambda objOne: objOne.strName.casefold()),
+                ("Rank", lambda objOne: objOne.intRank or "", lambda objOne: (objOne.intRank, objOne.intXp)),
                 ("Level", lambda objOne: objOne.level, lambda objOne: objOne.worth),
                 ("Played", lambda objOne: text.duration(objOne.dblPlayed), lambda objOne: objOne.dblPlayed),
                 ("Wins", lambda objOne: objOne.intWins, lambda objOne: objOne.intWins),
@@ -50,9 +51,10 @@ class GameRanking(Page):
         pnlAll.add_row(self.btnSave, self.btnAnew, 1)
         self.add(pnlAll)
         frmHow = Form(frmWindow.objBridge)
-        frmHow.switch("Ranking", "Time, rounds and wins make a level from 1 to 50.", objServer.objOwn, "blnLadder")
+        strHow = "A level for time and rounds, and a rank for playing well, where the game tells points."
+        frmHow.switch("Ranking", strHow, objServer.objOwn, "blnLadder")
         if objServer.objGame.text("say"):
-            frmHow.switch("Say new levels in the game", "", objServer.objOwn, "blnLevels")
+            frmHow.switch("Say new levels and ranks in the game", "", objServer.objOwn, "blnLevels")
         self.add(frmHow)
         self.finish()
 
@@ -73,7 +75,7 @@ class GameRanking(Page):
             self.frmWindow.objBridge.run(lambda: write_standings(objLadder, Path(strPath)), strSaid="Players saved.")
 
     def _anew(self) -> None:
-        """Everybody begins at level 1, after asking."""
-        if Ask.sure(self, "Start the ranking over?", "Everybody begins at level 1.", "Start over", blnDanger=True):
+        """Everybody begins anew, after asking."""
+        if Ask.sure(self, "Start the ranking over?", "Everybody begins anew.", "Start over", blnDanger=True):
             self.objServer.objLadder.forget()
             self.show_ranking()

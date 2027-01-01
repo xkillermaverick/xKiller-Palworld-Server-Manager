@@ -36,6 +36,7 @@ from . import (
     asking,
     fence,
     fetch,
+    halo2,
     ladder,
     listening,
     loaders,
@@ -329,16 +330,20 @@ class GameServer:
 
         def work() -> None:
             """The slow part, and what is told when it did not work."""
+            blnDone = False
             try:
                 self.strProblem, self.blnHurt = "", False
                 fncDo(objTask)
+                blnDone = True
             except Cancelled:
                 logApp.info("%s: %s was cancelled", self.objOwn.strName, strTitle)
             except PROBLEMS as excError:
                 self.strProblem = str(excError)
                 self.objEngine.report_problem(f"{self.objOwn.strName}: {strTitle}", str(excError))
             finally:
-                if self.strState in (STARTING, STOPPING) and not self.objRunner.running:
+                # One that was started and has ended already is still "starting" for tick(), which says that it crashed.
+                blnFell = blnDone and self.strState == STARTING and self.objOwn.blnOn
+                if self.strState in (STARTING, STOPPING) and not self.objRunner.running and not blnFell:
                     self.strState = OFF
                 self.objTask = None
 
@@ -839,7 +844,14 @@ class GameServer:
 
     def _ask(self) -> None:
         """Asks it who plays, which can take a few seconds."""
-        objNow = asking.look(self.objGame, self.ask_port)
+        strTalk = self.objGame.text("talk")
+        objNow = (
+            talking.who(strTalk, self.talk_port, self.password())
+            if strTalk in talking.HALO
+            else halo2.look(self.objRunner.process)
+            if strTalk == "h2admin"
+            else asking.look(self.objGame, self.ask_port)
+        )
         if self.strState not in (STARTING, ON):
             return
         self.objNow = objNow
@@ -861,10 +873,13 @@ class GameServer:
         lstNow = objNow.lstHere if objNow and objNow.lstHere else [asking.Player(strName) for strName in self.names]
         strMap = objNow.strMap if objNow else ""
         if self.objOwn.blnLadder:
-            for objOne in self.objLadder.look(lstNow, strMap, dblNow):
-                if self.objOwn.blnLevels:
-                    with contextlib.suppress(talking.TalkError):
-                        self.say(f"{objOne.strName} reached level {objOne.level}")
+            lstSay = [
+                f"{objOne.strName} reached level {objOne.level}" for objOne in self.objLadder.look(lstNow, strMap, dblNow)
+            ]
+            lstSay += [f"{objOne.strName} reached rank {objOne.intRank}" for objOne in self.objLadder.lstRose]
+            for strLine in lstSay if self.objOwn.blnLevels else ():
+                with contextlib.suppress(talking.TalkError):
+                    self.say(strLine)
         self._objManners.look(lstNow, strMap, dblNow)
 
     def _mind(self, objOrder: manners.Order) -> None:

@@ -354,7 +354,6 @@
     "hsl({turn}deg {full}% {light}% / {strong})",
     "0 {rise}px",
     "Hp",
-    "Rank",
     "Exp",
     "Slots",
     "Leaf",
@@ -528,5 +527,7 @@
     "~/Palworld server",
     "Palworld {computer}",
     "Node",
-    "speed x{get}{after}"
+    "speed x{get}{after}",
+    "sv_status --json",
+    "sv_players --json"
 ]

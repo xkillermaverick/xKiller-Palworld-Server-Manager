@@ -127,6 +127,22 @@ def test_it_is_found_again_and_still_listens(games, mine) -> None:
     assert _wait(objAgain, lambda: objAgain.strState == OFF and objAgain.objTask is None)
 
 
+def test_one_that_ends_at_once_has_crashed_too(bench, mine, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It was gone before the app had finished starting it. It once stayed off then, and nobody heard of it."""
+    fncStart = mine.objRunner.start
+
+    def start(*lstWith) -> None:
+        """Starts it, and comes back when it has ended already."""
+        fncStart(*lstWith)
+        until(lambda: not mine.objRunner.running)
+
+    monkeypatch.setattr(mine.objRunner, "start", start)
+    (mine.root / "trouble").touch()
+    mine.want(True)
+    assert _wait(mine, lambda: not mine.objOwn.blnOn)
+    assert _events(bench).count(f"{Kind.CRASHED} My world crashed") == 3
+
+
 def test_after_a_crash_it_comes_back_but_not_for_ever(bench, mine) -> None:
     """Twice it is started again. After the third time it stays off, and says so."""
     _run(mine)

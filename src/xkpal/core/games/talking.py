@@ -23,7 +23,7 @@ from collections.abc import Callable
 from urllib.parse import quote
 
 from .. import rcon
-from .asking import ask, clean, line
+from .asking import Now, ask, clean, line, read_halos
 from .catalog import Game
 
 _LOCAL = "127.0.0.1"
@@ -127,8 +127,8 @@ def _battleye(intPort: int, strPassword: str, strCommand: str) -> str:
                     return b"".join(bytPart for _intAt, bytPart in sorted(dicParts.items())).decode("utf-8", "replace")
 
 
-async def _web(strTalk: str, intPort: int, strPassword: str, strCommand: str) -> str:
-    """Rust and the newer servers of Halo, over a WebSocket."""
+async def _web(strTalk: str, intPort: int, strPassword: str, *tupCommands: str) -> list[dict]:
+    """Rust and the newer servers of Halo, over a WebSocket. Only those of Halo take several commands, and tell data."""
     # Loaded only now, because nobody else needs it at the start.
     import aiohttp
 
@@ -159,42 +159,55 @@ async def _web(strTalk: str, intPort: int, strPassword: str, strCommand: str) ->
             raise TalkError("The server did not answer the command.")
 
         if strTalk == "rust":
-            await objLine.send_json({"Identifier": 7, "Message": strCommand, "Name": "xKiller Outpost"})
-            return str((await until(lambda dicOne: dicOne.get("Identifier") == 7)).get("Message", ""))
+            await objLine.send_json({"Identifier": 7, "Message": tupCommands[0], "Name": "xKiller Outpost"})
+            return [{"text": (await until(lambda dicOne: dicOne.get("Identifier") == 7)).get("Message", "")}]
         if strTalk == "dewrito":
             await objLine.send_str(strPassword)
             if await hear() != "accept":
                 raise TalkError(WRONG)
-            await objLine.send_str(strCommand)
-            return await hear()
+            await objLine.send_str(tupCommands[0])
+            return [{"text": await hear()}]
         await objLine.send_json({"type": "auth", "password": strPassword, "by": "xKiller Outpost"})
         if (await until(lambda dicOne: dicOne.get("type") == "auth")).get("ok") is not True:
             raise TalkError(WRONG)
-        await objLine.send_json({"type": "command", "id": 1, strKey: strCommand})
-        dicSaid = await until(lambda dicOne: dicOne.get("type") == "reply" and dicOne.get("id") == 1)
-        strText = str(dicSaid.get("text") or "\n".join(str(varOne) for varOne in dicSaid.get("lines") or ()))
-        if dicSaid.get("ok") is not True:
-            raise TalkError(clean(strText, 300) or "The server refused that.")
-        return strText
+        lstSaid = []
+        for intId, strCommand in enumerate(tupCommands, 1):
+            await objLine.send_json({"type": "command", "id": intId, strKey: strCommand})
+            dicSaid = await until(lambda dicOne, intId=intId: dicOne.get("type") == "reply" and dicOne.get("id") == intId)
+            strText = str(dicSaid.get("text") or "\n".join(str(varOne) for varOne in dicSaid.get("lines") or ()))
+            if dicSaid.get("ok") is not True:
+                raise TalkError(clean(strText, 300) or "The server refused that.")
+            lstSaid.append({"text": strText, "data": dicSaid.get("data")})
+        return lstSaid
+
+
+def _ask_web(strTalk: str, intPort: int, strPassword: str, *tupCommands: str) -> list[dict]:
+    """Waits for the answers, but not for ever."""
+    try:
+        return asyncio.run(asyncio.wait_for(_web(strTalk, intPort, strPassword, *tupCommands), _WAIT))
+    except ImportError as excError:
+        raise TalkError(str(excError)) from excError
+    except Exception as excError:
+        if isinstance(excError, TalkError | OSError):
+            raise
+        # aiohttp has errors of its own, and its import is not at the top.
+        raise ConnectionError(str(excError)) from excError
 
 
 def _over_web(strTalk: str) -> Callable[[int, str, str], str]:
     """The same as the other ways, but for one that speaks over the web."""
+    return lambda intPort, strPassword, strCommand: str(_ask_web(strTalk, intPort, strPassword, strCommand)[0]["text"])
 
-    def run(intPort: int, strPassword: str, strCommand: str) -> str:
-        """Waits for the answer, but not for ever."""
-        objAsk = _web(strTalk, intPort, strPassword, strCommand)
-        try:
-            return asyncio.run(asyncio.wait_for(objAsk, _WAIT))
-        except ImportError as excError:
-            raise TalkError(str(excError)) from excError
-        except Exception as excError:
-            if isinstance(excError, TalkError | OSError):
-                raise
-            # aiohttp has errors of its own, and its import is not at the top.
-            raise ConnectionError(str(excError)) from excError
 
-    return run
+def who(strTalk: str, intPort: int, strPassword: str) -> Now | None:
+    """Who plays on one of the newer servers of Halo, which tell it only to somebody with the password."""
+    lstAsk = ["sv_status --json", "sv_players --json"] if strTalk == "opence" else ["status", "players"]
+    try:
+        lstSaid = _ask_web(strTalk, intPort, strPassword, *lstAsk)
+        dicNow, varWho = (json.loads(dicOne["text"]) if strTalk == "opence" else dicOne["data"] for dicOne in lstSaid)
+        return read_halos(dicNow if isinstance(dicNow, dict) else {}, varWho)
+    except (TalkError, OSError, ValueError):
+        return None
 
 
 _WAYS: dict[str, Callable[[int, str, str], str]] = {

@@ -89,11 +89,13 @@ def test_levels_and_the_file(tmp_path: Path) -> None:
     objAgain = _ladder(tmp_path)
     assert [(objOne.strName, objOne.level, objOne.intRounds) for objOne in objAgain.best()] == [("Ann", 2, 0)]
     write_standings(objAgain, tmp_path / "all.csv")
-    assert "Ann,2,0.2,1," in (tmp_path / "all.csv").read_text("utf-8-sig")
+    assert "Ann,,2,0.2,1," in (tmp_path / "all.csv").read_text("utf-8-sig")
     objAgain.forget()
     assert not _ladder(tmp_path).best()
-    (tmp_path / "ladder.json").write_text('[{"name": 5}, {"name": "Ann", "played": "x"}, 3, {"name": "Bob"}]', "utf-8")
-    assert [objOne.strName for objOne in _ladder(tmp_path).best()] == ["Bob"]
+    (tmp_path / "ladder.json").write_text(
+        '[{"name": 5}, {"name": "Ann", "played": "x"}, 3, {"name": "Bob", "rank": 99}]', "utf-8"
+    )
+    assert [(objOne.strName, objOne.intRank) for objOne in _ladder(tmp_path).best()] == [("Bob", 50)]
 
 
 class _Rules:

@@ -1,6 +1,7 @@
-"""Who plays how much and how well on one server: time, rounds, points, wins, and a level from 1 to 50.
+"""Who plays how much and how well on one server: time, rounds, points, wins, a level and a rank, both from 1 to 50.
 
-It only adds up what the game tells about its players (``asking``). Many games tell no points, and then time alone counts.
+The level only goes up and is for everybody who stays. The rank goes up and down and says how well somebody plays
+(``rating``), so only games that tell points have it. All of it comes out of what the game tells (``asking``).
 Nobody has an account here, so somebody is known by name, and whoever takes another name begins anew.
 """
 
@@ -12,6 +13,7 @@ from pathlib import Path
 
 from ..files import from_row, read_json, to_row, write_json
 from ..sheet import moment, write_sheet
+from . import rating
 from .asking import Player
 
 TOP = 50
@@ -20,6 +22,8 @@ _SAVE_EVERY = 60.0
 # Somebody who was not in one answer may be in the next one. After this long they left.
 _GONE = 40.0
 _LONGEST_STEP = 60.0
+# Whoever was in a round for less than that neither won nor lost it.
+_SURELY_PLAYED = 60.0
 
 
 @dataclass(slots=True)
@@ -35,6 +39,9 @@ class Standing:
     intWins: int = 0
     intPoints: int = 0
     intBest: int = 0
+    # No rank before the first round in which somebody was better than somebody else.
+    intRank: int = 0
+    intXp: int = 0
 
     @property
     def worth(self) -> int:
@@ -60,19 +67,28 @@ class Ladder:
                 objOne = from_row(Standing, varRow)
                 # Somebody may have changed the file by hand.
                 objOne.strName.casefold(), objOne.level, objOne.dblLast + objOne.dblFirst + objOne.intPoints
+                objOne.intRank, objOne.intXp = min(max(int(objOne.intRank), 0), rating.TOP), max(int(objOne.intXp), 0)
             except (AttributeError, TypeError, ValueError):
                 continue
             if objOne.strName:
                 self._dicAll[objOne.strName.casefold()] = objOne
         # Who plays in this round, with the points at the last look.
         self._dicRound: dict[str, Player] = {}
+        self._dicSince: dict[str, float] = {}
+        # Who got a higher rank at the last look.
+        self.lstRose: list[Standing] = []
         self._strMap = ""
         self._dblLooked = self._dblSaved = 0.0
         self._blnNew = False
 
     def best(self, intMost: int = 100) -> list[Standing]:
-        """The best ones first."""
-        return sorted(self._dicAll.values(), key=lambda objOne: (-objOne.worth, -objOne.intPoints, objOne.strName))[:intMost]
+        """The best ones first: by rank where there is one, and then by what they did."""
+
+        def place(objOne: Standing) -> tuple[int, int, int, int, str]:
+            """Smaller is better."""
+            return -objOne.intRank, -objOne.intXp, -objOne.worth, -objOne.intPoints, objOne.strName
+
+        return sorted(self._dicAll.values(), key=place)[:intMost]
 
     def look(self, lstNow: Sequence[Player], strMap: str, dblNow: float) -> list[Standing]:
         """Adds what happened since the last look. Gives those who reached another level."""
@@ -80,6 +96,7 @@ class Ladder:
         strMap = strMap or self._strMap
         dicLevels = {strKey: objOne.level for strKey, objOne in self._dicAll.items()}
         dicNow = {objOne.strName.casefold(): objOne for objOne in lstNow if objOne.strName}
+        self.lstRose = []
         if self._ended(dicNow, strMap):
             self.end()
         dblStep = min(dblNow - self._dblLooked, _LONGEST_STEP) if self._dblLooked else 0.0
@@ -89,6 +106,7 @@ class Ladder:
             objHis.intVisits += blnBack
             objHis.dblPlayed += 0.0 if blnBack else dblStep
             objHis.strName, objHis.dblLast = objOne.strName, dblNow
+            self._dicSince.setdefault(strKey, dblNow)
             objBefore = self._dicRound.get(strKey)
             if objBefore is not None and (objBefore.intPoints or 0) > (objOne.intPoints or 0) and blnBack:
                 # Whoever comes back into the same round starts at nothing again.
@@ -144,8 +162,37 @@ class Ladder:
             objHis.intRounds += 1
             intHis = dicTeams.get(objOne.strTeam) if blnTeams else objOne.intPoints
             objHis.intWins += intMost is not None and objOne.intPoints is not None and intHis == intMost
+        self._rate(dicTeams if blnTeams else {})
         self._dicRound.clear()
+        self._dicSince.clear()
         self._blnNew = True
+
+    def _rate(self, dicTeams: dict[str, int]) -> None:
+        """Gives everybody their rank after a round. In teams the points of the team count, and friends are no opponents.
+
+        Whoever left early is compared with what they had then. Many games tell 0 points for everybody, which says nothing.
+        """
+        dicSure = {
+            strKey: (objOne.strTeam, dicTeams[objOne.strTeam] if dicTeams else objOne.intPoints)
+            for strKey, objOne in self._dicRound.items()
+            if objOne.intPoints is not None
+            and strKey in self._dicAll
+            and self._dicAll[strKey].dblLast - self._dicSince.get(strKey, 0.0) >= _SURELY_PLAYED
+        }
+        if len({intPoints for _strTeam, intPoints in dicSure.values()}) < 2:
+            return
+        dicBefore = {strKey: max(self._dicAll[strKey].intRank, 1) for strKey in dicSure}
+        for strKey, (strTeam, intPoints) in dicSure.items():
+            lstAgainst = [
+                (dicBefore[strOther], (intPoints > intOther) - (intPoints < intOther))
+                for strOther, (strOtherTeam, intOther) in dicSure.items()
+                if strOther != strKey and not (dicTeams and strOtherTeam == strTeam)
+            ]
+            objHis = self._dicAll[strKey]
+            objHis.intXp = max(objHis.intXp + rating.change(dicBefore[strKey], lstAgainst), 0)
+            objHis.intRank = rating.rank(objHis.intXp, dicBefore[strKey])
+            if objHis.intRank > dicBefore[strKey]:
+                self.lstRose.append(objHis)
 
     def close(self) -> None:
         """The server ends. What was played counts, but nobody wins a round that was broken off."""
@@ -153,6 +200,7 @@ class Ladder:
             if strKey in self._dicAll:
                 self._bank(self._dicAll[strKey], objOne)
         self._dicRound.clear()
+        self._dicSince.clear()
         self._dblLooked = 0.0
         self.save()
 
@@ -170,6 +218,7 @@ class Ladder:
         """Begins anew, for example for a new season."""
         self._dicAll.clear()
         self._dicRound.clear()
+        self._dicSince.clear()
         self._blnNew = True
         self.save()
 
@@ -178,10 +227,11 @@ def write_standings(objLadder: Ladder, pthTarget: Path) -> None:
     """Writes everybody into a table for a spreadsheet."""
     write_sheet(
         pthTarget,
-        ("Player", "Level", "Hours", "Visits", "Rounds", "Wins", "Points", "Best round", "First seen", "Last seen"),
+        ("Player", "Rank", "Level", "Hours", "Visits", "Rounds", "Wins", "Points", "Best round", "First seen", "Last seen"),
         (
             (
                 objOne.strName,
+                objOne.intRank or "",
                 objOne.level,
                 round(objOne.dblPlayed / 3600, 1),
                 objOne.intVisits,

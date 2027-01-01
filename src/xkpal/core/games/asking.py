@@ -1,4 +1,4 @@
-"""Asks a server who plays, in the way its game answers: Steam's question, Minecraft's two, Quake's or that of old Halo.
+"""Asks a server who plays, in the way its game answers: Steam's question, Minecraft's two, Quake's, or those of Halo.
 
 A game can answer anything, so every step looks whether there is still something to read. Only this computer is asked.
 """
@@ -6,6 +6,7 @@ A game can answer anything, so every step looks whether there is still something
 from __future__ import annotations
 
 import contextlib
+import http.client
 import json
 import re
 import socket
@@ -20,6 +21,8 @@ _ALL = b"\xff\xff\xff\xff"
 _WAIT = 2.5
 _BEDROCK = frozenset(("minecraft-bedrock", "endstone", "levilamina", "nukkit", "pocketmine-mp"))
 _MOST = 200  # Names. No server here has more players.
+# The teams of Halo in their order.
+TEAMS = ("Red", "Blue", "Green", "Orange", "Purple", "Gold", "Brown", "Pink")
 _PAINT = re.compile(r"\^[0-9a-zA-Z]|§.")
 
 
@@ -306,6 +309,61 @@ def read_halo(bytIs: bytes) -> Now:
     )
 
 
+def _team(varIs: object, blnTeams: bool) -> str:
+    """The name of a team, out of its name or its number. Nothing when nobody plays in teams."""
+    if not blnTeams or isinstance(varIs, bool) or varIs is None:
+        return ""
+    strIs = str(varIs).strip()
+    if strIs.isdecimal():
+        return TEAMS[int(strIs)] if int(strIs) < len(TEAMS) else ""
+    return clean(strIs, 20).capitalize()
+
+
+def _count(varIs: object) -> int | None:
+    """A whole number out of JSON, or nothing."""
+    return int(varIs) if isinstance(varIs, int | float) and not isinstance(varIs, bool) and abs(varIs) < 1e9 else None
+
+
+def read_halos(dicNow: dict, varWho: object) -> Now:
+    """What the newer servers of Halo tell in JSON: the game in ``dicNow``, and the players in a list or beside others."""
+    varAll = varWho.get("players") if isinstance(varWho, dict) else varWho
+    lstAll = [dicOne for dicOne in varAll if isinstance(dicOne, dict)][:_MOST] if isinstance(varAll, list) else []
+    # Halo Online names a team for everybody, and the points of the teams only when there are some.
+    blnTeams = "teamScores" in dicNow if "eldewritoVersion" in dicNow else dicNow.get("teams") is not False
+    lstHere = [
+        Player(
+            strName,
+            _count(dicOne.get("score")),
+            _count(dicOne.get("ping")),
+            _team(dicOne.get("team"), blnTeams),
+        )
+        for dicOne in lstAll
+        if (strName := clean(str(dicOne.get("name") or "")))
+    ]
+    strMap, strType = (
+        clean(str(dicNow.get(strKey) or "")) for strKey in ("map", "variant" if "variant" in dicNow else "mode")
+    )
+    return Now(
+        clean(str(dicNow.get("name") or "")),
+        strMap if strType in ("", "none") else f"{strMap}, {strType}",
+        max(len(lstHere), _count(dicNow.get("numPlayers")) or _count(dicNow.get("players")) or 0),
+        _count(dicNow.get("maxPlayers")) or _count(dicNow.get("max_players")) or 0,
+        clean(str(dicNow.get("eldewritoVersion") or dicNow.get("build") or dicNow.get("version") or "")),
+        lstHere,
+    )
+
+
+def _dewrito(intPort: int) -> Now:
+    """Halo Online has a page with everything, which anybody may open."""
+    objLine = http.client.HTTPConnection(_LOCAL, intPort, timeout=_WAIT)
+    with contextlib.closing(objLine):
+        objLine.request("GET", "/")
+        dicIs = json.loads(objLine.getresponse().read(1_000_000))
+    if not isinstance(dicIs, dict) or "eldewritoVersion" not in dicIs:
+        raise NoAnswer("another answer")
+    return read_halos(dicIs, dicIs)
+
+
 def look(objGame: Game, intPort: int) -> Now | None:
     """Who plays. Nothing when it does not answer: it still starts, or its game does not tell."""
     if not intPort:
@@ -320,9 +378,11 @@ def look(objGame: Game, intPort: int) -> Now | None:
         if strTalk == "quake"
         else _halo
         if strTalk == "sapp"
+        else _dewrito
+        if strTalk == "dewrito"
         else _steam
     )
     try:
         return fncAsk(intPort)
-    except (OSError, ValueError, LookupError, AttributeError, TypeError, NoAnswer):
+    except (OSError, ValueError, LookupError, AttributeError, TypeError, NoAnswer, http.client.HTTPException):
         return None
