@@ -1,6 +1,6 @@
-# xKiller Palworld Server Manager
+# xKiller Outpost
 
-A free app that installs, runs, backs up and looks after a Palworld dedicated server. It is free for everyone who plays for fun, with any number of friends, and needs no account.
+The manager for Palworld servers, called xKiller Palworld Server Manager until version 3.6. A free app that installs, runs, backs up and looks after a Palworld dedicated server. It is free for everyone who plays for fun, with any number of friends, and needs no account.
 
 ![The dashboard, showing players, server speed, memory and the plan for the day](docs/dashboard.webp)
 
@@ -173,6 +173,8 @@ Thank you to everyone whose projects showed what server owners need: thijsvanloe
 ## License
 
 Free for everyone who runs a server for fun: friends, clans, public communities of any size, schools and charities. Donations and memberships that help pay for the server are fine. A business needs a commercial license: for renting out servers, running one for a company, or earning more than the server costs. That license is a product key. It unlocks Customers and the shop, the only two parts that are locked. [What counts as a business](COMMERCIAL-USE.md) says it in full.
+
+You may change the app and share your version. Then [your changes come back](SHARE-BACK.md), so that everybody gets them.
 
 The legal text is the [PolyForm Noncommercial License 1.0.0](LICENSE), and the app also asks you to accept its [user agreement](src/xkpal/assets/agreement.md). Copies of version 2 published here before that license was added, on December 27, 2026, were under the MIT License and stay under it.
 

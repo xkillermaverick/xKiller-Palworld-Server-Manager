@@ -27,7 +27,7 @@ from .tasks import Task
 HIDDEN = 0x08000000 if sys.platform == "win32" else 0  # Windows opens no black window for a program started with this.
 MINUTES = 60
 # What belongs to a version of the app. The rest of a download is only for people who run it with their own Python.
-KEEPS = ("src", "pyproject.toml", "LICENSE", "COMMERCIAL-USE.md", "THIRD-PARTY.md", "README.md")
+KEEPS = ("src", "pyproject.toml", "LICENSE", "SHARE-BACK.md", "COMMERCIAL-USE.md", "THIRD-PARTY.md", "README.md")
 
 
 def running() -> Choice:

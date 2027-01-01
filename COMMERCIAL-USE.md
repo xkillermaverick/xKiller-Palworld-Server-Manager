@@ -13,7 +13,7 @@ The size of your server never matters. Two friends or two thousand members, one 
 - Donations, shared costs and memberships that help pay for the server, also when you thank people with a rank or another extra.
 - Streaming or making videos on your server, also when the videos earn money.
 - Schools, charities, public bodies and other noncommercial organizations.
-- Trying the app out, learning from its code, and changing it for yourself.
+- Trying the app out, learning from its code, and changing it for yourself. When you share a changed version, [send the changes back](SHARE-BACK.md).
 
 ## Needs a commercial license
 
@@ -110,7 +110,7 @@ The website sees your IP address as well, as every website does. It never gets y
 
 ## The legal part
 
-The app is under the [PolyForm Noncommercial License 1.0.0](LICENSE). In addition, xKiller Clan, the licensor, permits every use listed under "Always free" above.
+The app is under the [PolyForm Noncommercial License 1.0.0](LICENSE). In addition, xKiller Clan, the licensor, permits every use listed under "Always free" above. From version 3.7.0 on, [changes that are shared come back](SHARE-BACK.md).
 
 Every other use needs written permission from xKiller Clan. An active product key that we gave out is that permission, for the person or company it was made for, on the computer where it is entered.
 

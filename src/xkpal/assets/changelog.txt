@@ -1,5 +1,9 @@
 Version 3.7.0
 
+The app has a new name: xKiller Outpost
+- It is the same app as the xKiller Palworld Server Manager, and nothing is lost: settings, backups, services and links to other computers stay. On Windows and Linux the next installer changes the name of the program and its shortcuts. On a Mac, drag the new app into Applications and put the old one in the trash.
+- You may still change the app and share your version. New is that the changes come back to us then: SHARE-BACK.md.
+
 New
 - Set up a computer without anybody in front of it: the installer for Windows takes /VERYSILENT, /AGREE=yes for the agreement, and /DEFAULTS="interface.theme=dark" for the settings to start with. Any setting can be named, as it is called in settings.json.
 - Alerts, the bots and what the app says in the game speak your language, or another one you choose beside Language in the settings.

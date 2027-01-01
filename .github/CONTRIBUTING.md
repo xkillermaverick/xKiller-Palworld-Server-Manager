@@ -31,4 +31,5 @@ GitHub runs the same checks on Windows, Linux and Mac.
 - Variables start with a short prefix that says what they hold, such as `strName` or `intPlayers`. Every file, class and function starts with a sentence that explains it.
 - New features are off until somebody turns them on.
 - Words on the screen are short and plain.
+- Sharing a changed version? Then [your changes come back](../SHARE-BACK.md).
 - What you send is used under this project's [license](../LICENSE), and may also be used in versions for businesses, see [COMMERCIAL-USE.md](../COMMERCIAL-USE.md). Only send what you wrote yourself or what its license allows.
