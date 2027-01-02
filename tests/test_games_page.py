@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtWidgets import QMenu, QPushButton
+from PySide6.QtWidgets import QApplication, QMenu, QPushButton
 
 from conftest import spin
 from test_games_server import add_standin, games  # noqa: F401 - the fixture is used by its name
@@ -78,6 +78,15 @@ def test_adding_one(games: Any, window: Any, answers: list, tmp_path: Path) -> N
     frmAsk.txtSearch.setText("OpenCE")
     frmAsk.tblGames.tblView.selectRow(0)
     assert frmAsk.wgtAbout.lblHelp.text().startswith("The first Halo, rebuilt")
+    # It leaves no gap when more lines show up.
+    frmAsk.show()
+    frmAsk.txtSearch.setText("minecraft java")
+    frmAsk.tblGames.tblView.selectRow(0)
+    intHigh = frmAsk.height()
+    QApplication.processEvents()
+    assert abs(intHigh - frmAsk.layBody.heightForWidth(frmAsk.width())) < 3
+    frmAsk.txtSearch.setText("OpenCE")
+    frmAsk.tblGames.tblView.selectRow(0)
     assert frmAsk.wgtNeeds.isVisibleTo(frmAsk) and frmAsk.wgtNeeds.lblHelp.text().startswith("OpenCE, and")
     frmAsk.deleteLater()
 

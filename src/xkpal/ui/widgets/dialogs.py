@@ -50,6 +50,10 @@ class Ask(TabKey, QDialog):
 
     def fit(self) -> None:
         """Makes the window as tall as what is in it."""
+        # What was shown or hidden just now is measured anew, from the inside out, and not with the next event.
+        for wgtOne in reversed(self.findChildren(QWidget)):
+            if wgtOne.layout() is not None:
+                wgtOne.layout().activate()
         # Qt guesses the height of wrapped text from a narrow window, which leaves gaps in a wide one.
         self.ensurePolished()
         self.layBody.activate()

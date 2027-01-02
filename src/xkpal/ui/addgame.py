@@ -35,7 +35,7 @@ class AddGame(Ask):
     def __init__(self, frmWindow: Window, objPart: Games) -> None:
         """Lists every game that has a server for this system."""
         super().__init__(frmWindow, "Add server", "", "Add")
-        self.setMinimumWidth(640)
+        self.setMinimumWidth(740)
         self.frmWindow, self.objPart, self.strFolder = frmWindow, objPart, ""
         self.txtSearch = Search("Search games")
         self.layFields.addWidget(self.txtSearch)
@@ -56,7 +56,7 @@ class AddGame(Ask):
         self.pnlMore = Group("")
         self.txtName = QLineEdit()
         self.txtName.setMaxLength(60)
-        self.txtName.setFixedWidth(270)
+        self.txtName.setFixedWidth(380)
         self.pnlMore.add(Line("Name", "", self.txtName))
         self.wgtAbout = Line("About", " ", None)
         self.pnlMore.add(self.wgtAbout)
@@ -98,6 +98,7 @@ class AddGame(Ask):
         """Another game: another name, and maybe more to say."""
         if self.objGame is not None:
             self.txtName.setText(self.objPart.name_for(self.objGame))
+            self.txtName.setCursorPosition(0)
             self.strFolder = ""
         self._show()
 
