@@ -145,9 +145,14 @@ class GamesPage(Page):
         mnuMore.addAction(shown("Open folder"), lambda: show_place(objServer.root))
         if objServer.objGame.installs:
             mnuMore.addAction(shown("Update now"), lambda: self._begin(objServer.update()))
+        mnuMore.addAction(shown("Make a copy"), lambda: self._copy(objServer))
         mnuMore.addSeparator()
         mnuMore.addAction(shown("Remove"), lambda: self._remove(objServer))
         return mnuMore
+
+    def _copy(self, objServer: GameServer) -> None:
+        """Makes another one like it."""
+        self.objBridge.attempt(lambda: self._begin(self.objPart.copy(objServer)))
 
     def _begin(self, blnBegun: bool) -> None:
         """Shows that something began, or says why not."""

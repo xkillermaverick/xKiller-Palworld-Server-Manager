@@ -207,7 +207,7 @@ def read_quake(bytIs: bytes) -> Now:
     return Now(dicIs.get("sv_hostname", ""), dicIs.get("mapname", ""), len(lstHere), intMost, strVersion, lstHere[:_MOST])
 
 
-def _packed(intIs: int) -> bytes:
+def packed(intIs: int) -> bytes:
     """A number the way Minecraft writes it."""
     intLeft, bytOut = intIs & 0xFFFFFFFF, b""
     while intLeft > 127:
@@ -219,9 +219,9 @@ def _packed(intIs: int) -> bytes:
 def _java(intPort: int) -> Now:
     """Minecraft's list of servers asks this way. It names at most twelve of the players."""
     bytHost = _LOCAL.encode()
-    bytHello = b"\0" + _packed(-1) + _packed(len(bytHost)) + bytHost + struct.pack(">H", intPort) + b"\1"
+    bytHello = b"\0" + packed(-1) + packed(len(bytHost)) + bytHost + struct.pack(">H", intPort) + b"\1"
     with socket.create_connection((_LOCAL, intPort), timeout=_WAIT) as sckLine, sckLine.makefile("rb") as filIn:
-        sckLine.sendall(_packed(len(bytHello)) + bytHello + b"\1\0")
+        sckLine.sendall(packed(len(bytHello)) + bytHello + b"\1\0")
         intLong = 0
         for intAt in range(5):
             bytOne = filIn.read(1)

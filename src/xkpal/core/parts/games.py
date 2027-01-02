@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import logging
 import re
 import secrets
@@ -13,17 +14,19 @@ from uuid import uuid4
 
 from ..engine import Engine
 from ..features import BaseRuntime
-from ..files import remove_tree
+from ..files import folder_size, remove_tree
 from ..games import catalog, fetch, finding, sheets, words, worlds
 from ..games.profiles import Profiles
 from ..games.ranks import Ranks, group
 from ..games.server import OFF, RULES, GameError, GameServer
 from ..settings import GameServerSettings, GameServersSettings
+from ..tasks import Task
 
 logApp = logging.getLogger(__name__)
 
 _STEP, _TRIES = 10, 200
 _LOOK_EVERY = 0.5
+_SPARE = 1024**3  # What stays free on the disk after a copy.
 
 
 class Games(BaseRuntime):
@@ -62,13 +65,16 @@ class Games(BaseRuntime):
         """Takes over the list from the settings."""
         dicNew = {}
         for objOwn in self.options.lstServers:
-            objGame = catalog.of(objOwn.strGame)
+            objGame = catalog.own(objOwn.dicOwn) if objOwn.dicOwn else catalog.of(objOwn.strGame)
             if objGame is None or not objOwn.strId:
                 continue
             objServer = self.dicServers.get(objOwn.strId)
             if objServer is None or objServer.objOwn is not objOwn:
                 objServer = GameServer(self, objOwn, objGame)
             dicNew[objOwn.strId] = objServer
+        for objServer in self.dicServers.values():
+            if objServer not in dicNew.values():
+                objServer.objCare.close()
         self.dicServers = dicNew
 
     def start(self) -> None:
@@ -76,12 +82,14 @@ class Games(BaseRuntime):
         self._evtEnd.clear()
         threading.Thread(target=self._ward, name="games-ward", daemon=True).start()
         for objServer in self.dicServers.values():
-            if objServer.objOwn.blnOn and objServer.strState == OFF:
+            if objServer.objOwn.blnOn and objServer.strState == OFF and not objServer.objOwn.blnAsleep:
                 objServer.want(True)
 
     def stop(self) -> None:
         """Nobody looks any more. The servers go on, like the one of Palworld does."""
         self._evtEnd.set()
+        for objServer in self.dicServers.values():
+            objServer.objCare.close()
 
     def _ward(self) -> None:
         """Looks twice a second if somebody got in. That is too often for the turns that everything else gets."""
@@ -119,10 +127,10 @@ class Games(BaseRuntime):
         """A name, and the same with numbers behind it."""
         return [strName, *(f"{strName} {intAt}" for intAt in range(2, 1000))]
 
-    def name_for(self, objGame: catalog.Game) -> str:
+    def name_for(self, strName: str) -> str:
         """A name that no other one has."""
         setTaken = {objOwn.strName for objOwn in self.options.lstServers}
-        return next(strTry for strTry in self._tries(objGame.strName) if strTry not in setTaken)
+        return next(strTry for strTry in self._tries(strName) if strTry not in setTaken)
 
     def _ports(self) -> set[int]:
         """Every port the servers here use."""
@@ -147,9 +155,21 @@ class Games(BaseRuntime):
         return dicTry
 
     def add(
-        self, objGame: catalog.Game, strName: str, strFolder: str, *, blnAgreed: bool = False, strAccount: str = ""
+        self,
+        objGame: catalog.Game,
+        strName: str,
+        strFolder: str,
+        *,
+        blnAgreed: bool = False,
+        strAccount: str = "",
+        dicOwn: dict[str, str] | None = None,
     ) -> GameServer:
-        """Puts a server on the list. What lies in its folder already is taken over as it is."""
+        """Puts a server on the list. What lies in its folder already is taken over as it is.
+
+        ``dicOwn`` is what its host says about a game that the app does not know.
+        """
+        if dicOwn and (strWhy := catalog.wrong(dicOwn)):
+            raise GameError(strWhy)
         pthRoot = Path(strFolder).expanduser() if strFolder else self.folder_for(objGame)
         if not pthRoot.is_absolute():
             raise GameError("Choose a folder.")
@@ -182,10 +202,11 @@ class Games(BaseRuntime):
         objOwn = GameServerSettings(
             strId=uuid4().hex[:12],
             strGame=objGame.strId,
-            strName=" ".join(strName.split())[:60] or self.name_for(objGame),
+            strName=" ".join(strName.split())[:60] or self.name_for(objGame.strName),
             strFolder=str(pthRoot),
             dicChosen=dicChosen,
             strAccount=strAccount,
+            dicOwn=dicOwn or {},
         )
         for strId in dicSecrets & dicTheirs.keys():
             self.objEngine.objSecrets.set(f"game {objOwn.strId} {strId}", dicTheirs[strId])
@@ -195,6 +216,89 @@ class Games(BaseRuntime):
         self._read()
         self.objEngine.save_settings()
         return self.dicServers[objOwn.strId]
+
+    def explain(self, objServer: GameServer, dicOwn: dict[str, str]) -> None:
+        """Takes over what somebody changed about a game that is not on the list."""
+        if strWhy := catalog.wrong(dicOwn):
+            raise GameError(strWhy)
+        if objServer.objRunner.running or objServer.objTask is not None:
+            raise GameError("Stop it first.")
+        objServer.objCare.close()
+        objServer.objOwn.dicOwn, objServer.objOwn.strGame = dicOwn, catalog.own(dicOwn).strId
+        self.dicServers.pop(objServer.objOwn.strId, None)
+        self._read()
+        self.objEngine.save_settings()
+
+    def copy(self, objServer: GameServer) -> bool:
+        """Makes another one like it: its files, its world, its mods, its settings and its passwords, on free ports."""
+        if objServer.objRunner.running or not objServer.there:
+            raise GameError("Stop it first." if objServer.there else "It is not installed yet.")
+        if objServer.worlds and not objServer.worlds.is_relative_to(objServer.root):
+            raise GameError("Its world is not in its folder, so the copy would play in the same one.")
+        objGame, objOld = objServer.objGame, objServer.objOwn
+        pthRoot = self.folder_for(objGame)
+
+        def work(objTask: Task) -> None:
+            """Copies the files. Only a complete copy gets on the list."""
+            objTask.update("Copying", blnCanCancel=True)
+            pthRoot.parent.mkdir(parents=True, exist_ok=True)
+            intSize = folder_size(objServer.root)
+            if shutil.disk_usage(pthRoot.parent).free < intSize + _SPARE:
+                raise GameError("There is not enough room on the disk for a copy.")
+            intDone = 0
+
+            def one(strFrom: str, strTo: str) -> str:
+                """One file, unless somebody stopped it."""
+                nonlocal intDone
+                objTask.check()
+                shutil.copy2(strFrom, strTo)
+                intDone += Path(strTo).stat().st_size
+                objTask.update(dblPercent=min(intDone * 100 / max(intSize, 1), 100.0))
+                return strTo
+
+            try:
+                shutil.copytree(objServer.root, pthRoot, symlinks=True, copy_function=one)
+            except BaseException:
+                remove_tree(pthRoot)
+                raise
+            self._take_copy(objServer, objOld, pthRoot)
+
+        return objServer.begin("Copying", work)
+
+    def _take_copy(self, objServer: GameServer, objOld: GameServerSettings, pthRoot: Path) -> None:
+        """Puts a copy on the list. What belongs to the first one alone stays there."""
+        objGame, objNew = objServer.objGame, copy.deepcopy(objOld)
+        objNew.strId, objNew.strName = uuid4().hex[:12], self.name_for(objOld.strName)
+        objNew.strFolder, objNew.strChannel, objNew.lstBanLater = str(pthRoot), "", []
+        objNew.blnOn = objNew.blnAsleep = objNew.blnWebsite = False
+        setPorts = {f"${objPort.strRef}" for objPort in objGame.ports}
+        dicKept = {strId: strIs for strId, strIs in objNew.dicChosen.items() if strId not in setPorts}
+        objNew.dicChosen = dicKept | self._free_ports(objGame)
+        for objField in objGame.fields:
+            if objField.strKind == "secret" and (strIs := self.objEngine.objSecrets.get(objServer.secret(objField.strId))):
+                self.objEngine.objSecrets.set(f"game {objNew.strId} {objField.strId}", strIs)
+        # Which loader its mods have. Its ranking, its log and its signs are about the players of the first one.
+        pthNotes = objServer.own / "loader.json"
+        if pthNotes.is_file():
+            (self.pthOwn / objNew.strId).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(pthNotes, self.pthOwn / objNew.strId / pthNotes.name)
+        self.options.lstServers.append(objNew)
+        self._read()
+        self.objEngine.save_settings()
+
+    def spread(self, objFrom: GameServer, strWhat: str, strName: str) -> None:
+        """A ban, or its end, on every server of the same game whose host wants that."""
+        if objFrom.objOwn.strBans != "all":
+            return
+        for objServer in list(self.dicServers.values()):
+            if (
+                objServer is not objFrom
+                and objServer.objOwn.strBans == "all"
+                and objServer.objGame.text(strWhat)
+                and group(objServer.objGame.strId) == group(objFrom.objGame.strId)
+            ):
+                objServer.follow(strWhat, strName)
+        self.objEngine.save_settings()
 
     def remove(self, objServer: GameServer, *, blnFiles: bool) -> None:
         """Takes one off the list. Its backups always stay, and its folder unless somebody wants it gone."""

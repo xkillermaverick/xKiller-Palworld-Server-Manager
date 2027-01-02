@@ -12,6 +12,7 @@ from ..core.games import catalog, fetch
 from ..core.games.finding import Place
 from ..core.games.server import RULES, RULES_PAGE
 from ..core.language import shown
+from . import owngame
 from .links import go
 from .widgets import Ask, Group, Line, Search, Switch, Table, button
 
@@ -88,6 +89,11 @@ class AddGame(Ask):
         btnFind = button("Find on this computer", self._find)
         btnFind.setAutoDefault(False)
         self.layButtons.insertWidget(0, btnFind)
+        # A game that the app does not know, and what its host says about it.
+        self.dicOwn: dict[str, str] = {}
+        btnOwn = button("Another game", self._other)
+        btnOwn.setAutoDefault(False)
+        self.layButtons.insertWidget(1, btnOwn)
         self.tblGames.sigPicked.connect(self._picked)
         self._picked()
         self.txtSearch.setFocus()
@@ -100,7 +106,7 @@ class AddGame(Ask):
     def _picked(self) -> None:
         """Another game: another name, and maybe more to say."""
         if self.objGame is not None:
-            self.txtName.setText(self.objPart.name_for(self.objGame))
+            self.txtName.setText(self.objPart.name_for(self.objGame.strName))
             self.txtName.setCursorPosition(0)
             self.strFolder = ""
         self._show()
@@ -128,6 +134,12 @@ class AddGame(Ask):
         else:
             self.btnGo.setEnabled(False)
         self.fit()
+
+    def _other(self) -> None:
+        """Takes a game that is not on the list."""
+        if dicOwn := owngame.ask(self.frmWindow, self.dicOwn):
+            self.dicOwn = dicOwn
+            self.accept()
 
     def _find(self) -> None:
         """Looks for servers that are here already, and lets somebody pick one."""
@@ -173,14 +185,16 @@ class AddGame(Ask):
 def ask(frmWindow: Window, objPart: Games) -> bool:
     """Asks for a new server and puts it on the list. It is fetched at its first start, and that begins now."""
     frmAsk = AddGame(frmWindow, objPart)
-    if not frmAsk.exec() or frmAsk.objGame is None:
+    if not frmAsk.exec() or (frmAsk.objGame is None and not frmAsk.dicOwn):
         return False
     objGame, strName, strFolder = frmAsk.objGame, frmAsk.txtName.text(), frmAsk.strFolder
+    if dicOwn := frmAsk.dicOwn:
+        objGame, strName, strFolder = catalog.own(dicOwn), objPart.name_for(dicOwn["name"]), dicOwn.get("folder", "")
     strAccount, blnAgreed = frmAsk.txtAccount.text().strip(), frmAsk.chkRules.isChecked()
 
     def add() -> None:
         """Adds it. One that is new gets its files right away."""
-        objServer = objPart.add(objGame, strName, strFolder, blnAgreed=blnAgreed, strAccount=strAccount)
+        objServer = objPart.add(objGame, strName, strFolder, blnAgreed=blnAgreed, strAccount=strAccount, dicOwn=dicOwn)
         if not objServer.there:
             objServer.update()
 

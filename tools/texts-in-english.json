@@ -593,5 +593,6 @@
     "lua_load outpost",
     "lua 0",
     "lua 1",
-    "Playlist"
+    "Playlist",
+    "say {0}"
 ]

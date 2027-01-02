@@ -225,20 +225,23 @@ class SteamCmd:
         tupItems: tuple[int, list[str]] = (0, []),
         *,
         blnWindows: bool = False,
+        strBranch: str = "",
     ) -> None:
         """Installs or updates the server of another game, with items of its Workshop. ``fncThere`` says if it is there.
 
         ``blnWindows`` asks for the files for Windows on every system: maps and sounds are the same for all.
 
         Steam gives some of them only to an account that owns the game. Somebody has signed in with it here before.
+        ``strBranch`` is another version than the usual one, such as public-test, with its password behind a space.
         """
+        lstBranch = branch_words(strBranch, installed(pthRoot, intApp)[1])
         self.ensure(objTask)
         pthRoot.mkdir(parents=True, exist_ok=True)
         intShop, lstItems = tupItems
         lstLast = [strWord for strItem in lstItems for strWord in ("+workshop_download_item", str(intShop), strItem)]
         strName = tidy_account(strAccount) if strAccount else "anonymous"
         lstFirst = other_system(True) if blnWindows and not WINDOWS else []
-        self._install(intApp, pthRoot, fncThere, objTask, fncLine, lstFirst, lstLast, strName)
+        self._install(intApp, pthRoot, fncThere, objTask, fncLine, lstFirst, [*lstBranch, *lstLast], strName)
         if LINUX:
             self._share_steam_library()
 
@@ -360,13 +363,13 @@ class SteamCmd:
                 pthTarget.parent.mkdir(parents=True, exist_ok=True)
                 copy_file(pthSource, pthTarget)
 
-    def latest_build(self, objTask: Task) -> str:
-        """Ask Steam for the newest public build number."""
+    def latest_build(self, objTask: Task, intApp: int = SERVER_APP, strBranch: str = "") -> str:
+        """Ask Steam for the newest build number, of the usual version or of another one."""
         self.ensure(objTask)
-        lstArguments = ["+login", "anonymous", "+app_info_update", "1", "+app_info_print", str(SERVER_APP), "+quit"]
+        lstArguments = ["+login", "anonymous", "+app_info_update", "1", "+app_info_print", str(intApp), "+quit"]
         for _ in range(2):
             _, lstLines = self._run(lstArguments, objTask, lambda _strText: None, dblIdleTimeout=120)
-            if strBuild := public_build("\n".join(lstLines)):
+            if strBuild := public_build("\n".join(lstLines), strBranch.partition(" ")[0] or "public"):
                 return strBuild
         return ""
 
@@ -392,10 +395,31 @@ def other_system(blnWindows: bool) -> list[str]:
     return ["+@sSteamCmdForcePlatformType", "windows" if blnWindows else "linux"]
 
 
-def public_build(strText: str) -> str:
-    """Finds the newest public build number in SteamCMD's answer."""
-    mchFound = re.search(r'"branches"\s*\{\s*"public"\s*\{[^{}]*?"buildid"\s+"(\d+)"', strText)
+def public_build(strText: str, strBranch: str = "public") -> str:
+    """Finds the newest build number in SteamCMD's answer."""
+    strBranches = strText.partition('"branches"')[2]
+    mchFound = re.search(rf'"{re.escape(strBranch)}"\s*\{{[^{{}}]*?"buildid"\s+"(\d+)"', strBranches)
     return mchFound[1] if mchFound else ""
+
+
+def installed(pthRoot: Path, intApp: int) -> tuple[str, str]:
+    """The build number in a folder that SteamCMD filled, and which version that is when it is not the usual one."""
+    try:
+        strText = (pthRoot / "steamapps" / f"appmanifest_{intApp}.acf").read_text("utf-8", "replace")
+    except OSError:
+        return "", ""
+    mchBuild, mchBranch = re.search(r'"buildid"\s+"(\d+)"', strText), re.search(r'"BetaKey"\s+"([^"]*)"', strText)
+    return mchBuild[1] if mchBuild else "", mchBranch[1] if mchBranch else ""
+
+
+def branch_words(strBranch: str, strBefore: str) -> list[str]:
+    """The words for another version at Steam. Whoever goes back to the usual one has to say so."""
+    strName, _, strKey = strBranch.strip().partition(" ")
+    if not strName and strBefore in ("", "public"):
+        return []
+    if not all(re.fullmatch(r"[\w.][\w.!@#$%&*-]{0,63}|", strOne) for strOne in (strName, strKey.strip())):
+        raise SteamError("Write the version as Steam calls it, such as public-test, and its password behind a space.")
+    return ["-beta", strName or "public", *(["-betapassword", strKey.strip()] if strKey.strip() else [])]
 
 
 def _end_tree(prcSteam: subprocess.Popen[bytes]) -> None:

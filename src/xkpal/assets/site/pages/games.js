@@ -5,7 +5,7 @@ import { get, post } from "/site/link.js";
 import { unit } from "/site/speech.js";
 import { ago, count, lasting, number, size, when } from "/site/words.js";
 
-const PILLS = { Running: "good", Starting: "info", Stopping: "info" };
+const PILLS = { Running: "good", Starting: "info", Stopping: "info", Asleep: "info" };
 
 /** A question about one server. */
 const about = (strWhat, dicOne) => `/api/games/${strWhat}?id=${encodeURIComponent(dicOne.id)}`;
@@ -258,6 +258,7 @@ export async function show(elmPage) {
         picture("archive", "Backups", () => backups(dicOne)),
         dicOne.installs && !dicOne.busy ? picture("download", "Update now", () => turn(dicOne, "update")) : null,
         dicOne.on && !dicOne.busy ? picture("refresh-cw", "Restart", () => turn(dicOne, "restart")) : null,
+        dicOne.there && !dicOne.on && !dicOne.busy ? picture("copy", "Make a copy", async () => { if (await sure(`Copy ${dicOne.name}?`, "With its world, its mods and its settings, on free ports.", "Make a copy")) await turn(dicOne, "another"); }) : null,
         dicOne.busy
           ? button("Cancel", async () => { await post("/api/games/cancel", { id: dicOne.id }); await fresh(); })
           : dicOne.on

@@ -21,6 +21,7 @@ from ..core.language import Name, shown
 from ..core.layout import WINDOWS
 from ..core.schedule import parse_time
 from ..core.websites import copies
+from . import owngame
 from .forms import Form, Lines
 from .gamemaps import GameMaps
 from .gamemods import GameMods
@@ -53,7 +54,7 @@ def about(objServer: GameServer) -> tuple[str, str]:
         return shown(strDoing) + (f" {dblPercent:.0f} %" if dblPercent is not None else ""), "soft"
     if objServer.strProblem:
         return shown(objServer.strProblem), "warn"
-    lstParts = [shown(objServer.strState if objServer.there or objServer.strState != OFF else "Not installed")]
+    lstParts = [shown(objServer.state if objServer.there or objServer.strState != OFF else "Not installed")]
     if objServer.strState == ON:
         lstParts.append(shown(f"{objServer.players} of {objServer.most} players"))
     if objServer.port:
@@ -439,11 +440,14 @@ class GameWindow(Ask):
             frmRows.switch(
                 "Show on xkillerclan.com", "With its ranking. You can control it there too.", objOwn, "blnWebsite"
             )
+        self._rows(frmRows, houserules.CARES)
         frmRows.number("Hours between backups", "", objOwn, "intCopyHours", strZero="Never")
         frmRows.number("Backups to keep", "Your own always stay.", objOwn, "intKeep")
         pnlInside.add(frmRows)
         frmMore = Form(self.objBridge, "More")
         frmMore.add(Line("Folder", Name(objOwn.strFolder), button("Open", lambda: show_place(objOwn.strFolder))))
+        if objOwn.dicOwn:
+            frmMore.add(Line("Program", Name(objGame.program), button("Change", self._explain)))
         frmMore.folder("World", self._about_world(), str(self.objServer.worlds or ""), self._world, "Choose")
         frmMore.number("Memory limit", "It restarts when it uses more.", objOwn, "intMemory", "GB", strZero="None")
         frmMore.number("Processor cores", "", objOwn, "intCores", strZero="All")
@@ -457,7 +461,11 @@ class GameWindow(Ask):
         self._helper(frmMore)
         if objGame.number("shop"):
             wgtItems = Lines(objOwn.lstItems, "3625223587", self._items, "Add mod")
-            frmMore.add(Line("Workshop mods", "The number in the address of each mod.", wgtItems, blnStacked=True))
+            strHelp = "The number in the address of each mod. A collection works too, and brings what is added to it later."
+            frmMore.add(Line("Workshop mods", strHelp, wgtItems, blnStacked=True))
+        if objGame.steam and not objGame.elsewhere:
+            strHelp = "Such as public-test. A password goes behind it, after a space. Empty is the usual one."
+            frmMore.text("Version at Steam", strHelp, objOwn, "strBranch", "public", intLimit=130)
         if objGame.steam or objGame.needs_account:
             self.txtAccount = frmMore.text(
                 "Steam account",
@@ -474,6 +482,15 @@ class GameWindow(Ask):
             pnlInside.add(self._channel())
         pnlInside.finish()
         return pnlInside
+
+    def _explain(self) -> None:
+        """Changes what is known about a game that is not on the list."""
+        objPart, objServer = self.objServer.objPart, self.objServer
+        if (dicOwn := owngame.ask(self.frmWindow, objServer.objOwn.dicOwn)) and self.objBridge.attempt(
+            lambda: objPart.explain(objServer, dicOwn)
+        ):
+            # This window is about the server as it was before.
+            self.accept()
 
     def _helper(self, frmMore: Form) -> None:
         """A program of the host's own beside the server."""
@@ -505,16 +522,19 @@ class GameWindow(Ask):
 
     def _rules(self, strGroup: str) -> Form:
         """The rules of one group."""
-        objOwn, frmRules = self.objServer.objOwn, Form(self.objBridge, strGroup)
-        for objRule in houserules.RULES:
-            if objRule.strGroup != strGroup:
-                continue
+        frmRules = Form(self.objBridge, strGroup)
+        self._rows(frmRules, [objRule for objRule in houserules.RULES if objRule.strGroup == strGroup])
+        return frmRules
+
+    def _rows(self, frmRules: Form, lstRules: Sequence[houserules.Rule]) -> None:
+        """A row for each."""
+        objOwn = self.objServer.objOwn
+        for objRule in lstRules:
             if objRule.tupChoices:
                 frmRules.choice(objRule.strTitle, objRule.strHelp, objOwn, objRule.strName, objRule.tupChoices)
             else:
                 strUnit, strZero = objRule.strUnit, objRule.strZero
                 frmRules.number(objRule.strTitle, objRule.strHelp, objOwn, objRule.strName, strUnit, strZero=strZero)
-        return frmRules
 
     def _manners(self) -> QWidget:
         """The house rules for those who play."""

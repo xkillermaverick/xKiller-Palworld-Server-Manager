@@ -53,7 +53,7 @@ def _row(objServer: GameServer) -> dict[str, Any]:
         "game": objGame.strName,
         "on": objServer.objRunner.running,
         "there": objServer.there,
-        "state": objServer.strState,
+        "state": objServer.state,
         "why": objServer.strProblem,
         "busy": (objTask.strDetail or objTask.strName) if objTask else "",
         "percent": objTask.dblPercent if objTask else None,
@@ -123,11 +123,15 @@ def turn(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
         "restart": (objServer.restart, "Restarting"),
         "update": (objServer.update, "Updating"),
         "copy": (lambda: objServer.begin("Backing up", objServer.copy_now), "Backing up"),
+        "another": (lambda: _part(objHost).copy(objServer), "Copying"),
     }
     if strWhat not in dicDo:
         raise SiteError("Nothing was changed.")
     fncDo, strSaid = dicDo[strWhat]
-    dicSaid = _began(fncDo(), strSaid)
+    try:
+        dicSaid = _began(fncDo(), strSaid)
+    except LaunchError as excError:
+        raise SiteError(str(excError)) from excError
     objHost.note(objCaller, f"{objServer.objOwn.strName}: {strSaid}")
     return dicSaid
 
@@ -239,7 +243,7 @@ def rules(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
     """Who may play and how, and what the app says in the game, in the same shape as the settings of a game."""
     objServer = _find(objHost, dicAsked)
     objOwn, lstFields = objServer.objOwn, []
-    for objRule in houserules.RULES:
+    for objRule in (*houserules.RULES, *houserules.CARES):
         if objRule.strGroup == houserules.ASSISTANT and not (objServer.hears and objServer.objGame.text("say")):
             continue
         intLow, intHigh = (0, 0) if objRule.tupChoices else houserules.limits(objRule.strName)

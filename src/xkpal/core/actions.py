@@ -430,7 +430,7 @@ GAME_DO = ("start", "stop", "restart", "update", "backup")
 def _games(objEngine: Engine, _dicWith: dict[str, str | int]) -> str:
     """How the servers of other games are doing, a line for each."""
     lstLines = [
-        f"{objServer.objOwn.strName}: {objServer.strState}"
+        f"{objServer.objOwn.strName}: {objServer.state}"
         + (f", {text.count(objServer.players, 'player')}" if objServer.objRunner.running else "")
         for objServer in _all_games(objEngine)
     ]

@@ -26,6 +26,7 @@
 "Copies your world on a timer and checks every copy.": "Copia tu mundo según un horario y revisa cada copia.",
 "Runs your own websites on this computer, with PHP and a database when they need it.": "Mantiene tus propios sitios web en esta computadora, con PHP y una base de datos si los necesitan.",
 "The firewall was not changed. Open a terminal and run: {all}": "El firewall no se cambió. Abre una terminal y ejecuta: {all}",
+"It needs a library that this computer does not have.": "Necesita una biblioteca que esta computadora no tiene.",
 "Remove the player from the server": "Expulsar al jugador del servidor",
 "This also blocks everyone in the same house or on the same mobile network.": "Esto también bloquea a todos los de la misma casa o la misma red celular.",
 "Tell everyone when a cheater is removed": "Avisar a todos cuando se expulsa a un tramposo",

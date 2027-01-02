@@ -34,6 +34,7 @@ from ..text import count, size, when
 from ..websites import copies, ports
 from . import (
     asking,
+    care,
     fence,
     fetch,
     halo2,
@@ -48,12 +49,14 @@ from . import (
     profiles,
     ranks,
     rating,
+    reasons,
     sapp,
     sheets,
     signs,
     talking,
     warding,
     words,
+    workshop,
     worlds,
 )
 from .catalog import MOST, PASSWORD, Field, Game
@@ -66,6 +69,7 @@ if TYPE_CHECKING:
 logApp = logging.getLogger(__name__)
 
 OFF, STARTING, ON, STOPPING = "Off", "Starting", "Running", "Stopping"
+ASLEEP = "Asleep"  # Off, and whoever wants to join wakes it.
 # What can go wrong here, each with words the user can read.
 PROBLEMS = (
     fetch.FetchError,
@@ -78,7 +82,7 @@ PROBLEMS = (
     OSError,
 )
 # Games that only start once somebody agreed to the rules of Minecraft.
-RULES = frozenset(("minecraft-java", "mohist", "ketting"))
+RULES = frozenset(care.MINECRAFT)
 RULES_PAGE = "https://aka.ms/MinecraftEULA"
 
 _ROOM = 500 * 1024**2  # No server is started with less than this on the disk.
@@ -156,6 +160,7 @@ class GameServer:
         self._dblRestart = self._next_restart()
         self._intWarned = 0
         self.objUse: Usage | None = None
+        self.objCare = care.Care(self)
 
     # Where things are
 
@@ -242,6 +247,23 @@ class GameServer:
             return words.port(self.objGame, objPort.strRef, self.objOwn.dicChosen)
         return self._port_like(self.objGame.number("talkPort"))
 
+    def doors(self) -> list[tuple[int, str]]:
+        """The ports at which somebody knocks who wants to join, each with udp, tcp or both."""
+        dicKinds = {
+            words.port(self.objGame, objOne.strRef, self.objOwn.dicChosen): objOne.strKind for objOne in self.objGame.ports
+        }
+        return [(intPort, dicKinds.get(intPort, "both")) for intPort in dict.fromkeys((self.port, self.ask_port)) if intPort]
+
+    @property
+    def state(self) -> str:
+        """How it is, for people."""
+        return ASLEEP if self.strState == OFF and self.objOwn.blnAsleep else self.strState
+
+    @property
+    def from_start(self) -> bool:
+        """Says if the app saw everybody who came. One that it found again had players before."""
+        return self._dblStarted > 0
+
     def form(self) -> tuple[dict[str, str], str]:
         """Every setting as it is now: what the game's own files say goes before what was chosen here. And what is wrong."""
         dicNow = {objField.strId: words.now(objField, self.choices()) for objField in self.objGame.shown}
@@ -290,7 +312,7 @@ class GameServer:
             return "That setting does not exist."
         return None if not strIs or (strIs.isdecimal() and 0 < int(strIs) <= intMost) else f"{strName}: a number."
 
-    def _place_items(self) -> None:
+    def _place_items(self, lstItems: list[str]) -> None:
         """Puts what came from the Workshop where the game looks for it, when that is another place.
 
         What is not on the list any more is taken out of there again.
@@ -301,7 +323,7 @@ class GameServer:
         pthInto, blnPacked = self.root / strInto, self.objGame.strId == "garrys-mod"
         pthInto.mkdir(parents=True, exist_ok=True)
         for pthItem in [pthOne for pthOne in pthFrom.iterdir() if pthOne.is_dir() and pthOne.name.isdecimal()]:
-            blnWanted = pthItem.name in self.objOwn.lstItems
+            blnWanted = pthItem.name in lstItems
             pthPacked, pthPlace = pthInto / f"workshop_{pthItem.name}.gma", pthInto / pthItem.name
             if blnPacked:
                 pthPacked.unlink(missing_ok=True)
@@ -317,7 +339,7 @@ class GameServer:
             # Players need the items too. Their game fetches what is named here.
             pthList = self.root / "garrysmod" / "lua" / "autorun" / "server" / "xkiller_outpost_workshop.lua"
             pthList.parent.mkdir(parents=True, exist_ok=True)
-            pthList.write_text("".join(f'resource.AddWorkshop("{strItem}")\n' for strItem in self.objOwn.lstItems), "utf-8")
+            pthList.write_text("".join(f'resource.AddWorkshop("{strItem}")\n' for strItem in lstItems), "utf-8")
 
     def _write(self, dicNew: dict[str, str]) -> None:
         """Writes settings into the game's own files. The first time each of them is kept as it was.
@@ -372,9 +394,10 @@ class GameServer:
     def want(self, blnOn: bool) -> bool:
         """Somebody wants it to run, or not any more."""
         self.objOwn.blnOn = blnOn
+        self.objCare.wake()
         self._lstCrashes.clear()
         self.objEngine.save_settings()
-        return self.begin("Starting", self._start) if blnOn else self.begin("Stopping", self._stop)
+        return self.begin("Starting", self._start) if blnOn else self.begin("Stopping", self.end)
 
     def restart(self) -> bool:
         """Ends it and starts it again."""
@@ -387,7 +410,7 @@ class GameServer:
             """Update, and start again when it ran."""
             blnRan = self.objRunner.running
             if blnRan:
-                self._stop(objTask)
+                self.end(objTask)
             self._install(objTask)
             if blnRan:
                 self._start(objTask, blnLook=False)
@@ -404,7 +427,7 @@ class GameServer:
         if self.objGame.steam and not self.objGame.elsewhere:
             if self.objGame.needs_account and not self.objOwn.strAccount:
                 raise GameError("Steam gives this server only to people who own the game.")
-            lstItems = self.objOwn.lstItems if self.objGame.number("shop") else []
+            lstItems = workshop.opened(self.objOwn.lstItems) if self.objGame.number("shop") else []
             # SteamCMD is one program with one folder, so one server gets its turn after the other.
             objTask.update("Waiting for another download")
             with self.objPart.lckSteam:
@@ -416,8 +439,9 @@ class GameServer:
                     objTask.update,
                     self.objOwn.strAccount,
                     (self.objGame.number("shop"), lstItems),
+                    strBranch=self.objOwn.strBranch,
                 )
-            self._place_items()
+            self._place_items(lstItems)
 
         def bring(intApp: int, pthTo: Path, blnFree: bool) -> None:
             """Files of a game from Steam that its server needs."""
@@ -451,6 +475,7 @@ class GameServer:
             self.strState = ON
             return
         self.strState = STARTING
+        self.objCare.wake()
         objTask.update(blnCanCancel=True)
         if not self.there or (self.objOwn.blnUpdate and blnLook and self.objGame.installs):
             try:
@@ -533,7 +558,7 @@ class GameServer:
             (self.own / "up").unlink(missing_ok=True)
         return self.want(True)
 
-    def _stop(self, objTask: Task) -> None:
+    def end(self, objTask: Task, strWhy: str = "") -> None:
         """Ends it the way its game wants it, and only by force when nothing else helps."""
         if self.objRunner.running:
             self.strState = STOPPING
@@ -548,7 +573,7 @@ class GameServer:
                 if not self.objRunner.wait_gone(_FORCED if strStop else self.objGame.patience):
                     self.objRunner.end()
             self.hear()
-            self.announce(Kind.STOPPED, f"{self.objOwn.strName} stopped")
+            self.announce(Kind.STOPPED, f"{self.objOwn.strName} stopped", strWhy)
         self.strState, self.objNow, self.objUse = OFF, None, None
         self._hang_up()
         self.objLadder.close()
@@ -558,7 +583,7 @@ class GameServer:
 
     def _again(self, objTask: Task) -> None:
         """Ends it and starts it, with what is new."""
-        self._stop(objTask)
+        self.end(objTask)
         self._start(objTask)
 
     def _learn(self) -> None:
@@ -611,7 +636,7 @@ class GameServer:
             raise GameError("Nobody knows yet where its world is. Start it once, or choose the folder.")
         blnRan = self.objRunner.running
         if blnRan:
-            self._stop(objTask)
+            self.end(objTask)
         pthWorld.mkdir(parents=True, exist_ok=True)
         if any(pthWorld.iterdir()):
             self.copy_now(objTask, copies.BEFORE)
@@ -680,6 +705,26 @@ class GameServer:
         self._tell(strHow.replace("{0}", strName))
         if strWhat in ("ban", "unban"):
             getattr(self._objNeighbours, strWhat)(strName)
+            self.objPart.spread(self, strWhat, strName)
+
+    def follow(self, strWhat: str, strName: str) -> None:
+        """Somebody was banned on another server of the same game, or let back in. One that is off does it later."""
+        lstLater = [strOne for strOne in self.objOwn.lstBanLater if strOne.partition(" ")[2] != strName]
+        try:
+            if self.strState != ON:
+                raise talking.TalkError("The server is not running.")
+            self._tell(self.objGame.text(strWhat).replace("{0}", strName))
+        except talking.TalkError:
+            lstLater = [*lstLater, f"{strWhat} {strName}"][-_LINES:]
+        self.objOwn.lstBanLater = lstLater
+
+    def _catch_up(self) -> None:
+        """Does what came while it was off."""
+        lstLater = list(self.objOwn.lstBanLater)
+        for strWhat, _, strName in (strOne.partition(" ") for strOne in lstLater):
+            self.follow(strWhat, strName)
+        if self.objOwn.lstBanLater != lstLater:
+            self.objEngine.save_settings()
 
     # Telling
 
@@ -963,6 +1008,7 @@ class GameServer:
     def _is_on(self) -> None:
         """Players can come in now."""
         self.strState = ON
+        self.objCare.dblBusy = time.time()
         self.announce(Kind.STARTED, f"{self.objOwn.strName} is running", "", Level.GOOD)
 
     @property
@@ -1003,6 +1049,7 @@ class GameServer:
         self.objNow = objNow
         if self.strState == ON:
             self._look_at_players()
+            self._catch_up()
         self.objUse = self.objRunner.usage()
         self.objRunner.keep_to(self.objOwn.intCores)
         self._mind_memory()
@@ -1163,6 +1210,7 @@ class GameServer:
         """Hears it, and does what is due."""
         if self.strState == OFF and self.objTask is None:
             self._copy_due_off(dblNow)
+            self.objCare.off(dblNow)
             return
         self.hear()
         if self.strState not in (STARTING, ON) or self.objTask is not None:
@@ -1187,6 +1235,7 @@ class GameServer:
                 self.objEngine.background(lambda: self._dig(dblNow), "game-mined")
             self._restart_due(dblNow)
             self._copy_due(dblNow)
+            self.objCare.on(dblNow)
 
     def _copy_due_off(self, dblNow: float) -> None:
         """One that is off changes nothing, so its next backup is made once it has run again."""
@@ -1209,7 +1258,7 @@ class GameServer:
             self.announce(Kind.STOPPED, f"{strName} stopped")
             return
         strLast = next((strLine for strLine in reversed(self.lstLines) if strLine.strip()), "")
-        self.strProblem = "It ended by itself."
+        self.strProblem = reasons.why(list(self.lstLines)[-80:], intCode) or "It ended by itself."
         strDetail = " ".join(strOne for strOne in (f"Code {intCode}." if intCode else "", strLast[:300]) if strOne)
         self.announce(Kind.CRASHED, f"{strName} crashed", strDetail, Level.ERROR)
         self._lstCrashes = [dblAt for dblAt in self._lstCrashes if dblAt > dblNow - _TRY_TIME] + [dblNow]

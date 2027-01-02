@@ -18,6 +18,8 @@ MANNERS = ((TELL, "Only tell me"), (WARN, "Warn"), (KICK, "Warn, then kick"))
 ANSWERS = (("command", "Only to commands"), ("name", "When called by name"), ("always", "Natural talk"))
 _THERE = ("on", "As chosen there")
 PLAYERS, RANKS, MESSAGES, ASSISTANT = "Players", "Ranks", "Messages in the game", "Assistant"
+# What the app does on its own. The window has it under Details.
+CARE = "By itself"
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +57,13 @@ RULES = (
     Rule("strIdleThen", "If somebody stands idle", PLAYERS, tupChoices=MANNERS),
     Rule("intUneven", "Largest difference between teams", PLAYERS, "", "players", "Any"),
     Rule("strUnevenThen", "If somebody makes it larger", PLAYERS, tupChoices=MANNERS),
+    Rule(
+        "strBans",
+        "A ban counts",
+        PLAYERS,
+        "For games that take a ban by name.",
+        tupChoices=(("", "Only here"), ("all", "On all my servers of this game")),
+    ),
     Rule("intRankLow", "Lowest rank", RANKS, "", "", "Any"),
     Rule("intRankHigh", "Highest rank", RANKS, "", "", "Any"),
     Rule(
@@ -94,6 +103,21 @@ RULES = (
     *(
         Rule(strName, strTitle, ASSISTANT, strHelp, tupChoices=(_THERE, *persona.WHO))
         for strName, strTitle, strHelp in persona.MAY
+    ),
+)
+CARES = (
+    Rule("intSleep", "Sleep when empty", CARE, "It wakes up when somebody wants to join.", "minutes", "Never"),
+    Rule(
+        "strNewVersion",
+        "If a new version comes",
+        CARE,
+        "Steam is asked every hour while the server runs.",
+        tupChoices=(
+            ("", "Nothing"),
+            ("tell", "Only tell me"),
+            ("empty", "Update when nobody plays"),
+            ("always", "Update after a warning"),
+        ),
     ),
 )
 SAYINGS = (
@@ -136,7 +160,7 @@ def change(objOwn: GameServerSettings, dicNew: Mapping[str, object]) -> bool:
     Whatever does not fit is left out. Says if anything changed.
     """
     blnDone = False
-    for objRule in RULES:
+    for objRule in (*CARES, *RULES):
         varIs = dicNew.get(objRule.strName)
         if varIs is None:
             continue

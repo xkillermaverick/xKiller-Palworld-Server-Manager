@@ -8,14 +8,11 @@ from __future__ import annotations
 
 import socket
 import threading
-import time
 
 from .. import text
 from ..engine import Busy, Engine, Link
 from ..features import BaseRuntime
-
-KNOCKS = 3
-WINDOW = 12.0
+from ..games.door import Knocks
 
 
 class Sleep(BaseRuntime):
@@ -83,7 +80,7 @@ class Sleep(BaseRuntime):
 
     def _wait_for_players(self, sckListener: socket.socket) -> None:
         """Waits for several knocks from one address, so that a stray packet does not wake the server."""
-        dicKnocks: dict[str, list[float]] = {}
+        objKnocks = Knocks()
         with sckListener:
             while not self._objQuiet.is_set():
                 try:
@@ -92,13 +89,7 @@ class Sleep(BaseRuntime):
                     continue
                 except OSError:
                     return
-                dblNow = time.monotonic()
-                if len(dicKnocks) > 256:
-                    dicKnocks.clear()
-                lstRecent = [dblAt for dblAt in dicKnocks.get(objAddress[0], []) if dblNow - dblAt < WINDOW]
-                lstRecent.append(dblNow)
-                dicKnocks[objAddress[0]] = lstRecent
-                if len(lstRecent) >= KNOCKS and lstRecent[-1] - lstRecent[0] > 0.5:
+                if objKnocks.enough(objAddress[0]):
                     break
             else:
                 return

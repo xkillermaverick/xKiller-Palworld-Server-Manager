@@ -44,6 +44,16 @@ class GameServerSettings:
     # The most memory in GB before it starts again, and the processor cores it may use. 0 means no limit.
     intMemory: int = 0
     intCores: int = 0
+    # Minutes without a player after which it sleeps until somebody wants to join, and if it does now. 0 means never.
+    intSleep: int = 0
+    blnAsleep: bool = False
+    # What happens when Steam has a newer version while it runs: nothing, "tell", "empty" (brought when nobody plays) or
+    # "always" (also with players, after a warning).
+    strNewVersion: str = "tell"
+    # Another version at Steam than the usual one, such as public-test, with its password behind a space.
+    strBranch: str = ""
+    # What its host says about a game that is not on the list, see ``catalog.own``.
+    dicOwn: dict[str, str] = field(default_factory=dict)
     # A fence around it, see ``games.fence``.
     blnSandbox: bool = False
     # What happens when it opens a command line, as somebody would who got in: "stop", "tell" or nothing.
@@ -51,6 +61,10 @@ class GameServerSettings:
     # What happens to somebody who probably cheats: "tell", "kick", "ban" or nothing. And whom that never touches.
     strCheaters: str = "tell"
     lstTrusted: list[str] = field(default_factory=list)
+    # A ban counts only here, or on "all" servers of this game that say the same. And what one that was off still has to
+    # do, such as "ban Mia".
+    strBans: str = ""
+    lstBanLater: list[str] = field(default_factory=list)
     # House rules, see ``games.manners``: the highest ping, minutes without a point, and how uneven somebody may make the
     # teams. 0 means no rule. What follows is "tell", "warn" or "kick", and a kick always comes after a warning.
     intPing: int = 0

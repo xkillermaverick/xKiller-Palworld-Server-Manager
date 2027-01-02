@@ -441,6 +441,41 @@ class Game:
         return bool(self.steam) and not self.flag("open") and not self.elsewhere and self.strId != "minecraft-java"
 
 
+def own(dicFacts: Mapping[str, str]) -> Game:
+    """A server that is not on the list, from what its host says: name, steam, program, line, port, stop and say."""
+    strPort, strSteam = dicFacts.get("port", ""), dicFacts.get("steam", "")
+    strName = dicFacts.get("name", "") or dicFacts.get("program", "")
+    return Game(
+        {
+            "id": "own-" + re.sub(r"[^a-z0-9]+", "-", strName.casefold()).strip("-"),
+            "name": strName,
+            "steam": int(strSteam) if strSteam.isdecimal() else 0,
+            "open": True,
+            "win" if WINDOWS else "linux": dicFacts.get("program", ""),
+            "stop": dicFacts.get("stop", ""),
+            "say": dicFacts.get("say", ""),
+            "form": {
+                "a": {SYSTEM: dicFacts.get("line", "").replace("{port}", "{{$Port}}")},
+                "p": [["Port", int(strPort), "both", "Game"]] if strPort.isdecimal() else [],
+            },
+        }
+    )
+
+
+def wrong(dicFacts: Mapping[str, str]) -> str:
+    """Why such a server cannot be, or nothing."""
+    strProgram, strPort = dicFacts.get("program", ""), dicFacts.get("port", "")
+    if not dicFacts.get("name"):
+        return "Give it a name."
+    if not strProgram or re.match(r"[/\\]|[A-Za-z]:", strProgram) or ".." in re.split(r"[/\\]", strProgram):
+        return "Type the program as it is called in the folder of the server."
+    if strPort and not (strPort.isdecimal() and 0 < int(strPort) < 65536):
+        return "Port: a number."
+    if (strSteam := dicFacts.get("steam", "")) and not strSteam.isdecimal():
+        return "Number at Steam: a number."
+    return ""
+
+
 @cache
 def all_games() -> tuple[Game, ...]:
     """Every game, by name. Palworld is not among them, because the app has more for it."""

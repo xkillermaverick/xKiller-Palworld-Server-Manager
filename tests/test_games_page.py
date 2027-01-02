@@ -15,6 +15,7 @@ from xkpal.core.games.server import OFF, ON
 from xkpal.core.websites import copies
 from xkpal.ui.addgame import AddGame, how
 from xkpal.ui.gamewindow import GameWindow, tabs
+from xkpal.ui.owngame import OwnGame
 
 
 def _page(frmWindow: Any) -> Any:
@@ -160,3 +161,42 @@ def test_buttons_for_the_game(games: Any, window: Any, tmp_path: Path) -> None: 
     for objGame in catalog.all_games():
         for strName, strLine in objGame.actions:
             assert strName and strLine and strLine.count("{0}") == strLine.count("{"), objGame.strId
+
+
+def test_a_game_of_ones_own(games: Any, window: Any, answers: list, tmp_path: Path) -> None:  # noqa: F811
+    """It says what is missing, and what was typed can be changed later. A copy is in the menu of each server."""
+    frmOwn = OwnGame(window, {})
+    for strKey, strIs in (("name", "My game"), ("program", "../server.sh"), ("port", "27015")):
+        frmOwn.dicFields[strKey].setText(strIs)
+    frmOwn.accept()
+    assert frmOwn.lblProblem.text().startswith("Type the program")
+    frmOwn.dicFields["program"].setText("server.sh")
+    frmOwn.accept()
+    assert "its number at Steam" in frmOwn.lblProblem.text() and not frmOwn.result()
+    frmOwn.strFolder = str(tmp_path / "own")
+    frmOwn.accept()
+    assert frmOwn.result() and frmOwn.facts == {"name": "My game", "program": "server.sh", "port": "27015"}
+    (tmp_path / "own").mkdir()
+    (tmp_path / "own" / "server.sh").touch()
+
+    def fill(frmAsk: OwnGame) -> bool:
+        """Types it all."""
+        for strKey, strIs in frmOwn.facts.items():
+            frmAsk.dicFields[strKey].setText(strIs)
+        frmAsk.strFolder = frmOwn.strFolder
+        return True
+
+    def other(frmAsk: AddGame) -> bool:
+        """Presses the button for a game that is not on the list."""
+        answers.append(fill)
+        frmAsk._other()
+        return bool(frmAsk.dicOwn)
+
+    answers.append(other)
+    _page(window)._add()
+    (objServer,) = games.dicServers.values()
+    assert (objServer.objOwn.strName, objServer.port, objServer.there) == ("My game", 27015, True)
+    frmOne = GameWindow(window, objServer, tabs(objServer).index("Details"))
+    answers.append(lambda frmAsk: frmAsk.dicFields["line"].setText("-port {port}") or True)
+    frmOne._explain()
+    assert games.dicServers[objServer.objOwn.strId].objGame.line == "-port {{$Port}}"
