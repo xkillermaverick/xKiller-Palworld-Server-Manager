@@ -866,6 +866,9 @@ class GameServer:
         dicFacts["players"] = str(objOwn.intHelperPlayers)
         if strWhy := self._objHelper.look(objOwn.strHelper, objOwn.strHelperWords, dicFacts):
             self.objEngine.report_problem(f"{Path(objOwn.strHelper).name} did not start", strWhy)
+        if self.strState != ON:
+            # The server was stopped in this very moment.
+            self._objHelper.end()
 
     def _dig(self, dblNow: float) -> None:
         """Looks at what those who play mined since the last look."""

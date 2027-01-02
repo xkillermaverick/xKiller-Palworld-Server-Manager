@@ -10,6 +10,7 @@ import contextlib
 import re
 import shlex
 import subprocess
+import threading
 from pathlib import Path
 
 import psutil
@@ -34,7 +35,7 @@ class Helper:
 
     def __init__(self, pthKept: Path) -> None:
         """One that still runs from before the app was closed is known again by ``pthKept``."""
-        self._pthKept = pthKept
+        self._pthKept, self._lckOne = pthKept, threading.Lock()
         self._prcIs: psutil.Process | None = None
         self._lstAs: list[str] = []
         dicKept = read_json(pthKept)
@@ -47,8 +48,9 @@ class Helper:
     @property
     def running(self) -> bool:
         """Says if it is there."""
+        prcIs = self._prcIs  # Another thread may end it meanwhile.
         with contextlib.suppress(psutil.Error):
-            return self._prcIs is not None and self._prcIs.is_running() and self._prcIs.status() != psutil.STATUS_ZOMBIE
+            return prcIs is not None and prcIs.is_running() and prcIs.status() != psutil.STATUS_ZOMBIE
         return False
 
     def look(self, strProgram: str, strWords: str, dicFacts: dict[str, str]) -> str:
@@ -56,10 +58,14 @@ class Helper:
 
         One that ended by itself stays away until the next start of the server: it may have done all it had to do.
         """
-        lstAs = [strProgram, *spell(strWords, dicFacts)] if strProgram else []
+        with self._lckOne:
+            return self._look(strProgram, [strProgram, *spell(strWords, dicFacts)] if strProgram else [])
+
+    def _look(self, strProgram: str, lstAs: list[str]) -> str:
+        """The same, while nobody else starts or ends it."""
         if lstAs == self._lstAs:
             return ""
-        self.end()
+        self._end()
         self._lstAs = lstAs
         if not lstAs:
             return ""
@@ -72,6 +78,11 @@ class Helper:
 
     def end(self) -> None:
         """Ends it, and what it started."""
+        with self._lckOne:
+            self._end()
+
+    def _end(self) -> None:
+        """The same, while nobody else starts or ends it."""
         prcIs, self._prcIs, self._lstAs = self._prcIs, None, []
         if prcIs is None:
             return
