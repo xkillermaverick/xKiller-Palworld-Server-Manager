@@ -56,6 +56,11 @@ def test_the_page_starts_speaks_and_stops(shown: tuple[Open, GameServer]) -> Non
     assert send(objBrowser, "act", objServer, what="say", text="Hello")[0] == 200
     until(lambda: any("[Server] Hello" in strLine for strLine in objServer.lstLines))
     assert send(objBrowser, "act", objServer, what="save-all", text="")[0] == 400
+    assert send(objBrowser, "act", objServer, what="ban", text="Mia", why="threw things")[0] == 200
+    (dicRow,) = objBrowser.ask("GET", "/api/games")[1]["servers"]
+    assert [dicRow["banned"][0][0], dicRow["banned"][0][2]] == ["Mia", "threw things"] and "unban" in dicRow["can"]
+    assert send(objBrowser, "act", objServer, what="unban", text="Mia")[0] == 200
+    assert objBrowser.ask("GET", "/api/games")[1]["servers"][0]["banned"] == []
     assert send(objBrowser, "turn", objServer, what="copy")[0] == 200
     until(lambda: objServer.objTask is None)
     (dicCopy,) = read(objBrowser, "copies", objServer)["copies"]
@@ -66,6 +71,8 @@ def test_the_page_starts_speaks_and_stops(shown: tuple[Open, GameServer]) -> Non
     _idle(objServer, OFF)
     assert send(objBrowser, "turn", objServer, what="explode")[0] == 400
     assert objBrowser.ask("POST", "/api/games/turn", {"id": "nobody", "what": "start"})[0] == 400
+    assert send(objBrowser, "turn", objServer, what="another")[0] == 200
+    until(lambda: len(objBrowser.ask("GET", "/api/games")[1]["servers"]) == 2, 20)
 
 
 def test_settings_from_afar(shown: tuple[Open, GameServer]) -> None:

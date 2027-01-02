@@ -286,7 +286,7 @@ class Games(BaseRuntime):
         self._read()
         self.objEngine.save_settings()
 
-    def spread(self, objFrom: GameServer, strWhat: str, strName: str) -> None:
+    def spread(self, objFrom: GameServer, strWhat: str, strName: str, strWhy: str = "") -> None:
         """A ban, or its end, on every server of the same game whose host wants that."""
         if objFrom.objOwn.strBans != "all":
             return
@@ -297,7 +297,7 @@ class Games(BaseRuntime):
                 and objServer.objGame.text(strWhat)
                 and group(objServer.objGame.strId) == group(objFrom.objGame.strId)
             ):
-                objServer.follow(strWhat, strName)
+                objServer.follow(strWhat, strName, strWhy)
         self.objEngine.save_settings()
 
     def remove(self, objServer: GameServer, *, blnFiles: bool) -> None:

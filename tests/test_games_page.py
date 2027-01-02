@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtWidgets import QApplication, QMenu, QPushButton
+from PySide6.QtWidgets import QApplication, QLineEdit, QMenu, QPushButton
 
 from conftest import spin
 from test_games_server import add_standin, games  # noqa: F401 - the fixture is used by its name
@@ -161,6 +161,31 @@ def test_buttons_for_the_game(games: Any, window: Any, tmp_path: Path) -> None: 
     for objGame in catalog.all_games():
         for strName, strLine in objGame.actions:
             assert strName and strLine and strLine.count("{0}") == strLine.count("{"), objGame.strId
+
+
+def test_the_list_of_bans(games: Any, window: Any, answers: list, tmp_path: Path) -> None:  # noqa: F811
+    """Who, when and why, and the way back."""
+    objServer = add_standin(games, tmp_path / "mine")
+    objServer.want(True)
+    spin(lambda: objServer.strState == ON and objServer.objTask is None)
+    objServer.objRunner.press("join Mia")
+    spin(lambda: objServer.names == ["Mia"])
+    frmOne = GameWindow(window, objServer)
+    frmOne.show()
+    assert not frmOne.pnlBanned.isVisibleTo(frmOne)
+
+    def reason(frmAsk: Any) -> bool:
+        """Types why."""
+        frmAsk.findChild(QLineEdit).setText("threw  things")
+        return True
+
+    answers.append(reason)
+    frmOne._remove("ban", "Mia")
+    spin(lambda: frmOne.pnlBanned.isVisibleTo(frmOne))
+    assert [(strName, strWhy) for strName, _dblAt, strWhy in objServer.banned] == [("Mia", "threw things")]
+    (btnBack,) = frmOne.pnlBanned.findChildren(QPushButton)
+    btnBack.click()
+    spin(lambda: not objServer.banned and not frmOne.pnlBanned.isVisibleTo(frmOne))
 
 
 def test_a_game_of_ones_own(games: Any, window: Any, answers: list, tmp_path: Path) -> None:  # noqa: F811

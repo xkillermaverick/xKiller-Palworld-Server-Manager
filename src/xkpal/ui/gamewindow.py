@@ -284,6 +284,8 @@ class GameWindow(Ask):
         pnlBeside = Page("")
         pnlBeside.setFixedWidth(290)
         pnlBeside.add(self.pnlPlayers)
+        self.pnlBanned = Group("Banned")
+        pnlBeside.add(self.pnlBanned)
         pnlBeside.finish()
         layPane.addWidget(pnlBeside)
         return wgtPane
@@ -310,6 +312,7 @@ class GameWindow(Ask):
         if tupNames != self._tupNames:
             self._tupNames = tupNames
             self._list_players()
+            self._list_banned()
         objNow = self.objServer.objNow
         for objOne in objNow.lstHere if objNow else ():
             if (wgtLine := self._dicLines.get(objOne.strName)) is not None:
@@ -337,10 +340,30 @@ class GameWindow(Ask):
             strNone = "Nobody is playing." if not self.objServer.players else "The game does not say who plays."
             self.pnlPlayers.add(label(strNone, "soft"))
 
+    def _list_banned(self) -> None:
+        """Whom the app banned here, with the way back."""
+        lstBanned = self.objServer.banned[:50]
+        self.pnlBanned.empty()
+        self.pnlBanned.setVisible(bool(lstBanned))
+        for strName, dblAt, strWhy in lstBanned:
+            btnOne = button("Unban", lambda strName=strName: self._ban("unban", strName))
+            btnOne.setAutoDefault(False)
+            btnOne.setAccessibleDescription(strName)
+            btnOne.setEnabled(bool(self.objServer.objGame.text("unban")))
+            strAbout = " · ".join(filter(None, (shown(text.when(dblAt)), strWhy)))
+            self.pnlBanned.add(Line(Name(strName), Name(strAbout), btnOne))
+
+    def _ban(self, strWhat: str, strName: str, strWhy: str = "") -> None:
+        """Bans somebody or lets them back in, and draws the list again."""
+        self.objBridge.run(lambda: self.objServer.act(strWhat, strName, strWhy), lambda _varSaid: self._list_banned())
+
     def _remove(self, strWhat: str, strName: str) -> None:
         """Kicks or bans somebody, after asking."""
-        strDo = "Kick" if strWhat == "kick" else "Ban"
-        if Ask.sure(self, f"{strDo} {strName}?", "", strDo, blnDanger=True):
+        if strWhat == "ban":
+            strWhy = Ask.words(self, f"Ban {strName}?", "", "Ban", strHint="Why, for your own list", blnDanger=True)
+            if strWhy is not None:
+                self._ban(strWhat, strName, strWhy)
+        elif Ask.sure(self, f"Kick {strName}?", "", "Kick", blnDanger=True):
             self.objBridge.run(lambda: self.objServer.act(strWhat, strName))
 
     def _act(self, strLine: str) -> None:

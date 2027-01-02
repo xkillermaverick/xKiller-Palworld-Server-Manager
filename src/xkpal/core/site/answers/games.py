@@ -71,7 +71,8 @@ def _row(objServer: GameServer) -> dict[str, Any]:
             for objOne in (objServer.objNow.lstHere if objServer.objNow else ())
         },
         "saved": lstCopies[0].dblMadeAt if lstCopies else 0,
-        "can": [strWhat for strWhat in ("say", "kick", "ban") if objGame.text(strWhat)],
+        "can": [strWhat for strWhat in ("say", "kick", "ban", "unban") if objGame.text(strWhat)],
+        "banned": [list(tupOne) for tupOne in objServer.banned[:50]],
         "installs": objGame.installs,
         "mods": objServer.mods.possible,
     }
@@ -166,11 +167,12 @@ def tell(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
 
 
 def act(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
-    """Says something to everybody, or kicks or bans somebody."""
+    """Says something to everybody, kicks or bans somebody, or lets them back in."""
     objServer, strWhat, strText = _find(objHost, dicAsked), text_of(dicAsked, "what", 20), text_of(dicAsked, "text", 300)
-    if strWhat not in ("say", "kick", "ban"):
+    if strWhat not in ("say", "kick", "ban", "unban"):
         raise SiteError("Nothing was changed.")
-    _talk(lambda: objServer.say(strText) if strWhat == "say" else objServer.act(strWhat, strText))
+    strWhy = text_of(dicAsked, "why", 200)
+    _talk(lambda: objServer.say(strText) if strWhat == "say" else objServer.act(strWhat, strText, strWhy))
     objHost.note(objCaller, f"{objServer.objOwn.strName}: {strWhat} {strText}")
     return {"said": "Done."}
 

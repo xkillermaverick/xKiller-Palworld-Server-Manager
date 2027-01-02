@@ -11,7 +11,8 @@ import pytest
 from conftest import until
 from test_games_rounds import one  # noqa: F401 - the fixture is used by its name
 from test_games_server import _run, _wait, games, mine  # noqa: F401
-from xkpal.core.games import helper, sapp
+from xkpal.core.games import catalog, helper, sapp
+from xkpal.core.games.mods import Mods
 from xkpal.core.games.server import ON
 
 
@@ -29,6 +30,36 @@ def test_the_script_is_put_in_and_taken_out(tmp_path: Path) -> None:
     assert pthInit.read_bytes() == b"afk_kick 300\r\nlua_load votekick\r\nsay \xfcber\r\nlua 1\r\n"
     pthInit.write_bytes(b"lua 0\r\n")
     assert not sapp.prepare(tmp_path, True) and pthInit.read_bytes() == b"lua 0\r\n"
+
+
+def test_scripts_of_sapp(tmp_path: Path) -> None:
+    """They stand among the mods. What the host wrote into the file of SAPP stays."""
+    objMods = Mods(catalog.of("halo-ce"), tmp_path, tmp_path / "own", dict)
+    assert "SAPP" in objMods.missing and objMods.here() == []
+    (tmp_path / "sapp" / "lua").mkdir(parents=True)
+    (tmp_path / "SAPP.dll").touch()
+    pthInit = tmp_path / "sapp" / "init.txt"
+    pthInit.write_bytes(b"max_idle 20\r\nlua 1\r\nlua_load  Old\r\n")
+    for strName in ("old", "never", "outpost"):
+        (tmp_path / "sapp" / "lua" / f"{strName}.lua").touch()
+    pthNew = tmp_path / "my vote.lua"
+    pthNew.write_text("-- mine")
+    objMods.add(pthNew)
+    assert [(objMod.strName, objMod.blnOn) for objMod in objMods.here()] == [
+        ("my vote", True),
+        ("never", False),
+        ("old", True),
+    ]
+    assert pthInit.read_bytes().endswith(b'Old\r\nlua_load "my vote"\r\n')
+    objMods.turn(objMods.here()[2], False)
+    objMods.delete(objMods.here()[0])
+    assert pthInit.read_bytes() == b"max_idle 20\r\nlua 1\r\n"
+    pthInit.write_bytes(b"lua 0\r\n")
+    assert not sapp.loaded(tmp_path)
+    objMods.turn(objMods.here()[0], True)
+    assert pthInit.read_bytes() == b"lua 1\r\nlua_load never\r\n" and sapp.loaded(tmp_path) == {"never"}
+    assert sapp.prepare(tmp_path, True) and sapp.loaded(tmp_path) == {"never", "outpost"}
+    assert [objMod.strName for objMod in objMods.here()] == ["never", "old"]
 
 
 def test_what_the_script_wrote(tmp_path: Path) -> None:

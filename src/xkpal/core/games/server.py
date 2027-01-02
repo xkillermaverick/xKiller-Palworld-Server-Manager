@@ -704,22 +704,42 @@ class GameServer:
         self._lstSaid.append(talking.one_line(strText))
         self._tell(strHow.replace("{0}", self._lstSaid[-1]))
 
-    def act(self, strWhat: str, strWho: str) -> None:
+    def act(self, strWhat: str, strWho: str, strWhy: str = "") -> None:
         """Kicks or bans somebody, or lets them back in: kick, ban or unban."""
         if not (strHow := self.objGame.text(strWhat)) or not (strName := talking.one_line(strWho)):
             raise talking.TalkError(f"{self.objGame.strName} has no way to do that.")
         self._tell(strHow.replace("{0}", strName))
         if strWhat in ("ban", "unban"):
             getattr(self._objNeighbours, strWhat)(strName)
-            self.objPart.spread(self, strWhat, strName)
+            self._note_ban(strWhat, strName, strWhy)
+            self.objPart.spread(self, strWhat, strName, strWhy)
 
-    def follow(self, strWhat: str, strName: str) -> None:
+    @property
+    def banned(self) -> list[tuple[str, float, str]]:
+        """Whom the app banned here, the last one first: the name, when, and why."""
+        varAll = read_json(self.own / "bans.json")
+        return [
+            (str(varOne[0]), float(varOne[1]), str(varOne[2]))
+            for varOne in reversed(varAll if isinstance(varAll, list) else [])
+            if isinstance(varOne, list) and len(varOne) == 3 and isinstance(varOne[1], int | float)
+        ]
+
+    def _note_ban(self, strWhat: str, strName: str, strWhy: str) -> None:
+        """Remembers it. Hardly any game can be asked who is banned."""
+        lstAll = [list(tupOne) for tupOne in reversed(self.banned) if tupOne[0].casefold() != strName.casefold()]
+        if strWhat == "ban":
+            lstAll.append([strName, time.time(), " ".join(strWhy.split())[:200]])
+        self.own.mkdir(parents=True, exist_ok=True)
+        write_json(self.own / "bans.json", lstAll[-1000:])
+
+    def follow(self, strWhat: str, strName: str, strWhy: str = "") -> None:
         """Somebody was banned on another server of the same game, or let back in. One that is off does it later."""
         lstLater = [strOne for strOne in self.objOwn.lstBanLater if strOne.partition(" ")[2] != strName]
         try:
             if self.strState != ON:
                 raise talking.TalkError("The server is not running.")
             self._tell(self.objGame.text(strWhat).replace("{0}", strName))
+            self._note_ban(strWhat, strName, strWhy)
         except talking.TalkError:
             lstLater = [*lstLater, f"{strWhat} {strName}"][-_LINES:]
         self.objOwn.lstBanLater = lstLater

@@ -16,7 +16,7 @@ from ..download import DownloadError
 from ..files import read_json
 from ..modstore.goods import Found
 from ..tasks import Task
-from . import loaders
+from . import loaders, sapp
 from .catalog import Game
 from .stores import OFF, Mod, Store
 from .stores.modrinth import LOADERS, Modrinth
@@ -30,6 +30,7 @@ _PLACES: Mapping[str, tuple[tuple[str, str], ...]] = {
     "ketting": (("mods", ".jar"), ("plugins", ".jar")),
     "rust": (("carbon/plugins", ".cs"), ("oxide/plugins", ".cs")),
     "factorio": (("mods", ".zip"),),
+    **dict.fromkeys(sapp.GAMES, (("sapp/lua", ".lua"),)),
     **dict.fromkeys(PACKS, (("BepInEx/plugins", ".dll"),)),
 }
 _PATCHES = "BepInEx/patchers"  # The second place of BepInEx, for the part of a mod that comes before the game.
@@ -77,6 +78,8 @@ class Mods:
             tupAll: tuple[tuple[str, str], ...] = (("plugins" if self.maker == "paper" else "mods", ".jar"),)
             return tuple((self.pthRoot / strFolder, strEnd) for strFolder, strEnd in tupAll) if self.maker else ()
         tupAll = tuple((self.pthRoot / strFolder, strEnd) for strFolder, strEnd in _PLACES.get(self.game, ()))
+        if self.game in sapp.GAMES:
+            return tupAll if sapp.there(self.pthRoot) else ()
         return tuple(tupOne for tupOne in tupAll if tupOne[0].parent.is_dir())
 
     @property
@@ -88,6 +91,8 @@ class Mods:
             return ""
         if loaders.offered(self.game):
             return "The server has no mod loader yet."
+        if self.game in sapp.GAMES:
+            return "Scripts need SAPP. Put it into the folder of the server first."
         return "The server has no mod loader yet. Put one into its folder first."
 
     # The loader
@@ -115,6 +120,8 @@ class Mods:
     def here(self) -> list[Mod]:
         """Every mod, those that are turned off too."""
         lstMods = []
+        if self.game in sapp.GAMES:
+            return self._scripts()
         for pthFolder, strEnd in self.places:
             for strOne in (strEnd, f"{strEnd}{OFF}"):
                 for pthFile in pthFolder.glob(f"*{strOne}") if pthFolder.is_dir() else ():
@@ -124,6 +131,16 @@ class Mods:
             if self.game in PACKS and pthFolder.is_dir():
                 lstMods += [objMod for pthOne in pthFolder.iterdir() if (objMod := self._whole(pthOne))]
         return sorted(lstMods, key=lambda objMod: objMod.strName.casefold())
+
+    def _scripts(self) -> list[Mod]:
+        """The scripts of SAPP. Being there is not enough, it has to be told to load each one."""
+        setOn = sapp.loaded(self.pthRoot)
+        return [
+            Mod(pthFile.stem, pthFile, pthFile.stem.casefold() in setOn, pthFile.stat().st_size)
+            for pthFolder, _strEnd in self.places
+            for pthFile in sorted(pthFolder.glob("*.lua"), key=lambda pthOne: pthOne.name.casefold())
+            if pthFile.stem != sapp.OWN
+        ]
 
     def _whole(self, pthFolder: Path) -> Mod | None:
         """A mod with a folder of its own, or nothing when no part of it is a program."""
@@ -145,6 +162,9 @@ class Mods:
 
     def turn(self, objMod: Mod, blnOn: bool) -> None:
         """Turns one on or off by its name, as most mod managers do. It counts after the next start."""
+        if self.game in sapp.GAMES:
+            sapp.load(self.pthRoot, objMod.strName, blnOn)
+            return
         for pthOne in list(self._parts(objMod.pthFile)) if objMod.pthFile.is_dir() else [objMod.pthFile]:
             pthNew = pthOne.with_name(f"{pthOne.name.removesuffix(OFF)}{'' if blnOn else OFF}")
             if pthNew != pthOne:
@@ -152,6 +172,8 @@ class Mods:
 
     def delete(self, objMod: Mod) -> None:
         """Deletes one. Its settings stay."""
+        if self.game in sapp.GAMES:
+            sapp.load(self.pthRoot, objMod.strName, blnOn=False)
         if not objMod.pthFile.is_dir():
             objMod.pthFile.unlink()
             return
@@ -166,6 +188,8 @@ class Mods:
                 pthFolder.mkdir(parents=True, exist_ok=True)
                 self.keep(pthFolder / pthFile.name)
                 shutil.copyfile(pthFile, pthFolder / pthFile.name)
+                if self.game in sapp.GAMES:
+                    sapp.load(self.pthRoot, pthFile.stem, blnOn=True)
                 return
         raise DownloadError(f"A mod for this server ends with {' or '.join(strEnd for _pthFolder, strEnd in self.places)}.")
 

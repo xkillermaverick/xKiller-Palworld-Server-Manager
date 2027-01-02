@@ -1,6 +1,6 @@
 /* The servers of other games: start and stop them, type to them, change their settings, and go back to a backup. */
 
-import { button, card, choice, empty, field, line, make, open, picture, say, sure, table, toggle } from "/site/dom.js";
+import { button, card, choice, empty, field, form, line, make, open, picture, say, sure, table, toggle } from "/site/dom.js";
 import { get, post } from "/site/link.js";
 import { unit } from "/site/speech.js";
 import { ago, count, lasting, number, size, when } from "/site/words.js";
@@ -87,16 +87,19 @@ export async function show(elmPage) {
   async function players(dicOne) {
     const act = async (strWhat, strName, close) => {
       close();
-      const strDo = strWhat === "kick" ? "Kick" : "Ban";
-      if (!(await sure(`${strDo} ${strName}?`, "", strDo, true))) return;
-      say((await post("/api/games/act", { id: dicOne.id, what: strWhat, text: strName })).said);
+      const dicSaid = strWhat === "ban" ? await form(`Ban ${strName}?`, "", [{ name: "why", label: "Why, for your own list", maxlength: 200 }], "Ban", true) : strWhat === "unban" || (await sure(`Kick ${strName}?`, "", "Kick", true));
+      if (!dicSaid) return;
+      say((await post("/api/games/act", { id: dicOne.id, what: strWhat, text: strName, why: dicSaid.why ?? "" })).said);
+      await fresh();
     };
     await open("Players", (close) => [
       dicOne.names.length
         ? make("div", {}, ...dicOne.names.map((strName) => make("div", { class: "line" }, make("div", { class: "words" }, make("span", { translate: "no" }, strName), doing(dicOne.about[strName])), make("div", { class: "controls" }, ...["kick", "ban"].filter((strWhat) => dicOne.can.includes(strWhat)).map((strWhat) => button(strWhat === "kick" ? "Kick" : "Ban", () => act(strWhat, strName, close)))))))
         : empty("users", dicOne.players ? "The game does not say who plays." : "Nobody is playing."),
+      dicOne.banned.length ? make("h3", {}, "Banned") : null,
+      ...dicOne.banned.map(([strName, dblAt, strWhy]) => make("div", { class: "line" }, make("div", { class: "words" }, make("span", { translate: "no" }, strName), make("small", { class: "soft", translate: "no" }, [when(dblAt), strWhy].filter(Boolean).join(" · "))), dicOne.can.includes("unban") ? make("div", { class: "controls" }, button("Unban", () => act("unban", strName, close))) : null)),
       make("div", { class: "foot" }, button("Done", () => close(), "primary")),
-    ]);
+    ].filter(Boolean));
   }
 
   /** Who plays how much and how well. */

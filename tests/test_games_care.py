@@ -285,7 +285,7 @@ def test_collections(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_players_vote(mine: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     """Only when the host allows it, only who plays, each once, and never about the team."""
-    monkeypatch.setattr(type(mine.objGame), "actions", (("Next map", "skip-it"),))
+    monkeypatch.setitem(vars(mine.objGame), "actions", (("Next map", "skip-it"),))
     _run(mine)
     for strName in ("Mia", "Ben", "Ana", "Boss"):
         mine.objRunner.press(f"join {strName}")

@@ -11,10 +11,12 @@ New
 - Servers of other games can sleep when nobody plays, and wake up as soon as somebody wants to join. Minecraft's list of servers says that it sleeps.
 - New versions while a server runs: only told, brought when nobody plays, or after a warning. Another version at Steam, such as public-test or an experimental one, can be chosen from the list that Steam has. The world is backed up before. Both under Details.
 - Make a copy of a server with its world, its mods and its settings. It gets ports of its own.
+- A list of whom you banned on each server, with the day, your reason and the way back: Console, Banned.
 - A ban can count on all your servers of a game. One that is off does it once it runs.
 - Why a server ended, in plain words: no memory left, a port that is taken, the wrong Java, a mod that does not fit and more.
 - Players can vote in the chat of a game: !votekick and !skip, and !yes to agree. You choose what about, how many have to agree, and the words. Whoever is voted out stays out for ten minutes.
 - The page for visitors can show your servers of other games: the map, how many play, who plays and their ranks. Website, Add, Servers of other games.
+- Scripts for SAPP on the servers of Halo: Combat Evolved and Custom Edition: Mods, Add mod. Turning one on or off writes it into SAPP's own file.
 - A collection of the Workshop works where a mod does, and brings what is added to it later.
 - Buttons beside the console for what people do most, in 100 games: day and night, rain and storms, the next map, bots, mixed teams, admins, the whitelist, airdrops and more. On the control panel too.
 - Each server of Halo has a title that says which one it is, such as Halo 2 for Windows Vista (Project Cartographer), and a sentence about it. None of them comes with our name as its own any more.
