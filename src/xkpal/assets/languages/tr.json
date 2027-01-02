@@ -1216,7 +1216,7 @@
 "Halo 2 Recomp and their own disc of Halo 2, or an Xbox in the same network.": "Halo 2 Recomp ve kendi Halo 2 diskleri ya da aynı ağda bir Xbox.",
 "Project Reclaimer, and The Master Chief Collection on Steam.": "Project Reclaimer ve Steam'de The Master Chief Collection.",
 "Lumen Core, and The Master Chief Collection on Steam.": "Lumen Core ve Steam'de The Master Chief Collection.",
-"Your own disc of Halo 2 for Xbox. After the download, open config.exe in its folder and choose it there.": "Kendi Xbox için Halo 2 diskiniz. İndirdikten sonra klasöründeki config.exe dosyasını açıp diski orada seçin.",
+"Your own disc of Halo 2 for Xbox. After the download, start halo2_recomp.exe in its folder once. It asks for it.": "Kendi Xbox için Halo 2 diskiniz. İndirdikten sonra klasöründeki halo2_recomp.exe dosyasını bir kez başlatın. Diski soracaktır.",
 "The Master Chief Collection on this computer. Choose its folder in the settings.": "Bu bilgisayarda The Master Chief Collection. Klasörünü ayarlarda seçin.",
 "The Master Chief Collection on Steam.": "Steam'de The Master Chief Collection.",
 "{name}: that is too long.": "{name}: çok uzun.",

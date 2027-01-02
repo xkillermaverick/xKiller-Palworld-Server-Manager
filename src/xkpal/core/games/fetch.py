@@ -35,6 +35,7 @@ from .opening import Opener
 NOTES = ".outpost-fetched.json"
 _PART, _OPENED, _STEAM = ".outpost-download", ".outpost-opening", ".outpost-steam"
 _LARGEST = 60 * 1024**3
+_DOTNET = "https://builds.dotnet.microsoft.com/dotnet/"
 _MOJANG = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 _ASSET = re.compile(r"\$\.assets\[\?\(@\.name =~ /(?P<fits>.+)/\)\]\.browser_download_url")
 _WAY = re.compile(r"\['(?P<name>[^']+)'\]|\[(?P<at>\d+)\]|\.(?P<word>[^.\[\]]+)")
@@ -382,8 +383,11 @@ class Fetcher:
         strSystem = {"win": "win", "mac": "osx"}.get(SYSTEM, "linux")
         strArch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
         strEnd = ".zip" if WINDOWS else ".tar.gz"
-        strUrl = f"https://aka.ms/dotnet/{strVersion}/aspnetcore-runtime-{strSystem}-{strArch}{strEnd}"
-        self._whole("dotnet", strVersion, strUrl, f".NET {strVersion}", blnOneDeep=False)
+        dicAll = fetch_json(f"{_DOTNET}release-metadata/{strVersion}/releases.json", intLimit=32 * 1024**2)
+        strNewest = str(dicAll["latest-runtime"])
+        strFile = f"aspnetcore-runtime-{strNewest}-{strSystem}-{strArch}{strEnd}"
+        strUrl = f"{_DOTNET}aspnetcore/Runtime/{strNewest}/{strFile}"
+        self._whole("dotnet", strNewest, strUrl, f".NET {strNewest}", blnOneDeep=False)
         self._may_run("dotnet/dotnet")
 
     # Minecraft: Java Edition

@@ -1216,7 +1216,7 @@
 "Halo 2 Recomp and their own disc of Halo 2, or an Xbox in the same network.": "Halo 2 Recomp와 자신의 Halo 2 디스크, 또는 같은 네트워크의 Xbox.",
 "Project Reclaimer, and The Master Chief Collection on Steam.": "Project Reclaimer와 Steam의 The Master Chief Collection.",
 "Lumen Core, and The Master Chief Collection on Steam.": "Lumen Core와 Steam의 The Master Chief Collection.",
-"Your own disc of Halo 2 for Xbox. After the download, open config.exe in its folder and choose it there.": "본인의 Xbox용 Halo 2 디스크. 다운로드 후 폴더에서 config.exe를 열고 디스크를 선택하세요.",
+"Your own disc of Halo 2 for Xbox. After the download, start halo2_recomp.exe in its folder once. It asks for it.": "본인의 Xbox용 Halo 2 디스크. 다운로드 후 폴더에서 halo2_recomp.exe를 한 번 실행하면 디스크를 요청합니다.",
 "The Master Chief Collection on this computer. Choose its folder in the settings.": "이 컴퓨터에 설치된 The Master Chief Collection. 설정에서 폴더를 선택하세요.",
 "The Master Chief Collection on Steam.": "Steam의 The Master Chief Collection.",
 "{name}: that is too long.": "{name}: 너무 깁니다.",

@@ -1218,7 +1218,7 @@
 "Halo 2 Recomp and their own disc of Halo 2, or an Xbox in the same network.": "Halo 2 Recomp 和自己的 Halo 2 光碟，或同一網路中的 Xbox。",
 "Project Reclaimer, and The Master Chief Collection on Steam.": "Project Reclaimer，以及 Steam 上的 The Master Chief Collection。",
 "Lumen Core, and The Master Chief Collection on Steam.": "Lumen Core，以及 Steam 上的 The Master Chief Collection。",
-"Your own disc of Halo 2 for Xbox. After the download, open config.exe in its folder and choose it there.": "你自己的 Xbox 版 Halo 2 光碟。下載後，開啟其資料夾中的 config.exe 並在那裡選擇光碟。",
+"Your own disc of Halo 2 for Xbox. After the download, start halo2_recomp.exe in its folder once. It asks for it.": "你自己的 Xbox 版 Halo 2 光碟。下載後，在其資料夾中執行一次 halo2_recomp.exe，它會要求提供光碟。",
 "The Master Chief Collection on this computer. Choose its folder in the settings.": "此電腦上的 The Master Chief Collection。在設定中選擇它的資料夾。",
 "The Master Chief Collection on Steam.": "Steam 上的 The Master Chief Collection。",
 "{name}: that is too long.": "{name}：太長了。",

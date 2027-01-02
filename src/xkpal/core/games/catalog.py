@@ -46,7 +46,7 @@ _NEEDS = {
 }
 # And what the host has to have, when its server arrives without it.
 _HAVE = {
-    "halo-2-recomp": "Your own disc of Halo 2 for Xbox. After the download, open config.exe in its folder and choose it there.",
+    "halo-2-recomp": "Your own disc of Halo 2 for Xbox. After the download, start halo2_recomp.exe in its folder once. It asks for it.",
     "halo3-project-reclaimer": "The Master Chief Collection on this computer. Choose its folder in the settings.",
     "halo-4": "The Master Chief Collection on Steam.",
 }
