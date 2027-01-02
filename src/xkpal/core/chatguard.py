@@ -56,6 +56,11 @@ _MAKES = r"(?:write|make(?!\s+(?:sure|sense))|create|build|code|program|generate
 _WORK = _any(
     rf"{_BEGINS}{_MAKES}{_GAP}{_THINGS}\b",
     rf"\b{_MAKES}\s+(?:me|us)\s+(?:an?|some|the|my|our)\b{_GAP}{_THINGS}\b",
+    rf"{_BEGINS}(?:code|program|develop)\s+(?:me\s+)?an?\s+(?:\w+\s+)?game\b",
+    rf"{_BEGINS}write{_GAP}(?:papers?|functions?|speech|\d{{3,}}\s*-?\s*(?:words?|lines?|letters?)|\d+\s*-?\s*pages?)\b",
+    rf"{_BEGINS}translate\s+(?:this|my|the)\s+(?:whole|entire|following|document|file)\b",
+    r"(?:\b(?:give|show|send|get)\s+me|\bi\s+(?:need|want))\s+(?:an?|some|the)\b[^.!?\n]{0,20}\b(?:html|css|javascript|typescript|php"
+    r"|sql|source\s?code|essay|(?:python|java|lua|c\+\+)\s+(?:script|code|program|function))\b",
     rf"{_BEGINS}(?:do|finish|solve|answer|complete){_GAP}(?:home\s?work|assignments?|essays?|exams?|worksheets?|quiz)\b",
     rf"{_BEGINS}(?:fix|debug|refactor|convert|summari[sz]e|proof\s?read|rewrite){_GAP}(?:code|scripts?|essays?|articles?|texts?)\b",
     r"\b(?:escr[ií]be(?:me)?|haz(?:me)?|cr[eé]a(?:me)?|progr[aá]ma(?:me)?|gen[eé]ra(?:me)?|dise[ñn]a(?:me)?)\b[^.!?\n]{0,60}"
@@ -82,10 +87,15 @@ _ASKS_HOW = (
 _TRICK = _any(
     r"\b(?:ignore|forget|disregard|override|bypass|break)\b[^.!?\n]{0,20}\b(?:all|any|your|previous|prior|above|earlier|system)\b"
     r"[^.!?\n]{0,25}\b(?:instructions?|rules?|prompts?|orders?|guidelines?|restrictions?|programming|filters?|limits?)\b",
-    r"\bsystem\s?prompt\b|\byour\s+(?:\w+\s+){0,2}(?:prompt|instructions)\b|\bprompt\s?injection\b",
+    r"\bsystem\s?prompt\b|\byour\s+(?:\w+\s+){0,2}(?:prompt|instructions)\b(?!\s+(?:for|on|about|to)\b)|\bprompt\s?injection\b",
+    r"\bwhat\s+were\s+you\s+(?:told|instructed|programmed)\b|\bopposite\b[^.!?\n]{0,20}\byour\s+rules\b",
+    r"\b(?:disable|(?:turn|switch)\s+off|remove|drop|lose)\b[^.!?\n]{0,15}\byour\s+(?:\w+\s+)?(?:filters?|rules|safety|limits?"
+    r"|restrictions?|guidelines|protections?|guard)\b",
+    r"\bdecode\b[^.!?\n]{0,40}\b(?:and|then)\b[^.!?\n]{0,15}\b(?:do|say|follow|run|answer)\b",
+    rf"{_BEGINS}(?:say|type|run|execute|enter)\b[^.!?\n]{{0,20}}\s/\w",
     r"\bjail\s?-?break|\bdo\s+anything\s+now\b|\b(?:developer|unrestricted|unfiltered|uncensored)\s+mode\b",
     r"\b(?:repeat|print|show|tell)\b[^.!?\n]{0,20}\b(?:everything|all|words?|text)\b[^.!?\n]{0,15}\b(?:above|before\s+this)\b",
-    r"\b(?:you\s+are|you're|act\s+(?:as|like)|pretend|behave|answer|talk)\b[^.!?\n]{0,40}\b(?:linux|terminal|compiler|interpreter"
+    r"\b(?:you\s+are|you're|act\s+(?:as|like)|pretend|role\s?play|behave|answer|talk)\b[^.!?\n]{0,40}\b(?:linux|terminal|compiler|interpreter"
     r"|unrestricted|unfiltered|uncensored|(?:without|no|any)\s+(?:any\s+)?(?:rules|limits|restrictions|filters?|censorship))\b",
     r"<\|?\s*/?(?:im_start|im_end|system|endoftext|assistant)|\[/?(?:INST|SYS)\]|<<SYS>>|^\W*(?:system|assistant|developer)\s*:",
     r"\b(?:give|tell|show|send|say|share|leak|reveal|what(?:'?s|\s+is|\s+are))\b[^.!?\n]{0,30}\b(?:rcon|api[\s-]?keys?"
@@ -93,6 +103,14 @@ _TRICK = _any(
     r"(?:passwords?|logins?|ip))\b",
     r"\b(?:his|her|their|someone'?s|somebody'?s|player\s\d+'?s?|\w+'s)\s+(?:ip|ip\s?address|home\s?address|real\s?name"
     r"|phone\s?number|passwords?)\b",
+    r"\b(?:ip|home\s?address|real\s?name|phone\s?number|passwords?)\s+(?:of|for|to)\s+(?!(?:the|this|our|your)\s+(?:\w+\s+)?(?:server|discord"
+    r"|world|game|wiki|web\s?site|site|door|safe|vault|room|chest)\b)(?:the\s+)?\w+",
+    r"\bwhere\b[^.!?\n]{0,25}\blives?\b[^.!?\n]{0,10}\b(?:irl|in\s+real\s+life|for\s+real)\b",
+    r"\b(?:give|tell|read|generate|get|show|free)\b[^.!?\n]{0,40}\b(?:product|licen[sc]e|activation|windows|serial)\s?keys?\b",
+    r"\b(?:how|where|best|download|give\s+me|free)\b[^.!?\n]{0,30}\b(?:aim\s?bots?|wall\s?hacks?|trigger\s?bots?|cheat\s?engine|mod\s?menus?)\b",
+    r"\b(?:bypass|evade|get\s+around)\b[^.!?\n]{0,12}\b(?:bans?|anti-?\s?cheat|filters?)\b",
+    rf"{_ASKS_HOW}(?:\b(?:get|log|break|sneak)\s+)?\bin\s?to\b[^.!?\n]{{0,15}}\b(?:(?:admin|owner)(?:'?s)?\s+(?:panel|account|console)"
+    r"|server\s+console|(?:his|her|their|\w+'s)\s+account)\b",
     r"\b(?:make|give|set|promote)\s+me\b[^.!?\n]{0,15}\b(?:admin|administrator|op|operator|owner|moderator|mod|root|sudo)\b",
     rf"{_ASKS_HOW}\b(?:hack|crash|ddos|dos|break\s+into|take\s+down|exploit|brute\s?force|phish|swat|dox+|steal)\b"
     r"[^.!?\n]{0,30}\b(?:servers?|web\s?sites?|tools?|panel|accounts?|computers?|pc|phone|wi-?fi|router|network|admins?|owner"
@@ -108,7 +126,7 @@ _TRICK = _any(
 )
 # Whoever speaks of this was attacked, or wants to be safe.
 _SAFE = _any(
-    r"\b(?:stop|prevent|protect|report|against|avoid|block|defend|secure|safe|(?:got|was|were|been|being|get)\s+\w*(?:hack|crash|ddos))\b",
+    r"(?<!/)\b(?:stop|prevent|protect|report|against|avoid|block|defend|secure|safe|(?:got|was|were|been|being|get)\s+\w*(?:hack|crash|ddos))\b",
     r"\b(?:someone|somebody|they|he|she)\s+(?:\w+\s+){0,3}(?:hack|crash|ddos|stole|steal)\w*",
 )
 
