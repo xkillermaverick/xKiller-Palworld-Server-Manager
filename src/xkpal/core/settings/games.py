@@ -65,6 +65,9 @@ class GameServerSettings:
     # do, such as "ban Mia".
     strBans: str = ""
     lstBanLater: list[str] = field(default_factory=list)
+    # What players may vote about, see ``games.votes``: nothing, "kick", "map" or "all", and how many percent have to agree.
+    strVotes: str = ""
+    intVotePart: int = 60
     # House rules, see ``games.manners``: the highest ping, minutes without a point, and how uneven somebody may make the
     # teams. 0 means no rule. What follows is "tell", "warn" or "kick", and a kick always comes after a warning.
     intPing: int = 0

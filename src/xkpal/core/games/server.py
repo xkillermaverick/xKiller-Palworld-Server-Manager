@@ -54,6 +54,7 @@ from . import (
     sheets,
     signs,
     talking,
+    votes,
     warding,
     words,
     workshop,
@@ -161,6 +162,7 @@ class GameServer:
         self._intWarned = 0
         self.objUse: Usage | None = None
         self.objCare = care.Care(self)
+        self._objVotes = votes.Votes(self)
 
     # Where things are
 
@@ -782,6 +784,8 @@ class GameServer:
         if talking.one_line(strText) in self._lstSaid:
             return  # The app said this itself, and the game wrote it down like the words of a player.
         self._asked(strName, strText)
+        if self._objVotes.heard(strName, strText):
+            return
         for strPart in ("chat_commands", "assistant"):
             if strName and strText and (objPart := self.objEngine.objFeatures.get(strPart)) is not None:
                 objPart.heard_in(self, strName, strText, strAccount)
@@ -832,6 +836,10 @@ class GameServer:
             f"Highest ping allowed: {objOwn.intPing} ms" if objOwn.intPing else "",
         ]
         return [strOne for strOne in lstAll if strOne]
+
+    def say_as(self, strId: str, strName: str, strUsual: str, dicMore: dict[str, object]) -> None:
+        """Says one of the sentences that the host can write anew."""
+        self.say_quietly(self._worded(strId, strName, strUsual, dicMore))
 
     def say_quietly(self, strText: str) -> None:
         """Says something in the game, and lets it be when that does not work."""
@@ -1082,6 +1090,7 @@ class GameServer:
             for tupOne in lstSay if self.objOwn.blnLevels else ():
                 self.say_quietly(self._worded(*tupOne))
         self._objManners.look(lstNow, strMap, dblNow, blnFull=0 < self.most <= self.players)
+        self._objVotes.look(dblNow)
 
     def _ask_about(self, lstNow: list[asking.Player]) -> None:
         """What the game or an account tells about everybody here. Nobody waits for it: what is missing comes later."""

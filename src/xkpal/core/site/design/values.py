@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from ... import actions, catalog, online, schedule
 from ...download import DownloadError, fetch_json
 from ...engine import Link
+from ...games import server as gameserver
 from ...rest import Actor, RestError, map_position
 from ..answers.world import CLOSED
 
@@ -282,6 +283,35 @@ class Values:
             for objOne in lstOn[:200]
         ]
 
+    # Other games
+
+    def _games(self, dicWith: With) -> list[dict[str, Any]]:
+        """The servers of other games that players can join now. One that is off stays unseen."""
+        objPart = self._objEngine.objFeatures.get("games")
+        lstOpen = [
+            objServer
+            for objServer in (objPart.dicServers.values() if objPart is not None else ())
+            if objServer.state in (gameserver.ON, gameserver.ASLEEP)
+        ]
+        return [
+            {
+                "name": objServer.objOwn.strName,
+                "game": objServer.objGame.strName,
+                "up": objServer.state == gameserver.ON,
+                "map": objServer.objNow.strMap if objServer.objNow else "",
+                "port": objServer.port,
+                "players": objServer.players,
+                "most": objServer.most,
+                "names": [
+                    [strName, objHis.intRank if (objHis := objServer.objLadder.of(strName)) else 0]
+                    for strName in objServer.names[:100]
+                ]
+                if dicWith.get("names")
+                else [],
+            }
+            for objServer in lstOpen
+        ]
+
     # Discord
 
     def _discord(self, dicWith: With) -> dict[str, Any] | None:
@@ -314,5 +344,6 @@ MAKERS: dict[str, Callable[[Values, With], Any]] = {
     "map": Values._map,
     "settings": Values._settings,
     "mods": Values._mods,
+    "games": Values._games,
     "discord": Values._discord,
 }

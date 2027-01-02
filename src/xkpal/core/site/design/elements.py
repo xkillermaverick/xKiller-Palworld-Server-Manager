@@ -232,6 +232,15 @@ ELEMENTS: tuple[Element, ...] = (
         (TITLE, Field("address", "Address", ADDRESS), Field("high", "Height", NUMBER, 480, tupRange=(120, 2000))),
     ),
     Element(
+        "games",
+        "Servers of other games",
+        "gamepad-2",
+        CONTENT,
+        (TITLE, Field("address", "Address for players"), Field("names", "Player names", SWITCH, False)),
+        6,
+        "card",
+    ),
+    Element(
         "space",
         "Space",
         "separator-horizontal",

@@ -20,7 +20,7 @@ Changes stay a draft until you choose **Publish**. Thirty earlier versions are k
 
 ## Elements that show the server
 
-Status, address, players, map, top players, guilds, world settings, mods, next events and numbers. They show what the server says right now. The map shows bases. Players and their names are off there until you turn them on. Top players and playtime need the part **Player history**.
+Status, address, players, map, top players, guilds, world settings, mods, next events and numbers. They show what the server says right now. The map shows bases. Players and their names are off there until you turn them on. Top players and playtime need the part **Player history**. **Servers of other games** shows every other server that is open, with its map, its players and, when you turn names on, their ranks.
 
 ## Its theme engine
 

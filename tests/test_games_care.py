@@ -15,6 +15,7 @@ from test_games_server import _run, _wait, add_standin, games, mine  # noqa: F40
 from xkpal.core import steamcmd
 from xkpal.core.games import asking, catalog, door, reasons, workshop
 from xkpal.core.games.server import ASLEEP, OFF, ON, GameError
+from xkpal.core.site.design.values import Values
 from xkpal.core.steamcmd import SteamError
 from xkpal.core.tasks import Task
 from xkpal.core.websites import copies
@@ -280,3 +281,53 @@ def test_collections(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(workshop, "fetch_bytes", lambda *_lstWith, **_dicMore: b"<html>")
     assert workshop.opened(["9", "1"]) == ["9", "1"]
     assert workshop.opened([]) == []
+
+
+def test_players_vote(mine: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    """Only when the host allows it, only who plays, each once, and never about the team."""
+    monkeypatch.setattr(type(mine.objGame), "actions", (("Next map", "skip-it"),))
+    _run(mine)
+    for strName in ("Mia", "Ben", "Ana", "Boss"):
+        mine.objRunner.press(f"join {strName}")
+    assert _wait(mine, lambda: len(mine.names) == 4)
+    lstDone: list[str] = []
+    monkeypatch.setattr(mine, "_tell", lambda strLine: lstDone.append(strLine) or "")
+    objVotes = mine._objVotes
+    assert not objVotes.heard("Mia", "!votekick Ben"), "nobody allowed it"
+    mine.objOwn.strVotes, mine.objOwn.lstTrusted = "all", ["boss"]
+    for strWho, strText in (("Mia", "!votekick Boss"), ("Mia", "!votekick Mia"), ("Eve", "!votekick Ben"), ("Mia", "!yes")):
+        objVotes.heard(strWho, strText)
+    assert not lstDone
+    mine._wrote("Mia", "!votekick be")
+    assert lstDone == ["say Mia wants to remove Ben. Type !yes to agree. Votes needed: 3."]
+    for strWho in ("Ana", "Ana", "Ben", "Eve"):
+        objVotes.heard(strWho, "!YES")
+    assert len(lstDone) == 1, "Ana once, and Ben has no say"
+    objVotes.heard("Boss", "!yes")
+    assert lstDone[1:] == ["kick Ben"]
+    objVotes.look(time.time())
+    assert lstDone[2:] == ["kick Ben"], "he came back at once"
+    objVotes.look(time.time() + 700)
+    assert not objVotes.dicOut and len(lstDone) == 3
+    objVotes.heard("Mia", "!skip")
+    assert len(lstDone) == 3, "whoever asked just now waits"
+    objVotes.heard("Ana", "!skip")
+    objVotes.look(time.time() + 100)
+    assert lstDone[3:] == ["say Ana wants the next map. Type !yes to agree. Votes needed: 3.", "say The vote did not pass."]
+    objVotes.heard("Boss", "!skip")
+    for strWho in ("Ana", "Mia"):
+        objVotes.heard(strWho, "!yes")
+    assert lstDone[-1] == "skip-it"
+
+
+def test_visitors_see_what_is_open(bench: Any, mine: Any) -> None:  # noqa: F811
+    """Names only when the host shows them, and nothing about one that is off."""
+    objValues = Values(bench.objEngine)
+    assert objValues.of("games", {}) == []
+    _run(mine)
+    mine.objRunner.press("join Mia")
+    assert _wait(mine, lambda: mine.names == ["Mia"])
+    (dicSeen,) = objValues.of("games", {"names": False, "address": "a"})
+    assert (dicSeen["name"], dicSeen["up"], dicSeen["players"], dicSeen["names"]) == ("My world", True, 1, [])
+    (dicSeen,) = objValues.of("games", {"names": True})
+    assert dicSeen["names"] == [["Mia", 0]] and dicSeen["port"] == mine.port

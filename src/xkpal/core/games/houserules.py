@@ -58,6 +58,19 @@ RULES = (
     Rule("intUneven", "Largest difference between teams", PLAYERS, "", "players", "Any"),
     Rule("strUnevenThen", "If somebody makes it larger", PLAYERS, tupChoices=MANNERS),
     Rule(
+        "strVotes",
+        "Players vote",
+        PLAYERS,
+        "With !votekick and !skip, in games that tell their chat. At least three have to play.",
+        tupChoices=(
+            ("", "About nothing"),
+            ("kick", "About removing somebody"),
+            ("map", "About the next map"),
+            ("all", "About both"),
+        ),
+    ),
+    Rule("intVotePart", "Votes that are needed", PLAYERS, "Of everybody who plays.", "%"),
+    Rule(
         "strBans",
         "A ban counts",
         PLAYERS,
@@ -128,6 +141,18 @@ SAYINGS = (
     Saying("team", "Uneven teams", "{name}, please go back. The teams are uneven now."),
     Saying("level", "New level", "{name} reached level {level}"),
     Saying("risen", "New rank", "{name} reached rank {rank}"),
+    Saying(
+        "votekick",
+        "A vote about somebody",
+        "{name} wants to remove {who}. Type !yes to agree. Votes needed: {votes}.",
+        "{who} {votes}",
+    ),
+    Saying(
+        "voteskip",
+        "A vote about the map",
+        "{name} wants the next map. Type !yes to agree. Votes needed: {votes}.",
+        "{votes}",
+    ),
     Saying("asked", "Answer to !rank", "{name}: rank {rank}, MMR {xp}"),
 )
 # What every sentence can have.

@@ -101,6 +101,22 @@ export const LIVE = {
     ];
   },
 
+  games(dicWith, objView, varValue) {
+    const strAddress = dicWith.address.trim();
+    const lstRows = (varValue || []).map((dicOne) =>
+      put(
+        "div",
+        { class: "season" },
+        put("h3", { translate: "no" }, dicOne.name),
+        dicOne.game === dicOne.name && !dicOne.map ? null : make("small", { class: "soft", translate: "no" }, [dicOne.game === dicOne.name ? "" : dicOne.game, dicOne.map].filter(Boolean).join(" · ")),
+        make("p", { class: "state", "data-state": dicOne.up ? "good" : "calm" }, dicOne.up ? `${number(dicOne.players)} of ${number(dicOne.most)} playing` : "Asleep"),
+        strAddress && dicOne.port ? put("code", {}, `${strAddress}:${dicOne.port}`) : null,
+        dicOne.names.length ? names(dicOne.names.map(([strName, intRank]) => [strName, ...(intRank ? [`Rank ${intRank}`] : [])])) : null,
+      ),
+    );
+    return [objView.title(dicWith), ...(lstRows.length ? lstRows : [missing(varValue ? "No server is open right now." : "Loading…")])];
+  },
+
   guilds(dicWith, objView, varValue) {
     const lstRows = (varValue || []).map((dicOne) => [dicOne.name, count(dicOne.bases, "base"), ...(dicOne.online ? [`${dicOne.online} online`] : [])]);
     return [objView.title(dicWith), lstRows.length ? names(lstRows, true) : missing(varValue ? "No guilds yet." : "Not available right now.")];
