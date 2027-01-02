@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import lzma
 import platform
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache, cached_property
@@ -18,6 +19,7 @@ SYSTEM = "win" if WINDOWS else "lin" if LINUX else "mac"
 # What the server itself has, and not its form: the ports, the most players and the password for commands.
 MOST, PASSWORD = "$MaxUsers", "$RemoteAdminPassword"
 # What people need to play there, when the game alone is not enough or there are several of them.
+_REPOSITORY = re.compile(r"https://github\.com/[^/]+/[^/]+/?")
 # What the servers of Halo are, because several of them have the same game.
 _ABOUT = {
     "halo-pc": "The first Halo, as it was sold for PC.",
@@ -232,6 +234,12 @@ class Game:
     def needs(self) -> str:
         """What people need to play there, when that is worth saying."""
         return _NEEDS.get(self.strId, "")
+
+    @property
+    def page(self) -> str:
+        """The page with the newest version of its server."""
+        strHome = self.text("home")
+        return f"{strHome.rstrip('/')}/releases/latest" if _REPOSITORY.fullmatch(strHome) else strHome
 
     @property
     def about(self) -> str:

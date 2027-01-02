@@ -20,13 +20,11 @@ if TYPE_CHECKING:
     from .window import Window
 
 
-def from_where(objGame: catalog.Game) -> str:
-    """Who has its server."""
+def how(objGame: catalog.Game) -> str:
+    """How its server gets here."""
     if not objGame.installs:
-        return "You bring it"
-    if objGame.elsewhere or not objGame.steam:
-        return "Its maker"
-    return "Steam, with your account" if objGame.needs_account else "Steam"
+        return "Manual"
+    return "Steam, with your account" if objGame.needs_account and not objGame.elsewhere else "Automatic"
 
 
 class AddGame(Ask):
@@ -42,7 +40,7 @@ class AddGame(Ask):
         self.tblGames = Table(
             (
                 ("Game", lambda objGame: objGame.strName, lambda objGame: objGame.strName.casefold()),
-                ("Server from", lambda objGame: shown(from_where(objGame)), None),
+                ("Download", lambda objGame: shown(how(objGame)), None),
             ),
             "No game matches that.",
             strIcon="gamepad-2",
@@ -62,6 +60,9 @@ class AddGame(Ask):
         self.pnlMore.add(self.wgtAbout)
         self.wgtNeeds = Line("Players need", " ", None)
         self.pnlMore.add(self.wgtNeeds)
+        strGet = "Get the newest version there and unpack it. Then choose its folder here."
+        self.wgtGet = Line("Download", strGet, button("Open page", lambda: self.objGame and go(self.objGame.page)))
+        self.pnlMore.add(self.wgtGet)
         self.wgtFolder = Line("Folder", "", button("Choose", self._folder))
         self.pnlMore.add(self.wgtFolder)
         self.txtAccount = QLineEdit()
@@ -111,6 +112,7 @@ class AddGame(Ask):
             for wgtOne, strSays in ((self.wgtAbout, objGame.about), (self.wgtNeeds, objGame.needs)):
                 wgtOne.lblHelp.setText(shown(strSays))
                 wgtOne.setVisible(bool(strSays))
+            self.wgtGet.setVisible(blnBring and bool(objGame.page))
             strFolder = self.strFolder or ("Choose the one with its server." if blnBring else "The app makes one.")
             self.wgtFolder.lblHelp.setText(strFolder if self.strFolder else shown(strFolder))
             self.wgtFolder.lblHelp.setVisible(True)

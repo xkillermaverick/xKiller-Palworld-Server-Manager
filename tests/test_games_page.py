@@ -13,7 +13,7 @@ from xkpal.core.games import asking, catalog
 from xkpal.core.games.profiles import Profile
 from xkpal.core.games.server import OFF, ON
 from xkpal.core.websites import copies
-from xkpal.ui.addgame import AddGame, from_where
+from xkpal.ui.addgame import AddGame, how
 from xkpal.ui.gamewindow import GameWindow, tabs
 
 
@@ -67,7 +67,7 @@ def test_adding_one(games: Any, window: Any, answers: list, tmp_path: Path) -> N
     spin(lambda: objServer.objTask is None)
     frmAsk = AddGame(window, games)
     objBring = next(objGame for objGame in catalog.all_games() if objGame.program and not objGame.installs)
-    assert from_where(objBring) == "You bring it"
+    assert how(objBring) == "Manual"
     frmAsk.txtSearch.setText(objBring.strName)
     frmAsk.tblGames.tblView.selectRow(0)
     assert not frmAsk.btnGo.isEnabled()
@@ -77,6 +77,9 @@ def test_adding_one(games: Any, window: Any, answers: list, tmp_path: Path) -> N
     assert not frmAsk.wgtNeeds.isVisibleTo(frmAsk)
     frmAsk.txtSearch.setText("OpenCE")
     frmAsk.tblGames.tblView.selectRow(0)
+    assert how(frmAsk.objGame) == "Automatic" and not frmAsk.wgtGet.isVisibleTo(frmAsk)
+    assert catalog.of("halo-2-recomp").page == "https://github.com/dalves408/halo2-recomp/releases/latest"
+    assert all(objGame.installs or objGame.page for objGame in catalog.all_games() if objGame.strId.startswith("halo"))
     assert frmAsk.wgtAbout.lblHelp.text().startswith("The first Halo, rebuilt")
     # It leaves no gap when more lines show up.
     frmAsk.show()
