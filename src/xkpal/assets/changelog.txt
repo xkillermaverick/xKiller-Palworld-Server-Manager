@@ -72,6 +72,7 @@ New
 - Alerts on Discord and by email carry the newest seal of the event log. Paste one into the event log, and it says if the log was written anew since then.
 
 Fixed
+- A plan with a limit for the disk could lose one old backup too many, when the space was measured twice at the same moment.
 - The app could crash while the look changed, for example between light and dark.
 - Servers of Counter-Strike: Source, Left 4 Dead, Insurgency and six more games did not notice who came and left.
 - On a Mac with an Intel chip and macOS 26 the app could stand still with its first window.

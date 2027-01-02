@@ -7,6 +7,7 @@ deleted to make room. Only backups the app made by itself go, the oldest first.
 from __future__ import annotations
 
 import logging
+import threading
 from typing import TYPE_CHECKING
 
 from . import backup, text
@@ -67,6 +68,8 @@ class Allowance:
         """Nothing was measured yet."""
         self._objEngine = objEngine
         self._objMemory = MemoryWatch(objEngine)
+        # One measures at a time. Two at once would each make room, and delete a backup too many.
+        self._lckMeasure = threading.Lock()
         self._dblMeasuredAt = 0.0
         self._blnTold = False
         # What the world and the backups take on the disk, in bytes.
@@ -103,6 +106,11 @@ class Allowance:
 
     def measure(self) -> None:
         """Adds up the world and the backups, and makes room when they are too large."""
+        with self._lckMeasure:
+            self._measured()
+
+    def _measured(self) -> None:
+        """The same, for whoever has the turn."""
         objLayout, pthBackups = self._objEngine.objLayout, self._objEngine.backup_folder
         intMost = self._objPlan.intDisk * GB
         if objLayout is None or not intMost:

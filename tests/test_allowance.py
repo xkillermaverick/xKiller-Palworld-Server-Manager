@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -64,6 +66,30 @@ def test_the_disk_space_is_kept(bench: Bench, make: Callable[[str], backup.Backu
     assert reasons(bench) == ["auto"] and bench.titles().count("The disk space is used up") == 1
     with pytest.raises(LaunchError, match="used up"):
         bench.objEngine.back_up()
+
+
+def test_two_at_once_delete_one_backup(bench: Bench, make: Callable[[str], backup.Backup], monkeypatch) -> None:
+    """Whoever measures while somebody else still does counts again afterwards, and does not delete a second one."""
+    lstMade = [make("auto") for _ in range(4)]
+    intAll = allowance.folder_size(bench.objEngine.objLayout.saved) + sum(objOne.intSize for objOne in lstMade)
+    monkeypatch.setattr(allowance, "GB", intAll - lstMade[0].intSize)
+    fncSize, objBoth = allowance.folder_size, threading.Barrier(2)
+
+    def slow(pthFolder: Any) -> int:
+        """Both have counted before one of them deletes, when nothing keeps them apart."""
+        intSize = fncSize(pthFolder)
+        with contextlib.suppress(threading.BrokenBarrierError):
+            objBoth.wait(0.5)
+        return intSize
+
+    monkeypatch.setattr(allowance, "folder_size", slow)
+    bench.objEngine.settings.objServer.objPlan = PlanLimits(intDisk=1)
+    lstThreads = [threading.Thread(target=bench.objEngine.objAllowance.measure) for _ in range(2)]
+    for thrOne in lstThreads:
+        thrOne.start()
+    for thrOne in lstThreads:
+        thrOne.join()
+    assert len(reasons(bench)) == 3
 
 
 def test_cores_and_memory(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
