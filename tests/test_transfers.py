@@ -100,6 +100,8 @@ def test_an_unfinished_download_is_still_there_next_time(shop: Shop, engine: Eng
     shop.dblSlow = 0.02
     objItem = engine.objTransfers.add(order(shop, engine))
     until(lambda: objItem.objRecord.intDone > 200_000)
+    # On a slow computer the rest would arrive while the list is written down, and nothing would be unfinished any more.
+    shop.dblSlow = 0.5
     engine.objTransfers.close()
     until(lambda: not objItem.blnRunning)
     objNext = Transfers(engine)
