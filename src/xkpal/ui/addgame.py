@@ -60,6 +60,8 @@ class AddGame(Ask):
         self.pnlMore.add(self.wgtAbout)
         self.wgtNeeds = Line("Players need", " ", None)
         self.pnlMore.add(self.wgtNeeds)
+        self.wgtHave = Line("You need", " ", None)
+        self.pnlMore.add(self.wgtHave)
         strGet = "Get the newest version there and unpack it. Then choose its folder here."
         self.wgtGet = Line("Download", strGet, button("Open page", lambda: self.objGame and go(self.objGame.page)))
         self.pnlMore.add(self.wgtGet)
@@ -109,7 +111,8 @@ class AddGame(Ask):
         self.pnlMore.setVisible(objGame is not None)
         if objGame is not None:
             blnBring = not objGame.installs
-            for wgtOne, strSays in ((self.wgtAbout, objGame.about), (self.wgtNeeds, objGame.needs)):
+            tupSays = ((self.wgtAbout, objGame.about), (self.wgtNeeds, objGame.needs), (self.wgtHave, objGame.have))
+            for wgtOne, strSays in tupSays:
                 wgtOne.lblHelp.setText(shown(strSays))
                 wgtOne.setVisible(bool(strSays))
             self.wgtGet.setVisible(blnBring and bool(objGame.page))

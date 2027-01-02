@@ -2,11 +2,14 @@
 
     python tools/projects.py 2026-12-15 owner/project owner/project ...
 
-For each one: what it is, its license, the newest version with its files, and what changed since that day.
+For each one: what it is, its license, the newest version with its files, and what changed since that day. With a plus
+before its name only its description page is shown.
 """
 
 from __future__ import annotations
 
+import base64
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -46,16 +49,28 @@ def show(strProject: str, strSince: str) -> None:
         if not intAt:
             print("     files:", ", ".join(f"{dicFile['name']} ({dicFile['size']})" for dicFile in dicOne["assets"][:30]))
         if strDay >= strSince:
-            print("     " + str(dicOne.get("body") or "")[:2500].replace("\n", "\n     "))
+            print("     " + str(dicOne.get("body") or "")[:9000].replace("\n", "\n     "))
     if strPushed >= strSince:
         for dicOne in (_ask(f"{strProject}/commits?since={strSince}T00:00:00Z&per_page=40") or [])[:40]:
             print("   -", dicOne["commit"]["committer"]["date"][:10], dicOne["commit"]["message"].splitlines()[0][:160])
 
 
+def describe(strProject: str) -> None:
+    """The page a project shows first, without its pictures."""
+    dicPage = _ask(f"{strProject}/readme")
+    if isinstance(dicPage, dict):
+        strPage = base64.b64decode(dicPage.get("content") or "").decode("utf-8", "replace")
+        strPage = re.sub(r"!\[[^\]]*\]\([^)]*\)|<[^>]+>|\]\([^)]*\)", "", strPage)
+        print(f"## {strProject}\n{strPage[:14000]}")
+
+
 def main() -> None:
     """All of them, one after the other."""
     for strProject in sys.argv[2:]:
-        show(strProject, sys.argv[1])
+        if strProject.startswith("+"):
+            describe(strProject[1:])
+        else:
+            show(strProject, sys.argv[1])
 
 
 if __name__ == "__main__":

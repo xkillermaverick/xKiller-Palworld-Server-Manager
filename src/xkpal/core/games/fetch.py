@@ -219,9 +219,13 @@ class Fetcher:
             case "open":
                 pthFrom = _inside(self._pthRoot, objStep.strFrom)
                 if not pthFrom.is_file():
+                    if (self._pthRoot / self._objGame.program).is_file():
+                        return  # It was opened the last time, and nothing newer came.
                     raise FetchError(f"The server of {self._objGame.strName} did not arrive complete. Try again.")
                 self._open(pthFrom, pthTo, objStep)
-                pthFrom.unlink()
+                for pthOne in pthFrom.parent.glob(f"{pthFrom.stem}.*"):
+                    # Every part of an archive in parts.
+                    pthOne.unlink()
             case "java":
                 self._java(objStep.strVersion)
             case "net":

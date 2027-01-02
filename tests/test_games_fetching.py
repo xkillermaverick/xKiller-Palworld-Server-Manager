@@ -167,3 +167,40 @@ def test_every_step_is_known() -> None:
             assert objStep.strDo in setKnown, objGame.strId
             if objStep.strDo in ("url", "jq", "page", "list"):
                 assert objStep.strFrom.startswith(("https://", "{{")), objGame.strId
+
+
+def test_a_link_out_of_the_folder_and_a_script_with_files(tmp_path: Path) -> None:
+    """One bad link does not end everything, and the files behind a script come out without running it."""
+    filPacked = io.BytesIO()
+    with tarfile.open(fileobj=filPacked, mode="w:gz") as filTar:
+        for strName, strLink in (("server", ""), ("bin", "/bin/busybox"), ("up", "../../x")):
+            objMember = tarfile.TarInfo(strName)
+            if strLink:
+                objMember.type, objMember.linkname = tarfile.SYMTYPE, strLink
+            filTar.addfile(objMember, None if strLink else io.BytesIO(b""))
+    pthTar, pthScript = tmp_path / "a.tar.gz", tmp_path / "a.run"
+    pthTar.write_bytes(filPacked.getvalue())
+    pthScript.write_bytes(b"#!/bin/sh\necho no\nexit 1\n" + filPacked.getvalue())
+    for pthPacked in (pthTar, pthScript):
+        pthTo = tmp_path / f"{pthPacked.stem}-out{pthPacked.suffix}"
+        pthTo.mkdir()
+        opening.Opener(tmp_path / "7-zip", Task("One")).unpack(pthPacked, pthTo)
+        assert [pthOne.name for pthOne in pthTo.iterdir()] == ["server"]
+
+
+def test_opened_once_is_enough(web: dict[str, bytes], tmp_path: Path) -> None:
+    """An update without anything new does not miss the archive that was opened the last time."""
+    filInner = io.BytesIO()
+    with zipfile.ZipFile(filInner, "w") as filZip:
+        filZip.writestr("one.exe", "one")
+    filOuter = io.BytesIO()
+    with zipfile.ZipFile(filOuter, "w") as filZip:
+        filZip.writestr("inner.zip", filInner.getvalue())
+    web["https://a.test/a.zip"] = filOuter.getvalue()
+    tupSteps = (
+        {"do": "url", "from": "https://a.test/a.zip", "to": ".in", "open": 1},
+        {"do": "open", "from": ".in/inner.zip", "to": ""},
+    )
+    assert _fetcher(_game(*tupSteps), tmp_path / "one").run()
+    assert not _fetcher(_game(*tupSteps), tmp_path / "one").run()
+    assert (tmp_path / "one" / "one.exe").read_text() == "one"

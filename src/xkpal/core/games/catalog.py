@@ -44,6 +44,12 @@ _NEEDS = {
     "halo-4": "Lumen Core, and The Master Chief Collection on Steam.",
     "halo-online": "ElDewrito.",
 }
+# And what the host has to have, when its server arrives without it.
+_HAVE = {
+    "halo-2-recomp": "Your own disc of Halo 2 for Xbox. After the download, open config.exe in its folder and choose it there.",
+    "halo3-project-reclaimer": "The Master Chief Collection on this computer. Choose its folder in the settings.",
+    "halo-4": "The Master Chief Collection on Steam.",
+}
 
 
 def _text(dicRow: Mapping[str, Any], strKey: str) -> str:
@@ -246,6 +252,11 @@ class Game:
         """The page with the newest version of its server."""
         strHome = self.text("home")
         return f"{strHome.rstrip('/')}/releases/latest" if _REPOSITORY.fullmatch(strHome) else strHome
+
+    @property
+    def have(self) -> str:
+        """What the host has to have for it."""
+        return _HAVE.get(self.strId, "")
 
     @property
     def about(self) -> str:

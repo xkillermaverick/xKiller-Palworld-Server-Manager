@@ -7,6 +7,7 @@ the files whose checksums stand here.
 from __future__ import annotations
 
 import contextlib
+import mmap
 import platform
 import re
 import shutil
@@ -50,9 +51,17 @@ def _plain(pthPacked: Path, pthTo: Path) -> bool:
     with contextlib.suppress(tarfile.ReadError), tarfile.open(pthPacked) as filTar:
         # A disc image begins with nothing, which Python takes for an empty archive.
         if filTar.next() is not None:
-            filTar.extractall(pthTo, filter="data")
+            filTar.extractall(pthTo, filter=_inside)  # noqa: S202 - It asks Python's own filter.
             return True
     return False
+
+
+def _inside(objMember: tarfile.TarInfo, strTo: str) -> tarfile.TarInfo | None:
+    """Python's own filter, but a link that leads out of the folder is left out instead of ending everything."""
+    try:
+        return tarfile.data_filter(objMember, strTo)
+    except (tarfile.AbsoluteLinkError, tarfile.LinkOutsideDestinationError):
+        return None
 
 
 def unpack(pthPacked: Path, pthTo: Path) -> None:
@@ -76,7 +85,9 @@ class Opener:
             return
         with pthPacked.open("rb") as filPacked:
             bytHead = filPacked.read(4096)
-        if bytHead[:4] == b"\x7fELF":
+        if bytHead[:2] == b"#!":
+            self._script(pthPacked, pthTo)
+        elif bytHead[:4] == b"\x7fELF":
             self._app_image(pthPacked, pthTo, bytHead)
         elif b".wixburn" in bytHead:
             self._bundle(pthPacked, pthTo)
@@ -101,6 +112,17 @@ class Opener:
             self._run("x", str(pthImage), pthTo=pthTo)
         finally:
             pthImage.unlink(missing_ok=True)
+
+    @staticmethod
+    def _script(pthPacked: Path, pthTo: Path) -> None:
+        """An installer of Linux: a script first, and a packed .tar right behind it. The script is not run."""
+        with pthPacked.open("rb") as filPacked, mmap.mmap(filPacked.fileno(), 0, access=mmap.ACCESS_READ) as bytAll:
+            intAt = bytAll.find(b"\x1f\x8b\x08")
+            if intAt < 0:
+                raise DownloadError(_BROKEN)
+            filPacked.seek(intAt)
+            with tarfile.open(fileobj=filPacked, mode="r|gz") as filTar:
+                filTar.extractall(pthTo, filter=_inside)  # noqa: S202 - It asks Python's own filter.
 
     def _bundle(self, pthPacked: Path, pthTo: Path) -> None:
         """An installer with installers in it, as WiX makes them. Only the files in the inner ones come out."""

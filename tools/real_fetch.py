@@ -46,10 +46,16 @@ def one(objGame: catalog.Game, pthWork: Path) -> str:
     strMore = f", and from Steam {', '.join(lstOwners)}" if lstOwners else ""
     print(f"    {intFiles} files{strMore}")
     pthProgram = pthRoot / objGame.program
-    if pthProgram.is_file():
+    # Java and .NET come for the computer this runs on, whatever the server is for.
+    if pthProgram.is_file() or (objGame.program.startswith(("java/", "dotnet/")) and pthProgram.with_suffix("").is_file()):
         return ""
     lstFound = [str(pthOne.relative_to(pthRoot)) for pthOne in pthRoot.rglob("*") if pthOne.is_file()]
-    print("    There is:", *sorted(lstFound, key=lambda strOne: (strOne.count(os.sep), strOne))[:40], sep="\n      ")
+
+    def order(strOne: str) -> tuple[bool, int, str]:
+        """Files of the same kind first, and those on top."""
+        return Path(strOne).suffix != pthProgram.suffix, strOne.count(os.sep), strOne
+
+    print("    There is:", *sorted(lstFound, key=order)[:40], sep="\n      ")
     return f"{objGame.program} is not there"
 
 
