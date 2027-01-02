@@ -219,7 +219,7 @@ def test_remote_control_brings_it_at_once(bench: Bench, site: Site) -> None:
     objWebsite.hear(time.time() - 100)
     assert objWebsite._dblNews == dblPlanned
     site.dicSettings["messages"] = [{"id": "new", "title": "News"}]
-    dblEvery, lstOrders, dblSettings = remote.remote.report(TOKEN, [], [])
+    dblEvery, lstOrders, dblSettings, _dicRanks = remote.remote.report(TOKEN, [], [])
     assert not lstOrders and dblEvery and not dblSettings
     objWebsite.hear(time.time() + 1)
     until(lambda: told(bench) == [("News", "", "")])
