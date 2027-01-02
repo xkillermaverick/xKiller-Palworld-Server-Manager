@@ -33,7 +33,7 @@ python -m xkpal --self-test /tmp/try # opens every page, ends with 0
 - Stage files by name and read `git diff --cached --stat`. A commit once took unfinished work along because of `git add -A`.
 - `ruff --fix` once removed imports that another file needed, and 3.5.0 went out with a broken save editor. `tools/check_code.py` finds that now, and every test fails when a window reports an error while it is painted.
 - Every variable has a prefix (`strName`, `intCount`, `blnReady`, `lstPlayers`, `dicSaid`, `pthFolder`, `objEngine`, `wgtLine`, `dtmDay`), and every function starts with a sentence. In JavaScript too.
-- `[skip ci]` in the title saves GitHub's computers. Run the checks by hand when it counts: `gh workflow run check.yml --ref main`. A few tests on one system: `gh workflow run chosen.yml -f system=windows-latest -f tests="tests/test_edit.py"`.
+- Every commit says `[skip ci]`. A whole run is started by hand after a big block of work, not after each piece (January 2, 2027: "You're wasting test builds"): `gh workflow run check.yml --ref main`. A few tests on one system: `gh workflow run chosen.yml -f system=windows-latest -f tests="tests/test_edit.py"`.
 
 ## Texts and languages
 
