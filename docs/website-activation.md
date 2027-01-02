@@ -255,6 +255,7 @@ Names and first values are also in `palworld-manager.json` of each release: `fre
 | `part.discord_bot` | Discord bot | free |  |
 | `part.telegram_bot` | Telegram bot | free |  |
 | `part.chat_commands` | Chat commands | free |  |
+| `part.assistant` | Assistant in the game | free |  |
 | `part.remote` | Remote control | free |  |
 | `part.site` | Your website | free |  |
 | `part.websites` | Other websites | free | They close until it is allowed again |

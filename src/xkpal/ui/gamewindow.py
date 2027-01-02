@@ -460,6 +460,8 @@ class GameWindow(Ask):
         pnlInside.add(self._manners())
         pnlInside.add(self._rules(houserules.RANKS))
         if self.objServer.objGame.text("say"):
+            if self.objServer.hears:
+                pnlInside.add(self._rules(houserules.ASSISTANT))
             pnlInside.add(self._sayings())
         pnlInside.finish()
         return pnlInside

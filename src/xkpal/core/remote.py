@@ -388,6 +388,29 @@ def report(
     )
 
 
+def think(
+    strToken: str, strAsked: str, lstFacts: list[str], lstBefore: list[tuple[str, str]], blnAlways: bool = False
+) -> int:
+    """Gives Joyeuse a question from the chat of a game. Returns the number under which her answer comes."""
+    lstPairs = [list(tupOne) for tupOne in lstBefore]
+    dicAsk = {"text": strAsked, "facts": lstFacts, "before": lstPairs, "always": blnAlways}
+    dicSaid = _post(services.REPORT, {"token": strToken, "version": __version__, "think": dicAsk}).dicSaid
+    if strNo := plain(dicSaid.get("no")):
+        raise RemoteError(strNo)
+    intThought = int(_number(dicSaid.get("thought"), 0, 1e15, 0))
+    if not intThought:
+        raise RemoteError("The website cannot do that yet.")
+    return intThought
+
+
+def thought(strToken: str, intThought: int) -> str | None:
+    """What Joyeuse says to it, or nothing while she still thinks."""
+    dicSaid = _post(services.REPORT, {"token": strToken, "version": __version__, "thought": intThought}).dicSaid
+    if strNo := plain(dicSaid.get("no")):
+        raise RemoteError(strNo)
+    return plain(dicSaid.get("said"), 1000) or None
+
+
 def leave(strToken: str) -> None:
     """Signs out, or takes the product key off this computer."""
     _post(services.LEAVE, {"token": strToken})

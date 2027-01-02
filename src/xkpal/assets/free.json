@@ -28,6 +28,7 @@
   "part.discord_bot": true,
   "part.telegram_bot": true,
   "part.chat_commands": true,
+  "part.assistant": true,
   "part.remote": true,
   "part.site": true,
   "part.websites": true,

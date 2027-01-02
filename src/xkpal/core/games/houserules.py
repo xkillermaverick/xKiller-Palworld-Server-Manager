@@ -14,7 +14,8 @@ from ..settings.limits import LIMITS
 
 TELL, WARN, KICK, BAN = "tell", "warn", "kick", "ban"
 MANNERS = ((TELL, "Only tell me"), (WARN, "Warn"), (KICK, "Warn, then kick"))
-PLAYERS, RANKS, MESSAGES = "Players", "Ranks", "Messages in the game"
+ANSWERS = (("command", "Only to commands"), ("name", "To its name and commands"), ("always", "Always"))
+PLAYERS, RANKS, MESSAGES, ASSISTANT = "Players", "Ranks", "Messages in the game", "Assistant"
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +74,13 @@ RULES = (
     Rule("intLossPart", "A loss costs", RANKS, "Of what a win is worth. Low ranks lose less.", "%"),
     Rule("intRankPlayers", "Players for a round that counts", RANKS),
     Rule("intRankSeconds", "Time in a round that counts", RANKS, "", "seconds"),
+    Rule(
+        "strAssistant",
+        "When it answers",
+        ASSISTANT,
+        "It has to be on under Bots and commands.",
+        tupChoices=(("on", "As chosen there"), *ANSWERS, ("", "Never")),
+    ),
 )
 SAYINGS = (
     Saying("welcome", "Welcome", ""),

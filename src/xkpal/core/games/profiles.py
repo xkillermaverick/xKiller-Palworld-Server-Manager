@@ -126,6 +126,16 @@ def steam_of(strLine: str) -> str:
     return setAll.pop() if len(setAll) == 1 else ""
 
 
+def proven(strUserId: str, strBefore: str) -> str:
+    """The Steam account of whoever wrote a message, as the lists of people have it: ``steam_7656...``, or nothing.
+
+    Only what the game wrote at its place counts, and only when nothing else before the message looks like an account.
+    Otherwise a name or a message could speak for somebody else.
+    """
+    strSteam = steam_of(strUserId)
+    return f"steam_{strSteam}" if strSteam and strSteam == steam_of(strBefore) else ""
+
+
 def from_of(strLine: str, strName: str) -> str:
     """On what somebody plays, when the line says it outside of the name.
 

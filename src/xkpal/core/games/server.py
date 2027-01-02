@@ -124,6 +124,8 @@ class GameServer:
         # For its channel on Discord: who said what, and what came from there.
         self.lstNews: deque[tuple[str, str]] = deque(maxlen=60)
         self._lstPassed: deque[str] = deque(maxlen=10)
+        # What the app said there lately.
+        self._lstSaid: deque[str] = deque(maxlen=20)
         # Who came from where, and how many diamonds and stones somebody had at the last look.
         self._objNeighbours = neighbours.Neighbours(self.own / "addresses.json")
         self._dicMined: dict[str, tuple[int, int]] = {}
@@ -636,7 +638,8 @@ class GameServer:
         """Says something to everybody in the game."""
         if not (strHow := self.objGame.text("say")):
             raise talking.TalkError(f"{self.objGame.strName} has no way to do that.")
-        self._tell(strHow.replace("{0}", talking.one_line(strText)))
+        self._lstSaid.append(talking.one_line(strText))
+        self._tell(strHow.replace("{0}", self._lstSaid[-1]))
 
     def act(self, strWhat: str, strWho: str) -> None:
         """Kicks or bans somebody, or lets them back in: kick, ban or unban."""
@@ -675,12 +678,22 @@ class GameServer:
             return False
         dicSaid = {strKey.rstrip("0123456789"): strIs for strKey, strIs in mchLine.groupdict().items() if strIs}
         strName, strText = asking.clean(dicSaid.get("username", "")), asking.clean(dicSaid.get("message", ""))
-        self._asked(strName, strText)
+        intText = max((mchLine.start(strKey) for strKey in mchLine.groupdict() if strKey.startswith("message")), default=0)
+        self._wrote(strName, strText, profiles.proven(dicSaid.get("userid", ""), strLine[: max(intText, 0)]))
         if not self.objOwn.strChannel:
             return False
         if strName and strText and self.objOwn.blnChannelChat and not any(strOne in strText for strOne in self._lstPassed):
             self.lstNews.append((strName, strText))
         return True
+
+    def _wrote(self, strName: str, strText: str, strAccount: str = "") -> None:
+        """Somebody wrote something. ``strAccount`` is only there when the game itself tells whose words these are."""
+        if talking.one_line(strText) in self._lstSaid:
+            return  # The app said this itself, and the game wrote it down like the words of a player.
+        self._asked(strName, strText)
+        for strPart in ("chat_commands", "assistant"):
+            if strName and strText and (objPart := self.objEngine.objFeatures.get(strPart)) is not None:
+                objPart.heard_in(self, strName, strText, strAccount)
 
     def _asked(self, strName: str, strText: str) -> None:
         """Somebody wrote !rank. Everybody in the game reads the answer, but not again and again."""
@@ -696,9 +709,32 @@ class GameServer:
             strUsual = f"{strName}: rank {objHis.intRank}, MMR {objHis.intXp}"
         else:
             strUsual = f"{strName}: no rank yet"
-        self.objEngine.background(lambda: self._say_quietly(self._worded("asked", strName, strUsual)), "game-rank")
+        self.objEngine.background(lambda: self.say_quietly(self._worded("asked", strName, strUsual)), "game-rank")
 
-    def _say_quietly(self, strText: str) -> None:
+    @property
+    def hears(self) -> bool:
+        """Says if it knows what players write: from the log, or over the remote control of Halo."""
+        return bool(self.objGame.says("chat")) or self.objGame.talk in listening.HALO
+
+    def facts(self, strName: str) -> list[str]:
+        """What everybody may know about it, for the assistant. Of whoever asks it has the rank, but not the name."""
+        objOwn, objHis = self.objOwn, self.objLadder.of(strName) if self.objOwn.blnLadder else None
+        lstAll = [
+            f"Game: {self.objGame.strName}",
+            f"Name of the server: {objOwn.strName}",
+            f"Players: {self.players} of {self.most}",
+            f"Map: {self.objNow.strMap}" if self.objNow and self.objNow.strMap else "",
+            f"It restarts every day at {objOwn.strRestartAt}" if objOwn.strRestartAt else "No restart is planned",
+            f"Highest ping allowed: {objOwn.intPing} ms" if objOwn.intPing else "",
+        ]
+        if objOwn.intRankLow or objOwn.intRankHigh:
+            lstAll.append(f"Only ranks {objOwn.intRankLow or 1} to {objOwn.intRankHigh or rating.TOP} may play here")
+        if objHis:
+            strRank = f"rank {objHis.intRank} of {rating.TOP}, MMR {objHis.intXp}" if objHis.intRank else "no rank yet"
+            lstAll.append(f"Whoever asks has {strRank} and level {objHis.level} here")
+        return [strOne for strOne in lstAll if strOne]
+
+    def say_quietly(self, strText: str) -> None:
         """Says something in the game, and lets it be when that does not work."""
         with contextlib.suppress(talking.TalkError):
             self.say(strText)
@@ -776,7 +812,7 @@ class GameServer:
     def _overhear(self) -> None:
         """Keeps the line open to a server that tells of cheats by itself."""
         if self._objEar is None or not self._objEar.open:
-            self._objEar = listening.Ear(self.objGame.talk, self.talk_port, self.password(), self._told, self._asked)
+            self._objEar = listening.Ear(self.objGame.talk, self.talk_port, self.password(), self._told, self._wrote)
 
     def _told(self, strWho: str, strSeen: str, blnSure: bool) -> None:
         """It told of somebody."""
@@ -929,7 +965,7 @@ class GameServer:
                 for objOne in self.objLadder.lstRose
             ]
             for tupOne in lstSay if self.objOwn.blnLevels else ():
-                self._say_quietly(self._worded(*tupOne))
+                self.say_quietly(self._worded(*tupOne))
         self._objManners.look(lstNow, strMap, dblNow, blnFull=0 < self.most <= self.players)
 
     def _ask_about(self, lstNow: list[asking.Player]) -> None:
@@ -976,7 +1012,7 @@ class GameServer:
                 strDone = f"{strName} was warned."
             elif objOrder.strDo == manners.KICK:
                 if strWords:
-                    self._say_quietly(strWords)
+                    self.say_quietly(strWords)
                 self.act("kick", strName)
                 strDone = f"{strName} was removed."
         except talking.TalkError as excError:

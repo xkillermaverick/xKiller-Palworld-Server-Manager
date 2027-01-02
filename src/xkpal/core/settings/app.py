@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .games import GameServersSettings
-from .notices import AccessSettings, BotSettings, ChatSettings, NotificationSettings, TelegramSettings
+from .notices import AccessSettings, AssistantSettings, BotSettings, ChatSettings, NotificationSettings, TelegramSettings
 from .remote import BrandSettings, HomeNameSettings, RemoteSettings, SiteSettings
 from .rewards import RewardSettings
 from .server import (
@@ -153,6 +153,7 @@ class AppSettings:
     objBot: BotSettings = field(default_factory=BotSettings)
     objTelegram: TelegramSettings = field(default_factory=TelegramSettings)
     objChat: ChatSettings = field(default_factory=ChatSettings)
+    objAssistant: AssistantSettings = field(default_factory=AssistantSettings)
     dicThemes: dict[str, str] = field(default_factory=dict)
     dicTimedBans: dict[str, float] = field(default_factory=dict)
     objRemote: RemoteSettings = field(default_factory=RemoteSettings)

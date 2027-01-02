@@ -7,6 +7,7 @@ from .games import GameServerSettings, GameServersSettings
 from .limits import CHOICES, LIMITS
 from .notices import (
     AccessSettings,
+    AssistantSettings,
     BotSettings,
     ChatSettings,
     DiscordWebhookSettings,
@@ -64,6 +65,7 @@ __all__ = [
     "AccessSettings",
     "AddonUpdateSettings",
     "AppSettings",
+    "AssistantSettings",
     "BackupSettings",
     "BadgeSettings",
     "BotSettings",

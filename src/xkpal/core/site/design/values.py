@@ -34,6 +34,22 @@ NAMES_FROM = ("status", "players")
 DISCORD = "https://discord.com/api/guilds/{}/widget.json"
 
 
+def in_words(objEngine: Engine) -> list[str]:
+    """The world settings that are not the usual ones, each in a few words. None of them holds a password or an address."""
+    if (objWorld := objEngine.objWorld) is None:
+        return []
+    dicValues, dicUsual = objWorld.raw(blnIncludeWaiting=False), objWorld.defaults()
+    lstAll = []
+    for strKey, objSetting in catalog.BY_KEY.items():
+        strUsual = dicUsual.get(strKey, objSetting.strDefault)
+        if strKey in CLOSED or dicValues.get(strKey, strUsual) == strUsual:
+            continue
+        varValue = catalog.to_python(objSetting, dicValues[strKey])
+        varValue = round(varValue, 3) if isinstance(varValue, float) else varValue
+        lstAll.append(f"{objSetting.strLabel}: {varValue} {objSetting.strUnit}".strip())
+    return lstAll
+
+
 class Values:
     """Works out the live values, and remembers them for a moment."""
 

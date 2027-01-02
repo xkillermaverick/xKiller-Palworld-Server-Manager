@@ -1,4 +1,4 @@
-"""Who may control the server from Discord, from Telegram and from the game's own chat."""
+"""Who may control the server from Discord, from Telegram and from the game's own chat, and the assistant there."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
 
 from ...core import actions
 from ...core.language import shown
+from ..assistant import AssistantTab
 from ..closed import Closed
 from ..folds import FeatureForm
 from ..forms import Steps
@@ -19,7 +20,7 @@ from ..widgets import EDGE, Group, Page, Pane, Panes, button, label, set_role
 if TYPE_CHECKING:
     from ..window import Window
 
-TABS = ("Discord", "Telegram", "In the game", "Roles")
+TABS = ("Discord", "Telegram", "In the game", "Assistant", "Roles")
 DISCORD_STEPS = (
     "Open the Discord developer page, make a new application, and give it your server's name.",
     "Under Bot, choose Reset Token and copy the token. Paste it here.",
@@ -43,12 +44,12 @@ class Bot(Page):
         self.frmWindow, self.objEngine, self.objBridge = frmWindow, frmWindow.objEngine, frmWindow.objBridge
         self.wgtTabs = self.add_tabs(TABS)
         self._lstPeople: list[People] = []
-        self.add(Panes(self.wgtTabs, (self._discord, self._telegram, self._game, self._lists)))
+        self.add(Panes(self.wgtTabs, (self._discord, self._telegram, self._game, self._assistant, self._lists)))
         self.finish()
 
     def show_detail(self, strName: str) -> None:
         """Opens the tab that has what was searched for."""
-        dicTabs = {"Discord bot": 0, "Telegram bot": 1, "Chat commands": 2}
+        dicTabs = {"Discord bot": 0, "Telegram bot": 1, "Chat commands": 2, "Assistant in the game": 3}
         self.wgtTabs.pick(dicTabs.get(strName, self.wgtTabs.current))
 
     # Discord
@@ -211,6 +212,13 @@ class Bot(Page):
         pnlList.add(wgtList)
         wgtPane.layColumn.addWidget(pnlList)
 
+    # The assistant
+
+    def _assistant(self, wgtPane: Pane) -> None:
+        """Who answers the questions of players."""
+        self.wgtAssistant = AssistantTab(self.frmWindow)
+        wgtPane.layColumn.addWidget(self.wgtAssistant)
+
     # Roles
 
     def _lists(self, wgtPane: Pane) -> None:
@@ -237,6 +245,7 @@ class Bot(Page):
             else:
                 strWords = "Without PalDefender, everybody in the game sees the answers."
             self.lblGame.setText(shown(strWords))
+        self.wgtAssistant.refresh()
         for pnlPeople in self._lstPeople:
             pnlPeople.show_people()
 

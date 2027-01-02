@@ -76,6 +76,9 @@ class GameServerSettings:
     intRankSeconds: int = 60
     # Own words for what the app says in the game, see ``games.houserules``.
     dicSayings: dict[str, str] = field(default_factory=dict)
+    # When the assistant answers in its chat: as everywhere ("on"), never (nothing), or a way of its own, see
+    # ``core/parts/assistant.py``.
+    strAssistant: str = "on"
     # Counts who plays how much and how well, see ``games.ladder``, and tells everybody in the game of a new level.
     blnLadder: bool = True
     blnLevels: bool = False

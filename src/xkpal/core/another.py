@@ -40,6 +40,7 @@ ALONE = frozenset(
             "discord_bot",
             "telegram_bot",
             "chat_commands",
+            "assistant",
             "remote",
             "site",
             "websites",

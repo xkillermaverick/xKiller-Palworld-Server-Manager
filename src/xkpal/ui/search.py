@@ -27,6 +27,7 @@ HOMES = {
     "discord_bot": "bot",
     "telegram_bot": "bot",
     "chat_commands": "bot",
+    "assistant": "bot",
     "remote": "remote",
     "site": "remote",
     "websites": "remote",
@@ -54,7 +55,7 @@ ALSO = {
     "changed files rules bad words name filter spam speed hack cheater level idle afk kick antivirus anti-virus defender clamav virustotal malware trojan threat scan quarantine held back security",
     "mods": "nexus nexusmods thunderstore ue4ss palschema lua pak script browser download addon add-on plug-in workshop loader",
     "alerts": "pushover telegram slack email ntfy webhook gotify bark wecom dingtalk home assistant phone notification greetings holiday christmas message news",
-    "bot": "discord telegram chat commands token permissions roles people rights in-game admin",
+    "bot": "ai assistant joyeuse chatgpt claude ollama discord telegram chat commands token permissions roles people rights in-game admin",
     "choices": "theme dark light color startup shortcut start menu desktop taskbar pin dock",
     "server": "port folder install update password firewall permissions chmod owner group root rights quarantine docker podman "
     "container wine proton sandbox bubblewrap amp cubecoders pelican pterodactyl linuxgsm systemd service panel steamcmd "

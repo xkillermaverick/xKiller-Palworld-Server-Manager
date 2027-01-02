@@ -240,6 +240,8 @@ def rules(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
     objServer = _find(objHost, dicAsked)
     objOwn, lstFields = objServer.objOwn, []
     for objRule in houserules.RULES:
+        if objRule.strGroup == houserules.ASSISTANT and not (objServer.hears and objServer.objGame.text("say")):
+            continue
         intLow, intHigh = (0, 0) if objRule.tupChoices else houserules.limits(objRule.strName)
         lstFields.append(
             {

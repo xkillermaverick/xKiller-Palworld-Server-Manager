@@ -148,3 +148,21 @@ class ChatSettings:
     blnAnyoneCanView: bool = True
     # Ask for a code first, which only the real player gets to see. This needs PalDefender.
     blnCheckTwice: bool = True
+
+
+@dataclass(slots=True)
+class AssistantSettings:
+    """The assistant that answers questions in the chat of the games."""
+
+    strName: str = "Joyeuse"
+    # When it answers: only to a "command" (!ask), also when somebody calls its "name", or "always".
+    strWhen: str = "name"
+    # Who thinks: "website" is Joyeuse on xkillerclan.com, "home" a program in the own network, or a service by its name.
+    strMind: str = "website"
+    strAddress: str = ""
+    # Nothing means the first one it has.
+    strModel: str = ""
+    # What only the host knows: the rules, where the Discord is, when something happens.
+    strNotes: str = ""
+    # So many answers in an hour, on all servers together. 0 means no limit.
+    intEachHour: int = 60

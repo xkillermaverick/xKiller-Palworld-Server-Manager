@@ -30,6 +30,7 @@ BADGES = {
     "discord_bot": ("bot", "indigo"),
     "telegram_bot": ("send", "blue"),
     "chat_commands": ("message-circle", "green"),
+    "assistant": ("sparkles", "purple"),
     "remote": ("radio-tower", "blue"),
     "site": ("globe", "blue"),
     "websites": ("layout-template", "indigo"),

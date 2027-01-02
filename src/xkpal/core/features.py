@@ -196,6 +196,12 @@ FEATURES: tuple[Feature, ...] = (
         blnHere=True,
     ),
     Feature(
+        "assistant",
+        "Assistant in the game",
+        "Players ask in the game's chat, and an AI answers there.",
+        "assistant",
+    ),
+    Feature(
         "remote",
         "Remote control",
         "Control the server from xkillerclan.com.",

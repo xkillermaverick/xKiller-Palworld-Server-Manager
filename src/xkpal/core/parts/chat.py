@@ -1,18 +1,28 @@
-"""Lets players type commands in the game's chat, without any mod."""
+"""Lets players type commands in the game's chat, without any mod: in Palworld, and on the servers of other games.
+
+Palworld proves who wrote something. Of the other games only some write the account beside the name, and only there
+somebody can do more than ask (``games.profiles.proven``). A name alone proves nothing.
+"""
 
 from __future__ import annotations
 
 import logging
 import secrets
+import time
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from .. import access, actions, chat
 from ..access import Person
 from ..engine import PROBLEMS, Engine
 from ..events import Kind, Level
 from ..features import BaseRuntime
+from ..games.talking import TalkError
 from ..rest import Player
 from ..tasks import Task
+
+if TYPE_CHECKING:
+    from ..games.server import GameServer
 
 logApp = logging.getLogger(__name__)
 
@@ -22,6 +32,9 @@ CODE_LASTS = 60.0
 WAIT_FOR_JOB = 900.0
 # A code is asked for before anything that players would notice.
 SERIOUS = frozenset({"power", "update", "ban", "settings", "command", "kick"})
+# On the servers of other games: what everybody may ask, and what whoever may look after them can do.
+LOOKS = ("status", "players", "next", "top")
+DOES = ("restart", "stop", "update", "backup", "say", "kick", "ban", "unban")
 
 
 @dataclass(slots=True)
@@ -105,6 +118,69 @@ class ChatCommands(BaseRuntime):
             return varResult.strProblem or "Done."
 
         self._later(objPlayer, work)
+
+    # Other games
+
+    def heard_in(self, objServer: GameServer, strName: str, strText: str, strAccount: str) -> None:
+        """A command on the server of another game. Everybody there reads the answer."""
+        strMark = self.objEngine.settings.objChat.strMark or "!"
+        if not strText.startswith(strMark):
+            return
+        strWord, _, strRest = strText.removeprefix(strMark).strip().partition(" ")
+        strId, objPerson = strWord.casefold(), self.person(Player(strName, strAccount))
+        blnDoes = strId in DOES and objPerson.may("games")
+        if not blnDoes and not (strId in (*LOOKS, "help", "commands") and objPerson.may("view")):
+            return
+        # A name can be anybody's, so whoever only asks waits for everybody who asked before.
+        strWho, dblNow = f"{objServer.objOwn.strId} {strAccount if blnDoes else ''}", time.time()
+        if dblNow - self._dicLast.get(strWho, 0) < PAUSE:
+            return
+        self._dicLast[strWho] = dblNow
+
+        def run() -> None:
+            """The work with its answer."""
+            try:
+                if blnDoes:
+                    strAnswer = self._do_in(objServer, strId, strRest.strip())
+                    self.objEngine.announce_event(Kind.CHAT, f"{strName} typed {strId} in the game", strText[:200])
+                else:
+                    strAnswer = self._look_in(objServer, strId, objPerson)
+            except (actions.ActionError, TalkError) as excError:
+                strAnswer = str(excError)
+            for strLine in strAnswer.splitlines():
+                objServer.say_quietly(self.objEngine.told(strLine))
+
+        self.objEngine.background(run, "chat command")
+
+    @staticmethod
+    def _do_in(objServer: GameServer, strId: str, strRest: str) -> str:
+        """Does something with one of them."""
+        if strId in actions.GAME_DO:
+            return actions.do_with(objServer, strId)
+        if not strRest:
+            return "Add the words." if strId == "say" else "Add the name of a player."
+        if strId == "say":
+            objServer.say(strRest)
+            return ""
+        objServer.act(strId, strRest)
+        return "Done."
+
+    def _look_in(self, objServer: GameServer, strId: str, objPerson: Person) -> str:
+        """What everybody may know about one of them, in one line."""
+        objOwn = objServer.objOwn
+        match strId:
+            case "status":
+                return f"{objServer.players} of {objServer.most} players"
+            case "players":
+                return ", ".join(objServer.names[:20]) or "Nobody is playing right now."
+            case "next":
+                return f"Restarts every day at {objOwn.strRestartAt}" if objOwn.strRestartAt else "No restart is planned."
+            case "top":
+                lstBest = [objOne for objOne in objServer.objLadder.best(5) if objOne.intRank] if objOwn.blnLadder else []
+                return ", ".join(f"{objOne.strName} ({objOne.rank})" for objOne in lstBest) or "Nobody has a rank yet."
+        strMark = self.objEngine.settings.objChat.strMark
+        tupMore = ("rank",) if objOwn.blnLadder else ()
+        return ", ".join(f"{strMark}{strOne}" for strOne in (*LOOKS, *tupMore, *(DOES if objPerson.may("games") else ())))
 
     def _help(self, objPerson: Person) -> str:
         """The commands somebody may use, short enough for the chat."""

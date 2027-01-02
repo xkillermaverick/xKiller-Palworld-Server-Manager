@@ -18,6 +18,11 @@ from typing import Any
 TARGET = Path(__file__).resolve().parents[1] / "src/xkpal/assets/games.json.xz"
 # Patterns that tell from a line of the log who came, who left, who wrote, and that the server is ready.
 _PATTERNS = ("ready", "in", "out", "chat")
+# AMP fills this gap by itself: a bot, or the account of somebody.
+_WHO, _ACCOUNT = "{{UserIDRegex}}", "(BOT|(?<userid>(?!BOT).+?))"
+# Every game of Half-Life's family writes its chat like this. What is only for the own team is left out.
+_FAMILY = re.compile(r"<\\d\+>.*entered the game\$$")
+_FAMILY_CHAT = r'[\d/]+ - [\d:]+: "(?P<username>.+?)<\d+><(?P<userid>[^>]*)><[^>]*>" say "(?P<message>.*)"'
 
 
 def pattern(strText: str) -> str:
@@ -38,6 +43,13 @@ def pattern(strText: str) -> str:
     return strMine
 
 
+def half_life(dicGame: dict[str, Any], dicMore: dict[str, Any]) -> None:
+    """What the templates leave out about the games of Half-Life's family: how somebody writes, and how to answer."""
+    if _FAMILY.search(dicMore.get("in") or ""):
+        dicMore["chat"] = dicMore.get("chat") or _FAMILY_CHAT
+        dicGame["say"] = dicGame.get("say") or "say {0}"
+
+
 def main() -> int:
     """Puts both lists together."""
     dicGames = json.loads(Path(sys.argv[1]).read_text("utf-8"))
@@ -45,7 +57,8 @@ def main() -> int:
     lstAll: list[dict[str, Any]] = []
     for dicGame in dicGames["games"]:
         dicMore = dicSettings.get(dicGame["id"], {})
-        dicMore |= {strKey: pattern(dicMore[strKey]) for strKey in _PATTERNS if dicMore.get(strKey)}
+        dicMore |= {strKey: pattern(dicMore[strKey].replace(_WHO, _ACCOUNT)) for strKey in _PATTERNS if dicMore.get(strKey)}
+        half_life(dicGame, dicMore)
         lstAll.append({**dicGame, "form": dicMore})
     bytAll = json.dumps({"from": dicGames["from"], "games": lstAll}, ensure_ascii=False, separators=(",", ":")).encode()
     TARGET.write_bytes(lzma.compress(bytAll, preset=9 | lzma.PRESET_EXTREME))

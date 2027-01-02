@@ -119,6 +119,10 @@ What Command learned about them, brought here (`core/games`, `core/parts/games.p
 - [x] A ranking for each server (`core/games/ladder.py`): time, rounds, wins, points and a level from 1 to 50, out of what the game answers (`core/games/asking.py`: Steam, Quake and Halo 1 tell points, the last two also the ping, Halo the team). Export, starting over, and new levels said in the game. The idea is from the old tools for Halo 2 servers.
 - [x] House rules (`core/games/manners.py`): a high ping, standing idle, making the teams uneven, and people whose coming is told. Told, warned, or warned and then removed. Tried with a stand-in, never with a real game.
 - [x] A player asks in the chat of the game for their own rank: !rank. 79 games tell their chat in the log, OpenCE and Project Reclaimer over their remote control.
+- [x] An assistant in the chat (`core/parts/assistant.py`, `core/thinking.py`): "Joyeuse, ..." or !ask, in Palworld and wherever a game tells its chat and can say something. Only to commands, to its name, or always, for all servers or one (`AssistantSettings.strWhen`, `GameServerSettings.strAssistant`). Joyeuse on the website, a program at home, or a service with the host's key. It is told only what everybody may know, and has no way to do anything. Never tried with a real key or a real game.
+- [x] The bot's commands in the chat of other games (`core/parts/chat.py`). More than asking needs a Steam account that the game itself writes beside the message (`profiles.proven`).
+- [ ] The chat of Rust, FiveM, Minecraft Bedrock and the old servers of Halo: nobody here knows yet how their consoles write it.
+- [ ] The assistant answers only whoever asked, where a game can write to one player.
 - [ ] !rank on the old servers of Halo 1 and 2 and on Halo Online. Nobody here knows yet how their consoles write the chat.
 - [ ] What else the old tools had: other names of the same player, a ban for a whole clan by the tag in the name, and different messages in the lobby and after a round.
 - [x] The timetable, with messages and commands again and again. An entry says for which server it is.

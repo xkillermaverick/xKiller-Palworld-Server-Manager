@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..language import NAMES
 from .app import InterfaceSettings, UseSettings
 from .games import GameServerSettings
-from .notices import EmailSettings
+from .notices import AssistantSettings, EmailSettings
 from .remote import RemoteSettings, SiteSettings
 from .rewards import RewardSettings
 from .server import (
@@ -30,6 +30,7 @@ from .updates import PieceUpdateSettings, ServerUpdateSettings, TransferSettings
 from .websites import WebsiteSettings, WebsitesSettings
 
 LIMITS: dict[tuple[type, str], tuple[float, float]] = {
+    (AssistantSettings, "intEachHour"): (0, 1000),
     (GameServerSettings, "intCopyHours"): (0, 720),
     (GameServerSettings, "intKeep"): (1, 200),
     (GameServerSettings, "intMemory"): (0, 1024),
@@ -119,6 +120,7 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (InterfaceSettings, "intScale"): (70, 200),
 }
 CHOICES: dict[tuple[type, str], tuple[str, ...]] = {
+    (AssistantSettings, "strWhen"): ("command", "name", "always"),
     (LaunchSettings, "strPriority"): ("normal", "above", "high"),
     (WaySettings, "strWay"): ("direct", "wine", "container", "kept"),
     (WaySettings, "strKeeper"): ("", "systemd", "linuxgsm", "service", "container", "amp", "panel"),
