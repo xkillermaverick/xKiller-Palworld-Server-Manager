@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from ...games import catalog
+from ...games import catalog, houserules
 from ...games.mods import Mods
 from ...games.server import RULES, RULES_PAGE, GameServer
 from ...games.stores import Mod
@@ -227,6 +227,60 @@ def save(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
     return {"said": "Saved. It takes effect at the next restart." if objServer.objRunner.running else "Saved."}
 
 
+# House rules
+
+
+def rules(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]:
+    """Who may play and how, and what the app says in the game, in the same shape as the settings of a game."""
+    objServer = _find(objHost, dicAsked)
+    objOwn, lstFields = objServer.objOwn, []
+    for objRule in houserules.RULES:
+        intLow, intHigh = (0, 0) if objRule.tupChoices else houserules.limits(objRule.strName)
+        lstFields.append(
+            {
+                "id": objRule.strName,
+                "name": objRule.strTitle,
+                "group": objRule.strGroup,
+                "help": objRule.strHelp or (f"0: {objRule.strZero}" if objRule.strZero else ""),
+                "kind": "choice" if objRule.tupChoices else "number",
+                "unit": objRule.strUnit,
+                "low": intLow,
+                "high": intHigh,
+                "choices": [list(tupOne) for tupOne in objRule.tupChoices],
+                "is": str(getattr(objOwn, objRule.strName)),
+                "set": True,
+            }
+        )
+    for objSaying in houserules.SAYINGS if objServer.objGame.text("say") else ():
+        strUsual = houserules.usual(objSaying, objServer.objEngine.told(objSaying.strUsual))
+        lstFields.append(
+            {
+                "id": f"say.{objSaying.strId}",
+                "name": objSaying.strTitle,
+                "group": houserules.MESSAGES,
+                "help": strUsual,
+                "kind": "long",
+                "unit": "",
+                "low": None,
+                "high": None,
+                "choices": [],
+                "is": objOwn.dicSayings.get(objSaying.strId, ""),
+                "set": True,
+            }
+        )
+    return {"trouble": "", "fields": lstFields, "gaps": houserules.EVERYWHERE if objServer.objGame.text("say") else ""}
+
+
+def rule(objHost: Host, objCaller: Caller, dicAsked: Asked) -> dict[str, str]:
+    """Changes them. They count at once."""
+    objServer, dicWanted = _find(objHost, dicAsked), dicAsked.get("settings")
+    if not isinstance(dicWanted, dict) or not houserules.change(objServer.objOwn, dicWanted):
+        raise SiteError("Nothing was changed.")
+    objServer.objEngine.save_settings()
+    objHost.note(objCaller, f"The rules of {objServer.objOwn.strName} were changed")
+    return {"said": "Saved."}
+
+
 # Backups
 
 
@@ -319,6 +373,7 @@ ROUTES = (
     Route("GET", "/api/games/copies", copied, "games", "games"),
     Route("GET", "/api/games/mods", modded, "games", "games"),
     Route("GET", "/api/games/ranking", ranked, "games", "games"),
+    Route("GET", "/api/games/rules", rules, "games", "games"),
     Route("POST", "/api/games/mod", turn_mod, "games", "games"),
     Route("POST", "/api/games/add", add, "games", "games"),
     Route("POST", "/api/games/turn", turn, "games", "games"),
@@ -326,5 +381,6 @@ ROUTES = (
     Route("POST", "/api/games/tell", tell, "games", "games"),
     Route("POST", "/api/games/act", act, "games", "games"),
     Route("POST", "/api/games/save", save, "games", "games"),
+    Route("POST", "/api/games/rule", rule, "games", "games"),
     Route("POST", "/api/games/restore", restore, "games", "games", blnProof=True, fncSecond=_which),
 )

@@ -114,8 +114,8 @@ export async function show(elmPage) {
   }
 
   /** The settings of the game, group by group, with a search over all of them. */
-  async function settings(dicOne) {
-    const dicForm = await get(about("form", dicOne));
+  async function settings(dicOne, blnRules = false) {
+    const dicForm = await get(about(blnRules ? "rules" : "form", dicOne));
     const dicNew = {};
     const elmFields = make("div", {});
     const lstRows = dicForm.fields.map((dicField) => {
@@ -142,13 +142,15 @@ export async function show(elmPage) {
       (close) => [
         dicForm.trouble ? make("p", { class: "pill warning" }, dicForm.trouble) : null,
         lstRows.length ? [objFind.elmAll, elmGroup, elmFields] : empty("sliders-horizontal", "This game has no settings here."),
-        make("small", { class: "soft" }, "Ports and free words for its start are changed in the app."),
+        blnRules
+          ? dicForm.gaps && make("small", { class: "soft" }, "The app fills in what stands in braces.", make("br"), make("span", { translate: "no" }, dicForm.gaps))
+          : make("small", { class: "soft" }, "Ports and free words for its start are changed in the app."),
         make("div", { class: "foot" }, button("Cancel", () => close()), button("Save", () => close(true), "primary")),
       ].flat().filter(Boolean),
       "wide",
     );
     if (!blnSave || !Object.keys(dicNew).length) return;
-    say((await post("/api/games/save", { id: dicOne.id, settings: dicNew })).said);
+    say((await post(blnRules ? "/api/games/rule" : "/api/games/save", { id: dicOne.id, settings: dicNew })).said);
   }
 
   /** Its mods, which can be turned on and off here. New ones are programs, so they only come from the app. */
@@ -251,6 +253,7 @@ export async function show(elmPage) {
         picture("users", "Players", () => players(dicOne)),
         picture("trophy", "Ranking", () => ranking(dicOne)),
         picture("sliders-horizontal", "Settings", () => settings(dicOne)),
+        picture("scroll-text", "Rules", () => settings(dicOne, true)),
         dicOne.mods ? picture("puzzle", "Mods", () => mods(dicOne)) : null,
         picture("archive", "Backups", () => backups(dicOne)),
         dicOne.installs && !dicOne.busy ? picture("download", "Update now", () => turn(dicOne, "update")) : null,

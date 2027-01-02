@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import re
 import struct
 from pathlib import Path
 
 from conftest import until
 from test_games_server import _events, add_standin, games  # noqa: F401 - the fixture is used by its name
-from xkpal.core.games import asking, manners
+from xkpal.core.games import asking, houserules, manners, rating
 from xkpal.core.games.asking import Player
 from xkpal.core.games.ladder import Ladder, Standing, write_standings
 from xkpal.core.games.server import ON
@@ -109,12 +110,12 @@ class _Rules:
         self.objManners = manners.Manners(
             objOwn, lambda objOrder: self.lstDone.append((objOrder.strDo, objOrder.strWho)), self.dicAll.get
         )
-        self.dblNow = 1000.0
+        self.dblNow, self.blnFull = 1000.0, False
 
     def look(self, *lstNow: Player, strMap: str = "one") -> None:
         """Fifteen seconds later."""
         self.dblNow += 15
-        self.objManners.look(lstNow, strMap, self.dblNow)
+        self.objManners.look(lstNow, strMap, self.dblNow, blnFull=self.blnFull)
 
 
 def test_rules_of_a_real_server(games, bench, tmp_path: Path) -> None:  # noqa: F811
@@ -132,7 +133,7 @@ def test_rules_of_a_real_server(games, bench, tmp_path: Path) -> None:  # noqa: 
 def test_a_slow_line() -> None:
     """Once slow is nothing. When it stays slow there is a warning, and only then somebody goes. The team stays."""
     objRules = _Rules(intPing=200, lstTrusted=["cat"])
-    for intPing in (50, 900, 60, 900, 900):
+    for intPing in (50, 900, 60, 50, 900, 50, 900):
         objRules.look(Player("Ann", 1, intPing), Player("Cat", 1, 900))
     assert objRules.lstDone == []
     objRules.look(Player("Ann", 1, 900))
@@ -140,6 +141,13 @@ def test_a_slow_line() -> None:
     for _intAt in range(3):
         objRules.look(Player("Ann", 1, 900))
     assert objRules.lstDone == [("warn", "Ann"), ("kick", "Ann")]
+    # The host can look at it for longer, and only mind it when somebody else waits for the place.
+    objRules = _Rules(intPing=200, intPingSeconds=90, strPingWhen="full", strPingThen="tell")
+    for intAt in range(11):
+        assert not objRules.lstDone
+        objRules.blnFull = intAt > 9
+        objRules.look(Player("Ann", 1, 900))
+    assert objRules.lstDone == [("tell", "Ann")]
 
 
 def test_idle_only_while_others_play() -> None:
@@ -190,10 +198,65 @@ def test_ranks_that_may_play_here() -> None:
     for _intAt in range(6):
         objRules.look(Player("Ann"))
     assert not objRules.lstDone
-    objRules = _Rules(intRankLow=10, blnNewcomers=False, strRankThen="tell")
+    objRules = _Rules(intRankLow=10, intNewRounds=0, strRankThen="tell")
     objRules.look(Player("Nobody"))
     objRules.look(Player("Nobody"))
     assert objRules.lstDone == [("tell", "Nobody")]
+
+
+def test_a_ban_for_the_rank_ends_by_itself() -> None:
+    """Whoever was banned is sent off at once when they come back, until the rank fits. Then they may play again."""
+    objRules = _Rules(intRankLow=10, strRankThen="ban", intGrace=0)
+    objRules.dicAll["Low"] = Standing("Low", intRank=4, intRated=90)
+    objRules.look(Player("Low"))
+    objRules.look(Player("Low"))
+    assert objRules.lstDone == [("kick", "Low")] and objRules.objManners._objOwn.lstRankBanned == ["Low"]
+    objRules.look(Player("Ann"))
+    objRules.look(Player("Ann"), Player("Low"))
+    objRules.look(Player("Ann"), Player("Low"))
+    assert objRules.lstDone == [("kick", "Low"), ("kick", "Low")]
+    # A few wins on another server.
+    objRules.dicAll["Low"].intRank = 11
+    objRules.look(Player("Ann"))
+    assert objRules.lstDone[2:] == [("tell", "Low")] and not objRules.objManners._objOwn.lstRankBanned
+    for _intAt in range(4):
+        objRules.look(Player("Ann"), Player("Low"))
+    assert len(objRules.lstDone) == 3
+
+
+def test_the_host_chooses_how_the_rank_counts(tmp_path: Path) -> None:
+    """What a win is worth, what a loss costs, how many must have played, and for how long."""
+    objOwn = GameServerSettings(intWinWorth=200, intLossPart=50, intRankPlayers=3, intRankSeconds=10)
+    objLadder = Ladder(tmp_path / "ladder.json", objOwn=objOwn)
+    for lstAll in ([Player("Ann", 9), Player("Bob", 1)], [Player("Ann", 9), Player("Bob", 1), Player("Cat", 1)]):
+        for intAt in range(2):
+            objLadder.look(lstAll, "one", 1000.0 + intAt * 15)
+        objLadder.end()
+    assert {objOne.strName: objOne.intXp for objOne in objLadder.best()} == {"Ann": 200, "Bob": 0, "Cat": 0}
+    assert rating.change(29, [(29, -1)], 200, 50) == -100
+
+
+def test_the_host_writes_the_words(games, bench, tmp_path: Path) -> None:  # noqa: F811
+    """What is known is filled in, and what nobody knows stays. Settings that make no sense are left out."""
+    objServer = add_standin(games, tmp_path / "mine")
+    objOwn = objServer.objOwn
+    dicNew = {
+        "say.rank": "  {player}: {rank}/{MMR}, here {low}-{high} on {server}.\n{nothing} ",
+        "intRankLow": "12",
+        "intPing": "-5",
+    }
+    assert houserules.change(objOwn, dicNew | {"strRankThen": "ban", "strPingThen": "ban", "strCheaters": "ban"})
+    assert (objOwn.intRankLow, objOwn.intPing, objOwn.strRankThen, objOwn.strPingThen) == (12, 0, "ban", "kick")
+    assert objOwn.strCheaters == "tell" and not houserules.change(objOwn, {"intRankLow": 12})
+    objServer.objLadder.look([Player("Mia", 1)], "one", 1000.0)
+    objServer.objLadder.of("Mia").intRank, objServer.objLadder.of("Mia").intXp = 4, 350
+    assert objServer._worded("rank", "Mia", "usual") == "Mia: 4/350, here 12-50 on My world. {nothing}"
+    assert objServer._worded("ping", "Mia", "usual", {"ping": 90}) == "usual"
+    objOwn.dicSayings["ping"] = "{ping} ms is too much. {limit}"
+    assert objServer._worded("ping", "Mia", "usual", {"ping": 90, "limit": 50}) == "90 ms is too much. 50"
+    for objSaying in houserules.SAYINGS:
+        strGaps = houserules.EVERYWHERE + objSaying.strMore
+        assert all(strGap in strGaps for strGap in re.findall(r"\{\w+\}", houserules.usual(objSaying, objSaying.strUsual)))
 
 
 def test_somebody_asks_for_their_rank(games, bench, tmp_path: Path) -> None:  # noqa: F811

@@ -545,6 +545,8 @@ dialog:has(.offers) { width: min(560px, calc(100vw - 28px)); }
 dialog.wide { width: min(860px, calc(100vw - 28px)); }
 dialog.wide .log { height: min(52vh, 460px); }
 dialog.wide .line .field:not(.number) { width: min(320px, 42vw); }
+dialog.wide .line:has(> .controls > textarea) { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 8px; }
+dialog.wide .line > .controls > textarea.field { width: 100%; }
 /* A list to pick one thing from. */
 .picks { max-height: 240px; overflow-y: auto; border: 1px solid var(--hair); border-radius: 12px; }
 .picks button { display: block; width: 100%; min-height: 44px; padding: 10px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }

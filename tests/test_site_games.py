@@ -131,3 +131,19 @@ def test_mods_can_only_be_turned_on_and_off(shown: tuple[Open, GameServer]) -> N
     assert read(objBrowser, "mods", objServer)["mods"] == [{"name": "Kits", "on": False, "size": 1}]
     assert (objServer.root / "plugins" / "Kits.jar.disabled").exists()
     assert send(objBrowser, "mod", objServer, mod="../server", on=False)[0] == 400
+
+
+def test_the_rules_for_players(shown: tuple[Open, GameServer]) -> None:
+    """The same ones as in the app, and they count at once."""
+    objOpen, objServer = shown
+    objBrowser = objOpen.browser("owner")
+    dicSaid = read(objBrowser, "rules", objServer)
+    dicAll = {dicOne["id"]: dicOne for dicOne in dicSaid["fields"]}
+    assert dicAll["intRankLow"]["high"] == 50 and ["ban", "Warn, then ban"] in dicAll["strRankThen"]["choices"]
+    assert "{player}, your rank is {rank}" in dicAll["say.rank"]["help"] and "{address}" in dicSaid["gaps"]
+    assert send(objBrowser, "rule", objServer, settings={"intRankLow": "20", "say.welcome": "Hello {player}"})[0] == 200
+    assert objServer.objOwn.intRankLow == 20 and objServer.objOwn.dicSayings["welcome"] == "Hello {player}"
+    assert (
+        send(objBrowser, "rule", objServer, settings={"strCheaters": "ban"})[0] == 400
+        and objServer.objOwn.strCheaters == "tell"
+    )

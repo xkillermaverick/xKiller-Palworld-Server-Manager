@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..files import from_row, read_json, to_row, write_json
+from ..settings import GameServerSettings
 from ..sheet import moment, write_sheet
 from . import rating
 from .asking import Player
@@ -23,8 +24,6 @@ _SAVE_EVERY = 60.0
 # Somebody who was not in one answer may be in the next one. After this long they left.
 _GONE = 40.0
 _LONGEST_STEP = 60.0
-# Whoever was in a round for less than that neither won nor lost it.
-_SURELY_PLAYED = 60.0
 
 
 @dataclass(slots=True)
@@ -60,8 +59,16 @@ class Standing:
 class Ladder:
     """The standings of one server."""
 
-    def __init__(self, pthFile: Path, fncRanks: Callable[[], Ranks | None] = lambda: None) -> None:
-        """Takes them over from ``pthFile``, which also keeps them. ``fncRanks`` gives the ranks it shares with others."""
+    def __init__(
+        self,
+        pthFile: Path,
+        fncRanks: Callable[[], Ranks | None] = lambda: None,
+        objOwn: GameServerSettings | None = None,
+    ) -> None:
+        """Takes them over from ``pthFile``, which also keeps them. ``fncRanks`` gives the ranks it shares with others,
+        and ``objOwn`` says how they count.
+        """
+        self._objOwn = objOwn or GameServerSettings()
         self._pthFile, self._fncRanks = pthFile, fncRanks
         self._dicAll: dict[str, Standing] = {}
         varRows = read_json(pthFile)
@@ -98,7 +105,10 @@ class Ladder:
 
     def of(self, strName: str) -> Standing | None:
         """What somebody did here so far."""
-        return self._dicAll.get(strName.casefold())
+        objHis = self._dicAll.get(strName.casefold())
+        if objHis is not None:
+            self._take_over(objHis)
+        return objHis
 
     def look(self, lstNow: Sequence[Player], strMap: str, dblNow: float) -> list[Standing]:
         """Adds what happened since the last look. Gives those who reached another level."""
@@ -109,7 +119,8 @@ class Ladder:
         self.lstRose = []
         if self._ended(dicNow, strMap):
             self.end()
-        dblStep = min(dblNow - self._dblLooked, _LONGEST_STEP) if self._dblLooked else 0.0
+        # The clock of a computer can be set back.
+        dblStep = min(max(dblNow - self._dblLooked, 0.0), _LONGEST_STEP) if self._dblLooked else 0.0
         for strKey, objOne in dicNow.items():
             objHis = self._dicAll.setdefault(strKey, Standing(objOne.strName, dblNow))
             blnBack = dblNow - objHis.dblLast > _GONE
@@ -181,16 +192,17 @@ class Ladder:
     def _rate(self, dicTeams: dict[str, int]) -> None:
         """Gives everybody their rank after a round. In teams the points of the team count, and friends are no opponents.
 
-        Whoever left early is compared with what they had then. Many games tell 0 points for everybody, which says nothing.
+        Whoever left early is compared with what they had then. Whoever was there for a moment neither won nor lost. Many
+        games tell 0 points for everybody, which says nothing.
         """
         dicSure = {
             strKey: (objOne.strTeam, dicTeams[objOne.strTeam] if dicTeams else objOne.intPoints)
             for strKey, objOne in self._dicRound.items()
             if objOne.intPoints is not None
             and strKey in self._dicAll
-            and self._dicAll[strKey].dblLast - self._dicSince.get(strKey, 0.0) >= _SURELY_PLAYED
+            and self._dicAll[strKey].dblLast - self._dicSince.get(strKey, 0.0) >= self._objOwn.intRankSeconds
         }
-        if len({intPoints for _strTeam, intPoints in dicSure.values()}) < 2:
+        if len(dicSure) < self._objOwn.intRankPlayers or len({intPoints for _strTeam, intPoints in dicSure.values()}) < 2:
             return
         dicBefore = {strKey: max(self._dicAll[strKey].intRank, 1) for strKey in dicSure}
         for strKey, (strTeam, intPoints) in dicSure.items():
@@ -199,7 +211,10 @@ class Ladder:
                 for strOther, (strOtherTeam, intOther) in dicSure.items()
                 if strOther != strKey and not (dicTeams and strOtherTeam == strTeam)
             ]
-            objHis, intChange = self._dicAll[strKey], rating.change(dicBefore[strKey], lstAgainst)
+            objHis, intChange = (
+                self._dicAll[strKey],
+                rating.change(dicBefore[strKey], lstAgainst, self._objOwn.intWinWorth, self._objOwn.intLossPart),
+            )
             if objRanks := self._fncRanks():
                 objRanks.play(objHis.strName, intChange, objHis.intXp)
                 self._take_over(objHis)

@@ -49,6 +49,9 @@ class GameServerSettings:
     # teams. 0 means no rule. What follows is "tell", "warn" or "kick", and a kick always comes after a warning.
     intPing: int = 0
     strPingThen: str = "kick"
+    # Seconds over which the ping is measured, because everybody has a bad moment, and if it only matters when "full".
+    intPingSeconds: int = 45
+    strPingWhen: str = ""
     intIdle: int = 0
     strIdleThen: str = "kick"
     intUneven: int = 0
@@ -57,7 +60,20 @@ class GameServerSettings:
     intRankLow: int = 0
     intRankHigh: int = 0
     strRankThen: str = "kick"
-    blnNewcomers: bool = True
+    # So many rounds somebody new plays before the lowest rank counts for them. 0 means that it counts at once.
+    intNewRounds: int = 10
+    # Who was banned for the rank. They may come back as soon as it fits.
+    lstRankBanned: list[str] = field(default_factory=list)
+    # Seconds between a warning and what follows.
+    intGrace: int = 45
+    # How the rank counts, see ``games.rating``: what a win over an equal is worth, how much of that a loss costs in
+    # percent, and how many people must have played for how many seconds.
+    intWinWorth: int = 100
+    intLossPart: int = 100
+    intRankPlayers: int = 2
+    intRankSeconds: int = 60
+    # Own words for what the app says in the game, see ``games.houserules``.
+    dicSayings: dict[str, str] = field(default_factory=dict)
     # Counts who plays how much and how well, see ``games.ladder``, and tells everybody in the game of a new level.
     blnLadder: bool = True
     blnLevels: bool = False

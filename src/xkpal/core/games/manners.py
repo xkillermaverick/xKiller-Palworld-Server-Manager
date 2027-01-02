@@ -6,32 +6,30 @@ the points or the team of a player. Somebody is warned first and removed only wh
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from statistics import median_low
 
 from ..settings import GameServerSettings
 from ..text import count
 from .asking import Player
+from .houserules import BAN, KICK, TELL, WARN
 from .ladder import Standing
 from .rating import TOP
 
-TELL, WARN, KICK = "tell", "warn", "kick"
-# So many looks in a row must show a slow line. Everybody has a bad moment.
-_SLOW_LOOKS = 3
-# Seconds between a warning and what follows, and how long somebody is not told the same again.
-_PATIENCE, _QUIET = 45.0, 600.0
+# Seconds in which somebody is not told the same again.
+_QUIET = 600.0
 # Seconds after somebody came in which the rank matters. Whoever rises in the middle of a game may finish it.
-_COMES = 150.0
-# The rounds after which the rank of somebody new says something.
-_NEW_ROUNDS = 10
+_COMES = 90.0
 
 
 @dataclass(slots=True)
 class _Trail:
     """What is known about one player while there."""
 
-    intSlow: int = 0
+    # When, and which ping.
+    lstSlow: deque[tuple[float, int]] = field(default_factory=deque)
     intPoints: int | None = None
     dblMoved: float = 0.0
     strTeam: str = ""
@@ -41,12 +39,18 @@ class _Trail:
 
 @dataclass(slots=True)
 class Order:
-    """What to do about somebody: tell it, warn or kick. The words are for the player, the title for the owner."""
+    """What to do about somebody: tell it, warn or kick. The words are for the player, the title for the owner.
+
+    Without a title the owner does not hear of it. ``strRule`` is the sentence in ``houserules`` that the host may have
+    written anew, and ``dicMore`` what only that one knows.
+    """
 
     strDo: str
     strWho: str
     strTitle: str
     strWords: str = ""
+    strRule: str = ""
+    dicMore: dict[str, object] = field(default_factory=dict)
 
 
 class Manners:
@@ -64,7 +68,7 @@ class Manners:
         self._strMap = ""
         self._dblLooked = 0.0
 
-    def look(self, lstNow: Sequence[Player], strMap: str, dblNow: float) -> None:
+    def look(self, lstNow: Sequence[Player], strMap: str, dblNow: float, *, blnFull: bool = False) -> None:
         """Compares everybody with the last look."""
         objOwn = self._objOwn
         setTeam = {strOne.casefold() for strOne in objOwn.lstTrusted}
@@ -77,14 +81,16 @@ class Manners:
         for strKey, objOne in dicNow.items():
             objTrail = self._dicHere.get(strKey)
             if objTrail is None:
-                self._dicHere[strKey] = _Trail(0, objOne.intPoints, dblNow, objOne.strTeam, dblNow)
+                self._dicHere[strKey] = _Trail(deque(), objOne.intPoints, dblNow, objOne.strTeam, dblNow)
+                if objOwn.dicSayings.get("welcome"):
+                    self._fncDo(Order(WARN, objOne.strName, "", "", "welcome"))
                 if strKey in setWatched:
                     self._fncDo(Order(TELL, objOne.strName, f"{objOne.strName}, whom you watch, joined {objOwn.strName}"))
                 continue
             if strKey in setTeam:
                 objTrail.strTeam = objOne.strTeam
                 continue
-            self._slow(objTrail, objOne, dblNow)
+            self._slow(objTrail, objOne, dblNow, blnFull)
             self._rank(objTrail, objOne, dblNow)
             if blnSame and objOne.strTeam != objTrail.strTeam and objTrail.strTeam:
                 self._uneven(objTrail, objOne, dicTeams, dblNow)
@@ -92,37 +98,45 @@ class Manners:
             if objOne.intPoints != objTrail.intPoints or not blnSame:
                 blnPlayed = blnPlayed or objOne.intPoints != objTrail.intPoints
                 objTrail.intPoints, objTrail.dblMoved = objOne.intPoints, dblNow
+        self._let_back()
         self._dicHere = {strKey: objTrail for strKey, objTrail in self._dicHere.items() if strKey in dicNow}
         self._idle(dicNow, setTeam, blnPlayed, dblNow)
         self._dblLooked = dblNow
 
-    def _slow(self, objTrail: _Trail, objOne: Player, dblNow: float) -> None:
-        """A line that stays too slow."""
-        intMost = self._objOwn.intPing
-        if not intMost or objOne.intPing is None or objOne.intPing <= intMost:
-            objTrail.intSlow = 0
+    def _slow(self, objTrail: _Trail, objOne: Player, dblNow: float, blnFull: bool) -> None:
+        """A line that stays too slow. The middle one of the last pings counts, which a single bad moment does not change."""
+        intMost, intLong, lstPings = self._objOwn.intPing, self._objOwn.intPingSeconds, objTrail.lstSlow
+        if objOne.intPing is None:
             return
-        objTrail.intSlow += 1
-        if objTrail.intSlow >= _SLOW_LOOKS:
+        lstPings.append((dblNow, objOne.intPing))
+        while lstPings[0][0] < dblNow - intLong:
+            lstPings.popleft()
+        intPing = median_low(intOne for _dblAt, intOne in lstPings)
+        blnMatters = blnFull or self._objOwn.strPingWhen != "full"
+        if intMost and intPing > intMost and blnMatters and dblNow - objTrail.dblCame >= intLong:
             self._act(
                 objTrail,
                 "ping",
                 self._objOwn.strPingThen,
                 objOne.strName,
-                f"{objOne.strName} has a ping of {objOne.intPing} on {self._objOwn.strName}",
-                f"{objOne.strName}, your ping is {objOne.intPing}. At most {intMost} is allowed here.",
+                f"{objOne.strName} has a ping of {intPing} on {self._objOwn.strName}",
+                f"{objOne.strName}, your ping is {intPing}. At most {intMost} is allowed here.",
                 dblNow,
+                {"ping": intPing, "limit": intMost},
             )
 
     def _rank(self, objTrail: _Trail, objOne: Player, dblNow: float) -> None:
         """Somebody came whose rank is not among those that may play here."""
-        intLow, intHigh = sorted((self._objOwn.intRankLow or 1, self._objOwn.intRankHigh or TOP))
-        if (intLow, intHigh) == (1, TOP) or not self._objOwn.blnLadder or dblNow - objTrail.dblCame > _COMES:
+        intLow, intHigh, intRank = self._rank_of(objOne.strName)
+        if self._fits(objOne.strName) or dblNow - objTrail.dblCame > _COMES + self._objOwn.intGrace:
             return
-        objHis = self._fncStanding(objOne.strName)
-        intRank = max(objHis.intRank, 1) if objHis else 1
-        blnNew = objHis is None or objHis.intRated < _NEW_ROUNDS
-        if intLow <= intRank <= intHigh or (intRank < intLow and blnNew and self._objOwn.blnNewcomers):
+        strBack = objOne.strName.casefold()
+        if strBack in [strName.casefold() for strName in self._objOwn.lstRankBanned]:
+            # Banned already, so there is nothing to warn of. The trail begins anew when somebody comes again.
+            if "back" not in objTrail.dicSaid:
+                objTrail.dicSaid["back"] = dblNow
+                strWords = f"{objOne.strName}, your rank is {intRank}. This server is for ranks {intLow} to {intHigh}."
+                self._fncDo(Order(KICK, objOne.strName, "", strWords, "rank"))
             return
         self._act(
             objTrail,
@@ -133,6 +147,27 @@ class Manners:
             f"{objOne.strName}, your rank is {intRank}. This server is for ranks {intLow} to {intHigh}.",
             dblNow,
         )
+
+    def _rank_of(self, strName: str) -> tuple[int, int, int]:
+        """The lowest and the highest rank that may play here, and that of somebody."""
+        intLow, intHigh = sorted((self._objOwn.intRankLow or 1, self._objOwn.intRankHigh or TOP))
+        objHis = self._fncStanding(strName)
+        return intLow, intHigh, max(objHis.intRank, 1) if objHis else 1
+
+    def _fits(self, strName: str) -> bool:
+        """May somebody play here? The rank of somebody new says nothing yet, unless the host wants it to."""
+        intLow, intHigh, intRank = self._rank_of(strName)
+        if (intLow, intHigh) == (1, TOP) or not self._objOwn.blnLadder or intLow <= intRank <= intHigh:
+            return True
+        objHis = self._fncStanding(strName)
+        return intRank < intLow and (objHis.intRated if objHis else 0) < self._objOwn.intNewRounds
+
+    def _let_back(self) -> None:
+        """Ends the ban of everybody whose rank fits now, wherever it changed. Without the rule nobody is banned."""
+        for strName in list(self._objOwn.lstRankBanned):
+            if self._objOwn.strRankThen != BAN or self._fits(strName):
+                self._objOwn.lstRankBanned.remove(strName)
+                self._fncDo(Order(TELL, strName, f"{strName} may play on {self._objOwn.strName} again"))
 
     def _uneven(self, objTrail: _Trail, objOne: Player, dicTeams: Counter[str], dblNow: float) -> None:
         """Somebody left the smaller team for the larger one."""
@@ -167,16 +202,28 @@ class Manners:
                 f"{objOne.strName} probably stands idle on {self._objOwn.strName}",
                 f"{objOne.strName}, are you there? No points for {count(intMost, 'minute')}.",
                 dblNow,
+                {"time": count(intMost, "minute")},
             )
 
     def _act(
-        self, objTrail: _Trail, strRule: str, strThen: str, strWho: str, strTitle: str, strWords: str, dblNow: float
+        self,
+        objTrail: _Trail,
+        strRule: str,
+        strThen: str,
+        strWho: str,
+        strTitle: str,
+        strWords: str,
+        dblNow: float,
+        dicMore: dict[str, object] | None = None,
     ) -> None:
         """Tells or warns once, and removes somebody only when a warning changed nothing."""
+        intGrace, dicMore = self._objOwn.intGrace, dicMore or {}
         dblSince = dblNow - objTrail.dicSaid.get(strRule, -_QUIET)
-        if strThen == KICK and _PATIENCE <= dblSince < _QUIET:
+        if strThen in (KICK, BAN) and (not intGrace or intGrace <= dblSince < _QUIET):
             objTrail.dicSaid.pop(strRule, None)
-            self._fncDo(Order(KICK, strWho, strTitle, strWords))
+            if strThen == BAN:
+                self._objOwn.lstRankBanned.append(strWho)
+            self._fncDo(Order(KICK, strWho, strTitle, strWords, strRule, dicMore))
         elif dblSince >= _QUIET:
             objTrail.dicSaid[strRule] = dblNow
-            self._fncDo(Order(TELL if strThen == TELL else WARN, strWho, strTitle, strWords))
+            self._fncDo(Order(TELL if strThen == TELL else WARN, strWho, strTitle, strWords, strRule, dicMore))

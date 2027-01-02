@@ -192,7 +192,10 @@ class Remote(BaseRuntime):
         dicRanks = {objServer.objOwn.strId: json.dumps(ranking(objServer)) for objServer in self._games()}
         dicShared, dicParcels = self._shared(), dict[str, dict[str, Any]]()
         for strGroup, lstServers in dicShared.items():
-            itrHere = (strName for objServer in lstServers for strName in objServer.names)
+            # Who was banned for the rank may have another one by now, won on another computer.
+            itrHere = (
+                strName for objServer in lstServers for strName in [*objServer.objOwn.lstRankBanned, *objServer.names]
+            )
             objRanks = lstServers[0].shared_ranks()
             dicParcels[strGroup] = objRanks.parcel(itrHere) | {"name": lstServers[0].objGame.strName}
         dblEvery, lstOrders, dblSettings, dicSaid = remote.report(self._strToken, self.servers(), lstDone, dicParcels)

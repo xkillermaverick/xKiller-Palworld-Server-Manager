@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -12,7 +13,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit, QStackedWi
 
 from ..core import text
 from ..core.catalog import Setting
-from ..core.games import fence, form
+from ..core.games import fence, form, houserules
 from ..core.games.asking import Player
 from ..core.games.console import fresh
 from ..core.games.server import OFF, ON, GameServer
@@ -30,14 +31,13 @@ if TYPE_CHECKING:
     from .window import Window
 
 WARD = (("stop", "Stop it at once"), ("tell", "Only tell me"), ("", "Nothing"))
-MANNERS = (("tell", "Only tell me"), ("warn", "Warn"), ("kick", "Warn, then kick"))
 CHEATERS = (("tell", "Only tell me"), ("kick", "Kick"), ("ban", "Ban when it is certain"), ("", "Nothing"))
 _WHY = {copies.BY_HAND: "Manual", copies.BEFORE: "Before a restore", "": "Scheduled"}
 
 
 def tabs(objServer: GameServer) -> tuple[str, ...]:
     """The tabs of its window."""
-    return ("Console", "Settings", *(("Mods",) if objServer.mods.possible else ()), "Ranking", "Backups", "Details")
+    return ("Console", "Settings", *(("Mods",) if objServer.mods.possible else ()), "Ranking", "Rules", "Backups", "Details")
 
 
 def about(objServer: GameServer) -> tuple[str, str]:
@@ -125,6 +125,7 @@ class GameWindow(Ask):
             "Settings": GameSettings(frmWindow, objServer),
             "Mods": self.pnlMods,
             "Ranking": self.pnlRanking,
+            "Rules": self._house(),
             "Backups": self._backups(),
             "Details": self._details(),
         }
@@ -446,31 +447,58 @@ class GameWindow(Ask):
             )
             frmMore.add_row(button("Sign in to Steam", self._sign_in), 1)
         pnlInside.add(frmMore)
-        pnlInside.add(self._manners())
         if self.objServer.objEngine.settings.dicFeatures.get("discord_bot"):
             pnlInside.add(self._channel())
         pnlInside.finish()
         return pnlInside
 
+    def _house(self) -> QWidget:
+        """Who may play here and how, and what the app says to them."""
+        pnlInside = Page("")
+        pnlInside.add(self._manners())
+        pnlInside.add(self._rules(houserules.RANKS))
+        if self.objServer.objGame.text("say"):
+            pnlInside.add(self._sayings())
+        pnlInside.finish()
+        return pnlInside
+
+    def _rules(self, strGroup: str) -> Form:
+        """The rules of one group."""
+        objOwn, frmRules = self.objServer.objOwn, Form(self.objBridge, strGroup)
+        for objRule in houserules.RULES:
+            if objRule.strGroup != strGroup:
+                continue
+            if objRule.tupChoices:
+                frmRules.choice(objRule.strTitle, objRule.strHelp, objOwn, objRule.strName, objRule.tupChoices)
+            else:
+                strUnit, strZero = objRule.strUnit, objRule.strZero
+                frmRules.number(objRule.strTitle, objRule.strHelp, objOwn, objRule.strName, strUnit, strZero=strZero)
+        return frmRules
+
     def _manners(self) -> QWidget:
         """The house rules for those who play."""
-        objOwn = self.objServer.objOwn
-        frmRules = Form(self.objBridge, "Players")
-        frmRules.number("Highest ping", "For games that tell it.", objOwn, "intPing", "ms", strZero="Any")
-        frmRules.choice("If it stays higher", "", objOwn, "strPingThen", MANNERS)
-        frmRules.number(
-            "Idle for", "So long without a point while others make some.", objOwn, "intIdle", "minutes", strZero="Never"
-        )
-        frmRules.choice("If somebody stands idle", "", objOwn, "strIdleThen", MANNERS)
-        frmRules.number("Largest difference between teams", "", objOwn, "intUneven", "players", strZero="Any")
-        frmRules.choice("If somebody makes it larger", "", objOwn, "strUnevenThen", MANNERS)
-        frmRules.number("Lowest rank", "", objOwn, "intRankLow", strZero="Any")
-        frmRules.number("Highest rank", "", objOwn, "intRankHigh", strZero="Any")
-        frmRules.choice("If somebody has another rank", "", objOwn, "strRankThen", MANNERS)
-        frmRules.switch("Let new players in", "Until ten rounds say something about them.", objOwn, "blnNewcomers")
+        objOwn, frmRules = self.objServer.objOwn, self._rules(houserules.PLAYERS)
         wgtWatched = Lines(objOwn.lstWatched, "Name", self._watch, "Add name")
         frmRules.add(Line("Tell me when they join", "", wgtWatched, blnStacked=True))
         return frmRules
+
+    def _sayings(self) -> QWidget:
+        """What the app says in the game, in the host's own words."""
+        frmWords = Form(self.objBridge, houserules.MESSAGES, "The app fills in what stands in braces.")
+        for objSaying in houserules.SAYINGS:
+            strHint = houserules.usual(objSaying, shown(objSaying.strUsual))
+            txtOwn = QLineEdit(self.objServer.objOwn.dicSayings.get(objSaying.strId, ""))
+            txtOwn.setPlaceholderText(strHint)
+            txtOwn.setMaxLength(houserules.LONGEST)
+            txtOwn.editingFinished.connect(partial(self._say_so, objSaying.strId, txtOwn))
+            frmWords.add(Line(objSaying.strTitle, "", txtOwn, blnStacked=True))
+        frmWords.add(label(Name(houserules.EVERYWHERE), "soft"))
+        return frmWords
+
+    def _say_so(self, strId: str, txtOwn: QLineEdit) -> None:
+        """Keeps one of them."""
+        if houserules.change(self.objServer.objOwn, {f"say.{strId}": txtOwn.text()}):
+            self.objBridge.save_soon()
 
     def _watch(self, lstNames: list[str]) -> None:
         """Takes the names of those whose coming is told."""

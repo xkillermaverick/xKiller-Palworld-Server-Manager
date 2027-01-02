@@ -37,8 +37,11 @@ def _win_counts(intRank: int) -> float:
     return 1.0 - max(intRank - 41, 0) * 0.5 / 9
 
 
-def change(intRank: int, lstAgainst: Sequence[tuple[int, int]]) -> int:
-    """What a round changes, from the rank of each opponent and 1 for a win, -1 for a loss or 0 for neither."""
+def change(intRank: int, lstAgainst: Sequence[tuple[int, int]], intWorth: int = 100, intLossPart: int = 100) -> int:
+    """What a round changes, from the rank of each opponent and 1 for a win, -1 for a loss or 0 for neither.
+
+    ``intWorth`` is what a win over an equal is worth, and ``intLossPart`` how much of that a loss costs, in percent.
+    """
     dblSum = 0.0
     for intOther, intHow in lstAgainst:
         intGap = intOther - intRank
@@ -46,5 +49,5 @@ def change(intRank: int, lstAgainst: Sequence[tuple[int, int]]) -> int:
         if intHow > 0:
             dblSum += (_EVEN + intBonus) * _win_counts(intRank)
         elif intHow < 0:
-            dblSum -= (_EVEN - intBonus) * _loss_counts(intRank)
-    return round(dblSum / len(lstAgainst)) if lstAgainst else 0
+            dblSum -= (_EVEN - intBonus) * _loss_counts(intRank) * intLossPart / 100
+    return round(dblSum * intWorth / 100 / len(lstAgainst)) if lstAgainst else 0

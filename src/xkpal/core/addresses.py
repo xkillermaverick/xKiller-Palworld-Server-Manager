@@ -11,6 +11,8 @@ LOOKUP = "https://ipv4.icanhazip.com"
 KEPT = 15.0  # Seconds that the address on the home network is remembered.
 
 _lstHome: list[tuple[float, str]] = []
+_lstOut: list[tuple[float, str]] = []
+_AN_HOUR = 3600.0
 
 
 def home() -> str:
@@ -30,6 +32,17 @@ def home_lately() -> str:
     if not _lstHome or dblNow - _lstHome[0][0] > KEPT:
         _lstHome[:] = [(dblNow, home())]
     return _lstHome[0][1]
+
+
+def internet_lately() -> str:
+    """The same as ``internet``, an hour old at most, and nothing when the page does not answer."""
+    dblNow = time.monotonic()
+    if not _lstOut or dblNow - _lstOut[0][0] > _AN_HOUR:
+        try:
+            _lstOut[:] = [(dblNow, internet())]
+        except (OSError, ValueError):
+            _lstOut[:] = [(dblNow, _lstOut[0][1] if _lstOut else "")]
+    return _lstOut[0][1]
 
 
 def internet() -> str:

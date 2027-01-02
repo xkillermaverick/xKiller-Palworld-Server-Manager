@@ -18,12 +18,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .. import programs
+from .. import addresses, programs
 from ..download import DownloadError
 from ..events import Kind, Level
 from ..files import from_row, read_json, remove_tree, to_row, write_json
 from ..hosting.kit import KitError
-from ..language import shown
 from ..layout import WINDOWS
 from ..process import LaunchError, Usage
 from ..schedule import WEEKDAYS, next_daily
@@ -37,6 +36,7 @@ from . import (
     fence,
     fetch,
     halo2,
+    houserules,
     ladder,
     listening,
     loaders,
@@ -44,6 +44,7 @@ from . import (
     mining,
     neighbours,
     ranks,
+    rating,
     sheets,
     signs,
     talking,
@@ -129,8 +130,9 @@ class GameServer:
         # What a job waits for in the log.
         self._lstHeard: list[str] = []
         self.objNow: asking.Now | None = None
-        self.objLadder = ladder.Ladder(self.own / "ladder.json", self.shared_ranks)
+        self.objLadder = ladder.Ladder(self.own / "ladder.json", self.shared_ranks, objOwn)
         self._dicAsked: dict[str, float] = {}
+        self._lstBanned = list(objOwn.lstRankBanned)
         self._objManners = manners.Manners(objOwn, self._mind, self.objLadder.of)
         # Who is there as far as the log says, and since when.
         self.dicHere: dict[str, tuple[str, float]] = {}
@@ -684,8 +686,11 @@ class GameServer:
         self._dicAsked = {strOne: dblAt for strOne, dblAt in self._dicAsked.items() if dblNow - dblAt < _ASKS_AGAIN}
         self._dicAsked[strKey] = dblNow
         objHis = self.objLadder.of(strName)
-        strIs = f"rank {objHis.intRank}, MMR {objHis.intXp}" if objHis and objHis.intRank else "no rank yet"
-        self.objEngine.background(lambda: self._say_quietly(f"{strName}: {strIs}"), "game-rank")
+        if objHis and objHis.intRank:
+            strUsual = f"{strName}: rank {objHis.intRank}, MMR {objHis.intXp}"
+        else:
+            strUsual = f"{strName}: no rank yet"
+        self.objEngine.background(lambda: self._say_quietly(self._worded("asked", strName, strUsual)), "game-rank")
 
     def _say_quietly(self, strText: str) -> None:
         """Says something in the game, and lets it be when that does not work."""
@@ -903,26 +908,62 @@ class GameServer:
         strMap = objNow.strMap if objNow else ""
         if self.objOwn.blnLadder:
             lstSay = [
-                f"{objOne.strName} reached level {objOne.level}" for objOne in self.objLadder.look(lstNow, strMap, dblNow)
+                ("level", objOne.strName, f"{objOne.strName} reached level {objOne.level}")
+                for objOne in self.objLadder.look(lstNow, strMap, dblNow)
             ]
-            lstSay += [f"{objOne.strName} reached rank {objOne.intRank}" for objOne in self.objLadder.lstRose]
-            for strLine in lstSay if self.objOwn.blnLevels else ():
-                self._say_quietly(strLine)
-        self._objManners.look(lstNow, strMap, dblNow)
+            lstSay += [
+                ("risen", objOne.strName, f"{objOne.strName} reached rank {objOne.intRank}")
+                for objOne in self.objLadder.lstRose
+            ]
+            for tupOne in lstSay if self.objOwn.blnLevels else ():
+                self._say_quietly(self._worded(*tupOne))
+        self._objManners.look(lstNow, strMap, dblNow, blnFull=0 < self.most <= self.players)
 
     def _mind(self, objOrder: manners.Order) -> None:
         """Warns somebody or sends them off, and tells the owner."""
         strName, strDone = objOrder.strWho, ""
+        strWords = self._worded(objOrder.strRule, strName, objOrder.strWords, objOrder.dicMore)
         try:
             if objOrder.strDo == manners.WARN:
-                self.say(objOrder.strWords)
+                self.say(strWords)
                 strDone = f"{strName} was warned."
             elif objOrder.strDo == manners.KICK:
+                if strWords:
+                    self._say_quietly(strWords)
                 self.act("kick", strName)
                 strDone = f"{strName} was removed."
         except talking.TalkError as excError:
             strDone = str(excError)
-        self.announce(Kind.PLAYER_RULE, objOrder.strTitle, strDone, Level.WARNING)
+        if objOrder.strTitle:
+            self.announce(Kind.PLAYER_RULE, objOrder.strTitle, strDone, Level.WARNING)
+        if self.objOwn.lstRankBanned != self._lstBanned:
+            self._lstBanned = list(self.objOwn.lstRankBanned)
+            self.objEngine.save_settings()
+
+    def _worded(self, strId: str, strName: str, strUsual: str, dicMore: dict[str, object] | None = None) -> str:
+        """What the host wrote for this, with everything filled in, or the usual words."""
+        strOwn = self.objOwn.dicSayings.get(strId, "")
+        if not strOwn:
+            return self.objEngine.told(strUsual)
+        objHis, objNow = self.objLadder.of(strName), self.objNow
+        dicIs = {
+            "player": strName,
+            "name": strName,
+            "rank": objHis.intRank if objHis and objHis.intRank else "-",
+            "mmr": objHis.intXp if objHis else 0,
+            "level": objHis.level if objHis else 1,
+            "low": self.objOwn.intRankLow or 1,
+            "high": self.objOwn.intRankHigh or rating.TOP,
+            "server": self.objOwn.strName,
+            "game": self.objGame.strName,
+            "map": objNow.strMap if objNow else "",
+            "players": self.players,
+            "most": self.most,
+        }
+        if "{address}" in strOwn.casefold():
+            # Only now somebody wants to know it, and it is asked of a page on the internet.
+            dicIs["address"] = f"{addresses.internet_lately() or addresses.home_lately()}:{self.port}"
+        return houserules.fill(strOwn, dicIs | (dicMore or {}))
 
     def _mind_memory(self) -> None:
         """Starts it again when it uses more memory than somebody allows. Many games only ever take more."""
@@ -1057,7 +1098,7 @@ class GameServer:
                 else f"Restart in {count(intMinutes, 'minute')}."
             )
             with contextlib.suppress(talking.TalkError):
-                self.say(shown(strText))
+                self.say(self.objEngine.told(strText))
 
     def _restart_due(self, dblNow: float) -> None:
         """Tells the players before, and restarts when it is time."""
