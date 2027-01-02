@@ -146,3 +146,17 @@ def test_the_window_of_one(games: Any, window: Any, answers: list, tmp_path: Pat
     frmOne.accept()
     assert not frmOne.isVisible()
     frmOne.deleteLater()
+
+
+def test_buttons_for_the_game(games: Any, window: Any, tmp_path: Path) -> None:  # noqa: F811
+    """Three buttons beside the line and the others in a menu. One that needs a name is only typed."""
+    objServer = add_standin(games, tmp_path / "mine")
+    frmOne = GameWindow(window, objServer)
+    dicTexts = {btnOne.text(): btnOne for btnOne in frmOne.findChildren(QPushButton)}
+    assert {"Make it day", "Make it night", "Clear weather", "More"} <= dicTexts.keys()
+    dicMore = {actOne.text(): actOne for actOne in dicTexts["More"].menu().actions()}
+    dicMore["Make admin"].trigger()
+    assert frmOne.txtLine.text() == "op " and frmOne.txtLine.cursorPosition() == 3
+    for objGame in catalog.all_games():
+        for strName, strLine in objGame.actions:
+            assert strName and strLine and strLine.count("{0}") == strLine.count("{"), objGame.strId

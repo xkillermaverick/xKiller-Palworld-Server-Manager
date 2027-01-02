@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QTextCursor
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QMenu, QPlainTextEdit, QStackedWidget, QVBoxLayout, QWidget
 
 from ..core import text
 from ..core.catalog import Setting
@@ -258,10 +258,19 @@ class GameWindow(Ask):
         layTyped.addWidget(self.txtLine, 1)
         layTyped.addWidget(self.btnSend)
         # A command with a place for a name only gets typed, and somebody fills in who.
-        for strName, strLine in self.objServer.objGame.actions[:3]:
+        tupActions = self.objServer.objGame.actions
+        for strName, strLine in tupActions[:3]:
             btnOne = button(strName, lambda strLine=strLine: self._act(strLine))
             btnOne.setAutoDefault(False)
             layTyped.addWidget(btnOne)
+        if tupActions[3:]:
+            btnMore = button("More")
+            btnMore.setAutoDefault(False)
+            mnuMore = QMenu(btnMore)
+            for strName, strLine in tupActions[3:]:
+                mnuMore.addAction(shown(strName), lambda strLine=strLine: self._act(strLine))
+            btnMore.setMenu(mnuMore)
+            layTyped.addWidget(btnMore)
         layLeft.addLayout(layTyped)
         layPane.addLayout(layLeft, 1)
         self.pnlPlayers = Group("Players")

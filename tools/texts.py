@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import lzma
 import re
 import sys
 from pathlib import Path
@@ -331,6 +332,9 @@ def texts() -> dict[str, list[str]]:
     dicLog = json.loads((SOURCE / "assets" / "log.json").read_text(encoding="utf-8"))
     dicFiles["log.json"] = [dicOne["name"] for dicOne in dicLog["designs"]]
     dicFiles["log.json"] += re.findall(r"\{=([A-Za-z ]+)", json.dumps(dicLog))
+    # The buttons beside the console of a game server.
+    lstGames = json.loads(lzma.decompress((SOURCE / "assets" / "games.json.xz").read_bytes()))["games"]
+    dicFiles["games.json"] = [lstOne[0] for dicOne in lstGames for lstOne in dicOne.get("do") or ()]
     dicFiles["pieces"] = list(_PIECED)
     dicOnce = {}
     for strFile, lstFound in dicFiles.items():
