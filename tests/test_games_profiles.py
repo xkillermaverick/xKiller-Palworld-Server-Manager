@@ -12,7 +12,7 @@ import pytest
 from conftest import spin, until
 from test_games_server import add_standin, games  # noqa: F401 - the fixture is used by its name
 from xkpal.core.download import DownloadError
-from xkpal.core.games import asking, profiles
+from xkpal.core.games import asking, catalog, profiles
 from xkpal.core.games.ladder import Ladder
 from xkpal.core.games.profiles import Profile, Profiles
 from xkpal.core.settings import GameServerSettings
@@ -60,6 +60,16 @@ def test_what_somebody_begins_with() -> None:
     assert Profile(strShown="FACEIT 7", intRank=21, intHours=9000).begin == 21 and Profile(intRank=50).begin == 30
 
 
+def test_only_the_game_itself_counts() -> None:
+    """A collection and an add-on have the hours of other games. They are shown, and change no rank."""
+    for strId in profiles.ELSEWHERE:
+        objGame = catalog.of(strId)
+        assert objGame is not None and objGame.number("play") and profiles.app_of(objGame) == 0, strId
+    assert profiles.app_of(catalog.of("rust")) == 252490
+    assert Profile(strOther="Rust 9,000 h").begin == 0
+    assert Profile(intHours=100, strOther="Rust 9,000 h").begin == Profile(intHours=100).begin
+
+
 class _Services:
     """Steam and FACEIT."""
 
@@ -77,7 +87,14 @@ class _Services:
                     urllib.error.HTTPError("x", intCode, "", None, None) if intCode else OSError()
                 )
         if "GetOwnedGames" in strUrl:
-            return {"response": {"games": [{"appid": 730, "playtime_forever": 74460}]} if ANN in strUrl else {}}
+            lstGames = [
+                {"appid": 730, "name": "Counter-Strike 2", "playtime_forever": 74460},
+                {"appid": 10, "name": "Counter-Strike", "playtime_forever": 59},
+                {"appid": 440, "name": "Team Fortress 2", "playtime_forever": 6000},
+                {"appid": 976730, "name": "Halo: The\nMaster Chief Collection", "playtime_forever": 600000},
+                {"appid": 70, "playtime_forever": 900000},
+            ]
+            return {"response": {"games": lstGames} if ANN in strUrl else {}}
         if "GetUserStatsForGame" in strUrl:
             lstStats = [{"name": "total_kills", "value": 300}, {"name": "total_deaths", "value": 200}]
             return {"playerstats": {"stats": lstStats}} if ANN in strUrl else {"playerstats": {}}
@@ -106,9 +123,12 @@ def test_it_asks_once_and_remembers(services: _Services, tmp_path: Path) -> None
     assert (objAnn.strShown, objAnn.intRank, objAnn.intHours, objAnn.dblKills) == ("FACEIT 7", 21, 1241, 1.5)
     assert len(services.lstAsked) == 3 and services.lstAsked[-1][1] == {"Authorization": "Bearer F"}
     assert _make(tmp_path, steam_key="S", faceit_key="F").of(730, ANN).intHours == 1241 and len(services.lstAsked) == 3
+    assert objAnn.strOther == "Halo: The Master Chief Collection 10,000 h, Team Fortress 2 100 h"
     # Another game: no FACEIT there, and without hours no question about kills.
     objAll.of(252490, ANN)
-    assert len(services.lstAsked) == 4 and objAll.of(252490, ANN).intHours == 0
+    objRust = objAll.of(252490, ANN)
+    assert len(services.lstAsked) == 4 and (objRust.intHours, objRust.dblKills, objRust.begin) == (0, 0.0, 0)
+    assert "Counter-Strike 2 1,241 h" in objRust.strOther, "what somebody did elsewhere is only shown"
     assert set(json.loads((tmp_path / "profiles.json").read_text("utf-8"))) == {f"730:{ANN}", f"252490:{ANN}"}
 
 
@@ -116,7 +136,10 @@ def test_without_a_key_nobody_is_asked(services: _Services, tmp_path: Path) -> N
     """And nobody is asked about somebody without an account."""
     assert _make(tmp_path).of(730, ANN) is None and not services.lstAsked
     objAll = _make(tmp_path, steam_key="S")
-    assert objAll.of(0, ANN) is None and objAll.of(730, "") is None and not services.lstAsked
+    assert objAll.of(730, "") is None and objAll.of(0, "") is None and not services.lstAsked
+    # A game without a number of its own: one question, for what else somebody plays.
+    objAll.of(0, ANN)
+    assert len(services.lstAsked) == 1 and objAll.of(0, ANN).strOther and not objAll.of(0, ANN).begin
 
 
 def test_who_keeps_it_private(services: _Services, tmp_path: Path) -> None:
@@ -147,10 +170,10 @@ def test_somebody_new_begins_where_they_belong(tmp_path: Path) -> None:
     objOwn = GameServerSettings()
     objLadder = Ladder(tmp_path / "ladder.json", objOwn=objOwn)
     objLadder.look([asking.Player("Ann", 0), asking.Player("Bob", 0)], "one", 1000.0)
-    objLadder.know("Ann", Profile("FACEIT 7", 21, 1240, 1.5))
+    objLadder.know("Ann", Profile("FACEIT 7", 21, 1240, 1.5, strOther="Rust 90 h"))
     objAnn = objLadder.of("Ann")
     assert (objAnn.intRank, objAnn.intXp, objAnn.about, objAnn.rank) == (21, 3000, "FACEIT 7", "≈ 21")
-    assert objAnn.known == ["FACEIT 7", "1,240 hours", "K/D 1.5"]
+    assert objAnn.known == ["FACEIT 7", "1,240 hours", "K/D 1.5", "Also plays Rust 90 h"]
     assert objLadder.of("Bob").rank == "" and objLadder.of("Bob").about == "N/A"
     # A guess stands below everybody who really played.
     objLadder.of("Bob").intRank, objLadder.of("Bob").intRated = 2, 1

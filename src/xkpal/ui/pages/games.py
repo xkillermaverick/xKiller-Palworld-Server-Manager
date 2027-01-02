@@ -49,7 +49,7 @@ class GamesPage(Page):
         self.frmPlayers = Form(
             self.objBridge,
             "What is known about players",
-            "Hours and kills on Steam and the level on FACEIT, when a profile is public. Consoles and other shops tell nothing.",
+            "Hours and kills on Steam and the level on FACEIT, when a profile is public. Only numbers of the same game count for the rank.",
         )
         for strTitle, strName, strPage in (
             ("Steam key", profiles.STEAM_KEY, profiles.STEAM_PAGE),

@@ -5,6 +5,9 @@ there, and FACEIT has a level for Counter-Strike 2. Both want a free key of the 
 Some servers tell the level of a character themselves. Players on a console or from another shop are recognized by their
 account, but Microsoft, Sony, Epic and Activision give nothing out about them, so nothing is known then.
 
+Only numbers of the very game a server runs count for a rank there (``Profile.begin``). What somebody plays most besides
+it is shown, and changes nothing.
+
 It costs next to nothing: only people who are here, one question after the other, and never the same within three days.
 Only these few numbers are kept. Names, friends, countries and pictures are not asked for.
 """
@@ -36,6 +39,31 @@ STEAM_PAGE, FACEIT_PAGE = "https://steamcommunity.com/dev/apikey", "https://deve
 _STEAM, _FACEIT = "https://api.steampowered.com", "https://open.faceit.com/data/v4/players"
 # The games FACEIT has a level for, by their number on Steam.
 _ON_FACEIT = {730: "cs2"}
+# Here the number on Steam belongs to something else: a collection of several games, the game an add-on is made for, or
+# the part of a game without other players. Hours there say nothing about this one.
+ELSEWHERE = {
+    "halo3-project-reclaimer",
+    "doom2",
+    "fivem",
+    "fivem-enhanced",
+    "ragemp",
+    "redm",
+    "gta-connected",
+    "mta-sa",
+    "open-mp",
+    "sa-mp",
+    "beammp",
+    "kissmp",
+    "tes3mp",
+    "skyrim-together-reborn",
+    "rimworld-together",
+    "open-world",
+    "hollow-knight-mp",
+    "mount-and-blade2-coop",
+    "pre-fortress2",
+    "call-of-dutybo1",
+    "call-of-dutybo2",
+}
 # What the statistics call kills and deaths. Every game chooses its own words, and where it has others nothing is known.
 _KILLS, _DEATHS = ("total_kills", "kills", "kill_player"), ("total_deaths", "deaths")
 # The commands that tell the level of somebody's character, and how the answer looks.
@@ -73,10 +101,12 @@ class Profile:
     dblAt: float = 0.0
     # The label for what somebody plays on. It comes from the line of the log and is not kept here.
     strFrom: str = ""
+    # The other games somebody plays most, with the hours. Only to be shown.
+    strOther: str = ""
 
     @property
     def begin(self) -> int:
-        """The rank somebody new begins with here. 0: nobody can say."""
+        """The rank somebody new begins with here, only from numbers of this game. 0: nobody can say."""
         if self.intRank:
             return min(self.intRank, HIGHEST)
         if not self.intHours:
@@ -108,8 +138,8 @@ def from_of(strLine: str, strName: str) -> str:
 
 
 def app_of(objGame: Game) -> int:
-    """The number of the game itself on Steam, not that of its server."""
-    return objGame.number("play")
+    """The number of the game itself on Steam, not that of its server. 0: it has none of its own."""
+    return 0 if objGame.strId in ELSEWHERE else objGame.number("play")
 
 
 class Profiles:
@@ -134,7 +164,7 @@ class Profiles:
 
     def of(self, intGame: int, strSteam: str) -> Profile | None:
         """What is known already. What is missing or old is asked for, but nobody waits for it."""
-        if not intGame or not strSteam:
+        if not strSteam:
             return None
         objKnown = self._dicAll.get(f"{intGame}:{strSteam}")
         if objKnown is None or time.time() - objKnown.dblAt > _FRESH:
@@ -202,14 +232,22 @@ class Profiles:
 
     @staticmethod
     def _steam(objNew: Profile, strKey: str, intGame: int, strSteam: str) -> None:
-        """The hours, and the kills where the game keeps them. Both only when the profile is public."""
+        """The hours, and the kills where the game keeps them. Both only when the profile is public.
+
+        The answer has all games of somebody, so what they play besides this one costs no question.
+        """
         dicAsk = {"key": strKey, "steamid": strSteam}
-        dicHours = {"appids_filter[0]": intGame, "include_played_free_games": 1}
+        dicHours = {"include_appinfo": 1, "include_played_free_games": 1}
         strUrl = f"{_STEAM}/IPlayerService/GetOwnedGames/v1/?{urlencode(dicAsk | dicHours)}"
         varGames = _in(_fetch(strUrl, "Steam", (401, 403)), "response", "games")
+        lstOther: list[tuple[int, str]] = []
         for varOne in varGames if isinstance(varGames, list) else ():
+            intHours = _whole(_in(varOne, "playtime_forever")) // 60
             if _in(varOne, "appid") == intGame:
-                objNew.intHours = _whole(_in(varOne, "playtime_forever")) // 60
+                objNew.intHours = intHours
+            elif intHours and (strName := " ".join(str(_in(varOne, "name") or "").split())[:60]):
+                lstOther.append((intHours, strName))
+        objNew.strOther = ", ".join(f"{strName} {intHours:,} h" for intHours, strName in sorted(lstOther, reverse=True)[:3])
         if not objNew.intHours:
             return
         # Here the same refusal only means that this game has no statistics, or that they are private.

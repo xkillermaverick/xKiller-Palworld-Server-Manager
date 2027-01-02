@@ -51,6 +51,7 @@ class Standing:
     strFrom: str = ""
     intHours: int = 0
     dblKills: float = 0.0
+    strOther: str = ""
 
     @property
     def worth(self) -> int:
@@ -79,6 +80,7 @@ class Standing:
         lstAll.append(f"In-game rank {self.strGameRank}" if self.strGameRank.isdecimal() else self.strGameRank)
         lstAll.append(count(self.intHours, "hour") if self.intHours else "")
         lstAll.append(f"K/D {self.dblKills:g}" if self.dblKills else "")
+        lstAll.append(f"Also plays {self.strOther}" if self.strOther else "")
         return [strOne for strOne in lstAll if strOne]
 
 
@@ -107,7 +109,7 @@ class Ladder:
                 objOne.intRated = max(int(objOne.intRated), 0)
                 objOne.strFrom = str(objOne.strFrom)[:20]
                 objOne.strGameRank, objOne.intHours = str(objOne.strGameRank)[:20], max(int(objOne.intHours), 0)
-                objOne.dblKills = max(float(objOne.dblKills), 0.0)
+                objOne.dblKills, objOne.strOther = max(float(objOne.dblKills), 0.0), str(objOne.strOther)[:240]
             except (AttributeError, TypeError, ValueError):
                 continue
             if objOne.strName:
@@ -174,9 +176,15 @@ class Ladder:
         """What is known elsewhere about somebody who is here. Who never played for a rank begins with one that fits it."""
         if (objHis := self._dicAll.get(strName.casefold())) is None:
             return
-        tupNew = (objKnown.strShown, objKnown.strFrom, objKnown.intHours, objKnown.dblKills)
-        if any(tupNew) and tupNew != (objHis.strGameRank, objHis.strFrom, objHis.intHours, objHis.dblKills):
-            objHis.strGameRank, objHis.strFrom, objHis.intHours, objHis.dblKills = tupNew
+        tupNew = (objKnown.strShown, objKnown.strFrom, objKnown.intHours, objKnown.dblKills, objKnown.strOther)
+        if any(tupNew) and tupNew != (
+            objHis.strGameRank,
+            objHis.strFrom,
+            objHis.intHours,
+            objHis.dblKills,
+            objHis.strOther,
+        ):
+            objHis.strGameRank, objHis.strFrom, objHis.intHours, objHis.dblKills, objHis.strOther = tupNew
             self._blnNew = True
         if self._objOwn.strNewBegin and not objHis.intRank and objKnown.begin:
             objHis.intRank, objHis.intXp = objKnown.begin, rating.begins(objKnown.begin)
