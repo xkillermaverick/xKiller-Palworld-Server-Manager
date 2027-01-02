@@ -1,7 +1,7 @@
 """Asks a language model: Joyeuse on xkillerclan.com, a program on a computer at home, or a service with the host's key.
 
 All services but Claude speak the language that OpenAI began, and so do Ollama, LM Studio, llama.cpp and Jan. Another one
-is one more line in ``MINDS``. A key goes only to the service it belongs to, and never into a log or a message.
+is one more line in ``minds.MINDS``. A key goes only to the service it belongs to, and never into a log or a message.
 """
 
 from __future__ import annotations
@@ -11,17 +11,19 @@ import re
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from . import account, remote
+from . import account, chatguard, remote
 from .download import DownloadError, fetch_json
+from .minds import BY_ID, HOME, WEBSITE
 from .ways.panels import WayError, tidy_url
 
 if TYPE_CHECKING:
-    from .engine import Engine
+    from collections.abc import Callable
 
-WEBSITE, HOME = "website", "home"
+    from .engine import Engine
+    from .settings import MindSettings
+
 # Where Ollama listens when nobody changed it. LM Studio has port 1234.
 USUAL = "http://127.0.0.1:11434/v1"
 _PATIENCE = 90.0
@@ -32,40 +34,6 @@ _ROOM = 2000
 
 class ThinkError(Exception):
     """Nobody thought about it. The words say why."""
-
-
-@dataclass(frozen=True, slots=True)
-class Mind:
-    """A service that answers for a key of the host."""
-
-    strId: str
-    strName: str
-    strUrl: str
-    # Where somebody gets the key.
-    strPage: str
-
-    @property
-    def secret(self) -> str:
-        """The name of the saved key."""
-        return f"ai_{self.strId}"
-
-
-MINDS = (
-    Mind("claude", "Claude", "https://api.anthropic.com/v1", "https://platform.claude.com/"),
-    Mind("chatgpt", "ChatGPT", "https://api.openai.com/v1", "https://platform.openai.com/"),
-    Mind(
-        "gemini",
-        "Gemini",
-        "https://generativelanguage.googleapis.com/v1beta/openai",
-        "https://aistudio.google.com/",
-    ),
-    Mind("grok", "Grok", "https://api.x.ai/v1", "https://console.x.ai/"),
-    Mind("mistral", "Mistral", "https://api.mistral.ai/v1", "https://console.mistral.ai/"),
-    Mind("deepseek", "DeepSeek", "https://api.deepseek.com", "https://platform.deepseek.com/"),
-    Mind("groq", "Groq", "https://api.groq.com/openai/v1", "https://console.groq.com/"),
-    Mind("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/"),
-)
-BY_ID = {objMind.strId: objMind for objMind in MINDS}
 
 
 class _Stay(urllib.request.HTTPRedirectHandler):
@@ -80,9 +48,9 @@ class _Stay(urllib.request.HTTPRedirectHandler):
 _objOpener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _Stay())
 
 
-def models(objEngine: Engine) -> list[str]:
-    """What the chosen service or the program at home has."""
-    varAll = _call(objEngine, "/models")
+def models(objEngine: Engine, objMind: MindSettings) -> list[str]:
+    """What a service or the program at home has."""
+    varAll = _call(objEngine, objMind, "/models")
     lstAll = varAll.get("data") if isinstance(varAll, dict) else None
     lstNames = [str(dicOne.get("id") or "") for dicOne in lstAll or [] if isinstance(dicOne, dict)]
     return sorted({strName.removeprefix("models/") for strName in lstNames if strName}, key=str.casefold)
@@ -90,21 +58,25 @@ def models(objEngine: Engine) -> list[str]:
 
 def think(
     objEngine: Engine,
+    objMind: MindSettings,
     strOrder: str,
     lstFacts: list[str],
     lstBefore: list[tuple[str, str]],
     strAsked: str,
     *,
     blnTalk: bool = False,
+    strStyle: str = "",
+    objMay: chatguard.May | None = None,
+    fncAllowed: Callable[[remote.Allowed], None] | None = None,
 ) -> str:
     """The answer to a question. ``strOrder`` says who answers and how, ``lstBefore`` what was asked and answered lately.
 
-    ``blnTalk`` tells the website that Joyeuse takes part in a talk. For the others that stands in the order.
+    The website has rules of its own instead of ``strOrder``. It hears if this is a talk (``blnTalk``), how the host wants
+    her to be (``strStyle``) and what work is allowed (``objMay``), and says how many questions are left today (``fncAllowed``).
     """
-    if objEngine.settings.objAssistant.strMind == WEBSITE:
-        return _joyeuse(objEngine, lstFacts, lstBefore, strAsked, blnTalk)
-    objOptions = objEngine.settings.objAssistant
-    strModel = objOptions.strModel or next(iter(models(objEngine)), "")
+    if objMind.strMind == WEBSITE:
+        return _joyeuse(objEngine, lstFacts, lstBefore, strAsked, blnTalk, strStyle, objMay, fncAllowed)
+    strModel = objMind.strModel or next(iter(models(objEngine, objMind)), "")
     if not strModel:
         raise ThinkError("There is no model yet.")
     strSystem = f"{strOrder}\n\nWhat you know:\n" + "\n".join(lstFacts)
@@ -114,9 +86,10 @@ def think(
         for strRole, strText in (("user", strWas), ("assistant", strSaid))
     ]
     lstTurns.append({"role": "user", "content": strAsked})
-    if objOptions.strMind == "claude":
+    if objMind.strMind == "claude":
         varSaid = _call(
             objEngine,
+            objMind,
             "/messages",
             {"model": strModel, "max_tokens": _ROOM, "system": strSystem, "messages": lstTurns},
         )
@@ -127,9 +100,9 @@ def think(
             if isinstance(dicOne, dict) and dicOne.get("type") == "text"
         )
     else:
-        strRoom = "max_completion_tokens" if objOptions.strMind == "chatgpt" else "max_tokens"
+        strRoom = "max_completion_tokens" if objMind.strMind == "chatgpt" else "max_tokens"
         dicBody = {"model": strModel, strRoom: _ROOM, "messages": [{"role": "system", "content": strSystem}, *lstTurns]}
-        varSaid = _call(objEngine, "/chat/completions", dicBody)
+        varSaid = _call(objEngine, objMind, "/chat/completions", dicBody)
         try:
             strSaid = str(varSaid["choices"][0]["message"]["content"] or "")
         except (KeyError, IndexError, TypeError):
@@ -141,12 +114,11 @@ def think(
     return strSaid
 
 
-def _call(objEngine: Engine, strPath: str, dicBody: dict[str, Any] | None = None) -> Any:
-    """Asks the chosen one, and turns every failure into plain words."""
-    objOptions = objEngine.settings.objAssistant
-    if objOptions.strMind == HOME:
-        return _at_home(objOptions.strAddress or USUAL, strPath, dicBody)
-    if (objMind := BY_ID.get(objOptions.strMind)) is None:
+def _call(objEngine: Engine, objChosen: MindSettings, strPath: str, dicBody: dict[str, Any] | None = None) -> Any:
+    """Asks one of them, and turns every failure into plain words."""
+    if objChosen.strMind == HOME:
+        return _at_home(objChosen.strAddress or USUAL, strPath, dicBody)
+    if (objMind := BY_ID.get(objChosen.strMind)) is None:
         raise ThinkError("Choose who answers first.")
     if not (strKey := objEngine.objSecrets.get(objMind.secret) or ""):
         raise ThinkError(f"Add your key for {objMind.strName} first.")
@@ -181,13 +153,24 @@ def _at_home(strAddress: str, strPath: str, dicBody: dict[str, Any] | None) -> A
         raise ThinkError("The AI program does not answer. Is it running?") from None
 
 
-def _joyeuse(objEngine: Engine, lstFacts: list[str], lstBefore: list[tuple[str, str]], strAsked: str, blnTalk: bool) -> str:
+def _joyeuse(
+    objEngine: Engine,
+    lstFacts: list[str],
+    lstBefore: list[tuple[str, str]],
+    strAsked: str,
+    blnTalk: bool,
+    strStyle: str,
+    objMay: chatguard.May | None,
+    fncAllowed: Callable[[remote.Allowed], None] | None,
+) -> str:
     """Asks the website, where whoever is signed in chose who thinks for Joyeuse. It takes a moment, so it is asked again."""
     strToken = account.token(objEngine, account.SIGN_IN) if account.signed_in(objEngine) else ""
     if not strToken:
         raise ThinkError("Sign in with your xKiller account first.")
     try:
-        intThought = remote.think(strToken, strAsked, lstFacts, lstBefore, blnTalk)
+        intThought = remote.think(
+            strToken, strAsked, lstFacts, lstBefore, blnTalk, strStyle, objMay=objMay, fncAllowed=fncAllowed
+        )
         dblEnd = time.monotonic() + _PATIENCE
         while time.monotonic() < dblEnd:
             if (strSaid := remote.thought(strToken, intThought)) is not None:

@@ -79,6 +79,18 @@ class GameServerSettings:
     # When the assistant answers in its chat: as everywhere ("on"), never (nothing), or a way of its own, see
     # ``core/parts/assistant.py``.
     strAssistant: str = "on"
+    # The same for who answers, how it talks, and what it may do there.
+    strMind: str = "on"
+    strMask: str = "on"
+    strMayAsk: str = "on"
+    strMayTalk: str = "on"
+    strMayTips: str = "on"
+    strMayServer: str = "on"
+    strMayRank: str = "on"
+    strMayNote: str = "on"
+    strMayDo: str = "on"
+    strMayHomework: str = "on"
+    strMayBuild: str = "on"
     # Counts who plays how much and how well, see ``games.ladder``, and tells everybody in the game of a new level.
     blnLadder: bool = True
     blnLevels: bool = False

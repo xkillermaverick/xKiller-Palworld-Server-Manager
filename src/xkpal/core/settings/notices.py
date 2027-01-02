@@ -151,22 +151,44 @@ class ChatSettings:
 
 
 @dataclass(slots=True)
+class MindSettings:
+    """One AI that answers: "website" is Joyeuse on xkillerclan.com, "home" a program in the own network, or a service."""
+
+    strMind: str = "website"
+    # Only for a program at home.
+    strAddress: str = ""
+    # Nothing means the first one it has.
+    strModel: str = ""
+
+
+@dataclass(slots=True)
 class AssistantSettings:
     """The assistant that answers questions in the chat of the games."""
 
     strName: str = "Joyeuse"
     # When it answers: only to a "command" (!ask), also when somebody calls its "name", or "always": natural talk.
     strWhen: str = "name"
-    # Who thinks: "website" is Joyeuse on xkillerclan.com, "home" a program in the own network, or a service by its name.
-    strMind: str = "website"
-    strAddress: str = ""
-    # Nothing means the first one it has.
-    strModel: str = ""
+    # Who thinks. When the first one does not answer, or has no questions left, the next one does.
+    lstMinds: list[MindSettings] = field(default_factory=lambda: [MindSettings()])
+    # How it talks, see ``persona``, or in the words of the host ("own").
+    strMask: str = "friendly"
+    strOwnMask: str = ""
     # What only the host knows: the rules, where the Discord is, when something happens.
     strNotes: str = ""
-    # It talks, but makes nothing: no code, no websites, no homework.
-    blnChatOnly: bool = True
-    # Players can send themselves a note, to their own account on xkillerclan.com.
-    blnNoteHome: bool = True
+    # Tricks and work are turned down before anybody thinks, and every answer is looked at, see ``chatguard``.
+    blnGuard: bool = True
+    # For whom it makes an exception and works: from this rank on the website, or from this role here. Nothing for nobody.
+    strFreeRank: str = ""
+    strFreeRole: str = ""
+    # What it may do, and for whom: "all" for everybody, "role" for people with a role, nothing for nobody. See ``persona``.
+    strMayAsk: str = "all"
+    strMayTalk: str = "all"
+    strMayTips: str = "all"
+    strMayServer: str = "all"
+    strMayRank: str = "all"
+    strMayNote: str = "all"
+    strMayDo: str = ""
+    strMayHomework: str = ""
+    strMayBuild: str = ""
     # So often it thinks in an hour, on all servers together. 0 means no limit.
     intEachHour: int = 120

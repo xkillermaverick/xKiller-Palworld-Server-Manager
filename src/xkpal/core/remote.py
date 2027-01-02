@@ -13,12 +13,13 @@ import time
 import unicodedata
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
 from .. import __version__, services
-from . import doubt, proof
+from . import chatguard, doubt, proof
 from .download import USER_AGENT, closed
 from .proof import Signed
 from .settings import BadgeSettings
@@ -388,11 +389,53 @@ def report(
     )
 
 
-def think(strToken: str, strAsked: str, lstFacts: list[str], lstBefore: list[tuple[str, str]], blnTalk: bool = False) -> int:
+@dataclass(frozen=True, slots=True)
+class Allowed:
+    """How many questions of an account the website answers today. ``intMost`` -1: as many as they like."""
+
+    intUsed: int
+    intMost: int
+    strRank: str
+
+
+def _allowed(dicSaid: dict[str, Any]) -> Allowed | None:
+    """Reads that out of an answer, when it is there."""
+    if not isinstance(dicIs := dicSaid.get("allowed"), dict):
+        return None
+    intMost = -1 if dicIs.get("most") is None else int(_number(dicIs.get("most"), 0, 1e9, 0))
+    return Allowed(int(_number(dicIs.get("used"), 0, 1e9, 0)), intMost, plain(dicIs.get("rank"), 30))
+
+
+def allowance(strToken: str) -> Allowed | None:
+    """Asks how many questions are left, without using one up."""
+    return _allowed(_post(services.REPORT, {"token": strToken, "version": __version__, "allowance": True}).dicSaid)
+
+
+def think(
+    strToken: str,
+    strAsked: str,
+    lstFacts: list[str],
+    lstBefore: list[tuple[str, str]],
+    blnTalk: bool = False,
+    strStyle: str = "",
+    *,
+    objMay: chatguard.May | None = None,
+    fncAllowed: Callable[[Allowed], None] | None = None,
+) -> int:
     """Gives Joyeuse a question from the chat of a game. Returns the number under which her answer comes."""
     lstPairs = [list(tupOne) for tupOne in lstBefore]
-    dicAsk = {"text": strAsked, "facts": lstFacts, "before": lstPairs, "talk": blnTalk}
+    dicAsk = {
+        "text": strAsked,
+        "facts": lstFacts,
+        "before": lstPairs,
+        "talk": blnTalk,
+        "style": strStyle,
+        "homework": objMay is not None and objMay.blnHomework,
+        "build": objMay is not None and objMay.blnBuild,
+    }
     dicSaid = _post(services.REPORT, {"token": strToken, "version": __version__, "think": dicAsk}).dicSaid
+    if fncAllowed is not None and (objAllowed := _allowed(dicSaid)) is not None:
+        fncAllowed(objAllowed)
     if strNo := plain(dicSaid.get("no")):
         raise RemoteError(strNo)
     intThought = int(_number(dicSaid.get("thought"), 0, 1e15, 0))
@@ -417,6 +460,12 @@ def note(strToken: str, strAccount: str, strText: str, strServer: str) -> None:
         raise RemoteError(strNo)
     if not dicSaid.get("noted"):
         raise RemoteError("The website cannot do that yet.")
+
+
+def reaches(strToken: str, strAccount: str, strRank: str) -> bool:
+    """Says if a player has at least this rank on the website. It is also no for whoever did not allow the question there."""
+    dicAsk = {"who": strAccount, "rank": strRank}
+    return _post(services.REPORT, {"token": strToken, "version": __version__, "reaches": dicAsk}).dicSaid.get("is") is True
 
 
 def leave(strToken: str) -> None:

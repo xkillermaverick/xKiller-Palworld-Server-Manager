@@ -9,12 +9,14 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from .. import minds, persona
 from ..settings import GameServerSettings
 from ..settings.limits import LIMITS
 
 TELL, WARN, KICK, BAN = "tell", "warn", "kick", "ban"
 MANNERS = ((TELL, "Only tell me"), (WARN, "Warn"), (KICK, "Warn, then kick"))
 ANSWERS = (("command", "Only to commands"), ("name", "When called by name"), ("always", "Natural talk"))
+_THERE = ("on", "As chosen there")
 PLAYERS, RANKS, MESSAGES, ASSISTANT = "Players", "Ranks", "Messages in the game", "Assistant"
 
 
@@ -79,7 +81,19 @@ RULES = (
         "When it answers",
         ASSISTANT,
         "It has to be on under Bots and commands.",
-        tupChoices=(("on", "As chosen there"), *ANSWERS, ("", "Never")),
+        tupChoices=(_THERE, *ANSWERS, ("", "Never")),
+    ),
+    Rule(
+        "strMind",
+        "Who answers first",
+        ASSISTANT,
+        "Only one that you added there.",
+        tupChoices=(_THERE, *minds.NAMES.items()),
+    ),
+    Rule("strMask", "Personality", ASSISTANT, tupChoices=(_THERE, *persona.MASKS)),
+    *(
+        Rule(strName, strTitle, ASSISTANT, strHelp, tupChoices=(_THERE, *persona.WHO))
+        for strName, strTitle, strHelp in persona.MAY
     ),
 )
 SAYINGS = (

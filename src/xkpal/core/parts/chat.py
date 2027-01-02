@@ -81,6 +81,22 @@ class ChatCommands(BaseRuntime):
             setRights |= {"view"}
         return Person(f"{objPlayer.strName}, in the game", setRights)
 
+    def orders(self, objPlayer: Player, strLine: str, objServer: GameServer | None = None) -> bool:
+        """Does what somebody said to the assistant, as if they had typed the command. Says if they may."""
+        strId, _, _strRest = strLine.partition(" ")
+        objPerson = self.person(objPlayer)
+        if objServer is not None:
+            if not objPerson.may("games"):
+                return False
+            strMark = self.objEngine.settings.objChat.strMark or "!"
+            self.heard_in(objServer, objPlayer.strName, f"{strMark}{strLine}", objPlayer.strUserId)
+            return True
+        objAction = actions.BY_ID.get(strId)
+        if objAction is None or not objPerson.may(objAction.strRight):
+            return False
+        self._heard(objPlayer, strLine, time.time())
+        return True
+
     def _heard(self, objPlayer: Player, strLine: str, dblNow: float) -> None:
         """One command. Too many in a row are left out, and a stranger hears nothing back."""
         objPerson = self.person(objPlayer)

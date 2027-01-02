@@ -716,22 +716,28 @@ class GameServer:
         """Says if it knows what players write: from the log, or over the remote control of Halo."""
         return bool(self.objGame.says("chat")) or self.objGame.talk in listening.HALO
 
-    def facts(self, strName: str) -> list[str]:
-        """What everybody may know about it, for the assistant. Of whoever asks it has the rank, but not the name."""
-        objOwn, objHis = self.objOwn, self.objLadder.of(strName) if self.objOwn.blnLadder else None
+    def facts(self, strName: str, *, blnServer: bool = True, blnRank: bool = True) -> list[str]:
+        """What somebody may know about it, for the assistant. Of whoever asks it has the rank, but not the name."""
+        objOwn, objHis = self.objOwn, self.objLadder.of(strName) if self.objOwn.blnLadder and blnRank else None
+        strGame = f"Game: {self.objGame.strName}"
+        lstAll = self._public() if blnServer else []
+        if blnServer and (objOwn.intRankLow or objOwn.intRankHigh):
+            lstAll.append(f"Only ranks {objOwn.intRankLow or 1} to {objOwn.intRankHigh or rating.TOP} may play here")
+        if objHis:
+            strRank = f"rank {objHis.intRank} of {rating.TOP}, MMR {objHis.intXp}" if objHis.intRank else "no rank yet"
+            lstAll.append(f"Whoever asks has {strRank} and level {objHis.level} here")
+        return [strGame, *lstAll]
+
+    def _public(self) -> list[str]:
+        """How it is right now, for everybody."""
+        objOwn = self.objOwn
         lstAll = [
-            f"Game: {self.objGame.strName}",
             f"Name of the server: {objOwn.strName}",
             f"Players: {self.players} of {self.most}",
             f"Map: {self.objNow.strMap}" if self.objNow and self.objNow.strMap else "",
             f"It restarts every day at {objOwn.strRestartAt}" if objOwn.strRestartAt else "No restart is planned",
             f"Highest ping allowed: {objOwn.intPing} ms" if objOwn.intPing else "",
         ]
-        if objOwn.intRankLow or objOwn.intRankHigh:
-            lstAll.append(f"Only ranks {objOwn.intRankLow or 1} to {objOwn.intRankHigh or rating.TOP} may play here")
-        if objHis:
-            strRank = f"rank {objHis.intRank} of {rating.TOP}, MMR {objHis.intXp}" if objHis.intRank else "no rank yet"
-            lstAll.append(f"Whoever asks has {strRank} and level {objHis.level} here")
         return [strOne for strOne in lstAll if strOne]
 
     def say_quietly(self, strText: str) -> None:
