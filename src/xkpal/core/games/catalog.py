@@ -17,6 +17,18 @@ _FILE = "games.json.xz"
 SYSTEM = "win" if WINDOWS else "lin" if LINUX else "mac"
 # What the server itself has, and not its form: the ports, the most players and the password for commands.
 MOST, PASSWORD = "$MaxUsers", "$RemoteAdminPassword"
+# What people need to play there, when the game alone is not enough or there are several of them.
+_NEEDS = {
+    "halo-pc": "Halo: Combat Evolved for Windows, without mods.",
+    "halo-ce": "Halo: Custom Edition, without mods.",
+    "halo-opence": "OpenCE, and the maps of their own Halo.",
+    "halo-2-lan": "Halo 2 for Windows, without mods, in the same network.",
+    "halo-2": "Halo 2 for Windows with Project Cartographer.",
+    "halo-2-recomp": "Halo 2 Recomp and their own disc of Halo 2, or an Xbox in the same network.",
+    "halo3-project-reclaimer": "Project Reclaimer, and The Master Chief Collection on Steam.",
+    "halo-4": "Lumen Core, and The Master Chief Collection on Steam.",
+    "halo-online": "ElDewrito.",
+}
 
 
 def _text(dicRow: Mapping[str, Any], strKey: str) -> str:
@@ -202,6 +214,11 @@ class Game:
         """The program of its server, from the folder of the game. Nothing when there is none for this system."""
         # shortcut: the few with a Mac server are not offered, until somebody asks for one.
         return self.text("win" if WINDOWS else "linux") if SYSTEM != "mac" or self.strId == "minecraft-java" else ""
+
+    @property
+    def needs(self) -> str:
+        """What people need to play there, when that is worth saying."""
+        return _NEEDS.get(self.strId, "")
 
     @property
     def steam(self) -> int:

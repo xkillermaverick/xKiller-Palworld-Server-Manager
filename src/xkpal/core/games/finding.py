@@ -1,7 +1,8 @@
 """Finds servers of other games that are on this computer already, so that nobody has to look for their folders.
 
 A folder is known by the program in it and by the note that Steam leaves beside what it installed. Several games start
-with the same program, such as those made with Valve's engine. For those only the note counts. Nothing found is started.
+with the same program, such as those made with Valve's engine. For those only the note counts, or a file that only one of
+them has. Nothing found is started.
 """
 
 from __future__ import annotations
@@ -58,7 +59,7 @@ def game_in(pthFolder: Path, setNumbers: Collection[int] = ()) -> Game | None:
             continue
         if setNotes & {objGame.number("steam"), objGame.number("steamLinux")} - {0}:
             lstNoted.append(objGame)
-        elif _shared()[strProgram] == 1:
+        elif _shared()[strProgram] == 1 or ((strBeside := objGame.text("beside")) and (pthFolder / strBeside).is_file()):
             lstClear.append(objGame)
     if len(lstNoted) == 1 or (not lstNoted and len(lstClear) == 1):
         return (lstNoted or lstClear)[0]

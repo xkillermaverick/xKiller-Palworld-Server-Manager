@@ -74,6 +74,10 @@ def test_adding_one(games: Any, window: Any, answers: list, tmp_path: Path) -> N
     frmAsk.strFolder = str(tmp_path)
     frmAsk._show()
     assert frmAsk.btnGo.isEnabled()
+    assert not frmAsk.wgtNeeds.isVisibleTo(frmAsk)
+    frmAsk.txtSearch.setText("OpenCE")
+    frmAsk.tblGames.tblView.selectRow(0)
+    assert frmAsk.wgtNeeds.isVisibleTo(frmAsk) and frmAsk.wgtNeeds.lblHelp.text().startswith("OpenCE, and")
     frmAsk.deleteLater()
 
 

@@ -58,6 +58,8 @@ class AddGame(Ask):
         self.txtName.setMaxLength(60)
         self.txtName.setFixedWidth(270)
         self.pnlMore.add(Line("Name", "", self.txtName))
+        self.wgtNeeds = Line("Players need", " ", None)
+        self.pnlMore.add(self.wgtNeeds)
         self.wgtFolder = Line("Folder", "", button("Choose", self._folder))
         self.pnlMore.add(self.wgtFolder)
         self.txtAccount = QLineEdit()
@@ -103,6 +105,8 @@ class AddGame(Ask):
         self.pnlMore.setVisible(objGame is not None)
         if objGame is not None:
             blnBring = not objGame.installs
+            self.wgtNeeds.lblHelp.setText(shown(objGame.needs))
+            self.wgtNeeds.setVisible(bool(objGame.needs))
             strFolder = self.strFolder or ("Choose the one with its server." if blnBring else "The app makes one.")
             self.wgtFolder.lblHelp.setText(strFolder if self.strFolder else shown(strFolder))
             self.wgtFolder.lblHelp.setVisible(True)

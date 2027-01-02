@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import configparser
 import http.server
 import json
 import os
@@ -14,7 +15,7 @@ import psutil
 import pytest
 
 from test_games_listening import Halo
-from xkpal.core.games import asking, catalog, halo2, rating, talking
+from xkpal.core.games import asking, catalog, finding, halo2, rating, sheets, talking
 from xkpal.core.games.asking import Player
 from xkpal.core.games.ladder import Ladder, write_standings
 from xkpal.core.games.profiles import Profile
@@ -326,3 +327,37 @@ def test_a_broken_file_of_ranks_is_no_trouble(tmp_path: Path) -> None:
     (tmp_path / "ranks.json").write_text(strBad, "utf-8")
     objRanks = Ranks(tmp_path / "ranks.json")
     assert objRanks.of("ann").intRank == 50 and objRanks.parcel(["Ann"])["here"] == [["Ann", 500, 0]]
+
+
+def test_the_server_of_the_first_halo_2(tmp_path: Path) -> None:
+    """Its settings land where it reads them, and it can be told from the others that start with the same program."""
+    objGame = catalog.of("halo-2-recomp")
+    assert objGame is not None and objGame.line == "-cli" and objGame.talk == "console" and not objGame.installs
+    dicOwn = sheets.own_values(objGame, {"$WebPort": "8081"}, "secret")
+    sheets.write(objGame, tmp_path, {}, dicOwn | {"name": "Blood Gulch nights", "bots": "4"}, "secret")
+    filIni = configparser.ConfigParser(strict=True)
+    filIni.read_string((tmp_path / "server/server.ini").read_text("utf-8"))
+    assert dict(filIni["web"]) == {"enabled": "1", "port": "8081", "password": "secret"}
+    assert dict(filIni["server"]) == {"enabled": "1", "name": "Blood Gulch nights", "bots": "4"}
+
+
+@pytest.mark.parametrize(
+    ("strBeside", "strIs"), [("halo2_recomp.exe", "halo-2-recomp"), ("h2serverconfig1.ini", "halo-2"), ("other.txt", "")]
+)
+def test_which_halo_2_it_is(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, strBeside: str, strIs: str) -> None:
+    """Three servers start with h2server.exe. A file that only one of them has tells which one it is."""
+    monkeypatch.setattr(catalog, "WINDOWS", True)
+    monkeypatch.setattr(catalog, "SYSTEM", "win")
+    finding._shared.cache_clear()
+    for strName in ("h2server.exe", strBeside):
+        (tmp_path / strName).touch()
+    objFound = finding.game_in(tmp_path)
+    finding._shared.cache_clear()
+    assert (objFound.strId if objFound else "") == strIs
+
+
+def test_every_halo_says_what_players_need() -> None:
+    """Some of them need more than the game, and others only run one version of it."""
+    assert [
+        objGame.strId for objGame in catalog.all_games() if objGame.strName.startswith("Halo") and not objGame.needs
+    ] == []
