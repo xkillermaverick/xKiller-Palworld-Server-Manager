@@ -9,7 +9,7 @@ New
 - Nearly every server arrives by itself now: more than 50 more games, such as Call of Duty through Plutonium, Multi Theft Auto, OpenRA, ET: Legacy, Unreal Tournament, Space Station 14, Mumble and Stardew Valley. Where a server needs files of a game you own, they come through your Steam account, or you copy them yourself. For the few that are left, a button opens the page with the newest version. Thirty others that never arrived complete were repaired, among them Factorio and FiveM on Linux, TeamSpeak and OpenArena.
 - Any game: a server that is not on the list is added with its number at Steam or its folder, its program and the words for its start. Add server, Another game.
 - Servers of other games can sleep when nobody plays, and wake up as soon as somebody wants to join. Minecraft's list of servers says that it sleeps.
-- New versions while a server runs: only told, brought when nobody plays, or after a warning. Another version at Steam, such as public-test or an experimental one, can be chosen too. Both under Details.
+- New versions while a server runs: only told, brought when nobody plays, or after a warning. Another version at Steam, such as public-test or an experimental one, can be chosen from the list that Steam has. The world is backed up before. Both under Details.
 - Make a copy of a server with its world, its mods and its settings. It gets ports of its own.
 - A ban can count on all your servers of a game. One that is off does it once it runs.
 - Why a server ended, in plain words: no memory left, a port that is taken, the wrong Java, a mod that does not fit and more.

@@ -16,6 +16,8 @@ from xkpal.core import steamcmd
 from xkpal.core.games import asking, catalog, door, reasons, workshop
 from xkpal.core.games.server import ASLEEP, OFF, ON, GameError
 from xkpal.core.steamcmd import SteamError
+from xkpal.core.tasks import Task
+from xkpal.core.websites import copies
 
 _MANIFEST = '"AppState"\n{{\n\t"buildid"\t\t"{0}"\n\t"UserConfig"\n\t{{\n\t\t"BetaKey"\t\t"{1}"\n\t}}\n}}\n'
 
@@ -167,7 +169,7 @@ def test_new_versions(games: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert lstDone == ["update", "update"]
 
 
-def test_another_version_at_steam() -> None:
+def test_another_version_at_steam(monkeypatch: pytest.MonkeyPatch) -> None:
     """Whoever goes back to the usual one has to say so, and nothing else gets into the command."""
     assert steamcmd.branch_words("", "") == steamcmd.branch_words("", "public") == []
     assert steamcmd.branch_words("", "public-test") == ["-beta", "public"]
@@ -177,6 +179,29 @@ def test_another_version_at_steam() -> None:
             steamcmd.branch_words(strBad, "")
     strSaid = '"branches"\n{\n"public"\n{\n"buildid" "1"\n}\n"public-test"\n{\n"buildid" "2"\n"pwdrequired" "1"\n}\n}'
     assert (steamcmd.public_build(strSaid), steamcmd.public_build(strSaid, "public-test")) == ("1", "2")
+    monkeypatch.setattr(steamcmd.SteamCmd, "ensure", lambda *_lstWith: None)
+    monkeypatch.setattr(steamcmd.SteamCmd, "_run", lambda *_lstWith, **_dicMore: (0, strSaid.splitlines()))
+    objSteam = steamcmd.SteamCmd(Path("nowhere"))
+    assert objSteam.versions(Task("Looking"), 1) == ["public-test"]
+    assert objSteam.latest_build(Task("Looking"), 1, "public-test secret") == "2"
+
+
+def test_another_version_begins_with_a_backup(games: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    """Only when the version is another one, because an older one may not read the world any more."""
+    dicOwn = _own(tmp_path / "own") | {"steam": "123"}
+    objServer = games.add(catalog.own(dicOwn), "Mine", str(tmp_path / "own"), dicOwn=dicOwn)
+    (objServer.root / "save").mkdir()
+    (objServer.root / "save" / "world").write_bytes(b"ours")
+    objServer.objOwn.strWorld = "save"
+    lstAsked: list[str] = []
+    monkeypatch.setattr(
+        type(objServer.objEngine.steamcmd), "install_game", lambda *_lstWith, strBranch: lstAsked.append(strBranch)
+    )
+    objServer._install(Task("Updating"))
+    assert not copies.all_in(objServer.kept)
+    objServer.objOwn.strBranch = "v2.6"
+    objServer._install(Task("Updating"))
+    assert lstAsked == ["", "v2.6"] and len(copies.all_in(objServer.kept)) == 1
 
 
 def test_a_copy(games: Any, mine: Any) -> None:  # noqa: F811

@@ -20,6 +20,7 @@ from ..core.games.server import OFF, ON, GameServer
 from ..core.language import Name, shown
 from ..core.layout import WINDOWS
 from ..core.schedule import parse_time
+from ..core.tasks import Task
 from ..core.websites import copies
 from . import owngame
 from .forms import Form, Lines
@@ -258,12 +259,15 @@ class GameWindow(Ask):
         self.btnSend.setAutoDefault(False)
         layTyped.addWidget(self.txtLine, 1)
         layTyped.addWidget(self.btnSend)
+        layLeft.addLayout(layTyped)
         # A command with a place for a name only gets typed, and somebody fills in who.
         tupActions = self.objServer.objGame.actions
+        layDo = QHBoxLayout()
+        layDo.setSpacing(8)
         for strName, strLine in tupActions[:3]:
             btnOne = button(strName, lambda strLine=strLine: self._act(strLine))
             btnOne.setAutoDefault(False)
-            layTyped.addWidget(btnOne)
+            layDo.addWidget(btnOne)
         if tupActions[3:]:
             btnMore = button("More")
             btnMore.setAutoDefault(False)
@@ -271,8 +275,10 @@ class GameWindow(Ask):
             for strName, strLine in tupActions[3:]:
                 mnuMore.addAction(shown(strName), lambda strLine=strLine: self._act(strLine))
             btnMore.setMenu(mnuMore)
-            layTyped.addWidget(btnMore)
-        layLeft.addLayout(layTyped)
+            layDo.addWidget(btnMore)
+        layDo.addStretch(1)
+        if tupActions:
+            layLeft.addLayout(layDo)
         layPane.addLayout(layLeft, 1)
         self.pnlPlayers = Group("Players")
         pnlBeside = Page("")
@@ -465,7 +471,9 @@ class GameWindow(Ask):
             frmMore.add(Line("Workshop mods", strHelp, wgtItems, blnStacked=True))
         if objGame.steam and not objGame.elsewhere:
             strHelp = "Such as public-test. A password goes behind it, after a space. Empty is the usual one."
-            frmMore.text("Version at Steam", strHelp, objOwn, "strBranch", "public", intLimit=130)
+            self.txtBranch = frmMore.text("Version at Steam", strHelp, objOwn, "strBranch", "public", intLimit=130)
+            self.btnBranch = button("Look at Steam", self._versions)
+            frmMore.add_row(self.btnBranch, 1)
         if objGame.steam or objGame.needs_account:
             self.txtAccount = frmMore.text(
                 "Steam account",
@@ -482,6 +490,31 @@ class GameWindow(Ask):
             pnlInside.add(self._channel())
         pnlInside.finish()
         return pnlInside
+
+    def _versions(self) -> None:
+        """Shows every version that Steam has, to choose one."""
+        objServer = self.objServer
+
+        def look() -> list[str]:
+            """Asks Steam, which takes some seconds."""
+            with objServer.objPart.lckSteam:
+                return objServer.objEngine.steamcmd.versions(Task("Looking at Steam"), objServer.objGame.steam)
+
+        def show(lstNames: list[str]) -> None:
+            """The usual one comes first."""
+            mnuAll = QMenu(self.btnBranch)
+            for strName in ["", *lstNames]:
+                mnuAll.addAction(strName or shown("The usual one"), lambda strName=strName: self._branch(strName))
+            mnuAll.popup(self.btnBranch.mapToGlobal(self.btnBranch.rect().bottomLeft()))
+
+        self.btnBranch.setEnabled(False)
+        self.objBridge.run(look, show, fncEnded=lambda: self.btnBranch.setEnabled(True))
+
+    def _branch(self, strName: str) -> None:
+        """Takes one. It comes with the next update."""
+        self.txtBranch.setText(strName)
+        self.objServer.objOwn.strBranch = strName
+        self.objBridge.save_soon()
 
     def _explain(self) -> None:
         """Changes what is known about a game that is not on the list."""

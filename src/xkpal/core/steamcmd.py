@@ -363,15 +363,25 @@ class SteamCmd:
                 pthTarget.parent.mkdir(parents=True, exist_ok=True)
                 copy_file(pthSource, pthTarget)
 
-    def latest_build(self, objTask: Task, intApp: int = SERVER_APP, strBranch: str = "") -> str:
-        """Ask Steam for the newest build number, of the usual version or of another one."""
+    def _told(self, objTask: Task, intApp: int) -> str:
+        """What Steam tells everybody about one app, or nothing."""
         self.ensure(objTask)
         lstArguments = ["+login", "anonymous", "+app_info_update", "1", "+app_info_print", str(intApp), "+quit"]
         for _ in range(2):
             _, lstLines = self._run(lstArguments, objTask, lambda _strText: None, dblIdleTimeout=120)
-            if strBuild := public_build("\n".join(lstLines), strBranch.partition(" ")[0] or "public"):
-                return strBuild
+            if public_build(strAll := "\n".join(lstLines)):
+                return strAll
         return ""
+
+    def latest_build(self, objTask: Task, intApp: int = SERVER_APP, strBranch: str = "") -> str:
+        """Ask Steam for the newest build number, of the usual version or of another one."""
+        return public_build(self._told(objTask, intApp), strBranch.partition(" ")[0] or "public")
+
+    def versions(self, objTask: Task, intApp: int) -> list[str]:
+        """Every version of an app that Steam names beside the usual one, such as public-test or v2.6."""
+        strBranches = self._told(objTask, intApp).partition('"branches"')[2]
+        lstNames = re.findall(r'"([^"\n]+)"\s*\{\s*"buildid"', strBranches)
+        return [strName for strName in lstNames if strName != "public"]
 
 
 def tidy_account(strAccount: str) -> str:

@@ -28,7 +28,7 @@ from ..layout import WINDOWS
 from ..process import LaunchError, Usage
 from ..schedule import WEEKDAYS, next_daily
 from ..settings import GameServerSettings
-from ..steamcmd import SteamError
+from ..steamcmd import SteamError, installed
 from ..tasks import Cancelled, Task
 from ..text import count, size, when
 from ..websites import copies, ports
@@ -428,6 +428,10 @@ class GameServer:
             if self.objGame.needs_account and not self.objOwn.strAccount:
                 raise GameError("Steam gives this server only to people who own the game.")
             lstItems = workshop.opened(self.objOwn.lstItems) if self.objGame.number("shop") else []
+            strWas = installed(self.root, self.objGame.steam)[1] or "public"
+            if self.there and self.worlds and strWas != (self.objOwn.strBranch.partition(" ")[0] or "public"):
+                # Another version may write the world in another way, and an older one may not read it any more.
+                self.copy_now(objTask, copies.BEFORE)
             # SteamCMD is one program with one folder, so one server gets its turn after the other.
             objTask.update("Waiting for another download")
             with self.objPart.lckSteam:
