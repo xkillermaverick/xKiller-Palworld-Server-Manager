@@ -247,7 +247,9 @@ class Profiles:
                 objNew.intHours = intHours
             elif intHours and (strName := " ".join(str(_in(varOne, "name") or "").split())[:60]):
                 lstOther.append((intHours, strName))
-        objNew.strOther = ", ".join(f"{strName} {intHours:,} h" for intHours, strName in sorted(lstOther, reverse=True)[:3])
+        objNew.strOther = ", ".join(
+            f"{strName} ({intHours:,}\u00a0h)" for intHours, strName in sorted(lstOther, reverse=True)[:3]
+        )
         if not objNew.intHours:
             return
         # Here the same refusal only means that this game has no statistics, or that they are private.

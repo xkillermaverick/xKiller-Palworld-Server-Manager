@@ -123,12 +123,12 @@ def test_it_asks_once_and_remembers(services: _Services, tmp_path: Path) -> None
     assert (objAnn.strShown, objAnn.intRank, objAnn.intHours, objAnn.dblKills) == ("FACEIT 7", 21, 1241, 1.5)
     assert len(services.lstAsked) == 3 and services.lstAsked[-1][1] == {"Authorization": "Bearer F"}
     assert _make(tmp_path, steam_key="S", faceit_key="F").of(730, ANN).intHours == 1241 and len(services.lstAsked) == 3
-    assert objAnn.strOther == "Halo: The Master Chief Collection 10,000 h, Team Fortress 2 100 h"
+    assert objAnn.strOther == "Halo: The Master Chief Collection (10,000\u00a0h), Team Fortress 2 (100\u00a0h)"
     # Another game: no FACEIT there, and without hours no question about kills.
     objAll.of(252490, ANN)
     objRust = objAll.of(252490, ANN)
     assert len(services.lstAsked) == 4 and (objRust.intHours, objRust.dblKills, objRust.begin) == (0, 0.0, 0)
-    assert "Counter-Strike 2 1,241 h" in objRust.strOther, "what somebody did elsewhere is only shown"
+    assert "Counter-Strike 2 (1,241\u00a0h)" in objRust.strOther, "what somebody did elsewhere is only shown"
     assert set(json.loads((tmp_path / "profiles.json").read_text("utf-8"))) == {f"730:{ANN}", f"252490:{ANN}"}
 
 
