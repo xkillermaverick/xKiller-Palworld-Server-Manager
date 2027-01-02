@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QMenu, QPushButton
 from conftest import spin
 from test_games_server import add_standin, games  # noqa: F401 - the fixture is used by its name
 from xkpal.core.games import asking, catalog
+from xkpal.core.games.profiles import Profile
 from xkpal.core.games.server import OFF, ON
 from xkpal.core.websites import copies
 from xkpal.ui.addgame import AddGame, from_where
@@ -94,8 +95,9 @@ def test_the_window_of_one(games: Any, window: Any, answers: list, tmp_path: Pat
     # What the game tells about somebody stands below the name, and the ranking has everybody who was here.
     spin(lambda: [objOne.strName for objOne in objServer.objLadder.best()] == ["Mia"])
     objServer.objNow = asking.Now(intPlayers=1, lstHere=[asking.Player("Mia", 12, 45, "Red")])
+    objServer.objLadder.know("Mia", Profile("7", 7, 1240, strFrom="Xbox"))
     frmOne._show_players()
-    assert frmOne._dicLines["Mia"].lblHelp.text() == "Red · 12 points · 45 ms"
+    assert frmOne._dicLines["Mia"].lblHelp.text() == "Red · 12 points · 45 ms · Xbox · In-game rank 7 · 1,240 hours"
     frmOne._open(tabs(objServer).index("Ranking"))
     assert frmOne.pnlRanking.tblAll.objModel.lstItems[0].strName == "Mia"
     answers.append(lambda _frmAsk: True)

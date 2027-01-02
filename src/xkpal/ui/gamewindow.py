@@ -28,6 +28,7 @@ from .settings_page import SettingsPage
 from .widgets import Ask, Group, Icon, Line, Page, Tabs, button, label, set_role
 
 if TYPE_CHECKING:
+    from ..core.games.ladder import Standing
     from .window import Window
 
 WARD = (("stop", "Stop it at once"), ("tell", "Only tell me"), ("", "Nothing"))
@@ -56,13 +57,14 @@ def about(objServer: GameServer) -> tuple[str, str]:
     return " · ".join(lstParts), "soft"
 
 
-def doing(objOne: Player) -> str:
-    """The team, the points and the ping of somebody, as far as the game tells them."""
+def doing(objOne: Player, objHis: Standing | None = None) -> str:
+    """The team, the points and the ping of somebody, as far as the game tells them, and what else is known."""
     lstParts = [shown(objOne.strTeam)]
     if objOne.intPoints is not None:
         lstParts.append(shown(text.count(objOne.intPoints, "point")))
     if objOne.intPing is not None:
         lstParts.append(shown(f"{objOne.intPing} ms"))
+    lstParts.extend(shown(strOne) for strOne in (objHis.known if objHis else ()))
     return " · ".join(filter(None, lstParts))
 
 
@@ -284,7 +286,7 @@ class GameWindow(Ask):
         objNow = self.objServer.objNow
         for objOne in objNow.lstHere if objNow else ():
             if (wgtLine := self._dicLines.get(objOne.strName)) is not None:
-                strDoing = doing(objOne)
+                strDoing = doing(objOne, self.objServer.objLadder.of(objOne.strName))
                 wgtLine.lblHelp.setText(strDoing)
                 wgtLine.lblHelp.setVisible(bool(strDoing))
 

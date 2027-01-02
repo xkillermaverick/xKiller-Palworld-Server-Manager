@@ -62,6 +62,13 @@ RULES = (
         tupChoices=(*MANNERS, (BAN, "Warn, then ban")),
     ),
     Rule("intNewRounds", "Rounds for new players", RANKS, "So long the lowest rank does not count for them.", "", "None"),
+    Rule(
+        "strNewBegin",
+        "New players begin",
+        RANKS,
+        "What the game or their account tells is only a guess until they played.",
+        tupChoices=(("known", "With a guess"), ("", "At rank 1")),
+    ),
     Rule("intWinWorth", "A win is worth", RANKS, "Against somebody with the same rank.", "MMR"),
     Rule("intLossPart", "A loss costs", RANKS, "Of what a win is worth. Low ranks lose less.", "%"),
     Rule("intRankPlayers", "Players for a round that counts", RANKS),
@@ -78,7 +85,7 @@ SAYINGS = (
     Saying("asked", "Answer to !rank", "{name}: rank {rank}, MMR {xp}"),
 )
 # What every sentence can have.
-EVERYWHERE = "{player} {rank} {mmr} {level} {low} {high} {server} {game} {map} {players} {most} {address}"
+EVERYWHERE = "{player} {rank} {mmr} {level} {ingame} {hours} {low} {high} {server} {game} {map} {players} {most} {address}"
 # The gaps in the usual words have other names, because other sentences with the same words share their translation.
 _AS_TYPED = {"name": "player", "xp": "mmr", "count": "time"}
 LONGEST = 200

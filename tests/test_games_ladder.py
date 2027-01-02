@@ -90,7 +90,7 @@ def test_levels_and_the_file(tmp_path: Path) -> None:
     objAgain = _ladder(tmp_path)
     assert [(objOne.strName, objOne.level, objOne.intRounds) for objOne in objAgain.best()] == [("Ann", 2, 0)]
     write_standings(objAgain, tmp_path / "all.csv")
-    assert "Ann,,,2,0.2,1," in (tmp_path / "all.csv").read_text("utf-8-sig")
+    assert "Ann,,,N/A,N/A,N/A,N/A,2,0.2,1," in (tmp_path / "all.csv").read_text("utf-8-sig")
     objAgain.forget()
     assert not _ladder(tmp_path).best()
     (tmp_path / "ladder.json").write_text(

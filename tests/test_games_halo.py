@@ -16,7 +16,8 @@ import pytest
 from test_games_listening import Halo
 from xkpal.core.games import asking, catalog, halo2, rating, talking
 from xkpal.core.games.asking import Player
-from xkpal.core.games.ladder import Ladder
+from xkpal.core.games.ladder import Ladder, write_standings
+from xkpal.core.games.profiles import Profile
 from xkpal.core.games.ranks import Ranks
 
 
@@ -159,7 +160,13 @@ def _board(*lstAll: tuple[str, int, int], blnTeams: bool = True, intCount: int |
         halo2._POINTS: struct.pack("<16i", *(intPoints for _strName, intPoints, _intTeam in lstFull)),
         halo2._TEAMS: b"".join(bytes([intTeam, 9]) for _strName, _intPoints, intTeam in lstFull),
         halo2._IN_TEAMS: bytes([blnTeams]),
+        halo2._RECORDS: b"",
     }
+
+
+def _record(strName: str, intRank: int) -> bytes:
+    """What a server of Halo 2 keeps about somebody, from the name on. The rank stands behind the team."""
+    return (strName.encode("utf-16-le").ljust(124, b"\0") + bytes([1, 0, intRank, 255])).ljust(164, b"\0")
 
 
 def _look(dicMemory: dict[int, bytes]) -> asking.Now | None:
@@ -177,6 +184,43 @@ def test_the_scoreboard_of_halo_2() -> None:
     assert _look(_board(("Ann", 1, 0), intCount=2)) is None, "the second one has no name"
     assert _look(_board(("Ann", 1, 0), intCount=900)) is None
     assert _look(_board(("A\1nn", 1, 0))) is None and _look(_board(("Ann", 2_000_000, 0))) is None
+
+
+def test_the_rank_the_game_shows() -> None:
+    """Project Cartographer gives ranks of its own. They are found by the name, and nothing but 1 to 50 is one."""
+    dicMemory = _board(("Ann", 25, 1), ("Bob", 3, 2), ("Cat", 1, 2), ("Dan", 0, 2))
+    dicMemory[halo2._RECORDS] = b"".join(
+        _record(*tupOne) for tupOne in (("Cat", 255), ("Gone", 44), ("", 7), ("Ann", 12), ("Bob", 0), ("Dan", 51))
+    ).ljust(16 * 164, b"\0")
+    assert [(objOne.strName, objOne.intGameRank) for objOne in _look(dicMemory).lstHere] == [
+        ("Ann", 12),
+        ("Bob", 0),
+        ("Cat", 0),
+        ("Dan", 0),
+    ]
+    # A server that keeps them elsewhere still has its scoreboard.
+    del dicMemory[halo2._RECORDS]
+
+    def refuse(intPlace: int, intMany: int) -> bytes:
+        """Nothing is there."""
+        if intPlace not in dicMemory:
+            raise OSError
+        return dicMemory[intPlace][:intMany]
+
+    assert [objOne.intPoints for objOne in halo2.read(refuse).lstHere] == [25, 3, 1, 0]
+
+
+def test_the_games_own_rank_is_kept_beside_ours(tmp_path: Path) -> None:
+    """The last one seen stays, also after a restart and in the table for a spreadsheet."""
+    objLadder = Ladder(tmp_path / "ladder.json")
+    objLadder.look([Player("Ann", 0)], "one", 1000.0)
+    objLadder.know("Ann", Profile("12", 12))
+    objLadder.know("Ann", Profile())
+    objLadder.close()
+    objAnn = Ladder(tmp_path / "ladder.json").best()[0]
+    assert (objAnn.about, objAnn.known, objAnn.rank) == ("12", ["In-game rank 12"], "≈ 12")
+    write_standings(objLadder, tmp_path / "all.csv")
+    assert "In-game rank" in (tmp_path / "all.csv").read_text("utf-8-sig").splitlines()[0]
 
 
 def test_only_its_own_server_is_read() -> None:

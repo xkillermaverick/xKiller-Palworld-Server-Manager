@@ -17,7 +17,7 @@ function quiet(...lstSaid) {
 }
 
 /** The team, the points and the ping of somebody, as far as the game tells them. */
-const doing = ([strTeam, intPoints, intPing] = []) => quiet(strTeam, intPoints == null ? "" : count(intPoints, "point"), intPing == null ? "" : `${intPing} ms`);
+const doing = ([strTeam, intPoints, intPing, lstKnown = []] = []) => quiet(strTeam, intPoints == null ? "" : count(intPoints, "point"), intPing == null ? "" : `${intPing} ms`, ...lstKnown);
 
 /** The control for one setting. What is changed goes into `dicNew`. */
 function control(dicField, dicNew) {
@@ -106,7 +106,7 @@ export async function show(elmPage) {
       "Ranking",
       (close) => [
         lstAll.length
-          ? make("div", {}, ...lstAll.map((dicHis) => make("div", { class: "line" }, make("div", { class: "words" }, make("span", { translate: "no" }, dicHis.name), quiet(dicHis.rank ? `MMR ${dicHis.mmr}` : lasting(dicHis.played), dicHis.rounds ? count(dicHis.rounds, "round") : "", dicHis.wins ? count(dicHis.wins, "win") : "")), dicHis.rank ? make("span", { class: "pill" }, make("span", {}, "Rank"), ` ${dicHis.rank}`) : make("span", { class: "pill" }, `Level ${dicHis.level}`))))
+          ? make("div", {}, ...lstAll.map((dicHis) => make("div", { class: "line" }, make("div", { class: "words" }, make("span", { translate: "no" }, dicHis.name), quiet(dicHis.rank ? `MMR ${dicHis.mmr}` : lasting(dicHis.played), dicHis.rounds ? count(dicHis.rounds, "round") : "", dicHis.wins ? count(dicHis.wins, "win") : "", ...dicHis.known)), dicHis.rank ? make("span", { class: "pill" }, make("span", {}, "Rank"), ` ${dicHis.rank}`) : make("span", { class: "pill" }, `Level ${dicHis.level}`))))
           : empty("trophy", "Nobody has played yet."),
         make("div", { class: "foot" }, button("Done", () => close(), "primary")),
       ],

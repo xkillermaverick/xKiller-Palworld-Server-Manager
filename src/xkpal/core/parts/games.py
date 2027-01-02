@@ -15,6 +15,7 @@ from ..engine import Engine
 from ..features import BaseRuntime
 from ..files import remove_tree
 from ..games import catalog, fetch, finding, sheets, words, worlds
+from ..games.profiles import Profiles
 from ..games.ranks import Ranks, group
 from ..games.server import OFF, RULES, GameError, GameServer
 from ..settings import GameServerSettings, GameServersSettings
@@ -35,6 +36,11 @@ class Games(BaseRuntime):
         self.dicServers: dict[str, GameServer] = {}
         self._dicRanks: dict[str, Ranks] = {}
         self._lckRanks = threading.Lock()
+        self.objProfiles = Profiles(
+            self.pthOwn / "profiles.json",
+            lambda strName: objEngine.objSecrets.get(strName) or "",
+            lambda fncWork: objEngine.background(fncWork, "profiles"),
+        )
         self.lckSteam = threading.Lock()
         self._evtEnd = threading.Event()
         self._read()

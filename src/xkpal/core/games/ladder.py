@@ -14,8 +14,10 @@ from pathlib import Path
 from ..files import from_row, read_json, to_row, write_json
 from ..settings import GameServerSettings
 from ..sheet import moment, write_sheet
+from ..text import count
 from . import rating
 from .asking import Player
+from .profiles import NOTHING, Profile
 from .ranks import Ranks
 
 TOP = 50
@@ -44,6 +46,11 @@ class Standing:
     intXp: int = 0
     # The rounds that counted for the rank, which can be fewer than all.
     intRated: int = 0
+    # What the game itself or their account tells, see ``games.profiles``.
+    strGameRank: str = ""
+    strFrom: str = ""
+    intHours: int = 0
+    dblKills: float = 0.0
 
     @property
     def worth(self) -> int:
@@ -54,6 +61,25 @@ class Standing:
     def level(self) -> int:
         """From 1 to 50. Each one takes longer than the one before."""
         return min(TOP, int((self.worth / 12) ** 0.5) + 1)
+
+    @property
+    def rank(self) -> str:
+        """The rank for a list. Before the first round that counted it is a guess, or there is none."""
+        return f"{'' if self.intRated else '≈ '}{self.intRank}" if self.intRank else ""
+
+    @property
+    def about(self) -> str:
+        """The rank or the level in the game itself."""
+        return self.strGameRank or NOTHING
+
+    @property
+    def known(self) -> list[str]:
+        """All of that in a few words, each to be translated."""
+        lstAll = [self.strFrom]
+        lstAll.append(f"In-game rank {self.strGameRank}" if self.strGameRank.isdecimal() else self.strGameRank)
+        lstAll.append(count(self.intHours, "hour") if self.intHours else "")
+        lstAll.append(f"K/D {self.dblKills:g}" if self.dblKills else "")
+        return [strOne for strOne in lstAll if strOne]
 
 
 class Ladder:
@@ -79,6 +105,9 @@ class Ladder:
                 objOne.strName.casefold(), objOne.level, objOne.dblLast + objOne.dblFirst + objOne.intPoints
                 objOne.intRank, objOne.intXp = min(max(int(objOne.intRank), 0), rating.TOP), max(int(objOne.intXp), 0)
                 objOne.intRated = max(int(objOne.intRated), 0)
+                objOne.strFrom = str(objOne.strFrom)[:20]
+                objOne.strGameRank, objOne.intHours = str(objOne.strGameRank)[:20], max(int(objOne.intHours), 0)
+                objOne.dblKills = max(float(objOne.dblKills), 0.0)
             except (AttributeError, TypeError, ValueError):
                 continue
             if objOne.strName:
@@ -93,11 +122,11 @@ class Ladder:
         self._blnNew = False
 
     def best(self, intMost: int = 100) -> list[Standing]:
-        """The best ones first: by rank where there is one, and then by what they did."""
+        """The best ones first: by rank where there is one that was played for, and then by what they did."""
 
-        def place(objOne: Standing) -> tuple[int, int, int, int, str]:
+        def place(objOne: Standing) -> tuple[bool, int, int, int, int, str]:
             """Smaller is better."""
-            return -objOne.intRank, -objOne.intXp, -objOne.worth, -objOne.intPoints, objOne.strName
+            return not objOne.intRated, -objOne.intRank, -objOne.intXp, -objOne.worth, -objOne.intPoints, objOne.strName
 
         for objOne in list(self._dicAll.values()):
             self._take_over(objOne)
@@ -140,6 +169,18 @@ class Ladder:
             self._dblSaved = dblNow
             self.save()
         return [self._dicAll[strKey] for strKey in dicNow if self._dicAll[strKey].level > dicLevels.get(strKey, 1)]
+
+    def know(self, strName: str, objKnown: Profile) -> None:
+        """What is known elsewhere about somebody who is here. Who never played for a rank begins with one that fits it."""
+        if (objHis := self._dicAll.get(strName.casefold())) is None:
+            return
+        tupNew = (objKnown.strShown, objKnown.strFrom, objKnown.intHours, objKnown.dblKills)
+        if any(tupNew) and tupNew != (objHis.strGameRank, objHis.strFrom, objHis.intHours, objHis.dblKills):
+            objHis.strGameRank, objHis.strFrom, objHis.intHours, objHis.dblKills = tupNew
+            self._blnNew = True
+        if self._objOwn.strNewBegin and not objHis.intRank and objKnown.begin:
+            objHis.intRank, objHis.intXp = objKnown.begin, rating.begins(objKnown.begin)
+            self._blnNew = True
 
     def _ended(self, dicNow: dict[str, Player], strMap: str) -> bool:
         """Says if another round began: another map, or everybody has fewer points than before.
@@ -270,6 +311,10 @@ def write_standings(objLadder: Ladder, pthTarget: Path) -> None:
             "Player",
             "Rank",
             "MMR",
+            "In-game rank",
+            "Platform",
+            "Hours in the game",
+            "K/D",
             "Level",
             "Hours",
             "Visits",
@@ -283,8 +328,12 @@ def write_standings(objLadder: Ladder, pthTarget: Path) -> None:
         (
             (
                 objOne.strName,
-                objOne.intRank or "",
+                objOne.rank,
                 objOne.intXp if objOne.intRank else "",
+                objOne.about,
+                objOne.strFrom or NOTHING,
+                objOne.intHours or NOTHING,
+                objOne.dblKills or NOTHING,
                 objOne.level,
                 round(objOne.dblPlayed / 3600, 1),
                 objOne.intVisits,

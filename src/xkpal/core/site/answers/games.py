@@ -62,7 +62,12 @@ def _row(objServer: GameServer) -> dict[str, Any]:
         "most": objServer.most,
         "names": objServer.names,
         "about": {
-            objOne.strName: [objOne.strTeam, objOne.intPoints, objOne.intPing]
+            objOne.strName: [
+                objOne.strTeam,
+                objOne.intPoints,
+                objOne.intPing,
+                objHis.known if (objHis := objServer.objLadder.of(objOne.strName)) else [],
+            ]
             for objOne in (objServer.objNow.lstHere if objServer.objNow else ())
         },
         "saved": lstCopies[0].dblMadeAt if lstCopies else 0,
@@ -323,8 +328,9 @@ def ranked(objHost: Host, _objCaller: Caller, dicAsked: Asked) -> dict[str, Any]
             {
                 "name": objOne.strName,
                 "level": objOne.level,
-                "rank": objOne.intRank,
+                "rank": objOne.rank,
                 "mmr": objOne.intXp,
+                "known": objOne.known or [f"In-game rank {objOne.about}"],
                 "played": objOne.dblPlayed,
                 "wins": objOne.intWins,
                 "rounds": objOne.intRounds,

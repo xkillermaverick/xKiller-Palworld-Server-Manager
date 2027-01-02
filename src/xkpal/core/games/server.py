@@ -14,6 +14,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -43,6 +44,7 @@ from . import (
     manners,
     mining,
     neighbours,
+    profiles,
     ranks,
     rating,
     sheets,
@@ -81,6 +83,7 @@ _ROOM = 500 * 1024**2  # No server is started with less than this on the disk.
 _DIG_EVERY = 300  # Seconds between two looks at what was mined. The server writes it down that often.
 _LONGEST_SAID = 200  # Letters of a line from Discord.
 _ASK_EVERY = 15
+_LEVEL_EVERY = 600  # Seconds before the game is asked again for the level of the same character.
 _ASKS_AGAIN = 30.0  # Seconds before the same player hears their rank once more.
 _SURELY_ON = 45  # Seconds after which one that says nothing counts as running.
 _TRIES, _TRY_TIME = 3, 15 * 60
@@ -136,6 +139,9 @@ class GameServer:
         self._objManners = manners.Manners(objOwn, self._mind, self.objLadder.of)
         # Who is there as far as the log says, and since when.
         self.dicHere: dict[str, tuple[str, float]] = {}
+        # The Steam account and the shop or console of whoever joined, and the level of their character, by name.
+        self._dicAccounts: dict[str, tuple[str, str]] = {}
+        self._dicLevels: dict[str, tuple[int, float]] = {}
         self._dblAsked = self._dblStarted = 0.0
         self._lstCrashes: list[float] = []
         # Somebody typed the word that ends it.
@@ -728,6 +734,12 @@ class GameServer:
             strMark = dicSaid.get("sessionid") or dicSaid.get("userid") or strName
             if strWhat == "in":
                 self._came(strMark, strName or strMark)
+                if len(self._dicAccounts) >= 1000:
+                    self._dicAccounts.clear()
+                self._dicAccounts[(strName or strMark).casefold()] = (
+                    profiles.steam_of(strLine),
+                    profiles.from_of(strLine, strName),
+                )
                 self._neighbour(strName or strMark, dicSaid.get("endpoint") or dicSaid.get("ip") or "")
             else:
                 self._left(strMark, strName)
@@ -911,6 +923,7 @@ class GameServer:
                 ("level", objOne.strName, f"{objOne.strName} reached level {objOne.level}")
                 for objOne in self.objLadder.look(lstNow, strMap, dblNow)
             ]
+            self._ask_about(lstNow)
             lstSay += [
                 ("risen", objOne.strName, f"{objOne.strName} reached rank {objOne.intRank}")
                 for objOne in self.objLadder.lstRose
@@ -918,6 +931,40 @@ class GameServer:
             for tupOne in lstSay if self.objOwn.blnLevels else ():
                 self._say_quietly(self._worded(*tupOne))
         self._objManners.look(lstNow, strMap, dblNow, blnFull=0 < self.most <= self.players)
+
+    def _ask_about(self, lstNow: list[asking.Player]) -> None:
+        """What the game or an account tells about everybody here. Nobody waits for it: what is missing comes later."""
+        self._ask_level(lstNow)
+        for objOne in lstNow:
+            strKey = objOne.strName.casefold()
+            strSteam, strFrom = self._dicAccounts.get(strKey, ("", ""))
+            objKnown = self.objPart.objProfiles.of(profiles.app_of(self.objGame), strSteam) or profiles.Profile()
+            intLevel, _dblAt = self._dicLevels.get(strKey, (0, 0.0))
+            if objOne.intGameRank:
+                objKnown = replace(objKnown, strShown=str(objOne.intGameRank), intRank=objOne.intGameRank)
+            elif intLevel and not objKnown.strShown:
+                objKnown = replace(objKnown, strShown=f"Level {intLevel}")
+            self.objLadder.know(objOne.strName, replace(objKnown, strFrom=strFrom))
+
+    def _ask_level(self, lstNow: list[asking.Player]) -> None:
+        """Asks the game for the level of a character, where it tells that. One question each time, and rarely the same."""
+        dblNow, tupHow = time.time(), profiles.LEVELS.get(self.objGame.strId)
+        lstDue = [
+            objOne.strName
+            for objOne in lstNow
+            if dblNow - self._dicLevels.get(objOne.strName.casefold(), (0, 0.0))[1] > _LEVEL_EVERY
+        ]
+        if tupHow is None or not lstDue:
+            return
+        if len(self._dicLevels) >= 1000:
+            self._dicLevels.clear()
+        strAsk, strHow, strSaid = *tupHow, ""
+        self._dicLevels[lstDue[0].casefold()] = (self._dicLevels.get(lstDue[0].casefold(), (0, 0.0))[0], dblNow)
+        with contextlib.suppress(talking.TalkError, GameError):
+            strSaid = self._tell(strAsk.replace("{0}", talking.one_line(lstDue[0])))
+        for strName in lstDue:
+            if mchLevel := re.search(strHow.replace("{0}", re.escape(strName)), strSaid):
+                self._dicLevels[strName.casefold()] = (int(mchLevel[1]), dblNow)
 
     def _mind(self, objOrder: manners.Order) -> None:
         """Warns somebody or sends them off, and tells the owner."""
@@ -952,6 +999,8 @@ class GameServer:
             "rank": objHis.intRank if objHis and objHis.intRank else "-",
             "mmr": objHis.intXp if objHis else 0,
             "level": objHis.level if objHis else 1,
+            "ingame": objHis.about if objHis else profiles.NOTHING,
+            "hours": (objHis.intHours if objHis else 0) or profiles.NOTHING,
             "low": self.objOwn.intRankLow or 1,
             "high": self.objOwn.intRankHigh or rating.TOP,
             "server": self.objOwn.strName,

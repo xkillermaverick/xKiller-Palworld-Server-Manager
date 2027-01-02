@@ -61,11 +61,14 @@ def ranking(objServer: gameserver.GameServer) -> list[dict[str, Any]]:
     return [
         {
             "name": objOne.strName[:80],
-            "rank": objOne.intRank,
-            "mmr": objOne.intXp,
+            # A guess about somebody new stays here.
+            "rank": objOne.intRank if objOne.intRated else 0,
+            "mmr": objOne.intXp if objOne.intRated else 0,
             "level": objOne.level,
             "rounds": objOne.intRounds,
             "wins": objOne.intWins,
+            "game_rank": objOne.strGameRank,
+            "on": objOne.strFrom,
         }
         for objOne in objServer.objLadder.best(100)
     ]

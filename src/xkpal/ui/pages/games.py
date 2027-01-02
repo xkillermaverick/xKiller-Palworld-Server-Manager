@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QHBoxLayout, QMenu, QWidget
 
-from ...core.games import catalog
+from ...core.games import catalog, profiles
 from ...core.language import Name, shown
 from .. import addgame, gamewindow
 from ..folds import FeatureForm
-from ..links import show_place
+from ..forms import Form
+from ..links import go, show_place
 from ..widgets import Ask, Group, Icon, Line, Page, Switch, button, label, set_role
 
 if TYPE_CHECKING:
@@ -43,6 +45,23 @@ class GamesPage(Page):
         )
         self.pnlServers = Group("Servers")
         self.add(self.pnlServers)
+        # shortcut: one key for all servers. When two owners share this app, a server needs a key of its own.
+        self.frmPlayers = Form(
+            self.objBridge,
+            "What is known about players",
+            "Hours and kills on Steam and the level on FACEIT, when a profile is public. Consoles and other shops tell nothing.",
+        )
+        for strTitle, strName, strPage in (
+            ("Steam key", profiles.STEAM_KEY, profiles.STEAM_PAGE),
+            ("FACEIT key", profiles.FACEIT_KEY, profiles.FACEIT_PAGE),
+        ):
+            self.frmPlayers.secret(strTitle, "", strName, "Paste your key")
+            btnKey = button("Get key", partial(go, strPage))
+            btnKey.setAccessibleDescription(shown(strTitle))
+            self.frmPlayers.add_row(btnKey, 1, blnJoined=False)
+        self.lblPlayers = label("", "warn")
+        self.frmPlayers.add_row(self.lblPlayers, blnJoined=False)
+        self.add(self.frmPlayers)
         self.finish()
         self._tmrLook = QTimer(self, interval=1000)
         self._tmrLook.timeout.connect(self.refresh)
@@ -66,9 +85,12 @@ class GamesPage(Page):
         """Shows how each of them is doing. The rows are only made again when there are others."""
         objPart = self.objPart
         self.pnlServers.setVisible(objPart is not None)
+        self.frmPlayers.setVisible(objPart is not None)
         if objPart is None:
             self._varDrawn = None
             return
+        self.lblPlayers.setText(shown(objPart.objProfiles.strProblem))
+        self.lblPlayers.setVisible(bool(objPart.objProfiles.strProblem))
         lstServers = list(objPart.dicServers.values())
         varNow = [(objServer.objOwn.strId, objServer.objOwn.strName) for objServer in lstServers]
         if varNow != self._varDrawn:

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QFileDialog
 
 from ..core import text
 from ..core.games.ladder import write_standings
+from ..core.games.profiles import NOTHING
 from ..core.games.server import GameServer
 from ..core.language import shown
 from .forms import Form
@@ -28,8 +29,14 @@ class GameRanking(Page):
         self.tblAll = Table(
             [
                 ("Player", lambda objOne: objOne.strName, lambda objOne: objOne.strName.casefold()),
-                ("Rank", lambda objOne: objOne.intRank or "", lambda objOne: (objOne.intRank, objOne.intXp)),
+                ("Rank", lambda objOne: objOne.rank, lambda objOne: (objOne.intRated > 0, objOne.intRank, objOne.intXp)),
                 ("MMR", lambda objOne: objOne.intXp if objOne.intRank else "", lambda objOne: objOne.intXp),
+                (
+                    "In-game rank",
+                    lambda objOne: shown(objOne.about),
+                    lambda objOne: int("".join(filter(str.isdecimal, objOne.strGameRank)) or 0),
+                ),
+                ("Platform", lambda objOne: objOne.strFrom or NOTHING, lambda objOne: objOne.strFrom),
                 ("Level", lambda objOne: objOne.level, lambda objOne: objOne.worth),
                 ("Played", lambda objOne: text.duration(objOne.dblPlayed), lambda objOne: objOne.dblPlayed),
                 ("Wins", lambda objOne: objOne.intWins, lambda objOne: objOne.intWins),

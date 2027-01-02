@@ -38,6 +38,8 @@ class Player:
     intPoints: int | None = None
     intPing: int | None = None
     strTeam: str = ""
+    # The rank the game itself shows, which is not ours. 0: it shows none.
+    intGameRank: int = 0
 
 
 @dataclass(slots=True)

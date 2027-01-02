@@ -62,6 +62,8 @@ class GameServerSettings:
     strRankThen: str = "kick"
     # So many rounds somebody new plays before the lowest rank counts for them. 0 means that it counts at once.
     intNewRounds: int = 10
+    # Somebody new begins with a rank that fits what their account tells ("known"), or at 1 (nothing).
+    strNewBegin: str = "known"
     # Who was banned for the rank. They may come back as soon as it fits.
     lstRankBanned: list[str] = field(default_factory=list)
     # Seconds between a warning and what follows.
