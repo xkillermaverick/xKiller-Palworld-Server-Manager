@@ -589,5 +589,8 @@
     "Types",
     "My Games",
     "Halo 2",
-    "play \"{file}\""
+    "play \"{file}\"",
+    "lua_load outpost",
+    "lua 0",
+    "lua 1"
 ]

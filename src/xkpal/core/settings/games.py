@@ -26,6 +26,12 @@ class GameServerSettings:
     lstWaiting: list[str] = field(default_factory=list)
     # More words behind its program.
     strMore: str = ""
+    # A program of the host's own beside it, see ``games.helper``, the words behind that, and how many players it brings.
+    strHelper: str = ""
+    strHelperWords: str = ""
+    intHelperPlayers: int = 0
+    # Hears the chat of Halo 1 through SAPP, see ``games.sapp``.
+    blnHearSapp: bool = True
     # The name of the Steam account that owns the game, for the few that Steam does not give to everybody.
     strAccount: str = ""
     # The numbers of its mods in Steam's Workshop, for games that take them there.

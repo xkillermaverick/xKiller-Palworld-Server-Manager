@@ -13,11 +13,12 @@ from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit, QStackedWi
 
 from ..core import text
 from ..core.catalog import Setting
-from ..core.games import fence, form, houserules, rounds
+from ..core.games import fence, form, houserules, rounds, sapp
 from ..core.games.asking import Player
 from ..core.games.console import fresh
 from ..core.games.server import OFF, ON, GameServer
 from ..core.language import Name, shown
+from ..core.layout import WINDOWS
 from ..core.schedule import parse_time
 from ..core.websites import copies
 from .forms import Form, Lines
@@ -444,6 +445,7 @@ class GameWindow(Ask):
         wgtTrusted = Lines(objOwn.lstTrusted, "Name", self._trust, "Add name")
         frmMore.add(Line("Never suspect", "Your own team, for example.", wgtTrusted, blnStacked=True))
         frmMore.text("More words for its start", "", objOwn, "strMore", blnWide=True, intLimit=2000)
+        self._helper(frmMore)
         if objGame.number("shop"):
             wgtItems = Lines(objOwn.lstItems, "3625223587", self._items, "Add mod")
             frmMore.add(Line("Workshop mods", "The number in the address of each mod.", wgtItems, blnStacked=True))
@@ -464,11 +466,27 @@ class GameWindow(Ask):
         pnlInside.finish()
         return pnlInside
 
+    def _helper(self, frmMore: Form) -> None:
+        """A program of the host's own beside the server."""
+        objOwn = self.objServer.objOwn
+        strHelp = "It starts and ends with the server, like one that brings computer players. Only take one you trust."
+        frmMore.file("Add-on program", strHelp, objOwn, "strHelper", "Programs (*.exe)" if WINDOWS else "")
+        strWords = "{process}, {port}, {folder} and {players} are filled in."
+        frmMore.text(
+            "Words for the add-on", Name(shown(strWords)), objOwn, "strHelperWords", "{process} {players}", blnWide=True
+        )
+        frmMore.number("Computer players", "The add-on gets this number as {players}.", objOwn, "intHelperPlayers")
+
     def _house(self) -> QWidget:
         """Who may play here and how, and what the app says to them."""
         pnlInside = Page("")
         pnlInside.add(self._manners())
         pnlInside.add(self._rules(houserules.RANKS))
+        if self.objServer.objGame.strId in sapp.GAMES:
+            frmHear = Form(self.objBridge)
+            strHelp = "With a small script for SAPP. Then !rank and the assistant work too. It counts from the next start."
+            frmHear.switch("Hear the chat", strHelp, self.objServer.objOwn, "blnHearSapp")
+            pnlInside.add(frmHear)
         if self.objServer.objGame.text("say"):
             if self.objServer.hears:
                 pnlInside.add(self._rules(houserules.ASSISTANT))

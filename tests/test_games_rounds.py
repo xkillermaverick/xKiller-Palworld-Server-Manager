@@ -179,7 +179,15 @@ def test_the_others(one: Any) -> None:
     objVotes.file.write_text("{", "utf-8")
     with pytest.raises(RoundsError, match="cannot be read"):
         objVotes.read()
-    assert not possible("halo-2-recomp") and not possible("minecraft-java")
+    strIni = "[server]\nname=x\n[playlist]\n1=Team Slayer | Lockout | score=25\n2=Oddball | Turf\n\n[web]\nport=8080\n"
+    objXbox = one("halo-2-recomp", {"halo2_recomp.exe": "", "server/server.ini": strIni})
+    assert objXbox.read() == [Round("Lockout", "Team Slayer"), Round("Turf", "Oddball")]
+    objXbox.keep([Round("Zanzibar", "1 Flag CTF"), objXbox.read()[0]])
+    assert objXbox.file.read_bytes().decode().split("\r\n") == [
+        *["[server]", "name=x", "[playlist]", "1=1 Flag CTF | Zanzibar", "2=Team Slayer | Lockout | score=25", ""],
+        *["[web]", "port=8080", ""],
+    ]
+    assert ("Lockout", "Lockout") in objXbox.names()[0] and not possible("minecraft-java")
 
 
 def test_what_a_server_has() -> None:

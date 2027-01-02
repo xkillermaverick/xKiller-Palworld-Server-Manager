@@ -3,6 +3,7 @@
 SAPP          sapp/mapcycle.txt: bloodgulch:ctf:0:16, with the fewest and the most players
 without SAPP  init.txt: sv_mapcycle_add bloodgulch "ctf", and sv_mapcycle_begin behind them
 Halo 2        a playlist .hpl with a part [Match] for each. What else stands in it, like game types of one's own, stays
+Halo 2 Recomp server.ini, a part [playlist]: 1=Team Slayer | Lockout. Rules behind that stay
 Reclaimer     a playlist, JSON. Players vote. What this app does not know of a game stays, and so do missions
 OpenCE        one setting: bloodgulch:ctf, sidewinder:team_slayer
 Halo Online   voting.json: each game type with its maps. Players vote
@@ -37,6 +38,7 @@ _BOOKS = {
     "halo-ce": "one",
     "halo-2": "two",
     "halo-2-lan": "two",
+    "halo-2-recomp": "recomp",
     "halo3-project-reclaimer": "reclaimer",
     "halo-opence": "opence",
     "halo-online": "dewrito",
@@ -84,7 +86,8 @@ class Round:
 @cache
 def _book() -> dict[str, Any]:
     """The names of the maps and game types that come with each Halo."""
-    return json.loads(asset("halo.json").read_text(encoding="utf-8"))
+    dicAll = json.loads(asset("halo.json").read_text(encoding="utf-8"))
+    return dicAll | {"recomp": dicAll["two"]}
 
 
 def possible(strGame: str) -> bool:
@@ -216,6 +219,39 @@ def _write_playlist(lstRounds: Sequence[Round], strOld: str) -> str:
     return "\r\n".join([*lstLines, ""])
 
 
+def _recomp(strText: str) -> Iterator[tuple[Round, str]]:
+    """The games of Halo 2 Recomp, each with the rules behind it."""
+    for strPart, lstLines in _parts(strText) if strText else ():
+        for strLine in lstLines if strPart == "playlist" else ():
+            strNumber, _strSign, strIs = strLine.partition(";")[0].partition("=")
+            lstParts = [strOne.strip() for strOne in strIs.split("|")]
+            if strNumber.strip().isdecimal() and len(lstParts) > 1 and all(lstParts[:2]):
+                yield Round(lstParts[1], lstParts[0]), "".join(f" | {strOne}" for strOne in lstParts[2:])
+
+
+def _read_recomp(strText: str) -> Iterator[Round]:
+    """The games without those rules."""
+    return (objRound for objRound, _strRules in _recomp(strText))
+
+
+def _write_recomp(lstRounds: Sequence[Round], strOld: str) -> str:
+    """And back. The part keeps its place in the file."""
+    dicRules = {
+        (objRound.strMap.casefold(), objRound.strKind.casefold()): strRules for objRound, strRules in _recomp(strOld)
+    }
+    lstNew = ["[playlist]"]
+    for intAt, objRound in enumerate(lstRounds, 1):
+        strRules = dicRules.get((objRound.strMap.casefold(), objRound.strKind.casefold()), "")
+        lstNew.append(f"{intAt}={objRound.strKind} | {objRound.strMap}{strRules}")
+    lstLines, blnDone = list[str](), False
+    for strPart, lstPart in _parts(strOld):
+        if strPart != "playlist":
+            lstLines += lstPart
+        elif not blnDone:
+            lstLines, blnDone = [*lstLines, *lstNew, ""], True
+    return "\r\n".join([*_cut(lstLines), *([] if blnDone else ["", *lstNew]), ""])
+
+
 # The newer ones
 
 
@@ -306,6 +342,7 @@ _WAYS = {
     "sapp": (_read_cycle, _write_cycle),
     "one": (_read_lines, _write_lines),
     "two": (_read_playlist, _write_playlist),
+    "recomp": (_read_recomp, _write_recomp),
     "reclaimer": (_read_games, _write_games),
     "dewrito": (_read_votes, _write_votes),
 }
@@ -381,6 +418,8 @@ class Rounds:
     def file(self) -> Path:
         """Where it stands."""
         pthRoot, strWay = self.objServer.root, self._way
+        if strWay == "recomp":
+            return pthRoot / "server" / "server.ini"
         if strWay in ("sapp", "one"):
             return pthRoot / "sapp" / "mapcycle.txt" if strWay == "sapp" else pthRoot / "init.txt"
         strSetting, strElse = _FILES[strWay]

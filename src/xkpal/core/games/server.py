@@ -37,6 +37,7 @@ from . import (
     fence,
     fetch,
     halo2,
+    helper,
     houserules,
     ladder,
     listening,
@@ -47,6 +48,7 @@ from . import (
     profiles,
     ranks,
     rating,
+    sapp,
     sheets,
     signs,
     talking,
@@ -131,6 +133,8 @@ class GameServer:
         self._dicMined: dict[str, tuple[int, int]] = {}
         self._dblDug = 0.0
         self._objEar: listening.Ear | None = None
+        self._objNotes = sapp.Notes(self.root) if objOwn.strGame in sapp.GAMES else None
+        self._objHelper = helper.Helper(self.own / "helper.json")
         self.lstLines: deque[str] = deque(self.objRunner.last(_LINES), maxlen=_LINES)
         # What a job waits for in the log.
         self._lstHeard: list[str] = []
@@ -452,6 +456,13 @@ class GameServer:
             raise GameError(f"A file with its settings cannot be read: {excError}") from excError
         if self.objOwn.blnSandbox and (strWhy := self.no_fence()):
             raise GameError(strWhy)
+        if self._objNotes is not None:
+            self._objNotes.begin()
+            try:
+                sapp.prepare(self.root, self.objOwn.blnHearSapp)
+            except OSError as excError:
+                # The game goes on without it.
+                logApp.warning("The script for SAPP could not be written: %s", excError)
         self.dicHere.clear()
         self.objNow, self._blnEnded = None, False
         with self._lckHear:
@@ -681,11 +692,21 @@ class GameServer:
         strName, strText = asking.clean(dicSaid.get("username", "")), asking.clean(dicSaid.get("message", ""))
         intText = max((mchLine.start(strKey) for strKey in mchLine.groupdict() if strKey.startswith("message")), default=0)
         self._wrote(strName, strText, profiles.proven(dicSaid.get("userid", ""), strLine[: max(intText, 0)]))
-        if not self.objOwn.strChannel:
-            return False
-        if strName and strText and self.objOwn.blnChannelChat and not any(strOne in strText for strOne in self._lstPassed):
+        self._pass_on(strName, strText)
+        return bool(self.objOwn.strChannel)
+
+    def _pass_on(self, strName: str, strText: str) -> None:
+        """The channel gets what somebody wrote. What came from there does not go back."""
+        if not self.objOwn.strChannel or not self.objOwn.blnChannelChat:
+            return
+        if strName and strText and not any(strOne in strText for strOne in self._lstPassed):
             self.lstNews.append((strName, strText))
-        return True
+
+    def _spoke(self, strName: str, strText: str) -> None:
+        """Somebody wrote something in a game whose log says nothing about that."""
+        strName, strText = asking.clean(strName), asking.clean(strText)
+        self._wrote(strName, strText)
+        self._pass_on(strName, strText)
 
     def _wrote(self, strName: str, strText: str, strAccount: str = "") -> None:
         """Somebody wrote something. ``strAccount`` is only there when the game itself tells whose words these are."""
@@ -715,6 +736,8 @@ class GameServer:
     @property
     def hears(self) -> bool:
         """Says if it knows what players write: from the log, or over the remote control of Halo."""
+        if self._objNotes is not None:
+            return self.objOwn.blnHearSapp and sapp.there(self.root)
         return bool(self.objGame.says("chat")) or self.objGame.talk in listening.HALO
 
     def facts(self, strName: str, *, blnServer: bool = True, blnRank: bool = True) -> list[str]:
@@ -763,6 +786,8 @@ class GameServer:
             self._lstHeard = [*self._lstHeard, *lstNew][-_LINES:]
         for strLine in lstNew:
             self._understand(strLine)
+        for strName, strText in self._objNotes.fresh() if self._objNotes is not None else ():
+            self._spoke(strName, strText)
 
     def _understand(self, strLine: str) -> None:
         """Ready, somebody came, or somebody left."""
@@ -819,7 +844,7 @@ class GameServer:
     def _overhear(self) -> None:
         """Keeps the line open to a server that tells of cheats by itself."""
         if self._objEar is None or not self._objEar.open:
-            self._objEar = listening.Ear(self.objGame.talk, self.talk_port, self.password(), self._told, self._wrote)
+            self._objEar = listening.Ear(self.objGame.talk, self.talk_port, self.password(), self._told, self._spoke)
 
     def _told(self, strWho: str, strSeen: str, blnSure: bool) -> None:
         """It told of somebody."""
@@ -832,6 +857,15 @@ class GameServer:
         if self._objEar is not None:
             self._objEar.close()
             self._objEar = None
+        self._objHelper.end()
+
+    def _help(self) -> None:
+        """Looks after the program beside it."""
+        objOwn, prcIs = self.objOwn, self.objRunner.process
+        dicFacts = {"process": str(prcIs.pid if prcIs else 0), "port": str(self.port), "folder": str(self.root)}
+        dicFacts["players"] = str(objOwn.intHelperPlayers)
+        if strWhy := self._objHelper.look(objOwn.strHelper, objOwn.strHelperWords, dicFacts):
+            self.objEngine.report_problem(f"{Path(objOwn.strHelper).name} did not start", strWhy)
 
     def _dig(self, dblNow: float) -> None:
         """Looks at what those who play mined since the last look."""
@@ -1124,6 +1158,7 @@ class GameServer:
             ):
                 self._overhear()
         if self.strState == ON:
+            self._help()
             if self.objGame.strId in mining.GAMES and dblNow >= self._dblDug + _DIG_EVERY:
                 self._dblDug = dblNow
                 self.objEngine.background(lambda: self._dig(dblNow), "game-mined")

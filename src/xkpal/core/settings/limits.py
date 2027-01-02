@@ -35,6 +35,7 @@ LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (GameServerSettings, "intKeep"): (1, 200),
     (GameServerSettings, "intMemory"): (0, 1024),
     (GameServerSettings, "intCores"): (0, 256),
+    (GameServerSettings, "intHelperPlayers"): (0, 128),
     (GameServerSettings, "intPing"): (0, 5000),
     (GameServerSettings, "intGrace"): (0, 300),
     (GameServerSettings, "intPingSeconds"): (15, 600),
