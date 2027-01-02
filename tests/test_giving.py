@@ -13,6 +13,7 @@ from test_site_server import Open
 from xkpal.core import actions, giving, guard
 from xkpal.core.access import Person
 from xkpal.core.giving import Gift
+from xkpal.core.rcon import RconError
 from xkpal.core.worlds.game import objGame
 from xkpal.ui import giving as window_giving
 
@@ -159,6 +160,48 @@ def test_the_window_gives_it(window: Any, line: Line, monkeypatch: pytest.Monkey
     objAsk.accept()
     spin(lambda: objAsk.result() == objAsk.DialogCode.Accepted)
     assert [tupOne[0] for tupOne in line.lstSaid] == ["items", "pals", "progress"]
+
+
+def test_what_a_player_built_goes(
+    bench: Bench, tmp_path: Path, window: Any, answers: list, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Also of somebody who left. Never without a backup, and only for who may edit the world."""
+    objEngine, objBoss = bench.objEngine, Person("Boss", frozenset({"edit"}))
+    with pytest.raises(RconError, match="has to run"):
+        actions.perform(objEngine, objBoss, "clear_buildings", {"id": "steam_1"})
+    bench.enable("player_log")
+    (bench.pthRoot / "players.json").write_text(json.dumps([ANA]))
+    bench.up()
+    monkeypatch.setattr(type(objEngine), "can_clear", property(lambda _objEngine: True))
+    lstDone: list[str] = []
+    monkeypatch.setattr(objEngine, "_backup", lambda _objTask, strReason: lstDone.append(strReason))
+    monkeypatch.setattr(objEngine, "run_command", lambda strLine: lstDone.append(strLine) or "Done")
+    for strBad in ("steam_1 x", "", 'a"b'):
+        with pytest.raises((RconError, actions.ActionError)):
+            actions.perform(objEngine, objBoss, "clear_buildings", {"id": strBad})
+    dicWish = {"action": "clear_buildings", "with": {"id": "steam_1", "name": "Ana"}}
+    objOpen = Open(bench, tmp_path)
+    assert objOpen.browser("moderator").ask("POST", "/api/act", dicWish)[0] == 403
+    assert objOpen.browser("owner").ask("POST", "/api/act", dicWish)[1]["said"] == "A backup is made first."
+    until(lambda: any(objEvent.strTitle == "The buildings of Ana were removed" for objEvent in bench.lstEvents))
+    assert lstDone == ["before", "DestroyPlayerBuilding steam_1"]
+    until(lambda: not objEngine.busy)
+    monkeypatch.setattr(objEngine, "run_command", lambda _strLine: "Unknown command")
+    objTask = objEngine.clear_buildings("steam_1")
+    until(objTask.objFinished.is_set)
+    assert "version 1.1" in objTask.strProblem
+    until(lambda: not objEngine.busy)
+    window.open("players")
+    wgtPage = window.page
+    wgtPage.wgtTabs.pick(3)
+    spin(lambda: wgtPage.tblPast.objModel.lstItems)
+    wgtPage.tblPast.tblView.selectRow(0)
+    assert not wgtPage.btnClear.isHidden()
+    answers.append(lambda frmAsk: "Ana" in frmAsk.windowTitle())
+    lstDone.clear()
+    monkeypatch.setattr(objEngine, "run_command", lambda strLine: lstDone.append(strLine) or "")
+    wgtPage.btnClear.click()
+    spin(lambda: lstDone == ["before", "DestroyPlayerBuilding steam_1"])
 
 
 def test_a_player_is_sent_to_another_one(bench: Bench, tmp_path: Path, window: Any, monkeypatch: pytest.MonkeyPatch) -> None:

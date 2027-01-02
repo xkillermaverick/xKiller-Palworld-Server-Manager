@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -13,6 +14,7 @@ from ..backup import Backup, BackupError
 from ..catalog import SECRET_KEYS
 from ..events import Kind, Level
 from ..process import LaunchError
+from ..rcon import RconError
 from ..schedule import NO_START
 from ..tasks import Task
 from ..websites import copies
@@ -34,6 +36,36 @@ class WorldJobs(Steps):
         if strReason == "manual":
             self.objAllowance.check_backup()
         return self._begin("Backing up the world", None, lambda objTask: self._backup(objTask, strReason), blnAlways=True)
+
+    @property
+    def can_clear(self) -> bool:
+        """Says if the server can hear of it now. It only hears over RCON."""
+        return (
+            self.objWorld is not None
+            and not self.distant
+            and self.objSnapshot.running
+            and self.objWorld.raw(blnIncludeWaiting=False).get("RCONEnabled", "").strip().lower() == "true"
+        )
+
+    def clear_buildings(self, strUserId: str, strName: str = "") -> Task:
+        """Removes everything somebody built, also when they are not there. A backup is made first."""
+        if not re.fullmatch(r"\w{3,80}", strUserId):
+            raise RconError("That is no player ID.")
+        if not self.can_clear:
+            raise RconError("The server has to run, with RCON in the world settings.")
+
+        def work(objTask: Task) -> None:
+            """The job itself."""
+            self._backup(objTask, "before")
+            objTask.update("Removing the buildings", blnCanCancel=False)
+            strSaid = self.run_command(f"DestroyPlayerBuilding {strUserId}").strip()
+            if "unknown" in strSaid.casefold():
+                raise RconError("This version of the server does not know that. It came with version 1.1.")
+            self.announce_event(
+                Kind.PLAYER_MODERATED, f"The buildings of {strName or strUserId} were removed", strSaid[:200]
+            )
+
+        return self._begin("Removing the buildings", None, work, blnAlways=True)
 
     def restore(self, objItem: Backup) -> Task:
         """Puts a backup back, after backing up the world as it is now."""

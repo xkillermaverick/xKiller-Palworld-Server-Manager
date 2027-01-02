@@ -594,5 +594,6 @@
     "lua 0",
     "lua 1",
     "Playlist",
-    "say {0}"
+    "say {0}",
+    "DestroyPlayerBuilding {user_id}"
 ]

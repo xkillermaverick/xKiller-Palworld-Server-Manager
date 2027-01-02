@@ -154,6 +154,8 @@ class Players(Page):
             button("Ban", lambda: self._ask_ban(self.tblPast.current.strUserId, self.tblPast.current.strName), "danger"),
             button("Copy ID", lambda: self._copy(self.tblPast.current.strUserId)),
         ]
+        self.btnClear = button("Remove buildings", self._clear)
+        lstActions.insert(2, self.btnClear)
         wgtPane.layColumn.addWidget(pnlForm)
         self.pnlPast = PlayerCard(self.tblPast, "Choose a player to invite or ban them.", lstActions)
         self.tblPast.sigPicked.connect(self._show_past)
@@ -214,6 +216,7 @@ class Players(Page):
                     sorted(objLog.dicVisitors.values(), key=lambda objVisitor: -objVisitor.dblLastSeen) if objLog else []
                 )
                 self.btnSave.setEnabled(bool(objLog and objLog.dicVisitors))
+                self.btnClear.setVisible(self.objEngine.can_clear)
                 self.pnlHabits.refresh(objLog)
                 self.pnlDaily.refresh(objLog)
             case 4:
@@ -277,6 +280,13 @@ class Players(Page):
         if frmDialog.exec() and (objThere := cboTo.currentData()):
             strSaid = f"{objPlayer.strName} was sent to {objThere.strName}."
             self.objBridge.run(lambda: self.objEngine.bring(objPlayer.strUserId, objThere.strUserId), strSaid=strSaid)
+
+    def _clear(self) -> None:
+        """Removes everything the chosen player built, after asking."""
+        objPast = self.tblPast.current
+        strText = "The world is backed up first. Only a backup brings it back."
+        if Ask.sure(self.frmWindow, f"Remove everything {objPast.strName} built?", strText, "Remove", blnDanger=True):
+            self.objBridge.attempt(lambda: self.objEngine.clear_buildings(objPast.strUserId, objPast.strName))
 
     def _give_all(self) -> None:
         """Gives everybody something who plays now."""

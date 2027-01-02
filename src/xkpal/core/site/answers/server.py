@@ -152,6 +152,7 @@ def players(objHost: Host, _objCaller: Caller, _dicAsked: Asked) -> dict[str, An
     return {
         "now": [player_row(objPlayer) for objPlayer in tupNow or ()],
         "bring": objEngine.can_bring,
+        "clear": objEngine.can_clear,
         "past": [
             {
                 "id": strId,

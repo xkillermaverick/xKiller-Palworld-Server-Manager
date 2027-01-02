@@ -313,6 +313,11 @@ def _teleport(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
     return f"{objPlayer.strName} was sent to {objThere.strName}."
 
 
+def _clear(objEngine: Engine, dicWith: dict[str, str | int]) -> Task:
+    """Removes everything a player built."""
+    return objEngine.clear_buildings(str(dicWith["id"]), str(dicWith["name"]))
+
+
 def _ban(objEngine: Engine, dicWith: dict[str, str | int]) -> str:
     """Bans a player, for a time or for good."""
     objPlayer = find_player(objEngine, str(dicWith["player"]))
@@ -564,6 +569,14 @@ ACTIONS: tuple[Action, ...] = (
         "kick",
         _teleport,
         (Ask("player", "Name or ID of a player", "player"), Ask("to", "Name or ID of the other player", "player")),
+    ),
+    Action(
+        "clear_buildings",
+        "Remove everything a player built",
+        "edit",
+        _clear,
+        (Ask("id", "Player ID, such as steam_7656119..."), Ask("name", "Name", varUsual="")),
+        strBegun="A backup is made first.",
     ),
     Action("unban", "Unban a player", "ban", _unban, (Ask("id", "Player ID, such as steam_7656119..."),)),
     Action(

@@ -63,6 +63,9 @@ export async function show(elmPage, objSite) {
     await read();
   }
 
+  /** Removes everything somebody built, after a backup. */
+  const clear = async (dicOne) => (await sure(`Remove everything ${dicOne.name} built?`, "The world is backed up first. Only a backup brings it back.", "Remove", true)) && act("clear_buildings", { id: dicOne.id, name: dicOne.name });
+
   /** Puts somebody on the list of invited players. */
   async function invite(dicOne) {
     const dicSaid = dicOne ?? (await form("Invite a player", "Players can find their ID in the game's menu.", [{ name: "id", label: "Player ID", placeholder: "steam_76561198000000000", maxlength: 80 }, { name: "name", label: "Name", maxlength: 60 }], "Invite"));
@@ -74,7 +77,7 @@ export async function show(elmPage, objSite) {
   const invited = (strId) => dicGuests.players.some((dicOne) => dicOne.id === strId);
 
   const who = (dicOne) => make("div", { class: "who" }, face(dicOne.name), make("div", { class: "words" }, make("span", { translate: "no" }, dicOne.name), make("small", { class: "soft", translate: "no" }, dicOne.id)));
-  const controls = (dicOne, blnNow) => make("div", { class: "controls" }, blnNow && objSite.may("give") ? make("a", { class: "button", href: `#players/give/${encodeURIComponent(dicOne.id)}` }, "Give") : null, blnNow && dicKnown.bring && dicKnown.now.length > 1 && objSite.may("kick") ? button("Teleport", () => teleport(dicOne)) : null, blnNow && objSite.may("kick") ? button("Kick", () => kick(dicOne)) : null, objSite.may("ban") && dicGuests?.on && !invited(dicOne.id) ? button("Invite", () => invite(dicOne)) : null, objSite.may("ban") ? button("Ban", () => ban(dicOne)) : null);
+  const controls = (dicOne, blnNow) => make("div", { class: "controls" }, blnNow && objSite.may("give") ? make("a", { class: "button", href: `#players/give/${encodeURIComponent(dicOne.id)}` }, "Give") : null, blnNow && dicKnown.bring && dicKnown.now.length > 1 && objSite.may("kick") ? button("Teleport", () => teleport(dicOne)) : null, blnNow && objSite.may("kick") ? button("Kick", () => kick(dicOne)) : null, objSite.may("ban") && dicGuests?.on && !invited(dicOne.id) ? button("Invite", () => invite(dicOne)) : null, dicKnown.clear && objSite.may("edit") ? button("Remove buildings", () => clear(dicOne)) : null, objSite.may("ban") ? button("Ban", () => ban(dicOne)) : null);
 
   /** Fills the page with the list that is chosen. */
   function fill() {

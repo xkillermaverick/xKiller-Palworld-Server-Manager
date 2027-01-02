@@ -1,7 +1,7 @@
 """Every setting of PalDefender, in plain words.
 
 PalDefender is an anti-cheat made by Zvendson. It keeps its settings in Config.json. The
-words here follow its own documentation for version 1.10.1. Settings that its public build
+words here follow its own documentation for version 1.10.2. Settings that its public build
 does nothing with are left out of this list, but they stay in the file as they are.
 """
 

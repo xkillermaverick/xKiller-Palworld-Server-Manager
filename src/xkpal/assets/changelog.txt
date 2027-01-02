@@ -29,6 +29,7 @@ New
 - Give a player, or everybody online, items, Pals, experience and technology points: Players, Give. The control panel and the bots can too (give, give_pal, give_xp), for whoever has the right "Give items and XP". It needs PalDefender.
 - Signed in with an xKiller account, you see yourself as on the website: picture, rank, since when, and your badges. Remote control, xkillerclan.com.
 - Points and shop: players collect points for their time here and get items, Pals or experience for them, by typing !shop and !buy in the game. A pack can be a present, only once for each player, or again after some hours. Players, Points and shop. It needs PalDefender.
+- Remove everything a player built, also of somebody who left for good: Players, History, Remove buildings. A backup is made first. It needs version 1.1 of the server and RCON. The control panel and the bots can too (clear_buildings), for whoever has the right "Use the save editor".
 - Send a player to another one: Players, Teleport. It needs PalDefender and RCON.
 - The installer for Windows says when a newer version is out, and you choose if you go on.
 - Your own words for each kind of alert, and which ones make no sound: Alerts, Message.
