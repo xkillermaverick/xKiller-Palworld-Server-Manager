@@ -186,14 +186,13 @@ def test_natural_talk(heard, monkeypatch) -> None:
         return next((strIs for strHas, strIs in dicSays.items() if strHas in tupAll[-1].splitlines()[-1]), "-")
 
     monkeypatch.setattr(thinking, "think", think)
-    for strName in ("_LISTENS", "_BREATH"):
-        monkeypatch.setattr(assistant, strName, 0)
+    for strName, dblIs in (("_LISTENS", 0), ("_BREATH", 0), ("_LOOKS", 0.01)):
+        monkeypatch.setattr(assistant, strName, dblIs)
 
     def write(strName: str, strText: str) -> None:
         """A line of the log, and a moment for it."""
         heard.server._understand(f"[10:00:00] [Server thread/INFO]: <{strName}> {strText}")
-        assistant.Assistant.tick(heard.part, time.time())
-        time.sleep(0.15)
+        time.sleep(0.3)
 
     write("Ann", "I found diamonds")
     assert not lstAsked, "usually somebody has to call it"
@@ -222,31 +221,32 @@ def test_natural_talk_takes_its_time(heard, monkeypatch) -> None:
     """Several lines in a row are one thought. Whoever calls it is not kept waiting, and half of the hour is for them."""
     lstAsked: list[str] = []
     monkeypatch.setattr(thinking, "think", lambda *tupAll, **_dicMore: lstAsked.append(tupAll[-1]) or "-")
-    # The engine gives it no turn of its own meanwhile, however slow this computer is.
-    monkeypatch.setattr(heard.part, "tick", lambda _dblNow: None)
+    for strName, dblIs in (("_LISTENS", 0.6), ("_BREATH", 60), ("_LOOKS", 0.02)):
+        monkeypatch.setattr(assistant, strName, dblIs)
     heard.server.objOwn.strAssistant = "always"
-    dblNow = time.time()
 
-    def write(strText: str, dblLater: float) -> None:
-        """A line, and the turn some seconds later."""
+    def write(strText: str) -> None:
+        """A line of Ann."""
         heard.part.heard_in(heard.server, "Ann", strText, "")
-        assistant.Assistant.tick(heard.part, dblNow + dblLater)
-        time.sleep(0.1)
 
-    write("so", 0)
-    write("I was mining", 1)
-    assert not lstAsked
-    write("and fell into lava", 3)
+    for strText in ("so", "I was mining", "and fell into lava"):
+        write(strText)
+    until(lambda: lstAsked, 5)
     assert len(lstAsked) == 1 and lstAsked[0].count("\n") == 2
-    write("again", 6)
+    write("again")
+    time.sleep(1)
     assert len(lstAsked) == 1, "it does not think all the time"
-    write("Joyeuse, help", 6.5)
-    assert len(lstAsked) == 2
+    write("Joyeuse, help")
+    until(lambda: len(lstAsked) == 2, 5)
+    monkeypatch.setattr(assistant, "_BREATH", 0)
     heard.bench.objEngine.settings.objAssistant.intEachHour = 4
-    write("well", 20)
+    write("well")
+    time.sleep(1.2)
     assert len(lstAsked) == 2
-    write("!ask help", 30)
-    assert len(lstAsked) == 3
+    write("!ask help")
+    until(lambda: len(lstAsked) == 3, 5)
+    # Nobody is looked after for nothing.
+    until(lambda: not heard.part._dicTalks[heard.server.objOwn.strId].blnMinded, 5)
 
 
 def test_what_the_app_says_is_no_question(heard, monkeypatch) -> None:

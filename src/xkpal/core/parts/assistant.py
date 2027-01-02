@@ -51,6 +51,7 @@ What you know about this server stands below. When you do not know something, sa
 # How natural talk goes: so long it waits for more after a line, at most, and between two times it thinks. What was said
 # within the last minutes is known, up to so many lines.
 _LISTENS, _LISTENS_MOST, _BREATH, _LINES_BACK = 2.0, 8.0, 5.0, 14
+_LOOKS = 0.25
 _TALK = """\
 You take part in the chat like a friend who plays along. Below stands what was said lately, the newest line last. Your own \
 lines begin with "You". The players are called Player 1, Player 2 and so on; call them exactly that when you need a name.
@@ -85,8 +86,9 @@ class Talk:
     dblSince: float = 0.0
     dblDue: float = 0.0
     blnCalled: bool = False
-    blnThinking: bool = False
     dblThought: float = 0.0
+    # Somebody looks after it already.
+    blnMinded: bool = False
 
     def add(self, strName: str, strText: str, dblNow: float) -> None:
         """Somebody wrote something."""
@@ -129,6 +131,7 @@ class Assistant(BaseRuntime):
         self._dicBefore: dict[str, deque[tuple[float, str, str]]] = {}
         self._lstAnswers: deque[float] = deque()
         self._dicTalks: dict[str, Talk] = {}
+        self._evtEnd = threading.Event()
         # What the host has to do something about.
         self.strProblem = ""
 
@@ -137,13 +140,14 @@ class Assistant(BaseRuntime):
         self.objEngine.watch_players("assistant", True)
 
     def stop(self) -> None:
-        """The player list is no longer needed for this."""
+        """The player list is no longer needed for this, and no talk goes on."""
+        self._evtEnd.set()
         self.objEngine.watch_players("assistant", False)
 
     # Hearing
 
-    def tick(self, dblNow: float) -> None:
-        """Reads what is new in Palworld, and joins in where there was a pause."""
+    def tick(self, _dblNow: float) -> None:
+        """Reads what is new in Palworld."""
         for objSaid in self._objEar.heard():
             objPlayer = objSaid.objPlayer
 
@@ -155,8 +159,6 @@ class Assistant(BaseRuntime):
                 self._joins("palworld", objPlayer.strName, objSaid.strText, self._facts, self.objEngine.say)
             else:
                 self._heard(f"palworld {objPlayer.strUserId}", objSaid.strText, self._when(""), self._facts, say)
-        for strPlace, objTalk in list(self._dicTalks.items()):
-            self._takes_part(strPlace, objTalk, dblNow)
 
     def heard_in(self, objServer: GameServer, strName: str, strText: str, _strAccount: str) -> None:
         """Somebody wrote something on the server of another game."""
@@ -261,41 +263,45 @@ class Assistant(BaseRuntime):
             # People write a thought in several lines, so it waits a little for the next one, but not for ever.
             dblWait = 0.0 if objTalk.blnCalled else _LISTENS
             objTalk.dblDue = min(dblNow + dblWait, objTalk.dblSince + _LISTENS_MOST)
+            blnNew, objTalk.blnMinded = not objTalk.blnMinded, True
+        if blnNew:
+            # The turns of the engine are seconds apart, which is too slow for a talk.
+            self.objEngine.background(lambda: self._mind(objTalk), f"assistant {strPlace}")
 
-    def _takes_part(self, strPlace: str, objTalk: Talk, dblNow: float) -> None:
-        """Thinks about what was said, when it is time, and says something or nothing."""
-        with self._lckAll:
-            if not objTalk.dblDue or dblNow < objTalk.dblDue or objTalk.blnThinking:
-                return
-            if not objTalk.blnCalled and dblNow - objTalk.dblThought < _BREATH:
-                return
-            blnCalled, strTold = objTalk.blnCalled, objTalk.told(dblNow)
-            strNew = "\n".join(
-                strText for dblAt, strName, strText in objTalk.lstLines if strName and dblAt >= objTalk.dblSince
-            )
-            if not self._may_think(dblNow, blnCalled=blnCalled):
-                return
-            objTalk.dblDue = objTalk.dblSince = 0.0
-            objTalk.blnCalled, objTalk.blnThinking, objTalk.dblThought = False, True, dblNow
+    def _mind(self, objTalk: Talk) -> None:
+        """Looks after one talk as long as somebody waits for an answer: waits for the right moment, and takes part."""
+        while not self._evtEnd.wait(_LOOKS):
+            dblNow = time.time()
+            with self._lckAll:
+                if not objTalk.dblDue:
+                    objTalk.blnMinded = False
+                    return
+                dblSoonest = objTalk.dblDue if objTalk.blnCalled else max(objTalk.dblDue, objTalk.dblThought + _BREATH)
+                if dblNow < dblSoonest:
+                    continue
+                blnCalled, strTold = objTalk.blnCalled, objTalk.told(dblNow)
+                strNew = "\n".join(
+                    strText for dblAt, strName, strText in objTalk.lstLines if strName and dblAt >= objTalk.dblSince
+                )
+                objTalk.dblDue = objTalk.dblSince = 0.0
+                objTalk.blnCalled, objTalk.dblThought = False, dblNow
+                if not self._may_think(dblNow, blnCalled=blnCalled):
+                    continue
+            self._takes_part(objTalk, strTold, strNew, blnCalled=blnCalled)
 
-        def run() -> None:
-            """Thinks, and joins in."""
-            strAnswer = ""
-            try:
-                strAnswer = objTalk.named(self.answer(strTold, objTalk.fncFacts(), blnTalk=True, strNew=strNew))
-            except thinking.ThinkError as excError:
-                self.strProblem = str(excError)
-                strAnswer = self.objEngine.told(_NOT_NOW) if blnCalled else ""
-            finally:
-                self._thought()
-                with self._lckAll:
-                    objTalk.blnThinking = False
-                    if strAnswer:
-                        objTalk.add("", strAnswer, time.time())
-            if strAnswer:
-                self._say(strAnswer, objTalk.fncSay)
-
-        self.objEngine.background(run, f"assistant {strPlace}")
+    def _takes_part(self, objTalk: Talk, strTold: str, strNew: str, *, blnCalled: bool) -> None:
+        """Thinks about what was said, and says something or nothing."""
+        try:
+            strAnswer = objTalk.named(self.answer(strTold, objTalk.fncFacts(), blnTalk=True, strNew=strNew))
+        except thinking.ThinkError as excError:
+            self.strProblem = str(excError)
+            strAnswer = self.objEngine.told(_NOT_NOW) if blnCalled else ""
+        finally:
+            self._thought()
+        if strAnswer:
+            with self._lckAll:
+                objTalk.add("", strAnswer, time.time())
+            self._say(strAnswer, objTalk.fncSay)
 
     # Answering
 
