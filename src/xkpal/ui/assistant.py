@@ -39,7 +39,7 @@ class AssistantTab(QWidget):
         pnlInside.text("Name", "Players call it by this name.", self.objOptions, "strName", "Joyeuse", intLimit=24)
         pnlInside.choice(
             "When it answers",
-            "Always means everything that is written. Each server can have its own choice under Rules.",
+            "In natural talk it follows the chat and joins in when it fits. Each server can have its own choice under Rules.",
             self.objOptions,
             "strWhen",
             houserules.ANSWERS,
@@ -93,7 +93,11 @@ class AssistantTab(QWidget):
         )
         pnlInside.add(Line("What it should know", strHelp, self.txtNotes, blnStacked=True))
         pnlInside.number(
-            "Answers in an hour", "On all servers together.", self.objOptions, "intEachHour", strZero="No limit"
+            "Limit for an hour",
+            "How often the AI is asked, on all servers together. Natural talk needs the most.",
+            self.objOptions,
+            "intEachHour",
+            strZero="No limit",
         )
         self.txtTry, self.btnTry = QLineEdit(), button("Ask", self._try)
         self.txtTry.setMaxLength(300)
@@ -184,7 +188,7 @@ class AssistantTab(QWidget):
             case "command":
                 strHow = f"Players write {strMark}ask and their question."
             case "always":
-                strHow = f"It hears everything, and answers what is not meant for somebody else. {strMark}ask works too."
+                strHow = "It talks with everybody, and is quiet while people talk among themselves."
             case _:
                 strHow = f"Players write “{strName}, when is the restart?” or {strMark}ask."
         self.lblState.setText(shown(strProblem or strHow))

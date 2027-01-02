@@ -95,14 +95,14 @@ def think(
     lstBefore: list[tuple[str, str]],
     strAsked: str,
     *,
-    blnAlways: bool = False,
+    blnTalk: bool = False,
 ) -> str:
     """The answer to a question. ``strOrder`` says who answers and how, ``lstBefore`` what was asked and answered lately.
 
-    ``blnAlways`` tells the website that nobody asked Joyeuse. For the others that stands in the order.
+    ``blnTalk`` tells the website that Joyeuse takes part in a talk. For the others that stands in the order.
     """
     if objEngine.settings.objAssistant.strMind == WEBSITE:
-        return _joyeuse(objEngine, lstFacts, lstBefore, strAsked, blnAlways)
+        return _joyeuse(objEngine, lstFacts, lstBefore, strAsked, blnTalk)
     objOptions = objEngine.settings.objAssistant
     strModel = objOptions.strModel or next(iter(models(objEngine)), "")
     if not strModel:
@@ -181,15 +181,13 @@ def _at_home(strAddress: str, strPath: str, dicBody: dict[str, Any] | None) -> A
         raise ThinkError("The AI program does not answer. Is it running?") from None
 
 
-def _joyeuse(
-    objEngine: Engine, lstFacts: list[str], lstBefore: list[tuple[str, str]], strAsked: str, blnAlways: bool
-) -> str:
+def _joyeuse(objEngine: Engine, lstFacts: list[str], lstBefore: list[tuple[str, str]], strAsked: str, blnTalk: bool) -> str:
     """Asks the website, where whoever is signed in chose who thinks for Joyeuse. It takes a moment, so it is asked again."""
     strToken = account.token(objEngine, account.SIGN_IN) if account.signed_in(objEngine) else ""
     if not strToken:
         raise ThinkError("Sign in with your xKiller account first.")
     try:
-        intThought = remote.think(strToken, strAsked, lstFacts, lstBefore, blnAlways)
+        intThought = remote.think(strToken, strAsked, lstFacts, lstBefore, blnTalk)
         dblEnd = time.monotonic() + _PATIENCE
         while time.monotonic() < dblEnd:
             if (strSaid := remote.thought(strToken, intThought)) is not None:

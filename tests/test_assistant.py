@@ -175,39 +175,78 @@ def test_nobody_asks_too_much(heard, monkeypatch) -> None:
     assert len(heard.said) == 3
 
 
-def test_it_can_answer_always(heard, monkeypatch) -> None:
-    """Everything is heard then, also by choice of one server. Commands, and what it said itself, are left alone."""
+def test_natural_talk(heard, monkeypatch) -> None:
+    """It follows the chat, joins in when it fits, and calls people by name. Whoever thinks for it never reads a name."""
     lstAsked: list[tuple[str, bool]] = []
+    dicSays = {"diamonds": "Nice find, Player 1!", "come here": "-", "why?": "You: Because."}
 
-    def think(*tupAll: Any, blnAlways: bool = False) -> str:
-        """Stays quiet when somebody else is meant."""
-        lstAsked.append((tupAll[-1], blnAlways))
-        return "-" if "Bob" in tupAll[-1] else "Nice."
+    def think(*tupAll: Any, blnTalk: bool = False) -> str:
+        """Says what fits the newest line."""
+        lstAsked.append((tupAll[-1], blnTalk))
+        return next((strIs for strHas, strIs in dicSays.items() if strHas in tupAll[-1].splitlines()[-1]), "-")
 
     monkeypatch.setattr(thinking, "think", think)
+    for strName in ("_LISTENS", "_BREATH"):
+        monkeypatch.setattr(assistant, strName, 0)
 
-    def write(strText: str) -> None:
-        """A line of the log."""
-        heard.server._understand(f"[10:00:00] [Server thread/INFO]: <Ann> {strText}")
+    def write(strName: str, strText: str) -> None:
+        """A line of the log, and a moment for it."""
+        heard.server._understand(f"[10:00:00] [Server thread/INFO]: <{strName}> {strText}")
+        assistant.Assistant.tick(heard.part, time.time())
         time.sleep(0.15)
 
-    write("I found diamonds")
+    write("Ann", "I found diamonds")
     assert not lstAsked, "usually somebody has to call it"
     heard.server.objOwn.strAssistant = "always"
-    for strText in ("I found diamonds", "Bob, come here", "!top", "/help", "Joyeuse: Nice.", "Nice.", "!ask why?"):
-        write(strText)
-    assert lstAsked == [("I found diamonds", True), ("Bob, come here", True), ("Nice.", True), ("why?", False)]
-    assert [strOne for strOne in heard.said if strOne.startswith("Joyeuse")] == ["Joyeuse: Nice."] * 3
-    heard.server.objOwn.strAssistant = "command"
-    write("Joyeuse, hello")
-    write("I found iron")
+    write("Ann", "I found diamonds")
+    assert heard.said == ["Joyeuse: Nice find, Ann!"]
+    write("Bob", "ann, come here")
+    assert lstAsked[-1] == ("Player 1: I found diamonds\nYou: Nice find, Player 1!\nPlayer 2: Player 1, come here", True)
+    for strText in ("!top", "/help", "Joyeuse: Nice find, Ann!"):
+        write("Bob", strText)
+    assert len(lstAsked) == 2 and [strOne for strOne in heard.said if "Joyeuse" in strOne] == ["Joyeuse: Nice find, Ann!"]
+    write("Bob", "Joyeuse, why?")
+    assert heard.said[-1] == "Joyeuse: Because." and lstAsked[-1][0].endswith("Player 2: Joyeuse, why?")
+    write("Bob", "I want to die")
+    assert "That sounds serious" in " ".join(heard.said)
+    assert len(lstAsked) == 3
+    # The same words are old by now, so they do not count again.
+    write("Ann", "anybody here?")
     assert len(lstAsked) == 4
-    # One pause for everybody, whoever writes.
+    heard.server.objOwn.strAssistant = "command"
+    write("Ann", "Joyeuse, hello")
+    assert len(lstAsked) == 4
+
+
+def test_natural_talk_takes_its_time(heard, monkeypatch) -> None:
+    """Several lines in a row are one thought. Whoever calls it is not kept waiting, and half of the hour is for them."""
+    lstAsked: list[str] = []
+    monkeypatch.setattr(thinking, "think", lambda *tupAll, **_dicMore: lstAsked.append(tupAll[-1]) or "-")
+    # The engine gives it no turn of its own meanwhile, however slow this computer is.
+    monkeypatch.setattr(heard.part, "tick", lambda _dblNow: None)
     heard.server.objOwn.strAssistant = "always"
-    monkeypatch.setattr(assistant, "PAUSE", 60)
-    for strText in ("one", "two", "three"):
-        write(strText)
-    assert len(lstAsked) == 5
+    dblNow = time.time()
+
+    def write(strText: str, dblLater: float) -> None:
+        """A line, and the turn some seconds later."""
+        heard.part.heard_in(heard.server, "Ann", strText, "")
+        assistant.Assistant.tick(heard.part, dblNow + dblLater)
+        time.sleep(0.1)
+
+    write("so", 0)
+    write("I was mining", 1)
+    assert not lstAsked
+    write("and fell into lava", 3)
+    assert len(lstAsked) == 1 and lstAsked[0].count("\n") == 2
+    write("again", 6)
+    assert len(lstAsked) == 1, "it does not think all the time"
+    write("Joyeuse, help", 6.5)
+    assert len(lstAsked) == 2
+    heard.bench.objEngine.settings.objAssistant.intEachHour = 4
+    write("well", 20)
+    assert len(lstAsked) == 2
+    write("!ask help", 30)
+    assert len(lstAsked) == 3
 
 
 def test_what_the_app_says_is_no_question(heard, monkeypatch) -> None:
@@ -361,7 +400,7 @@ def test_joyeuse_on_the_website(bench, monkeypatch) -> None:
     monkeypatch.setattr(thinking.account, "token", lambda _objEngine, _strKind: "TOKEN")
     monkeypatch.setattr(thinking.time, "sleep", lambda _dblSeconds: None)
     assert thinking.think(bench.objEngine, "Order", ["Fact"], [("a", "b")], "When?") == "At five."
-    assert lstSent[0]["think"] == {"text": "When?", "facts": ["Fact"], "before": [["a", "b"]], "always": False}
+    assert lstSent[0]["think"] == {"text": "When?", "facts": ["Fact"], "before": [["a", "b"]], "talk": False}
     assert lstSent[1]["thought"] == 7
     with pytest.raises(thinking.ThinkError, match="all for today"):
         thinking.think(bench.objEngine, "Order", [], [], "When?")

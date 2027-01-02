@@ -388,12 +388,10 @@ def report(
     )
 
 
-def think(
-    strToken: str, strAsked: str, lstFacts: list[str], lstBefore: list[tuple[str, str]], blnAlways: bool = False
-) -> int:
+def think(strToken: str, strAsked: str, lstFacts: list[str], lstBefore: list[tuple[str, str]], blnTalk: bool = False) -> int:
     """Gives Joyeuse a question from the chat of a game. Returns the number under which her answer comes."""
     lstPairs = [list(tupOne) for tupOne in lstBefore]
-    dicAsk = {"text": strAsked, "facts": lstFacts, "before": lstPairs, "always": blnAlways}
+    dicAsk = {"text": strAsked, "facts": lstFacts, "before": lstPairs, "talk": blnTalk}
     dicSaid = _post(services.REPORT, {"token": strToken, "version": __version__, "think": dicAsk}).dicSaid
     if strNo := plain(dicSaid.get("no")):
         raise RemoteError(strNo)

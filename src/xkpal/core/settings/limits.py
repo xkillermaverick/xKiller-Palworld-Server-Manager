@@ -30,7 +30,7 @@ from .updates import PieceUpdateSettings, ServerUpdateSettings, TransferSettings
 from .websites import WebsiteSettings, WebsitesSettings
 
 LIMITS: dict[tuple[type, str], tuple[float, float]] = {
-    (AssistantSettings, "intEachHour"): (0, 1000),
+    (AssistantSettings, "intEachHour"): (0, 5000),
     (GameServerSettings, "intCopyHours"): (0, 720),
     (GameServerSettings, "intKeep"): (1, 200),
     (GameServerSettings, "intMemory"): (0, 1024),

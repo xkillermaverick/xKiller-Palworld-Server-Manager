@@ -1,6 +1,8 @@
 """The assistant in the chat of the games: somebody asks, and the answer appears there.
 
-It hears ``!ask``, its name ("Joyeuse, when is the restart?") or everything, as the host chooses. That is in Palworld and on every server of another game that
+There are three ways, and the host chooses: only to commands (``!ask``), also when somebody calls its name ("Joyeuse, when
+is the restart?"), or natural talk. Then it follows the whole chat and joins in when it fits, as somebody who plays along
+would, and is quiet while people talk among themselves. That is in Palworld and on every server of another game that
 tells its chat and has a way to say something. Who thinks is the host's choice, see ``thinking``.
 
 What players write only ever becomes a question, and the answer only ever words in the chat. So nobody can talk it into
@@ -15,6 +17,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .. import actions, chat, thinking
@@ -45,10 +48,15 @@ items, no kicks, no restarts. For that they ask the people who run it.
 You are a program, and you say so when somebody asks in earnest. Be friendly. Nothing against people for what they are, \
 nothing sexual, no help with cheating or with harming a server or a person, and no guesses about who somebody really is.
 What you know about this server stands below. When you do not know something, say so instead of guessing."""
-_ALWAYS = (
-    "You hear everything that is written there. Answer each message, but when it is clearly meant for another player, "
-    "answer with nothing but the sign -"
-)
+# How natural talk goes: so long it waits for more after a line, at most, and between two times it thinks. What was said
+# within the last minutes is known, up to so many lines.
+_LISTENS, _LISTENS_MOST, _BREATH, _LINES_BACK = 2.0, 8.0, 5.0, 14
+_TALK = """\
+You take part in the chat like a friend who plays along. Below stands what was said lately, the newest line last. Your own \
+lines begin with "You". The players are called Player 1, Player 2 and so on; call them exactly that when you need a name.
+Say something when it is natural: somebody talks to you or goes on with what you said, asks something you know, greets \
+everybody, or tells something that deserves a short remark. Talk casually and in their language, and never repeat yourself.
+When people talk among themselves, or there is nothing to add, answer with nothing but the sign -"""
 # Somebody who speaks of hurting themselves gets these words, and not those of a model.
 _CARE = re.compile(
     r"\b(?:kill(?:ing)? myself|end(?:ing)? my (?:own )?life|suicid\w*|(?:want|wanna) (?:to )?die|better off dead"
@@ -63,6 +71,51 @@ CARE_SAYS = (
 _NOT_NOW = "I cannot think right now. Ask me again later."
 
 
+@dataclass(slots=True)
+class Talk:
+    """The chat of one server, for natural talk."""
+
+    fncFacts: Callable[[], list[str]]
+    fncSay: Callable[[str], None]
+    # When, who, and what. Nobody means the assistant itself.
+    lstLines: deque[tuple[float, str, str]] = field(default_factory=lambda: deque(maxlen=_LINES_BACK))
+    # What is thought about never has a real name in it.
+    dicNames: dict[str, str] = field(default_factory=dict)
+    # Since when somebody waits for an answer, when it is time to think, and if somebody called it.
+    dblSince: float = 0.0
+    dblDue: float = 0.0
+    blnCalled: bool = False
+    blnThinking: bool = False
+    dblThought: float = 0.0
+
+    def add(self, strName: str, strText: str, dblNow: float) -> None:
+        """Somebody wrote something."""
+        if strName:
+            self.dicNames.setdefault(strName, f"Player {len(self.dicNames) + 1}")
+        self.lstLines.append((dblNow, strName, strText))
+
+    def told(self, dblNow: float) -> str:
+        """What was said lately, a line for each, with numbers instead of names."""
+        lstAll = [
+            f"{self.dicNames[strName] if strName else 'You'}: {self._hidden(strText)}"
+            for dblAt, strName, strText in self.lstLines
+            if dblNow - dblAt < _REMEMBERS
+        ]
+        return "\n".join(lstAll)
+
+    def _hidden(self, strText: str) -> str:
+        """Names of players in what somebody wrote become numbers too."""
+        for strName, strNumber in self.dicNames.items():
+            if len(strName) > 2:
+                strText = re.sub(rf"(?<!\w){re.escape(strName)}(?!\w)", strNumber, strText, flags=re.IGNORECASE)
+        return strText
+
+    def named(self, strSaid: str) -> str:
+        """An answer with the real names again."""
+        dicReal = {strNumber: strName for strName, strNumber in self.dicNames.items()}
+        return re.sub(r"Player \d+", lambda mchOne: dicReal.get(mchOne[0], mchOne[0]), strSaid)
+
+
 class Assistant(BaseRuntime):
     """Hears questions and answers them."""
 
@@ -75,6 +128,7 @@ class Assistant(BaseRuntime):
         self._dicLast: dict[str, float] = {}
         self._dicBefore: dict[str, deque[tuple[float, str, str]]] = {}
         self._lstAnswers: deque[float] = deque()
+        self._dicTalks: dict[str, Talk] = {}
         # What the host has to do something about.
         self.strProblem = ""
 
@@ -88,8 +142,8 @@ class Assistant(BaseRuntime):
 
     # Hearing
 
-    def tick(self, _dblNow: float) -> None:
-        """Reads what is new in Palworld."""
+    def tick(self, dblNow: float) -> None:
+        """Reads what is new in Palworld, and joins in where there was a pause."""
         for objSaid in self._objEar.heard():
             objPlayer = objSaid.objPlayer
 
@@ -97,13 +151,22 @@ class Assistant(BaseRuntime):
                 """Only that player reads it when PalDefender is there."""
                 self.objEngine.tell(objPlayer, strLine)
 
-            self._heard("palworld", objPlayer.strUserId, objSaid.strText, self._when(""), self._facts, say)
+            if self._when("") == "always":
+                self._joins("palworld", objPlayer.strName, objSaid.strText, self._facts, self.objEngine.say)
+            else:
+                self._heard(f"palworld {objPlayer.strUserId}", objSaid.strText, self._when(""), self._facts, say)
+        for strPlace, objTalk in list(self._dicTalks.items()):
+            self._takes_part(strPlace, objTalk, dblNow)
 
     def heard_in(self, objServer: GameServer, strName: str, strText: str, _strAccount: str) -> None:
         """Somebody wrote something on the server of another game."""
         if strWhen := self._when(objServer.objOwn.strAssistant) if objServer.objOwn.strAssistant else "":
-            strPlace, strWho = objServer.objOwn.strId, strName.casefold()
-            self._heard(strPlace, strWho, strText, strWhen, lambda: objServer.facts(strName), objServer.say_quietly)
+            strPlace = objServer.objOwn.strId
+            if strWhen == "always":
+                self._joins(strPlace, strName, strText, lambda: objServer.facts(strName), objServer.say_quietly)
+                return
+            strWho = f"{strPlace} {strName.casefold()}"
+            self._heard(strWho, strText, strWhen, lambda: objServer.facts(strName), objServer.say_quietly)
 
     def _when(self, strOwn: str) -> str:
         """When it answers somewhere: the choice of that server, or the one for everywhere."""
@@ -124,69 +187,127 @@ class Assistant(BaseRuntime):
         )
         return (mchAsked[1].strip()[:_ASKED_MOST] or "Hello!") if mchAsked else None
 
-    def _overheard(self, strText: str) -> str | None:
-        """Something that was not said to it, or nothing when it is a command or an answer of its own."""
-        strName = self.objEngine.settings.objAssistant.strName.strip() or "Joyeuse"
-        strMine, strMark = f"{strName}:".casefold(), self.objEngine.settings.objChat.strMark or "!"
-        strPlain = strText.strip()
-        return (
-            None
-            if strPlain.startswith((strMark, "/")) or strPlain.casefold().startswith(strMine)
-            else strPlain[:_ASKED_MOST]
-        )
-
     def _heard(
         self,
-        strPlace: str,
-        strPlayer: str,
+        strWho: str,
         strText: str,
         strWhen: str,
         fncFacts: Callable[[], list[str]],
         fncSay: Callable[[str], None],
     ) -> None:
-        """Answers a question, but nobody too often and not more than the host wants."""
-        strWho, blnAlways = f"{strPlace} {strPlayer}", False
+        """Answers a question, but nobody too often."""
         if (strAsked := self.question(strText, strWhen)) is None:
-            if strWhen != "always" or not (strAsked := self._overheard(strText)):
-                return
-            # Where it always answers, whatever nobody asked it has one pause for everybody together.
-            strWho, blnAlways = strPlace, True
+            return
         dblNow = time.time()
         with self._lckAll:
-            if dblNow - self._dicLast.get(strWho, 0.0) < PAUSE or self._intThinking >= _THINKING_MOST:
+            if dblNow - self._dicLast.get(strWho, 0.0) < PAUSE or not self._may_think(dblNow):
                 return
             self._dicLast = {strOne: dblAt for strOne, dblAt in self._dicLast.items() if dblNow - dblAt < PAUSE}
             self._dicLast[strWho] = dblNow
-            while self._lstAnswers and dblNow - self._lstAnswers[0] > _HOUR:
-                self._lstAnswers.popleft()
-            intMost = self.objEngine.settings.objAssistant.intEachHour
-            if intMost and len(self._lstAnswers) >= intMost:
-                return
-            self._lstAnswers.append(dblNow)
-            self._intThinking += 1
 
         def run() -> None:
             """Thinks, and says it."""
             try:
-                strAnswer = self.answer(strAsked, fncFacts(), strWho, blnAlways=blnAlways)
+                strAnswer = self.answer(strAsked, fncFacts(), strWho)
             except thinking.ThinkError as excError:
-                self.strProblem, strAnswer = str(excError), "" if blnAlways else self.objEngine.told(_NOT_NOW)
+                self.strProblem, strAnswer = str(excError), self.objEngine.told(_NOT_NOW)
             finally:
-                with self._lckAll:
-                    self._intThinking -= 1
-            if strAnswer:
-                self._say(strAnswer, fncSay)
+                self._thought()
+            self._say(strAnswer, fncSay)
 
         self.objEngine.background(run, "assistant")
 
+    def _may_think(self, dblNow: float, *, blnCalled: bool = True) -> bool:
+        """Says if it may, and counts it. What nobody asked for leaves half of the hour for those who ask."""
+        while self._lstAnswers and dblNow - self._lstAnswers[0] > _HOUR:
+            self._lstAnswers.popleft()
+        intMost = self.objEngine.settings.objAssistant.intEachHour
+        blnFull = bool(intMost) and len(self._lstAnswers) >= (intMost if blnCalled else max(intMost // 2, 1))
+        if blnFull or self._intThinking >= _THINKING_MOST:
+            return False
+        self._lstAnswers.append(dblNow)
+        self._intThinking += 1
+        return True
+
+    def _thought(self) -> None:
+        """One thought less is on its way."""
+        with self._lckAll:
+            self._intThinking -= 1
+
+    # Natural talk
+
+    def _joins(
+        self,
+        strPlace: str,
+        strName: str,
+        strText: str,
+        fncFacts: Callable[[], list[str]],
+        fncSay: Callable[[str], None],
+    ) -> None:
+        """Hears a line of the chat. Commands and its own words are none."""
+        strAsked, dblNow = self.question(strText), time.time()
+        strMark = self.objEngine.settings.objChat.strMark or "!"
+        strMine = f"{self.objEngine.settings.objAssistant.strName.strip() or 'Joyeuse'}:".casefold()
+        if strAsked is None and strText.strip().casefold().startswith((strMark, "/", strMine)):
+            return
+        with self._lckAll:
+            objTalk = self._dicTalks.get(strPlace)
+            if objTalk is None or (objTalk.lstLines and dblNow - objTalk.lstLines[-1][0] > _REMEMBERS):
+                objTalk = self._dicTalks[strPlace] = Talk(fncFacts, fncSay)
+            objTalk.fncFacts, objTalk.fncSay = fncFacts, fncSay
+            objTalk.add(strName, strText.strip()[:_ASKED_MOST], dblNow)
+            objTalk.blnCalled = objTalk.blnCalled or strAsked is not None
+            objTalk.dblSince = objTalk.dblSince or dblNow
+            # People write a thought in several lines, so it waits a little for the next one, but not for ever.
+            dblWait = 0.0 if objTalk.blnCalled else _LISTENS
+            objTalk.dblDue = min(dblNow + dblWait, objTalk.dblSince + _LISTENS_MOST)
+
+    def _takes_part(self, strPlace: str, objTalk: Talk, dblNow: float) -> None:
+        """Thinks about what was said, when it is time, and says something or nothing."""
+        with self._lckAll:
+            if not objTalk.dblDue or dblNow < objTalk.dblDue or objTalk.blnThinking:
+                return
+            if not objTalk.blnCalled and dblNow - objTalk.dblThought < _BREATH:
+                return
+            blnCalled, strTold = objTalk.blnCalled, objTalk.told(dblNow)
+            strNew = "\n".join(
+                strText for dblAt, strName, strText in objTalk.lstLines if strName and dblAt >= objTalk.dblSince
+            )
+            if not self._may_think(dblNow, blnCalled=blnCalled):
+                return
+            objTalk.dblDue = objTalk.dblSince = 0.0
+            objTalk.blnCalled, objTalk.blnThinking, objTalk.dblThought = False, True, dblNow
+
+        def run() -> None:
+            """Thinks, and joins in."""
+            strAnswer = ""
+            try:
+                strAnswer = objTalk.named(self.answer(strTold, objTalk.fncFacts(), blnTalk=True, strNew=strNew))
+            except thinking.ThinkError as excError:
+                self.strProblem = str(excError)
+                strAnswer = self.objEngine.told(_NOT_NOW) if blnCalled else ""
+            finally:
+                self._thought()
+                with self._lckAll:
+                    objTalk.blnThinking = False
+                    if strAnswer:
+                        objTalk.add("", strAnswer, time.time())
+            if strAnswer:
+                self._say(strAnswer, objTalk.fncSay)
+
+        self.objEngine.background(run, f"assistant {strPlace}")
+
     # Answering
 
-    def answer(self, strAsked: str, lstFacts: list[str], strWho: str = "", *, blnAlways: bool = False) -> str:
+    def answer(
+        self, strAsked: str, lstFacts: list[str], strWho: str = "", *, blnTalk: bool = False, strNew: str = ""
+    ) -> str:
         """What it says to a question. ``strWho`` remembers the last ones of the same person for a while.
 
-        With ``blnAlways`` nobody called it, so it can also stay quiet. Then the answer is empty.
+        With ``blnTalk`` the question is what was said lately, and ``strNew`` the lines nobody answered yet. Then it can
+        also stay quiet, and the answer is empty.
         """
-        if _CARE.search(strAsked):
+        if _CARE.search(strNew if blnTalk else strAsked):
             return self.objEngine.told(CARE_SAYS)
         objOptions, dblNow = self.objEngine.settings.objAssistant, time.time()
         lstBefore = [tupOne[1:] for tupOne in self._dicBefore.get(strWho, ()) if dblNow - tupOne[0] < _REMEMBERS]
@@ -194,10 +315,10 @@ class Assistant(BaseRuntime):
         if objOptions.strNotes.strip():
             lstAll.append(f"From the people who run it: {objOptions.strNotes.strip()}")
         strOrder = _ORDER.format(name=objOptions.strName.strip() or "Joyeuse")
-        strOrder = f"{strOrder}\n{_ALWAYS}" if blnAlways else strOrder
-        strSaid = thinking.think(self.objEngine, strOrder, lstAll, lstBefore, strAsked, blnAlways=blnAlways)
+        strOrder = f"{strOrder}\n{_TALK}" if blnTalk else strOrder
+        strSaid = thinking.think(self.objEngine, strOrder, lstAll, lstBefore, strAsked, blnTalk=blnTalk)
         self.strProblem, strSaid = "", tidy(strSaid, objOptions.strName)
-        if blnAlways and not re.search(r"\w", strSaid):
+        if blnTalk and not re.search(r"\w", strSaid):
             return ""
         if self.objEngine.settings.dicFeatures.get("player_rules") and words.in_message(
             strSaid, self.objEngine.settings.objRules.lstWords
@@ -244,9 +365,7 @@ class Assistant(BaseRuntime):
 def tidy(strSaid: str, strName: str) -> str:
     """An answer on one line, without the marks of Markdown and without its own name before it."""
     strPlain = " ".join(re.sub(r"[*_`#]{1,3}(?=\S)|(?<=\S)[*_`]{1,3}", "", strSaid).split())
-    return (
-        re.sub(rf"^{re.escape(strName.strip())}\s*:\s*", "", strPlain, flags=re.IGNORECASE) if strName.strip() else strPlain
-    )
+    return re.sub(rf"^(?:{re.escape(strName.strip() or 'Joyeuse')}|You)\s*:\s*", "", strPlain, flags=re.IGNORECASE)
 
 
 def create(objEngine: Engine) -> Assistant:

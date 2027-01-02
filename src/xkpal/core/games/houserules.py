@@ -14,7 +14,7 @@ from ..settings.limits import LIMITS
 
 TELL, WARN, KICK, BAN = "tell", "warn", "kick", "ban"
 MANNERS = ((TELL, "Only tell me"), (WARN, "Warn"), (KICK, "Warn, then kick"))
-ANSWERS = (("command", "Only to commands"), ("name", "To its name and commands"), ("always", "Always"))
+ANSWERS = (("command", "Only to commands"), ("name", "When called by name"), ("always", "Natural talk"))
 PLAYERS, RANKS, MESSAGES, ASSISTANT = "Players", "Ranks", "Messages in the game", "Assistant"
 
 

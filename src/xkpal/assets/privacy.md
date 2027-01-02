@@ -32,7 +32,7 @@ Only when you connect the app with an account there:
 |---|---|
 | While Remote control is on | The name of your server, if it runs, how many players are on it, and its version |
 | For each server of another game that you show there | Also its ranking: the names of its players, their rank, rounds and wins, the rank the game itself gives them, and if they play on a PC or a console |
-| When a player asks the assistant in the game, and you chose Joyeuse on xkillerclan.com | The question, the last ones of the same player, and what everybody may know about the server. Not the name of the player. The website deletes it after four minutes at the latest |
+| When a player asks the assistant in the game, and you chose Joyeuse on xkillerclan.com | The question, the last ones of the same player, and what everybody may know about the server. In natural talk the last lines of the chat instead. Names of players become "Player 1". The website deletes it after four minutes at the latest |
 
 As every website, it sees your IP address too.
 
@@ -55,7 +55,7 @@ These are asked directly by your computer, and see your IP address. Most of them
 - **python.org and Python's package list, pypi.org:** newer versions of Python and of the packages in the app, and the player for video backgrounds.
 - **Steam:** the server and its updates. With your Steam key, also how long players have played, by the number of their account.
 - **FACEIT:** the level of players in Counter-Strike 2, by the number of their Steam account, when you add a key.
-- **The AI service you choose:** what players ask the assistant in the game, when you add a key. Not their names. A program at home gets the same, and nothing leaves your network then.
+- **The AI service you choose:** what players ask the assistant in the game, and in natural talk the last lines of the chat, when you add a key. Names of players become "Player 1". A program at home gets the same, and nothing leaves your network then.
 - **icanhazip.com:** your public address, when you ask the app for it.
 - **Your Dynamic DNS service:** your public address, when you turn that on.
 - **Mod sites:** Nexus Mods, Thunderstore and GitHub, when you look for mods.
