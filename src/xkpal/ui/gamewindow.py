@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit, QStackedWi
 
 from ..core import text
 from ..core.catalog import Setting
-from ..core.games import fence, form, houserules
+from ..core.games import fence, form, houserules, rounds
 from ..core.games.asking import Player
 from ..core.games.console import fresh
 from ..core.games.server import OFF, ON, GameServer
@@ -21,6 +21,7 @@ from ..core.language import Name, shown
 from ..core.schedule import parse_time
 from ..core.websites import copies
 from .forms import Form, Lines
+from .gamemaps import GameMaps
 from .gamemods import GameMods
 from .gameranking import GameRanking
 from .links import show_place
@@ -38,7 +39,9 @@ _WHY = {copies.BY_HAND: "Manual", copies.BEFORE: "Before a restore", "": "Schedu
 
 def tabs(objServer: GameServer) -> tuple[str, ...]:
     """The tabs of its window."""
-    return ("Console", "Settings", *(("Mods",) if objServer.mods.possible else ()), "Ranking", "Rules", "Backups", "Details")
+    lstMore = ["Maps"] if rounds.possible(objServer.objGame.strId) else []
+    lstMore += ["Mods"] if objServer.mods.possible else []
+    return ("Console", "Settings", *lstMore, "Ranking", "Rules", "Backups", "Details")
 
 
 def about(objServer: GameServer) -> tuple[str, str]:
@@ -125,6 +128,7 @@ class GameWindow(Ask):
         dicPages = {
             "Console": self._console(),
             "Settings": GameSettings(frmWindow, objServer),
+            **({"Maps": GameMaps(frmWindow, objServer)} if "Maps" in tabs(objServer) else {}),
             "Mods": self.pnlMods,
             "Ranking": self.pnlRanking,
             "Rules": self._house(),
@@ -166,7 +170,13 @@ class GameWindow(Ask):
     def _open(self, intTab: int) -> None:
         """Shows a tab, with what is new on it."""
         self.wgtStack.setCurrentIndex(intTab)
+        wgtNow = self.wgtStack.currentWidget()
         match tabs(self.objServer)[intTab]:
+            case "Settings" if not wgtNow.unsaved and "Maps" in tabs(self.objServer):
+                # The tab with the maps changes some of them too.
+                wgtNow.read()
+            case "Maps":
+                wgtNow.show_maps()
             case "Mods":
                 self.pnlMods.show_mods()
             case "Ranking":

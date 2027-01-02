@@ -210,6 +210,27 @@ def who(strTalk: str, intPort: int, strPassword: str) -> Now | None:
         return None
 
 
+def has(strTalk: str, intPort: int, strPassword: str) -> tuple[list[str], list[str]]:
+    """The maps and the game types one of the newer servers of Halo has right now, named the way it wants them."""
+    if strTalk not in HALO:
+        return [], []
+    try:
+        lstSaid = _ask_web(
+            strTalk, intPort, strPassword, *(("sv_maps", "sv_gametypes") if strTalk == "opence" else ("maps", "modes"))
+        )
+    except (TalkError, OSError):
+        return [], []
+    lstAll = []
+    for dicSaid in lstSaid:
+        dicData = dicSaid["data"] if isinstance(dicSaid.get("data"), dict) else {}
+        lstNames = [str(dicOne.get("reference") or dicOne.get("name") or "") for dicOne in dicData.get("entries") or ()]
+        if strTalk == "opence":
+            # A list for people. The name is the first word of each line.
+            lstNames = [re.split(r"[\s,]", strLine.strip())[0] for strLine in str(dicSaid["text"]).splitlines()]
+        lstAll.append([strName for strName in map(clean, lstNames) if strName and not strName.endswith(":")][:3000])
+    return lstAll[0], lstAll[1]
+
+
 _WAYS: dict[str, Callable[[int, str, str], str]] = {
     "source": lambda intPort, strPassword, strCommand: rcon.run(intPort, strPassword, strCommand),
     "goldsrc": _gold,

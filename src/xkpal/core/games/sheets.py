@@ -151,11 +151,18 @@ def _find_key(lstLines: Sequence[str], strPart: str, strKey: str) -> tuple[int, 
 def _change_key(lstLines: list[str], objSheet: Sheet, tupRule: Sequence[Any], strNew: str, blnPlain: bool) -> bool:
     """Writes one key. Says if it is in the file now."""
     strPart, strKey = str(tupRule[1]), str(tupRule[2])
+    if (
+        "." in strKey
+        and objSheet.strKind == "toml"
+        and (intWhole := _find_key(lstLines, strPart, strKey.split(".")[0])[0]) >= 0
+    ):
+        # Somebody wrote the whole group in one line. A file with both cannot be read.
+        del lstLines[intWhole]
     intAt, strOld, intPart, intLast = _find_key(lstLines, strPart, strKey)
     if intAt < 0 and objSheet.blnOnly:
         return False
     if objSheet.strKind == "toml":
-        strNew = toml.write(strNew, blnPlain=blnPlain, blnList=len(tupRule) > 3)
+        strNew = toml.write(strNew, blnPlain=blnPlain, blnList=tupRule[3:] == (1,))
         if intAt >= 0:
             strHas, intEnd = toml.whole(lstLines, intAt)
             strNew += strHas[len(toml.bare(strHas)) :]
@@ -174,6 +181,12 @@ def _change_key(lstLines: list[str], objSheet: Sheet, tupRule: Sequence[Any], st
         lstLines.pop()
     lstLines += [*([""] if lstLines else []), f"[{strPart}]", strLine, ""]
     return True
+
+
+def _leave_out(lstLines: list[str], tupRule: Sequence[Any], blnKnown: bool) -> None:
+    """Takes out a key that must not be there now. What only the file knows stays in it as a note."""
+    if (intAt := _find_key(lstLines, str(tupRule[1]), str(tupRule[2]))[0]) >= 0:
+        lstLines[intAt : intAt + 1] = [] if blnKnown else [f"# {lstLines[intAt].strip()}"]
 
 
 # JSON
@@ -434,16 +447,28 @@ def theirs(objGame: Game, pthRoot: Path) -> dict[str, str]:
 # Writing
 
 
-def _render(objGame: Game, objSheet: Sheet, strText: str, dicMine: dict[str, str]) -> tuple[str, set[str]]:
-    """The file with its new values, and which of them are in it now."""
+def _render(
+    objGame: Game, objSheet: Sheet, strText: str, dicMine: dict[str, str], dicAll: words.Choices
+) -> tuple[str, set[str]]:
+    """The file with its new values, and which of them are in it now.
+
+    Some games do not start with two keys that exclude each other. So a rule can name another setting at its end: the key is
+    there only while that one is chosen, or with a ! only while it is not. An empty one is then left out too.
+    """
     setDone: set[str] = set()
     if objSheet.strKind in ("line", "ini", "toml"):
         lstLines = strText.split("\n")
         for tupRule in objSheet.tupRules:
             strId = str(tupRule[0])
-            if strId not in dicMine:
+            strWith = tupRule[3] if len(tupRule) > 3 and isinstance(tupRule[3], str) else ""
+            strOther = strWith.lstrip("!")
+            if strId not in dicMine and strOther not in dicMine:
                 continue
-            strNew = dicMine[strId].replace("\r\n", "\n").replace("\n", "\\n")
+            strNew = str(dicAll.get(strId, "")).replace("\r\n", "\n").replace("\n", "\\n")
+            if strWith and (not strNew or bool(dicAll.get(strOther)) == strWith.startswith("!")):
+                _leave_out(lstLines, tupRule, strId in dicAll)
+                setDone.add(strId)
+                continue
             if objSheet.strKind == "line":
                 blnDone = _change_line(lstLines, tupRule, strNew, objSheet.blnOnly)
             else:
@@ -502,10 +527,10 @@ def write(
             # The whole file, the first time, with everything that was chosen until now.
             strNew, setIn = words.fill(strFirst, objGame, pthRoot, dicAll, strPassword), set(dicMine)
         elif blnThere or objSheet.strKind != "line":
-            strNew, setIn = _render(objGame, objSheet, strOld if blnThere else strFirst, dicMine)
+            strNew, setIn = _render(objGame, objSheet, strOld if blnThere else strFirst, dicMine, dicAll)
         else:
             # In a file with commands the settings go above those that start everything.
-            strNew, setIn = _render(objGame, objSheet, "", dicMine)
+            strNew, setIn = _render(objGame, objSheet, "", dicMine, dicAll)
             strNew = f"{strNew.strip(chr(10))}\n{strFirst}"
         setDone |= setIn
         if strNew != strOld or not blnThere:

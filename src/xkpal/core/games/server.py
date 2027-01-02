@@ -244,9 +244,10 @@ class GameServer:
         objRead = sheets.read(self.objGame, self.root, self.choices())
         return dicNow | {strId: strIs for strId, strIs in objRead.dicValues.items() if strId in dicNow}, objRead.strTrouble
 
-    def change(self, dicNew: dict[str, str]) -> str:
-        """Takes over changes from a form. Gives why not, or nothing."""
-        dicFields = {objField.strId: objField for objField in self.objGame.shown}
+    def change(self, dicNew: dict[str, str], *, blnHidden: bool = False) -> str:
+        """Takes over changes from a form. Gives why not, or nothing. ``blnHidden`` also takes what no form shows."""
+        lstFields = self.objGame.fields if blnHidden else self.objGame.shown
+        dicFields = {objField.strId: objField for objField in lstFields}
         for strId, strIs in dicNew.items():
             if (strWhy := self._wrong(strId, strIs, dicFields.get(strId))) is not None:
                 return strWhy

@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from .window import Window
 
 
-def _together(*lstParts: QWidget) -> QWidget:
+def together(*lstParts: QWidget) -> QWidget:
     """Some controls side by side at the end of a line."""
     wgtBox = QWidget()
     layBox = QHBoxLayout(wgtBox)
@@ -84,7 +84,7 @@ class GameMods(Page):
             btnDelete.setAccessibleDescription(objMod.strName)
             lstParts.insert(0, btnDelete)
         strIcon = "puzzle" if fncDelete is not None else "box"
-        self.pnlMods.add(Line(Name(objMod.strName), strAbout, _together(*lstParts), wgtLead=Icon(strIcon, "soft", 18)))
+        self.pnlMods.add(Line(Name(objMod.strName), strAbout, together(*lstParts), wgtLead=Icon(strIcon, "soft", 18)))
 
     def _change(self, fncDo: Callable[[], object]) -> None:
         """Changes the folder. A server that runs has read it already, and on Windows holds on to it."""
@@ -226,7 +226,7 @@ class FindGameMods(Ask):
             strAbout = (
                 f"{objFound.strSummary}\n{objFound.strAuthor} · {shown(text.count(objFound.intDownloads, 'download'))}"
             )
-            self.pnlFound.add(Line(Name(objFound.strName), Name(strAbout), _together(btnPage, btnGet)))
+            self.pnlFound.add(Line(Name(objFound.strName), Name(strAbout), together(btnPage, btnGet)))
         if not lstFound:
             self.pnlFound.add(label(strWhy or "No mods match this.", "soft"))
         btnBefore = button("Previous", lambda: self.look(self._intPage - 1))
