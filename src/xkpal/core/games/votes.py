@@ -15,6 +15,7 @@ from ..events import Kind, Level
 from . import talking
 
 if TYPE_CHECKING:
+    from ..settings import GameServerSettings
     from .server import GameServer
 
 ABOUT_KICK, ABOUT_MAP, ABOUT_ALL = "kick", "map", "all"
@@ -37,14 +38,19 @@ class Vote:
 
 
 class Votes:
-    """The votes on one server."""
+    """The votes on one server. For Palworld ``core/parts/chat.py`` has something that answers like one."""
 
     def __init__(self, objServer: GameServer) -> None:
         """Nobody votes yet."""
-        self._objServer, self._objOwn = objServer, objServer.objOwn
+        self._objServer = objServer
         self._objNow: Vote | None = None
         self._dicBegan: dict[str, float] = {}
         self.dicOut: dict[str, float] = {}
+
+    @property
+    def _objOwn(self) -> GameServerSettings:
+        """What the host chose."""
+        return self._objServer.objOwn
 
     def _may(self, strAbout: str) -> bool:
         """Says if the host allows votes about this."""

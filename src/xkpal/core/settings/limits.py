@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..language import NAMES
 from .app import InterfaceSettings, UseSettings
 from .games import GameServerSettings
-from .notices import AssistantSettings, EmailSettings
+from .notices import AssistantSettings, ChatSettings, EmailSettings
 from .remote import RemoteSettings, SiteSettings
 from .rewards import RewardSettings
 from .server import (
@@ -31,6 +31,7 @@ from .websites import WebsiteSettings, WebsitesSettings
 
 LIMITS: dict[tuple[type, str], tuple[float, float]] = {
     (AssistantSettings, "intEachHour"): (0, 5000),
+    (ChatSettings, "intVotePart"): (30, 100),
     (GameServerSettings, "intCopyHours"): (0, 720),
     (GameServerSettings, "intKeep"): (1, 200),
     (GameServerSettings, "intMemory"): (0, 1024),

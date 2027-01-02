@@ -183,6 +183,9 @@ class Bot(Page):
             objOptions,
             "blnCheckTwice",
         )
+        strHelp = "With !votekick and a name, and !yes to agree. At least three have to play."
+        pnlInside.switch("Players vote somebody out", strHelp, objOptions, "blnVotes")
+        pnlInside.number("Votes that are needed", "Of everybody who plays.", objOptions, "intVotePart", "%")
         wgtPane.layColumn.addWidget(pnlForm)
         pnlPeople = People(
             self.frmWindow,

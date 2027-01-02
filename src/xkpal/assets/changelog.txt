@@ -14,7 +14,7 @@ New
 - A list of whom you banned on each server, with the day, your reason and the way back: Console, Banned.
 - A ban can count on all your servers of a game. One that is off does it once it runs.
 - Why a server ended, in plain words: no memory left, a port that is taken, the wrong Java, a mod that does not fit and more.
-- Players can vote in the chat of a game: !votekick and !skip, and !yes to agree. You choose what about, how many have to agree, and the words. Whoever is voted out stays out for ten minutes.
+- Players can vote in the chat of a game: !votekick and !skip, and !yes to agree. You choose what about, how many have to agree, and the words. Whoever is voted out stays out for ten minutes. In Palworld too: Bots and commands, In the game, Players vote somebody out.
 - The page for visitors can show your servers of other games: the map, how many play, who plays and their ranks. Website, Add, Servers of other games.
 - Scripts for SAPP on the servers of Halo: Combat Evolved and Custom Edition: Mods, Add mod. Turning one on or off writes it into SAPP's own file.
 - A collection of the Workshop works where a mod does, and brings what is added to it later.

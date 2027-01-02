@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from conftest import Bench, until
+from conftest import MAVERICK, Bench, until
 from xkpal.core import access, actions, chat
 from xkpal.core.access import NotAllowed, Person, Role
 from xkpal.core.engine import Link
@@ -156,6 +156,29 @@ def test_commands_typed_in_the_game(bench: Bench, monkeypatch: pytest.MonkeyPatc
     type_in("no command")
     time.sleep(1)
     assert not lstSaid and bench.objEngine.objSnapshot.running
+
+
+def test_players_vote_in_palworld(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only when that is on, never about somebody with a role, and the others decide."""
+    lstAll = [{**MAVERICK, "name": strName, "userId": f"steam_{intAt}"} for intAt, strName in enumerate("ABCD", 1)]
+    (bench.pthRoot / "players.json").write_text(json.dumps(lstAll))
+    bench.up()
+    objEngine, objChat = bench.objEngine, bench.objEngine.settings.objChat
+    bench.enable("chat_commands")
+    until(lambda: len(objEngine.objSnapshot.tupPlayers or ()) == 4)
+    lstDone: list[str] = []
+    monkeypatch.setattr(objEngine, "say", lstDone.append)
+    monkeypatch.setattr(objEngine, "kick", lambda objWho, _strWhy, **_dicMore: lstDone.append(f"kick {objWho.strUserId}"))
+    objVotes = objEngine.objFeatures.get("chat_commands")._objVotes
+    assert not objVotes.heard("A", "!votekick B")
+    objChat.blnVotes, objChat.dicPeople["steam_4"] = True, "owner"
+    assert objVotes.heard("A", "!votekick D") and not lstDone
+    objVotes.heard("A", "!votekick B")
+    assert lstDone == ["A wants to remove B. Type !yes to agree. Votes needed: 3."]
+    for strWho in ("B", "C", "D"):
+        objVotes.heard(strWho, "!yes")
+    assert lstDone[1] == "kick steam_2"
+    until(lambda: any("B was voted out" in strTitle for strTitle in bench.titles()))
 
 
 # Telegram

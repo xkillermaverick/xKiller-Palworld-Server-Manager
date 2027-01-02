@@ -148,6 +148,9 @@ class ChatSettings:
     blnAnyoneCanView: bool = True
     # Ask for a code first, which only the real player gets to see. This needs PalDefender.
     blnCheckTwice: bool = True
+    # Players remove somebody together with !votekick, and how many percent have to agree.
+    blnVotes: bool = False
+    intVotePart: int = 60
 
 
 @dataclass(slots=True)

@@ -10,6 +10,7 @@ import logging
 import secrets
 import time
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from .. import access, actions, chat
@@ -17,6 +18,7 @@ from ..access import Person
 from ..engine import PROBLEMS, Engine
 from ..events import Kind, Level
 from ..features import BaseRuntime
+from ..games import votes
 from ..games.talking import TalkError
 from ..rest import Player
 from ..tasks import Task
@@ -46,6 +48,61 @@ class Waiting:
     dblUntil: float
 
 
+class PalworldPlace:
+    """Palworld, for the votes that the servers of every game have."""
+
+    def __init__(self, objEngine: Engine) -> None:
+        """There is no next map here."""
+        self.objEngine = objEngine
+        self.objGame = SimpleNamespace(actions=(), text=lambda _strKey: "kick")
+
+    @property
+    def objOwn(self) -> SimpleNamespace:
+        """What the host allows. Nobody who has a role here is voted out."""
+        objChat = self.objEngine.settings.objChat
+        lstTeam = [objOne.strName for objOne in self._players if objChat.dicPeople.get(objOne.strUserId)]
+        return SimpleNamespace(
+            strVotes=votes.ABOUT_KICK if objChat.blnVotes else "",
+            intVotePart=objChat.intVotePart,
+            lstTrusted=lstTeam,
+            strName="Palworld",
+        )
+
+    @property
+    def _players(self) -> tuple[Player, ...]:
+        """Who plays."""
+        return tuple(self.objEngine.objSnapshot.tupPlayers or ())
+
+    @property
+    def names(self) -> list[str]:
+        """Their names."""
+        return [objOne.strName for objOne in self._players]
+
+    def act(self, _strWhat: str, strName: str) -> None:
+        """Kicks somebody."""
+        lstFits = [objOne for objOne in self._players if objOne.strName == strName]
+        try:
+            if len(lstFits) == 1:
+                self.objEngine.kick(lstFits[0], "The others voted for that.", blnOurs=True)
+        except PROBLEMS as excError:
+            raise TalkError(str(excError)) from excError
+
+    def say_as(self, _strId: str, _strName: str, strUsual: str, _dicMore: dict[str, object]) -> None:
+        """Says it in the game."""
+        self.say_quietly(self.objEngine.told(strUsual))
+
+    def say_quietly(self, strText: str) -> None:
+        """Says something, and lets it be when that does not work."""
+        try:
+            self.objEngine.say(strText)
+        except PROBLEMS as excError:
+            logApp.info("The game did not say it: %s", excError)
+
+    def announce(self, strKind: str, strTitle: str, strDetail: str = "", strLevel: str = Level.INFO) -> None:
+        """Tells the owner."""
+        self.objEngine.announce_event(strKind, strTitle, strDetail, strLevel)
+
+
 class ChatCommands(BaseRuntime):
     """Reads the chat and does what allowed players ask for."""
 
@@ -55,6 +112,7 @@ class ChatCommands(BaseRuntime):
         self._objEar = chat.Ear(objEngine)
         self._dicLast: dict[str, float] = {}
         self._dicWaiting: dict[str, Waiting] = {}
+        self._objVotes = votes.Votes(PalworldPlace(objEngine))
 
     def start(self) -> None:
         """Asks for the player list, because a name alone proves nothing."""
@@ -68,8 +126,11 @@ class ChatCommands(BaseRuntime):
         """Reads what is new."""
         strMark = self.objEngine.settings.objChat.strMark or "!"
         for objSaid in self._objEar.heard():
+            if self._objVotes.heard(objSaid.objPlayer.strName, objSaid.strText):
+                continue
             if objSaid.strText.startswith(strMark):
                 self._heard(objSaid.objPlayer, objSaid.strText.removeprefix(strMark).strip(), dblNow)
+        self._objVotes.look(dblNow)
 
     def person(self, objPlayer: Player) -> Person:
         """Who this player is, and what they may do here."""
