@@ -14,7 +14,7 @@ env:
   NAME: xKiller Outpost
   # The app had another name in this version. Whoever has it must not lose anything by the next one.
   BEFORE: xKiller Palworld Server Manager
-  OLD: https://github.com/xkillermaverick/xKiller-Palworld-Server-Manager/releases/download/v3.6.0/xKiller-Palworld-Manager-3.6.0
+  OLD: https://github.com/xkillermaverick/xKillerOutpost/releases/download/v3.6.0/xKiller-Palworld-Manager-3.6.0
   FORCE_COLOR: ""
 
 jobs:

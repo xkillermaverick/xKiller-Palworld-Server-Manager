@@ -20,7 +20,7 @@ from ...download import DownloadError, download, fetch_json
 from ...modstore.goods import Found
 from ...modstore.nexus import moment
 from ...tasks import Task
-from ..fetch import unpack
+from ..opening import unpack
 from . import Mod, Store
 
 _SITE = "https://thunderstore.io"

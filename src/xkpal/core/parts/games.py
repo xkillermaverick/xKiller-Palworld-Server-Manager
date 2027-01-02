@@ -167,11 +167,11 @@ class Games(BaseRuntime):
             raise GameError("There is something else in this folder. Choose an empty one.")
         if any(Path(objOwn.strFolder) == pthRoot for objOwn in self.options.lstServers):
             raise GameError("This server is on the list already.")
-        if objGame.strId in RULES and not blnAgreed and not fetch.agreed(pthRoot):
+        if objGame.strId in RULES and not blnAgreed and not fetch.agreed(pthRoot / objGame.text("in")):
             raise GameError("Agree to the rules of Minecraft first.")
         pthRoot.mkdir(parents=True, exist_ok=True)
         if objGame.strId in RULES and blnAgreed:
-            fetch.agree(pthRoot)
+            fetch.agree(pthRoot / objGame.text("in"))
         dicTheirs = sheets.theirs(objGame, pthRoot) if blnThere else {}
         dicSecrets = {objField.strId for objField in objGame.fields if objField.strKind == "secret"}
         dicChosen = {

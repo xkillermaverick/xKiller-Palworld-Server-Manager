@@ -418,7 +418,27 @@ class GameServer:
                     (self.objGame.number("shop"), lstItems),
                 )
             self._place_items()
-        fetch.Fetcher(self.objGame, self.root, self.choices(), objTask).run()
+
+        def bring(intApp: int, pthTo: Path, blnFree: bool) -> None:
+            """Files of a game from Steam that its server needs."""
+            if not blnFree and not self.objOwn.strAccount:
+                raise GameError(
+                    "The server needs files of the game. Enter your Steam account, or copy them into its folder."
+                )
+            objTask.update("Waiting for another download")
+            with self.objPart.lckSteam:
+                self.objEngine.steamcmd.install_game(
+                    intApp,
+                    pthTo,
+                    lambda: any(pthTo.iterdir()),
+                    objTask,
+                    objTask.update,
+                    "" if blnFree else self.objOwn.strAccount,
+                    blnWindows=True,
+                )
+
+        pthTools = self.objPart.pthOwn.parent / "7-zip"
+        fetch.Fetcher(self.objGame, self.root, self.choices(), objTask, pthTools, bring).run()
         if not self.there:
             raise GameError(f"The server of {self.objGame.strName} did not arrive complete. Try again.")
         loaders.again(self.root, self.own, objTask)
@@ -440,7 +460,7 @@ class GameServer:
                     raise
                 # Better the version from yesterday than none.
                 self.objEngine.report_problem(f"{self.objOwn.strName} was not updated", str(excError))
-        if self.objGame.strId in RULES and not fetch.agreed(self.root):
+        if self.objGame.strId in RULES and not fetch.agreed(self.root / self.objGame.text("in")):
             raise GameError("Agree to the rules of Minecraft first.")
         if shutil.disk_usage(self.root).free < _ROOM:
             raise GameError("The disk is nearly full. Make some room first.")

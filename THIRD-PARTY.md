@@ -47,6 +47,7 @@ These are separate programs. They come from their own makers, are not part of ou
 | [Eclipse Temurin](https://adoptium.net), the Java that some of them need | GPL-2.0 with the Classpath Exception | Yes |
 | [.NET](https://github.com/dotnet/core/blob/main/license-information.md) by Microsoft, which some of them need | MIT | Yes |
 | [Paper](https://github.com/PaperMC/Paper) and [Fabric](https://fabricmc.net), servers for Minecraft | GPL-3.0 with MIT parts, and Apache-2.0 | Yes |
+| [7-Zip](https://www.7-zip.org/) 26.00 by Igor Pavlov, to open installers of game servers. On Windows its 9.20 opens it first | [LGPL-2.1 or later, with parts under BSD](https://www.7-zip.org/license.txt) | Yes |
 | SteamCMD by Valve | [Steam Subscriber Agreement](https://store.steampowered.com/subscriber_agreement/) | Ask Valve first |
 | [PalDefender](https://github.com/Zvendson/PalDefender) by Zvendson | MIT | Yes |
 | [UE4SS for Palworld](https://github.com/Okaetsu/RE-UE4SS) by Okaetsu | MIT | Yes |

@@ -223,8 +223,12 @@ class SteamCmd:
         fncLine: Line,
         strAccount: str = "",
         tupItems: tuple[int, list[str]] = (0, []),
+        *,
+        blnWindows: bool = False,
     ) -> None:
         """Installs or updates the server of another game, with items of its Workshop. ``fncThere`` says if it is there.
+
+        ``blnWindows`` asks for the files for Windows on every system: maps and sounds are the same for all.
 
         Steam gives some of them only to an account that owns the game. Somebody has signed in with it here before.
         """
@@ -233,7 +237,8 @@ class SteamCmd:
         intShop, lstItems = tupItems
         lstLast = [strWord for strItem in lstItems for strWord in ("+workshop_download_item", str(intShop), strItem)]
         strName = tidy_account(strAccount) if strAccount else "anonymous"
-        self._install(intApp, pthRoot, fncThere, objTask, fncLine, [], lstLast, strName)
+        lstFirst = other_system(True) if blnWindows and not WINDOWS else []
+        self._install(intApp, pthRoot, fncThere, objTask, fncLine, lstFirst, lstLast, strName)
         if LINUX:
             self._share_steam_library()
 

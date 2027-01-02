@@ -34,7 +34,7 @@ _ABOUT = {
 }
 # And what their players need.
 _NEEDS = {
-    "halo-pc": "Halo: Combat Evolved for Windows, without mods.",
+    "halo-pc": "Halo: Combat Evolved for Windows or Mac, without mods.",
     "halo-ce": "Halo: Custom Edition, without mods.",
     "halo-opence": "OpenCE, and the maps of their own Halo.",
     "halo-2-lan": "Halo 2 for Windows, without mods, in the same network.",
@@ -179,6 +179,10 @@ class Port:
     intOffset: int
 
 
+# The texts of a step, in the order of the class below.
+_STEP = ("do", "on", "from", "to", "what", "as", "name", "sub", "v", "only", "then")
+
+
 @dataclass(frozen=True, slots=True)
 class Step:
     """One step on the way of a server that Steam does not have."""
@@ -192,6 +196,8 @@ class Step:
     strName: str
     strSub: str
     strVersion: str
+    strOnly: str
+    strThen: str
     blnOpen: bool
     blnUp: bool
     blnKeep: bool
@@ -356,7 +362,7 @@ class Game:
         """How to get the server, or what has to be done after Steam brought it."""
         return tuple(
             Step(
-                *(_text(dicRow, strKey) for strKey in ("do", "on", "from", "to", "what", "as", "name", "sub", "v")),
+                *(_text(dicRow, strKey) for strKey in _STEP),
                 blnOpen=bool(dicRow.get("open")),
                 blnUp=bool(dicRow.get("up")),
                 blnKeep=bool(dicRow.get("keep")),
@@ -405,7 +411,7 @@ class Game:
     @property
     def elsewhere(self) -> bool:
         """Says if its maker has the server for this system, without Steam."""
-        return any(objStep.strDo in ("url", "git", "jq", "page") and objStep.here for objStep in self.steps)
+        return any(objStep.strDo in ("url", "git", "jq", "page", "list") and objStep.here for objStep in self.steps)
 
     @property
     def installs(self) -> bool:
@@ -418,7 +424,9 @@ class Game:
 
     @property
     def needs_account(self) -> bool:
-        """Says if Steam gives the server only to an account that owns the game."""
+        """Says if Steam gives the server, or files it needs, only to an account that owns the game."""
+        if any(objStep.strDo == "steam" and objStep.here and objStep.strVersion != "free" for objStep in self.steps):
+            return True
         return bool(self.steam) and not self.flag("open") and not self.elsewhere and self.strId != "minecraft-java"
 
 

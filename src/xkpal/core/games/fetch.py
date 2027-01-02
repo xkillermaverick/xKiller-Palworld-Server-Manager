@@ -11,17 +11,18 @@ from __future__ import annotations
 import contextlib
 import fnmatch
 import hashlib
+import html
 import json
 import platform
 import re
 import shutil
-import subprocess
 import tarfile
 import zipfile
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
 from .. import files
 from ..download import DownloadError, download, fetch_bytes, fetch_json, peek
@@ -29,9 +30,10 @@ from ..layout import MAC, WINDOWS
 from ..tasks import Task
 from . import sheets, words
 from .catalog import SYSTEM, Game, Step
+from .opening import Opener
 
 NOTES = ".outpost-fetched.json"
-_PART, _OPENED = ".outpost-download", ".outpost-opening"
+_PART, _OPENED, _STEAM = ".outpost-download", ".outpost-opening", ".outpost-steam"
 _LARGEST = 60 * 1024**3
 _MOJANG = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 _ASSET = re.compile(r"\$\.assets\[\?\(@\.name =~ /(?P<fits>.+)/\)\]\.browser_download_url")
@@ -79,10 +81,15 @@ def _address(objStep: Step) -> tuple[str, str]:
     elif objStep.strDo == "jq":
         strIs = pick(fetch_json(objStep.strFrom, intLimit=16 * 1024**2), objStep.strWhat)
     elif objStep.strDo == "page":
-        mchIs = re.search(objStep.strWhat, fetch_bytes(objStep.strFrom).decode("utf-8", "replace"))
-        strIs = (mchIs[1] if mchIs.groups() else mchIs[0]) if mchIs else ""
+        strIs = _found(objStep.strFrom, objStep.strWhat, blnNewest=objStep.strVersion == "newest")
     if strIs and objStep.strAs:
         strIs = objStep.strAs.replace("{0}", quote(strIs, safe=""))
+    elif strIs and objStep.strDo == "page":
+        strIs = urljoin(objStep.strFrom, strIs)
+    if strIs and objStep.strThen:
+        # The link itself is on a second page.
+        strLink = _found(strIs, objStep.strThen)
+        strIs = urljoin(strIs, strLink) if strLink else ""
     if not strIs.startswith("https://"):
         return "", ""
     return strIs, unquote(urlsplit(strIs).path).rpartition("/")[2]
@@ -96,34 +103,34 @@ def _inside(pthRoot: Path, strPath: str) -> Path:
     return pthAt
 
 
-def unpack(pthPacked: Path, pthTo: Path) -> None:
-    """Opens an archive into an empty folder. Python's own means never write outside of it."""
-    with pthPacked.open("rb") as filPacked:
-        bytHead = filPacked.read(4)
-    if bytHead[:2] == b"PK":
-        with files.open_zip(pthPacked) as filZip:
-            filZip.extractall(pthTo)  # noqa: S202 - Python keeps every name inside of the folder.
-        return
-    with contextlib.suppress(tarfile.ReadError), tarfile.open(pthPacked) as filTar:
-        filTar.extractall(pthTo, filter="data")
-        return
-    # shortcut: .7z goes to the "tar" of Windows or a 7z that is there. A Python part for it if more games pack this way.
-    strTool = shutil.which("7z") or shutil.which("7zz")
-    lstCommand = (
-        [strTool, "x", f"-o{pthTo}", "-y", str(pthPacked)] if strTool else ["tar", "-xf", str(pthPacked), "-C", str(pthTo)]
-    )
-    intFlags = subprocess.CREATE_NO_WINDOW if WINDOWS else 0
-    prcDone = subprocess.run(lstCommand, capture_output=True, timeout=1800, check=False, creationflags=intFlags)
-    if prcDone.returncode:
-        raise FetchError("The archive could not be opened. Install 7-Zip and try again.")
+def _found(strFrom: str, strWhat: str, *, blnNewest: bool = False) -> str:
+    """The first place on a page that fits, or the one with the highest version."""
+    strPage = fetch_bytes(strFrom).decode("utf-8", "replace")
+    lstFits = [mchIs[1] if mchIs.groups() else mchIs[0] for mchIs in re.finditer(strWhat, strPage)]
+    if blnNewest:
+        lstFits.sort(key=lambda strOne: [int(strPart) for strPart in re.findall(r"\d+", strOne)], reverse=True)
+    return html.unescape(lstFits[0]) if lstFits else ""
+
+
+def _fits(strName: str, strOnly: str) -> bool:
+    """Says if a file is wanted: every one, only some ("a*|b*"), or all but some ("!a*|b*")."""
+    lstWords = strOnly.removeprefix("!").split("|")
+    return not strOnly or any(fnmatch.fnmatch(strName, strOne) for strOne in lstWords) != strOnly.startswith("!")
+
+
+# The number at Steam, the folder, and if it is free for everybody.
+Bring = Callable[[int, Path, bool], None]
 
 
 class Fetcher:
     """Gets everything for one server."""
 
-    def __init__(self, objGame: Game, pthRoot: Path, dicChosen: words.Choices, objTask: Task) -> None:
-        """Reads what was fetched before."""
+    def __init__(
+        self, objGame: Game, pthRoot: Path, dicChosen: words.Choices, objTask: Task, pthTools: Path, fncSteam: Bring
+    ) -> None:
+        """Reads what was fetched before. ``fncSteam`` brings something from Steam into a folder."""
         self._objGame, self._pthRoot, self._dicChosen, self._objTask = objGame, pthRoot, dicChosen, objTask
+        self._objOpener, self._fncSteam = Opener(pthTools, objTask), fncSteam
         varNotes = files.read_json(pthRoot / NOTES)
         self._dicHad: dict[str, str] = varNotes if isinstance(varNotes, dict) else {}
         self._blnNew = False
@@ -201,6 +208,14 @@ class Fetcher:
                     pthTo.write_text(objStep.strFrom, "utf-8")
             case "run":
                 self._may_run(objStep.strTo)
+            case "move":
+                for pthFrom in sorted(self._pthRoot.glob(objStep.strFrom))[-1:]:
+                    files.remove_tree(pthTo) if pthTo.is_dir() else pthTo.unlink(missing_ok=True)
+                    files.replace_with_retry(pthFrom, pthTo)
+            case "steam":
+                self._from_steam(objStep, pthTo)
+            case "list":
+                self._many(objStep, pthTo)
             case "open":
                 pthFrom = _inside(self._pthRoot, objStep.strFrom)
                 if not pthFrom.is_file():
@@ -248,13 +263,16 @@ class Fetcher:
         self._blnNew = True
 
     def _open(self, pthPacked: Path, pthTo: Path, objStep: Step) -> None:
-        """Opens an archive beside the game, and moves it in. What the server made itself stays."""
+        """Opens an archive beside the game, and moves it in."""
         self._objTask.update("Unpacking", blnCanCancel=True)
         pthWork = self._pthRoot / _OPENED
         shutil.rmtree(pthWork, ignore_errors=True)
         pthWork.mkdir()
-        unpack(pthPacked, pthWork)
-        pthFrom = pthWork
+        self._objOpener.unpack(pthPacked, pthWork)
+        self._bring_in(pthWork, pthTo, objStep)
+
+    def _bring_in(self, pthFrom: Path, pthTo: Path, objStep: Step) -> None:
+        """Moves files from beside the game to their place. What the server made itself stays."""
         for strPart in objStep.strSub.split("/") if objStep.strSub else ():
             lstFits = [
                 pthOne for pthOne in sorted(pthFrom.iterdir()) if pthOne.is_dir() and fnmatch.fnmatch(pthOne.name, strPart)
@@ -272,7 +290,10 @@ class Fetcher:
         for pthOne in sorted(pthFrom.rglob("*")):
             pthNew = pthTo / pthOne.relative_to(pthFrom)
             if pthOne.is_dir() and not pthOne.is_symlink():
-                pthNew.mkdir(parents=True, exist_ok=True)
+                if not objStep.strOnly:
+                    pthNew.mkdir(parents=True, exist_ok=True)
+                continue
+            if not _fits(pthOne.relative_to(pthFrom).as_posix(), objStep.strOnly):
                 continue
             blnTheirs = _LISTS.fullmatch(pthOne.name) or (
                 blnWorld and pthWorld is not None and pthNew.is_relative_to(pthWorld)
@@ -281,6 +302,37 @@ class Fetcher:
                 continue
             pthNew.parent.mkdir(parents=True, exist_ok=True)
             files.replace_with_retry(pthOne, pthNew)
+
+    def _from_steam(self, objStep: Step, pthTo: Path) -> None:
+        """Files of a game that its people own, through their own account. Once, and never when they are there already."""
+        if any(pthTo.glob(objStep.strName)):
+            return
+        pthWork = self._pthRoot / _STEAM
+        self._fncSteam(int(objStep.strFrom), pthWork, objStep.strVersion == "free")
+        self._bring_in(pthWork, pthTo, objStep)
+        if not any(pthTo.glob(objStep.strName)):
+            raise FetchError(f"The server of {self._objGame.strName} did not arrive complete. Try again.")
+        files.remove_tree(pthWork)
+        self._blnNew = True
+
+    def _many(self, objStep: Step, pthTo: Path) -> None:
+        """Every file on a list with names and checksums, as the launchers of some makers do it. Only what is new."""
+        strList = _found(objStep.strFrom, objStep.strWhat)
+        if not strList.startswith("https://"):
+            strHost = urlsplit(objStep.strFrom).hostname
+            raise FetchError(f"{self._objGame.strName} was not found at {strHost}. Try again later.")
+        for mchOne in re.finditer(objStep.strThen, fetch_bytes(strList).decode("utf-8", "replace")):
+            self._objTask.check()
+            strName, strSum = mchOne["name"], mchOne["sum"]
+            pthFile = _inside(pthTo, strName)
+            if not _fits(strName, objStep.strOnly) or (pthFile.is_file() and _sha1(pthFile) == strSum):
+                continue
+            pthPart = self._load(objStep.strAs.replace("{0}", strSum), strName)
+            if _sha1(pthPart) != strSum:
+                raise FetchError("The download does not match its published checksum, so it was deleted.")
+            pthFile.parent.mkdir(parents=True, exist_ok=True)
+            files.replace_with_retry(pthPart, pthFile)
+            self._blnNew = True
 
     # What some servers need
 
@@ -293,7 +345,7 @@ class Fetcher:
         pthWork = self._pthRoot / _OPENED
         shutil.rmtree(pthWork, ignore_errors=True)
         pthWork.mkdir()
-        unpack(pthPart, pthWork)
+        self._objOpener.unpack(pthPart, pthWork)
         lstAll = list(pthWork.iterdir())
         pthFrom = lstAll[0] if blnOneDeep and len(lstAll) == 1 else pthWork
         if MAC and (pthFrom / "Contents" / "Home").is_dir():
@@ -317,6 +369,11 @@ class Fetcher:
 
     def _net(self, strVersion: str) -> None:
         """Microsoft's .NET, into the folder "dotnet" of the server."""
+        strAbout = str(Path(self._objGame.program).with_suffix(".runtimeconfig.json"))
+        with contextlib.suppress(OSError):
+            # What it was built for stands beside it, and is newer than what is known here.
+            strWhole = (self._pthRoot / strAbout).read_text("utf-8-sig", "replace")
+            strVersion = mchIs[1] if (mchIs := re.search(r'"version":\s*"(\d+\.\d+)', strWhole)) else strVersion
         strVersion = strVersion if re.fullmatch(r"\d+\.\d+", strVersion) else "8.0"
         strSystem = {"win": "win", "mac": "osx"}.get(SYSTEM, "linux")
         strArch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
@@ -373,6 +430,12 @@ class Fetcher:
         self._blnNew = True
 
 
+def _sha1(pthFile: Path) -> str:
+    """The checksum some makers publish."""
+    with pthFile.open("rb") as filOne:
+        return hashlib.file_digest(filOne, "sha1").hexdigest()
+
+
 def java_of(pthJar: Path) -> str:
     """The Java a server of Minecraft wants, as it stands in its program."""
     with (
@@ -397,4 +460,5 @@ def agreed(pthRoot: Path) -> bool:
 
 def agree(pthRoot: Path) -> None:
     """Writes down that the person agreed, after the link to the rules."""
+    pthRoot.mkdir(parents=True, exist_ok=True)
     (pthRoot / "eula.txt").write_text("# Agreed to in xKiller Outpost: https://aka.ms/MinecraftEULA\neula=true\n", "utf-8")

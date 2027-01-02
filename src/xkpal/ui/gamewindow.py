@@ -449,7 +449,7 @@ class GameWindow(Ask):
         if objGame.number("shop"):
             wgtItems = Lines(objOwn.lstItems, "3625223587", self._items, "Add mod")
             frmMore.add(Line("Workshop mods", "The number in the address of each mod.", wgtItems, blnStacked=True))
-        if objGame.steam:
+        if objGame.steam or objGame.needs_account:
             self.txtAccount = frmMore.text(
                 "Steam account",
                 "Steam gives this server only to people who own the game."

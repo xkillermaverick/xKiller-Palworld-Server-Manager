@@ -1,0 +1,51 @@
+name: Real downloads
+
+# Fetches the servers that Steam does not have, or looks what is new in other projects. Only started by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: The computer it runs on
+        type: choice
+        options: [ubuntu-latest, windows-latest]
+        default: ubuntu-latest
+      for:
+        description: win or lin, when the servers for another system are wanted
+        default: ""
+      games:
+        description: Ids from the list of games. A minus for none, nothing for all
+        default: ""
+      projects:
+        description: A day and projects, like 2026-12-15 owner/project
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  run:
+    runs-on: ${{ inputs.system }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Install
+        run: python -m pip install --editable .
+      - name: Look what is new in other projects
+        if: inputs.projects != ''
+        run: python tools/projects.py $PROJECTS
+        shell: bash
+        env:
+          PROJECTS: ${{ inputs.projects }}
+      - name: Fetch the servers
+        if: inputs.games != '-'
+        run: python tools/real_fetch.py realfetch ${SYSTEM:+--as "$SYSTEM"} $GAMES
+        shell: bash
+        env:
+          SYSTEM: ${{ inputs.for }}
+          GAMES: ${{ inputs.games }}

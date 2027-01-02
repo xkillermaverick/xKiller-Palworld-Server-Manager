@@ -24,7 +24,7 @@ def how(objGame: catalog.Game) -> str:
     """How its server gets here."""
     if not objGame.installs:
         return "Manual"
-    return "Steam, with your account" if objGame.needs_account and not objGame.elsewhere else "Automatic"
+    return "Steam, with your account" if objGame.needs_account else "Automatic"
 
 
 class AddGame(Ask):
@@ -117,7 +117,9 @@ class AddGame(Ask):
             self.wgtFolder.lblHelp.setText(strFolder if self.strFolder else shown(strFolder))
             self.wgtFolder.lblHelp.setVisible(True)
             self.wgtAccount.setVisible(objGame.needs_account and objGame.installs)
-            blnRules = objGame.strId in RULES and not (self.strFolder and fetch.agreed(Path(self.strFolder)))
+            blnRules = objGame.strId in RULES and not (
+                self.strFolder and fetch.agreed(Path(self.strFolder) / objGame.text("in"))
+            )
             self.wgtRules.setVisible(blnRules)
             self.btnGo.setEnabled((not blnBring or bool(self.strFolder)) and (not blnRules or self.chkRules.isChecked()))
         else:

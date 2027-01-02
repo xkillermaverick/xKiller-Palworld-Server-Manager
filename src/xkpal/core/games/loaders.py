@@ -17,7 +17,7 @@ from ..download import DownloadError, download, fetch_json
 from ..files import read_json, write_json
 from ..layout import LINUX, WINDOWS
 from ..tasks import Task
-from .fetch import unpack
+from .opening import unpack
 from .stores import OFF, Mod
 from .stores.thunder import PACKS, newest, opened
 
