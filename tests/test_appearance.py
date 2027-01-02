@@ -1,9 +1,11 @@
 """The page that changes how the app looks, with its steps back and the files for whole looks."""
 
+import gc
 import zipfile
 
 import pytest
 from PySide6.QtGui import QColor, QImage
+from PySide6.QtWidgets import QApplication, QWidget
 
 from conftest import spin
 from xkpal.core import arrangement, lookfile, skin
@@ -22,6 +24,23 @@ def look(window, bench):
 def form(frmPage, typForm):
     """One group of the page."""
     return frmPage.findChild(typForm)
+
+
+def test_nothing_is_thrown_away_while_the_look_changes(window):
+    """Qt crashed when Python cleaned up a closed window in the middle of it."""
+    lstCleans = []
+
+    class Listens(QWidget):
+        """Hears of the new look."""
+
+        def changeEvent(self, _objEvent):
+            """Writes down if Python may clean up right now."""
+            lstCleans.append(gc.isenabled())
+
+    wgtListens = Listens(window)
+    theme.apply(QApplication.instance(), "light")
+    theme.apply(QApplication.instance(), "dark", blnLarge=True)
+    assert wgtListens and lstCleans and not any(lstCleans) and gc.isenabled()
 
 
 def test_a_slider_changes_the_look_and_one_step_goes_back(look, bench):

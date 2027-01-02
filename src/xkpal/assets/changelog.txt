@@ -70,6 +70,7 @@ New
 - Alerts on Discord and by email carry the newest seal of the event log. Paste one into the event log, and it says if the log was written anew since then.
 
 Fixed
+- The app could crash while the look changed, for example between light and dark.
 - On a Mac with an Intel chip and macOS 26 the app could stand still with its first window.
 - Sentences with a date in the control panel stayed half English in German, Russian and Korean. Its short messages use the width of a phone.
 - What a player did is now translated for names of two words too, and countdowns are worded right in eleven more languages.

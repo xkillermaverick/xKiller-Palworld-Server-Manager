@@ -6,6 +6,7 @@ is chosen, and system colors only where they mean something. Corners and letters
 
 from __future__ import annotations
 
+import gc
 import re
 import sys
 from dataclasses import asdict
@@ -290,12 +291,19 @@ def apply(
         objHints.colorScheme() is not Qt.ColorScheme.Light if objScheme is Qt.ColorScheme.Unknown else strChoice == "dark"
     )
     objCurrent = colors.look(blnDark, strAccent, objFile, dicMixed, objSkin.tint)
-    objApp.setFont(body_font(14))
-    _colored(objApp)
     strSheet = SHEET % _values(blnDark)
     if small_letters():
         strSheet = re.sub(r"(?<=font-size: )1[2-5](?=px)", lambda mchSize: str(int(mchSize[0]) + 1), strSheet)
-    objApp.setStyleSheet(strSheet)
+    # Qt goes through a list of all widgets here. When Python throws away one of a closed window meanwhile, it crashes.
+    blnCleans = gc.isenabled()
+    gc.disable()
+    try:
+        objApp.setFont(body_font(14))
+        _colored(objApp)
+        objApp.setStyleSheet(strSheet)
+    finally:
+        if blnCleans:
+            gc.enable()
 
 
 def wear(objApp: QApplication, objInterface: InterfaceSettings, pthThemes: Path, blnFingers: bool = False) -> None:
