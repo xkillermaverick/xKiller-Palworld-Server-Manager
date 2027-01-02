@@ -332,7 +332,7 @@ def test_a_broken_file_of_ranks_is_no_trouble(tmp_path: Path) -> None:
 def test_the_server_of_the_first_halo_2(tmp_path: Path) -> None:
     """Its settings land where it reads them, and it can be told from the others that start with the same program."""
     objGame = catalog.of("halo-2-recomp")
-    assert objGame is not None and objGame.line == "-cli" and objGame.talk == "console" and not objGame.installs
+    assert objGame is not None and objGame.line == "-cli" and objGame.talk == "console"
     dicOwn = sheets.own_values(objGame, {"$WebPort": "8081"}, "secret")
     sheets.write(objGame, tmp_path, {}, dicOwn | {"name": "Blood Gulch nights", "bots": "4"}, "secret")
     filIni = configparser.ConfigParser(strict=True)

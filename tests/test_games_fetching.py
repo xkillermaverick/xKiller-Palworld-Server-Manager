@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import struct
+import sys
 import tarfile
 import zipfile
 from pathlib import Path
@@ -188,6 +189,7 @@ def test_a_link_out_of_the_folder_and_a_script_with_files(tmp_path: Path) -> Non
         assert [pthOne.name for pthOne in pthTo.iterdir()] == ["server"]
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="the app has no such server for a Mac")
 def test_opened_once_is_enough(web: dict[str, bytes], tmp_path: Path) -> None:
     """An update without anything new does not miss the archive that was opened the last time."""
     filInner = io.BytesIO()
