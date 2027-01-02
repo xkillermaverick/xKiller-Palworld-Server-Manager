@@ -18,6 +18,19 @@ SYSTEM = "win" if WINDOWS else "lin" if LINUX else "mac"
 # What the server itself has, and not its form: the ports, the most players and the password for commands.
 MOST, PASSWORD = "$MaxUsers", "$RemoteAdminPassword"
 # What people need to play there, when the game alone is not enough or there are several of them.
+# What the servers of Halo are, because several of them have the same game.
+_ABOUT = {
+    "halo-pc": "The first Halo, as it was sold for PC.",
+    "halo-ce": "The free edition of the first Halo, for maps that players made.",
+    "halo-opence": "The first Halo, rebuilt by fans for the computers of today.",
+    "halo-2-lan": "The PC game of 2007 as it was sold. Only for your home network.",
+    "halo-2": "The PC game of 2007, with the free mod that brought it back online.",
+    "halo-2-recomp": "The Xbox game of 2004, rebuilt by fans for PC. With bots.",
+    "halo3-project-reclaimer": "The games from The Master Chief Collection, in one server by fans. With bots and campaigns.",
+    "halo-4": "The game from The Master Chief Collection, in a server by fans that is not finished.",
+    "halo-online": "The multiplayer of Halo 3 as a free PC game, kept alive by fans.",
+}
+# And what their players need.
 _NEEDS = {
     "halo-pc": "Halo: Combat Evolved for Windows, without mods.",
     "halo-ce": "Halo: Custom Edition, without mods.",
@@ -219,6 +232,11 @@ class Game:
     def needs(self) -> str:
         """What people need to play there, when that is worth saying."""
         return _NEEDS.get(self.strId, "")
+
+    @property
+    def about(self) -> str:
+        """What it is, when its name alone does not say that."""
+        return _ABOUT.get(self.strId, "")
 
     @property
     def steam(self) -> int:

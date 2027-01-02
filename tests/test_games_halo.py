@@ -361,3 +361,11 @@ def test_every_halo_says_what_players_need() -> None:
     assert [
         objGame.strId for objGame in catalog.all_games() if objGame.strName.startswith("Halo") and not objGame.needs
     ] == []
+
+
+def test_no_server_gets_our_name() -> None:
+    """The name in the public list is the host's own business, and the title of each Halo says which one it is."""
+    lstHalo = [objGame for objGame in catalog.all_games() if objGame.strId.startswith("halo")]
+    assert len({objGame.strName for objGame in lstHalo}) == 9 and all(objGame.about for objGame in lstHalo)
+    for objGame in catalog.all_games():
+        assert "xkiller" not in json.dumps(objGame._dicRaw).casefold(), objGame.strId

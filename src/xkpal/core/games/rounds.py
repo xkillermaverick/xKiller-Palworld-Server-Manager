@@ -289,7 +289,7 @@ def _read_games(strText: str) -> Iterator[Round]:
 
 def _write_games(lstRounds: Sequence[Round], strOld: str) -> str:
     """And back. What is known of a game that was there already stays: its rules, and how often it comes."""
-    dicTop = _top(strOld) or {"version": 2, "name": "xKiller Outpost"}
+    dicTop = _top(strOld) or {"version": 2, "name": "Playlist"}
     lstOld = _rows(dicTop.get("games"))
     dicOld = {(_text(dicOne, "map").casefold(), _text(dicOne, "game").casefold()): dicOne for dicOne in lstOld}
     lstNew = []

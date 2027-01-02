@@ -77,6 +77,7 @@ def test_adding_one(games: Any, window: Any, answers: list, tmp_path: Path) -> N
     assert not frmAsk.wgtNeeds.isVisibleTo(frmAsk)
     frmAsk.txtSearch.setText("OpenCE")
     frmAsk.tblGames.tblView.selectRow(0)
+    assert frmAsk.wgtAbout.lblHelp.text().startswith("The first Halo, rebuilt")
     assert frmAsk.wgtNeeds.isVisibleTo(frmAsk) and frmAsk.wgtNeeds.lblHelp.text().startswith("OpenCE, and")
     frmAsk.deleteLater()
 
