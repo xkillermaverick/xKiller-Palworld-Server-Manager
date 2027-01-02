@@ -33,6 +33,7 @@ Only when you connect the app with an account there:
 | While Remote control is on | The name of your server, if it runs, how many players are on it, and its version |
 | For each server of another game that you show there | Also its ranking: the names of its players, their rank, rounds and wins, the rank the game itself gives them, and if they play on a PC or a console |
 | When a player asks the assistant in the game, and you chose Joyeuse on xkillerclan.com | The question, the last ones of the same player, and what everybody may know about the server. In natural talk the last lines of the chat instead. Names of players become "Player 1". The website deletes it after four minutes at the latest |
+| When a player sends a note to their own account, with !note | The words, the name of the server and the Steam number of this player. The website keeps the note only when this Steam account is linked there and the player turned notes on |
 
 As every website, it sees your IP address too.
 

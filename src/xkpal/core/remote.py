@@ -409,6 +409,16 @@ def thought(strToken: str, intThought: int) -> str | None:
     return plain(dicSaid.get("said"), 1000) or None
 
 
+def note(strToken: str, strAccount: str, strText: str, strServer: str) -> None:
+    """Gives the website a note of a player for their own account there. It never says if they have one."""
+    dicNote = {"to": strAccount, "text": strText, "server": strServer}
+    dicSaid = _post(services.REPORT, {"token": strToken, "version": __version__, "note": dicNote}).dicSaid
+    if strNo := plain(dicSaid.get("no")):
+        raise RemoteError(strNo)
+    if not dicSaid.get("noted"):
+        raise RemoteError("The website cannot do that yet.")
+
+
 def leave(strToken: str) -> None:
     """Signs out, or takes the product key off this computer."""
     _post(services.LEAVE, {"token": strToken})

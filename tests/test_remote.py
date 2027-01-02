@@ -513,6 +513,8 @@ def test_stop_and_restart(bench: Bench, site: Site) -> None:
 def test_results_are_kept_until_the_website_has_them(bench: Bench, site: Site) -> None:
     site.lstOrders = [{"id": 20, "server": "main", "do": "backup", "text": ""}]
     connect(bench, site)
+    # The website notes a report before it answers. The order has to be here before it breaks, or it never comes.
+    until(lambda: (objPart := bench.objEngine.objFeatures.get("remote")) and objPart.blnConnected)
     site.dicStatus["report"] = 500
     # After each failure the app waits longer: 20, 40, then 80 seconds. On a slow computer the backup can miss the first two.
     until(lambda: 20 in results(site), 200)

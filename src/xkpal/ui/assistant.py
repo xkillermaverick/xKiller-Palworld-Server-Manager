@@ -92,6 +92,22 @@ class AssistantTab(QWidget):
             "It already knows how full the server is, its map, its rules and the next restart. Write no passwords here."
         )
         pnlInside.add(Line("What it should know", strHelp, self.txtNotes, blnStacked=True))
+        self.lblGuard = label("", "soft")
+        pnlInside.add(Line("Chat Guard", "", self.lblGuard, blnStacked=True))
+        self.frmOnly = Form(self.objBridge, blnPlain=True)
+        self.frmOnly.switch(
+            "Chat only",
+            "No code, websites, homework or other work. It turns that down with a joke.",
+            self.objOptions,
+            "blnChatOnly",
+        )
+        pnlInside.add(self.frmOnly)
+        pnlInside.switch(
+            "Notes to their own account",
+            "With !note, players send themselves a note on xkillerclan.com. Needs your xKiller account.",
+            self.objOptions,
+            "blnNoteHome",
+        )
         pnlInside.number(
             "Limit for an hour",
             "How often the AI is asked, on all servers together. Natural talk needs the most.",
@@ -121,6 +137,8 @@ class AssistantTab(QWidget):
         strMind = self.objOptions.strMind
         self.frmHome.setVisible(strMind == thinking.HOME)
         self.frmModel.setVisible(strMind != thinking.WEBSITE)
+        # Joyeuse on the website only ever chats with players.
+        self.frmOnly.setVisible(strMind != thinking.WEBSITE)
         for strId, frmKey in self.dicKeys.items():
             frmKey.setVisible(strId == strMind)
         if strMind == thinking.WEBSITE:
@@ -192,4 +210,8 @@ class AssistantTab(QWidget):
             case _:
                 strHow = f"Players write “{strName}, when is the restart?” or {strMark}ask."
         self.lblState.setText(shown(strProblem or strHow))
+        intNo = objPart.turned_down if objPart is not None else 0
+        strNo = f"Turned down in a day: {intNo}" if intNo else ""
+        strGuard = "Tricks, hacking and questions for passwords are turned down before an AI is asked."
+        self.lblGuard.setText(" ".join(shown(strOne) for strOne in (strGuard, strNo) if strOne))
         set_role(self.lblState, "bad" if strProblem else "soft")

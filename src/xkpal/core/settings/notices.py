@@ -164,5 +164,9 @@ class AssistantSettings:
     strModel: str = ""
     # What only the host knows: the rules, where the Discord is, when something happens.
     strNotes: str = ""
+    # It talks, but makes nothing: no code, no websites, no homework.
+    blnChatOnly: bool = True
+    # Players can send themselves a note, to their own account on xkillerclan.com.
+    blnNoteHome: bool = True
     # So often it thinks in an hour, on all servers together. 0 means no limit.
     intEachHour: int = 120
